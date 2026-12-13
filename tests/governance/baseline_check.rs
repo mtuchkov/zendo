@@ -4,6 +4,14 @@
 //! pull request, or against the commit before a push. A key that the tests of the base do not
 //! name is new: its number and its names are the start. A key that the tests of the base name and
 //! the baseline of the base does not hold was strict at 0.
+//!
+//! Issue #227: the check reads every baseline of `tests/`, each file `tests/*-baseline.toml`, by
+//! the same rules. A key of a file that the base does not have is compared with its value in any
+//! baseline of the base, so only a new check starts with its numbers. A key of the base above 0
+//! that no baseline of the checkout holds fails: a key leaves at 0, also with its file. A name
+//! that the base held in its table, or in a table that a new table takes the place of, is no new
+//! exception; a table that holds such a name goes on from the base, and a table of the base with
+//! names leaves only empty.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -16,9 +24,12 @@ const GRAPH: &str = "# The graph.\ngraph_a = 5\ntea_b = 2\n\n[tea_b_kept]\n\"x::
 /// The core baseline of the base.
 const CORE: &str = "# The core.\nold_pattern = 3\n";
 
-/// The tests of the base: they name each key, `gone` too, which the baseline of the base does not
-/// hold: it is strict at 0.
-const TESTS: &str = "fn t() { check(\"graph_a\"); check(\"tea_b\"); check(\"tea_b_kept\"); check(\"old_pattern\"); check(\"gone\"); }\n";
+/// A baseline of the base that is neither the graph nor the core one (issue #227).
+const DOCS: &str = "# The docs.\nlong_docs = 16\nwrong_rows = 2\n";
+
+/// The tests of the base: they name each key, `gone` and `short_docs` too, which the baselines of
+/// the base do not hold: they are strict at 0.
+const TESTS: &str = "fn t() { check(\"graph_a\"); check(\"tea_b\"); check(\"tea_b_kept\"); check(\"old_pattern\"); check(\"gone\"); check(\"long_docs\"); check(\"wrong_rows\"); check(\"short_docs\"); }\n";
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
@@ -49,7 +60,7 @@ fn write(dir: &Path, rel: &str, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-/// A repository of its own whose first commit, the base, has both baselines and the tests that
+/// A repository of its own whose first commit, the base, has three baselines and the tests that
 /// name their keys; it starts empty, without what an earlier run left.
 fn repo(name: &str) -> PathBuf {
     let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
@@ -61,6 +72,7 @@ fn repo(name: &str) -> PathBuf {
     git(&dir, &["init", "-q", "-b", "main"]);
     write(&dir, "tests/graph-baseline.toml", GRAPH);
     write(&dir, "tests/core-baseline.toml", CORE);
+    write(&dir, "tests/docs-baseline.toml", DOCS);
     write(&dir, "tests/governance/check.rs", TESTS);
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "--no-verify", "-m", "base"]);
@@ -70,12 +82,23 @@ fn repo(name: &str) -> PathBuf {
 /// The check of the checkout of `dir` against its first commit.
 fn check(dir: &Path) -> Output {
     let base = git(dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    check_against(dir, &base)
+}
+
+/// The check of the checkout of `dir` against `base`.
+fn check_against(dir: &Path, base: &str) -> Output {
     Command::new("sh")
         .arg(SCRIPT)
-        .args(["--base", &base])
+        .args(["--base", base])
         .current_dir(dir)
         .output()
         .unwrap()
+}
+
+/// Commits each change of `dir`: the next base.
+fn commit(dir: &Path, message: &str) {
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "--no-verify", "-m", message]);
 }
 
 fn passes(out: &Output) {
@@ -129,8 +152,17 @@ fn a_number_above_the_base_fails() {
 }
 
 #[test]
-fn a_number_below_the_base_and_a_key_that_leaves_pass() {
+fn a_number_below_the_base_and_a_key_at_0_that_leaves_pass() {
     let dir = repo("below");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &GRAPH
+            .replace("graph_a = 5", "graph_a = 0")
+            .replace("tea_b = 2", "tea_b = 1"),
+    );
+    passes(&check(&dir));
+    commit(&dir, "graph_a at 0");
     write(
         &dir,
         "tests/graph-baseline.toml",
@@ -138,7 +170,7 @@ fn a_number_below_the_base_and_a_key_that_leaves_pass() {
             .replace("graph_a = 5\n", "")
             .replace("tea_b = 2", "tea_b = 1"),
     );
-    passes(&check(&dir));
+    passes(&check_against(&dir, "HEAD"));
 }
 
 #[test]
@@ -184,6 +216,7 @@ fn a_new_named_exception_fails() {
 
 #[test]
 fn a_base_without_the_baselines_passes_and_a_wrong_base_fails() {
+    // The base has neither the two baselines nor the tests that check them: their checks are new.
     let dir = repo("no-base");
     write(&dir, "README", "a\n");
     git(&dir, &["add", "-A"]);
@@ -195,6 +228,7 @@ fn a_base_without_the_baselines_passes_and_a_wrong_base_fails() {
             "--cached",
             "tests/graph-baseline.toml",
             "tests/core-baseline.toml",
+            "tests/governance/check.rs",
         ],
     );
     git(&dir, &["commit", "-q", "--no-verify", "-m", "second"]);
@@ -252,4 +286,338 @@ fn a_line_that_the_check_cannot_read_fails() {
             &format!("line {line} of tests/graph-baseline.toml: the check cannot read it"),
         );
     }
+}
+
+#[test]
+fn a_number_of_another_baseline_above_the_base_fails() {
+    // Issue #227: each file tests/*-baseline.toml, not only the graph and the core one.
+    let dir = repo("above-docs");
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        &DOCS.replace("long_docs = 16", "long_docs = 17"),
+    );
+    fails_with(
+        &check(&dir),
+        "`long_docs` of tests/docs-baseline.toml is 17, above 16 at the base",
+    );
+}
+
+#[test]
+fn a_number_of_another_baseline_below_the_base_passes() {
+    // Issue #227.
+    let dir = repo("below-docs");
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        &DOCS
+            .replace("long_docs = 16", "long_docs = 15")
+            .replace("wrong_rows = 2", "wrong_rows = 0"),
+    );
+    let out = check(&dir);
+    passes(&out);
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("no number of tests/docs-baseline.toml"),
+        "the check should read tests/docs-baseline.toml: {}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}
+
+#[test]
+fn a_new_key_of_another_baseline_fails_when_the_base_checks_it() {
+    // Issue #227: the tests of the base name `short_docs`, so the base had it at 0.
+    let dir = repo("new-docs");
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        &format!("{DOCS}short_docs = 1\n"),
+    );
+    fails_with(
+        &check(&dir),
+        "`short_docs` of tests/docs-baseline.toml is 1, and the base had no line: it was strict at 0",
+    );
+    let dir = repo("new-docs-zero");
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        &format!("{DOCS}short_docs = 0\n"),
+    );
+    passes(&check(&dir));
+}
+
+#[test]
+fn a_new_baseline_file_is_taken_once_and_then_checked() {
+    // Issue #227: the pull request that adds the check of a new baseline takes its numbers as
+    // they are; the next change cannot raise them.
+    let dir = repo("new-file");
+    write(
+        &dir,
+        "tests/style-baseline.toml",
+        "# Style.\nlong_lines = 7\n",
+    );
+    let out = check(&dir);
+    passes(&out);
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("the base has no tests/style-baseline.toml"),
+        "the check should read tests/style-baseline.toml: {}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "--no-verify", "-m", "style"]);
+    write(
+        &dir,
+        "tests/style-baseline.toml",
+        "# Style.\nlong_lines = 8\n",
+    );
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--base", "HEAD"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    fails_with(
+        &out,
+        "`long_lines` of tests/style-baseline.toml is 8, above 7 at the base",
+    );
+}
+
+#[test]
+fn a_line_of_another_baseline_that_the_check_cannot_read_fails() {
+    // Issue #227: a list or a nested table is no form that the check reads, also in a baseline
+    // file that the base does not have: the next change could not read it.
+    for (name, file, text, line) in [
+        ("list", "docs", format!("{DOCS}rows = [1, 2]\n"), 4),
+        ("nested", "docs", format!("{DOCS}[a.b]\n"), 4),
+        ("new-list", "style", "a = 1\nrows = [1, 2]\n".to_string(), 2),
+    ] {
+        let dir = repo(name);
+        write(&dir, &format!("tests/{file}-baseline.toml"), &text);
+        fails_with(
+            &check(&dir),
+            &format!("line {line} of tests/{file}-baseline.toml: the check cannot read it"),
+        );
+    }
+}
+
+/// The files of `tests/` that hold `baseline` in their name, without the code of the tests.
+fn baseline_files(dir: &Path, root: &Path, found: &mut Vec<String>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_dir() {
+            // The screen snapshots are no baselines, and they are many.
+            if name != "snapshots" {
+                baseline_files(&path, root, found);
+            }
+        } else if name.contains("baseline") && !name.ends_with(".rs") {
+            let rel = path.strip_prefix(root).unwrap();
+            found.push(rel.to_string_lossy().replace('\\', "/"));
+        }
+    }
+}
+
+#[test]
+fn the_check_reads_each_baseline_file_of_tests() {
+    // Issue #227: a baseline of tests/ that the check does not read could rise without a failed
+    // check of CI.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = Vec::new();
+    baseline_files(&root.join("tests"), root, &mut found);
+    found.sort();
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .arg("--list")
+        .current_dir(root)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "baseline-check.sh --list: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut listed: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_string)
+        .collect();
+    listed.sort();
+    assert!(
+        found.len() >= 4,
+        "the baselines of tests/ should be found: {found:?}"
+    );
+    assert_eq!(
+        listed, found,
+        "each baseline of tests/ shall be a file tests/<name>-baseline.toml that \
+         .githooks/baseline-check.sh reads (issue #227)"
+    );
+}
+
+#[test]
+fn a_renamed_baseline_file_keeps_the_numbers_of_the_base() {
+    // Issue #227: a file that the base does not have compares each key with its value in any
+    // baseline file of the base.
+    let dir = repo("renamed-file");
+    git(
+        &dir,
+        &[
+            "mv",
+            "tests/core-baseline.toml",
+            "tests/core2-baseline.toml",
+        ],
+    );
+    passes(&check(&dir));
+    write(
+        &dir,
+        "tests/core2-baseline.toml",
+        "# The core.\nold_pattern = 4\n",
+    );
+    fails_with(
+        &check(&dir),
+        "`old_pattern` of tests/core2-baseline.toml is 4, above 3 at the base",
+    );
+}
+
+#[test]
+fn a_new_baseline_file_with_a_key_that_the_base_checks_fails() {
+    // Issue #227: the tests of the base name `short_docs`, so the base had it at 0, also when it
+    // comes in a new file.
+    let dir = repo("new-file-strict");
+    write(
+        &dir,
+        "tests/style-baseline.toml",
+        "# Style.\nshort_docs = 1\n",
+    );
+    fails_with(
+        &check(&dir),
+        "`short_docs` of tests/style-baseline.toml is 1, and the base had no line: it was strict at 0",
+    );
+}
+
+#[test]
+fn a_deleted_baseline_file_fails_while_a_number_is_above_0() {
+    // Issue #227: a key leaves only at 0, also with its file.
+    let dir = repo("deleted-file");
+    git(&dir, &["rm", "-q", "tests/docs-baseline.toml"]);
+    fails_with(
+        &check(&dir),
+        "`long_docs` of tests/docs-baseline.toml was 16 at the base, and no baseline of the checkout holds it",
+    );
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        "# The docs.\nlong_docs = 0\nwrong_rows = 0\n",
+    );
+    commit(&dir, "docs at 0");
+    git(&dir, &["rm", "-q", "tests/docs-baseline.toml"]);
+    passes(&check_against(&dir, "HEAD"));
+}
+
+#[test]
+fn a_key_above_0_that_vanishes_or_gets_a_new_name_fails() {
+    // Issue #227: a key leaves only at 0; a new name is no way around its number.
+    let dir = repo("vanished-key");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &GRAPH.replace("graph_a = 5\n", ""),
+    );
+    fails_with(
+        &check(&dir),
+        "`graph_a` of tests/graph-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
+    );
+    let dir = repo("renamed-key");
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        &DOCS.replace("long_docs = 16", "long_docs2 = 50"),
+    );
+    fails_with(
+        &check(&dir),
+        "`long_docs` of tests/docs-baseline.toml was 16 at the base, and no baseline of the checkout holds it",
+    );
+}
+
+#[test]
+fn a_renamed_table_of_named_exceptions_keeps_the_names_of_the_base() {
+    // Issue #227: a name that the base held under any table is no new exception; a table that
+    // holds such a name goes on from the base, so a new name in it fails.
+    let renamed = GRAPH.replace("[tea_b_kept]", "[tea_b_kept2]");
+    let dir = repo("renamed-table");
+    write(&dir, "tests/graph-baseline.toml", &renamed);
+    passes(&check(&dir));
+    let text = format!("{renamed}\"new::N\" = {{ reason = \"r\", issue = 187 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check(&dir),
+        "tea_b_kept2.new::N of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_table_of_named_exceptions_leaves_only_empty() {
+    // Issue #227: a table of the base with names keeps its header, or one of its names, until
+    // the base holds it empty; a new table of new names is then no way around it.
+    let dir = repo("table-gone");
+    let text = GRAPH.replace(
+        "[tea_b_kept]\n\"x::Msg::Key\" = { reason = \"input\", issue = 187 }\n",
+        "[tea_c_kept]\n\"y::Other\" = { reason = \"r\", issue = 187 }\n",
+    );
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check(&dir),
+        "table [tea_b_kept] of tests/graph-baseline.toml held named exceptions at the base",
+    );
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        "# The graph.\ngraph_a = 5\ntea_b = 2\n\n[tea_b_kept]\n",
+    );
+    commit(&dir, "empty table");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        "# The graph.\ngraph_a = 5\ntea_b = 2\n",
+    );
+    passes(&check_against(&dir, "HEAD"));
+}
+
+#[test]
+fn a_baseline_file_with_a_space_or_a_non_ascii_name_is_checked() {
+    // Issue #227: the list of the base reads each name as it is.
+    for (tag, file) in [
+        ("space", "tests/my docs-baseline.toml"),
+        ("utf8", "tests/döcs-baseline.toml"),
+    ] {
+        let dir = repo(tag);
+        write(&dir, file, "# Odd.\nodd_rows = 1\n");
+        commit(&dir, "odd");
+        passes(&check_against(&dir, "HEAD"));
+        write(&dir, file, "# Odd.\nodd_rows = 2\n");
+        fails_with(
+            &check_against(&dir, "HEAD"),
+            &format!("`odd_rows` of {file} is 2, above 1 at the base"),
+        );
+        git(&dir, &["rm", "-q", "-f", file]);
+        fails_with(
+            &check_against(&dir, "HEAD"),
+            &format!(
+                "`odd_rows` of {file} was 1 at the base, and no baseline of the checkout holds it"
+            ),
+        );
+    }
+}
+
+#[test]
+fn a_name_of_one_table_of_the_base_copied_into_another_fails() {
+    // Issue #227: a name that the base held goes on only in its table, or in the table that
+    // takes the place of its table.
+    let two = format!("{GRAPH}\n[tea_c_kept]\n\"y::Z\" = {{ reason = \"r\", issue = 187 }}\n");
+    let dir = repo("copied-name");
+    write(&dir, "tests/graph-baseline.toml", &two);
+    commit(&dir, "two tables");
+    let text = format!("{two}\"x::Msg::Key\" = {{ reason = \"input\", issue = 187 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_against(&dir, "HEAD"),
+        "tea_c_kept.x::Msg::Key of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
 }
