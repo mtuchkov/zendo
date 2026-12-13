@@ -109,7 +109,8 @@ function of the core: it sends `Msg::<Name>(…)` with `send`, and the line of
 A variant that moves or gets a new name changes these places with it:
 
 - `named` in `each_answer_of_the_runtime_has_a_ticket_or_a_reason` of
-  `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason;
+  `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
+  list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `src/core/app/msg_kind.rs`;
 - `STARTS` in `src/runtime/terminal_scenario_tests.rs`, the answers of the start, by that kind;
 - `src/core/app/cmd_order.rs`, the lane of each command;
