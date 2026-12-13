@@ -15,7 +15,9 @@
 # the pull request that adds its check brings. A key that the tests of the base name and that no
 # baseline of the base holds was strict at 0. A key of the base above 0 that no baseline of the
 # checkout holds fails, also with its file: a key leaves at 0, so a new name or a deleted file is
-# no way around its number.
+# no way around its number. A name that the base held in any table is no new exception, and a
+# table that holds such a name goes on from the base. A table of the base that held a name leaves
+# empty: the checkout keeps its header or one of its names.
 #
 #   .githooks/baseline-check.sh --base <rev>
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -85,33 +87,54 @@ unread() {
 }
 
 # The baseline files of the base, one on each line.
+# Each name is printed as it is, also with a space or a letter that is not ASCII.
 base_files() {
-	git ls-tree "$base" tests/ | awk -F '\t' '$1 ~ / blob / && $2 ~ /^tests\/[^\/]*-baseline\.toml$/ { print $2 }'
+	git -c core.quotePath=false ls-tree --name-only "$base" tests/ |
+		awk '/^tests\/[^\/]*-baseline\.toml$/'
 }
 
-# The keys of the base as `file name number`, its named exceptions as `table.name`, and the keys
-# of the checkout as `name number`, each into a file of $work.
+# The table headers of the TOML file $1, one on each line.
+headers() {
+	awk '/^\[[^]]+\][ \t]*$/ { t = $0; gsub(/[][ \t]/, "", t); print t }' "$1"
+}
+
+# Into files of $work: the keys of the base as `name number file`, its named exceptions as
+# `table.name`, its tables that hold a name as `table file`, and of the checkout the keys as
+# `name number`, the names without their table, and the table headers.
 gather() {
+	base_files >"$work/base-files"
 	: >"$work/base-keys"
 	: >"$work/base-names"
-	for file in $(base_files); do
+	: >"$work/base-tables"
+	while IFS= read -r file; do
+		[ "$(git cat-file -t "$base:$file")" = blob ] || continue
 		git show "$base:$file" >"$work/base"
-		keys "$work/base" | awk -v f="$file" '{ print f, $0 }' >>"$work/base-keys"
+		keys "$work/base" | f="$file" awk '{ print $0, ENVIRON["f"] }' >>"$work/base-keys"
 		names "$work/base" >>"$work/base-names"
-	done
+		names "$work/base" | f="$file" awk '{ sub(/\..*/, ""); print $0, ENVIRON["f"] }' | sort -u >>"$work/base-tables"
+	done <"$work/base-files"
+	cut -d . -f 2- "$work/base-names" >"$work/base-held"
 	: >"$work/head-keys"
+	: >"$work/head-held"
+	: >"$work/head-headers"
 	for file in tests/*-baseline.toml; do
 		if [ -f "$file" ]; then
 			keys "$file" >>"$work/head-keys"
+			names "$file" | cut -d . -f 2- >>"$work/head-held"
+			headers "$file" >>"$work/head-headers"
 		fi
 	done
 }
 
 # The value of the key $2 at the base: in the file $1, else in any baseline file of the base.
 was() {
-	awk -v f="$1" -v k="$2" '
-		$1 == f && $2 == k { print $3; found = 1; exit }
-		$2 == k && any == "" { any = $3 }
+	f="$1" awk -v k="$2" '
+		$1 == k {
+			file = $0
+			sub(/^[^ ]+ [^ ]+ /, "", file)
+			if (file == ENVIRON["f"]) { print $2; found = 1; exit }
+			if (any == "") any = $2
+		}
 		END { if (!found && any != "") print any }
 	' "$work/base-keys"
 }
@@ -119,13 +142,37 @@ was() {
 # The check that each key of the base above 0 is still in a baseline of the checkout.
 check_gone() {
 	bad=0
-	while read -r file key value; do
+	while read -r key value file; do
 		if [ "$value" -gt 0 ] && ! awk -v k="$key" '$1 == k { found = 1 } END { exit !found }' "$work/head-keys"; then
 			echo "✗ \`$key\` of $file was $value at the base, and no baseline of the checkout holds it. A key leaves at 0: fix its items first (#229)."
 			bad=1
 		fi
 	done <"$work/base-keys"
 	return "$bad"
+}
+
+# The check that each table of the base that held a name is still a table of the checkout, or
+# that one of its names is still in a table: a table leaves empty.
+check_tables() {
+	bad=0
+	while read -r table file; do
+		if grep -qxF -- "$table" "$work/head-headers"; then
+			continue
+		fi
+		if grep "^$table\." "$work/base-names" | cut -d . -f 2- | grep -qxF -f "$work/head-held"; then
+			continue
+		fi
+		echo "✗ table [$table] of $file held named exceptions at the base, and no baseline of the checkout holds it or one of its names. A table leaves empty: fix the code of its names first (#229)."
+		bad=1
+	done <"$work/base-tables"
+	return "$bad"
+}
+
+# True when the table $1 of the baseline file whose names are in $work/names goes on from the base:
+# the base had it, the tests of the base name it, or it holds a name that the base held.
+goes_on() {
+	grep -q "^$1\." "$work/base-names" || known "$1" ||
+		grep "^$1\." "$work/names" | cut -d . -f 2- | grep -qxF -f "$work/base-held"
 }
 
 # True when a file of tests/ at the base names $1 in quotes: the check of the base knows it.
@@ -157,10 +204,10 @@ check_file() {
 	done <"$work/keys"
 	while read -r name; do
 		table=${name%%.*}
-		if grep -qxF -- "$name" "$work/base-names"; then
+		if grep -qxF -- "${name#*.}" "$work/base-held"; then
 			continue
 		fi
-		if grep -q "^$table\." "$work/base-names" || known "$table"; then
+		if goes_on "$table"; then
 			echo "✗ $name of $file is a named exception that the base does not have. Fix the code in its place (#229)."
 			bad=1
 		fi
@@ -191,4 +238,5 @@ for file in tests/*-baseline.toml; do
 	fi
 done
 check_gone || status=1
+check_tables || status=1
 exit "$status"

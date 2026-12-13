@@ -8,7 +8,9 @@
 //! Issue #227: the check reads every baseline of `tests/`, each file `tests/*-baseline.toml`, by
 //! the same rules. A key of a file that the base does not have is compared with its value in any
 //! baseline of the base, so only a new check starts with its numbers. A key of the base above 0
-//! that no baseline of the checkout holds fails: a key leaves at 0, also with its file.
+//! that no baseline of the checkout holds fails: a key leaves at 0, also with its file. A name
+//! that the base held in any table is no new exception, a table that holds such a name goes on
+//! from the base, and a table of the base with names leaves only empty.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -531,4 +533,74 @@ fn a_key_above_0_that_vanishes_or_gets_a_new_name_fails() {
         &check(&dir),
         "`long_docs` of tests/docs-baseline.toml was 16 at the base, and no baseline of the checkout holds it",
     );
+}
+
+#[test]
+fn a_renamed_table_of_named_exceptions_keeps_the_names_of_the_base() {
+    // Issue #227: a name that the base held under any table is no new exception; a table that
+    // holds such a name goes on from the base, so a new name in it fails.
+    let renamed = GRAPH.replace("[tea_b_kept]", "[tea_b_kept2]");
+    let dir = repo("renamed-table");
+    write(&dir, "tests/graph-baseline.toml", &renamed);
+    passes(&check(&dir));
+    let text = format!("{renamed}\"new::N\" = {{ reason = \"r\", issue = 187 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check(&dir),
+        "tea_b_kept2.new::N of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_table_of_named_exceptions_leaves_only_empty() {
+    // Issue #227: a table of the base with names keeps its header, or one of its names, until
+    // the base holds it empty; a new table of new names is then no way around it.
+    let dir = repo("table-gone");
+    let text = GRAPH.replace(
+        "[tea_b_kept]\n\"x::Msg::Key\" = { reason = \"input\", issue = 187 }\n",
+        "[tea_c_kept]\n\"y::Other\" = { reason = \"r\", issue = 187 }\n",
+    );
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check(&dir),
+        "table [tea_b_kept] of tests/graph-baseline.toml held named exceptions at the base",
+    );
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        "# The graph.\ngraph_a = 5\ntea_b = 2\n\n[tea_b_kept]\n",
+    );
+    commit(&dir, "empty table");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        "# The graph.\ngraph_a = 5\ntea_b = 2\n",
+    );
+    passes(&check_against(&dir, "HEAD"));
+}
+
+#[test]
+fn a_baseline_file_with_a_space_or_a_non_ascii_name_is_checked() {
+    // Issue #227: the list of the base reads each name as it is.
+    for (tag, file) in [
+        ("space", "tests/my docs-baseline.toml"),
+        ("utf8", "tests/döcs-baseline.toml"),
+    ] {
+        let dir = repo(tag);
+        write(&dir, file, "# Odd.\nodd_rows = 1\n");
+        commit(&dir, "odd");
+        passes(&check_against(&dir, "HEAD"));
+        write(&dir, file, "# Odd.\nodd_rows = 2\n");
+        fails_with(
+            &check_against(&dir, "HEAD"),
+            &format!("`odd_rows` of {file} is 2, above 1 at the base"),
+        );
+        git(&dir, &["rm", "-q", "-f", file]);
+        fails_with(
+            &check_against(&dir, "HEAD"),
+            &format!(
+                "`odd_rows` of {file} was 1 at the base, and no baseline of the checkout holds it"
+            ),
+        );
+    }
 }
