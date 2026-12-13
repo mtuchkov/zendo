@@ -615,20 +615,24 @@ fn a_runtime_that_names_the_messages_and_the_commands_is_no_cross_edge() {
 }
 
 // COMP-2 (issue #225): a parent that calls a getter of its child named `draw`, which gives a
-// number and so is no view, reads the model of the child.
+// number and so is no view, reads the model of the child, also through a parameter.
 #[test]
 fn a_getter_named_draw_of_a_child_is_a_read() {
     let app = APP.replace(
         "pub fn view(&self) -> crate::view::Ui { todo!() } }",
         "pub fn view(&self) -> crate::view::Ui { todo!() }\n\
-         pub fn count(&self) -> usize { self.b.draw() } }",
+         pub fn count(&self) -> usize { self.b.draw() } }\n\
+         pub fn total(b: &crate::core::b::B) -> usize { b.draw() }",
     );
     let b = format!(
         "{}impl B {{ pub fn draw(&self) -> usize {{ 0 }} }}\n",
         part("B")
     );
     let graph = tree(&[("core::app", &app), ("core::b", &b)], &[]);
-    let read = ["core::app::App → core::b::B (reads)"];
+    let read = [
+        "core::app::App → core::b::B (reads)",
+        "core::app::fn → core::b::B (reads)",
+    ];
     assert_eq!(pairs_of(&graph, "graph_core_cross_edges"), read);
     assert_eq!(pairs_of(&graph, "graph_foreign_reads"), read);
 }

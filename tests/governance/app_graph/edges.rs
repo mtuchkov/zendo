@@ -528,7 +528,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
     // a name that a `let` binds to one, or a parameter whose type is a model of another component
     // (COMP-2); a call on `self` or on another parameter is the use of a type that the signature
     // names. A call of `update` on a model gives it a message, as the parent does in TEA (COMP-7):
-    // no read; nor is a call of `view` or `draw` on a parameter, which the parent draws.
+    // no read. A call of a view is a read, which the delegations of a parent excuse.
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         let name = match &*call.receiver {
             syn::Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
@@ -537,8 +537,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
         let named = |names: &dyn Fn(&String) -> bool| name.as_ref().is_some_and(names);
         let field = matches!(&*call.receiver, syn::Expr::Field(_));
         let of_a_field = field || named(&|n| self.bound.contains_key(n));
-        let delegated = ["update", "view", "draw"].contains(&call.method.to_string().as_str());
-        let of_a_param = named(&|n| self.foreign.contains(n)) && !delegated;
+        let of_a_param = named(&|n| self.foreign.contains(n)) && call.method != "update";
         let delegates = |to: &usize| call.method == "update" && self.models.contains(to);
         let read = self
             .chain(&call.receiver)
