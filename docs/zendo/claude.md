@@ -1,13 +1,13 @@
 ---
 status: "draft"
 approved: "2026-11-18"
-revision: "7"
-date: "2026-11-21"
+revision: "9"
+date: "2026-12-12"
 parent: "zendo.md"
 prev: "work.md"
 next: "agent-env.md"
 level: "the connection to Claude: what zendo sends, what Claude may do, the agents, failures"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. Revision 4 moved the threads to threads.md. Revision 5: CLAUDE-26 names the choice of the open document (chat-chips.md), asked by the user on 2026-11-17; not reviewed yet. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). Revision 6 (draft, not reviewed): the questions of the agent moved to questions.md; CLAUDE-3, CLAUDE-12 and CLAUDE-33 retired (the user, 2026-11-17). Revision 7, from the user on 2026-11-21: zendo does not wait for Claude at the start (CLAUDE-1, ZENDO-2); not reviewed. Revision 8, from the user on 2026-12-10: the open document goes only while the user selected it (CLAUDE-26, TOOLS-3); approved by the user on 2026-12-10. CLAUDE-67, from the user on 2026-12-12 (#193): a panic in the agent connection leaves its shared state usable."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. Revision 4 moved the threads to threads.md. Revision 5: CLAUDE-26 names the choice of the open document (chat-chips.md), asked by the user on 2026-11-17; not reviewed yet. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). Revision 6 (draft, not reviewed): the questions of the agent moved to questions.md; CLAUDE-3, CLAUDE-12 and CLAUDE-33 retired (the user, 2026-11-17). Revision 7, from the user on 2026-11-21: zendo does not wait for Claude at the start (CLAUDE-1, ZENDO-2); not reviewed. Revision 8, from the user on 2026-12-10: the open document goes only while the user selected it (CLAUDE-26, TOOLS-3); approved by the user on 2026-12-10. Revision 9, from the user on 2026-12-12 (#193): CLAUDE-67, a panic in the agent connection leaves its shared state usable."
 ---
 
 # Claude
