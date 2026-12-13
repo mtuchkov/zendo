@@ -5,6 +5,7 @@
 
 use super::sources::{Watched, watched};
 use crate::core::app::Msg;
+use crate::core::syntax_ask::Msg as SyntaxMsg;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use tokio::sync::mpsc::UnboundedSender;
@@ -43,17 +44,11 @@ fn watch_from(dir: Watched<PathBuf>, sink: UnboundedSender<Msg>, read: impl FnOn
     while let Some(dir) = watched(&dir).filter(|_| !sink.is_closed()) {
         let now = stamp(&dir);
         if last.as_ref().is_some_and(|last| *last != now) {
-            let _ = sink.send(Msg::SyntaxesChanged);
+            let _ = sink.send(Msg::Syntax(SyntaxMsg::Changed { dir: dir.clone() }));
         }
         last = Some(now);
         std::thread::sleep(EVERY);
     }
-}
-
-/// The load that the core asked for: the syntaxes of the plugin folder `dir`, built again.
-pub(super) fn load(dir: &Path) -> Vec<Msg> {
-    super::syntax_load::load(dir);
-    vec![Msg::SyntaxesLoaded]
 }
 
 #[cfg(test)]

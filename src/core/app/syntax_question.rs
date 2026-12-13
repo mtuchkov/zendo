@@ -2,52 +2,32 @@
 //! agent with the instructions of zendo, no adds them to `[highlight] declined` (SYNTAX-2 to
 //! SYNTAX-4). `esc` gives no answer: the question comes again at the next start.
 use super::*;
-use crate::core::syntax_ask::{SyntaxMsg, SyntaxOut};
-
-/// The instructions of zendo to find the syntaxes (SYNTAX-6 to SYNTAX-8).
-pub const SYNTAX_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/syntax-prompt.md"));
-
-/// The extensions that the popup names at most: a longer list ends with the number of the others,
-/// so that the popup fits the screen.
-const NAMED: usize = 6;
-
-/// The extensions as the instructions name them: "`.proto`, `.tf`".
-fn named(exts: &[String]) -> String {
-    exts.iter().map(|e| format!("`.{e}`")).collect::<Vec<_>>().join(", ")
-}
-
-/// The extensions as the popup and the chat name them: at most `NAMED`, and the number of the
-/// others.
-fn short(exts: &[String]) -> String {
-    let more = exts.len().saturating_sub(NAMED);
-    let first = named(&exts[..exts.len().min(NAMED)]);
-    if more == 0 { first } else { format!("{first} and {more} more") }
-}
+use crate::core::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for
 /// them: the start looks only with the agent (SYNTAX-1).
 pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &crate::setup::config::UserConfig) {
     let declined = user.highlight.as_ref().and_then(|h| h.declined.clone()).unwrap_or_default();
-    app.syntaxes.update(SyntaxMsg::Asked);
-    // The start counts as the last input: the popup comes one second after it at the earliest
-    // (SYNTAX-13).
-    app.syntaxes.update(SyntaxMsg::Heard(app.now.instant));
+    // The search names the file of a decline by the key of its setting (REPO-3).
     let key = Setting::Declined(Vec::new()).key();
-    cmds.push(Cmd::FindUncovered { root: app.cfg.root.clone(), declined, key, config: app.cfg.user_config.clone(), layers: app.cfg.agent_env.sources() });
+    syntax_msg(app, cmds, SyntaxMsg::Start { root: app.cfg.root.clone(), config: app.cfg.user_config.clone(), declined, key });
 }
 
-/// A message of the question; an answer goes to the agent or to the config.
+/// A message of the question at the time of the step (MSG-3): its commands go to the runtime, and
+/// an answer to the agent or to the config.
 pub(crate) fn syntax_msg(app: &mut App, cmds: &mut Commands, msg: SyntaxMsg) {
-    match app.syntaxes.update(msg) {
-        Some(SyntaxOut::AskAgent(exts)) => ask_agent(app, cmds, &exts),
-        Some(SyntaxOut::Decline(exts)) => cmds.push(Cmd::SetConfig { config: app.cfg.user_config.clone(), layers: app.cfg.agent_env.sources(), setting: Setting::Declined(exts) }),
-        None => {}
+    for out in app.syntaxes.update(msg, app.now.instant) {
+        match out {
+            SyntaxOut::Do(ask) => cmds.push(Cmd::Syntax { ask, layers: app.cfg.agent_env.sources() }),
+            SyntaxOut::AskAgent { shown, text } => ask_agent(app, cmds, shown, text),
+            SyntaxOut::Decline(exts) => cmds.push(Cmd::SetConfig { config: app.cfg.user_config.clone(), layers: app.cfg.agent_env.sources(), setting: Setting::Declined(exts) }),
+        }
     }
 }
 
 /// The popup that shows: its text, for the view.
 pub fn shown_question(app: &App) -> Option<String> {
-    app.syntaxes.asking().map(question)
+    app.syntaxes.view().question
 }
 
 /// The time when the list that waits for a pause may show (SYNTAX-13).
@@ -70,37 +50,21 @@ fn free(app: &App) -> bool {
 /// After each step: a key, a paste or a click starts the pause again, and the list that waits
 /// shows when the pause is over and no other popup shows (SYNTAX-2).
 pub(crate) fn after_step(app: &mut App, cmds: &mut Commands, input: bool) {
-    let now = app.now.instant;
     if input {
-        syntax_msg(app, cmds, SyntaxMsg::Heard(now));
+        syntax_msg(app, cmds, SyntaxMsg::Heard);
     }
     let free = free(app);
-    syntax_msg(app, cmds, SyntaxMsg::Settle { now, free });
+    syntax_msg(app, cmds, SyntaxMsg::Settle { free });
 }
 
-/// The text of the popup.
-pub fn question(exts: &[String]) -> String {
-    format!("No syntax colors for {}. Ask the agent to find them?", short(exts))
-}
-
-/// The instructions with the extensions, the plugin folder beside the config `config` of the user,
-/// and the file `file` that a change of `[highlight]` goes to, as a change in zendo (SYNTAX-3,
-/// REPO-3); the config while the search did not name it.
-pub fn instructions(exts: &[String], config: &Path, file: Option<&Path>) -> String {
-    let plugins = config.parent().map_or_else(|| PathBuf::from("syntaxes"), |dir| dir.join("syntaxes"));
-    let file = file.unwrap_or(config);
-    SYNTAX_PROMPT.replace("{{EXTENSIONS}}", &named(exts)).replace("{{PLUGINS}}", &plugins.display().to_string()).replace("{{CONFIG}}", &file.display().to_string())
-}
-
-/// A new chat of the agent: the transcript shows a short question that names the extensions, and
-/// the agent gets the instructions (SYNTAX-3).
-fn ask_agent(app: &mut App, cmds: &mut Commands, exts: &[String]) {
+/// A new chat of the agent: the transcript shows `shown`, a short question that names the
+/// extensions, and the agent gets `text`, the instructions (SYNTAX-3).
+fn ask_agent(app: &mut App, cmds: &mut Commands, shown: String, text: String) {
     crate::core::app::chat::open_panel(app, cmds);
     if !app.agent.view().shown() || app.cfg.offline {
         return crate::core::app::info::flash(app, "syntax colors: the chat of the agent does not open now; the question comes again at the next start");
     }
-    let text = format!("/new {}", instructions(exts, &app.cfg.user_config, app.syntaxes.file()));
-    let shown = format!("/new Find syntax colors for {}", short(exts));
+    let (shown, text) = (format!("/new {shown}"), format!("/new {text}"));
     let scope = crate::core::app::info::scope(app, Pass::Front);
     crate::core::app::chat::ask_question(app, cmds, crate::core::chat_input::composer::Question { shown, text, ..Default::default() }, scope);
 }

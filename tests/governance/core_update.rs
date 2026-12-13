@@ -630,7 +630,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 65] = [
+    let named: [(&str, &str); 63] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
         ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
         ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),
@@ -654,9 +654,8 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("QuestionNotSent", change), ("RecapInput", keyed), ("Rekey", "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)"), ("Resize", input),
         ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once),
         ("Status", "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once"), ("StructureLoaded", ordered), ("SyncLabel", event),
-        ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1)"),
-        ("SyntaxesChanged", "the news of the source of the plugin folder of the syntaxes: the core asks for a load (SYNTAX-5)"),
-        ("SyntaxesLoaded", change), ("TermFailed", change), ("Terms", event), ("Tick", input), ("Tips", once),
+        ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1); the news of the source of the plugin folder, which asks for a load (SYNTAX-5); and the end of a load, which changes nothing in the model"),
+        ("TermFailed", change), ("Terms", event), ("Tick", input), ("Tips", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
         ("Version", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),

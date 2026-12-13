@@ -362,8 +362,6 @@ src/core/shared/latest.rs
 src/core/side_chats.rs
 src/core/side_chats/names.rs
 src/core/side_chats_tests.rs
-src/core/syntax_ask.rs
-src/core/syntax_ask_tests.rs
 src/core/tabs.rs
 src/core/tabs_history.rs
 src/core/tabs_history_tests.rs

@@ -665,14 +665,15 @@ fn a_decline_keeps_the_declined_extensions_of_the_run() {
 // file sets `[highlight]`, else the config.
 #[test]
 fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
-    use crate::core::syntax_ask::SyntaxMsg;
+    use crate::core::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg};
     use crate::setup::config::repo_file::overrides_file;
     let dir = folder("team-highlight-file");
     let config = dir.join("config.toml");
     std::fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
     for (team_text, file) in [("[highlight]\nlanguages = [\"rust\"]\n", overrides_file(&config)), ("width = 90\n", config.clone())] {
         let layers = team(&dir, team_text, None);
-        let got = one(&dir, Cmd::FindUncovered { root: dir.join("no-repository"), declined: Vec::new(), key: "highlight", config: config.clone(), layers });
+        let ask = SyntaxCmd::FindUncovered { root: dir.join("no-repository"), declined: Vec::new(), key: "highlight", config: config.clone() };
+        let got = one(&dir, Cmd::Syntax { ask, layers });
         assert!(matches!(&got, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file), "{got:?}");
     }
 }

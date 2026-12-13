@@ -1489,8 +1489,10 @@ digraph app {
   subgraph "cluster_core::syntax_ask" {
     label="core::syntax_ask";
     "core::syntax_ask::fn" [label="fn", shape=note];
-    "core::syntax_ask::SyntaxMsg" [label="SyntaxMsg"];
-    "core::syntax_ask::SyntaxOut" [label="SyntaxOut"];
+    "core::syntax_ask::Msg" [label="Msg"];
+    "core::syntax_ask::Cmd" [label="Cmd"];
+    "core::syntax_ask::Out" [label="Out"];
+    "core::syntax_ask::Shown" [label="Shown"];
     "core::syntax_ask::SyntaxAsk" [label="SyntaxAsk"];
   }
   subgraph "cluster_core::tabs" {
@@ -4513,6 +4515,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tabs::whose::Files" [label="has"];
   "core::app::cmd::Cmd" -> "core::terms_io::TermCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
@@ -6075,7 +6078,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::msg::Msg" -> "core::status::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::syntax_ask::SyntaxMsg" [label="has"];
+  "core::app::msg::Msg" -> "core::syntax_ask::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Files" [label="has"];
   "core::app::msg::Msg" -> "core::tips::Msg" [label="has"];
@@ -6749,8 +6752,8 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::chat_input::composer::Question" [label="uses"];
   "core::app::syntax_question::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::At" [label="reads"];
-  "core::app::syntax_question::fn" -> "core::syntax_ask::SyntaxMsg" [label="uses"];
-  "core::app::syntax_question::fn" -> "core::syntax_ask::SyntaxOut" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::syntax_ask::Msg" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::syntax_ask::Out" [label="uses"];
   "core::app::syntax_question::fn" -> "core::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::syntax_question::fn" -> "keys::Keymap" [label="reads"];
   "core::app::syntax_question::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
@@ -8227,9 +8230,12 @@ digraph app {
   "core::status::Status" -> "core::status::fn" [label="uses"];
   "core::status::Status" -> "core::status::Shown" [label="uses"];
   "core::status::Status" -> "core::status::Msg" [label="uses"];
+  "core::syntax_ask::Out" -> "core::syntax_ask::Cmd" [label="has"];
   "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::fn" [label="uses"];
-  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::SyntaxMsg" [label="uses"];
-  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::SyntaxOut" [label="uses"];
+  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Msg" [label="uses"];
+  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Cmd" [label="uses"];
+  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Out" [label="uses"];
+  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Shown" [label="uses"];
   "core::tabs::Tabs" -> "core::tabs::fn" [label="uses"];
   "core::tabs::Tabs" -> "core::tabs::Msg" [label="uses"];
   "core::tabs::Tabs" -> "core::tabs::Out" [label="uses"];
@@ -10432,7 +10438,8 @@ digraph app {
   "runtime::perform::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::Cmd" [label="uses"];
-  "runtime::perform::fn" -> "core::syntax_ask::SyntaxMsg" [label="uses"];
+  "runtime::perform::fn" -> "core::syntax_ask::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::syntax_ask::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::tips::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::tips::Cmd" [label="uses"];
   "runtime::perform::fn" -> "docs::delta::fn" [label="uses"];
@@ -10452,7 +10459,7 @@ digraph app {
   "runtime::perform::fn" -> "runtime::perform_forks::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_link::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::range_read::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::syntax_watch::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::tab_whose::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::tree_git::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::tree_git_base::fn" [label="uses"];
@@ -10677,6 +10684,7 @@ digraph app {
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="reads"];
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="uses"];
   "runtime::syntax_watch::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::syntax_watch::fn" -> "core::syntax_ask::Msg" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::sources::fn" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::tab_whose::fn" -> "core::app::msg::Msg" [label="uses"];

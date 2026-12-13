@@ -116,8 +116,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
-        Cmd::FindUncovered { root, declined, key, config, layers } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, &layers, key) })],
-        Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
+        Cmd::Syntax { ask, layers } => vec![syntax(ask, &layers, context)],
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
@@ -238,6 +237,21 @@ fn tips(ask: crate::core::tips::Cmd, layers: &config::layers::Sources, context: 
     let crate::core::tips::Cmd::Load(config) = ask;
     let wanted = config::layers::load_in(&context.locks, &config, layers).cfg.tips != Some(false);
     vec![Msg::Tips(crate::core::tips::Msg::Loaded(wanted))]
+}
+
+/// A command of the question about the syntaxes: the search for the extensions of the repository
+/// that no syntax covers, with the file of the settings over the `layers` of the run that a decline
+/// goes to (SYNTAX-1, REPO-3), or the load of the syntaxes of the plugin folder, built again
+/// (SYNTAX-5).
+fn syntax(ask: crate::core::syntax_ask::Cmd, layers: &config::layers::Sources, context: &Context) -> Msg {
+    use crate::core::syntax_ask::{Cmd as Ask, Msg as Told};
+    Msg::Syntax(match ask {
+        Ask::FindUncovered { root, declined, key, config } => Told::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, layers, key) },
+        Ask::Load { dir } => {
+            super::syntax_load::load(&dir);
+            Told::Loaded
+        }
+    })
 }
 
 /// A command of the change of a key: write the keys of one action over the `layers` of the run and read the keymap again (REKEY-2,
