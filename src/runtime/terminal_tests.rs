@@ -99,6 +99,9 @@ pub(super) type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String, 
 pub(super) enum Takes {
     /// This time: a slow terminal.
     Time(Duration),
+    /// This time, and each write keeps the time that it really took: a sleep of a busy machine
+    /// can take longer than it asks.
+    Timed(Duration, std::sync::Arc<std::sync::Mutex<Vec<Duration>>>),
     /// Until the test lets it go (`Gate`): the write tells `started` that it began, and waits for
     /// the end of the sender of `go`; after that end no write waits. A write that the test did not
     /// let go within twice `WITHIN` goes on and tells `overdue`: the loop waited for the write. The
@@ -142,6 +145,11 @@ impl ratatui::backend::Backend for Odd {
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
         match &self.1 {
             Takes::Time(time) => std::thread::sleep(*time),
+            Takes::Timed(time, took) => {
+                let start = Instant::now();
+                std::thread::sleep(*time);
+                took.lock().unwrap().push(start.elapsed());
+            }
             Takes::Held { started, go, overdue } => {
                 let _ = started.send(());
                 if go.recv_timeout(WITHIN * 2) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
@@ -434,9 +442,9 @@ fn no_timer_before_the_minute(after: Instant, settled: bool) -> bool {
     waits_so_with(after, settled, |_, at| to_end > Duration::from_secs(2) && at + Duration::from_secs(1) >= Instant::now() + to_end)
 }
 
-/// The bound on the mean time of a write of 50 ms of the slow terminal, in microseconds: macOS
-/// wakes a sleep late on a busy runner (the macOS probe of #202 saw means of 87 to 197 ms).
-const WRITE_BOUND: f64 = if cfg!(target_os = "macos") { 400_000.0 } else { 150_000.0 };
+/// What a write of the digest may take beyond the longest write of the terminal, in microseconds:
+/// the cells and the cursor of the frame, and no second write.
+const WRITE_SLACK: f64 = 25_000.0;
 
 // BUDGET-2, FRAME-5, FRAME-9: with a terminal that takes 50 ms for each write, the time of a cycle
 // is the time of the core to the filled buffer, not the write; the 50 ms of each write are in
@@ -450,8 +458,8 @@ async fn a_slow_terminal_is_not_in_the_budget() {
     within_three_runs(|| async {
         let _ = std::fs::remove_dir_all(stats());
         let (mut app, mut start) = (two_notes(), Start::default());
-        let flushes = Flushes::default();
-        let terminal = Odd(TestBackend::new(80, 24), Takes::Time(Duration::from_millis(50)), false, flushes.clone());
+        let (flushes, took) = (Flushes::default(), std::sync::Arc::default());
+        let terminal = Odd(TestBackend::new(80, 24), Takes::Timed(Duration::from_millis(50), std::sync::Arc::clone(&took)), false, flushes.clone());
         let began = Instant::now();
         scripted(&mut app, &mut start, begin_measured, terminal, move |keys, flushes| {
             frame_after(flushes, began, "a frame with the cursor", |_, cursor| cursor.is_some());
@@ -480,8 +488,11 @@ async fn a_slow_terminal_is_not_in_the_budget() {
         assert_eq!(centroids.iter().map(|(_, count)| count).sum::<u64>(), counted, "the centroids hold each write: {digests:?}");
         let means: Vec<f64> = centroids.iter().map(|(mean, _)| *mean).collect();
         assert!(!means.is_empty() && means.iter().all(|mean| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
-        let fast = cycles.iter().all(|micros| *micros < 50_000) && means.iter().all(|mean| *mean < WRITE_BOUND);
-        fast.then_some(()).ok_or_else(|| format!("no cycle has the write: {cycles:?}; the writes take their time: {means:?}"))
+        // A write of the digest is one write of the terminal: at most the longest one that the
+        // terminal took, which a busy machine makes longer than 50 ms, and a little more.
+        let longest = took.lock().unwrap().iter().max().map_or(0.0, |write| write.as_micros() as f64);
+        let fast = cycles.iter().all(|micros| *micros < 50_000) && means.iter().all(|mean| *mean <= longest + WRITE_SLACK);
+        fast.then_some(()).ok_or_else(|| format!("no cycle has the write: {cycles:?}; the writes take their time: {means:?}, the longest write of the terminal {longest} µs"))
     })
     .await;
 }
