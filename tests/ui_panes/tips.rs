@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use std::path::{Path, PathBuf};
 use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
-use zendo::music::Output;
+use zendo::core::music::Output;
 use zendo::setup::config::UserConfig;
 
 const TIP: &str = "If a key does not work for you, double-click it to change it.";

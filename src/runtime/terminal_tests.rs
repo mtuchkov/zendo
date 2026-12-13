@@ -60,7 +60,7 @@ pub(super) const ENDS_WITHIN: Duration = WITHIN.saturating_mul(4);
 /// core asks for it, and the start is the same on a machine with a sound server and on one with
 /// none, as a runner of CI, whose output tells nothing (LOFI-3).
 pub(super) fn plays_nothing(start: &mut Start) {
-    start.music = crate::music::Output::Test;
+    start.music = crate::core::music::Output::Test;
 }
 
 /// A run of the loop of `app` with `begin` until it ends: the result and the time it took.

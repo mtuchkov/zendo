@@ -1,7 +1,30 @@
 //! The lofi music as a component (COMP-1, COMP-4; docs/zendo/lofi.md). Its model is
 //! `crate::music::Music`; its messages come from the parent, which knows the keys, the clicks and
-//! the runtime, and it tells the parent what to say and what to save (COMP-3).
-use crate::music::{Ask, Music, Output, State};
+//! the runtime, and it tells the parent what to say and what to save (COMP-3). It asks the player
+//! of the runtime with its own command, which the root wraps in `Cmd::Music` (COMP-5, COMP-6).
+use crate::music::{Music, State};
+
+/// Where the samples go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Output {
+    /// The audio output of this system: CoreAudio on macOS, a player on Linux (LOFI-14).
+    System,
+    /// An output that takes the commands and plays nothing, for the tests.
+    Test,
+    /// No output, as over SSH, for the tests (LOFI-3).
+    Missing,
+}
+
+/// What the music asks of the player of the runtime.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    /// Open the output.
+    Start(Output),
+    /// The music shall sound, or be silent.
+    Play(bool),
+    /// One chime in the music (LOFI-13).
+    Chime,
+}
 
 /// A message of the music.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +54,7 @@ pub enum Out {
     /// The music does not sound: the call needs the bell (LOFI-13).
     Ring,
     /// What the player of the runtime has to do.
-    Ask(Ask),
+    Ask(Cmd),
 }
 
 impl Music {
@@ -43,7 +66,7 @@ impl Music {
         out
     }
 
-    fn said(&mut self, msg: Msg, asks: &mut Vec<Ask>) -> Vec<Out> {
+    fn said(&mut self, msg: Msg, asks: &mut Vec<Cmd>) -> Vec<Out> {
         match msg {
             // Without the setting in the config, the question waits for the output (LOFI-12).
             Msg::Start(output) => {
@@ -52,7 +75,9 @@ impl Music {
             }
             Msg::Output(open) => self.output(open),
             // Without an audio output, say so (LOFI-3).
-            Msg::Toggle if self.state() == State::Unavailable => return vec![Out::Flash("music: no audio output".into())],
+            Msg::Toggle if self.state() == State::Unavailable => {
+                return vec![Out::Flash("music: no audio output".into())];
+            }
             Msg::Toggle => {
                 self.set(!self.on, asks);
                 return vec![self.save(if self.on { "music on" } else { "music off" })];
@@ -63,7 +88,16 @@ impl Music {
             Msg::Answer(keep) => {
                 (self.asking, self.asked) = (false, true);
                 self.set(keep, asks);
-                return vec![Out::Save { on: self.on, word: if keep { "music on at each start" } else { "music off" }.to_string(), how: !keep }];
+                return vec![Out::Save {
+                    on: self.on,
+                    word: if keep {
+                        "music on at each start"
+                    } else {
+                        "music off"
+                    }
+                    .to_string(),
+                    how: !keep,
+                }];
             }
         }
         // The question of the first start opens once the output plays (LOFI-12).
@@ -74,7 +108,11 @@ impl Music {
     }
 
     fn save(&self, word: &str) -> Out {
-        Out::Save { on: self.on, word: word.to_string(), how: false }
+        Out::Save {
+            on: self.on,
+            word: word.to_string(),
+            how: false,
+        }
     }
 }
 

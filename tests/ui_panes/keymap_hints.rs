@@ -246,7 +246,7 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     let mut a = common::app_with_keys(&root, SCREEN_KEYS);
     assert!(a.key_help.problems().is_empty(), "{:?}", a.key_help.problems());
     // The question of the first start of the music, its two answers, and what its answer says.
-    a.music_msg(zendo::core::music::Msg::Start(zendo::music::Output::Test));
+    a.music_msg(zendo::core::music::Msg::Start(zendo::core::music::Output::Test));
     assert!(a.music.asking, "the question of the music is open");
     let asks = screen(&mut a);
     assert!(asks.contains("[ keep on · Y ]") && asks.contains("[ turn off · N ]"), "the answers name their keys:\n{asks}");

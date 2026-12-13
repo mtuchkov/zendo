@@ -366,8 +366,6 @@ src/core/lsp_tests.rs
 src/core/meta.rs
 src/core/meta_tests.rs
 src/core/mod.rs
-src/core/music.rs
-src/core/music_tests.rs
 src/core/names.rs
 src/core/names_tests.rs
 src/core/nav.rs
@@ -603,8 +601,6 @@ src/main_args.rs
 src/main_tests.rs
 src/mcp/mod.rs
 src/mcp/mod_tests.rs
-src/music/mod.rs
-src/music/mod_tests.rs
 src/music/output.rs
 src/music/synth.rs
 src/music/synth/band.rs

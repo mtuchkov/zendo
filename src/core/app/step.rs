@@ -219,7 +219,7 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::UpdateFound(found) => crate::core::app::upgrade::version_msg(app, cmds, crate::core::version::Msg::Found(found)),
         Msg::SyncLabel(label) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Sync(label))),
-        Msg::MusicOutput(open) => crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Output(open)),
+        Msg::Music(msg) => crate::core::app::music::music_msg(app, cmds, msg),
         Msg::Procs { me, procs, exist } => crate::core::app::background::on_procs(app, cmds, me, &procs, &exist),
         Msg::StopRefused { pgid, label } => {
             crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Refused { pgid, label });

@@ -59,7 +59,7 @@ impl Msg {
             Msg::FontsSeen { .. } => "FontsSeen",
             Msg::FontSet { .. } => "FontSet",
             Msg::SyncLabel(_) => "SyncLabel",
-            Msg::MusicOutput(_) => "MusicOutput",
+            Msg::Music(_) => "Music",
             Msg::UpdateFound(_) => "UpdateFound",
             Msg::TipsLoaded(_) => "TipsLoaded",
             Msg::Procs { .. } => "Procs",

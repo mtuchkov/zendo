@@ -1,7 +1,7 @@
 //! Lofi music that zendo makes itself (docs/zendo/lofi.md, ADR 0006). The synth runs in the audio
 //! thread; the rest of zendo sees only commands (start, stop, chime) and one state (LOFI-4).
-pub mod synth;
 mod output;
+pub mod synth;
 mod tell;
 
 pub use tell::Tell;
@@ -9,6 +9,8 @@ pub use tell::Tell;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+
+use crate::core::music::{Cmd, Output};
 
 /// The audio output that the music would use, or why there is none (LOFI-3, LOFI-14).
 pub fn probe() -> Result<String, String> {
@@ -22,17 +24,6 @@ pub enum State {
     Stopped,
     /// The machine has no audio output (LOFI-3).
     Unavailable,
-}
-
-/// Where the samples go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Output {
-    /// The audio output of this system: CoreAudio on macOS, a player on Linux (LOFI-14).
-    System,
-    /// An output that takes the commands and plays nothing, for the tests.
-    Test,
-    /// No output, as over SSH, for the tests (LOFI-3).
-    Missing,
 }
 
 /// The output opens on its own thread, so the screen does not wait for it (LOFI-4).
@@ -54,7 +45,12 @@ pub struct Control {
 
 impl Default for Control {
     fn default() -> Self {
-        Control { playing: AtomicBool::new(false), chimes: AtomicU32::new(0), status: AtomicU8::new(OPENING), tell: None }
+        Control {
+            playing: AtomicBool::new(false),
+            chimes: AtomicU32::new(0),
+            status: AtomicU8::new(OPENING),
+            tell: None,
+        }
     }
 }
 
@@ -73,7 +69,9 @@ impl Control {
     /// output can become open: a failure that came first stays.
     pub(crate) fn report(&self, open: bool) {
         if open {
-            let _ = self.status.compare_exchange(OPENING, OPEN, Ordering::Relaxed, Ordering::Relaxed);
+            let _ =
+                self.status
+                    .compare_exchange(OPENING, OPEN, Ordering::Relaxed, Ordering::Relaxed);
         } else {
             self.status.store(FAILED, Ordering::Relaxed);
         }
@@ -103,19 +101,8 @@ pub(crate) fn follow(control: &Control, synth: &mut synth::Synth, chimes: &mut u
     }
 }
 
-/// What the model asks of the player of the runtime.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ask {
-    /// Open the output.
-    Start(Output),
-    /// The music shall sound, or be silent.
-    Play(bool),
-    /// One chime in the music (LOFI-13).
-    Chime,
-}
-
-/// The player of the runtime: it has the audio thread, and the model asks it with `Ask`
-/// (ADR 0028).
+/// The player of the runtime: it has the audio thread, and the model asks it with the command of
+/// the music, `core::music::Cmd` (ADR 0028).
 #[derive(Default)]
 pub struct Player {
     control: Arc<Control>,
@@ -126,17 +113,26 @@ pub struct Player {
 impl Player {
     /// A player that tells `tell` when its output opens or dies (LOFI-3, ASYNC-1).
     pub fn telling(tell: Tell) -> Self {
-        Player { control: Arc::default(), tell: Some(tell::Teller::new(tell)) }
+        Player {
+            control: Arc::default(),
+            tell: Some(tell::Teller::new(tell)),
+        }
     }
 
-    pub fn ask(&mut self, ask: Ask) {
+    pub fn ask(&mut self, ask: Cmd) {
         match ask {
             // The system output opens on its own thread and does not keep the screen waiting
             // (LOFI-4).
-            Ask::Start(output) => {
+            Cmd::Start(output) => {
                 let playing = self.control.playing();
-                let tell = self.tell.as_ref().map(|teller| (Arc::clone(teller), teller.restart()));
-                self.control = Arc::new(Control { tell, ..Control::default() });
+                let tell = self
+                    .tell
+                    .as_ref()
+                    .map(|teller| (Arc::clone(teller), teller.restart()));
+                self.control = Arc::new(Control {
+                    tell,
+                    ..Control::default()
+                });
                 self.control.playing.store(playing, Ordering::Relaxed);
                 match output {
                     Output::System => output::start(self.control.clone()),
@@ -144,8 +140,8 @@ impl Player {
                     Output::Missing => self.control.report(false),
                 }
             }
-            Ask::Play(on) => self.control.playing.store(on, Ordering::Relaxed),
-            Ask::Chime => drop(self.control.chimes.fetch_add(1, Ordering::Relaxed)),
+            Cmd::Play(on) => self.control.playing.store(on, Ordering::Relaxed),
+            Cmd::Chime => drop(self.control.chimes.fetch_add(1, Ordering::Relaxed)),
         }
     }
 
@@ -180,22 +176,35 @@ pub struct Music {
 impl Default for Music {
     fn default() -> Self {
         // No config file: `App::new` names it (`Config::user_config`). Not started: no output.
-        Music { on: true, asked: true, ask_pending: false, asking: false, focused: true, config: PathBuf::new(), open: false, chimes: 0 }
+        Music {
+            on: true,
+            asked: true,
+            ask_pending: false,
+            asking: false,
+            focused: true,
+            config: PathBuf::new(),
+            open: false,
+            chimes: 0,
+        }
     }
 }
 
 impl Music {
     /// The setting of the config: on without it (LOFI-11).
     pub fn from_config(user: &crate::setup::config::UserConfig) -> Self {
-        Music { on: user.music.unwrap_or(true), asked: user.music.is_some(), ..Default::default() }
+        Music {
+            on: user.music.unwrap_or(true),
+            asked: user.music.is_some(),
+            ..Default::default()
+        }
     }
 
     /// Ask for `output`; the music plays if the user wants it. The output of the system opens
     /// later: the runtime tells when it plays. The output of a test plays at once. What the
     /// player has to do goes into `asks`, here and in the other changes.
-    pub fn start(&mut self, output: Output, asks: &mut Vec<Ask>) {
+    pub fn start(&mut self, output: Output, asks: &mut Vec<Cmd>) {
         self.open = output == Output::Test;
-        asks.push(Ask::Start(output));
+        asks.push(Cmd::Start(output));
         self.sync(asks);
     }
 
@@ -218,24 +227,24 @@ impl Music {
     }
 
     /// Turn the music on or off (LOFI-8).
-    pub fn set(&mut self, on: bool, asks: &mut Vec<Ask>) {
+    pub fn set(&mut self, on: bool, asks: &mut Vec<Cmd>) {
         self.on = on;
         self.sync(asks);
     }
 
     /// The terminal got or lost the focus (LOFI-15).
-    pub fn focus(&mut self, focused: bool, asks: &mut Vec<Ask>) {
+    pub fn focus(&mut self, focused: bool, asks: &mut Vec<Cmd>) {
         self.focused = focused;
         self.sync(asks);
     }
 
     /// A chime in the music, if the music sounds; false otherwise, so the system sound rings
     /// (LOFI-13).
-    pub fn chime(&mut self, asks: &mut Vec<Ask>) -> bool {
+    pub fn chime(&mut self, asks: &mut Vec<Cmd>) -> bool {
         let sounds = self.sounds();
         if sounds {
             self.chimes += 1;
-            asks.push(Ask::Chime);
+            asks.push(Cmd::Chime);
         }
         sounds
     }
@@ -245,8 +254,8 @@ impl Music {
         self.chimes
     }
 
-    fn sync(&self, asks: &mut Vec<Ask>) {
-        asks.push(Ask::Play(self.on && self.focused));
+    fn sync(&self, asks: &mut Vec<Cmd>) {
+        asks.push(Cmd::Play(self.on && self.focused));
     }
 }
 

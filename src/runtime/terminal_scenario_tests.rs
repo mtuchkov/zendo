@@ -239,7 +239,7 @@ fn updates_now() -> Vec<(&'static str, String)> {
 /// message of each answer: the start of the music tells its output, which is the output of a test
 /// (`recorded`), so that it opens on each machine. A test whose disk answers more (`answers`) adds
 /// its commands.
-const STARTS: [(&str, &str); 1] = [("Music(Start(", "MusicOutput")];
+const STARTS: [(&str, &str); 1] = [("Music(Start(", "Music")];
 
 /// Each command of the record that gets an answer has it: the source of the disk told its facts
 /// once for each subscription to a look and once for each `LookAtDisk` of the core, as in
