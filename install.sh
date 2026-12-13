@@ -9,8 +9,8 @@
 #
 # Environment:
 #   ZENDO_REPO        git URL to build from (default: HTTPS, then SSH); no release download
-#   ZENDO_RELEASES    where the releases are (tests use file://): <url>/latest holds the tag,
-#                     and <url>/download/<tag>/<asset> is an asset, as on GitHub
+#   ZENDO_RELEASES    where the releases are (tests use file://): <url>/latest holds the URL of
+#                     the page of the latest tag, and <url>/download/<tag>/<asset> is an asset
 #   ZENDO_NO_SETUP=1  do not run `zendo setup` at the end
 #   ZENDO_NO_RC=1     do not add ~/.cargo/bin to your shell rc file
 
@@ -87,11 +87,11 @@ skip() {
 # API, so it has no rate limit. Empty when there is no release.
 latest_tag() {
 	if [ -n "${ZENDO_RELEASES:-}" ]; then
-		tag="$(curl -fsSL --proto-redir '=https' "$ZENDO_RELEASES/latest" 2>/dev/null | head -n 1)"
+		url="$(curl -fsSL --proto-redir '=https' "$ZENDO_RELEASES/latest" 2>/dev/null | head -n 1)"
 	else
 		url="$(curl -fsSLI --proto-redir '=https' -o /dev/null -w '%{url_effective}' "$RELEASES/latest" 2>/dev/null)"
-		tag="${url##*/tag/}"
 	fi
+	tag="${url##*/tag/}"
 	case "$tag" in v[0-9]*) ;; *) tag="" ;; esac
 	case "$tag" in *[!A-Za-z0-9._-]*) tag="" ;; esac
 }

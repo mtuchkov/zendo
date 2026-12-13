@@ -60,4 +60,5 @@ and Rust.
 Tests that verify detailed requirements: `detects_the_npm_tls_error_from_the_field` (CMD-6),
 `system_ca_is_appended_once` (CMD-6), `an_empty_or_relative_xdg_folder_counts_as_not_set` (CMD-21), `installer_runs_without_a_terminal`
 (CMD-36, CMD-37, CMD-38), `a_sum_file_without_the_line_of_the_archive_stops` (CMD-37),
-`rosetta_counts_as_arm64` (CMD-39), `a_program_that_does_not_start_builds_from_source` (CMD-38).
+`rosetta_counts_as_arm64` (CMD-39), `a_program_that_does_not_start_builds_from_source` (CMD-38),
+`a_latest_page_without_a_safe_tag_builds_from_source` (CMD-38).

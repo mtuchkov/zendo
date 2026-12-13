@@ -50,7 +50,8 @@ impl Machine {
             dir.join("cargo-called").display()
         );
         write_exe(&stubs.join("cargo"), &cargo);
-        std::fs::write(dir.join("releases/latest"), format!("v{VERSION}\n")).unwrap();
+        // The page that GitHub's `releases/latest` leads to; the script reads its tag the same way.
+        std::fs::write(dir.join("releases/latest"), format!("https://github.com/mtuchkov/zendo/releases/tag/v{VERSION}\n")).unwrap();
         Machine { dir }
     }
 
@@ -207,5 +208,23 @@ fn a_sum_file_without_the_line_of_the_archive_stops() {
         m.sums(&[format!("{sum}  {}", other.replace("{name}", &name))]);
         let out = m.install();
         m.stopped_with_the_old_zendo(&out);
+    }
+}
+
+// CMD-38: the page of the latest release names no tag (GitHub leads to `…/releases` when there is
+// no release), or a tag that is not safe in a path: the installer builds from source and installs
+// no program of the release.
+#[test]
+fn a_latest_page_without_a_safe_tag_builds_from_source() {
+    let pages = [("no-tag", "https://github.com/mtuchkov/zendo/releases".to_string()), ("unsafe-tag", format!("https://github.com/mtuchkov/zendo/releases/tag/v{VERSION}/../../x"))];
+    for (case, page) in pages {
+        let m = Machine::new(&format!("page-{case}"), "Linux", "x86_64", "0");
+        m.good_release(LINUX_X64, RELEASE_BIN);
+        std::fs::write(m.dir.join("releases/latest"), format!("{page}\n")).unwrap();
+        let out = m.install();
+        assert!(out.status.success(), "the source build succeeds: {}", text(&out));
+        assert!(m.cargo_called().is_some(), "cargo builds from source: {}", text(&out));
+        assert!(std::fs::read_to_string(m.installed()).unwrap().contains("(source)"), "{}", text(&out));
+        assert!(!m.installed_mock().exists(), "no program of the release is installed: {}", text(&out));
     }
 }
