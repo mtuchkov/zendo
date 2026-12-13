@@ -119,8 +119,8 @@ impl Overlays {
 }
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
-/// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 14] {
+/// order. The key float opens and closes the stack with its messages (`rekey::Out`).
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 13] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
@@ -130,7 +130,6 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 14] {
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::WatchLimit, app.watch_limit.asking().is_some()),
         (Overlay::Tips, app.tips.open()),
-        (Overlay::KeyFloat, app.rekey.float().is_some()),
         (Overlay::ExternalQuestion, app.docs.writer().asks_external()),
         (Overlay::Conflict, app.docs.conflicts().shown().is_some()),
         (Overlay::CodexTrust, app.machine.codex.asking()),

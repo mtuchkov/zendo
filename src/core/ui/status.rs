@@ -54,7 +54,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
         for (rect, target) in super::rekey::hint_targets(app, &k, &acts, x, area.y) {
             fr.key_targets.push((rect, target));
         }
-        let button = app.rekey.button().is_some_and(|b| fr.key_targets.iter().any(|(r, t)| *t == b && r.x >= x && r.x < x + k.width() as u16));
+        let button = app.rekey.view().button.is_some_and(|b| fr.key_targets.iter().any(|(r, t)| *t == b && r.x >= x && r.x < x + k.width() as u16));
         let style = if button { Style::new().fg(t.bg).bg(t.acc2) } else { Style::new().fg(t.fg) };
         x += (k.width() + v.width() + 4) as u16;
         spans.push(Span::styled(k, style));

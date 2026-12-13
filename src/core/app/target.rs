@@ -2,7 +2,7 @@
 //! it draws for the mouse; the runtime keeps their places of the last frame, and gives the core
 //! the elements under the pointer, with the position inside each one. The core gets no
 //! coordinate of the screen (MOUSE-1, MOUSE-7).
-use super::rekey::{FloatButton, KeyTarget};
+use crate::core::rekey::{FloatButton, KeyTarget};
 use super::*;
 
 /// An element of the screen that the mouse can use.

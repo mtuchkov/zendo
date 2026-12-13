@@ -22,9 +22,6 @@ pub(crate) fn api_tick(app: &mut App, cmds: &mut crate::core::app::Commands) {
 /// The light model answered one question, or failed. An error of the names shows once
 /// (NAMES-19).
 pub(crate) fn api_answer(app: &mut App, cmds: &mut crate::core::app::Commands, question: Question, answer: Result<String, String>) {
-    if let Question::Keys(generation) = question {
-        return crate::core::app::key_hints::hints_answer(app, generation, answer.ok());
-    }
     if let Question::Lost(ticket) = question {
         return crate::core::app::conflict::explained(app, cmds, ticket, answer);
     }

@@ -56,7 +56,7 @@ tea_edges_past_the_parent = 238
 # also in a Box, an Rc or an Arc, an enum of the child whose name ends with `Msg` or `Cmd`, or an
 # enum that one of them carries directly (an answer), and no other field holds a type of a
 # component other than the parent (#243). #187 lowers it with each component.
-tea_flat_messages = 129
+tea_flat_messages = 127
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).

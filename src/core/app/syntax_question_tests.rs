@@ -66,6 +66,25 @@ fn the_question_waits_for_a_pause_of_the_keys() {
     assert!(question(asking).contains("`.f` and 2 more"), "{}", question(asking));
 }
 
+// SYNTAX-13, OVERLAY-1: while the key float shows, the question waits; it shows after the float
+// closed and the keys paused.
+#[test]
+fn the_question_waits_while_the_key_float_shows() {
+    let mut app = App { keys: crate::keys::Keymap::defaults(), ..app() };
+    let target = crate::core::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key: crate::keys::KeySeq::parse("j").expect("a key") };
+    let active = crate::core::app::fit::active(&app);
+    for _ in 0..2 {
+        crate::core::app::step::update(&mut app, Msg::Rekey(crate::core::rekey::Msg::Click { target, active }), crate::testing::now());
+    }
+    found(&mut app, &["proto"]);
+    assert!(app.syntaxes.asking().is_none(), "the key float shows: the question waits");
+    send(&mut app, KeyCode::Esc);
+    assert!(app.rekey.float().is_none(), "esc closed the float");
+    let due = crate::core::app::wake::timers(&app).into_iter().find(|(name, _)| *name == "syntaxes").and_then(|(_, at)| at).expect("a wake of the question");
+    crate::core::app::step::update(&mut app, Msg::Tick, crate::testing::at(due));
+    assert!(app.syntaxes.asking().is_some(), "the question shows after the float");
+}
+
 // SYNTAX-2, SYNTAX-15: `esc` closes the popup with no answer: nothing is written, and the next start asks
 // again.
 #[test]

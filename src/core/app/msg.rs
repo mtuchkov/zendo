@@ -132,6 +132,10 @@ pub enum Msg {
     /// A message of the background processes, which the root passes on to them (COMP-5): the
     /// runtime tells with it a scan of the process tree, and a group that got no stop signal.
     Background(crate::core::background::Msg),
+    /// A message of the change of a key, which the root passes on to it (COMP-5): the runtime
+    /// tells with it the end of a write of the keys and the answer of the light model (REKEY-2,
+    /// REKEY-7, REKEY-27).
+    Rekey(crate::core::rekey::Msg<crate::core::app::rekey::Active>),
     /// What is new in the terminals: their facts, the ones that ended, the messages of Claude
     /// Code.
     Terms(Box<crate::session::News>),
@@ -190,24 +194,11 @@ pub enum Msg {
     FileDone { op: FileOp, result: Result<Option<String>, Refusal> },
     /// The change of a setting in the config ended.
     ConfigSet { setting: Setting, failure: Option<String> },
-    /// The write of the keys of an action ended: the keymap as it is now, or the failure.
-    KeysWritten { word: String, result: Result<Box<KeysNow>, String> },
     /// The languages of a checkout, or an event of a language server (ADR 0037).
     Lsp(crate::core::lsp::News),
     /// The facts of the disk of each file of the question `ticket` of the tabs of session
     /// `session`, of which the tabs make whose it is (TABS-21, TABS-22).
     TabsWhose { session: usize, ticket: Ticket, files: crate::core::tabs::whose::Files, facts: Vec<crate::core::tabs::whose::Facts>, rules: Vec<PathBuf> },
-}
-
-/// The keymap after a write of keys, read again from the config.
-#[derive(Debug)]
-pub struct KeysNow {
-    /// The file that got the keys.
-    pub path: PathBuf,
-    pub keys: crate::keys::Keymap,
-    pub problems: Vec<String>,
-    /// The keymap file that the config names.
-    pub file: Option<String>,
 }
 
 #[path = "msg_kind.rs"]

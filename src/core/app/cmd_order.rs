@@ -9,7 +9,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::FindLink { .. } => true,
-            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
+            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::HashNote { .. } | Cmd::Spare { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) | Cmd::TabsWhose { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::FindUncovered { .. } | Cmd::LoadSyntaxes { .. } | Cmd::ListFolders { .. } | Cmd::Forks(_) | Cmd::Base(_) => false,
@@ -21,9 +21,13 @@ impl Cmd {
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.
             Cmd::Background(_) | Cmd::Log(_) => true,
-            Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
+            Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Ask { .. }, .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } | Cmd::LoadStructure { .. } => true,
         }
     }
 }
+
+#[cfg(test)]
+#[path = "cmd_order_tests.rs"]
+mod tests;

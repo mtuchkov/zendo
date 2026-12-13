@@ -7,8 +7,8 @@ use common::WITHIN;
 use common::rekey::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::Instant;
-use zendo::agent::api::Question;
 use zendo::core::app::{Cmd, Msg};
+use zendo::core::rekey;
 use zendo::keys::{KeySeq, Pane};
 
 /// The light model of the key hints at the mock: `haiku` with low effort (REKEY-6).
@@ -58,12 +58,13 @@ fn the_user_presses_keys_while_the_model_thinks() {
 /// the generation of the question.
 fn tab_asks(a: &mut App) -> u64 {
     let asked = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)), a.now());
-    asked.iter().find_map(|c| if let Cmd::AskApi { question: Question::Keys(g), .. } = c { Some(*g) } else { None }).expect("a question to the model")
+    asked.iter().find_map(|c| if let Cmd::Rekey { ask: rekey::Cmd::Ask { generation, .. }, .. } = c { Some(*generation) } else { None }).expect("a question to the model")
 }
 
-/// The answer of the model to the question of generation `g`, as the runtime gives it.
+/// The answer of the model to the question of generation `g`, as the runtime gives it: no text
+/// after an error.
 fn answer(a: &mut App, g: u64, result: Result<&str, &str>) {
-    a.send(Msg::ApiAnswer { question: Question::Keys(g), result: result.map(str::to_string).map_err(str::to_string) });
+    a.send(Msg::Rekey(rekey::Msg::Answer { generation: g, text: result.ok().map(str::to_string) }));
 }
 
 /// REKEY-5: an answer that comes after the float closed changes nothing, also in the next float.

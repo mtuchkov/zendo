@@ -183,7 +183,7 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     }
     let works = (0..crate::session::SLOTS).any(|n| app.agent.cli().state(n) == Some(crate::session::State::Works));
     let waits = app.agent.link().running() && !app.agent.link().ready();
-    let moves = works || waits || app.agent.hold().is_some() || !app.bg.list().is_empty() || app.rekey.float().is_some() || app.agent.threads().values().any(|t| t.busy.is_some()) || crate::core::app::lsp::animates(app);
+    let moves = works || waits || app.agent.hold().is_some() || !app.bg.list().is_empty() || app.overlays.has(crate::core::app::overlays::Overlay::KeyFloat) || app.agent.threads().values().any(|t| t.busy.is_some()) || crate::core::app::lsp::animates(app);
     moves.then_some(Duration::from_millis(250))
 }
 

@@ -648,10 +648,6 @@ digraph app {
     label="core::app::jumps";
     "core::app::jumps::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::app::key_hints" {
-    label="core::app::key_hints";
-    "core::app::key_hints::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_core::app::link" {
     label="core::app::link";
     "core::app::link::AgentLink" [label="AgentLink"];
@@ -690,7 +686,6 @@ digraph app {
   subgraph "cluster_core::app::msg" {
     label="core::app::msg";
     "core::app::msg::Msg" [label="Msg"];
-    "core::app::msg::KeysNow" [label="KeysNow"];
   }
   subgraph "cluster_core::app::music" {
     label="core::app::music";
@@ -746,15 +741,6 @@ digraph app {
   subgraph "cluster_core::app::rekey" {
     label="core::app::rekey";
     "core::app::rekey::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::app::rekey::model" {
-    label="core::app::rekey::model";
-    "core::app::rekey::model::KeyTarget" [label="KeyTarget"];
-    "core::app::rekey::model::Choice" [label="Choice"];
-    "core::app::rekey::model::FloatButton" [label="FloatButton"];
-    "core::app::rekey::model::KeyFloat" [label="KeyFloat"];
-    "core::app::rekey::model::Rekey" [label="Rekey"];
-    "core::app::rekey::model::Msg" [label="Msg"];
   }
   subgraph "cluster_core::app::say" {
     label="core::app::say";
@@ -1392,6 +1378,31 @@ digraph app {
     "core::recaps::Recaps" [label="Recaps"];
     "core::recaps::Msg" [label="Msg"];
     "core::recaps::Out" [label="Out"];
+  }
+  subgraph "cluster_core::rekey" {
+    label="core::rekey";
+    "core::rekey::KeyTarget" [label="KeyTarget"];
+    "core::rekey::Choice" [label="Choice"];
+    "core::rekey::FloatButton" [label="FloatButton"];
+    "core::rekey::KeyFloat" [label="KeyFloat"];
+    "core::rekey::Rekey" [label="Rekey"];
+  }
+  subgraph "cluster_core::rekey::hints" {
+    label="core::rekey::hints";
+    "core::rekey::hints::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::rekey::msg" {
+    label="core::rekey::msg";
+    "core::rekey::msg::Msg" [label="Msg"];
+    "core::rekey::msg::KeysNow" [label="KeysNow"];
+    "core::rekey::msg::Cmd" [label="Cmd"];
+    "core::rekey::msg::Out" [label="Out"];
+  }
+  subgraph "cluster_core::rekey::view" {
+    label="core::rekey::view";
+    "core::rekey::view::fn" [label="fn", shape=note];
+    "core::rekey::view::Look" [label="Look"];
+    "core::rekey::view::Shown" [label="Shown"];
   }
   subgraph "cluster_core::reviews" {
     label="core::reviews";
@@ -4083,7 +4094,7 @@ digraph app {
   "core::app::base_pick::fn" -> "core::app::App" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::base_pick::fn" -> "core::app::rekey::model::Msg" [label="uses"];
+  "core::app::base_pick::fn" -> "core::app::rekey::fn" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::tree::fn" [label="uses"];
@@ -4096,6 +4107,7 @@ digraph app {
   "core::app::base_pick::fn" -> "core::base_pick::git::Found" [label="uses"];
   "core::app::base_pick::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::base_pick::fn" -> "core::docs::Msg" [label="uses"];
+  "core::app::base_pick::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "core::app::base_pick::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::base_pick::fn" -> "core::shared::At" [label="reads"];
   "core::app::base_pick::fn" -> "docs::tree::View" [label="uses"];
@@ -4459,7 +4471,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::link_open::NoLink" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::link_open::LinkAsk" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::own_text::OwnText" [label="has"];
-  "core::app::cmd::Cmd" -> "core::app::rekey::model::KeyTarget" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::writes::base::BaseHash" [label="has"];
@@ -4473,6 +4484,8 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::lsp::msgs::LspCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::music::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::pointer::msg::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::tabs::whose::Files" [label="has"];
@@ -4481,7 +4494,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "docs::disk::Look" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Source" [label="has"];
   "core::app::cmd::Cmd" -> "docs::tree::scan::Scan" [label="has"];
-  "core::app::cmd::Cmd" -> "keys::seq::KeySeq" [label="has"];
   "core::app::cmd::Cmd" -> "setup::config::profile::Kind" [label="has"];
   "core::app::cmd::Cmd" -> "setup::config::repo_file::Sources" [label="has"];
   "core::app::cmd::Cmd" -> "telemetry::Event" [label="has"];
@@ -5399,7 +5411,7 @@ digraph app {
   "core::app::fit::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::fit::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::app::read::large::fn" [label="uses"];
-  "core::app::fit::fn" -> "core::app::rekey::model::Msg" [label="uses"];
+  "core::app::fit::fn" -> "core::app::rekey::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::fit::fn" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::app::work::work_msg::Msg" [label="uses"];
@@ -5410,6 +5422,7 @@ digraph app {
   "core::app::fit::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::fit::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::editor::Msg" [label="uses"];
+  "core::app::fit::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::fit::fn" -> "core::shared::At" [label="uses"];
   "core::app::fit::fn" -> "core::side::Msg" [label="uses"];
@@ -5782,23 +5795,6 @@ digraph app {
   "core::app::jumps::fn" -> "core::tabs::Msg" [label="uses"];
   "core::app::jumps::fn" -> "core::tabs::Out" [label="uses"];
   "core::app::jumps::fn" -> "setup::state::LastDoc" [label="uses"];
-  "core::app::key_hints::fn" -> "agent::api::ask::Question" [label="uses"];
-  "core::app::key_hints::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "core::app::key_hints::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::key_hints::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::key_hints::fn" -> "core::app::App" [label="reads"];
-  "core::app::key_hints::fn" -> "core::app::App" [label="uses"];
-  "core::app::key_hints::fn" -> "core::app::rekey::model::KeyTarget" [label="reads"];
-  "core::app::key_hints::fn" -> "core::app::rekey::model::KeyTarget" [label="uses"];
-  "core::app::key_hints::fn" -> "core::app::rekey::model::Rekey" [label="reads"];
-  "core::app::key_hints::fn" -> "core::app::rekey::model::Msg" [label="uses"];
-  "core::app::key_hints::fn" -> "keys::actions::fn" [label="uses"];
-  "core::app::key_hints::fn" -> "keys::free::fn" [label="uses"];
-  "core::app::key_hints::fn" -> "keys::key::Key" [label="uses"];
-  "core::app::key_hints::fn" -> "keys::Keymap" [label="uses"];
-  "core::app::key_hints::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::key_hints::fn" -> "keys::seq::KeySeq" [label="uses"];
-  "core::app::key_hints::fn" -> "setup::config::profile::Names" [label="uses"];
   "core::app::link::AgentLink" -> "agent::api::ask::Question" [label="has"];
   "core::app::link::AgentLink" -> "agent::api::ask::Question" [label="uses"];
   "core::app::link::AgentLink" -> "agent::api::Api" [label="uses"];
@@ -5908,7 +5904,6 @@ digraph app {
   "core::app::App" -> "core::app::link_open::model::LinkWait" [label="has"];
   "core::app::App" -> "core::app::new::Facts" [label="has"];
   "core::app::App" -> "core::app::overlays::Overlays" [label="has"];
-  "core::app::App" -> "core::app::rekey::model::Rekey" [label="has"];
   "core::app::App" -> "core::app::steps::model::StepWait" [label="has"];
   "core::app::App" -> "core::app::tab::model::TabRun" [label="has"];
   "core::app::App" -> "core::app::wake::Wakes" [label="has"];
@@ -5922,6 +5917,7 @@ digraph app {
   "core::app::App" -> "core::nav::Nav" [label="has"];
   "core::app::App" -> "core::picker::ThemePicker" [label="has"];
   "core::app::App" -> "core::pointer::Pointer" [label="has"];
+  "core::app::App" -> "core::rekey::Rekey" [label="has"];
   "core::app::App" -> "core::shared::Focus" [label="has"];
   "core::app::App" -> "core::shared::At" [label="has"];
   "core::app::App" -> "core::side::SidePanels" [label="has"];
@@ -6061,7 +6057,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::conflicts::Found" [label="has"];
   "core::app::msg::Msg" -> "core::app::forks::io::Told" [label="has"];
   "core::app::msg::Msg" -> "core::app::link_open::NoLink" [label="has"];
-  "core::app::msg::Msg" -> "core::app::msg::KeysNow" [label="has"];
   "core::app::msg::Msg" -> "core::app::new::Saved" [label="has"];
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::app::work::Diffed" [label="has"];
@@ -6075,6 +6070,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
   "core::app::msg::Msg" -> "core::music::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::pointer::msg::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::msg::Msg" -> "core::syntax_ask::SyntaxMsg" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
@@ -6095,7 +6091,6 @@ digraph app {
   "core::app::msg::Msg" -> "session::facts::Snap" [label="has"];
   "core::app::msg::Msg" -> "text::markdown::kept::Kept" [label="has"];
   "core::app::msg::Msg" -> "text::shared::Shared" [label="has"];
-  "core::app::msg::KeysNow" -> "keys::Keymap" [label="has"];
   "core::app::music::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::music::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::music::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -6146,7 +6141,7 @@ digraph app {
   "core::app::new::fn" -> "core::app::new::Machine" [label="reads"];
   "core::app::new::fn" -> "core::app::new::Machine" [label="uses"];
   "core::app::new::fn" -> "core::app::note_tabs::fn" [label="uses"];
-  "core::app::new::fn" -> "core::app::rekey::model::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::app::rekey::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::step::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::note_tabs::colors::fn" [label="uses"];
@@ -6167,6 +6162,7 @@ digraph app {
   "core::app::new::fn" -> "core::key_seq::KeySeq" [label="uses"];
   "core::app::new::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::new::fn" -> "core::recaps::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "core::app::new::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::new::fn" -> "core::shared::At" [label="reads"];
   "core::app::new::fn" -> "core::shared::At" [label="uses"];
@@ -6253,7 +6249,6 @@ digraph app {
   "core::app::overlays::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::overlays::fn" -> "core::app::overlays::Panel" [label="uses"];
   "core::app::overlays::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::overlays::fn" -> "core::app::rekey::model::Rekey" [label="reads"];
   "core::app::overlays::fn" -> "core::base_pick::BasePick" [label="reads"];
   "core::app::overlays::fn" -> "core::codex_trust::CodexTrust" [label="reads"];
   "core::app::overlays::fn" -> "core::docs::Docs" [label="reads"];
@@ -6394,55 +6389,20 @@ digraph app {
   "core::app::rekey::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::rekey::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::rekey::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::rekey::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::rekey::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::rekey::fn" -> "core::app::key_hints::fn" [label="uses"];
   "core::app::rekey::fn" -> "core::app::App" [label="reads"];
   "core::app::rekey::fn" -> "core::app::App" [label="uses"];
-  "core::app::rekey::fn" -> "core::app::msg::KeysNow" [label="uses"];
-  "core::app::rekey::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::rekey::fn" -> "core::app::rekey::model::KeyTarget" [label="uses"];
-  "core::app::rekey::fn" -> "core::app::rekey::model::Choice" [label="uses"];
-  "core::app::rekey::fn" -> "core::app::rekey::model::FloatButton" [label="uses"];
-  "core::app::rekey::fn" -> "core::app::rekey::model::KeyFloat" [label="uses"];
-  "core::app::rekey::fn" -> "core::app::rekey::model::Rekey" [label="reads"];
-  "core::app::rekey::fn" -> "core::app::rekey::model::Msg" [label="uses"];
+  "core::app::rekey::fn" -> "core::app::overlays::Overlay" [label="uses"];
+  "core::app::rekey::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::rekey::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::rekey::fn" -> "core::app::target::Pointed" [label="uses"];
-  "core::app::rekey::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::rekey::fn" -> "core::help::Msg" [label="uses"];
+  "core::app::rekey::fn" -> "core::rekey::msg::Msg" [label="uses"];
+  "core::app::rekey::fn" -> "core::rekey::msg::Cmd" [label="uses"];
+  "core::app::rekey::fn" -> "core::rekey::msg::Out" [label="uses"];
   "core::app::rekey::fn" -> "core::shared::At" [label="reads"];
-  "core::app::rekey::fn" -> "keys::free::Clash" [label="uses"];
-  "core::app::rekey::fn" -> "keys::free::fn" [label="uses"];
-  "core::app::rekey::fn" -> "keys::key::Key" [label="uses"];
-  "core::app::rekey::fn" -> "keys::Keymap" [label="reads"];
-  "core::app::rekey::fn" -> "keys::seq::KeySeq" [label="uses"];
   "core::app::rekey::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
-  "core::app::rekey::model::KeyTarget" -> "keys::pane::Pane" [label="has"];
-  "core::app::rekey::model::KeyTarget" -> "keys::seq::KeySeq" [label="has"];
-  "core::app::rekey::model::FloatButton" -> "core::app::rekey::model::Choice" [label="has"];
-  "core::app::rekey::model::FloatButton" -> "keys::seq::KeySeq" [label="has"];
-  "core::app::rekey::model::KeyFloat" -> "core::app::rekey::model::KeyTarget" [label="has"];
-  "core::app::rekey::model::KeyFloat" -> "core::app::rekey::model::KeyTarget" [label="uses"];
-  "core::app::rekey::model::KeyFloat" -> "core::app::rekey::model::Choice" [label="has"];
-  "core::app::rekey::model::KeyFloat" -> "core::app::rekey::model::Choice" [label="uses"];
-  "core::app::rekey::model::KeyFloat" -> "keys::key::Key" [label="has"];
-  "core::app::rekey::model::KeyFloat" -> "keys::key::Key" [label="uses"];
-  "core::app::rekey::model::KeyFloat" -> "keys::seq::KeySeq" [label="has"];
-  "core::app::rekey::model::KeyFloat" -> "keys::seq::KeySeq" [label="uses"];
-  "core::app::rekey::model::Rekey" -> "agent::api::Api" [label="has"];
-  "core::app::rekey::model::Rekey" -> "agent::api::Api" [label="uses"];
-  "core::app::rekey::model::Rekey" -> "core::app::rekey::model::KeyTarget" [label="has"];
-  "core::app::rekey::model::Rekey" -> "core::app::rekey::model::KeyTarget" [label="uses"];
-  "core::app::rekey::model::Rekey" -> "core::app::rekey::model::Choice" [label="uses"];
-  "core::app::rekey::model::Rekey" -> "core::app::rekey::model::KeyFloat" [label="has"];
-  "core::app::rekey::model::Rekey" -> "core::app::rekey::model::KeyFloat" [label="uses"];
-  "core::app::rekey::model::Rekey" -> "core::app::rekey::model::Msg" [label="uses"];
-  "core::app::rekey::model::Rekey" -> "keys::seq::KeySeq" [label="uses"];
-  "core::app::rekey::model::Msg" -> "agent::api::Api" [label="has"];
-  "core::app::rekey::model::Msg" -> "core::app::rekey::model::KeyTarget" [label="has"];
-  "core::app::rekey::model::Msg" -> "core::app::rekey::model::Choice" [label="has"];
-  "core::app::rekey::model::Msg" -> "keys::key::Key" [label="has"];
-  "core::app::rekey::model::Msg" -> "keys::seq::KeySeq" [label="has"];
   "core::app::say::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::say::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6775,7 +6735,9 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::App" [label="reads"];
   "core::app::syntax_question::fn" -> "core::app::App" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::overlays::fn" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::syntax_question::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::syntax_question::fn" -> "core::chat_input::composer::Question" [label="uses"];
@@ -6826,9 +6788,9 @@ digraph app {
   "core::app::tab::model::TabRun" -> "keys::pane::Pane" [label="uses"];
   "core::app::tab::model::Msg" -> "keys::pane::Pane" [label="has"];
   "core::app::target::Target" -> "core::app::overlays::Overlay" [label="has"];
-  "core::app::target::Target" -> "core::app::rekey::model::KeyTarget" [label="has"];
-  "core::app::target::Target" -> "core::app::rekey::model::FloatButton" [label="has"];
   "core::app::target::Target" -> "core::codex_trust::Answer" [label="has"];
+  "core::app::target::Target" -> "core::rekey::KeyTarget" [label="has"];
+  "core::app::target::Target" -> "core::rekey::FloatButton" [label="has"];
   "core::app::target::Target" -> "core::shared::Focus" [label="has"];
   "core::app::target::Target" -> "core::watch_limit::Answer" [label="has"];
   "core::app::target::Target" -> "docs::tree::View" [label="has"];
@@ -7110,8 +7072,9 @@ digraph app {
   "core::app::wake::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::wake::fn" -> "core::app::App" [label="reads"];
   "core::app::wake::fn" -> "core::app::App" [label="uses"];
+  "core::app::wake::fn" -> "core::app::overlays::Overlay" [label="uses"];
+  "core::app::wake::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::wake::fn" -> "core::app::pointer::fn" [label="uses"];
-  "core::app::wake::fn" -> "core::app::rekey::model::Rekey" [label="reads"];
   "core::app::wake::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::app::wake::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::wake::fn" -> "core::app::version::fn" [label="uses"];
@@ -8092,6 +8055,69 @@ digraph app {
   "core::recaps::Recaps" -> "docs::disk::RecapInput" [label="uses"];
   "core::recaps::Msg" -> "docs::disk::RecapInput" [label="has"];
   "core::recaps::Out" -> "docs::disk::RecapInput" [label="has"];
+  "core::rekey::hints::fn" -> "core::rekey::KeyTarget" [label="uses"];
+  "core::rekey::hints::fn" -> "keys::actions::fn" [label="uses"];
+  "core::rekey::hints::fn" -> "keys::key::Key" [label="uses"];
+  "core::rekey::hints::fn" -> "keys::Keymap" [label="uses"];
+  "core::rekey::hints::fn" -> "keys::pane::Pane" [label="uses"];
+  "core::rekey::hints::fn" -> "keys::seq::KeySeq" [label="uses"];
+  "core::rekey::msg::Msg" -> "agent::api::Api" [label="has"];
+  "core::rekey::msg::Msg" -> "core::rekey::msg::KeysNow" [label="has"];
+  "core::rekey::msg::Msg" -> "core::rekey::KeyTarget" [label="has"];
+  "core::rekey::msg::Msg" -> "core::rekey::FloatButton" [label="has"];
+  "core::rekey::msg::KeysNow" -> "keys::Keymap" [label="has"];
+  "core::rekey::msg::Cmd" -> "agent::api::Api" [label="has"];
+  "core::rekey::msg::Cmd" -> "core::rekey::KeyTarget" [label="has"];
+  "core::rekey::msg::Cmd" -> "keys::seq::KeySeq" [label="has"];
+  "core::rekey::msg::Out" -> "core::rekey::msg::Cmd" [label="has"];
+  "core::rekey::msg::Out" -> "keys::Keymap" [label="has"];
+  "core::rekey::view::fn" -> "core::rekey::view::Look" [label="reads"];
+  "core::rekey::view::fn" -> "core::rekey::view::Look" [label="uses"];
+  "core::rekey::view::fn" -> "core::rekey::KeyTarget" [label="reads"];
+  "core::rekey::view::fn" -> "core::rekey::Choice" [label="uses"];
+  "core::rekey::view::fn" -> "core::rekey::FloatButton" [label="uses"];
+  "core::rekey::view::fn" -> "core::rekey::KeyFloat" [label="reads"];
+  "core::rekey::view::fn" -> "core::rekey::KeyFloat" [label="uses"];
+  "core::rekey::view::fn" -> "keys::Keymap" [label="uses"];
+  "core::rekey::view::fn" -> "keys::seq::fn" [label="uses"];
+  "core::rekey::view::fn" -> "keys::seq::KeySeq" [label="uses"];
+  "core::rekey::view::Shown" -> "core::rekey::KeyTarget" [label="has"];
+  "core::rekey::KeyTarget" -> "keys::pane::Pane" [label="has"];
+  "core::rekey::KeyTarget" -> "keys::seq::KeySeq" [label="has"];
+  "core::rekey::FloatButton" -> "core::rekey::Choice" [label="has"];
+  "core::rekey::FloatButton" -> "keys::seq::KeySeq" [label="has"];
+  "core::rekey::KeyFloat" -> "core::rekey::KeyTarget" [label="has"];
+  "core::rekey::KeyFloat" -> "core::rekey::KeyTarget" [label="uses"];
+  "core::rekey::KeyFloat" -> "core::rekey::Choice" [label="has"];
+  "core::rekey::KeyFloat" -> "core::rekey::Choice" [label="uses"];
+  "core::rekey::KeyFloat" -> "keys::key::Key" [label="has"];
+  "core::rekey::KeyFloat" -> "keys::key::Key" [label="uses"];
+  "core::rekey::KeyFloat" -> "keys::seq::KeySeq" [label="has"];
+  "core::rekey::KeyFloat" -> "keys::seq::KeySeq" [label="uses"];
+  "core::rekey::Rekey" -> "agent::api::Api" [label="has"];
+  "core::rekey::Rekey" -> "agent::api::Api" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::hints::fn" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::msg::Msg" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::msg::KeysNow" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::msg::Cmd" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::msg::Out" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::view::fn" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::view::Look" [label="reads"];
+  "core::rekey::Rekey" -> "core::rekey::view::Look" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::view::Shown" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::KeyTarget" [label="has"];
+  "core::rekey::Rekey" -> "core::rekey::KeyTarget" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::Choice" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::FloatButton" [label="uses"];
+  "core::rekey::Rekey" -> "core::rekey::KeyFloat" [label="has"];
+  "core::rekey::Rekey" -> "core::rekey::KeyFloat" [label="uses"];
+  "core::rekey::Rekey" -> "keys::free::Clash" [label="uses"];
+  "core::rekey::Rekey" -> "keys::free::fn" [label="uses"];
+  "core::rekey::Rekey" -> "keys::key::Key" [label="uses"];
+  "core::rekey::Rekey" -> "keys::Keymap" [label="reads"];
+  "core::rekey::Rekey" -> "keys::Keymap" [label="uses"];
+  "core::rekey::Rekey" -> "keys::seq::KeySeq" [label="uses"];
+  "core::rekey::Rekey" -> "setup::config::profile::Names" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::Review" [label="has"];
   "core::reviews::Reviews" -> "core::reviews::Review" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::fn" [label="uses"];
@@ -8646,11 +8672,11 @@ digraph app {
   "core::ui::float::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::float::fn" -> "text::editor::fn" [label="uses"];
   "core::ui::frame::Frame" -> "core::app::overlays::Overlay" [label="has"];
-  "core::ui::frame::Frame" -> "core::app::rekey::model::KeyTarget" [label="has"];
-  "core::ui::frame::Frame" -> "core::app::rekey::model::FloatButton" [label="has"];
   "core::ui::frame::Frame" -> "core::app::target::Target" [label="uses"];
   "core::ui::frame::Frame" -> "core::codex_trust::Answer" [label="has"];
   "core::ui::frame::Frame" -> "core::editor::writer::pass::Pass" [label="has"];
+  "core::ui::frame::Frame" -> "core::rekey::KeyTarget" [label="has"];
+  "core::ui::frame::Frame" -> "core::rekey::FloatButton" [label="has"];
   "core::ui::frame::Frame" -> "core::shared::Focus" [label="has"];
   "core::ui::frame::Frame" -> "core::shared::Focus" [label="uses"];
   "core::ui::frame::Frame" -> "core::shared::At" [label="has"];
@@ -8795,7 +8821,7 @@ digraph app {
   "core::ui::overlays::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::overlays::Row" -> "core::app::info::fn" [label="uses"];
   "core::ui::overlays::Row" -> "core::app::App" [label="uses"];
-  "core::ui::overlays::Row" -> "core::app::rekey::model::KeyTarget" [label="uses"];
+  "core::ui::overlays::Row" -> "core::rekey::KeyTarget" [label="uses"];
   "core::ui::overlays::Row" -> "core::ui::rekey::fn" [label="uses"];
   "core::ui::overlays::Row" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::overlays::Row" -> "core::ui::theme::Theme" [label="uses"];
@@ -8896,17 +8922,14 @@ digraph app {
   "core::ui::rekey::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::rekey::fn" -> "core::app::App" [label="reads"];
   "core::ui::rekey::fn" -> "core::app::App" [label="uses"];
-  "core::ui::rekey::fn" -> "core::app::rekey::model::KeyTarget" [label="uses"];
-  "core::ui::rekey::fn" -> "core::app::rekey::model::Choice" [label="uses"];
-  "core::ui::rekey::fn" -> "core::app::rekey::model::FloatButton" [label="uses"];
-  "core::ui::rekey::fn" -> "core::app::rekey::model::KeyFloat" [label="uses"];
-  "core::ui::rekey::fn" -> "core::app::rekey::model::Rekey" [label="reads"];
+  "core::ui::rekey::fn" -> "core::rekey::view::Look" [label="uses"];
+  "core::ui::rekey::fn" -> "core::rekey::KeyTarget" [label="uses"];
+  "core::ui::rekey::fn" -> "core::rekey::Rekey" [label="reads"];
   "core::ui::rekey::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::rekey::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::rekey::fn" -> "core::ui::layers::fn" [label="uses"];
   "core::ui::rekey::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::rekey::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::rekey::fn" -> "keys::actions::fn" [label="uses"];
   "core::ui::rekey::fn" -> "keys::Keymap" [label="reads"];
   "core::ui::rekey::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::rekey::fn" -> "keys::seq::fn" [label="uses"];
@@ -8963,7 +8986,6 @@ digraph app {
   "core::ui::status::fn" -> "core::app::App" [label="uses"];
   "core::ui::status::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::status::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::ui::status::fn" -> "core::app::rekey::model::Rekey" [label="reads"];
   "core::ui::status::fn" -> "core::app::selection::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::wake::fn" [label="uses"];
@@ -8972,6 +8994,7 @@ digraph app {
   "core::ui::status::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::ui::status::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::ui::status::fn" -> "core::pointer::Pointer" [label="reads"];
+  "core::ui::status::fn" -> "core::rekey::Rekey" [label="reads"];
   "core::ui::status::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::status::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::status::fn" -> "core::shared::At" [label="reads"];
@@ -9252,7 +9275,6 @@ digraph app {
   "core::work::names::fn" -> "core::app::conflict::fn" [label="uses"];
   "core::work::names::fn" -> "core::app::events::fn" [label="uses"];
   "core::work::names::fn" -> "core::app::jobs::RecapJob" [label="uses"];
-  "core::work::names::fn" -> "core::app::key_hints::fn" [label="uses"];
   "core::work::names::fn" -> "core::app::link::Msg" [label="uses"];
   "core::work::names::fn" -> "core::app::App" [label="reads"];
   "core::work::names::fn" -> "core::app::App" [label="uses"];
@@ -9999,6 +10021,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::editor::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::music::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::pointer::msg::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::shared::At" [label="has"];
   "runtime::driver::Driver" -> "core::shared::At" [label="reads"];
   "runtime::driver::Driver" -> "core::shared::At" [label="uses"];
@@ -10032,9 +10055,9 @@ digraph app {
   "runtime::driver::Driver" -> "telemetry::Telemetry" [label="reads"];
   "runtime::driver::Driver" -> "telemetry::Telemetry" [label="uses"];
   "runtime::driver::Driver" -> "text::decor::Decor" [label="uses"];
-  "runtime::driver_screen::Screen" -> "core::app::rekey::model::KeyTarget" [label="uses"];
-  "runtime::driver_screen::Screen" -> "core::app::rekey::model::FloatButton" [label="uses"];
   "runtime::driver_screen::Screen" -> "core::app::target::Target" [label="uses"];
+  "runtime::driver_screen::Screen" -> "core::rekey::KeyTarget" [label="uses"];
+  "runtime::driver_screen::Screen" -> "core::rekey::FloatButton" [label="uses"];
   "runtime::driver_screen::Screen" -> "core::shared::Focus" [label="uses"];
   "runtime::driver_screen::Screen" -> "docs::tree::View" [label="uses"];
   "runtime::driver_screen::Screen" -> "runtime::pointer::Mouse" [label="has"];
@@ -10253,6 +10276,8 @@ digraph app {
   "runtime::guard::Asked" -> "core::board_link::cmd::Again" [label="has"];
   "runtime::guard::Asked" -> "core::board_link::BoardNews" [label="uses"];
   "runtime::guard::Asked" -> "core::docs::large::LargeCmd" [label="has"];
+  "runtime::guard::Asked" -> "core::rekey::msg::Msg" [label="uses"];
+  "runtime::guard::Asked" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::shared::latest::Ticket" [label="has"];
   "runtime::guard::Asked" -> "docs::disk::StructureNow" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::Opened" [label="uses"];
@@ -10263,6 +10288,7 @@ digraph app {
   "runtime::guard::Asked" -> "setup::state::State" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Own" [label="uses"];
+  "runtime::lane::fn" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::lane::State" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::lane::Shared" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::lane::Shared" -> "runtime::lane::fn" [label="uses"];
@@ -10333,6 +10359,7 @@ digraph app {
   "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
   "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
   "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
+  "runtime::perform::fn" -> "agent::api::ask::Question" [label="uses"];
   "runtime::perform::fn" -> "agent::api::Api" [label="uses"];
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -10341,10 +10368,12 @@ digraph app {
   "runtime::perform::fn" -> "core::app::cmd::Own" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "runtime::perform::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::perform::fn" -> "core::app::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::app::new::Saved" [label="uses"];
   "runtime::perform::fn" -> "core::background::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::background::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::rekey::msg::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::rekey::msg::KeysNow" [label="uses"];
+  "runtime::perform::fn" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::syntax_ask::SyntaxMsg" [label="uses"];
   "runtime::perform::fn" -> "core::tips::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::tips::Cmd" [label="uses"];
@@ -10372,6 +10401,7 @@ digraph app {
   "runtime::perform::fn" -> "setup::config::keys_write::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::layers::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::UserConfig" [label="uses"];
+  "runtime::perform::fn" -> "setup::config::repo_file::Sources" [label="reads"];
   "runtime::perform::fn" -> "setup::config::repo_file::Sources" [label="uses"];
   "runtime::perform::fn" -> "setup::fonts::catalog::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::fonts::fn" [label="uses"];

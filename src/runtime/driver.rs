@@ -129,7 +129,7 @@ impl Driver {
             let Some(command) = self.services.take(command) else { continue };
             // A question to the light model takes its time: its answer comes later, as in the
             // program, and the step that asked does not wait (REKEY-4).
-            if matches!(command, Cmd::AskApi { .. } | Cmd::CheckApi(_)) {
+            if matches!(command, Cmd::AskApi { .. } | Cmd::CheckApi(_) | Cmd::Rekey { ask: crate::core::rekey::Cmd::Ask { .. }, .. }) {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
                 std::thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
                 continue;

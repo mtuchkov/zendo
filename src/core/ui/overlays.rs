@@ -125,7 +125,7 @@ enum Row {
 
 impl Row {
     /// The line at column `x`, row `y`; each key of an action is a target of a click (REKEY-1).
-    fn line(self, app: &App, t: &Theme, x: u16, y: u16, targets: &mut Vec<(Rect, crate::core::app::rekey::KeyTarget)>) -> Line<'static> {
+    fn line(self, app: &App, t: &Theme, x: u16, y: u16, targets: &mut Vec<(Rect, crate::core::rekey::KeyTarget)>) -> Line<'static> {
         let (pane, name) = match self {
             Row::Text(l) => return l,
             Row::Action(p, n) => (p, n),

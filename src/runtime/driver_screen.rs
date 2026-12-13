@@ -62,12 +62,12 @@ impl Screen<'_> {
         self.0.place_of(&Target::FindOrder)
     }
 
-    pub fn key_targets(&self) -> Vec<(Rect, crate::core::app::rekey::KeyTarget)> {
+    pub fn key_targets(&self) -> Vec<(Rect, crate::core::rekey::KeyTarget)> {
         self.0.places(|t| if let Target::Key(key) = t { Some(*key) } else { None })
     }
 
     /// The buttons of the key float.
-    pub fn key_float_buttons(&self) -> Vec<(Rect, crate::core::app::rekey::FloatButton)> {
+    pub fn key_float_buttons(&self) -> Vec<(Rect, crate::core::rekey::FloatButton)> {
         self.0.places(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None })
     }
 
