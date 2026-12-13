@@ -205,8 +205,7 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
     ("MOUSE SELECTION", t.acc2, v.iter().map(|(k, v)| (k.to_string(), v.to_string(), Vec::new())).collect())
 }
 
-/// The right side: a flash, the sync, the agent, or the words of the note.
-/// The right side without a message: the sync, the agent, or the words of the note.
+/// The right side without a message: the agent, the sync, the found files, the theme or the words.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     let (pass, themes) = (fr.pass, app.picker.view());
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.

@@ -8201,10 +8201,12 @@ digraph app {
   "core::shared::Ask" -> "agent::questions::Pick" [label="has"];
   "core::shared::Ask" -> "agent::questions::Pick" [label="uses"];
   "core::shared::Programs" -> "session::Command" [label="has"];
+  "core::side::fn" -> "core::side::Side" [label="uses"];
   "core::side::fn" -> "core::side::Class" [label="uses"];
   "core::side::SidePanels" -> "core::side::Side" [label="has"];
   "core::side::SidePanels" -> "core::side::Side" [label="uses"];
   "core::side::SidePanels" -> "core::side::Class" [label="uses"];
+  "core::side::SidePanels" -> "core::side::fn" [label="uses"];
   "core::side::SidePanels" -> "core::side::Msg" [label="uses"];
   "core::side::Msg" -> "core::side::Side" [label="has"];
   "core::side_chats::names::fn" -> "board::ids::fn" [label="uses"];
@@ -8778,8 +8780,6 @@ digraph app {
   "core::ui::layout::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::layout::fn" -> "core::side::Side" [label="uses"];
-  "core::ui::layout::fn" -> "core::side::Class" [label="uses"];
-  "core::ui::layout::fn" -> "core::side::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::layout::fn" -> "core::ui::frame::Frame" [label="uses"];
