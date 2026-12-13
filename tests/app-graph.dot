@@ -1052,9 +1052,12 @@ digraph app {
   subgraph cluster_211 {
     label="core::codex_trust";
     "core::codex_trust::Start" [label="Start"];
-    "core::codex_trust::Ask" [label="Ask"];
+    "core::codex_trust::Cmd" [label="Cmd"];
+    "core::codex_trust::Question" [label="Question"];
     "core::codex_trust::Told" [label="Told"];
     "core::codex_trust::Answer" [label="Answer"];
+    "core::codex_trust::Msg" [label="Msg"];
+    "core::codex_trust::Out" [label="Out"];
     "core::codex_trust::CodexTrust" [label="CodexTrust"];
   }
   subgraph cluster_212 {
@@ -4441,7 +4444,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::writes::base::BaseHash" [label="has"];
   "core::app::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
-  "core::app::cmd::Cmd" -> "core::codex_trust::Ask" [label="has"];
+  "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::lsp::msgs::LspCmd" [label="has"];
@@ -4673,15 +4676,10 @@ digraph app {
   "core::app::cli::codex_hooks::fn" -> "core::app::App" [label="reads"];
   "core::app::cli::codex_hooks::fn" -> "core::app::App" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::app::new::Facts" [label="reads"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Start" [label="reads"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Start" [label="uses"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Ask" [label="uses"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Told" [label="uses"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Answer" [label="uses"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::CodexTrust" [label="reads"];
+  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Msg" [label="uses"];
+  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Out" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::terms_io::choice::Msg" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "session::codex_hooks::fn" [label="uses"];
-  "core::app::cli::codex_hooks::fn" -> "setup::answers::fn" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::cli::codex_hooks::fn" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::App" [label="reads"];
@@ -4691,6 +4689,7 @@ digraph app {
   "core::app::cli::codex_keys::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::codex_trust::Answer" [label="uses"];
+  "core::app::cli::codex_keys::fn" -> "core::codex_trust::Msg" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::commands::Commands" -> "core::app::cmd::Cmd" [label="has"];
   "core::app::commands::Commands" -> "core::app::cmd::Cmd" [label="uses"];
@@ -6055,7 +6054,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::app::work::Diffed" [label="has"];
   "core::app::msg::Msg" -> "core::board_link::BoardNews" [label="has"];
-  "core::app::msg::Msg" -> "core::codex_trust::Told" [label="has"];
+  "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::large::LargeMsg" [label="has"];
   "core::app::msg::Msg" -> "core::editor::geometry::notes::Annotated" [label="has"];
   "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
@@ -7429,8 +7428,18 @@ digraph app {
   "core::chat_input::fn" -> "core::chat_input::composer::Composer" [label="uses"];
   "core::chat_input::fn" -> "core::chat_input::Msg" [label="uses"];
   "core::chat_input::fn" -> "core::chat_input::Out" [label="uses"];
+  "core::codex_trust::Cmd" -> "core::codex_trust::Question" [label="has"];
+  "core::codex_trust::Msg" -> "core::codex_trust::Told" [label="has"];
+  "core::codex_trust::Msg" -> "core::codex_trust::Answer" [label="has"];
+  "core::codex_trust::Out" -> "core::codex_trust::Cmd" [label="has"];
   "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="has"];
   "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="uses"];
+  "core::codex_trust::CodexTrust" -> "core::codex_trust::Cmd" [label="uses"];
+  "core::codex_trust::CodexTrust" -> "core::codex_trust::Question" [label="uses"];
+  "core::codex_trust::CodexTrust" -> "core::codex_trust::Told" [label="uses"];
+  "core::codex_trust::CodexTrust" -> "core::codex_trust::Answer" [label="uses"];
+  "core::codex_trust::CodexTrust" -> "core::codex_trust::Msg" [label="uses"];
+  "core::codex_trust::CodexTrust" -> "core::codex_trust::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::app::conflicts::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Out" [label="uses"];
@@ -10371,7 +10380,9 @@ digraph app {
   "runtime::perform_forks::fn" -> "core::app::forks::io::ForkAsk" [label="uses"];
   "runtime::perform_forks::fn" -> "core::app::forks::io::Told" [label="uses"];
   "runtime::perform_forks::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::codex_trust::Ask" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::codex_trust::Cmd" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::codex_trust::Question" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::codex_trust::Msg" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::answers::fn" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::answers::Answers" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::codex_trust::fn" [label="uses"];

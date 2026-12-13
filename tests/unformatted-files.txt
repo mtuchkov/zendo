@@ -98,8 +98,6 @@ src/core/app/code_nav_tests.rs
 src/core/app/code_occurrences.rs
 src/core/app/code_search.rs
 src/core/app/code_search_tests.rs
-src/core/app/codex_hooks.rs
-src/core/app/codex_hooks_tests.rs
 src/core/app/codex_keys.rs
 src/core/app/commands.rs
 src/core/app/commands_tests.rs
@@ -295,7 +293,6 @@ src/core/chat_input/tools_tests.rs
 src/core/chat_input/window.rs
 src/core/chat_input/window_tests.rs
 src/core/chat_input_tests.rs
-src/core/codex_trust.rs
 src/core/docs.rs
 src/core/docs/backups.rs
 src/core/docs/backups_tests.rs

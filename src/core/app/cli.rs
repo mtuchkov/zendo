@@ -44,8 +44,8 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
         return crate::core::app::info::flash(app, "no thread yet: ask something first");
     }
     // Codex starts when zendo knows whether its config trusts the hooks of zendo (CODEXCLI-6).
-    if cmd.codex == Some(false) && codex_hooks::waits(app, cmds, n, prompt) {
-        return;
+    if cmd.codex == Some(false) {
+        return codex_hooks::waits(app, cmds, n, prompt);
     }
     open_now(app, cmds, n, prompt, cmd);
 }
