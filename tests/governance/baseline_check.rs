@@ -9,8 +9,9 @@
 //! the same rules. A key of a file that the base does not have is compared with its value in any
 //! baseline of the base, so only a new check starts with its numbers. A key of the base above 0
 //! that no baseline of the checkout holds fails: a key leaves at 0, also with its file. A name
-//! that the base held in any table is no new exception, a table that holds such a name goes on
-//! from the base, and a table of the base with names leaves only empty.
+//! that the base held in its table, or in a table that a new table takes the place of, is no new
+//! exception; a table that holds such a name goes on from the base, and a table of the base with
+//! names leaves only empty.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -603,4 +604,20 @@ fn a_baseline_file_with_a_space_or_a_non_ascii_name_is_checked() {
             ),
         );
     }
+}
+
+#[test]
+fn a_name_of_one_table_of_the_base_copied_into_another_fails() {
+    // Issue #227: a name that the base held goes on only in its table, or in the table that
+    // takes the place of its table.
+    let two = format!("{GRAPH}\n[tea_c_kept]\n\"y::Z\" = {{ reason = \"r\", issue = 187 }}\n");
+    let dir = repo("copied-name");
+    write(&dir, "tests/graph-baseline.toml", &two);
+    commit(&dir, "two tables");
+    let text = format!("{two}\"x::Msg::Key\" = {{ reason = \"input\", issue = 187 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_against(&dir, "HEAD"),
+        "tea_c_kept.x::Msg::Key of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
 }

@@ -15,8 +15,9 @@
 # the pull request that adds its check brings. A key that the tests of the base name and that no
 # baseline of the base holds was strict at 0. A key of the base above 0 that no baseline of the
 # checkout holds fails, also with its file: a key leaves at 0, so a new name or a deleted file is
-# no way around its number. A name that the base held in any table is no new exception, and a
-# table that holds such a name goes on from the base. A table of the base that held a name leaves
+# no way around its number. A name that the base held in its table is no new exception, nor in a
+# new table when the base held it in a table that the checkout has no more (a renamed table); a
+# table that holds a name of the base goes on from the base. A table of the base that held a name leaves
 # empty: the checkout keeps its header or one of its names.
 #
 #   .githooks/baseline-check.sh --base <rev>
@@ -168,6 +169,23 @@ check_tables() {
 	return "$bad"
 }
 
+# True when the base held the name $2 in the table $1, or, when the base had no table $1, in a
+# table that has no header in the checkout: the table that $1 takes the place of.
+held() {
+	grep -qxF -- "$1.$2" "$work/base-names" && return 0
+	grep -q "^$1\." "$work/base-names" && return 1
+	t="$1" n="$2" awk '
+		FILENAME == ARGV[1] { header[$0] = 1; next }
+		{
+			table = $0
+			sub(/\..*/, "", table)
+			name = substr($0, length(table) + 2)
+			if (name == ENVIRON["n"] && !(table in header)) found = 1
+		}
+		END { exit !found }
+	' "$work/head-headers" "$work/base-names"
+}
+
 # True when the table $1 of the baseline file whose names are in $work/names goes on from the base:
 # the base had it, the tests of the base name it, or it holds a name that the base held.
 goes_on() {
@@ -204,7 +222,7 @@ check_file() {
 	done <"$work/keys"
 	while read -r name; do
 		table=${name%%.*}
-		if grep -qxF -- "${name#*.}" "$work/base-held"; then
+		if held "$table" "${name#*.}"; then
 			continue
 		fi
 		if goes_on "$table"; then
