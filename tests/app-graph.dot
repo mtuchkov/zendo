@@ -6076,6 +6076,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::tabs::whose::Files" [label="has"];
   "core::app::msg::Msg" -> "core::tips::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::version::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::watch_limit::Msg" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::Seen" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::StructureNow" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::RecapInput" [label="has"];
@@ -6700,7 +6701,6 @@ digraph app {
   "core::app::step::fn" -> "core::side::Msg" [label="uses"];
   "core::app::step::fn" -> "core::tabs::whose::Msg" [label="uses"];
   "core::app::step::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::step::fn" -> "core::watch_limit::Msg" [label="uses"];
   "core::app::step::fn" -> "core::work::fn" [label="uses"];
   "core::app::step::fn" -> "core::work::names::fn" [label="uses"];
   "core::app::step::fn" -> "core::work::recap::fn" [label="uses"];
@@ -10765,6 +10765,7 @@ digraph app {
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::Watcher" [label="implements"];
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::fn" [label="uses"];
   "runtime::tree_watching::Watching" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::tree_watching::Watching" -> "core::watch_limit::Msg" [label="uses"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Heard" [label="uses"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Refused" [label="uses"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Backend" [label="has"];

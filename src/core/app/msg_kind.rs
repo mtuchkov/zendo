@@ -38,7 +38,7 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",
             Msg::WatchFailed(_) => "WatchFailed",
-            Msg::TreeWatchLimit { .. } => "TreeWatchLimit",
+            Msg::WatchLimit(_) => "WatchLimit",
             Msg::TreeWatchFailed(_) => "TreeWatchFailed",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",

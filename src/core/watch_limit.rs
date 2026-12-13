@@ -9,13 +9,14 @@ use std::time::{Duration, Instant};
 /// the text under it does not answer, nor type a command in a terminal.
 pub const GRACE: Duration = Duration::from_secs(1);
 
-/// What the question of the limit gets, with the time of its message.
+/// What the question of the limit gets; the parent gives the time of the step beside it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
     /// The limit stopped the watch of the folders of the tree: their number, and the limit where
-    /// the system tells it.
-    Heard { folders: usize, limit: Option<u64>, at: Instant },
-    Answer { answer: Answer, at: Instant },
+    /// the system tells it (FILES-104). The source of the tree in the runtime tells it.
+    Heard { folders: usize, limit: Option<u64> },
+    /// The user answered, with a key or a click (FILES-105).
+    Answer(Answer),
 }
 
 /// The answers of the question (FILES-105).
@@ -70,11 +71,23 @@ impl WatchLimit {
         self.asking.as_ref()
     }
 
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The question takes a message at `at`, the time that the message of the root brought (MSG-3).
+    pub fn update(&mut self, msg: Msg, at: Instant) -> Vec<Out> {
         match msg {
             Msg::Heard { .. } if self.asked => Vec::new(),
-            Msg::Heard { folders, limit: Some(limit), at } => {
-                (self.asking, self.asked) = (Some(Ask { folders, limit, new: new_limit(limit, folders), since: at }), true);
+            Msg::Heard {
+                folders,
+                limit: Some(limit),
+            } => {
+                (self.asking, self.asked) = (
+                    Some(Ask {
+                        folders,
+                        limit,
+                        new: new_limit(limit, folders),
+                        since: at,
+                    }),
+                    true,
+                );
                 Vec::new()
             }
             // Without a limit to name there is no question; the walk at the interval is told.
@@ -82,10 +95,22 @@ impl WatchLimit {
                 self.asked = true;
                 vec![Out::Tell("the limit of the watches of the system stopped the watch of the file tree: changes show within 5 seconds".to_string())]
             }
-            Msg::Answer { at, .. } if self.asking.as_ref().is_some_and(|ask| at < ask.since + GRACE) => Vec::new(),
-            Msg::Answer { answer, .. } => {
-                let Some(ask) = self.asking.take() else { return Vec::new() };
-                command(answer, ask.new).map(Out::Type).into_iter().collect()
+            Msg::Answer(_)
+                if self
+                    .asking
+                    .as_ref()
+                    .is_some_and(|ask| at < ask.since + GRACE) =>
+            {
+                Vec::new()
+            }
+            Msg::Answer(answer) => {
+                let Some(ask) = self.asking.take() else {
+                    return Vec::new();
+                };
+                command(answer, ask.new)
+                    .map(Out::Type)
+                    .into_iter()
+                    .collect()
             }
         }
     }
@@ -93,7 +118,10 @@ impl WatchLimit {
 
 /// The least power of two that is at least the limit plus twice the folders (FILES-110).
 pub fn new_limit(limit: u64, folders: usize) -> u64 {
-    limit.saturating_add(2 * folders as u64).checked_next_power_of_two().unwrap_or(u64::MAX)
+    limit
+        .saturating_add(2 * folders as u64)
+        .checked_next_power_of_two()
+        .unwrap_or(u64::MAX)
 }
 
 /// The command of an answer: the limit until the restart of the computer (FILES-106), or written
@@ -103,7 +131,9 @@ fn command(answer: Answer, new: u64) -> Option<String> {
     let file = "/etc/sysctl.d/90-zendo-inotify.conf";
     match answer {
         Answer::UntilRestart => Some(format!("sudo sysctl -w {set}")),
-        Answer::Permanent => Some(format!("echo {set} | sudo tee {file} && sudo sysctl -p {file}")),
+        Answer::Permanent => Some(format!(
+            "echo {set} | sudo tee {file} && sudo sysctl -p {file}"
+        )),
         Answer::NotNow => None,
     }
 }
@@ -112,7 +142,13 @@ fn command(answer: Answer, new: u64) -> Option<String> {
 fn grouped(n: u64) -> String {
     let digits = n.to_string();
     let first = digits.len() % 3;
-    let groups = std::iter::once(&digits[..first]).filter(|g| !g.is_empty()).chain(digits.as_bytes()[first..].chunks(3).map(|c| std::str::from_utf8(c).unwrap_or_default()));
+    let groups = std::iter::once(&digits[..first])
+        .filter(|g| !g.is_empty())
+        .chain(
+            digits.as_bytes()[first..]
+                .chunks(3)
+                .map(|c| std::str::from_utf8(c).unwrap_or_default()),
+        );
     groups.collect::<Vec<_>>().join(",")
 }
 

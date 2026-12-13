@@ -7,12 +7,14 @@ fn t0() -> Instant {
     *T0.get_or_init(Instant::now)
 }
 
-fn heard(folders: usize, limit: u64) -> Msg {
-    Msg::Heard { folders, limit: Some(limit), at: t0() }
+/// The question hears at `T0` that the limit stopped the watch.
+fn heard(q: &mut WatchLimit, folders: usize, limit: u64) -> Vec<Out> {
+    q.update(Msg::Heard { folders, limit: Some(limit) }, t0())
 }
 
-fn answer(answer: Answer) -> Msg {
-    Msg::Answer { answer, at: t0() + GRACE }
+/// An answer after the grace of the question.
+fn answer(q: &mut WatchLimit, answer: Answer) -> Vec<Out> {
+    q.update(Msg::Answer(answer), t0() + GRACE)
 }
 
 // FILES-105, FILES-110: the question names the folders, the limit and the new limit: the least power
@@ -20,7 +22,7 @@ fn answer(answer: Answer) -> Msg {
 #[test]
 fn the_question_names_the_limit_and_the_folders() {
     let mut q = WatchLimit::default();
-    q.update(heard(10_474, 8_192));
+    heard(&mut q, 10_474, 8_192);
     let ask = q.asking().unwrap().clone();
     assert_eq!(ask, Ask { folders: 10_474, limit: 8_192, new: 32_768, since: t0() });
     assert_eq!(ask.text(), "The file tree watches 10,474 folders, and the limit of the watches of the computer is 8,192. Raise it to 32,768?");
@@ -34,13 +36,13 @@ fn the_question_names_the_limit_and_the_folders() {
 #[test]
 fn an_answer_types_the_command_in_f5() {
     let mut q = WatchLimit::default();
-    q.update(heard(10, 100));
-    assert_eq!(q.update(answer(Answer::UntilRestart)), [Out::Type("sudo sysctl -w fs.inotify.max_user_watches=128".to_string())]);
+    heard(&mut q, 10, 100);
+    assert_eq!(answer(&mut q, Answer::UntilRestart), [Out::Type("sudo sysctl -w fs.inotify.max_user_watches=128".to_string())]);
     assert!(q.asking().is_none());
     let mut q = WatchLimit::default();
-    q.update(heard(10, 100));
+    heard(&mut q, 10, 100);
     let permanent = "echo fs.inotify.max_user_watches=128 | sudo tee /etc/sysctl.d/90-zendo-inotify.conf && sudo sysctl -p /etc/sysctl.d/90-zendo-inotify.conf";
-    assert_eq!(q.update(answer(Answer::Permanent)), [Out::Type(permanent.to_string())]);
+    assert_eq!(answer(&mut q, Answer::Permanent), [Out::Type(permanent.to_string())]);
 }
 
 // FILES-104, FILES-108: the question comes once in a run; not now asks no more, also when the limit
@@ -48,14 +50,14 @@ fn an_answer_types_the_command_in_f5() {
 #[test]
 fn not_now_asks_no_more() {
     let mut q = WatchLimit::default();
-    q.update(heard(10, 100));
-    assert!(q.update(answer(Answer::NotNow)).is_empty());
+    heard(&mut q, 10, 100);
+    assert!(answer(&mut q, Answer::NotNow).is_empty());
     assert!(q.asking().is_none());
-    q.update(heard(10, 100));
+    heard(&mut q, 10, 100);
     assert!(q.asking().is_none(), "no second question");
     let mut q = WatchLimit::default();
-    q.update(heard(10, 100));
-    q.update(heard(20, 100));
+    heard(&mut q, 10, 100);
+    heard(&mut q, 20, 100);
     assert_eq!(q.asking().map(|a| a.folders), Some(10), "the open question stays");
 }
 
@@ -64,10 +66,10 @@ fn not_now_asks_no_more() {
 #[test]
 fn no_limit_no_question() {
     let mut q = WatchLimit::default();
-    let told = q.update(Msg::Heard { folders: 10, limit: None, at: t0() });
+    let told = q.update(Msg::Heard { folders: 10, limit: None }, t0());
     assert!(q.asking().is_none());
     assert!(matches!(told.as_slice(), [Out::Tell(text)] if text.contains("within 5 seconds")), "{told:?}");
-    assert!(q.update(Msg::Heard { folders: 10, limit: None, at: t0() }).is_empty(), "once");
+    assert!(q.update(Msg::Heard { folders: 10, limit: None }, t0()).is_empty(), "once");
 }
 
 // FILES-105: a key in the first second of the question answers nothing: it was typed for the text
@@ -75,8 +77,8 @@ fn no_limit_no_question() {
 #[test]
 fn an_answer_in_the_first_second_counts_not() {
     let mut q = WatchLimit::default();
-    q.update(heard(10, 100));
-    assert!(q.update(Msg::Answer { answer: Answer::NotNow, at: t0() + GRACE / 2 }).is_empty());
+    heard(&mut q, 10, 100);
+    assert!(q.update(Msg::Answer(Answer::NotNow), t0() + GRACE / 2).is_empty());
     assert!(q.asking().is_some(), "the question stays");
-    assert!(!q.update(answer(Answer::UntilRestart)).is_empty());
+    assert!(!answer(&mut q, Answer::UntilRestart).is_empty());
 }

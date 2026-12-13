@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::watch_limit::Msg as LimitMsg;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::tree_watching::{Watching, Woke};
 use std::sync::mpsc::Sender;
@@ -195,12 +196,12 @@ fn ignored_and_hidden_folders_get_no_watch() {
 fn the_limit_walks_and_asks_once() {
     let root = repo("limit", &["a.md", "src/main.rs", "docs/b.md"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<1>(2));
-    let first = until(&mut inbox, WITHIN, |m| matches!(m, Msg::TreeWatchLimit { .. }));
-    assert!(matches!(first.last(), Some(Msg::TreeWatchLimit { folders, limit: Some(2) }) if *folders >= 3), "{first:?}");
+    let first = until(&mut inbox, WITHIN, |m| matches!(m, Msg::WatchLimit(LimitMsg::Heard { .. })));
+    assert!(matches!(first.last(), Some(Msg::WatchLimit(LimitMsg::Heard { folders, limit: Some(2) })) if *folders >= 3), "{first:?}");
     std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
     let got = until(&mut inbox, WITHIN, |m| files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string())));
     assert!(got.iter().filter_map(files).any(|f| f.contains(&"src/new.rs".to_string())), "the walk shows the file: {got:?}");
-    assert!(!got.iter().any(|m| matches!(m, Msg::TreeWatchLimit { .. })), "one question: {got:?}");
+    assert!(!got.iter().any(|m| matches!(m, Msg::WatchLimit(LimitMsg::Heard { .. }))), "one question: {got:?}");
     assert_eq!(with_fake::<1, _>(|f| f.starts), 1, "no new watch while the limit stays");
 }
 
@@ -209,7 +210,7 @@ fn the_limit_walks_and_asks_once() {
 fn a_higher_limit_starts_the_watch_again() {
     let root = repo("higher", &["a.md", "src/main.rs"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<3>(1));
-    until(&mut inbox, WITHIN, |m| matches!(m, Msg::TreeWatchLimit { .. }));
+    until(&mut inbox, WITHIN, |m| matches!(m, Msg::WatchLimit(LimitMsg::Heard { .. })));
     with_fake::<3, _>(|f| f.limit = 100);
     wait_until("a higher limit starts the watch again", || with_fake::<3, _>(|f| f.starts) >= 2 && with_fake::<3, _>(|f| f.watched.contains(&root.join("src"))));
     assert_eq!(with_fake::<3, _>(|f| (f.starts, f.watched.contains(&root.join("src")))), (2, true), "a higher limit starts the watch again");

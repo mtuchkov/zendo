@@ -65,9 +65,10 @@ pub enum Msg {
     /// The watch of the folders of the documents did not start, for this reason: the look of
     /// each second goes on (FAIL-1, S75-7).
     WatchFailed(String),
-    /// The limit of the watches of the user stopped the watch of the folders of the tree: the
-    /// number of its folders, and the limit where the system tells it (FILES-104).
-    TreeWatchLimit { folders: usize, limit: Option<u64> },
+    /// A message of the question of the limit of the watches, which the root passes on to the
+    /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
+    /// the user stopped the watch of the folders of the tree (FILES-104).
+    WatchLimit(crate::core::watch_limit::Msg),
     /// The watch of the folders of the tree did not start, for this reason: the tree walks at its
     /// interval (FAIL-1).
     TreeWatchFailed(String),
