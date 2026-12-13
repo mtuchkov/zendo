@@ -19,6 +19,8 @@ mod lcom;
 mod nodes;
 #[path = "app_graph/report.rs"]
 mod report;
+#[path = "app_graph/skill_tests.rs"]
+mod skill_tests;
 #[path = "app_graph/tea.rs"]
 mod tea;
 #[path = "app_graph/tea_paths.rs"]
