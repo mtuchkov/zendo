@@ -1,6 +1,6 @@
 ---
 name: zendo-boyscout
-description: Use for each pull request of zendo, before it leaves draft and again after a change of a Rust file or of a file of docs/. Part I, TEA: an architect reviews the change against the core and the runtime (ADR 0028). Part II, requirements: a reviewer reviews it against the discipline of the requirements. A critic agrees with each part, and the pull request commits the evidence in .boyscout/pr-<number>.boyscout.
+description: Use for each pull request of zendo, before it leaves draft and again after a change of a Rust file or of a file of docs/, or of a rule on main. Part I, TEA: an architect reviews the change against the core and the runtime (ADR 0028). Part II, requirements: a reviewer reviews it against the discipline of the requirements. A critic agrees with each part, and the pull request commits the evidence in .boyscout/pr-<number>.boyscout.
 ---
 
 # Boyscout review
@@ -165,3 +165,9 @@ the rules of `AGENTS.md`; CI runs `.githooks/boyscout.sh`.
 WHEN the pull request changes a Rust file or a file of `docs/` after the reviewed commit, run the
 skill again and set `reviewed` to the new commit. A file that a merge of `main` brings unchanged
 does not count; a file of the pull request that the merge changes does.
+
+WHEN a commit of `main` that the reviewed commit does not hold modifies or deletes `AGENTS.md`, or a
+file of `docs/zendo/internals/` or `docs/architecture/decisions/` that existed at the reviewed
+commit, run the skill again: the rules changed after the review. A new file does not count, and
+neither does a change of a decision record only in its front matter
+([ADR 0041](../../docs/architecture/decisions/0041-versions-on-release-tags-and-a-branch-up-to-date-with-main.md)).
