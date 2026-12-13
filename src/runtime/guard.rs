@@ -50,7 +50,7 @@ enum Asked {
     Hashes(Ticket),
     Files(usize),
     Folders(String),
-    Base(crate::docs::tree::base::Ask),
+    Base(crate::core::base_pick::Cmd),
     Recap(bool),
     Apis,
     ApiCheck,
@@ -127,7 +127,7 @@ impl Asked {
             Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
             Asked::Config(setting) => Msg::ConfigSet { setting, failure: Some(error) },
             Asked::Keys(word) => Msg::KeysWritten { word, result: Err(error) },
-            Asked::Base(ask) => Msg::Base(ask.failed(error)),
+            Asked::Base(ask) => Msg::Base(crate::core::base_pick::Msg::Answer(ask.failed(error))),
             // WORK-17: the delta says why it has no base, and shows no new file.
             Asked::Read(crate::core::app::Why::DeltaHead(rel, ticket)) => {
                 let said = crate::docs::tree::base::BaseSaid { base: None, missing: None, unread: Some(error) };

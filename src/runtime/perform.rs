@@ -123,7 +123,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::FindUncovered { root, declined, key, config, layers } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, &layers, key) })],
         Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
-        Cmd::Base(ask) => vec![Msg::Base(super::tree_git_base::perform(ask))],
+        Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
         Cmd::FindLink { ticket, or, ask } => vec![Msg::LinkFound { ticket, or, opening: files::find_link(&ask) }],

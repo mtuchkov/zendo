@@ -8,7 +8,12 @@ use crate::docs::tree::View;
 /// The name of the worktree changed view in the head of the tree, while the view shows.
 fn label(app: &App) -> Option<Label> {
     let tree = app.docs.files().tree();
-    tree.changes_dir().filter(|_| tree.view == View::WorktreeChanged).map(|dir| Label { root: app.cfg.root.clone(), dir })
+    tree.changes_dir()
+        .filter(|_| tree.view == View::WorktreeChanged)
+        .map(|dir| Label {
+            root: app.cfg.root.clone(),
+            dir,
+        })
 }
 
 /// A click: on the name of the view, the first makes it a button and the second opens the window;
@@ -31,7 +36,13 @@ pub(super) fn disarm(app: &mut App) {
 
 /// A click while the window is open: a row takes its branch; a click off the window closes it.
 pub(super) fn click_window(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    match p.find(|t| if let Target::BaseRow(i) = t { Some(*i) } else { None }) {
+    match p.find(|t| {
+        if let Target::BaseRow(i) = t {
+            Some(*i)
+        } else {
+            None
+        }
+    }) {
         Some(i) => base_msg(app, cmds, Msg::Row(i)),
         None if !p.on(&Target::Layer(Overlay::BasePick)) => base_msg(app, cmds, Msg::Close),
         None => {}
@@ -41,8 +52,20 @@ pub(super) fn click_window(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// A key in the window: the field takes the keys of `[textbox]` (TEXT-1).
 pub(super) fn key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let field = app.keys.get::<crate::keys::FieldAct>(&k).map(|a| a.name());
-    let (list, answer) = (app.keys.get::<crate::keys::ListAct>(&k), app.keys.get::<crate::keys::QuestionAct>(&k));
-    base_msg(app, cmds, Msg::Key { key: k, field, list, answer });
+    let (list, answer) = (
+        app.keys.get::<crate::keys::ListAct>(&k),
+        app.keys.get::<crate::keys::QuestionAct>(&k),
+    );
+    base_msg(
+        app,
+        cmds,
+        Msg::Key {
+            key: k,
+            field,
+            list,
+            answer,
+        },
+    );
 }
 
 /// A paste goes into the field of the window, while it is open. True when it took it.
@@ -54,12 +77,9 @@ pub(crate) fn paste(app: &mut App, cmds: &mut Commands, text: &str) -> bool {
     true
 }
 
-/// What git told for the window.
-pub(crate) fn answer(app: &mut App, cmds: &mut Commands, answer: crate::docs::tree::base::Answer) {
-    base_msg(app, cmds, Msg::Answer(answer));
-}
-
-fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
+/// A message of the window: the root gives it to the model and does what its out-messages tell
+/// (COMP-5, COMP-7).
+pub(crate) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
     for out in app.base_pick.update(msg) {
         match out {
             Out::Ask(ask) => cmds.push(Cmd::Base(ask)),
@@ -67,10 +87,18 @@ fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
             Out::Paste => {
                 // The text goes into the field when the runtime has read the clipboard.
                 app.held.update(held::Ask::Hold(app.now.instant));
-                cmds.push(Cmd::ReadClipboard { into: PasteInto::Field });
+                cmds.push(Cmd::ReadClipboard {
+                    into: PasteInto::Field,
+                });
             }
             Out::SetBase { dir, name } => {
-                crate::core::app::info::flash(app, format!("worktree Δ vs {}", crate::docs::tree::base::short(&name)));
+                crate::core::app::info::flash(
+                    app,
+                    format!(
+                        "worktree Δ vs {}",
+                        crate::core::base_pick::Found::short(&name)
+                    ),
+                );
                 set_base(app, cmds, dir, name);
             }
             Out::Flash(text) => crate::core::app::info::flash(app, text),
@@ -82,13 +110,28 @@ fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
 /// changed, the delta reads its base again (WORK-16), and the recap of the worktree of the session
 /// is made again at the next check (FILES-100).
 fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
-    let outs = super::tree::tree(app, cmds, TreeMsg::SetBase { dir: dir.clone(), name });
+    let outs = super::tree::tree(
+        app,
+        cmds,
+        TreeMsg::SetBase {
+            dir: dir.clone(),
+            name,
+        },
+    );
     if !outs.iter().any(|o| matches!(o, TreeOut::BaseSet)) {
         return;
     }
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(WorkMsg::BaseMoved));
+    crate::core::app::files_apply::docs_msg(
+        app,
+        cmds,
+        crate::core::docs::Msg::Work(WorkMsg::BaseMoved),
+    );
     if app.docs.files().tree().worktree.as_ref() == Some(&dir) {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(FilesMsg::RecapAgain));
+        crate::core::app::files_apply::docs_msg(
+            app,
+            cmds,
+            crate::core::docs::Msg::Files(FilesMsg::RecapAgain),
+        );
     }
 }
 

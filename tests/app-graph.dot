@@ -967,89 +967,95 @@ digraph app {
     "core::base_pick::fn" [label="fn", shape=note];
   }
   subgraph cluster_196 {
+    label="core::base_pick::git";
+    "core::base_pick::git::Cmd" [label="Cmd"];
+    "core::base_pick::git::Answer" [label="Answer"];
+    "core::base_pick::git::Found" [label="Found"];
+  }
+  subgraph cluster_197 {
     label="core::base_pick::window";
     "core::base_pick::window::Stage" [label="Stage"];
     "core::base_pick::window::Window" [label="Window"];
   }
-  subgraph cluster_197 {
+  subgraph cluster_198 {
     label="core::board_link";
     "core::board_link::fn" [label="fn", shape=note];
     "core::board_link::BoardNews" [label="BoardNews"];
     "core::board_link::BoardWatch" [label="BoardWatch"];
     "core::board_link::BoardLink" [label="BoardLink"];
   }
-  subgraph cluster_198 {
+  subgraph cluster_199 {
     label="core::board_link::cmd";
     "core::board_link::cmd::Cmd" [label="Cmd"];
     "core::board_link::cmd::BoardAsk" [label="BoardAsk"];
     "core::board_link::cmd::Again" [label="Again"];
   }
-  subgraph cluster_199 {
+  subgraph cluster_200 {
     label="core::board_link::msg";
     "core::board_link::msg::Msg" [label="Msg"];
     "core::board_link::msg::Session" [label="Session"];
     "core::board_link::msg::Out" [label="Out"];
   }
-  subgraph cluster_200 {
+  subgraph cluster_201 {
     label="core::chat_input";
     "core::chat_input::Msg" [label="Msg"];
     "core::chat_input::Out" [label="Out"];
     "core::chat_input::fn" [label="fn", shape=note];
   }
-  subgraph cluster_201 {
+  subgraph cluster_202 {
     label="core::chat_input::composer";
     "core::chat_input::composer::Composer" [label="Composer"];
     "core::chat_input::composer::Question" [label="Question"];
     "core::chat_input::composer::fn" [label="fn", shape=note];
   }
-  subgraph cluster_202 {
+  subgraph cluster_203 {
     label="core::chat_input::composer::at";
     "core::chat_input::composer::at::AtPick" [label="AtPick"];
     "core::chat_input::composer::at::fn" [label="fn", shape=note];
     "core::chat_input::composer::at::AtKey" [label="AtKey"];
   }
-  subgraph cluster_203 {
+  subgraph cluster_204 {
     label="core::chat_input::composer::chip_view";
     "core::chat_input::composer::chip_view::fn" [label="fn", shape=note];
     "core::chat_input::composer::chip_view::ChipView" [label="ChipView"];
   }
-  subgraph cluster_204 {
+  subgraph cluster_205 {
     label="core::chat_input::composer::chip_view::chip_rows";
     "core::chat_input::composer::chip_view::chip_rows::RowStarts" [label="RowStarts"];
     "core::chat_input::composer::chip_view::chip_rows::fn" [label="fn", shape=note];
     "core::chat_input::composer::chip_view::chip_rows::ChipMove" [label="ChipMove"];
   }
-  subgraph cluster_205 {
+  subgraph cluster_206 {
     label="core::chat_input::composer::chips";
     "core::chat_input::composer::chips::fn" [label="fn", shape=note];
   }
-  subgraph cluster_206 {
+  subgraph cluster_207 {
     label="core::chat_input::composer::draft";
     "core::chat_input::composer::draft::fn" [label="fn", shape=note];
   }
-  subgraph cluster_207 {
+  subgraph cluster_208 {
     label="core::chat_input::composer::slash";
     "core::chat_input::composer::slash::Slash" [label="Slash"];
     "core::chat_input::composer::slash::fn" [label="fn", shape=note];
   }
-  subgraph cluster_208 {
+  subgraph cluster_209 {
     label="core::chat_input::composer_msg";
     "core::chat_input::composer_msg::Msg" [label="Msg"];
     "core::chat_input::composer_msg::Out" [label="Out"];
   }
-  subgraph cluster_209 {
+  subgraph cluster_210 {
     label="core::chat_input::tools";
     "core::chat_input::tools::Tools" [label="Tools"];
     "core::chat_input::tools::Msg" [label="Msg"];
     "core::chat_input::tools::fn" [label="fn", shape=note];
   }
-  subgraph cluster_210 {
+  subgraph cluster_211 {
     label="core::chat_input::window";
     "core::chat_input::window::Msg" [label="Msg"];
     "core::chat_input::window::Out" [label="Out"];
     "core::chat_input::window::fn" [label="fn", shape=note];
   }
-  subgraph cluster_211 {
+  subgraph cluster_212 {
     label="core::codex_trust";
     "core::codex_trust::Start" [label="Start"];
     "core::codex_trust::Cmd" [label="Cmd"];
@@ -1060,18 +1066,18 @@ digraph app {
     "core::codex_trust::Out" [label="Out"];
     "core::codex_trust::CodexTrust" [label="CodexTrust"];
   }
-  subgraph cluster_212 {
+  subgraph cluster_213 {
     label="core::docs";
     "core::docs::Docs" [label="Docs"];
     "core::docs::Msg" [label="Msg"];
     "core::docs::Out" [label="Out"];
     "core::docs::fn" [label="fn", shape=note];
   }
-  subgraph cluster_213 {
+  subgraph cluster_214 {
     label="core::docs::backups";
     "core::docs::backups::fn" [label="fn", shape=note];
   }
-  subgraph cluster_214 {
+  subgraph cluster_215 {
     label="core::docs::large";
     "core::docs::large::fn" [label="fn", shape=note];
     "core::docs::large::Part" [label="Part"];
@@ -1083,11 +1089,11 @@ digraph app {
     "core::docs::large::LargeMsg" [label="LargeMsg"];
     "core::docs::large::Row" [label="Row"];
   }
-  subgraph cluster_215 {
+  subgraph cluster_216 {
     label="core::docs::large::answer";
     "core::docs::large::answer::fn" [label="fn", shape=note];
   }
-  subgraph cluster_216 {
+  subgraph cluster_217 {
     label="core::docs::large::draft";
     "core::docs::large::draft::Saved" [label="Saved"];
     "core::docs::large::draft::Written" [label="Written"];
@@ -1096,64 +1102,64 @@ digraph app {
     "core::docs::large::draft::Base" [label="Base"];
     "core::docs::large::draft::Draft" [label="Draft"];
   }
-  subgraph cluster_217 {
+  subgraph cluster_218 {
     label="core::docs::large::editing";
     "core::docs::large::editing::fn" [label="fn", shape=note];
     "core::docs::large::editing::Told" [label="Told"];
     "core::docs::large::editing::Edit" [label="Edit"];
   }
-  subgraph cluster_218 {
+  subgraph cluster_219 {
     label="core::docs::large::owner";
     "core::docs::large::owner::Scanned" [label="Scanned"];
     "core::docs::large::owner::fn" [label="fn", shape=note];
     "core::docs::large::owner::Large" [label="Large"];
   }
-  subgraph cluster_219 {
+  subgraph cluster_220 {
     label="core::docs::large::registry";
     "core::docs::large::registry::LargeEvent" [label="LargeEvent"];
     "core::docs::large::registry::Step" [label="Step"];
     "core::docs::large::registry::LargeDocs" [label="LargeDocs"];
     "core::docs::large::registry::fn" [label="fn", shape=note];
   }
-  subgraph cluster_220 {
+  subgraph cluster_221 {
     label="core::docs::large::view";
     "core::docs::large::view::Move" [label="Move"];
     "core::docs::large::view::View" [label="View"];
   }
-  subgraph cluster_221 {
+  subgraph cluster_222 {
     label="core::docs::large::write";
     "core::docs::large::write::Op" [label="Op"];
     "core::docs::large::write::Saving" [label="Saving"];
     "core::docs::large::write::Writing" [label="Writing"];
     "core::docs::large::write::fn" [label="fn", shape=note];
   }
-  subgraph cluster_222 {
+  subgraph cluster_223 {
     label="core::docs::loads";
     "core::docs::loads::Loads" [label="Loads"];
     "core::docs::loads::fn" [label="fn", shape=note];
   }
-  subgraph cluster_223 {
+  subgraph cluster_224 {
     label="core::docs::moves";
     "core::docs::moves::Follow" [label="Follow"];
     "core::docs::moves::Ask" [label="Ask"];
     "core::docs::moves::Moves" [label="Moves"];
     "core::docs::moves::fn" [label="fn", shape=note];
   }
-  subgraph cluster_224 {
+  subgraph cluster_225 {
     label="core::editor";
     "core::editor::Msg" [label="Msg"];
     "core::editor::Out" [label="Out"];
     "core::editor::fn" [label="fn", shape=note];
   }
-  subgraph cluster_225 {
+  subgraph cluster_226 {
     label="core::editor::edits";
     "core::editor::edits::fn" [label="fn", shape=note];
   }
-  subgraph cluster_226 {
+  subgraph cluster_227 {
     label="core::editor::float";
     "core::editor::float::Float" [label="Float"];
   }
-  subgraph cluster_227 {
+  subgraph cluster_228 {
     label="core::editor::geometry";
     "core::editor::geometry::Geometry" [label="Geometry"];
     "core::editor::geometry::Document" [label="Document"];
@@ -1162,93 +1168,93 @@ digraph app {
     "core::editor::geometry::Body" [label="Body"];
     "core::editor::geometry::Change" [label="Change"];
   }
-  subgraph cluster_228 {
+  subgraph cluster_229 {
     label="core::editor::geometry::column";
     "core::editor::geometry::column::fn" [label="fn", shape=note];
     "core::editor::geometry::column::Column" [label="Column"];
   }
-  subgraph cluster_229 {
+  subgraph cluster_230 {
     label="core::editor::geometry::column::lines";
     "core::editor::geometry::column::lines::Texts" [label="Texts"];
     "core::editor::geometry::column::lines::Flags" [label="Flags"];
     "core::editor::geometry::column::lines::LineRows" [label="LineRows"];
   }
-  subgraph cluster_230 {
+  subgraph cluster_231 {
     label="core::editor::geometry::make";
     "core::editor::geometry::make::fn" [label="fn", shape=note];
   }
-  subgraph cluster_231 {
+  subgraph cluster_232 {
     label="core::editor::geometry::notes";
     "core::editor::geometry::notes::Annotated" [label="Annotated"];
     "core::editor::geometry::notes::Comments" [label="Comments"];
     "core::editor::geometry::notes::Moved" [label="Moved"];
   }
-  subgraph cluster_232 {
+  subgraph cluster_233 {
     label="core::editor::kinds";
     "core::editor::kinds::Mode" [label="Mode"];
     "core::editor::kinds::Say" [label="Say"];
   }
-  subgraph cluster_233 {
+  subgraph cluster_234 {
     label="core::editor::read";
     "core::editor::read::Msg" [label="Msg"];
     "core::editor::read::Out" [label="Out"];
     "core::editor::read::fn" [label="fn", shape=note];
   }
-  subgraph cluster_234 {
+  subgraph cluster_235 {
     label="core::editor::reader";
     "core::editor::reader::fn" [label="fn", shape=note];
     "core::editor::reader::Reader" [label="Reader"];
   }
-  subgraph cluster_235 {
+  subgraph cluster_236 {
     label="core::editor::reader::select";
     "core::editor::reader::select::fn" [label="fn", shape=note];
   }
-  subgraph cluster_236 {
+  subgraph cluster_237 {
     label="core::editor::reader_place";
     "core::editor::reader_place::TextPlace" [label="TextPlace"];
     "core::editor::reader_place::fn" [label="fn", shape=note];
   }
-  subgraph cluster_237 {
+  subgraph cluster_238 {
     label="core::editor::writer";
     "core::editor::writer::Draft" [label="Draft"];
     "core::editor::writer::fn" [label="fn", shape=note];
     "core::editor::writer::Writer" [label="Writer"];
   }
-  subgraph cluster_238 {
+  subgraph cluster_239 {
     label="core::editor::writer::notes";
     "core::editor::writer::notes::Asks" [label="Asks"];
   }
-  subgraph cluster_239 {
+  subgraph cluster_240 {
     label="core::editor::writer::pass";
     "core::editor::writer::pass::Pass" [label="Pass"];
     "core::editor::writer::pass::Seen" [label="Seen"];
   }
-  subgraph cluster_240 {
+  subgraph cluster_241 {
     label="core::help";
     "core::help::KeyHelp" [label="KeyHelp"];
     "core::help::Msg" [label="Msg"];
   }
-  subgraph cluster_241 {
+  subgraph cluster_242 {
     label="core::hold";
     "core::hold::fn" [label="fn", shape=note];
     "core::hold::Hold" [label="Hold"];
     "core::hold::Msg" [label="Msg"];
     "core::hold::Out" [label="Out"];
   }
-  subgraph cluster_242 {
+  subgraph cluster_243 {
     label="core::images";
     "core::images::fn" [label="fn", shape=note];
     "core::images::ImageNames" [label="ImageNames"];
     "core::images::Msg" [label="Msg"];
     "core::images::Out" [label="Out"];
   }
-  subgraph cluster_243 {
+  subgraph cluster_244 {
     label="core::jobs";
     "core::jobs::Jobs" [label="Jobs"];
     "core::jobs::Msg" [label="Msg"];
     "core::jobs::Out" [label="Out"];
   }
-  subgraph cluster_244 {
+  subgraph cluster_245 {
     label="core::key_seq";
     "core::key_seq::Waiting" [label="Waiting"];
     "core::key_seq::KeySeq" [label="KeySeq"];
@@ -1256,7 +1262,7 @@ digraph app {
     "core::key_seq::Seq" [label="Seq"];
     "core::key_seq::fn" [label="fn", shape=note];
   }
-  subgraph cluster_245 {
+  subgraph cluster_246 {
     label="core::lsp";
     "core::lsp::fn" [label="fn", shape=note];
     "core::lsp::Key" [label="Key"];
@@ -1269,12 +1275,12 @@ digraph app {
     "core::lsp::Count" [label="Count"];
     "core::lsp::Lsp" [label="Lsp"];
   }
-  subgraph cluster_246 {
+  subgraph cluster_247 {
     label="core::lsp::life";
     "core::lsp::life::Why" [label="Why"];
     "core::lsp::life::fn" [label="fn", shape=note];
   }
-  subgraph cluster_247 {
+  subgraph cluster_248 {
     label="core::lsp::msgs";
     "core::lsp::msgs::LspCmd" [label="LspCmd"];
     "core::lsp::msgs::News" [label="News"];
@@ -1285,16 +1291,16 @@ digraph app {
     "core::lsp::msgs::Other" [label="Other"];
     "core::lsp::msgs::Out" [label="Out"];
   }
-  subgraph cluster_248 {
+  subgraph cluster_249 {
     label="core::lsp::shows";
     "core::lsp::shows::Shows" [label="Shows"];
     "core::lsp::shows::fn" [label="fn", shape=note];
   }
-  subgraph cluster_249 {
+  subgraph cluster_250 {
     label="core::lsp::sync";
     "core::lsp::sync::fn" [label="fn", shape=note];
   }
-  subgraph cluster_250 {
+  subgraph cluster_251 {
     label="core::meta";
     "core::meta::fn" [label="fn", shape=note];
     "core::meta::Metadata" [label="Metadata"];
@@ -1302,14 +1308,14 @@ digraph app {
     "core::meta::Out" [label="Out"];
     "core::meta::Meta" [label="Meta"];
   }
-  subgraph cluster_251 {
+  subgraph cluster_252 {
     label="core::music";
     "core::music::Output" [label="Output"];
     "core::music::Cmd" [label="Cmd"];
     "core::music::Msg" [label="Msg"];
     "core::music::Out" [label="Out"];
   }
-  subgraph cluster_252 {
+  subgraph cluster_253 {
     label="core::names";
     "core::names::fn" [label="fn", shape=note];
     "core::names::Asked" [label="Asked"];
@@ -1317,7 +1323,7 @@ digraph app {
     "core::names::Msg" [label="Msg"];
     "core::names::Out" [label="Out"];
   }
-  subgraph cluster_253 {
+  subgraph cluster_254 {
     label="core::nav";
     "core::nav::Nav" [label="Nav"];
     "core::nav::Asked" [label="Asked"];
@@ -1325,14 +1331,14 @@ digraph app {
     "core::nav::Msg" [label="Msg"];
     "core::nav::Out" [label="Out"];
   }
-  subgraph cluster_254 {
+  subgraph cluster_255 {
     label="core::nav::comments";
     "core::nav::comments::Seen" [label="Seen"];
     "core::nav::comments::Msg" [label="Msg"];
     "core::nav::comments::Out" [label="Out"];
     "core::nav::comments::Comments" [label="Comments"];
   }
-  subgraph cluster_255 {
+  subgraph cluster_256 {
     label="core::nav::hover";
     "core::nav::hover::Spot" [label="Spot"];
     "core::nav::hover::Focused" [label="Focused"];
@@ -1346,7 +1352,7 @@ digraph app {
     "core::nav::hover::Msg" [label="Msg"];
     "core::nav::hover::Out" [label="Out"];
   }
-  subgraph cluster_256 {
+  subgraph cluster_257 {
     label="core::nav::occ";
     "core::nav::occ::fn" [label="fn", shape=note];
     "core::nav::occ::At" [label="At"];
@@ -1355,20 +1361,20 @@ digraph app {
     "core::nav::occ::Msg" [label="Msg"];
     "core::nav::occ::Out" [label="Out"];
   }
-  subgraph cluster_257 {
+  subgraph cluster_258 {
     label="core::picker";
     "core::picker::ThemePicker" [label="ThemePicker"];
     "core::picker::Msg" [label="Msg"];
     "core::picker::Out" [label="Out"];
   }
-  subgraph cluster_258 {
+  subgraph cluster_259 {
     label="core::recaps";
     "core::recaps::fn" [label="fn", shape=note];
     "core::recaps::Recaps" [label="Recaps"];
     "core::recaps::Msg" [label="Msg"];
     "core::recaps::Out" [label="Out"];
   }
-  subgraph cluster_259 {
+  subgraph cluster_260 {
     label="core::reviews";
     "core::reviews::Review" [label="Review"];
     "core::reviews::fn" [label="fn", shape=note];
@@ -1376,7 +1382,7 @@ digraph app {
     "core::reviews::Msg" [label="Msg"];
     "core::reviews::Out" [label="Out"];
   }
-  subgraph cluster_260 {
+  subgraph cluster_261 {
     label="core::shared";
     "core::shared::fn" [label="fn", shape=note];
     "core::shared::At" [label="At"];
@@ -1387,28 +1393,28 @@ digraph app {
     "core::shared::Ask" [label="Ask"];
     "core::shared::Programs" [label="Programs"];
   }
-  subgraph cluster_261 {
+  subgraph cluster_262 {
     label="core::shared::chip_text";
     "core::shared::chip_text::fn" [label="fn", shape=note];
   }
-  subgraph cluster_262 {
+  subgraph cluster_263 {
     label="core::shared::items";
     "core::shared::items::fn" [label="fn", shape=note];
     "core::shared::items::Items" [label="Items"];
     "core::shared::items::Told" [label="Told"];
   }
-  subgraph cluster_263 {
+  subgraph cluster_264 {
     label="core::shared::items::index";
     "core::shared::items::index::Facts" [label="Facts"];
     "core::shared::items::index::fn" [label="fn", shape=note];
     "core::shared::items::index::Index" [label="Index"];
   }
-  subgraph cluster_264 {
+  subgraph cluster_265 {
     label="core::shared::latest";
     "core::shared::latest::Ticket" [label="Ticket"];
     "core::shared::latest::Latest" [label="Latest"];
   }
-  subgraph cluster_265 {
+  subgraph cluster_266 {
     label="core::side";
     "core::side::Side" [label="Side"];
     "core::side::Class" [label="Class"];
@@ -1416,7 +1422,7 @@ digraph app {
     "core::side::SidePanels" [label="SidePanels"];
     "core::side::Msg" [label="Msg"];
   }
-  subgraph cluster_266 {
+  subgraph cluster_267 {
     label="core::side_chats";
     "core::side_chats::fn" [label="fn", shape=note];
     "core::side_chats::Side" [label="Side"];
@@ -1424,37 +1430,37 @@ digraph app {
     "core::side_chats::Msg" [label="Msg"];
     "core::side_chats::Out" [label="Out"];
   }
-  subgraph cluster_267 {
+  subgraph cluster_268 {
     label="core::side_chats::names";
     "core::side_chats::names::fn" [label="fn", shape=note];
   }
-  subgraph cluster_268 {
+  subgraph cluster_269 {
     label="core::status";
     "core::status::fn" [label="fn", shape=note];
     "core::status::Status" [label="Status"];
     "core::status::Msg" [label="Msg"];
   }
-  subgraph cluster_269 {
+  subgraph cluster_270 {
     label="core::syntax_ask";
     "core::syntax_ask::fn" [label="fn", shape=note];
     "core::syntax_ask::SyntaxMsg" [label="SyntaxMsg"];
     "core::syntax_ask::SyntaxOut" [label="SyntaxOut"];
     "core::syntax_ask::SyntaxAsk" [label="SyntaxAsk"];
   }
-  subgraph cluster_270 {
+  subgraph cluster_271 {
     label="core::tabs";
     "core::tabs::fn" [label="fn", shape=note];
     "core::tabs::Tabs" [label="Tabs"];
     "core::tabs::Msg" [label="Msg"];
     "core::tabs::Out" [label="Out"];
   }
-  subgraph cluster_271 {
+  subgraph cluster_272 {
     label="core::tabs::history";
     "core::tabs::history::fn" [label="fn", shape=note];
     "core::tabs::history::History" [label="History"];
     "core::tabs::history::Went" [label="Went"];
   }
-  subgraph cluster_272 {
+  subgraph cluster_273 {
     label="core::tabs::whose";
     "core::tabs::whose::Whose" [label="Whose"];
     "core::tabs::whose::Facts" [label="Facts"];
@@ -1464,25 +1470,25 @@ digraph app {
     "core::tabs::whose::Classes" [label="Classes"];
     "core::tabs::whose::Msg" [label="Msg"];
   }
-  subgraph cluster_273 {
+  subgraph cluster_274 {
     label="core::terms_io";
     "core::terms_io::TermCmd" [label="TermCmd"];
     "core::terms_io::Msg" [label="Msg"];
     "core::terms_io::Out" [label="Out"];
     "core::terms_io::fn" [label="fn", shape=note];
   }
-  subgraph cluster_274 {
+  subgraph cluster_275 {
     label="core::terms_io::choice";
     "core::terms_io::choice::Msg" [label="Msg"];
     "core::terms_io::choice::Out" [label="Out"];
     "core::terms_io::choice::fn" [label="fn", shape=note];
   }
-  subgraph cluster_275 {
+  subgraph cluster_276 {
     label="core::terms_io::terminals";
     "core::terms_io::terminals::Slot" [label="Slot"];
     "core::terms_io::terminals::Terminals" [label="Terminals"];
   }
-  subgraph cluster_276 {
+  subgraph cluster_277 {
     label="core::tips";
     "core::tips::fn" [label="fn", shape=note];
     "core::tips::Tips" [label="Tips"];
@@ -1490,7 +1496,7 @@ digraph app {
     "core::tips::Cmd" [label="Cmd"];
     "core::tips::Out" [label="Out"];
   }
-  subgraph cluster_277 {
+  subgraph cluster_278 {
     label="core::titles";
     "core::titles::fn" [label="fn", shape=note];
     "core::titles::Titling" [label="Titling"];
@@ -1500,223 +1506,223 @@ digraph app {
     "core::titles::Msg" [label="Msg"];
     "core::titles::Out" [label="Out"];
   }
-  subgraph cluster_278 {
+  subgraph cluster_279 {
     label="core::transcript";
     "core::transcript::Msg" [label="Msg"];
     "core::transcript::Out" [label="Out"];
     "core::transcript::fn" [label="fn", shape=note];
   }
-  subgraph cluster_279 {
+  subgraph cluster_280 {
     label="core::transcript::ask";
     "core::transcript::ask::Choice" [label="Choice"];
     "core::transcript::ask::fn" [label="fn", shape=note];
   }
-  subgraph cluster_280 {
+  subgraph cluster_281 {
     label="core::transcript::cli";
     "core::transcript::cli::fn" [label="fn", shape=note];
   }
-  subgraph cluster_281 {
+  subgraph cluster_282 {
     label="core::transcript::frozen";
     "core::transcript::frozen::Msg" [label="Msg"];
     "core::transcript::frozen::Frozen" [label="Frozen"];
   }
-  subgraph cluster_282 {
+  subgraph cluster_283 {
     label="core::transcript::laid";
     "core::transcript::laid::RowPlace" [label="RowPlace"];
     "core::transcript::laid::Entry" [label="Entry"];
     "core::transcript::laid::Work" [label="Work"];
     "core::transcript::laid::Laid" [label="Laid"];
   }
-  subgraph cluster_283 {
+  subgraph cluster_284 {
     label="core::transcript::laid::follow";
     "core::transcript::laid::follow::fn" [label="fn", shape=note];
   }
-  subgraph cluster_284 {
+  subgraph cluster_285 {
     label="core::transcript::laid::memory";
     "core::transcript::laid::memory::fn" [label="fn", shape=note];
     "core::transcript::laid::memory::Use" [label="Use"];
     "core::transcript::laid::memory::Memory" [label="Memory"];
   }
-  subgraph cluster_285 {
+  subgraph cluster_286 {
     label="core::transcript::lay";
     "core::transcript::lay::fn" [label="fn", shape=note];
     "core::transcript::lay::ItemInks" [label="ItemInks"];
   }
-  subgraph cluster_286 {
+  subgraph cluster_287 {
     label="core::transcript::lay::after";
     "core::transcript::lay::after::fn" [label="fn", shape=note];
     "core::transcript::lay::after::Part" [label="Part"];
   }
-  subgraph cluster_287 {
+  subgraph cluster_288 {
     label="core::transcript::lay::chips";
     "core::transcript::lay::chips::fn" [label="fn", shape=note];
   }
-  subgraph cluster_288 {
+  subgraph cluster_289 {
     label="core::transcript::lay::questions";
     "core::transcript::lay::questions::fn" [label="fn", shape=note];
   }
-  subgraph cluster_289 {
+  subgraph cluster_290 {
     label="core::transcript::lay::steps";
     "core::transcript::lay::steps::fn" [label="fn", shape=note];
   }
-  subgraph cluster_290 {
+  subgraph cluster_291 {
     label="core::transcript::life";
     "core::transcript::life::fn" [label="fn", shape=note];
   }
-  subgraph cluster_291 {
+  subgraph cluster_292 {
     label="core::transcript::thread";
     "core::transcript::thread::fn" [label="fn", shape=note];
     "core::transcript::thread::Thread" [label="Thread"];
   }
-  subgraph cluster_292 {
+  subgraph cluster_293 {
     label="core::transcript::threads";
     "core::transcript::threads::Threads" [label="Threads"];
   }
-  subgraph cluster_293 {
+  subgraph cluster_294 {
     label="core::transcript::tools";
     "core::transcript::tools::fn" [label="fn", shape=note];
   }
-  subgraph cluster_294 {
+  subgraph cluster_295 {
     label="core::ui";
     "core::ui::fn" [label="fn", shape=note];
   }
-  subgraph cluster_295 {
+  subgraph cluster_296 {
     label="core::ui::back_button";
     "core::ui::back_button::fn" [label="fn", shape=note];
   }
-  subgraph cluster_296 {
+  subgraph cluster_297 {
     label="core::ui::background";
     "core::ui::background::fn" [label="fn", shape=note];
   }
-  subgraph cluster_297 {
+  subgraph cluster_298 {
     label="core::ui::base_pick";
     "core::ui::base_pick::fn" [label="fn", shape=note];
   }
-  subgraph cluster_298 {
+  subgraph cluster_299 {
     label="core::ui::caret";
     "core::ui::caret::Caret" [label="Caret"];
     "core::ui::caret::fn" [label="fn", shape=note];
   }
-  subgraph cluster_299 {
+  subgraph cluster_300 {
     label="core::ui::chat";
     "core::ui::chat::fn" [label="fn", shape=note];
   }
-  subgraph cluster_300 {
+  subgraph cluster_301 {
     label="core::ui::chat_plan";
     "core::ui::chat_plan::ChatPlaces" [label="ChatPlaces"];
     "core::ui::chat_plan::ChatRows" [label="ChatRows"];
     "core::ui::chat_plan::fn" [label="fn", shape=note];
   }
-  subgraph cluster_301 {
+  subgraph cluster_302 {
     label="core::ui::chip_view";
     "core::ui::chip_view::fn" [label="fn", shape=note];
   }
-  subgraph cluster_302 {
+  subgraph cluster_303 {
     label="core::ui::cli";
     "core::ui::cli::fn" [label="fn", shape=note];
   }
-  subgraph cluster_303 {
+  subgraph cluster_304 {
     label="core::ui::code_hover";
     "core::ui::code_hover::fn" [label="fn", shape=note];
   }
-  subgraph cluster_304 {
+  subgraph cluster_305 {
     label="core::ui::code_pane";
     "core::ui::code_pane::fn" [label="fn", shape=note];
   }
-  subgraph cluster_305 {
+  subgraph cluster_306 {
     label="core::ui::codex_trust";
     "core::ui::codex_trust::fn" [label="fn", shape=note];
   }
-  subgraph cluster_306 {
+  subgraph cluster_307 {
     label="core::ui::conflict";
     "core::ui::conflict::fn" [label="fn", shape=note];
     "core::ui::conflict::Split" [label="Split"];
   }
-  subgraph cluster_307 {
+  subgraph cluster_308 {
     label="core::ui::delta_pane";
     "core::ui::delta_pane::DeltaPlan" [label="DeltaPlan"];
     "core::ui::delta_pane::fn" [label="fn", shape=note];
   }
-  subgraph cluster_308 {
+  subgraph cluster_309 {
     label="core::ui::field";
     "core::ui::field::fn" [label="fn", shape=note];
   }
-  subgraph cluster_309 {
+  subgraph cluster_310 {
     label="core::ui::find";
     "core::ui::find::fn" [label="fn", shape=note];
   }
-  subgraph cluster_310 {
+  subgraph cluster_311 {
     label="core::ui::find_query";
     "core::ui::find_query::fn" [label="fn", shape=note];
   }
-  subgraph cluster_311 {
+  subgraph cluster_312 {
     label="core::ui::find_symbols";
     "core::ui::find_symbols::fn" [label="fn", shape=note];
   }
-  subgraph cluster_312 {
+  subgraph cluster_313 {
     label="core::ui::float";
     "core::ui::float::fn" [label="fn", shape=note];
   }
-  subgraph cluster_313 {
+  subgraph cluster_314 {
     label="core::ui::frame";
     "core::ui::frame::Frame" [label="Frame"];
   }
-  subgraph cluster_314 {
+  subgraph cluster_315 {
     label="core::ui::ink";
     "core::ui::ink::fn" [label="fn", shape=note];
   }
-  subgraph cluster_315 {
+  subgraph cluster_316 {
     label="core::ui::layers";
     "core::ui::layers::Layer" [label="Layer"];
     "core::ui::layers::fn" [label="fn", shape=note];
   }
-  subgraph cluster_316 {
+  subgraph cluster_317 {
     label="core::ui::layout";
     "core::ui::layout::fn" [label="fn", shape=note];
   }
-  subgraph cluster_317 {
+  subgraph cluster_318 {
     label="core::ui::memo";
     "core::ui::memo::fn" [label="fn", shape=note];
     "core::ui::memo::Memo" [label="Memo"];
     "core::ui::memo::Fast" [label="Fast"];
   }
-  subgraph cluster_318 {
+  subgraph cluster_319 {
     label="core::ui::overlays";
     "core::ui::overlays::fn" [label="fn", shape=note];
     "core::ui::overlays::Row" [label="Row"];
   }
-  subgraph cluster_319 {
+  subgraph cluster_320 {
     label="core::ui::paint";
     "core::ui::paint::fn" [label="fn", shape=note];
   }
-  subgraph cluster_320 {
+  subgraph cluster_321 {
     label="core::ui::read";
     "core::ui::read::fn" [label="fn", shape=note];
   }
-  subgraph cluster_321 {
+  subgraph cluster_322 {
     label="core::ui::read_large";
     "core::ui::read_large::fn" [label="fn", shape=note];
   }
-  subgraph cluster_322 {
+  subgraph cluster_323 {
     label="core::ui::read_plan";
     "core::ui::read_plan::ReadPlan" [label="ReadPlan"];
     "core::ui::read_plan::fn" [label="fn", shape=note];
   }
-  subgraph cluster_323 {
+  subgraph cluster_324 {
     label="core::ui::read_window";
     "core::ui::read_window::ReadShown" [label="ReadShown"];
     "core::ui::read_window::ReadOf" [label="ReadOf"];
     "core::ui::read_window::fn" [label="fn", shape=note];
   }
-  subgraph cluster_324 {
+  subgraph cluster_325 {
     label="core::ui::rekey";
     "core::ui::rekey::fn" [label="fn", shape=note];
   }
-  subgraph cluster_325 {
+  subgraph cluster_326 {
     label="core::ui::review";
     "core::ui::review::fn" [label="fn", shape=note];
   }
-  subgraph cluster_326 {
+  subgraph cluster_327 {
     label="core::ui::screen";
     "core::ui::screen::ScreenLayout" [label="ScreenLayout"];
     "core::ui::screen::Base" [label="Base"];
@@ -1724,78 +1730,78 @@ digraph app {
     "core::ui::screen::Body" [label="Body"];
     "core::ui::screen::fn" [label="fn", shape=note];
   }
-  subgraph cluster_327 {
+  subgraph cluster_328 {
     label="core::ui::side_tabs";
     "core::ui::side_tabs::fn" [label="fn", shape=note];
   }
-  subgraph cluster_328 {
+  subgraph cluster_329 {
     label="core::ui::status";
     "core::ui::status::fn" [label="fn", shape=note];
   }
-  subgraph cluster_329 {
+  subgraph cluster_330 {
     label="core::ui::status_seq";
     "core::ui::status_seq::fn" [label="fn", shape=note];
   }
-  subgraph cluster_330 {
+  subgraph cluster_331 {
     label="core::ui::tab_row";
     "core::ui::tab_row::fn" [label="fn", shape=note];
   }
-  subgraph cluster_331 {
+  subgraph cluster_332 {
     label="core::ui::theme";
     "core::ui::theme::Theme" [label="Theme"];
     "core::ui::theme::Ext" [label="Ext"];
     "core::ui::theme::fn" [label="fn", shape=note];
   }
-  subgraph cluster_332 {
+  subgraph cluster_333 {
     label="core::ui::thread";
     "core::ui::thread::fn" [label="fn", shape=note];
   }
-  subgraph cluster_333 {
+  subgraph cluster_334 {
     label="core::ui::thread_chips";
     "core::ui::thread_chips::fn" [label="fn", shape=note];
   }
-  subgraph cluster_334 {
+  subgraph cluster_335 {
     label="core::ui::tips";
     "core::ui::tips::fn" [label="fn", shape=note];
   }
-  subgraph cluster_335 {
+  subgraph cluster_336 {
     label="core::ui::tree";
     "core::ui::tree::TreePlan" [label="TreePlan"];
     "core::ui::tree::fn" [label="fn", shape=note];
   }
-  subgraph cluster_336 {
+  subgraph cluster_337 {
     label="core::ui::tree_strip";
     "core::ui::tree_strip::fn" [label="fn", shape=note];
   }
-  subgraph cluster_337 {
+  subgraph cluster_338 {
     label="core::ui::watch_limit";
     "core::ui::watch_limit::fn" [label="fn", shape=note];
   }
-  subgraph cluster_338 {
+  subgraph cluster_339 {
     label="core::ui::write";
     "core::ui::write::fn" [label="fn", shape=note];
     "core::ui::write::WritePlan" [label="WritePlan"];
   }
-  subgraph cluster_339 {
+  subgraph cluster_340 {
     label="core::ui::write::write_shown";
     "core::ui::write::write_shown::WriteRows" [label="WriteRows"];
     "core::ui::write::write_shown::fn" [label="fn", shape=note];
   }
-  subgraph cluster_340 {
+  subgraph cluster_341 {
     label="core::ui::write::write_window";
     "core::ui::write::write_window::WindowOf" [label="WindowOf"];
     "core::ui::write::write_window::Window" [label="Window"];
     "core::ui::write::write_window::fn" [label="fn", shape=note];
     "core::ui::write::write_window::Part" [label="Part"];
   }
-  subgraph cluster_341 {
+  subgraph cluster_342 {
     label="core::version";
     "core::version::Update" [label="Update"];
     "core::version::fn" [label="fn", shape=note];
     "core::version::Msg" [label="Msg"];
     "core::version::Out" [label="Out"];
   }
-  subgraph cluster_342 {
+  subgraph cluster_343 {
     label="core::watch_limit";
     "core::watch_limit::fn" [label="fn", shape=note];
     "core::watch_limit::Msg" [label="Msg"];
@@ -1804,42 +1810,42 @@ digraph app {
     "core::watch_limit::Ask" [label="Ask"];
     "core::watch_limit::WatchLimit" [label="WatchLimit"];
   }
-  subgraph cluster_343 {
+  subgraph cluster_344 {
     label="core::work";
     "core::work::fn" [label="fn", shape=note];
   }
-  subgraph cluster_344 {
+  subgraph cluster_345 {
     label="core::work::image_names";
     "core::work::image_names::fn" [label="fn", shape=note];
   }
-  subgraph cluster_345 {
+  subgraph cluster_346 {
     label="core::work::meta";
     "core::work::meta::fn" [label="fn", shape=note];
   }
-  subgraph cluster_346 {
+  subgraph cluster_347 {
     label="core::work::names";
     "core::work::names::fn" [label="fn", shape=note];
   }
-  subgraph cluster_347 {
+  subgraph cluster_348 {
     label="core::work::recap";
     "core::work::recap::fn" [label="fn", shape=note];
   }
-  subgraph cluster_348 {
+  subgraph cluster_349 {
     label="core::work::review";
     "core::work::review::fn" [label="fn", shape=note];
   }
-  subgraph cluster_349 {
+  subgraph cluster_350 {
     label="core::work::title";
     "core::work::title::fn" [label="fn", shape=note];
   }
-  subgraph cluster_350 {
+  subgraph cluster_351 {
     label="docs::delta";
     "docs::delta::Tag" [label="Tag"];
     "docs::delta::Row" [label="Row"];
     "docs::delta::Delta" [label="Delta"];
     "docs::delta::fn" [label="fn", shape=note];
   }
-  subgraph cluster_351 {
+  subgraph cluster_352 {
     label="docs::disk";
     "docs::disk::Look" [label="Look"];
     "docs::disk::Stamp" [label="Stamp"];
@@ -1850,12 +1856,12 @@ digraph app {
     "docs::disk::RecapInput" [label="RecapInput"];
     "docs::disk::Opened" [label="Opened"];
   }
-  subgraph cluster_352 {
+  subgraph cluster_353 {
     label="docs::find_member";
     "docs::find_member::fn" [label="fn", shape=note];
     "docs::find_member::PathQuery" [label="PathQuery"];
   }
-  subgraph cluster_353 {
+  subgraph cluster_354 {
     label="docs::find_rules";
     "docs::find_rules::fn" [label="fn", shape=note];
     "docs::find_rules::FindConfig" [label="FindConfig"];
@@ -1867,7 +1873,7 @@ digraph app {
     "docs::find_rules::Verdict" [label="Verdict"];
     "docs::find_rules::FindRules" [label="FindRules"];
   }
-  subgraph cluster_354 {
+  subgraph cluster_355 {
     label="docs::grep";
     "docs::grep::fn" [label="fn", shape=note];
     "docs::grep::Snippet" [label="Snippet"];
@@ -1876,47 +1882,47 @@ digraph app {
     "docs::grep::DirAsk" [label="DirAsk"];
     "docs::grep::Out" [label="Out"];
   }
-  subgraph cluster_355 {
+  subgraph cluster_356 {
     label="docs::link_find";
     "docs::link_find::Opening" [label="Opening"];
     "docs::link_find::Bases" [label="Bases"];
     "docs::link_find::fn" [label="fn", shape=note];
   }
-  subgraph cluster_356 {
+  subgraph cluster_357 {
     label="docs::notes";
     "docs::notes::Note" [label="Note"];
     "docs::notes::Store" [label="Store"];
     "docs::notes::fn" [label="fn", shape=note];
   }
-  subgraph cluster_357 {
+  subgraph cluster_358 {
     label="docs::notes::sums";
     "docs::notes::sums::TextHash" [label="TextHash"];
     "docs::notes::sums::fn" [label="fn", shape=note];
   }
-  subgraph cluster_358 {
+  subgraph cluster_359 {
     label="docs::search";
     "docs::search::fn" [label="fn", shape=note];
     "docs::search::Snippet" [label="Snippet"];
     "docs::search::Group" [label="Group"];
   }
-  subgraph cluster_359 {
+  subgraph cluster_360 {
     label="docs::search_lines";
     "docs::search_lines::fn" [label="fn", shape=note];
   }
-  subgraph cluster_360 {
+  subgraph cluster_361 {
     label="docs::structure";
     "docs::structure::fn" [label="fn", shape=note];
     "docs::structure::Structure" [label="Structure"];
     "docs::structure::Project" [label="Project"];
     "docs::structure::Entry" [label="Entry"];
   }
-  subgraph cluster_361 {
+  subgraph cluster_362 {
     label="docs::structure::check";
     "docs::structure::check::fn" [label="fn", shape=note];
     "docs::structure::check::Issue" [label="Issue"];
     "docs::structure::check::Report" [label="Report"];
   }
-  subgraph cluster_362 {
+  subgraph cluster_363 {
     label="docs::tree";
     "docs::tree::fn" [label="fn", shape=note];
     "docs::tree::Kind" [label="Kind"];
@@ -1924,27 +1930,23 @@ digraph app {
     "docs::tree::Row" [label="Row"];
     "docs::tree::Tree" [label="Tree"];
   }
-  subgraph cluster_363 {
+  subgraph cluster_364 {
     label="docs::tree::base";
-    "docs::tree::base::Found" [label="Found"];
-    "docs::tree::base::fn" [label="fn", shape=note];
     "docs::tree::base::Rev" [label="Rev"];
     "docs::tree::base::BaseSaid" [label="BaseSaid"];
     "docs::tree::base::AtBase" [label="AtBase"];
-    "docs::tree::base::Ask" [label="Ask"];
-    "docs::tree::base::Answer" [label="Answer"];
   }
-  subgraph cluster_364 {
+  subgraph cluster_365 {
     label="docs::tree::changes";
     "docs::tree::changes::fn" [label="fn", shape=note];
     "docs::tree::changes::Changes" [label="Changes"];
   }
-  subgraph cluster_365 {
+  subgraph cluster_366 {
     label="docs::tree::fold";
     "docs::tree::fold::Opened" [label="Opened"];
     "docs::tree::fold::fn" [label="fn", shape=note];
   }
-  subgraph cluster_366 {
+  subgraph cluster_367 {
     label="docs::tree::listing";
     "docs::tree::listing::Listing" [label="Listing"];
     "docs::tree::listing::Made" [label="Made"];
@@ -1952,83 +1954,83 @@ digraph app {
     "docs::tree::listing::fn" [label="fn", shape=note];
     "docs::tree::listing::Node" [label="Node"];
   }
-  subgraph cluster_367 {
+  subgraph cluster_368 {
     label="docs::tree::scan";
     "docs::tree::scan::Scan" [label="Scan"];
     "docs::tree::scan::Want" [label="Want"];
     "docs::tree::scan::Scanned" [label="Scanned"];
     "docs::tree::scan::fn" [label="fn", shape=note];
   }
-  subgraph cluster_368 {
+  subgraph cluster_369 {
     label="docs::tree::sections";
     "docs::tree::sections::fn" [label="fn", shape=note];
   }
-  subgraph cluster_369 {
+  subgraph cluster_370 {
     label="docs::tree::shown";
     "docs::tree::shown::Inputs" [label="Inputs"];
   }
-  subgraph cluster_370 {
+  subgraph cluster_371 {
     label="docs::tree::worktree";
     "docs::tree::worktree::fn" [label="fn", shape=note];
     "docs::tree::worktree::ChangeKind" [label="ChangeKind"];
     "docs::tree::worktree::Change" [label="Change"];
   }
-  subgraph cluster_371 {
+  subgraph cluster_372 {
     label="keys";
     "keys::fn" [label="fn", shape=note];
     "keys::KeySpec" [label="KeySpec"];
     "keys::Keymap" [label="Keymap"];
   }
-  subgraph cluster_372 {
+  subgraph cluster_373 {
     label="keys::act";
     "keys::act::PaneAct" [label="PaneAct"];
   }
-  subgraph cluster_373 {
+  subgraph cluster_374 {
     label="keys::act::resolve";
     "keys::act::resolve::Input" [label="Input"];
     "keys::act::resolve::fn" [label="fn", shape=note];
   }
-  subgraph cluster_374 {
+  subgraph cluster_375 {
     label="keys::actions";
     "keys::actions::fn" [label="fn", shape=note];
   }
-  subgraph cluster_375 {
+  subgraph cluster_376 {
     label="keys::actions::later";
     "keys::actions::later::fn" [label="fn", shape=note];
   }
-  subgraph cluster_376 {
+  subgraph cluster_377 {
     label="keys::free";
     "keys::free::Clash" [label="Clash"];
     "keys::free::fn" [label="fn", shape=note];
   }
-  subgraph cluster_377 {
+  subgraph cluster_378 {
     label="keys::key";
     "keys::key::Key" [label="Key"];
     "keys::key::fn" [label="fn", shape=note];
   }
-  subgraph cluster_378 {
+  subgraph cluster_379 {
     label="keys::pane";
     "keys::pane::Pane" [label="Pane"];
     "keys::pane::Group" [label="Group"];
     "keys::pane::Action" [label="Action"];
   }
-  subgraph cluster_379 {
+  subgraph cluster_380 {
     label="keys::seq";
     "keys::seq::fn" [label="fn", shape=note];
     "keys::seq::KeySeq" [label="KeySeq"];
   }
-  subgraph cluster_380 {
+  subgraph cluster_381 {
     label="lsp::answers";
     "lsp::answers::Place" [label="Place"];
     "lsp::answers::fn" [label="fn", shape=note];
   }
-  subgraph cluster_381 {
+  subgraph cluster_382 {
     label="lsp::choice";
     "lsp::choice::Choice" [label="Choice"];
     "lsp::choice::Listed" [label="Listed"];
     "lsp::choice::fn" [label="fn", shape=note];
   }
-  subgraph cluster_382 {
+  subgraph cluster_383 {
     label="lsp::client";
     "lsp::client::Start" [label="Start"];
     "lsp::client::Limits" [label="Limits"];
@@ -2038,61 +2040,61 @@ digraph app {
     "lsp::client::End" [label="End"];
     "lsp::client::Event" [label="Event"];
   }
-  subgraph cluster_383 {
+  subgraph cluster_384 {
     label="lsp::conn";
     "lsp::conn::Want" [label="Want"];
     "lsp::conn::Pending" [label="Pending"];
     "lsp::conn::fn" [label="fn", shape=note];
     "lsp::conn::Conn" [label="Conn"];
   }
-  subgraph cluster_384 {
+  subgraph cluster_385 {
     label="lsp::detect";
     "lsp::detect::fn" [label="fn", shape=note];
     "lsp::detect::Bound" [label="Bound"];
     "lsp::detect::Name" [label="Name"];
   }
-  subgraph cluster_385 {
+  subgraph cluster_386 {
     label="lsp::disk";
     "lsp::disk::fn" [label="fn", shape=note];
     "lsp::disk::Disk" [label="Disk"];
     "lsp::disk::Free" [label="Free"];
   }
-  subgraph cluster_386 {
+  subgraph cluster_387 {
     label="lsp::entry";
     "lsp::entry::Entry" [label="Entry"];
     "lsp::entry::Language" [label="Language"];
     "lsp::entry::fn" [label="fn", shape=note];
   }
-  subgraph cluster_387 {
+  subgraph cluster_388 {
     label="lsp::messages";
     "lsp::messages::Incoming" [label="Incoming"];
     "lsp::messages::fn" [label="fn", shape=note];
   }
-  subgraph cluster_388 {
+  subgraph cluster_389 {
     label="lsp::position";
     "lsp::position::Encoding" [label="Encoding"];
     "lsp::position::fn" [label="fn", shape=note];
   }
-  subgraph cluster_389 {
+  subgraph cluster_390 {
     label="lsp::programs";
     "lsp::programs::Server" [label="Server"];
     "lsp::programs::Programs" [label="Programs"];
     "lsp::programs::System" [label="System"];
     "lsp::programs::fn" [label="fn", shape=note];
   }
-  subgraph cluster_390 {
+  subgraph cluster_391 {
     label="lsp::progress";
     "lsp::progress::Progress" [label="Progress"];
     "lsp::progress::Works" [label="Works"];
   }
-  subgraph cluster_391 {
+  subgraph cluster_392 {
     label="lsp::queue";
     "lsp::queue::What" [label="What"];
     "lsp::queue::Entry" [label="Entry"];
     "lsp::queue::State" [label="State"];
     "lsp::queue::Queue" [label="Queue"];
   }
-  subgraph cluster_392 {
+  subgraph cluster_393 {
     label="lsp::session";
     "lsp::session::fn" [label="fn", shape=note];
     "lsp::session::Exit" [label="Exit"];
@@ -2100,7 +2102,7 @@ digraph app {
     "lsp::session::Groups" [label="Groups"];
     "lsp::session::Running" [label="Running"];
   }
-  subgraph cluster_393 {
+  subgraph cluster_394 {
     label="lsp::symbols";
     "lsp::symbols::Access" [label="Access"];
     "lsp::symbols::Occurrence" [label="Occurrence"];
@@ -2109,32 +2111,32 @@ digraph app {
     "lsp::symbols::fn" [label="fn", shape=note];
     "lsp::symbols::Raw" [label="Raw"];
   }
-  subgraph cluster_394 {
+  subgraph cluster_395 {
     label="lsp::tokens";
     "lsp::tokens::Legend" [label="Legend"];
     "lsp::tokens::Token" [label="Token"];
     "lsp::tokens::fn" [label="fn", shape=note];
   }
-  subgraph cluster_395 {
+  subgraph cluster_396 {
     label="lsp::wire";
     "lsp::wire::fn" [label="fn", shape=note];
     "lsp::wire::Frames" [label="Frames"];
   }
-  subgraph cluster_396 {
+  subgraph cluster_397 {
     label="main";
     "main::Run" [label="Run"];
     "main::fn" [label="fn", shape=note];
   }
-  subgraph cluster_397 {
+  subgraph cluster_398 {
     label="main::args";
     "main::args::fn" [label="fn", shape=note];
     "main::args::Args" [label="Args"];
   }
-  subgraph cluster_398 {
+  subgraph cluster_399 {
     label="mcp";
     "mcp::fn" [label="fn", shape=note];
   }
-  subgraph cluster_399 {
+  subgraph cluster_400 {
     label="music";
     "music::fn" [label="fn", shape=note];
     "music::State" [label="State"];
@@ -2142,30 +2144,30 @@ digraph app {
     "music::Player" [label="Player"];
     "music::Music" [label="Music"];
   }
-  subgraph cluster_400 {
+  subgraph cluster_401 {
     label="music::output";
     "music::output::fn" [label="fn", shape=note];
   }
-  subgraph cluster_401 {
+  subgraph cluster_402 {
     label="music::synth";
     "music::synth::Clock" [label="Clock"];
     "music::synth::Synth" [label="Synth"];
   }
-  subgraph cluster_402 {
+  subgraph cluster_403 {
     label="music::synth::band";
     "music::synth::band::fn" [label="fn", shape=note];
     "music::synth::band::Chord" [label="Chord"];
     "music::synth::band::Beat" [label="Beat"];
     "music::synth::band::Band" [label="Band"];
   }
-  subgraph cluster_403 {
+  subgraph cluster_404 {
     label="music::synth::drums";
     "music::synth::drums::Kick" [label="Kick"];
     "music::synth::drums::fn" [label="fn", shape=note];
     "music::synth::drums::Hit" [label="Hit"];
     "music::synth::drums::Vinyl" [label="Vinyl"];
   }
-  subgraph cluster_404 {
+  subgraph cluster_405 {
     label="music::synth::dsp";
     "music::synth::dsp::fn" [label="fn", shape=note];
     "music::synth::dsp::Rng" [label="Rng"];
@@ -2176,20 +2178,20 @@ digraph app {
     "music::synth::dsp::Voice" [label="Voice"];
     "music::synth::dsp::Pool" [label="Pool"];
   }
-  subgraph cluster_405 {
+  subgraph cluster_406 {
     label="music::synth::master";
     "music::synth::master::fn" [label="fn", shape=note];
     "music::synth::master::Compressor" [label="Compressor"];
     "music::synth::master::Master" [label="Master"];
   }
-  subgraph cluster_406 {
+  subgraph cluster_407 {
     label="music::synth::piano";
     "music::synth::piano::fn" [label="fn", shape=note];
     "music::synth::piano::Piano" [label="Piano"];
     "music::synth::piano::Bass" [label="Bass"];
     "music::synth::piano::Chime" [label="Chime"];
   }
-  subgraph cluster_407 {
+  subgraph cluster_408 {
     label="music::synth::room";
     "music::synth::room::fn" [label="fn", shape=note];
     "music::synth::room::Line" [label="Line"];
@@ -2197,30 +2199,30 @@ digraph app {
     "music::synth::room::Channel" [label="Channel"];
     "music::synth::room::Room" [label="Room"];
   }
-  subgraph cluster_408 {
+  subgraph cluster_409 {
     label="music::tell";
     "music::tell::Teller" [label="Teller"];
   }
-  subgraph cluster_409 {
+  subgraph cluster_410 {
     label="procs";
     "procs::Proc" [label="Proc"];
     "procs::Group" [label="Group"];
     "procs::fn" [label="fn", shape=note];
   }
-  subgraph cluster_410 {
+  subgraph cluster_411 {
     label="procs::linux";
     "procs::linux::fn" [label="fn", shape=note];
   }
-  subgraph cluster_411 {
+  subgraph cluster_412 {
     label="procs::macos";
     "procs::macos::fn" [label="fn", shape=note];
   }
-  subgraph cluster_412 {
+  subgraph cluster_413 {
     label="repo";
     "repo::Limits" [label="Limits"];
     "repo::fn" [label="fn", shape=note];
   }
-  subgraph cluster_413 {
+  subgraph cluster_414 {
     label="responsiveness";
     "responsiveness::fn" [label="fn", shape=note];
     "responsiveness::Work" [label="Work"];
@@ -2229,81 +2231,81 @@ digraph app {
     "responsiveness::Held" [label="Held"];
     "responsiveness::Responsiveness" [label="Responsiveness"];
   }
-  subgraph cluster_414 {
+  subgraph cluster_415 {
     label="runtime";
     "runtime::fn" [label="fn", shape=note];
   }
-  subgraph cluster_415 {
+  subgraph cluster_416 {
     label="runtime::abort";
     "runtime::abort::Aborts" [label="Aborts"];
     "runtime::abort::Handle" [label="Handle"];
     "runtime::abort::fn" [label="fn", shape=note];
   }
-  subgraph cluster_416 {
+  subgraph cluster_417 {
     label="runtime::agent_gate";
     "runtime::agent_gate::Release" [label="Release"];
     "runtime::agent_gate::AgentGate" [label="AgentGate"];
     "runtime::agent_gate::fn" [label="fn", shape=note];
   }
-  subgraph cluster_417 {
+  subgraph cluster_418 {
     label="runtime::block_sum";
     "runtime::block_sum::fn" [label="fn", shape=note];
     "runtime::block_sum::Sum" [label="Sum"];
   }
-  subgraph cluster_418 {
+  subgraph cluster_419 {
     label="runtime::budget";
     "runtime::budget::fn" [label="fn", shape=note];
     "runtime::budget::Calls" [label="Calls"];
     "runtime::budget::Budget" [label="Budget"];
     "runtime::budget::Edge" [label="Edge"];
   }
-  subgraph cluster_419 {
+  subgraph cluster_420 {
     label="runtime::clock";
     "runtime::clock::fn" [label="fn", shape=note];
   }
-  subgraph cluster_420 {
+  subgraph cluster_421 {
     label="runtime::digest";
     "runtime::digest::fn" [label="fn", shape=note];
     "runtime::digest::Digest" [label="Digest"];
     "runtime::digest::Minutes" [label="Minutes"];
   }
-  subgraph cluster_421 {
+  subgraph cluster_422 {
     label="runtime::disk_look";
     "runtime::disk_look::fn" [label="fn", shape=note];
   }
-  subgraph cluster_422 {
+  subgraph cluster_423 {
     label="runtime::driver";
     "runtime::driver::Driver" [label="Driver"];
   }
-  subgraph cluster_423 {
+  subgraph cluster_424 {
     label="runtime::driver::steps";
     "runtime::driver::steps::Terminal" [label="Terminal"];
   }
-  subgraph cluster_424 {
+  subgraph cluster_425 {
     label="runtime::driver_screen";
     "runtime::driver_screen::Screen" [label="Screen"];
   }
-  subgraph cluster_425 {
+  subgraph cluster_426 {
     label="runtime::executor";
     "runtime::executor::fn" [label="fn", shape=note];
     "runtime::executor::Executor" [label="Executor"];
   }
-  subgraph cluster_426 {
+  subgraph cluster_427 {
     label="runtime::exit";
     "runtime::exit::Left" [label="Left"];
     "runtime::exit::Exit" [label="Exit"];
     "runtime::exit::fn" [label="fn", shape=note];
   }
-  subgraph cluster_427 {
+  subgraph cluster_428 {
     label="runtime::find";
     "runtime::find::fn" [label="fn", shape=note];
     "runtime::find::TextFiles" [label="TextFiles"];
   }
-  subgraph cluster_428 {
+  subgraph cluster_429 {
     label="runtime::find::file";
     "runtime::find::file::fn" [label="fn", shape=note];
   }
-  subgraph cluster_429 {
+  subgraph cluster_430 {
     label="runtime::find::pages";
     "runtime::find::pages::fn" [label="fn", shape=note];
     "runtime::find::pages::Ordered" [label="Ordered"];
@@ -2313,14 +2315,14 @@ digraph app {
     "runtime::find::pages::Place" [label="Place"];
     "runtime::find::pages::Look" [label="Look"];
   }
-  subgraph cluster_430 {
+  subgraph cluster_431 {
     label="runtime::find::read";
     "runtime::find::read::Compiled" [label="Compiled"];
     "runtime::find::read::fn" [label="fn", shape=note];
     "runtime::find::read::Readers" [label="Readers"];
     "runtime::find::read::Answer" [label="Answer"];
   }
-  subgraph cluster_431 {
+  subgraph cluster_432 {
     label="runtime::find::worker";
     "runtime::find::worker::fn" [label="fn", shape=note];
     "runtime::find::worker::Settings" [label="Settings"];
@@ -2328,7 +2330,7 @@ digraph app {
     "runtime::find::worker::Worker" [label="Worker"];
     "runtime::find::worker::State" [label="State"];
   }
-  subgraph cluster_432 {
+  subgraph cluster_433 {
     label="runtime::folder_watch";
     "runtime::folder_watch::fn" [label="fn", shape=note];
     "runtime::folder_watch::Told" [label="Told"];
@@ -2337,7 +2339,7 @@ digraph app {
     "runtime::folder_watch::Heard" [label="Heard"];
     "runtime::folder_watch::Wake" [label="Wake"];
   }
-  subgraph cluster_433 {
+  subgraph cluster_434 {
     label="runtime::frames";
     "runtime::frames::Frame" [label="Frame"];
     "runtime::frames::Written" [label="Written"];
@@ -2348,82 +2350,82 @@ digraph app {
     "runtime::frames::fn" [label="fn", shape=note];
     "runtime::frames::Drew" [label="Drew"];
   }
-  subgraph cluster_434 {
+  subgraph cluster_435 {
     label="runtime::guard";
     "runtime::guard::fn" [label="fn", shape=note];
     "runtime::guard::Asked" [label="Asked"];
   }
-  subgraph cluster_435 {
+  subgraph cluster_436 {
     label="runtime::lane";
     "runtime::lane::fn" [label="fn", shape=note];
     "runtime::lane::State" [label="State"];
     "runtime::lane::Shared" [label="Shared"];
     "runtime::lane::Lane" [label="Lane"];
   }
-  subgraph cluster_436 {
+  subgraph cluster_437 {
     label="runtime::large_save";
     "runtime::large_save::fn" [label="fn", shape=note];
   }
-  subgraph cluster_437 {
+  subgraph cluster_438 {
     label="runtime::line_scan";
     "runtime::line_scan::fn" [label="fn", shape=note];
   }
-  subgraph cluster_438 {
+  subgraph cluster_439 {
     label="runtime::link_resolve";
     "runtime::link_resolve::fn" [label="fn", shape=note];
   }
-  subgraph cluster_439 {
+  subgraph cluster_440 {
     label="runtime::lsp_client";
     "runtime::lsp_client::Server" [label="Server"];
     "runtime::lsp_client::fn" [label="fn", shape=note];
   }
-  subgraph cluster_440 {
+  subgraph cluster_441 {
     label="runtime::lsp_servers";
     "runtime::lsp_servers::Servers" [label="Servers"];
     "runtime::lsp_servers::fn" [label="fn", shape=note];
   }
-  subgraph cluster_441 {
+  subgraph cluster_442 {
     label="runtime::perform";
     "runtime::perform::Context" [label="Context"];
     "runtime::perform::fn" [label="fn", shape=note];
   }
-  subgraph cluster_442 {
+  subgraph cluster_443 {
     label="runtime::perform_backup";
     "runtime::perform_backup::fn" [label="fn", shape=note];
   }
-  subgraph cluster_443 {
+  subgraph cluster_444 {
     label="runtime::perform_board";
     "runtime::perform_board::fn" [label="fn", shape=note];
   }
-  subgraph cluster_444 {
+  subgraph cluster_445 {
     label="runtime::perform_files";
     "runtime::perform_files::fn" [label="fn", shape=note];
     "runtime::perform_files::Placed" [label="Placed"];
   }
-  subgraph cluster_445 {
+  subgraph cluster_446 {
     label="runtime::perform_forks";
     "runtime::perform_forks::fn" [label="fn", shape=note];
   }
-  subgraph cluster_446 {
+  subgraph cluster_447 {
     label="runtime::pointer";
     "runtime::pointer::Mouse" [label="Mouse"];
     "runtime::pointer::fn" [label="fn", shape=note];
   }
-  subgraph cluster_447 {
+  subgraph cluster_448 {
     label="runtime::range_read";
     "runtime::range_read::fn" [label="fn", shape=note];
   }
-  subgraph cluster_448 {
+  subgraph cluster_449 {
     label="runtime::range_scan";
     "runtime::range_scan::fn" [label="fn", shape=note];
     "runtime::range_scan::Going" [label="Going"];
     "runtime::range_scan::Found" [label="Found"];
   }
-  subgraph cluster_449 {
+  subgraph cluster_450 {
     label="runtime::services";
     "runtime::services::Services" [label="Services"];
   }
-  subgraph cluster_450 {
+  subgraph cluster_451 {
     label="runtime::sources";
     "runtime::sources::fn" [label="fn", shape=note];
     "runtime::sources::Ptys" [label="Ptys"];
@@ -2431,32 +2433,32 @@ digraph app {
     "runtime::sources::Sources" [label="Sources"];
     "runtime::sources::BoardEye" [label="BoardEye"];
   }
-  subgraph cluster_451 {
+  subgraph cluster_452 {
     label="runtime::syntax_load";
     "runtime::syntax_load::fn" [label="fn", shape=note];
     "runtime::syntax_load::Loader" [label="Loader"];
   }
-  subgraph cluster_452 {
+  subgraph cluster_453 {
     label="runtime::syntax_watch";
     "runtime::syntax_watch::fn" [label="fn", shape=note];
   }
-  subgraph cluster_453 {
+  subgraph cluster_454 {
     label="runtime::tab_whose";
     "runtime::tab_whose::fn" [label="fn", shape=note];
   }
-  subgraph cluster_454 {
+  subgraph cluster_455 {
     label="runtime::terminal";
     "runtime::terminal::fn" [label="fn", shape=note];
   }
-  subgraph cluster_455 {
+  subgraph cluster_456 {
     label="runtime::terminal::caret";
     "runtime::terminal::caret::fn" [label="fn", shape=note];
   }
-  subgraph cluster_456 {
+  subgraph cluster_457 {
     label="runtime::terminal::effects";
     "runtime::terminal::effects::fn" [label="fn", shape=note];
   }
-  subgraph cluster_457 {
+  subgraph cluster_458 {
     label="runtime::terminal::frame";
     "runtime::terminal::frame::Redraw" [label="Redraw"];
     "runtime::terminal::frame::Screen" [label="Screen"];
@@ -2464,44 +2466,44 @@ digraph app {
     "runtime::terminal::frame::Writes" [label="Writes"];
     "runtime::terminal::frame::Shown" [label="Shown"];
   }
-  subgraph cluster_458 {
+  subgraph cluster_459 {
     label="runtime::terminal::modes";
     "runtime::terminal::modes::fn" [label="fn", shape=note];
   }
-  subgraph cluster_459 {
+  subgraph cluster_460 {
     label="runtime::terminal::panic";
     "runtime::terminal::panic::fn" [label="fn", shape=note];
     "runtime::terminal::panic::Restore" [label="Restore"];
   }
-  subgraph cluster_460 {
+  subgraph cluster_461 {
     label="runtime::terminal::sound";
     "runtime::terminal::sound::fn" [label="fn", shape=note];
   }
-  subgraph cluster_461 {
+  subgraph cluster_462 {
     label="runtime::terminal::start";
     "runtime::terminal::start::Input" [label="Input"];
     "runtime::terminal::start::fn" [label="fn", shape=note];
     "runtime::terminal::start::Start" [label="Start"];
   }
-  subgraph cluster_462 {
+  subgraph cluster_463 {
     label="runtime::tree_git";
     "runtime::tree_git::fn" [label="fn", shape=note];
   }
-  subgraph cluster_463 {
+  subgraph cluster_464 {
     label="runtime::tree_git_base";
     "runtime::tree_git_base::fn" [label="fn", shape=note];
   }
-  subgraph cluster_464 {
+  subgraph cluster_465 {
     label="runtime::tree_git_read";
     "runtime::tree_git_read::fn" [label="fn", shape=note];
     "runtime::tree_git_read::Entry" [label="Entry"];
   }
-  subgraph cluster_465 {
+  subgraph cluster_466 {
     label="runtime::tree_git_submodule";
     "runtime::tree_git_submodule::fn" [label="fn", shape=note];
     "runtime::tree_git_submodule::Link" [label="Link"];
   }
-  subgraph cluster_466 {
+  subgraph cluster_467 {
     label="runtime::tree_walk";
     "runtime::tree_walk::Keep" [label="Keep"];
     "runtime::tree_walk::Walk" [label="Walk"];
@@ -2510,12 +2512,12 @@ digraph app {
     "runtime::tree_walk::Part" [label="Part"];
     "runtime::tree_walk::fn" [label="fn", shape=note];
   }
-  subgraph cluster_467 {
+  subgraph cluster_468 {
     label="runtime::tree_watch";
     "runtime::tree_watch::fn" [label="fn", shape=note];
     "runtime::tree_watch::Known" [label="Known"];
   }
-  subgraph cluster_468 {
+  subgraph cluster_469 {
     label="runtime::tree_watcher";
     "runtime::tree_watcher::Heard" [label="Heard"];
     "runtime::tree_watcher::Refused" [label="Refused"];
@@ -2524,13 +2526,13 @@ digraph app {
     "runtime::tree_watcher::fn" [label="fn", shape=note];
     "runtime::tree_watcher::Notify" [label="Notify"];
   }
-  subgraph cluster_469 {
+  subgraph cluster_470 {
     label="runtime::tree_watching";
     "runtime::tree_watching::fn" [label="fn", shape=note];
     "runtime::tree_watching::Woke" [label="Woke"];
     "runtime::tree_watching::Watching" [label="Watching"];
   }
-  subgraph cluster_470 {
+  subgraph cluster_471 {
     label="runtime::tty";
     "runtime::tty::Shared" [label="Shared"];
     "runtime::tty::Hold" [label="Hold"];
@@ -2538,24 +2540,24 @@ digraph app {
     "runtime::tty::fn" [label="fn", shape=note];
     "runtime::tty::Out" [label="Out"];
   }
-  subgraph cluster_471 {
+  subgraph cluster_472 {
     label="runtime::uncovered";
     "runtime::uncovered::fn" [label="fn", shape=note];
     "runtime::uncovered::Seen" [label="Seen"];
   }
-  subgraph cluster_472 {
+  subgraph cluster_473 {
     label="runtime::write_locked";
     "runtime::write_locked::Over" [label="Over"];
     "runtime::write_locked::fn" [label="fn", shape=note];
   }
-  subgraph cluster_473 {
+  subgraph cluster_474 {
     label="runtime::writer";
     "runtime::writer::Queue" [label="Queue"];
     "runtime::writer::fn" [label="fn", shape=note];
     "runtime::writer::Shared" [label="Shared"];
     "runtime::writer::Writer" [label="Writer"];
   }
-  subgraph cluster_474 {
+  subgraph cluster_475 {
     label="session";
     "session::Command" [label="Command"];
     "session::Resume" [label="Resume"];
@@ -2563,81 +2565,81 @@ digraph app {
     "session::fn" [label="fn", shape=note];
     "session::Sessions" [label="Sessions"];
   }
-  subgraph cluster_475 {
+  subgraph cluster_476 {
     label="session::codex_hooks";
     "session::codex_hooks::fn" [label="fn", shape=note];
     "session::codex_hooks::Hook" [label="Hook"];
   }
-  subgraph cluster_476 {
+  subgraph cluster_477 {
     label="session::facts";
     "session::facts::Fact" [label="Fact"];
     "session::facts::News" [label="News"];
     "session::facts::Snap" [label="Snap"];
   }
-  subgraph cluster_477 {
+  subgraph cluster_478 {
     label="session::hooks";
     "session::hooks::fn" [label="fn", shape=note];
   }
-  subgraph cluster_478 {
+  subgraph cluster_479 {
     label="session::keys";
     "session::keys::fn" [label="fn", shape=note];
   }
-  subgraph cluster_479 {
+  subgraph cluster_480 {
     label="session::messages";
     "session::messages::Message" [label="Message"];
     "session::messages::Stamp" [label="Stamp"];
     "session::messages::Inbox" [label="Inbox"];
     "session::messages::fn" [label="fn", shape=note];
   }
-  subgraph cluster_480 {
+  subgraph cluster_481 {
     label="session::mouse";
     "session::mouse::fn" [label="fn", shape=note];
   }
-  subgraph cluster_481 {
+  subgraph cluster_482 {
     label="session::output";
     "session::output::fn" [label="fn", shape=note];
     "session::output::Output" [label="Output"];
     "session::output::Phase" [label="Phase"];
     "session::output::Recorder" [label="Recorder"];
   }
-  subgraph cluster_482 {
+  subgraph cluster_483 {
     label="session::pty";
     "session::pty::fn" [label="fn", shape=note];
     "session::pty::Replies" [label="Replies"];
     "session::pty::Cli" [label="Cli"];
   }
-  subgraph cluster_483 {
+  subgraph cluster_484 {
     label="session::pty_io";
     "session::pty_io::fn" [label="fn", shape=note];
     "session::pty_io::Threads" [label="Threads"];
   }
-  subgraph cluster_484 {
+  subgraph cluster_485 {
     label="session::screen";
     "session::screen::Shared" [label="Shared"];
     "session::screen::fn" [label="fn", shape=note];
   }
-  subgraph cluster_485 {
+  subgraph cluster_486 {
     label="session::shells";
     "session::shells::fn" [label="fn", shape=note];
   }
-  subgraph cluster_486 {
+  subgraph cluster_487 {
     label="session::stops";
     "session::stops::Stopped" [label="Stopped"];
     "session::stops::fn" [label="fn", shape=note];
   }
-  subgraph cluster_487 {
+  subgraph cluster_488 {
     label="session::teller";
     "session::teller::fn" [label="fn", shape=note];
     "session::teller::Tell" [label="Tell"];
     "session::teller::Hooks" [label="Hooks"];
     "session::teller::Teller" [label="Teller"];
   }
-  subgraph cluster_488 {
+  subgraph cluster_489 {
     label="session::transcript";
     "session::transcript::Tail" [label="Tail"];
     "session::transcript::fn" [label="fn", shape=note];
   }
-  subgraph cluster_489 {
+  subgraph cluster_490 {
     label="session::watch";
     "session::watch::fn" [label="fn", shape=note];
     "session::watch::Seen" [label="Seen"];
@@ -2645,110 +2647,110 @@ digraph app {
     "session::watch::Look" [label="Look"];
     "session::watch::Watch" [label="Watch"];
   }
-  subgraph cluster_490 {
+  subgraph cluster_491 {
     label="setup::answers";
     "setup::answers::fn" [label="fn", shape=note];
     "setup::answers::Answers" [label="Answers"];
   }
-  subgraph cluster_491 {
+  subgraph cluster_492 {
     label="setup::codex_trust";
     "setup::codex_trust::fn" [label="fn", shape=note];
   }
-  subgraph cluster_492 {
+  subgraph cluster_493 {
     label="setup::config";
     "setup::config::fn" [label="fn", shape=note];
     "setup::config::UserConfig" [label="UserConfig"];
     "setup::config::Source" [label="Source"];
   }
-  subgraph cluster_493 {
+  subgraph cluster_494 {
     label="setup::config::agent_env";
     "setup::config::agent_env::fn" [label="fn", shape=note];
     "setup::config::agent_env::AgentEnv" [label="AgentEnv"];
   }
-  subgraph cluster_494 {
+  subgraph cluster_495 {
     label="setup::config::change";
     "setup::config::change::fn" [label="fn", shape=note];
   }
-  subgraph cluster_495 {
+  subgraph cluster_496 {
     label="setup::config::consent_ask";
     "setup::config::consent_ask::fn" [label="fn", shape=note];
   }
-  subgraph cluster_496 {
+  subgraph cluster_497 {
     label="setup::config::consent_save";
     "setup::config::consent_save::fn" [label="fn", shape=note];
     "setup::config::consent_save::Answer" [label="Answer"];
   }
-  subgraph cluster_497 {
+  subgraph cluster_498 {
     label="setup::config::cut";
     "setup::config::cut::fn" [label="fn", shape=note];
     "setup::config::cut::Line" [label="Line"];
   }
-  subgraph cluster_498 {
+  subgraph cluster_499 {
     label="setup::config::envrc";
     "setup::config::envrc::fn" [label="fn", shape=note];
   }
-  subgraph cluster_499 {
+  subgraph cluster_500 {
     label="setup::config::file_choice";
     "setup::config::file_choice::fn" [label="fn", shape=note];
   }
-  subgraph cluster_500 {
+  subgraph cluster_501 {
     label="setup::config::keys_write";
     "setup::config::keys_write::fn" [label="fn", shape=note];
   }
-  subgraph cluster_501 {
+  subgraph cluster_502 {
     label="setup::config::layers";
     "setup::config::layers::Off" [label="Off"];
     "setup::config::layers::Layered" [label="Layered"];
     "setup::config::layers::fn" [label="fn", shape=note];
   }
-  subgraph cluster_502 {
+  subgraph cluster_503 {
     label="setup::config::lsp_choice";
     "setup::config::lsp_choice::fn" [label="fn", shape=note];
   }
-  subgraph cluster_503 {
+  subgraph cluster_504 {
     label="setup::config::lsp_write";
     "setup::config::lsp_write::fn" [label="fn", shape=note];
   }
-  subgraph cluster_504 {
+  subgraph cluster_505 {
     label="setup::config::merge";
     "setup::config::merge::fn" [label="fn", shape=note];
     "setup::config::merge::Lists" [label="Lists"];
     "setup::config::merge::Path" [label="Path"];
   }
-  subgraph cluster_505 {
+  subgraph cluster_506 {
     label="setup::config::models";
     "setup::config::models::fn" [label="fn", shape=note];
   }
-  subgraph cluster_506 {
+  subgraph cluster_507 {
     label="setup::config::move_old";
     "setup::config::move_old::Moved" [label="Moved"];
     "setup::config::move_old::Old" [label="Old"];
     "setup::config::move_old::fn" [label="fn", shape=note];
   }
-  subgraph cluster_507 {
+  subgraph cluster_508 {
     label="setup::config::notes";
     "setup::config::notes::Notes" [label="Notes"];
     "setup::config::notes::NotesRepo" [label="NotesRepo"];
     "setup::config::notes::fn" [label="fn", shape=note];
   }
-  subgraph cluster_508 {
+  subgraph cluster_509 {
     label="setup::config::parts";
     "setup::config::parts::Origin" [label="Origin"];
     "setup::config::parts::Parts" [label="Parts"];
     "setup::config::parts::fn" [label="fn", shape=note];
   }
-  subgraph cluster_509 {
+  subgraph cluster_510 {
     label="setup::config::paths";
     "setup::config::paths::fn" [label="fn", shape=note];
   }
-  subgraph cluster_510 {
+  subgraph cluster_511 {
     label="setup::config::profile";
     "setup::config::profile::Kind" [label="Kind"];
     "setup::config::profile::Profile" [label="Profile"];
     "setup::config::profile::fn" [label="fn", shape=note];
     "setup::config::profile::Names" [label="Names"];
   }
-  subgraph cluster_511 {
+  subgraph cluster_512 {
     label="setup::config::read";
     "setup::config::read::Problem" [label="Problem"];
     "setup::config::read::Block" [label="Block"];
@@ -2756,7 +2758,7 @@ digraph app {
     "setup::config::read::Reader" [label="Reader"];
     "setup::config::read::Raw" [label="Raw"];
   }
-  subgraph cluster_512 {
+  subgraph cluster_513 {
     label="setup::config::repo_file";
     "setup::config::repo_file::fn" [label="fn", shape=note];
     "setup::config::repo_file::Sources" [label="Sources"];
@@ -2765,30 +2767,30 @@ digraph app {
     "setup::config::repo_file::Consent" [label="Consent"];
     "setup::config::repo_file::Ignore" [label="Ignore"];
   }
-  subgraph cluster_513 {
+  subgraph cluster_514 {
     label="setup::config::scan";
     "setup::config::scan::Long" [label="Long"];
     "setup::config::scan::Scan" [label="Scan"];
     "setup::config::scan::fn" [label="fn", shape=note];
     "setup::config::scan::List" [label="List"];
   }
-  subgraph cluster_514 {
+  subgraph cluster_515 {
     label="setup::config::settings_read";
     "setup::config::settings_read::fn" [label="fn", shape=note];
     "setup::config::settings_read::Seen" [label="Seen"];
   }
-  subgraph cluster_515 {
+  subgraph cluster_516 {
     label="setup::config::sizes";
     "setup::config::sizes::fn" [label="fn", shape=note];
     "setup::config::sizes::Effect" [label="Effect"];
     "setup::config::sizes::File" [label="File"];
   }
-  subgraph cluster_516 {
+  subgraph cluster_517 {
     label="setup::config::stack";
     "setup::config::stack::fn" [label="fn", shape=note];
     "setup::config::stack::Stack" [label="Stack"];
   }
-  subgraph cluster_517 {
+  subgraph cluster_518 {
     label="setup::config::trust";
     "setup::config::trust::Trust" [label="Trust"];
     "setup::config::trust::Owner" [label="Owner"];
@@ -2796,108 +2798,108 @@ digraph app {
     "setup::config::trust::Command" [label="Command"];
     "setup::config::trust::fn" [label="fn", shape=note];
   }
-  subgraph cluster_518 {
+  subgraph cluster_519 {
     label="setup::config::trust_save";
     "setup::config::trust_save::fn" [label="fn", shape=note];
     "setup::config::trust_save::Record" [label="Record"];
   }
-  subgraph cluster_519 {
+  subgraph cluster_520 {
     label="setup::config::write";
     "setup::config::write::Change" [label="Change"];
     "setup::config::write::fn" [label="fn", shape=note];
     "setup::config::write::Lines" [label="Lines"];
   }
-  subgraph cluster_520 {
+  subgraph cluster_521 {
     label="setup::doc_tabs";
     "setup::doc_tabs::Tabs" [label="Tabs"];
     "setup::doc_tabs::History" [label="History"];
     "setup::doc_tabs::Visit" [label="Visit"];
   }
-  subgraph cluster_521 {
+  subgraph cluster_522 {
     label="setup::doctor";
     "setup::doctor::Paths" [label="Paths"];
     "setup::doctor::fn" [label="fn", shape=note];
     "setup::doctor::Out" [label="Out"];
   }
-  subgraph cluster_522 {
+  subgraph cluster_523 {
     label="setup::doctor::agent_checks";
     "setup::doctor::agent_checks::fn" [label="fn", shape=note];
   }
-  subgraph cluster_523 {
+  subgraph cluster_524 {
     label="setup::doctor::checks";
     "setup::doctor::checks::DoctorFlags" [label="DoctorFlags"];
     "setup::doctor::checks::fn" [label="fn", shape=note];
   }
-  subgraph cluster_524 {
+  subgraph cluster_525 {
     label="setup::doctor::codex_hooks";
     "setup::doctor::codex_hooks::Fix" [label="Fix"];
     "setup::doctor::codex_hooks::fn" [label="fn", shape=note];
   }
-  subgraph cluster_525 {
+  subgraph cluster_526 {
     label="setup::doctor::fix";
     "setup::doctor::fix::Problem" [label="Problem"];
     "setup::doctor::fix::fn" [label="fn", shape=note];
   }
-  subgraph cluster_526 {
+  subgraph cluster_527 {
     label="setup::doctor::fonts";
     "setup::doctor::fonts::fn" [label="fn", shape=note];
     "setup::doctor::fonts::Session" [label="Session"];
     "setup::doctor::fonts::Step" [label="Step"];
   }
-  subgraph cluster_527 {
+  subgraph cluster_528 {
     label="setup::doctor::lsp";
     "setup::doctor::lsp::Place" [label="Place"];
     "setup::doctor::lsp::Found" [label="Found"];
     "setup::doctor::lsp::fn" [label="fn", shape=note];
     "setup::doctor::lsp::Asker" [label="Asker"];
   }
-  subgraph cluster_528 {
+  subgraph cluster_529 {
     label="setup::doctor::notes";
     "setup::doctor::notes::fn" [label="fn", shape=note];
   }
-  subgraph cluster_529 {
+  subgraph cluster_530 {
     label="setup::doctor::off";
     "setup::doctor::off::fn" [label="fn", shape=note];
   }
-  subgraph cluster_530 {
+  subgraph cluster_531 {
     label="setup::doctor::project";
     "setup::doctor::project::fn" [label="fn", shape=note];
     "setup::doctor::project::Change" [label="Change"];
   }
-  subgraph cluster_531 {
+  subgraph cluster_532 {
     label="setup::doctor::release";
     "setup::doctor::release::fn" [label="fn", shape=note];
   }
-  subgraph cluster_532 {
+  subgraph cluster_533 {
     label="setup::doctor::setup";
     "setup::doctor::setup::fn" [label="fn", shape=note];
   }
-  subgraph cluster_533 {
+  subgraph cluster_534 {
     label="setup::doctor::upgrade";
     "setup::doctor::upgrade::fn" [label="fn", shape=note];
   }
-  subgraph cluster_534 {
+  subgraph cluster_535 {
     label="setup::exe";
     "setup::exe::fn" [label="fn", shape=note];
     "setup::exe::Build" [label="Build"];
   }
-  subgraph cluster_535 {
+  subgraph cluster_536 {
     label="setup::fonts";
     "setup::fonts::Font" [label="Font"];
     "setup::fonts::Part" [label="Part"];
     "setup::fonts::Origin" [label="Origin"];
     "setup::fonts::fn" [label="fn", shape=note];
   }
-  subgraph cluster_536 {
+  subgraph cluster_537 {
     label="setup::fonts::catalog";
     "setup::fonts::catalog::fn" [label="fn", shape=note];
   }
-  subgraph cluster_537 {
+  subgraph cluster_538 {
     label="setup::fonts::install";
     "setup::fonts::install::Outcome" [label="Outcome"];
     "setup::fonts::install::fn" [label="fn", shape=note];
   }
-  subgraph cluster_538 {
+  subgraph cluster_539 {
     label="setup::fonts::recipe";
     "setup::fonts::recipe::Recipe" [label="Recipe"];
     "setup::fonts::recipe::Recipes" [label="Recipes"];
@@ -2905,7 +2907,7 @@ digraph app {
     "setup::fonts::recipe::fn" [label="fn", shape=note];
     "setup::fonts::recipe::System" [label="System"];
   }
-  subgraph cluster_539 {
+  subgraph cluster_540 {
     label="setup::fonts::remote";
     "setup::fonts::remote::Source" [label="Source"];
     "setup::fonts::remote::Net" [label="Net"];
@@ -2916,7 +2918,7 @@ digraph app {
     "setup::fonts::remote::Zip" [label="Zip"];
     "setup::fonts::remote::Entry" [label="Entry"];
   }
-  subgraph cluster_540 {
+  subgraph cluster_541 {
     label="setup::history";
     "setup::history::fn" [label="fn", shape=note];
     "setup::history::Sent" [label="Sent"];
@@ -2924,17 +2926,17 @@ digraph app {
     "setup::history::History" [label="History"];
     "setup::history::Thread" [label="Thread"];
   }
-  subgraph cluster_541 {
+  subgraph cluster_542 {
     label="setup::logs";
     "setup::logs::fn" [label="fn", shape=note];
     "setup::logs::Logs" [label="Logs"];
     "setup::logs::DocLog" [label="DocLog"];
   }
-  subgraph cluster_542 {
+  subgraph cluster_543 {
     label="setup::logs::shared_docs";
     "setup::logs::shared_docs::fn" [label="fn", shape=note];
   }
-  subgraph cluster_543 {
+  subgraph cluster_544 {
     label="setup::state";
     "setup::state::State" [label="State"];
     "setup::state::InputDraft" [label="InputDraft"];
@@ -2946,61 +2948,61 @@ digraph app {
     "setup::state::Recap" [label="Recap"];
     "setup::state::fn" [label="fn", shape=note];
   }
-  subgraph cluster_544 {
+  subgraph cluster_545 {
     label="setup::sync";
     "setup::sync::fn" [label="fn", shape=note];
     "setup::sync::Location" [label="Location"];
   }
-  subgraph cluster_545 {
+  subgraph cluster_546 {
     label="setup::sync::conflict";
     "setup::sync::conflict::fn" [label="fn", shape=note];
   }
-  subgraph cluster_546 {
+  subgraph cluster_547 {
     label="setup::sync::git";
     "setup::sync::git::fn" [label="fn", shape=note];
     "setup::sync::git::State" [label="State"];
   }
-  subgraph cluster_547 {
+  subgraph cluster_548 {
     label="setup::sync::killed";
     "setup::sync::killed::fn" [label="fn", shape=note];
   }
-  subgraph cluster_548 {
+  subgraph cluster_549 {
     label="setup::sync::land";
     "setup::sync::land::fn" [label="fn", shape=note];
     "setup::sync::land::Change" [label="Change"];
     "setup::sync::land::Landed" [label="Landed"];
     "setup::sync::land::Entry" [label="Entry"];
   }
-  subgraph cluster_549 {
+  subgraph cluster_550 {
     label="setup::sync::lock";
     "setup::sync::lock::fn" [label="fn", shape=note];
     "setup::sync::lock::SyncLock" [label="SyncLock"];
   }
-  subgraph cluster_550 {
+  subgraph cluster_551 {
     label="setup::sync::meet";
     "setup::sync::meet::fn" [label="fn", shape=note];
     "setup::sync::meet::Met" [label="Met"];
   }
-  subgraph cluster_551 {
+  subgraph cluster_552 {
     label="setup::sync::mirror";
     "setup::sync::mirror::fn" [label="fn", shape=note];
   }
-  subgraph cluster_552 {
+  subgraph cluster_553 {
     label="setup::sync::pull";
     "setup::sync::pull::fn" [label="fn", shape=note];
   }
-  subgraph cluster_553 {
+  subgraph cluster_554 {
     label="setup::sync::stage";
     "setup::sync::stage::fn" [label="fn", shape=note];
     "setup::sync::stage::Stage" [label="Stage"];
   }
-  subgraph cluster_554 {
+  subgraph cluster_555 {
     label="setup::sync::syncer";
     "setup::sync::syncer::fn" [label="fn", shape=note];
     "setup::sync::syncer::Worker" [label="Worker"];
     "setup::sync::syncer::Syncer" [label="Syncer"];
   }
-  subgraph cluster_555 {
+  subgraph cluster_556 {
     label="tea_demo::core::app";
     "tea_demo::core::app::Config" [label="Config"];
     "tea_demo::core::app::Model" [label="Model"];
@@ -3010,31 +3012,31 @@ digraph app {
     "tea_demo::core::app::Sub" [label="Sub"];
     "tea_demo::core::app::fn" [label="fn", shape=note];
   }
-  subgraph cluster_556 {
+  subgraph cluster_557 {
     label="tea_demo::core::app::keys";
     "tea_demo::core::app::keys::fn" [label="fn", shape=note];
   }
-  subgraph cluster_557 {
+  subgraph cluster_558 {
     label="tea_demo::core::app::layout";
     "tea_demo::core::app::layout::Layout" [label="Layout"];
     "tea_demo::core::app::layout::Layer" [label="Layer"];
     "tea_demo::core::app::layout::fn" [label="fn", shape=note];
   }
-  subgraph cluster_558 {
+  subgraph cluster_559 {
     label="tea_demo::core::app::links";
     "tea_demo::core::app::links::fn" [label="fn", shape=note];
   }
-  subgraph cluster_559 {
+  subgraph cluster_560 {
     label="tea_demo::core::app::save";
     "tea_demo::core::app::save::Unsaved" [label="Unsaved"];
     "tea_demo::core::app::save::Save" [label="Save"];
     "tea_demo::core::app::save::fn" [label="fn", shape=note];
   }
-  subgraph cluster_560 {
+  subgraph cluster_561 {
     label="tea_demo::core::app::view";
     "tea_demo::core::app::view::fn" [label="fn", shape=note];
   }
-  subgraph cluster_561 {
+  subgraph cluster_562 {
     label="tea_demo::core::board";
     "tea_demo::core::board::fn" [label="fn", shape=note];
     "tea_demo::core::board::Msg" [label="Msg"];
@@ -3043,12 +3045,12 @@ digraph app {
     "tea_demo::core::board::Seeded" [label="Seeded"];
     "tea_demo::core::board::Board" [label="Board"];
   }
-  subgraph cluster_562 {
+  subgraph cluster_563 {
     label="tea_demo::core::board::layout";
     "tea_demo::core::board::layout::fn" [label="fn", shape=note];
     "tea_demo::core::board::layout::Areas" [label="Areas"];
   }
-  subgraph cluster_563 {
+  subgraph cluster_564 {
     label="tea_demo::core::board::saved";
     "tea_demo::core::board::saved::Saved" [label="Saved"];
     "tea_demo::core::board::saved::Snapshot" [label="Snapshot"];
@@ -3056,7 +3058,7 @@ digraph app {
     "tea_demo::core::board::saved::Row" [label="Row"];
     "tea_demo::core::board::saved::fn" [label="fn", shape=note];
   }
-  subgraph cluster_564 {
+  subgraph cluster_565 {
     label="tea_demo::core::board::tile";
     "tea_demo::core::board::tile::fn" [label="fn", shape=note];
     "tea_demo::core::board::tile::TileId" [label="TileId"];
@@ -3065,15 +3067,15 @@ digraph app {
     "tea_demo::core::board::tile::Out" [label="Out"];
     "tea_demo::core::board::tile::Tile" [label="Tile"];
   }
-  subgraph cluster_565 {
+  subgraph cluster_566 {
     label="tea_demo::core::board::tile::view";
     "tea_demo::core::board::tile::view::fn" [label="fn", shape=note];
   }
-  subgraph cluster_566 {
+  subgraph cluster_567 {
     label="tea_demo::core::board::view";
     "tea_demo::core::board::view::fn" [label="fn", shape=note];
   }
-  subgraph cluster_567 {
+  subgraph cluster_568 {
     label="tea_demo::core::conflict_dialog";
     "tea_demo::core::conflict_dialog::Disk" [label="Disk"];
     "tea_demo::core::conflict_dialog::Choice" [label="Choice"];
@@ -3082,23 +3084,23 @@ digraph app {
     "tea_demo::core::conflict_dialog::Out" [label="Out"];
     "tea_demo::core::conflict_dialog::ConflictDialog" [label="ConflictDialog"];
   }
-  subgraph cluster_568 {
+  subgraph cluster_569 {
     label="tea_demo::core::conflict_dialog::layout";
     "tea_demo::core::conflict_dialog::layout::fn" [label="fn", shape=note];
     "tea_demo::core::conflict_dialog::layout::Areas" [label="Areas"];
   }
-  subgraph cluster_569 {
+  subgraph cluster_570 {
     label="tea_demo::core::conflict_dialog::view";
     "tea_demo::core::conflict_dialog::view::fn" [label="fn", shape=note];
     "tea_demo::core::conflict_dialog::view::Labels" [label="Labels"];
   }
-  subgraph cluster_570 {
+  subgraph cluster_571 {
     label="tea_demo::core::file";
     "tea_demo::core::file::Hash" [label="Hash"];
     "tea_demo::core::file::FileText" [label="FileText"];
     "tea_demo::core::file::Stored" [label="Stored"];
   }
-  subgraph cluster_571 {
+  subgraph cluster_572 {
     label="tea_demo::core::keymap";
     "tea_demo::core::keymap::Action" [label="Action"];
     "tea_demo::core::keymap::Panel" [label="Panel"];
@@ -3106,22 +3108,22 @@ digraph app {
     "tea_demo::core::keymap::Binding" [label="Binding"];
     "tea_demo::core::keymap::Keymap" [label="Keymap"];
   }
-  subgraph cluster_572 {
+  subgraph cluster_573 {
     label="tea_demo::core::latest";
     "tea_demo::core::latest::Ticket" [label="Ticket"];
     "tea_demo::core::latest::Latest" [label="Latest"];
   }
-  subgraph cluster_573 {
+  subgraph cluster_574 {
     label="tea_demo::core::rng";
     "tea_demo::core::rng::Seed" [label="Seed"];
     "tea_demo::core::rng::Rng" [label="Rng"];
   }
-  subgraph cluster_574 {
+  subgraph cluster_575 {
     label="tea_demo::core::sizes";
     "tea_demo::core::sizes::fn" [label="fn", shape=note];
     "tea_demo::core::sizes::Sides" [label="Sides"];
   }
-  subgraph cluster_575 {
+  subgraph cluster_576 {
     label="tea_demo::core::status_bar";
     "tea_demo::core::status_bar::fn" [label="fn", shape=note];
     "tea_demo::core::status_bar::Notice" [label="Notice"];
@@ -3129,13 +3131,13 @@ digraph app {
     "tea_demo::core::status_bar::Cmd" [label="Cmd"];
     "tea_demo::core::status_bar::StatusBar" [label="StatusBar"];
   }
-  subgraph cluster_576 {
+  subgraph cluster_577 {
     label="tea_demo::core::status_bar::view";
     "tea_demo::core::status_bar::view::Line" [label="Line"];
     "tea_demo::core::status_bar::view::SaveState" [label="SaveState"];
     "tea_demo::core::status_bar::view::fn" [label="fn", shape=note];
   }
-  subgraph cluster_577 {
+  subgraph cluster_578 {
     label="tea_demo::core::store";
     "tea_demo::core::store::State" [label="State"];
     "tea_demo::core::store::Msg" [label="Msg"];
@@ -3145,40 +3147,40 @@ digraph app {
     "tea_demo::core::store::Out" [label="Out"];
     "tea_demo::core::store::Store" [label="Store"];
   }
-  subgraph cluster_578 {
+  subgraph cluster_579 {
     label="tea_demo::core::store::update";
     "tea_demo::core::store::update::fn" [label="fn", shape=note];
   }
-  subgraph cluster_579 {
+  subgraph cluster_580 {
     label="tea_demo::core::ui";
     "tea_demo::core::ui::Hit" [label="Hit"];
     "tea_demo::core::ui::Ui" [label="Ui"];
   }
-  subgraph cluster_580 {
+  subgraph cluster_581 {
     label="tea_demo::runtime";
     "tea_demo::runtime::fn" [label="fn", shape=note];
     "tea_demo::runtime::Event" [label="Event"];
     "tea_demo::runtime::Input" [label="Input"];
     "tea_demo::runtime::Restore" [label="Restore"];
   }
-  subgraph cluster_581 {
+  subgraph cluster_582 {
     label="tea_demo::runtime::budget";
     "tea_demo::runtime::budget::fn" [label="fn", shape=note];
     "tea_demo::runtime::budget::Kind" [label="Kind"];
     "tea_demo::runtime::budget::Cycle" [label="Cycle"];
   }
-  subgraph cluster_582 {
+  subgraph cluster_583 {
     label="tea_demo::runtime::disk";
     "tea_demo::runtime::disk::Disk" [label="Disk"];
     "tea_demo::runtime::disk::Taken" [label="Taken"];
     "tea_demo::runtime::disk::Written" [label="Written"];
   }
-  subgraph cluster_583 {
+  subgraph cluster_584 {
     label="tea_demo::runtime::executor";
     "tea_demo::runtime::executor::Executor" [label="Executor"];
     "tea_demo::runtime::executor::fn" [label="fn", shape=note];
   }
-  subgraph cluster_584 {
+  subgraph cluster_585 {
     label="tea_demo::runtime::frames";
     "tea_demo::runtime::frames::fn" [label="fn", shape=note];
     "tea_demo::runtime::frames::Screen" [label="Screen"];
@@ -3186,154 +3188,154 @@ digraph app {
     "tea_demo::runtime::frames::Slot" [label="Slot"];
     "tea_demo::runtime::frames::Writer" [label="Writer"];
   }
-  subgraph cluster_585 {
+  subgraph cluster_586 {
     label="tea_demo::runtime::hit_map";
     "tea_demo::runtime::hit_map::HitMap" [label="HitMap"];
   }
-  subgraph cluster_586 {
+  subgraph cluster_587 {
     label="tea_demo::runtime::input";
     "tea_demo::runtime::input::fn" [label="fn", shape=note];
   }
-  subgraph cluster_587 {
+  subgraph cluster_588 {
     label="tea_demo::runtime::keys";
     "tea_demo::runtime::keys::fn" [label="fn", shape=note];
   }
-  subgraph cluster_588 {
+  subgraph cluster_589 {
     label="tea_demo::runtime::run_loop";
     "tea_demo::runtime::run_loop::fn" [label="fn", shape=note];
     "tea_demo::runtime::run_loop::Services" [label="Services"];
     "tea_demo::runtime::run_loop::Runtime" [label="Runtime"];
   }
-  subgraph cluster_589 {
+  subgraph cluster_590 {
     label="tea_demo::runtime::safe_file";
     "tea_demo::runtime::safe_file::fn" [label="fn", shape=note];
     "tea_demo::runtime::safe_file::SafeFile" [label="SafeFile"];
     "tea_demo::runtime::safe_file::Bytes" [label="Bytes"];
   }
-  subgraph cluster_590 {
+  subgraph cluster_591 {
     label="tea_demo::runtime::saver";
     "tea_demo::runtime::saver::Saver" [label="Saver"];
   }
-  subgraph cluster_591 {
+  subgraph cluster_592 {
     label="tea_demo::runtime::sources";
     "tea_demo::runtime::sources::Sources" [label="Sources"];
     "tea_demo::runtime::sources::fn" [label="fn", shape=note];
   }
-  subgraph cluster_592 {
+  subgraph cluster_593 {
     label="tea_demo::runtime::telemetry";
     "tea_demo::runtime::telemetry::Telemetry" [label="Telemetry"];
   }
-  subgraph cluster_593 {
+  subgraph cluster_594 {
     label="tea_demo::runtime::watch";
     "tea_demo::runtime::watch::Watch" [label="Watch"];
     "tea_demo::runtime::watch::FolderWatch" [label="FolderWatch"];
     "tea_demo::runtime::watch::fn" [label="fn", shape=note];
   }
-  subgraph cluster_594 {
+  subgraph cluster_595 {
     label="telemetry";
     "telemetry::fn" [label="fn", shape=note];
     "telemetry::Trigger" [label="Trigger"];
     "telemetry::Event" [label="Event"];
     "telemetry::Telemetry" [label="Telemetry"];
   }
-  subgraph cluster_595 {
+  subgraph cluster_596 {
     label="telemetry::log";
     "telemetry::log::fn" [label="fn", shape=note];
     "telemetry::log::Roll" [label="Roll"];
     "telemetry::log::Writer" [label="Writer"];
   }
-  subgraph cluster_596 {
+  subgraph cluster_597 {
     label="test_folder";
     "test_folder::fn" [label="fn", shape=note];
     "test_folder::Owned" [label="Owned"];
   }
-  subgraph cluster_597 {
+  subgraph cluster_598 {
     label="text::align";
     "text::align::fn" [label="fn", shape=note];
     "text::align::Far" [label="Far"];
     "text::align::ToSource" [label="ToSource"];
   }
-  subgraph cluster_598 {
+  subgraph cluster_599 {
     label="text::boxtable";
     "text::boxtable::fn" [label="fn", shape=note];
     "text::boxtable::Table" [label="Table"];
     "text::boxtable::Range" [label="Range"];
   }
-  subgraph cluster_599 {
+  subgraph cluster_600 {
     label="text::clipboard";
     "text::clipboard::fn" [label="fn", shape=note];
   }
-  subgraph cluster_600 {
+  subgraph cluster_601 {
     label="text::code";
     "text::code::fn" [label="fn", shape=note];
   }
-  subgraph cluster_601 {
+  subgraph cluster_602 {
     label="text::code_kinds";
     "text::code_kinds::fn" [label="fn", shape=note];
     "text::code_kinds::CodeKinds" [label="CodeKinds"];
   }
-  subgraph cluster_602 {
+  subgraph cluster_603 {
     label="text::decor";
     "text::decor::fn" [label="fn", shape=note];
     "text::decor::Run" [label="Run"];
     "text::decor::Ask" [label="Ask"];
     "text::decor::Decor" [label="Decor"];
   }
-  subgraph cluster_603 {
+  subgraph cluster_604 {
     label="text::decor::chat";
     "text::decor::chat::Fenced" [label="Fenced"];
     "text::decor::chat::Code" [label="Code"];
     "text::decor::chat::fn" [label="fn", shape=note];
   }
-  subgraph cluster_604 {
+  subgraph cluster_605 {
     label="text::decor::delta";
     "text::decor::delta::fn" [label="fn", shape=note];
     "text::decor::delta::DiffAsk" [label="DiffAsk"];
     "text::decor::delta::DeltaText" [label="DeltaText"];
     "text::decor::delta::Diff" [label="Diff"];
   }
-  subgraph cluster_605 {
+  subgraph cluster_606 {
     label="text::decor::fill";
     "text::decor::fill::Filled" [label="Filled"];
     "text::decor::fill::Base" [label="Base"];
     "text::decor::fill::fn" [label="fn", shape=note];
     "text::decor::fill::Known" [label="Known"];
   }
-  subgraph cluster_606 {
+  subgraph cluster_607 {
     label="text::decor::last";
     "text::decor::last::fn" [label="fn", shape=note];
   }
-  subgraph cluster_607 {
+  subgraph cluster_608 {
     label="text::decor::paint";
     "text::decor::paint::Lit" [label="Lit"];
   }
-  subgraph cluster_608 {
+  subgraph cluster_609 {
     label="text::decor::run";
     "text::decor::run::Highlight" [label="Highlight"];
     "text::decor::run::Runner" [label="Runner"];
     "text::decor::run::Running" [label="Running"];
     "text::decor::run::fn" [label="fn", shape=note];
   }
-  subgraph cluster_609 {
+  subgraph cluster_610 {
     label="text::decor::store";
     "text::decor::store::Lru" [label="Lru"];
   }
-  subgraph cluster_610 {
+  subgraph cluster_611 {
     label="text::decor::text";
     "text::decor::text::Chunks" [label="Chunks"];
     "text::decor::text::fn" [label="fn", shape=note];
   }
-  subgraph cluster_611 {
+  subgraph cluster_612 {
     label="text::edit";
     "text::edit::fn" [label="fn", shape=note];
   }
-  subgraph cluster_612 {
+  subgraph cluster_613 {
     label="text::editor";
     "text::editor::fn" [label="fn", shape=note];
     "text::editor::Editor" [label="Editor"];
     "text::editor::Seg" [label="Seg"];
   }
-  subgraph cluster_613 {
+  subgraph cluster_614 {
     label="text::editor::date";
     "text::editor::date::Part" [label="Part"];
     "text::editor::date::DateFormat" [label="DateFormat"];
@@ -3341,50 +3343,50 @@ digraph app {
     "text::editor::date::DateKey" [label="DateKey"];
     "text::editor::date::fn" [label="fn", shape=note];
   }
-  subgraph cluster_614 {
+  subgraph cluster_615 {
     label="text::editor::fence";
     "text::editor::fence::fn" [label="fn", shape=note];
   }
-  subgraph cluster_615 {
+  subgraph cluster_616 {
     label="text::editor::history";
     "text::editor::history::History" [label="History"];
     "text::editor::history::fn" [label="fn", shape=note];
   }
-  subgraph cluster_616 {
+  subgraph cluster_617 {
     label="text::editor::history::save";
     "text::editor::history::save::Mark" [label="Mark"];
     "text::editor::history::save::Known" [label="Known"];
     "text::editor::history::save::fn" [label="fn", shape=note];
   }
-  subgraph cluster_617 {
+  subgraph cluster_618 {
     label="text::editor::list";
     "text::editor::list::fn" [label="fn", shape=note];
   }
-  subgraph cluster_618 {
+  subgraph cluster_619 {
     label="text::editor::touched";
     "text::editor::touched::fn" [label="fn", shape=note];
     "text::editor::touched::Step" [label="Step"];
     "text::editor::touched::Touched" [label="Touched"];
     "text::editor::touched::Since" [label="Since"];
   }
-  subgraph cluster_619 {
+  subgraph cluster_620 {
     label="text::editor::wrap";
     "text::editor::wrap::fn" [label="fn", shape=note];
   }
-  subgraph cluster_620 {
+  subgraph cluster_621 {
     label="text::field";
     "text::field::Field" [label="Field"];
     "text::field::Typed" [label="Typed"];
     "text::field::fn" [label="fn", shape=note];
   }
-  subgraph cluster_621 {
+  subgraph cluster_622 {
     label="text::highlight";
     "text::highlight::fn" [label="fn", shape=note];
     "text::highlight::Config" [label="Config"];
     "text::highlight::Kind" [label="Kind"];
     "text::highlight::Carry" [label="Carry"];
   }
-  subgraph cluster_622 {
+  subgraph cluster_623 {
     label="text::ink";
     "text::ink::Hue" [label="Hue"];
     "text::ink::Ink" [label="Ink"];
@@ -3393,154 +3395,154 @@ digraph app {
     "text::ink::Place" [label="Place"];
     "text::ink::Row" [label="Row"];
   }
-  subgraph cluster_623 {
+  subgraph cluster_624 {
     label="text::link_ref";
     "text::link_ref::Target" [label="Target"];
     "text::link_ref::Found" [label="Found"];
     "text::link_ref::fn" [label="fn", shape=note];
     "text::link_ref::Spans" [label="Spans"];
   }
-  subgraph cluster_624 {
+  subgraph cluster_625 {
     label="text::loglet";
     "text::loglet::fn" [label="fn", shape=note];
     "text::loglet::Entry" [label="Entry"];
     "text::loglet::Loglet" [label="Loglet"];
   }
-  subgraph cluster_625 {
+  subgraph cluster_626 {
     label="text::markdown";
     "text::markdown::Mark" [label="Mark"];
     "text::markdown::Rendered" [label="Rendered"];
     "text::markdown::fn" [label="fn", shape=note];
     "text::markdown::Renderer" [label="Renderer"];
   }
-  subgraph cluster_626 {
+  subgraph cluster_627 {
     label="text::markdown::blocks";
     "text::markdown::blocks::Logical" [label="Logical"];
     "text::markdown::blocks::fn" [label="fn", shape=note];
   }
-  subgraph cluster_627 {
+  subgraph cluster_628 {
     label="text::markdown::change";
     "text::markdown::change::fn" [label="fn", shape=note];
     "text::markdown::change::Change" [label="Change"];
     "text::markdown::change::Seen" [label="Seen"];
   }
-  subgraph cluster_628 {
+  subgraph cluster_629 {
     label="text::markdown::code";
     "text::markdown::code::fn" [label="fn", shape=note];
   }
-  subgraph cluster_629 {
+  subgraph cluster_630 {
     label="text::markdown::doc_comment";
     "text::markdown::doc_comment::fn" [label="fn", shape=note];
     "text::markdown::doc_comment::DocAt" [label="DocAt"];
   }
-  subgraph cluster_630 {
+  subgraph cluster_631 {
     label="text::markdown::doc_comment::md";
     "text::markdown::doc_comment::md::Md" [label="Md"];
     "text::markdown::doc_comment::md::Scan" [label="Scan"];
     "text::markdown::doc_comment::md::fn" [label="fn", shape=note];
   }
-  subgraph cluster_631 {
+  subgraph cluster_632 {
     label="text::markdown::fence";
     "text::markdown::fence::fn" [label="fn", shape=note];
     "text::markdown::fence::Fence" [label="Fence"];
     "text::markdown::fence::Cuts" [label="Cuts"];
   }
-  subgraph cluster_632 {
+  subgraph cluster_633 {
     label="text::markdown::inline";
     "text::markdown::inline::fn" [label="fn", shape=note];
     "text::markdown::inline::Text" [label="Text"];
   }
-  subgraph cluster_633 {
+  subgraph cluster_634 {
     label="text::markdown::kept";
     "text::markdown::kept::Block" [label="Block"];
     "text::markdown::kept::Kept" [label="Kept"];
   }
-  subgraph cluster_634 {
+  subgraph cluster_635 {
     label="text::markdown::kept::code";
     "text::markdown::kept::code::fn" [label="fn", shape=note];
   }
-  subgraph cluster_635 {
+  subgraph cluster_636 {
     label="text::markdown::kept::docs";
     "text::markdown::kept::docs::Docs" [label="Docs"];
     "text::markdown::kept::docs::fn" [label="fn", shape=note];
   }
-  subgraph cluster_636 {
+  subgraph cluster_637 {
     label="text::markdown::kept::lines";
     "text::markdown::kept::lines::Lines" [label="Lines"];
   }
-  subgraph cluster_637 {
+  subgraph cluster_638 {
     label="text::markdown::kept::live";
     "text::markdown::kept::live::Live" [label="Live"];
   }
-  subgraph cluster_638 {
+  subgraph cluster_639 {
     label="text::markdown::kept::notes";
     "text::markdown::kept::notes::Annotation" [label="Annotation"];
     "text::markdown::kept::notes::Notes" [label="Notes"];
     "text::markdown::kept::notes::fn" [label="fn", shape=note];
   }
-  subgraph cluster_639 {
+  subgraph cluster_640 {
     label="text::markdown::kept::offsets";
     "text::markdown::kept::offsets::Offsets" [label="Offsets"];
     "text::markdown::kept::offsets::fn" [label="fn", shape=note];
   }
-  subgraph cluster_640 {
+  subgraph cluster_641 {
     label="text::markdown::kept::sums";
     "text::markdown::kept::sums::Remade" [label="Remade"];
     "text::markdown::kept::sums::Since" [label="Since"];
     "text::markdown::kept::sums::Pass" [label="Pass"];
   }
-  subgraph cluster_641 {
+  subgraph cluster_642 {
     label="text::markdown::kept::tags";
     "text::markdown::kept::tags::BlockTags" [label="BlockTags"];
   }
-  subgraph cluster_642 {
+  subgraph cluster_643 {
     label="text::markdown::kept::view";
     "text::markdown::kept::view::BlockState" [label="BlockState"];
     "text::markdown::kept::view::BlockView" [label="BlockView"];
   }
-  subgraph cluster_643 {
+  subgraph cluster_644 {
     label="text::markdown::kept::walk";
     "text::markdown::kept::walk::Stop" [label="Stop"];
     "text::markdown::kept::walk::Walk" [label="Walk"];
     "text::markdown::kept::walk::Old" [label="Old"];
     "text::markdown::kept::walk::Spliced" [label="Spliced"];
   }
-  subgraph cluster_644 {
+  subgraph cluster_645 {
     label="text::markdown::kept::words";
     "text::markdown::kept::words::Light" [label="Light"];
     "text::markdown::kept::words::Place" [label="Place"];
   }
-  subgraph cluster_645 {
+  subgraph cluster_646 {
     label="text::markdown::spare";
     "text::markdown::spare::fn" [label="fn", shape=note];
     "text::markdown::spare::Spared" [label="Spared"];
     "text::markdown::spare::Spare" [label="Spare"];
   }
-  subgraph cluster_646 {
+  subgraph cluster_647 {
     label="text::markdown::split";
     "text::markdown::split::fn" [label="fn", shape=note];
     "text::markdown::split::Splits" [label="Splits"];
     "text::markdown::split::Parse" [label="Parse"];
   }
-  subgraph cluster_647 {
+  subgraph cluster_648 {
     label="text::markdown::starts";
     "text::markdown::starts::fn" [label="fn", shape=note];
   }
-  subgraph cluster_648 {
+  subgraph cluster_649 {
     label="text::markdown::table";
     "text::markdown::table::fn" [label="fn", shape=note];
     "text::markdown::table::Table" [label="Table"];
   }
-  subgraph cluster_649 {
+  subgraph cluster_650 {
     label="text::markdown::table_dash";
     "text::markdown::table_dash::fn" [label="fn", shape=note];
   }
-  subgraph cluster_650 {
+  subgraph cluster_651 {
     label="text::markdown::table_draw";
     "text::markdown::table_draw::Canvas" [label="Canvas"];
     "text::markdown::table_draw::fn" [label="fn", shape=note];
   }
-  subgraph cluster_651 {
+  subgraph cluster_652 {
     label="text::markdown::table_find";
     "text::markdown::table_find::Source" [label="Source"];
     "text::markdown::table_find::Part" [label="Part"];
@@ -3549,81 +3551,81 @@ digraph app {
     "text::markdown::table_find::fn" [label="fn", shape=note];
     "text::markdown::table_find::Finder" [label="Finder"];
   }
-  subgraph cluster_652 {
+  subgraph cluster_653 {
     label="text::markdown::table_grid";
     "text::markdown::table_grid::Chars" [label="Chars"];
     "text::markdown::table_grid::fn" [label="fn", shape=note];
   }
-  subgraph cluster_653 {
+  subgraph cluster_654 {
     label="text::markdown::table_line";
     "text::markdown::table_line::fn" [label="fn", shape=note];
   }
-  subgraph cluster_654 {
+  subgraph cluster_655 {
     label="text::markdown::themed";
     "text::markdown::themed::fn" [label="fn", shape=note];
   }
-  subgraph cluster_655 {
+  subgraph cluster_656 {
     label="text::markdown::wrap";
     "text::markdown::wrap::fn" [label="fn", shape=note];
     "text::markdown::wrap::Rows" [label="Rows"];
   }
-  subgraph cluster_656 {
+  subgraph cluster_657 {
     label="text::merge3";
     "text::merge3::Hunk" [label="Hunk"];
     "text::merge3::fn" [label="fn", shape=note];
     "text::merge3::Chunk" [label="Chunk"];
   }
-  subgraph cluster_657 {
+  subgraph cluster_658 {
     label="text::merge3::pairs";
     "text::merge3::pairs::fn" [label="fn", shape=note];
     "text::merge3::pairs::Runs" [label="Runs"];
     "text::merge3::pairs::Side" [label="Side"];
   }
-  subgraph cluster_658 {
+  subgraph cluster_659 {
     label="text::ot";
     "text::ot::Part" [label="Part"];
     "text::ot::fn" [label="fn", shape=note];
     "text::ot::Op" [label="Op"];
     "text::ot::Parts" [label="Parts"];
   }
-  subgraph cluster_659 {
+  subgraph cluster_660 {
     label="text::ot::scan";
     "text::ot::scan::fn" [label="fn", shape=note];
   }
-  subgraph cluster_660 {
+  subgraph cluster_661 {
     label="text::select";
     "text::select::Region" [label="Region"];
     "text::select::fn" [label="fn", shape=note];
     "text::select::Selection" [label="Selection"];
   }
-  subgraph cluster_661 {
+  subgraph cluster_662 {
     label="text::shared";
     "text::shared::Shared" [label="Shared"];
     "text::shared::fn" [label="fn", shape=note];
   }
-  subgraph cluster_662 {
+  subgraph cluster_663 {
     label="text::shell";
     "text::shell::fn" [label="fn", shape=note];
     "text::shell::Block" [label="Block"];
   }
-  subgraph cluster_663 {
+  subgraph cluster_664 {
     label="text::softstop";
     "text::softstop::fn" [label="fn", shape=note];
     "text::softstop::Dir" [label="Dir"];
     "text::softstop::Cell" [label="Cell"];
     "text::softstop::SoftStop" [label="SoftStop"];
   }
-  subgraph cluster_664 {
+  subgraph cluster_665 {
     label="text::syntax_refs";
     "text::syntax_refs::fn" [label="fn", shape=note];
   }
-  subgraph cluster_665 {
+  subgraph cluster_666 {
     label="text::syntaxes";
     "text::syntaxes::Engine" [label="Engine"];
     "text::syntaxes::fn" [label="fn", shape=note];
     "text::syntaxes::Syntaxes" [label="Syntaxes"];
   }
-  subgraph cluster_666 {
+  subgraph cluster_667 {
     label="text::windows";
     "text::windows::fn" [label="fn", shape=note];
     "text::windows::Shape" [label="Shape"];
@@ -3634,7 +3636,7 @@ digraph app {
     "text::windows::Pinned" [label="Pinned"];
     "text::windows::Windows" [label="Windows"];
   }
-  subgraph cluster_667 {
+  subgraph cluster_668 {
     label="text::windows::edits";
     "text::windows::edits::Piece" [label="Piece"];
     "text::windows::edits::Source" [label="Source"];
@@ -3643,18 +3645,18 @@ digraph app {
     "text::windows::edits::Cursor" [label="Cursor"];
     "text::windows::edits::Out" [label="Out"];
   }
-  subgraph cluster_668 {
+  subgraph cluster_669 {
     label="text::windows::index";
     "text::windows::index::fn" [label="fn", shape=note];
     "text::windows::index::LineIndex" [label="LineIndex"];
   }
-  subgraph cluster_669 {
+  subgraph cluster_670 {
     label="text::windows::look";
     "text::windows::look::fn" [label="fn", shape=note];
     "text::windows::look::Line" [label="Line"];
     "text::windows::look::Found" [label="Found"];
   }
-  subgraph cluster_670 {
+  subgraph cluster_671 {
     label="text::windows::ring";
     "text::windows::ring::Ring" [label="Ring"];
     "text::windows::ring::Slot" [label="Slot"];
@@ -4073,11 +4075,10 @@ digraph app {
   "core::app::base_pick::fn" -> "core::base_pick::Label" [label="uses"];
   "core::app::base_pick::fn" -> "core::base_pick::Msg" [label="uses"];
   "core::app::base_pick::fn" -> "core::base_pick::Out" [label="uses"];
+  "core::app::base_pick::fn" -> "core::base_pick::git::Found" [label="uses"];
   "core::app::base_pick::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::base_pick::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::base_pick::fn" -> "core::shared::At" [label="reads"];
-  "core::app::base_pick::fn" -> "docs::tree::base::fn" [label="uses"];
-  "core::app::base_pick::fn" -> "docs::tree::base::Answer" [label="uses"];
   "core::app::base_pick::fn" -> "docs::tree::View" [label="uses"];
   "core::app::base_pick::fn" -> "keys::Keymap" [label="reads"];
   "core::app::board::fn" -> "board::beats::SessionInfo" [label="uses"];
@@ -4443,6 +4444,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::writes::base::BaseHash" [label="has"];
+  "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="has"];
@@ -4456,7 +4458,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Look" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Source" [label="has"];
-  "core::app::cmd::Cmd" -> "docs::tree::base::Ask" [label="has"];
   "core::app::cmd::Cmd" -> "docs::tree::scan::Scan" [label="has"];
   "core::app::cmd::Cmd" -> "keys::seq::KeySeq" [label="has"];
   "core::app::cmd::Cmd" -> "setup::config::profile::Kind" [label="has"];
@@ -6053,6 +6054,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::new::Saved" [label="has"];
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::app::work::Diffed" [label="has"];
+  "core::app::msg::Msg" -> "core::base_pick::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::board_link::BoardNews" [label="has"];
   "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::large::LargeMsg" [label="has"];
@@ -6073,7 +6075,6 @@ digraph app {
   "core::app::msg::Msg" -> "docs::link_find::Opening" [label="has"];
   "core::app::msg::Msg" -> "docs::notes::Note" [label="has"];
   "core::app::msg::Msg" -> "docs::tree::base::AtBase" [label="has"];
-  "core::app::msg::Msg" -> "docs::tree::base::Answer" [label="has"];
   "core::app::msg::Msg" -> "docs::tree::scan::Scanned" [label="has"];
   "core::app::msg::Msg" -> "procs::Proc" [label="has"];
   "core::app::msg::Msg" -> "session::facts::News" [label="has"];
@@ -7291,28 +7292,34 @@ digraph app {
   "core::base_pick::BasePick" -> "core::base_pick::Msg" [label="uses"];
   "core::base_pick::BasePick" -> "core::base_pick::Out" [label="uses"];
   "core::base_pick::BasePick" -> "core::base_pick::fn" [label="uses"];
+  "core::base_pick::BasePick" -> "core::base_pick::git::Cmd" [label="uses"];
+  "core::base_pick::BasePick" -> "core::base_pick::git::Answer" [label="uses"];
+  "core::base_pick::BasePick" -> "core::base_pick::git::Found" [label="uses"];
   "core::base_pick::BasePick" -> "core::base_pick::window::Stage" [label="uses"];
   "core::base_pick::BasePick" -> "core::base_pick::window::Window" [label="has"];
   "core::base_pick::BasePick" -> "core::base_pick::window::Window" [label="uses"];
-  "core::base_pick::BasePick" -> "docs::tree::base::Found" [label="uses"];
-  "core::base_pick::BasePick" -> "docs::tree::base::fn" [label="uses"];
-  "core::base_pick::BasePick" -> "docs::tree::base::Ask" [label="uses"];
-  "core::base_pick::BasePick" -> "docs::tree::base::Answer" [label="uses"];
+  "core::base_pick::BasePick" -> "core::shared::latest::Latest" [label="has"];
+  "core::base_pick::BasePick" -> "core::shared::latest::Latest" [label="reads"];
   "core::base_pick::Msg" -> "core::base_pick::Label" [label="has"];
-  "core::base_pick::Msg" -> "docs::tree::base::Answer" [label="has"];
-  "core::base_pick::Out" -> "docs::tree::base::Ask" [label="has"];
+  "core::base_pick::Msg" -> "core::base_pick::git::Answer" [label="has"];
+  "core::base_pick::Out" -> "core::base_pick::git::Cmd" [label="has"];
   "core::base_pick::fn" -> "core::base_pick::Out" [label="uses"];
   "core::base_pick::fn" -> "core::base_pick::window::Window" [label="reads"];
   "core::base_pick::fn" -> "core::base_pick::window::Window" [label="uses"];
   "core::base_pick::fn" -> "text::field::Field" [label="reads"];
   "core::base_pick::fn" -> "text::field::Typed" [label="uses"];
+  "core::base_pick::git::Cmd" -> "core::base_pick::git::Answer" [label="uses"];
+  "core::base_pick::git::Cmd" -> "core::base_pick::git::Found" [label="uses"];
+  "core::base_pick::git::Cmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::base_pick::git::Answer" -> "core::base_pick::git::Found" [label="has"];
+  "core::base_pick::git::Answer" -> "core::shared::latest::Ticket" [label="has"];
   "core::base_pick::window::Window" -> "core::base_pick::Label" [label="has"];
   "core::base_pick::window::Window" -> "core::base_pick::Label" [label="reads"];
   "core::base_pick::window::Window" -> "core::base_pick::Label" [label="uses"];
   "core::base_pick::window::Window" -> "core::base_pick::Out" [label="uses"];
+  "core::base_pick::window::Window" -> "core::base_pick::git::Cmd" [label="uses"];
   "core::base_pick::window::Window" -> "core::base_pick::window::Stage" [label="has"];
   "core::base_pick::window::Window" -> "core::base_pick::window::Stage" [label="uses"];
-  "core::base_pick::window::Window" -> "docs::tree::base::Ask" [label="uses"];
   "core::base_pick::window::Window" -> "text::field::Field" [label="has"];
   "core::base_pick::window::Window" -> "text::field::Field" [label="reads"];
   "core::base_pick::window::Window" -> "text::field::Field" [label="uses"];
@@ -9388,9 +9395,6 @@ digraph app {
   "docs::structure::Structure" -> "docs::structure::Entry" [label="uses"];
   "docs::structure::Entry" -> "docs::structure::fn" [label="uses"];
   "docs::tree::base::AtBase" -> "docs::tree::base::BaseSaid" [label="has"];
-  "docs::tree::base::Ask" -> "docs::tree::base::Found" [label="uses"];
-  "docs::tree::base::Ask" -> "docs::tree::base::Answer" [label="uses"];
-  "docs::tree::base::Answer" -> "docs::tree::base::Found" [label="has"];
   "docs::tree::changes::fn" -> "docs::tree::worktree::ChangeKind" [label="uses"];
   "docs::tree::changes::Changes" -> "docs::tree::worktree::ChangeKind" [label="has"];
   "docs::tree::listing::Listing" -> "docs::tree::listing::Made" [label="has"];
@@ -9406,12 +9410,12 @@ digraph app {
   "docs::tree::listing::Node" -> "docs::tree::Kind" [label="uses"];
   "docs::tree::listing::Node" -> "docs::tree::Row" [label="uses"];
   "docs::tree::Row" -> "docs::tree::Kind" [label="has"];
+  "docs::tree::Tree" -> "core::base_pick::git::Found" [label="uses"];
   "docs::tree::Tree" -> "docs::structure::fn" [label="uses"];
   "docs::tree::Tree" -> "docs::structure::Structure" [label="has"];
   "docs::tree::Tree" -> "docs::structure::Structure" [label="uses"];
   "docs::tree::Tree" -> "docs::structure::Entry" [label="reads"];
   "docs::tree::Tree" -> "docs::structure::Entry" [label="uses"];
-  "docs::tree::Tree" -> "docs::tree::base::fn" [label="uses"];
   "docs::tree::Tree" -> "docs::tree::changes::fn" [label="uses"];
   "docs::tree::Tree" -> "docs::tree::changes::Changes" [label="has"];
   "docs::tree::Tree" -> "docs::tree::changes::Changes" [label="reads"];
@@ -10186,6 +10190,8 @@ digraph app {
   "runtime::guard::Asked" -> "core::app::conflicts::Found" [label="uses"];
   "runtime::guard::Asked" -> "core::app::msg::Msg" [label="uses"];
   "runtime::guard::Asked" -> "core::app::new::Saved" [label="uses"];
+  "runtime::guard::Asked" -> "core::base_pick::Msg" [label="uses"];
+  "runtime::guard::Asked" -> "core::base_pick::git::Cmd" [label="has"];
   "runtime::guard::Asked" -> "core::board_link::cmd::BoardAsk" [label="uses"];
   "runtime::guard::Asked" -> "core::board_link::cmd::Again" [label="has"];
   "runtime::guard::Asked" -> "core::board_link::BoardNews" [label="uses"];
@@ -10195,7 +10201,6 @@ digraph app {
   "runtime::guard::Asked" -> "docs::disk::Opened" [label="uses"];
   "runtime::guard::Asked" -> "docs::tree::base::BaseSaid" [label="uses"];
   "runtime::guard::Asked" -> "docs::tree::base::AtBase" [label="uses"];
-  "runtime::guard::Asked" -> "docs::tree::base::Ask" [label="has"];
   "runtime::guard::Asked" -> "docs::tree::scan::Scan" [label="has"];
   "runtime::guard::Asked" -> "docs::tree::scan::Scanned" [label="uses"];
   "runtime::guard::Asked" -> "setup::state::State" [label="uses"];
@@ -10639,12 +10644,12 @@ digraph app {
   "runtime::tree_git::fn" -> "runtime::tree_git_submodule::Link" [label="uses"];
   "runtime::tree_git::fn" -> "runtime::tree_walk::Walk" [label="uses"];
   "runtime::tree_git::fn" -> "runtime::tree_walk::Walked" [label="uses"];
-  "runtime::tree_git_base::fn" -> "docs::tree::base::Found" [label="uses"];
-  "runtime::tree_git_base::fn" -> "docs::tree::base::fn" [label="uses"];
-  "runtime::tree_git_base::fn" -> "docs::tree::base::Ask" [label="uses"];
-  "runtime::tree_git_base::fn" -> "docs::tree::base::Answer" [label="uses"];
-  "runtime::tree_git_read::fn" -> "docs::tree::base::Found" [label="uses"];
-  "runtime::tree_git_read::fn" -> "docs::tree::base::fn" [label="uses"];
+  "runtime::tree_git_base::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::tree_git_base::fn" -> "core::base_pick::Msg" [label="uses"];
+  "runtime::tree_git_base::fn" -> "core::base_pick::git::Cmd" [label="uses"];
+  "runtime::tree_git_base::fn" -> "core::base_pick::git::Answer" [label="uses"];
+  "runtime::tree_git_base::fn" -> "core::base_pick::git::Found" [label="uses"];
+  "runtime::tree_git_read::fn" -> "core::base_pick::git::Found" [label="uses"];
   "runtime::tree_git_read::fn" -> "docs::tree::base::Rev" [label="uses"];
   "runtime::tree_git_read::fn" -> "docs::tree::base::BaseSaid" [label="uses"];
   "runtime::tree_git_read::fn" -> "docs::tree::base::AtBase" [label="uses"];

@@ -1,16 +1,23 @@
 //! The lines of the base window (FILES-92, FILES-95).
 use super::*;
-use crate::core::base_pick::{BasePick, Label, Msg};
-use crate::docs::tree::base::Answer;
+use crate::core::base_pick::{Answer, BasePick, Cmd, Label, Msg, Out};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+/// Two clicks on the name of `.worktrees/1`: the window opens and asks git for the branches.
+fn open(p: &mut BasePick) -> Cmd {
+    let label = Label { root: "/r".into(), dir: ".worktrees/1".into() };
+    p.update(Msg::Click(Some(label.clone())));
+    match &p.update(Msg::Click(Some(label)))[..] {
+        [Out::Ask(cmd)] => cmd.clone(),
+        out => panic!("the window asks for the branches: {out:?}"),
+    }
+}
 
 /// A window with `n` branches `b00`, `b01`, …
 fn window(n: usize) -> BasePick {
     let mut p = BasePick::default();
-    let label = Label { root: "/r".into(), dir: ".worktrees/1".into() };
-    p.update(Msg::Click(Some(label.clone())));
-    p.update(Msg::Click(Some(label)));
-    p.update(Msg::Answer(Answer::Branches { dir: ".worktrees/1".into(), list: Ok((0..n).map(|i| format!("b{i:02}")).collect()) }));
+    let Cmd::Branches { ticket, .. } = open(&mut p) else { panic!("no ask for the branches") };
+    p.update(Msg::Answer(Answer::Branches { ticket, list: Ok((0..n).map(|i| format!("b{i:02}")).collect()) }));
     p
 }
 
@@ -33,9 +40,7 @@ fn the_selected_branch_stays_in_the_window() {
 #[test]
 fn the_window_says_when_the_branches_load_or_are_none() {
     let mut p = BasePick::default();
-    let label = Label { root: "/r".into(), dir: ".worktrees/1".into() };
-    p.update(Msg::Click(Some(label.clone())));
-    p.update(Msg::Click(Some(label)));
+    open(&mut p);
     assert_eq!(body(p.window().unwrap()), [("reading the branches…".to_string(), None)]);
     let p = window(0);
     assert_eq!(body(p.window().unwrap()), [("no local branches".to_string(), None)]);
@@ -45,11 +50,9 @@ fn the_window_says_when_the_branches_load_or_are_none() {
 #[test]
 fn a_long_error_wraps_whole() {
     let mut p = BasePick::default();
-    let label = Label { root: "/r".into(), dir: ".worktrees/1".into() };
-    p.update(Msg::Click(Some(label.clone())));
-    p.update(Msg::Click(Some(label)));
+    let cmd = open(&mut p);
     let error = "fatal: unable to access 'https://example.com/a/very/long/path/of/the/repository.git/': Could not resolve host: example.com";
-    p.update(Msg::Answer(Answer::Branches { dir: ".worktrees/1".into(), list: Err(error.into()) }));
+    p.update(Msg::Answer(cmd.failed(error.into())));
     let lines = body(p.window().unwrap());
     assert!(lines.len() > 2, "{lines:?}");
     assert!(lines.iter().all(|(l, _)| l.width() <= INNER), "{lines:?}");
@@ -63,10 +66,8 @@ fn a_long_error_wraps_whole() {
 #[test]
 fn the_error_of_the_branches_stays_while_typing() {
     let mut p = BasePick::default();
-    let label = Label { root: "/r".into(), dir: ".worktrees/1".into() };
-    p.update(Msg::Click(Some(label.clone())));
-    p.update(Msg::Click(Some(label)));
-    p.update(Msg::Answer(Answer::Branches { dir: ".worktrees/1".into(), list: Err("git is gone".into()) }));
+    let cmd = open(&mut p);
+    p.update(Msg::Answer(cmd.failed("git is gone".into())));
     let note = ("the branches did not come: git is gone".to_string(), None);
     assert_eq!(body(p.window().unwrap()), std::slice::from_ref(&note), "no line about local branches");
     p.update(Msg::Key { key: KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE), field: None, list: None, answer: None });

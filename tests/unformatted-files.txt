@@ -62,8 +62,6 @@ src/core/app/at_keys.rs
 src/core/app/attention.rs
 src/core/app/background.rs
 src/core/app/background_app_tests.rs
-src/core/app/base_pick.rs
-src/core/app/base_pick_tests.rs
 src/core/app/board.rs
 src/core/app/board_deliver.rs
 src/core/app/board_deliver_tests.rs
@@ -264,9 +262,6 @@ src/core/attention.rs
 src/core/attention_tests.rs
 src/core/background.rs
 src/core/background_tests.rs
-src/core/base_pick.rs
-src/core/base_pick_tests.rs
-src/core/base_pick_window.rs
 src/core/board_link.rs
 src/core/board_link/cmd.rs
 src/core/board_link/msg.rs
@@ -532,7 +527,6 @@ src/docs/search_tests.rs
 src/docs/structure/check.rs
 src/docs/structure/mod.rs
 src/docs/structure/mod_tests.rs
-src/docs/tree/base.rs
 src/docs/tree/base_tests.rs
 src/docs/tree/changes.rs
 src/docs/tree/fold.rs

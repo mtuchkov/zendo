@@ -1,6 +1,5 @@
 //! The model of the base window of the worktree changed view (FILES-91 to FILES-99).
 use super::*;
-use crate::docs::tree::base::Ask;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// A key with the actions of the default keymap.
@@ -17,11 +16,17 @@ fn key(code: KeyCode) -> Msg {
         KeyCode::Tab => Some(QuestionAct::Complete),
         _ => None,
     };
-    Msg::Key { key: KeyEvent::new(code, KeyModifiers::NONE), field: None, list, answer }
+    Msg::Key {
+        key: KeyEvent::new(code, KeyModifiers::NONE),
+        field: None,
+        list,
+        answer,
+    }
 }
 
 fn typed(p: &mut BasePick, text: &str) {
-    text.chars().for_each(|c| drop(p.update(key(KeyCode::Char(c)))));
+    text.chars()
+        .for_each(|c| drop(p.update(key(KeyCode::Char(c)))));
 }
 
 fn wt() -> PathBuf {
@@ -29,18 +34,48 @@ fn wt() -> PathBuf {
 }
 
 fn on() -> Label {
-    Label { root: "/r".into(), dir: wt() }
+    Label {
+        root: "/r".into(),
+        dir: wt(),
+    }
+}
+
+/// Two clicks on the name of `.worktrees/1`: the window opens and asks git for the branches.
+fn ask_list(p: &mut BasePick) -> Cmd {
+    assert!(p.update(Msg::Click(Some(on()))).is_empty());
+    let cmd = match &p.update(Msg::Click(Some(on())))[..] {
+        [Out::Ask(cmd @ Cmd::Branches { root, dir, .. })] if *root == on().root && *dir == wt() => {
+            cmd.clone()
+        }
+        out => panic!("the window asks for the branches of .worktrees/1: {out:?}"),
+    };
+    assert!(p.window().unwrap().loading(), "the branches are read");
+    cmd
+}
+
+/// The answer of git to the ask `cmd` for the branches: the local branches `branches`.
+fn listed(cmd: &Cmd, branches: &[&str]) -> Msg {
+    let Cmd::Branches { ticket, .. } = cmd else {
+        panic!("no ask for the branches: {cmd:?}")
+    };
+    let list = Ok(branches.iter().map(|b| b.to_string()).collect());
+    Msg::Answer(Answer::Branches {
+        ticket: *ticket,
+        list,
+    })
+}
+
+/// A window open on `.worktrees/1` with the local branches `branches`, and its ask for them.
+fn open_asking(branches: &[&str]) -> (BasePick, Cmd) {
+    let mut p = BasePick::default();
+    let cmd = ask_list(&mut p);
+    p.update(listed(&cmd, branches));
+    (p, cmd)
 }
 
 /// A window open on `.worktrees/1` with the local branches `branches`.
 fn open_with(branches: &[&str]) -> BasePick {
-    let mut p = BasePick::default();
-    assert!(p.update(Msg::Click(Some(on()))).is_empty());
-    let out = p.update(Msg::Click(Some(on())));
-    assert_eq!(out, [Out::Ask(Ask::Branches { root: "/r".into(), dir: wt() })]);
-    assert!(p.window().unwrap().loading(), "the branches are read");
-    p.update(Msg::Answer(Answer::Branches { dir: wt(), list: Ok(branches.iter().map(|b| b.to_string()).collect()) }));
-    p
+    open_asking(branches).0
 }
 
 /// A window with the branches `main`, `feat/one` and `Feature-two`.
@@ -49,11 +84,19 @@ fn open() -> BasePick {
 }
 
 fn check(name: &str) -> Out {
-    Out::Ask(Ask::Check { root: "/r".into(), dir: wt(), name: name.into() })
+    Out::Ask(Cmd::Check {
+        root: "/r".into(),
+        dir: wt(),
+        name: name.into(),
+    })
 }
 
 fn checked(p: &mut BasePick, name: &str, found: Found) -> Vec<Out> {
-    p.update(Msg::Answer(Answer::Checked { dir: wt(), name: name.into(), found }))
+    p.update(Msg::Answer(Answer::Checked {
+        dir: wt(),
+        name: name.into(),
+        found,
+    }))
 }
 
 /// Enter on the typed `name`, which origin may have: the question of a fetch.
@@ -65,7 +108,11 @@ fn asks_fetch(p: &mut BasePick, name: &str) {
 }
 
 fn fetch(name: &str) -> Out {
-    Out::Ask(Ask::Fetch { root: "/r".into(), dir: wt(), name: name.into() })
+    Out::Ask(Cmd::Fetch {
+        root: "/r".into(),
+        dir: wt(),
+        name: name.into(),
+    })
 }
 
 // FILES-91: the first click on the name of the view makes it a button, the second opens the window
@@ -84,12 +131,24 @@ fn two_clicks_on_the_name_open_the_window() {
     p.update(Msg::Click(Some(on())));
     p.update(Msg::Disarm);
     p.update(Msg::Click(Some(on())));
-    assert!(p.window().is_none(), "one click after the change of the view");
-    let other = Label { root: "/r".into(), dir: ".worktrees/2".into() };
+    assert!(
+        p.window().is_none(),
+        "one click after the change of the view"
+    );
+    let other = Label {
+        root: "/r".into(),
+        dir: ".worktrees/2".into(),
+    };
     p.update(Msg::Click(Some(other)));
-    assert!(p.window().is_none(), "the name of another session is a new button");
+    assert!(
+        p.window().is_none(),
+        "the name of another session is a new button"
+    );
     let p = open();
-    assert_eq!(p.window().unwrap().rows(), ["main", "feat/one", "Feature-two"]);
+    assert_eq!(
+        p.window().unwrap().rows(),
+        ["main", "feat/one", "Feature-two"]
+    );
 }
 
 // FILES-92: the text filters the branches without regard to case; up and down move the selection;
@@ -101,7 +160,11 @@ fn typing_filters_the_branches() {
     assert_eq!(p.window().unwrap().rows(), ["feat/one", "Feature-two"]);
     p.update(key(KeyCode::Down));
     p.update(key(KeyCode::Down));
-    assert_eq!(p.window().unwrap().selected(), 1, "the selection stays in the rows");
+    assert_eq!(
+        p.window().unwrap().selected(),
+        1,
+        "the selection stays in the rows"
+    );
     p.update(key(KeyCode::Up));
     assert_eq!(p.window().unwrap().selected(), 0);
     p.update(key(KeyCode::Esc));
@@ -115,11 +178,25 @@ fn enter_takes_the_selected_branch() {
     let mut p = open();
     p.update(key(KeyCode::Down));
     assert_eq!(p.update(key(KeyCode::Enter)), [check("feat/one")]);
-    let out = checked(&mut p, "feat/one", Found::Commit("refs/heads/feat/one".into()));
-    assert_eq!(out, [Out::SetBase { dir: wt(), name: "refs/heads/feat/one".into() }]);
+    let out = checked(
+        &mut p,
+        "feat/one",
+        Found::Commit("refs/heads/feat/one".into()),
+    );
+    assert_eq!(
+        out,
+        [Out::SetBase {
+            dir: wt(),
+            name: "refs/heads/feat/one".into()
+        }]
+    );
     assert!(p.window().is_none());
     let mut p = open();
-    assert_eq!(p.update(key(KeyCode::Enter)), [check("main")], "no text: the first row");
+    assert_eq!(
+        p.update(key(KeyCode::Enter)),
+        [check("main")],
+        "no text: the first row"
+    );
 }
 
 // FILES-93, FILES-94: a typed name that is a branch goes; a typed name that is part of a branch
@@ -135,12 +212,20 @@ fn enter_takes_the_typed_name_unless_the_selection_moved() {
     let mut p = open_with(&["main", "feat/a", "feat/b"]);
     typed(&mut p, "feat");
     p.update(key(KeyCode::Down));
-    assert_eq!(p.update(key(KeyCode::Enter)), [check("feat/b")], "the moved selection");
+    assert_eq!(
+        p.update(key(KeyCode::Enter)),
+        [check("feat/b")],
+        "the moved selection"
+    );
     let mut p = open_with(&["main", "feat/a", "feat/b"]);
     typed(&mut p, "fea");
     p.update(key(KeyCode::Down));
     typed(&mut p, "t");
-    assert_eq!(p.update(key(KeyCode::Enter)), [check("feat")], "typing takes the text again");
+    assert_eq!(
+        p.update(key(KeyCode::Enter)),
+        [check("feat")],
+        "typing takes the text again"
+    );
     let mut p = open();
     typed(&mut p, "origin/x");
     assert!(p.window().unwrap().rows().is_empty());
@@ -171,8 +256,18 @@ fn a_missing_branch_asks_for_a_fetch() {
     p.update(key(KeyCode::Enter));
     checked(&mut p, "far", Found::Missing);
     assert_eq!(p.update(key(KeyCode::Char('y'))), [fetch("far")]);
-    let out = p.update(Msg::Answer(Answer::Fetched { dir: wt(), name: "far".into(), result: Ok(()) }));
-    assert_eq!(out, [Out::SetBase { dir: wt(), name: "refs/heads/far".into() }]);
+    let out = p.update(Msg::Answer(Answer::Fetched {
+        dir: wt(),
+        name: "far".into(),
+        result: Ok(()),
+    }));
+    assert_eq!(
+        out,
+        [Out::SetBase {
+            dir: wt(),
+            name: "refs/heads/far".into()
+        }]
+    );
     assert!(p.window().is_none());
 }
 
@@ -183,13 +278,36 @@ fn a_fetch_sets_the_base_after_the_window_closed() {
     let mut p = open();
     asks_fetch(&mut p, "far");
     p.update(key(KeyCode::Char('y')));
-    assert!(checked(&mut p, "far", Found::Commit("refs/remotes/far".into())).is_empty(), "the fetch waits");
-    assert_eq!(p.window().unwrap().stage(), &Stage::Wait { name: "far".into(), fetch: true });
+    assert!(
+        checked(&mut p, "far", Found::Commit("refs/remotes/far".into())).is_empty(),
+        "the fetch waits"
+    );
+    assert_eq!(
+        p.window().unwrap().stage(),
+        &Stage::Wait {
+            name: "far".into(),
+            fetch: true
+        }
+    );
     p.update(key(KeyCode::Esc));
     assert!(p.window().is_none());
-    let out = p.update(Msg::Answer(Answer::Fetched { dir: wt(), name: "far".into(), result: Ok(()) }));
-    assert_eq!(out, [Out::SetBase { dir: wt(), name: "refs/heads/far".into() }]);
-    let out = p.update(Msg::Answer(Answer::Fetched { dir: wt(), name: "far".into(), result: Ok(()) }));
+    let out = p.update(Msg::Answer(Answer::Fetched {
+        dir: wt(),
+        name: "far".into(),
+        result: Ok(()),
+    }));
+    assert_eq!(
+        out,
+        [Out::SetBase {
+            dir: wt(),
+            name: "refs/heads/far".into()
+        }]
+    );
+    let out = p.update(Msg::Answer(Answer::Fetched {
+        dir: wt(),
+        name: "far".into(),
+        result: Ok(()),
+    }));
     assert!(out.is_empty(), "one fetch, one base");
 }
 
@@ -200,7 +318,11 @@ fn a_failed_fetch_keeps_the_base_and_shows_the_error() {
     let mut p = open();
     asks_fetch(&mut p, "far");
     p.update(key(KeyCode::Char('y')));
-    let out = p.update(Msg::Answer(Answer::Fetched { dir: wt(), name: "far".into(), result: Err("no such ref".into()) }));
+    let out = p.update(Msg::Answer(Answer::Fetched {
+        dir: wt(),
+        name: "far".into(),
+        result: Err("no such ref".into()),
+    }));
     assert!(out.is_empty(), "no new base: {out:?}");
     assert!(matches!(p.window().unwrap().stage(), Stage::Failed(e) if e.contains("no such ref")));
     p.update(key(KeyCode::Esc));
@@ -210,8 +332,15 @@ fn a_failed_fetch_keeps_the_base_and_shows_the_error() {
     asks_fetch(&mut p, "far");
     p.update(key(KeyCode::Char('y')));
     p.update(key(KeyCode::Esc));
-    let out = p.update(Msg::Answer(Answer::Fetched { dir: wt(), name: "far".into(), result: Err("no such ref".into()) }));
-    assert!(matches!(&out[..], [Out::Flash(e)] if e.contains("no such ref")), "{out:?}");
+    let out = p.update(Msg::Answer(Answer::Fetched {
+        dir: wt(),
+        name: "far".into(),
+        result: Err("no such ref".into()),
+    }));
+    assert!(
+        matches!(&out[..], [Out::Flash(e)] if e.contains("no such ref")),
+        "{out:?}"
+    );
 }
 
 // FILES-99: a name that is no branch says so and fetches nothing.
@@ -222,7 +351,10 @@ fn an_invalid_name_says_so_and_fetches_nothing() {
         typed(&mut p, name);
         p.update(key(KeyCode::Enter));
         assert!(checked(&mut p, name, Found::Invalid).is_empty());
-        assert_eq!(p.window().unwrap().stage(), &Stage::Failed(format!("{name} is not a branch")));
+        assert_eq!(
+            p.window().unwrap().stage(),
+            &Stage::Failed(format!("{name} is not a branch"))
+        );
         assert!(p.update(key(KeyCode::Char('y'))).is_empty(), "no fetch");
     }
 }
@@ -232,14 +364,39 @@ fn an_invalid_name_says_so_and_fetches_nothing() {
 #[test]
 fn branches_that_do_not_come_show_the_error() {
     let mut p = BasePick::default();
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Answer(Answer::Branches { dir: wt(), list: Err("git is gone".into()) }));
+    let cmd = ask_list(&mut p);
+    p.update(Msg::Answer(cmd.failed("git is gone".into())));
     let w = p.window().unwrap();
     assert!(!w.loading());
-    assert!(w.note().is_some_and(|n| n.contains("git is gone")), "{:?}", w.note());
+    assert!(
+        w.note().is_some_and(|n| n.contains("git is gone")),
+        "{:?}",
+        w.note()
+    );
     p.update(key(KeyCode::Char('x')));
     assert!(!p.window().unwrap().loading());
+}
+
+// TICKET-1, TICKET-4, FILES-92: the window takes only the list of branches that its own open asked
+// for, by its ticket: the list or the failure of an older open of the same checkout, a late list,
+// or a failure after the list changes neither the rows nor the note.
+#[test]
+fn a_late_list_of_branches_changes_nothing() {
+    let mut p = BasePick::default();
+    let first = ask_list(&mut p);
+    p.update(key(KeyCode::Esc));
+    let second = ask_list(&mut p);
+    p.update(Msg::Answer(first.clone().failed("git is gone".into())));
+    let w = p.window().unwrap();
+    assert!(w.loading(), "the window still waits for its own list");
+    assert_eq!(w.note(), None);
+    p.update(listed(&second, &["main", "feat/one", "Feature-two"]));
+    p.update(listed(&first, &["late"]));
+    p.update(listed(&second, &["late"]));
+    p.update(Msg::Answer(second.failed("git is gone".into())));
+    let w = p.window().unwrap();
+    assert_eq!(w.rows(), ["main", "feat/one", "Feature-two"]);
+    assert_eq!(w.note(), None);
 }
 
 // FILES-94, FILES-95: a failed ask counts for its own kind: a failed check of an old name or an
@@ -247,40 +404,75 @@ fn branches_that_do_not_come_show_the_error() {
 // status bar when the window closed, and the next fetch can start.
 #[test]
 fn a_failed_ask_counts_for_its_own_kind() {
-    let mut p = open();
+    let (mut p, list) = open_asking(&["main", "feat/one", "Feature-two"]);
     asks_fetch(&mut p, "far");
     p.update(key(KeyCode::Char('y')));
-    let failed = |ask: Ask| Msg::Answer(ask.failed("broken".into()));
-    assert!(p.update(failed(Ask::Check { root: "/r".into(), dir: wt(), name: "old".into() })).is_empty());
-    p.update(failed(Ask::Branches { root: "/r".into(), dir: wt() }));
-    assert_eq!(p.window().unwrap().stage(), &Stage::Wait { name: "far".into(), fetch: true }, "the fetch still waits");
+    let failed = |ask: Cmd| Msg::Answer(ask.failed("broken".into()));
+    assert!(
+        p.update(failed(Cmd::Check {
+            root: "/r".into(),
+            dir: wt(),
+            name: "old".into()
+        }))
+        .is_empty()
+    );
+    p.update(failed(list));
+    assert_eq!(
+        p.window().unwrap().stage(),
+        &Stage::Wait {
+            name: "far".into(),
+            fetch: true
+        },
+        "the fetch still waits"
+    );
     p.update(key(KeyCode::Esc));
-    let out = p.update(failed(Ask::Fetch { root: "/r".into(), dir: wt(), name: "far".into() }));
-    assert!(matches!(&out[..], [Out::Flash(e)] if e.contains("broken")), "{out:?}");
+    let out = p.update(failed(Cmd::Fetch {
+        root: "/r".into(),
+        dir: wt(),
+        name: "far".into(),
+    }));
+    assert!(
+        matches!(&out[..], [Out::Flash(e)] if e.contains("broken")),
+        "{out:?}"
+    );
     reopen(&mut p);
     asks_fetch(&mut p, "far");
-    assert_eq!(p.update(key(KeyCode::Char('y'))), [fetch("far")], "the next fetch starts");
+    assert_eq!(
+        p.update(key(KeyCode::Char('y'))),
+        [fetch("far")],
+        "the next fetch starts"
+    );
     let mut p = open();
     typed(&mut p, "x");
     p.update(key(KeyCode::Enter));
-    p.update(failed(Ask::Check { root: "/r".into(), dir: wt(), name: "x".into() }));
+    p.update(failed(Cmd::Check {
+        root: "/r".into(),
+        dir: wt(),
+        name: "x".into(),
+    }));
     assert!(matches!(p.window().unwrap().stage(), Stage::Failed(e) if e.contains("broken")));
 }
 
 /// Two clicks open the window again, with the branches `main`, `feat/one` and `Feature-two`.
 fn reopen(p: &mut BasePick) {
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Answer(Answer::Branches { dir: wt(), list: Ok(vec!["main".into(), "feat/one".into(), "Feature-two".into()]) }));
+    let cmd = ask_list(p);
+    p.update(listed(&cmd, &["main", "feat/one", "Feature-two"]));
 }
 
 /// The answer of the fetch of `name`.
 fn fetched(p: &mut BasePick, name: &str, result: Result<(), String>) -> Vec<Out> {
-    p.update(Msg::Answer(Answer::Fetched { dir: wt(), name: name.into(), result }))
+    p.update(Msg::Answer(Answer::Fetched {
+        dir: wt(),
+        name: name.into(),
+        result,
+    }))
 }
 
 fn set(name: &str) -> Vec<Out> {
-    vec![Out::SetBase { dir: wt(), name: format!("refs/heads/{name}") }]
+    vec![Out::SetBase {
+        dir: wt(),
+        name: format!("refs/heads/{name}"),
+    }]
 }
 
 /// A fetch of `name` that starts, and the window closed with esc, then open again.
@@ -300,12 +492,21 @@ fn the_last_choice_wins_over_an_older_fetch() {
     asks_fetch(&mut p, "near");
     p.update(key(KeyCode::Char('y')));
     assert_eq!(fetched(&mut p, "near", Ok(())), set("near"));
-    assert!(fetched(&mut p, "far", Ok(())).is_empty(), "the base stays near");
+    assert!(
+        fetched(&mut p, "far", Ok(())).is_empty(),
+        "the base stays near"
+    );
 
     let mut p = open();
     fetch_and_close(&mut p, "far");
     assert_eq!(p.update(key(KeyCode::Enter)), [check("main")]);
-    assert_eq!(checked(&mut p, "main", Found::Commit("refs/heads/main".into())), [Out::SetBase { dir: wt(), name: "refs/heads/main".into() }]);
+    assert_eq!(
+        checked(&mut p, "main", Found::Commit("refs/heads/main".into())),
+        [Out::SetBase {
+            dir: wt(),
+            name: "refs/heads/main".into()
+        }]
+    );
     assert!(fetched(&mut p, "far", Ok(())).is_empty(), "the pick stays");
 }
 
@@ -317,10 +518,22 @@ fn each_fetch_gets_its_own_answer() {
     asks_fetch(&mut p, "near");
     p.update(key(KeyCode::Char('y')));
     let old = fetched(&mut p, "far", Err("gone".into()));
-    assert!(matches!(&old[..], [Out::Flash(e)] if e.contains("gone")), "{old:?}");
-    assert_eq!(p.window().unwrap().stage(), &Stage::Wait { name: "near".into(), fetch: true });
+    assert!(
+        matches!(&old[..], [Out::Flash(e)] if e.contains("gone")),
+        "{old:?}"
+    );
+    assert_eq!(
+        p.window().unwrap().stage(),
+        &Stage::Wait {
+            name: "near".into(),
+            fetch: true
+        }
+    );
     assert_eq!(fetched(&mut p, "near", Ok(())), set("near"));
-    assert!(fetched(&mut p, "near", Ok(())).is_empty(), "no fetch runs any more");
+    assert!(
+        fetched(&mut p, "near", Ok(())).is_empty(),
+        "no fetch runs any more"
+    );
 }
 
 // FILES-94: a second fetch of a branch whose fetch runs starts no second git: the window waits for
@@ -330,11 +543,24 @@ fn a_fetch_that_runs_is_not_started_twice() {
     let mut p = open();
     fetch_and_close(&mut p, "far");
     asks_fetch(&mut p, "far");
-    assert!(p.update(key(KeyCode::Char('y'))).is_empty(), "no second fetch");
-    assert_eq!(p.window().unwrap().stage(), &Stage::Wait { name: "far".into(), fetch: true }, "the window waits for the fetch that runs");
+    assert!(
+        p.update(key(KeyCode::Char('y'))).is_empty(),
+        "no second fetch"
+    );
+    assert_eq!(
+        p.window().unwrap().stage(),
+        &Stage::Wait {
+            name: "far".into(),
+            fetch: true
+        },
+        "the window waits for the fetch that runs"
+    );
     assert_eq!(fetched(&mut p, "far", Ok(())), set("far"));
     assert!(p.window().is_none());
-    assert!(fetched(&mut p, "far", Ok(())).is_empty(), "one fetch, one answer");
+    assert!(
+        fetched(&mut p, "far", Ok(())).is_empty(),
+        "one fetch, one answer"
+    );
 }
 
 // FILES-93: a typed name that matches no row stays the choice after down.
@@ -352,7 +578,11 @@ fn an_old_answer_changes_nothing() {
     let mut p = open();
     p.update(key(KeyCode::Enter));
     assert!(checked(&mut p, "other", Found::Commit("refs/heads/other".into())).is_empty());
-    let out = p.update(Msg::Answer(Answer::Checked { dir: "".into(), name: "main".into(), found: Found::Commit("refs/heads/main".into()) }));
+    let out = p.update(Msg::Answer(Answer::Checked {
+        dir: "".into(),
+        name: "main".into(),
+        found: Found::Commit("refs/heads/main".into()),
+    }));
     assert!(out.is_empty());
     assert!(p.window().is_some());
 }

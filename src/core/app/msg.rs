@@ -158,8 +158,9 @@ pub enum Msg {
     Codex(crate::core::codex_trust::Msg),
     /// The folders in a folder of the repository.
     FoldersListed { parent: String, names: Vec<PathBuf> },
-    /// What git told for the base window (FILES-91 to FILES-95).
-    Base(crate::docs::tree::base::Answer),
+    /// A message of the base window of the worktree changed view: what git told (FILES-91 to
+    /// FILES-95).
+    Base(crate::core::base_pick::Msg),
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
     /// chat also the files that the text names (`Dropped`).
     Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>> },
