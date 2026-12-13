@@ -72,8 +72,11 @@ fn covers(known: &str, file: &str) -> bool {
 }
 
 /// The programs that `text` names as a text where it starts one: `Command::new("git")`,
-/// `run("npm", …)`, and a row of a table of programs, `("xclip", &[…])`.
+/// `run("npm", …)`, and a row of a table of programs, `("xclip", &[…])`; also with line breaks
+/// after `(` and after the name, as rustfmt writes a long call or row.
 fn named(text: &str) -> BTreeSet<String> {
+    let text = regex::Regex::new(r#"\(\s+""#).unwrap().replace_all(text, "(\"");
+    let text = regex::Regex::new(r#""\s*,\s+&\["#).unwrap().replace_all(&text, "\", &[");
     let name = |s: &str| s.split_once('"').filter(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))).map(|(n, after)| (n.to_string(), after.to_string()));
     let starts = |before: &str, after: &str| before.ends_with("Command::new") || before.ends_with("run") || after.starts_with(", &[");
     let mut out = BTreeSet::new();
@@ -114,4 +117,12 @@ fn a_known_file_names_only_its_known_programs() {
 fn the_check_finds_the_names_of_programs() {
     let text = r#"Command::new("git").arg("status"); run("npm", &["ping"], env); [("xclip", &["-o"]), ("pw-cat", &[])]; o.ok("node", v); format!("{x}"); Command::new("/bin/sh")"#;
     assert_eq!(named(text).into_iter().collect::<Vec<_>>(), ["/bin/sh", "git", "npm", "pw-cat", "xclip"]);
+}
+
+// ADR 0040: rustfmt puts the arguments of a long call and the parts of a long row of a table on
+// lines of their own; the check still sees each program.
+#[test]
+fn the_check_finds_a_program_on_a_line_of_its_own() {
+    let text = "Command::new(\n    \"git\",\n)\nrun(\n    \"npm\",\n    &[\"install\"],\n)\n[(\n    \"paplay\",\n    &[\n        \"--raw\",\n    ],\n)]\no.ok(\n    \"node\",\n    v,\n)";
+    assert_eq!(named(text).into_iter().collect::<Vec<_>>(), ["git", "npm", "paplay"]);
 }
