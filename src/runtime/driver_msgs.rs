@@ -42,6 +42,12 @@ impl Driver {
         self.send(crate::core::app::Msg::Music(msg));
     }
 
+    /// A message of the background processes, which the root gives to them as the runtime tells
+    /// it (COMP-5): the driver names no function of the core for it.
+    pub fn bg_msg(&mut self, msg: crate::core::background::Msg) {
+        self.send(crate::core::app::Msg::Background(msg));
+    }
+
     /// A message of the attention, which the root gives to the attention as the parts of the core
     /// tell it (COMP-5): the driver names no function of the core for it.
     pub fn attention_msg(&mut self, msg: crate::core::attention::Msg) {

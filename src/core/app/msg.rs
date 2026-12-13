@@ -129,11 +129,9 @@ pub enum Msg {
     /// sends with it what the parts of the core tell the attention, the bell, a blink, a seen
     /// slot, the sound button.
     Attention(crate::core::attention::Msg),
-    /// A scan of the process tree: the process of zendo, the processes, and the groups that
-    /// the model lists and that are still there.
-    Procs { me: u32, procs: Vec<crate::procs::Proc>, exist: Vec<u32> },
-    /// A process group got no stop signal: it is not a background process.
-    StopRefused { pgid: u32, label: String },
+    /// A message of the background processes, which the root passes on to them (COMP-5): the
+    /// runtime tells with it a scan of the process tree, and a group that got no stop signal.
+    Background(crate::core::background::Msg),
     /// What is new in the terminals: their facts, the ones that ended, the messages of Claude
     /// Code.
     Terms(Box<crate::session::News>),

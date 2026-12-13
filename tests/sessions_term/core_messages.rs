@@ -571,13 +571,28 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
     assert_eq!(flash(&core), "could not start the shell: No such file or directory");
 }
 
-// BG-3: the runtime did not signal a group that is not a background process: the status bar
-// says so.
+// BG-3, COMP-5: the runtime did not signal a group that is not a background process: the root
+// gives the answer to the background processes, and the status bar says so.
 #[test]
 fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
-    zendo::core::app::step::update(&mut core, Msg::StopRefused { pgid: 1, label: "npm run dev".into() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Background(zendo::core::background::Msg::Refused { pgid: 1, label: "npm run dev".into() }), at);
     assert_eq!(flash(&core), "zendo did not stop npm run dev: its group 1 is not a background process");
+}
+
+// BG-1, COMP-3, COMP-5: a scan of the runtime goes to the background processes, which ask the
+// root to place its new groups; the root gives each to a thread, here the chat that shows, as no
+// session runs the group and no command step started before it.
+#[test]
+fn a_scan_places_its_new_group_in_a_thread() {
+    use zendo::procs::Proc;
+    let (mut core, at, _) = bare("scan-places");
+    let proc = |pid, ppid, args: &str| Proc { pid, ppid, pgid: pid, secs: 0, args: args.into() };
+    let procs = vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")];
+    let scan = zendo::core::background::Msg::Procs { me: 1, procs, exist: Vec::new() };
+    zendo::core::app::step::update(&mut core, Msg::Background(scan), at);
+    let found: Vec<_> = core.bg.list().iter().map(|b| (b.pgid, b.label.clone(), b.key.clone())).collect();
+    assert_eq!(found, [(20, "sleep 9".to_string(), zendo::core::app::session_key(0))]);
 }
 
 // FAIL-1, COMMAND-2, COMMAND-5: a command that ended by a defect of zendo shows its failure

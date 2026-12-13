@@ -68,8 +68,9 @@ pub enum Cmd {
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).
     Tips { ask: crate::core::tips::Cmd, layers: crate::setup::config::layers::Sources },
-    /// Send the stop signal to the process group `pgid`, or the kill signal with `force`.
-    StopGroup { pgid: u32, force: bool, label: String },
+    /// A command of the background processes for the runtime (COMP-6): the stop or the kill
+    /// signal to a process group (BG-3, BG-9).
+    Background(crate::core::background::Cmd),
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
     Term(TermCmd),
     /// Start the process of the agent `command` in `root`, with its log in the file `log`.

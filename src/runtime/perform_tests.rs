@@ -170,12 +170,13 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
 
 #[test]
 fn a_group_that_zendo_may_not_stop_gets_no_signal() {
-    // BG-3: the groups 0 and 1 are never a background process: no signal goes out, the core
-    // hears the refusal, and the log of the agent has it.
+    // BG-3, COMP-6: the groups 0 and 1 are never a background process: no signal goes out, the
+    // background processes hear the refusal, and the log of the agent has it.
     let dir = folder("stop-refused");
     let context = Context::new(dir.clone());
-    let answers = perform(Cmd::StopGroup { pgid: 1, force: false, label: "npm run dev".into() }, &context);
-    assert!(matches!(&answers[..], [Msg::StopRefused { pgid: 1, label }] if label == "npm run dev"), "{answers:?}");
+    use crate::core::background::{Cmd as BgCmd, Msg as BgMsg};
+    let answers = perform(Cmd::Background(BgCmd::Stop { pgid: 1, force: false, label: "npm run dev".into() }), &context);
+    assert!(matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, label })] if label == "npm run dev"), "{answers:?}");
     let log = std::fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
     assert!(log.contains("refused SIGTERM to the group 1 (npm run dev)"), "{log}");
     std::fs::remove_dir_all(dir).unwrap();
