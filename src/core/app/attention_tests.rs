@@ -22,3 +22,17 @@ fn the_root_gives_the_bell_of_the_attention_to_the_runtime() {
     assert_eq!((rings, app.attention.bells()), (1, 1), "one bell: {cmds:?}");
     assert!(app.attention.since(1).is_some(), "the slot blinks");
 }
+
+// ATTN-1, ATTN-2: the root counts the slots of the sessions and the terminals for the attention,
+// without the forks after them: the unseen end of a fork rings, and its slot does not blink by
+// its id (a fork has no slot button; its tab shows it).
+#[test]
+fn the_end_of_a_fork_rings_and_does_not_blink() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    let fork = SESSIONS + crate::session::TERMINALS;
+    assert!(!sees(&app, fork), "the user does not see the fork");
+    turn_ended(&mut app, &mut cmds, fork);
+    assert_eq!(app.attention.bells(), 1, "the end of the fork rings");
+    assert_eq!(app.attention.blinks().count(), 0, "no slot blinks");
+}

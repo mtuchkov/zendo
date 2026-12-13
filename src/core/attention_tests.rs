@@ -108,7 +108,7 @@ fn each_slot_blinks_on_its_own() {
 }
 
 // ATTN-1, ATTN-2: a slot past the sessions and the terminals, a fork, does not blink by its id:
-// its end still calls the user, and the blink of a fork comes with its tab (ASIDE-20).
+// its end still calls the user (a fork has no slot button; its tab shows it).
 #[test]
 fn a_slot_past_the_count_calls_and_does_not_blink() {
     let (mut at, now) = (attention(), Instant::now());

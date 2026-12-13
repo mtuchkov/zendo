@@ -32,7 +32,7 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     }
     let known = app.state.session(&app.cfg.threads_key(), &key);
     crate::core::app::chat::send_now(app, cmds, key, out, known);
-    // The bell and the blink of a fork come with its tab (ASIDE-20), not from its id.
+    // The bell and the blink of a fork come with its tab, not from its id.
     if r < SESSIONS && !super::attention::sees(app, r) {
         crate::core::app::attention::attention_msg(app, cmds, crate::core::attention::Msg::Blink { slot: r, at: app.now.instant });
     }
@@ -57,7 +57,7 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
     let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), board_choice_title(app, n))).collect();
     let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", crate::board::ids::show(m.from), m.text), choices, many: false, other: None };
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: key_of_id(m.from), item: Item::Question(Box::new(Ask::new(request, vec![q]))), now: app.now.instant }));
-    // The bell and the blink of a fork come with its tab (ASIDE-20), not from its id.
+    // The bell and the blink of a fork come with its tab, not from its id.
     if m.from < SESSIONS {
         crate::core::app::attention::turn_ended(app, cmds, m.from);
     }

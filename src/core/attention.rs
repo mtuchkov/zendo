@@ -16,7 +16,7 @@ pub struct Attention {
     /// The bells that zendo rang.
     bells: usize,
     /// For each slot, the sessions and then the terminals: since when its button blinks. A slot
-    /// past them, a fork, blinks with its tab, not by its id (ASIDE-20).
+    /// past them, a fork, does not blink: a fork has no slot button; its tab shows it.
     blink: Vec<Option<Instant>>,
 }
 
