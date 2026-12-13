@@ -1,19 +1,27 @@
 //! The TEA keys of the app graph that read the paths of a file (issue #223): the unit tests of
 //! each component name no type of another component (COMP-4), and the runtime calls the core only
 //! through its messages, its commands and its subscriptions with what they carry, `init`,
-//! `update`, the view and the queries (CORE-3, phase 3 of the structural refactor).
+//! `update` and the view of the root, and the queries that read a model (CORE-3, phase 3 of the
+//! structural refactor).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::Visit;
 
 use super::edges::{Locals, Paths};
-use super::nodes::{Index, Kind, Source, walk};
+use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::tea::{children, components};
 use super::{Graph, Item, component, top};
 
-/// The functions of the core that the runtime may call by their name.
+/// The functions of the root of the core that the runtime may call by their name (`seam`).
 const SEAM: [&str; 5] = ["init", "update", "view", "draw", "subscriptions"];
+
+/// True for a function of the seam: a function of `SEAM` of the root (`app::new::init`,
+/// `app::step::update`, `ui::draw`). The `update` of a child is no seam: the runtime gives each
+/// message to the root (CORE-3).
+fn seam(module: &[String], name: &str) -> bool {
+    component(module) == Some("root") && SEAM.contains(&name)
+}
 
 /// The ends of the names of the types of the core that the runtime may name: the messages, the
 /// commands and the subscriptions.
@@ -139,15 +147,30 @@ fn changes(sig: &syn::Signature) -> bool {
     found.0
 }
 
-/// The queries of the core: each free function that changes nothing that it gets and gives a
-/// value, by its module and its name.
-fn queries(sources: &[Source]) -> BTreeSet<(Vec<String>, String)> {
+/// True if a parameter of `sig` is a shared reference to a model, such as `&App`.
+fn reads_a_model(graph: &Graph, index: &Index, module: &[String], sig: &syn::Signature) -> bool {
+    let model = |input: &syn::FnArg| match input {
+        syn::FnArg::Typed(t) => match &*t.ty {
+            syn::Type::Reference(r) if r.mutability.is_none() => inner_path(&r.elem)
+                .and_then(|path| index.resolve(module, &path, None))
+                .is_some_and(|n| graph.models.contains(&n)),
+            _ => false,
+        },
+        syn::FnArg::Receiver(_) => false,
+    };
+    sig.inputs.iter().any(model)
+}
+
+/// The queries of the core: each free function that reads a model, changes nothing that it gets
+/// and gives a value, by its module and its name.
+fn queries(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<(Vec<String>, String)> {
     let mut found = BTreeSet::new();
     for source in sources.iter().filter(|s| top(&s.module) == "core") {
         walk(&source.tree.items, &source.module, &mut |item, module| {
             if let syn::Item::Fn(f) = item
                 && !changes(&f.sig)
                 && !matches!(f.sig.output, syn::ReturnType::Default)
+                && reads_a_model(graph, index, module, &f.sig)
             {
                 found.insert((module.to_vec(), f.sig.ident.to_string()));
             }
@@ -185,8 +208,7 @@ fn signature_types(
         walk(&source.tree.items, &source.module, &mut |item, module| {
             let syn::Item::Fn(f) = item else { return };
             let name = f.sig.ident.to_string();
-            let seam = SEAM.contains(&name.as_str());
-            if !seam && !queries.contains(&(module.to_vec(), name)) {
+            if !seam(module, &name) && !queries.contains(&(module.to_vec(), name)) {
                 return;
             }
             let mut paths = Paths::default();
@@ -233,8 +255,8 @@ fn seam_types(graph: &Graph, signature: BTreeSet<usize>) -> BTreeSet<usize> {
 /// the commands and what they carry, `init`, `update`, the view, the subscriptions and the queries
 /// with the types of their signatures, each distinct path of a file at its first line.
 pub fn runtime_past_update(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
-    let queries = queries(sources);
-    let seam = seam_types(graph, signature_types(graph, index, sources, &queries));
+    let queries = queries(graph, index, sources);
+    let types = seam_types(graph, signature_types(graph, index, sources, &queries));
     let mut found: BTreeMap<(String, String), usize> = BTreeMap::new();
     for source in sources.iter().filter(|s| top(&s.module) == "runtime") {
         walk(&source.tree.items, &source.module, &mut |item, module| {
@@ -247,11 +269,11 @@ pub fn runtime_past_update(graph: &Graph, index: &Index, sources: &[Source]) -> 
                 let (allowed, text) = if node.kind == Kind::Free {
                     let query = queries.contains(&(node.module.clone(), last.clone()));
                     (
-                        SEAM.contains(&last.as_str()) || query,
+                        seam(&node.module, &last) || query,
                         format!("{}::{last}", node.module.join("::")),
                     )
                 } else {
-                    (seam.contains(&n), node.id())
+                    (types.contains(&n), node.id())
                 };
                 if top(&node.module) == "core" && !allowed {
                     let what = format!("{} → {text}", source.module.join("::"));

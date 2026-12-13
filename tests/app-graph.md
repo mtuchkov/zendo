@@ -16,7 +16,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_edges_past_the_parent` | 238 |
 | `tea_flat_messages` | 144 |
 | `tea_components_without_alone_test` | 6 |
-| `tea_runtime_past_update` | 40 |
+| `tea_runtime_past_update` | 44 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -4900,6 +4900,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::driver_msgs → core::app::chat::input` (path)
 - `runtime::driver_msgs → core::app::files_apply::docs_msg` (path)
 - `runtime::driver_msgs → core::app::step::finish` (path)
+- `runtime::driver_msgs → core::chat_input::composer_msg::Out` (path)
 - `runtime::driver::steps → core::app::attention::attention_msg` (path)
 - `runtime::driver::steps → core::app::background::background_msg` (path)
 - `runtime::driver::steps → core::app::chat::open_panel` (path)
@@ -4929,6 +4930,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::exit → core::app::info::flash` (path)
 - `runtime::exit → core::app::input::quit` (path)
 - `runtime::exit → core::app::step::run` (path)
+- `runtime::perform_files → core::app::files_state::new::new_text` (path)
+- `runtime::perform_files → core::app::fit::margin` (path)
+- `runtime::tab_whose → core::app::version::lexical` (path)
 - `runtime::terminal → core::app::cli::settle_quit` (path)
 - `runtime::terminal → core::app::commands::Commands` (path)
 - `runtime::terminal → core::app::step::finish` (path)

@@ -137,21 +137,31 @@ fn not_alone() -> Graph {
 }
 
 /// A runtime that calls `init`, `update` and a query, names a command and what it carries, the
-/// model and the value of a query, and changes the model with `poke` and names a part of it
-/// (CORE-3).
+/// model and the value of a query, and changes the model with `poke`, names a part of it, and
+/// calls the `update` of a child with its `Out` and a helper that reads no model (CORE-3).
 fn past_update() -> Graph {
     let app = format!(
         "{APP}pub fn init() -> App {{ todo!() }}\npub fn poke(app: &mut App) {{}}\n\
          pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n\
-         pub struct Seen;\npub fn seen(app: &App) -> Seen {{ Seen }}\n"
+         pub struct Seen;\npub fn seen(app: &App) -> Seen {{ Seen }}\n\
+         pub fn label(outs: Vec<crate::core::a::Out>) -> usize {{ 0 }}\n"
     );
     let runtime = "pub fn run(m: crate::core::app::Msg) {\n\
                    let mut app = crate::core::app::init();\n\
                    app.update(m);\n\
                    crate::core::app::poke(&mut app);\n\
                    let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load));\n\
-                   let _: (crate::core::app::App, crate::core::app::Seen, crate::core::a::A) = todo!();\n}\n";
-    tree(&[("core::app", &app), ("runtime", runtime)], &[])
+                   let _: (crate::core::app::App, crate::core::app::Seen, crate::core::a::A) = todo!();\n\
+                   let _: Vec<crate::core::a::Out> = crate::core::a::update(&mut todo!(), crate::core::a::Msg::Go);\n\
+                   let _ = crate::core::app::label(Vec::new());\n}\n";
+    let a = format!(
+        "{}pub fn update(a: &mut A, m: Msg) -> Vec<Out> {{ todo!() }}\n",
+        part("A")
+    );
+    tree(
+        &[("core::app", &app), ("core::a", &a), ("runtime", runtime)],
+        &[],
+    )
 }
 
 // COMP-1: a component without `update` has no model and no `update`.
@@ -342,14 +352,18 @@ fn a_test_that_names_another_component_is_not_alone() {
 }
 
 // CORE-3: a path of the runtime into the core counts, but the messages, the commands and what
-// they carry, `init`, `update`, the view, the subscriptions and the queries with the types of
-// their parameters and of their values; a part of the model counts.
+// they carry, `init`, `update`, the view and the subscriptions of the root, and the queries, with
+// the types of their parameters and of their values; a part of the model, the `update` of a child
+// with its `Out`, and a function that reads no model, count.
 #[test]
 fn a_runtime_path_past_update_counts() {
     assert_eq!(
         items(&past_update(), "tea_runtime_past_update"),
         [
             "src/runtime.rs:6  runtime → core::a::A (path)",
+            "src/runtime.rs:7  runtime → core::a::Out (path)",
+            "src/runtime.rs:7  runtime → core::a::update (path)",
+            "src/runtime.rs:8  runtime → core::app::label (path)",
             "src/runtime.rs:4  runtime → core::app::poke (path)",
         ]
     );
