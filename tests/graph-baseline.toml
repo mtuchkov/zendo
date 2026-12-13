@@ -53,14 +53,14 @@ tea_flat_messages = 144
 tea_components_without_alone_test = 6
 
 # Distinct paths of a program file of src/runtime into src/core other than the messages, the
-# commands and the subscriptions with what they carry, `init`, `update`, the view (`view`,
-# `draw`) and the subscriptions of the root, and the queries, free functions that read a model
-# (a parameter `&Model`), change nothing that they get and give a value (CORE-3), with the types
-# of the signatures of these functions and what they carry. So the model `App`, which the runtime
-# holds to call `update` and the view, and the arguments of `init` (CORE-6) count not; a model is
-# named whole, and a part of it counts. The `update` of a child counts: the runtime gives each
-# message to the root. The second counter of phase 3 of the structural refactor; the plan of #188
-# may sharpen it.
+# commands and the subscriptions with what they carry, the seam of the root (`app::new::init`,
+# `app::step::update`, the view `ui::draw` and `fit::draw`, `app::sub::subscriptions`), and the
+# queries, free functions that read a model (a parameter `&Model`), change nothing that they get
+# and give a value (CORE-3), with the types of the signatures of these functions and what they
+# carry. So the model `App`, which the runtime holds to call `update` and the view, and the
+# arguments of `init` (CORE-6) count not; a model is named whole, and a part of it counts. Another
+# `update` of a child or of a part of the root counts: the runtime gives each message to the root.
+# The second counter of phase 3 of the structural refactor; the plan of #188 may sharpen it.
 tea_runtime_past_update = 44
 
 # The variants of the root that stay in the `Msg` and the `Cmd` of App: the inventory of #187

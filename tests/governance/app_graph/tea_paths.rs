@@ -13,14 +13,23 @@ use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::tea::{children, components};
 use super::{Graph, Item, component, top};
 
-/// The functions of the root of the core that the runtime may call by their name (`seam`).
-const SEAM: [&str; 5] = ["init", "update", "view", "draw", "subscriptions"];
+/// The functions of the root of the core that the runtime may call, each with its module: `init`,
+/// `update`, the view and the subscriptions. The view is `ui::draw` with its wrapper `fit::draw`,
+/// which the runtime calls: it draws with `ui::draw` and gives the places of the frame to the
+/// runtime (`frame_reads` of tests/core-baseline.toml).
+const SEAM: [(&str, &str); 5] = [
+    ("core::app::new", "init"),
+    ("core::app::step", "update"),
+    ("core::ui", "draw"),
+    ("core::app::fit", "draw"),
+    ("core::app::sub", "subscriptions"),
+];
 
-/// True for a function of the seam: a function of `SEAM` of the root (`app::new::init`,
-/// `app::step::update`, `ui::draw`). The `update` of a child is no seam: the runtime gives each
-/// message to the root (CORE-3).
+/// True for a function of the seam, by its module and its name. The `update` of a child or of a
+/// part of the root is no seam: the runtime gives each message to the root (CORE-3).
 fn seam(module: &[String], name: &str) -> bool {
-    component(module) == Some("root") && SEAM.contains(&name)
+    let module = module.join("::");
+    SEAM.iter().any(|(m, n)| *m == module && *n == name)
 }
 
 /// The ends of the names of the types of the core that the runtime may name: the messages, the

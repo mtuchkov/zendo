@@ -138,28 +138,39 @@ fn not_alone() -> Graph {
 
 /// A runtime that calls `init`, `update` and a query, names a command and what it carries, the
 /// model and the value of a query, and changes the model with `poke`, names a part of it, and
-/// calls the `update` of a child with its `Out` and a helper that reads no model (CORE-3).
+/// calls the `update` of a child with its `Out`, a helper that reads no model, and an `update` of
+/// a part of the root other than `app::step::update` (CORE-3).
 fn past_update() -> Graph {
     let app = format!(
-        "{APP}pub fn init() -> App {{ todo!() }}\npub fn poke(app: &mut App) {{}}\n\
+        "{APP}pub fn poke(app: &mut App) {{}}\n\
          pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n\
          pub struct Seen;\npub fn seen(app: &App) -> Seen {{ Seen }}\n\
          pub fn label(outs: Vec<crate::core::a::Out>) -> usize {{ 0 }}\n"
     );
     let runtime = "pub fn run(m: crate::core::app::Msg) {\n\
-                   let mut app = crate::core::app::init();\n\
+                   let mut app = crate::core::app::new::init();\n\
                    app.update(m);\n\
                    crate::core::app::poke(&mut app);\n\
                    let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load));\n\
                    let _: (crate::core::app::App, crate::core::app::Seen, crate::core::a::A) = todo!();\n\
                    let _: Vec<crate::core::a::Out> = crate::core::a::update(&mut todo!(), crate::core::a::Msg::Go);\n\
-                   let _ = crate::core::app::label(Vec::new());\n}\n";
+                   let _ = crate::core::app::label(Vec::new());\n\
+                   let _: Vec<crate::core::app::tree::Typed> = crate::core::app::tree::update(&mut todo!(), 1);\n}\n";
+    let init = "pub fn init() -> super::App { todo!() }\n";
+    let tree_of_root = "pub struct Tree;\npub struct Typed;\n\
+                        pub fn update(t: &mut Tree, m: u8) -> Vec<Typed> { todo!() }\n";
     let a = format!(
         "{}pub fn update(a: &mut A, m: Msg) -> Vec<Out> {{ todo!() }}\n",
         part("A")
     );
     tree(
-        &[("core::app", &app), ("core::a", &a), ("runtime", runtime)],
+        &[
+            ("core::app", &app),
+            ("core::app::new", init),
+            ("core::app::tree", tree_of_root),
+            ("core::a", &a),
+            ("runtime", runtime),
+        ],
         &[],
     )
 }
@@ -352,9 +363,10 @@ fn a_test_that_names_another_component_is_not_alone() {
 }
 
 // CORE-3: a path of the runtime into the core counts, but the messages, the commands and what
-// they carry, `init`, `update`, the view and the subscriptions of the root, and the queries, with
-// the types of their parameters and of their values; a part of the model, the `update` of a child
-// with its `Out`, and a function that reads no model, count.
+// they carry, the seam of the root (`app::new::init`, `app::step::update`, the view) and the
+// queries, with the types of their parameters and of their values; a part of the model, the
+// `update` of a child with its `Out`, another `update` of the root, and a function that reads no
+// model, count.
 #[test]
 fn a_runtime_path_past_update_counts() {
     assert_eq!(
@@ -365,6 +377,8 @@ fn a_runtime_path_past_update_counts() {
             "src/runtime.rs:7  runtime → core::a::update (path)",
             "src/runtime.rs:8  runtime → core::app::label (path)",
             "src/runtime.rs:4  runtime → core::app::poke (path)",
+            "src/runtime.rs:9  runtime → core::app::tree::Typed (path)",
+            "src/runtime.rs:9  runtime → core::app::tree::update (path)",
         ]
     );
 }
