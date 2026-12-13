@@ -11,12 +11,20 @@ pub fn limit_question(app: &App) -> Option<&crate::core::watch_limit::Ask> {
 
 /// A message of the question: a command goes into the first free terminal, typed and not run.
 pub(crate) fn watch_limit_msg(app: &mut App, cmds: &mut Commands, msg: LimitMsg) {
-    for out in app.watch_limit.update(msg) {
+    for out in app.watch_limit.update(msg, app.now.instant) {
         match out {
             // With every terminal busy, the command shows in the status bar instead.
-            LimitOut::Type(command) if app.agent.cli().free_terminal().is_none() => crate::core::app::info::flash(app, format!("all terminals run a command; to raise the limit, run: {command}")),
+            LimitOut::Type(command) if app.agent.cli().free_terminal().is_none() => {
+                crate::core::app::info::flash(
+                    app,
+                    format!("all terminals run a command; to raise the limit, run: {command}"),
+                )
+            }
             LimitOut::Type(command) => {
-                let put = crate::core::terms_io::choice::Msg::Put { command, run: false };
+                let put = crate::core::terms_io::choice::Msg::Put {
+                    command,
+                    run: false,
+                };
                 crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(put));
             }
             LimitOut::Tell(text) => crate::core::app::info::flash(app, text),
@@ -35,13 +43,19 @@ pub(super) fn key_watch_limit(app: &mut App, cmds: &mut Commands, k: &KeyEvent) 
         _ => (k.code == KeyCode::Esc).then_some(Answer::NotNow),
     };
     if let Some(answer) = answer {
-        watch_limit_msg(app, cmds, LimitMsg::Answer { answer, at: app.now.instant });
+        watch_limit_msg(app, cmds, LimitMsg::Answer(answer));
     }
 }
 
 /// A click on an answer of the question (FILES-105).
 pub(super) fn click_watch_limit(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    if let Some(answer) = p.find(|t| if let Target::WatchLimitAnswer(answer) = t { Some(*answer) } else { None }) {
-        watch_limit_msg(app, cmds, LimitMsg::Answer { answer, at: app.now.instant });
+    if let Some(answer) = p.find(|t| {
+        if let Target::WatchLimitAnswer(answer) = t {
+            Some(*answer)
+        } else {
+            None
+        }
+    }) {
+        watch_limit_msg(app, cmds, LimitMsg::Answer(answer));
     }
 }

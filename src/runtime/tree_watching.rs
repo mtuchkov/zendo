@@ -114,7 +114,7 @@ impl Watching {
         (self.on, self.watched) = (None, BTreeSet::new());
         let limit = (self.backend.limit)();
         self.limited = Some(limit);
-        Some(Msg::TreeWatchLimit { folders, limit })
+        Some(Msg::WatchLimit(crate::core::watch_limit::Msg::Heard { folders, limit }))
     }
 
     fn fail(&mut self, why: String) -> Option<Msg> {

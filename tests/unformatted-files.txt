@@ -236,7 +236,6 @@ src/core/app/upgrade.rs
 src/core/app/version.rs
 src/core/app/version_tests.rs
 src/core/app/wake.rs
-src/core/app/watch_limit.rs
 src/core/app/work.rs
 src/core/app/work_base.rs
 src/core/app/work_msg.rs
@@ -493,7 +492,6 @@ src/core/ui/write.rs
 src/core/ui/write_shown.rs
 src/core/ui/write_window.rs
 src/core/ui/write_window_tests.rs
-src/core/watch_limit.rs
 src/core/watch_limit_tests.rs
 src/core/work/image_names.rs
 src/core/work/meta.rs

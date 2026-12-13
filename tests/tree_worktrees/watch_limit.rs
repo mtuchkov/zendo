@@ -20,7 +20,7 @@ fn asked(name: &str) -> (PathBuf, App) {
     std::fs::create_dir_all(&home).unwrap();
     let programs = zendo::core::app::Programs { shell: Some("/bin/sh".into()), home: Some(home), ..Default::default() };
     let mut a = App::new(zendo::core::app::Config { programs, ..common::config(&root) }).unwrap();
-    a.send(Msg::TreeWatchLimit { folders: 10_474, limit: Some(8_192) });
+    a.send(Msg::WatchLimit(zendo::core::watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
     // The keys of the first second answer nothing (FILES-105): the second passes on the clock of
     // the driver.
     a.pass(zendo::core::watch_limit::GRACE + Duration::from_millis(100));
@@ -95,7 +95,7 @@ fn not_now_closes_and_asks_no_more() {
     let (root, mut a) = asked("watch-limit-not-now");
     a.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     assert!(zendo::core::app::watch_limit::limit_question(&a).is_none() && a.agent.cli().pane().is_none());
-    a.send(Msg::TreeWatchLimit { folders: 10_474, limit: Some(8_192) });
+    a.send(Msg::WatchLimit(zendo::core::watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
     assert!(!screen(&mut a).contains("Raise it to"), "no second question");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -106,7 +106,7 @@ fn not_now_closes_and_asks_no_more() {
 fn a_key_typed_as_the_question_opens_answers_nothing() {
     let root = repo("watch-limit-early", &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let mut a = App::new(common::config(&root)).unwrap();
-    a.send(Msg::TreeWatchLimit { folders: 10_474, limit: Some(8_192) });
+    a.send(Msg::WatchLimit(zendo::core::watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     assert!(zendo::core::app::watch_limit::limit_question(&a).is_some() && a.agent.cli().pane().is_none());
     let _ = std::fs::remove_dir_all(&root);
