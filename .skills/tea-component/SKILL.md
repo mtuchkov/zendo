@@ -90,19 +90,20 @@ type of a child does not wrap it either.
 
 ## 8. The command and its answer
 
-The component asks with an out-message that carries its command type (`lsp::Out::Do(LspCmd)`);
-each parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`), and the root
-turns it into one variant of its `Cmd` (`Cmd::Lsp(c)`). `src/runtime/perform.rs` gives that
-variant to one function for the owner, which answers with one variant of the root `Msg`
-(`Msg::Lsp(lsp::News)`). Where the runtime needs data that only the root holds (`app.cfg`), the
-root variant carries it as a field beside the child's command (`Cmd::Tips { ask, layers }`); the
-child does not name the type of that data. Where a command carries a constant of a module of IO (a
-question or a mark of `setup::answers`), the child names a data enum in its place
+The component asks with an out-message that carries its command type (`lsp::Out::Do(LspCmd)`); each
+parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`), and the root turns it
+into one variant of its `Cmd` (`Cmd::Lsp(c)`). `src/runtime/perform.rs` gives that variant to one
+function for the owner, which answers with one variant of the root `Msg` (`Msg::Lsp(lsp::News)`).
+Where the runtime needs data that only the root holds (`app.cfg`), the root variant carries it as a
+field beside the child's command (`Cmd::Tips { ask, layers }`); the child does not name the type of
+that data. Where a command carries a constant of a module of IO (a question or a mark of
+`setup::answers`), the child names a data enum in its place
 (`codex_trust::Question { Trust, Recipe(terminal) }`) and the runtime maps it to the constant: the
-core then names no module of IO, and `graph_core_to_io` does not go up. The root gives the answer down, each parent wrapping it
-in the message of its child (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does
-not know where the component is (COMP-6). A command that fills a field holds its ticket, and the
-answer returns it (TICKET-4); `update` applies it only while the model waits for it (TICKET-1).
+core then names no module of IO, and `graph_core_to_io` does not go up. The root gives the answer
+down, each parent wrapping it in the message of its child
+(`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does not know where the component is
+(COMP-6). A command that fills a field holds its ticket, and the answer returns it (TICKET-4);
+`update` applies it only while the model waits for it (TICKET-1).
 
 Keys:
 
@@ -160,10 +161,9 @@ other component (COMP-4); it names only the component, its children and `core::s
    each edge between components that it adds or removes.
 
 A move changes no snapshot. A new panel gets a snapshot scenario (`AGENTS.md`, section Visual
-evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file is each file of the
-component (`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type
-left: each that `tests/unformatted-files.txt` lists is formatted
-(`.githooks/format-check.sh --fix <file>`), and its line goes. The check reads only the files that
-git tracks: `git add` each new file before you run `.githooks/format-check.sh`, else it does not
-see the file. `tests/governance/app_graph.rs`
+evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file is each file of the component
+(`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type left: each
+that `tests/unformatted-files.txt` lists is formatted (`.githooks/format-check.sh --fix <file>`),
+and its line goes. The check reads only the files that git tracks: `git add` each new file before
+you run `.githooks/format-check.sh`, else it does not see the file. `tests/governance/app_graph.rs`
 checks that this skill names each key `tea_*` and no key that the baseline does not have.
