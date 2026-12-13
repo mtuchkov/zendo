@@ -559,3 +559,52 @@ fn the_report_lists_the_tea_items_and_the_parents() {
         BTreeSet::from(["core::app::Msg::Key (flat)".to_string()])
     );
 }
+
+/// The pairs of `key` as `A → B (kinds)`, with no place.
+fn pairs_of(graph: &Graph, key: &str) -> Vec<String> {
+    let items = items_of(graph, key);
+    items.iter().map(failure::reported).collect()
+}
+
+// COMP-2, COMP-5, COMP-7 (issue #225): a parent that holds the model of its child, wraps its
+// message, matches its out-messages and calls its `update` and its view delegates to it, and adds
+// no pair to `graph_core_cross_edges` and no read to `graph_foreign_reads`; a read of a getter of
+// the child, and a child that names its parent, still count.
+#[test]
+fn a_parent_that_delegates_to_its_child_is_no_cross_edge() {
+    let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
+               pub enum Msg { A(crate::core::a::Msg), B(crate::core::b::Msg) }\n\
+               impl App {\n\
+               pub fn update(&mut self, m: Msg) { if let Msg::A(m) = m { \
+               for out in self.a.update(m) { match out { crate::core::a::Out::Done => {} } } } }\n\
+               pub fn view(&self) -> crate::view::Ui { self.a.view() }\n\
+               pub fn size(&self) -> usize { self.b.size() } }\n";
+    let graph = tree(&[("core::app", app)], &[]);
+    let read = ["core::app::App → core::b::B (reads)"];
+    assert_eq!(pairs_of(&graph, "graph_core_cross_edges"), read);
+    assert_eq!(pairs_of(&graph, "graph_foreign_reads"), read);
+    let a = format!(
+        "{}pub fn back() {{ let _ = crate::core::app::App::view; }}\n",
+        part("A")
+    );
+    let graph = tree(&[("core::a", &a)], &[]);
+    assert_eq!(
+        pairs_of(&graph, "graph_core_cross_edges"),
+        ["core::a::fn → core::app::App (uses)"]
+    );
+}
+
+// CORE-3 (issue #225): the runtime that names the messages, the commands and what they carry
+// adds no pair to `graph_cross_edges`; a type of the core past them still counts.
+#[test]
+fn a_runtime_that_names_the_messages_and_the_commands_is_no_cross_edge() {
+    let app = format!("{APP}pub enum Cmd {{ Go(Load) }}\npub struct Load;\npub struct Seen;\n");
+    let runtime = "pub fn run(m: crate::core::app::Msg) {\n\
+                   let _ = crate::core::app::Cmd::Go(crate::core::app::Load);\n\
+                   let _: (crate::core::app::Seen, crate::core::a::Msg) = todo!(); }\n";
+    let graph = tree(&[("core::app", &app), ("runtime", runtime)], &[]);
+    assert_eq!(
+        pairs_of(&graph, "graph_cross_edges"),
+        ["runtime::fn → core::app::Seen (uses)"]
+    );
+}

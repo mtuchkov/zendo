@@ -260,6 +260,14 @@ fn seam_types(graph: &Graph, signature: BTreeSet<usize>) -> BTreeSet<usize> {
     found
 }
 
+/// The types of the core that the runtime may name (CORE-3): the messages, the commands, the
+/// subscriptions and what they carry, and the types of the signatures of the seam and of the
+/// queries. `graph_cross_edges` does not count an edge of the runtime into one of them.
+pub fn seam_of(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<usize> {
+    let queries = queries(graph, index, sources);
+    seam_types(graph, signature_types(graph, index, sources, &queries))
+}
+
 /// CORE-3: the paths of the program files of `src/runtime` into the core other than the messages,
 /// the commands and what they carry, `init`, `update`, the view, the subscriptions and the queries
 /// with the types of their signatures, each distinct path of a file at its first line.

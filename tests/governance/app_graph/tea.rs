@@ -324,6 +324,39 @@ fn past_the_parent(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item
     pairs(graph, &keep, &fix)
 }
 
+/// The edges by which a parent delegates to a child (COMP-5, COMP-7): it holds or names the model
+/// of the child, names a type that a message or a command of the parent wraps or an out-message of
+/// the child (COMP-3), and calls the view of the child. The cohesion keys do not count them; a read
+/// of any other member of the child still counts.
+pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<super::Edge> {
+    let parents = parents(graph);
+    let wrapped = wrapped(graph, index, sources);
+    let named = |x: &str, to: usize| {
+        let node = &graph.nodes[to];
+        let out = node.kind == Kind::Enum && node.name.ends_with("Out");
+        out || graph.models.contains(&to) || wrapped.get(x).is_some_and(|w| w.contains(&to))
+    };
+    let delegates = |e: &super::Edge| {
+        let (a, b) = (&graph.nodes[e.from].module, &graph.nodes[e.to].module);
+        let (Some(x), Some(y)) = (owner(a), owner(b)) else {
+            return false;
+        };
+        let drawn = graph.models.contains(&e.to) && matches!(e.via.as_str(), "view" | "draw");
+        let parent = x != y && parents.get(y).is_some_and(|p| p.contains(x));
+        let delegated = match e.kind {
+            EdgeKind::Reads => drawn,
+            _ => named(x, e.to),
+        };
+        parent && delegated
+    };
+    graph
+        .edges
+        .keys()
+        .filter(|e| delegates(e))
+        .cloned()
+        .collect()
+}
+
 /// The enum `name` of the component `c`, as its module exports it: `core::app::Msg` for the root.
 fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usize> {
     let module = if c == "root" { "app" } else { c };
