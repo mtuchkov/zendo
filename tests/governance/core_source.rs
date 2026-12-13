@@ -152,12 +152,13 @@ fn the_core_uses_no_io() {
 
 // CORE-1 (issue #229): `text` does no IO outside `text::clipboard`, which the app graph counts as
 // a module that does IO (`IO` of tests/governance/app_graph.rs): the rest of `text`, which the
-// core names, reads no file, no process and no environment.
+// core names, reads no file, no process, no environment and no clock. (Its caches hold a `Mutex`:
+// `text` is no model, so the handles of MODEL-2 are not checked here.)
 #[test]
 fn text_does_no_io_outside_the_clipboard() {
     // A mark that starts with a letter starts a word: `syntax_refs::` is no `fs::`.
     let word = |line: &str, mark: &str| line.match_indices(mark).any(|(at, _)| !mark.starts_with(|c: char| c.is_alphanumeric()) || !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_'));
-    let marked = |text: &String| text.lines().filter(|line| IO.iter().any(|mark| word(line, mark))).count();
+    let marked = |text: &String| text.lines().filter(|line| IO.iter().chain(&CLOCK).any(|mark| word(line, mark))).count();
     let files = code(&["src/text"]).into_iter().filter(|(path, _)| !path.ends_with("src/text/clipboard.rs"));
     let found: Vec<(String, usize)> = files.map(|(path, text)| (path.display().to_string(), marked(&text))).filter(|(_, n)| *n > 0).collect();
     let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
