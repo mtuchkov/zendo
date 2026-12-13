@@ -1,15 +1,19 @@
 //! The base window of the worktree changed view (FILES-91 to FILES-99): two clicks on the name of
 //! the view open it; a field and the local branches that match it; enter makes a branch the base,
 //! and a name that the repository does not have can come from `origin`. The model runs no git: it
-//! asks the runtime, and the root gives it the answers.
-use crate::docs::tree::base::{Answer, Found, no_branch, short};
+//! asks the runtime with its `Cmd`, and the root gives it the answers in its `Msg` (COMP-5,
+//! COMP-6).
+use crate::docs::tree::base::{no_branch, short};
 use crate::keys::{ListAct, QuestionAct};
 use crate::text::field::Typed;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
 
+#[path = "base_pick_git.rs"]
+mod git;
 #[path = "base_pick_window.rs"]
 mod window;
+pub use git::{Answer, Cmd, Found};
 pub use window::{Stage, Window};
 
 /// The name of the view in the head of the tree, as a click finds it: the repository and the
@@ -41,10 +45,16 @@ pub enum Msg {
     /// A key elsewhere, or a change of the view or of the session: the button goes (FILES-91).
     Disarm,
     /// A key, with its actions of `[textbox]`, `[list]` and `[question]` (KEYMAP-2).
-    Key { key: KeyEvent, field: Option<&'static str>, list: Option<ListAct>, answer: Option<QuestionAct> },
+    Key {
+        key: KeyEvent,
+        field: Option<&'static str>,
+        list: Option<ListAct>,
+        answer: Option<QuestionAct>,
+    },
     Paste(String),
     /// A click on a row of the window.
     Row(usize),
+    /// What git told; the window takes it only while it waits for it (TICKET-1).
     Answer(Answer),
     Close,
 }
@@ -52,9 +62,12 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     /// Ask git.
-    Ask(crate::docs::tree::base::Ask),
+    Ask(Cmd),
     /// The base of the checkout `dir` is the ref `name` now (FILES-93).
-    SetBase { dir: PathBuf, name: String },
+    SetBase {
+        dir: PathBuf,
+        name: String,
+    },
     /// Copy the text; read the clipboard into the field.
     Copy(String),
     Paste,
@@ -76,7 +89,12 @@ impl BasePick {
         match msg {
             Msg::Click(label) => return self.click(label),
             Msg::Disarm => self.armed = None,
-            Msg::Key { key, field, list, answer } => return self.key(key, field, (list, answer)),
+            Msg::Key {
+                key,
+                field,
+                list,
+                answer,
+            } => return self.key(key, field, (list, answer)),
             Msg::Paste(text) => {
                 if let Some(w) = self.window.as_mut().filter(|w| w.stage == Stage::Pick) {
                     w.field.paste(&text);
@@ -84,8 +102,15 @@ impl BasePick {
                 }
             }
             Msg::Row(i) => {
-                let Some(w) = self.window.as_mut().filter(|w| w.stage == Stage::Pick) else { return Vec::new() };
-                return w.rows().get(i).map(|r| r.to_string()).map(|name| w.check(name)).unwrap_or_default();
+                let Some(w) = self.window.as_mut().filter(|w| w.stage == Stage::Pick) else {
+                    return Vec::new();
+                };
+                return w
+                    .rows()
+                    .get(i)
+                    .map(|r| r.to_string())
+                    .map(|name| w.check(name))
+                    .unwrap_or_default();
             }
             Msg::Answer(answer) => return self.answer(answer),
             Msg::Close => self.window = None,
@@ -105,14 +130,24 @@ impl BasePick {
             return Vec::new();
         }
         self.armed = None;
-        let ask = crate::docs::tree::base::Ask::Branches { root: label.root.clone(), dir: label.dir.clone() };
+        let ask = Cmd::Branches {
+            root: label.root.clone(),
+            dir: label.dir.clone(),
+        };
         self.window = Some(Window::new(label));
         vec![Out::Ask(ask)]
     }
 
-    fn key(&mut self, k: KeyEvent, act: Option<&'static str>, (list, answer): (Option<ListAct>, Option<QuestionAct>)) -> Vec<Out> {
+    fn key(
+        &mut self,
+        k: KeyEvent,
+        act: Option<&'static str>,
+        (list, answer): (Option<ListAct>, Option<QuestionAct>),
+    ) -> Vec<Out> {
         self.armed = None;
-        let Some(w) = self.window.as_mut() else { return Vec::new() };
+        let Some(w) = self.window.as_mut() else {
+            return Vec::new();
+        };
         // Esc closes the window; over the question of a fetch, it goes back to the list.
         if k.code == KeyCode::Esc && !matches!(w.stage, Stage::Ask(_)) {
             self.window = None;
@@ -124,7 +159,11 @@ impl BasePick {
                 let out = w.fetch(name.clone());
                 let choice = self.choose(&dir);
                 // A fetch of the same branch that runs is the last choice now: no second git.
-                if let Some(running) = self.fetching.iter_mut().find(|(d, n, _)| *d == dir && *n == name) {
+                if let Some(running) = self
+                    .fetching
+                    .iter_mut()
+                    .find(|(d, n, _)| *d == dir && *n == name)
+                {
                     running.2 = choice;
                     return Vec::new();
                 }
@@ -133,7 +172,9 @@ impl BasePick {
             }
             (Stage::Ask(_) | Stage::Failed(_), _) => w.stage = Stage::Pick,
             (Stage::Wait { .. }, _) => {}
-            (Stage::Pick, Some(ListAct::Open)) => return w.chosen().map(|name| w.check(name)).unwrap_or_default(),
+            (Stage::Pick, Some(ListAct::Open)) => {
+                return w.chosen().map(|name| w.check(name)).unwrap_or_default();
+            }
             (Stage::Pick, Some(ListAct::Down | ListAct::Up)) => w.step(list == Some(ListAct::Down)),
             (Stage::Pick, _) if answer == Some(QuestionAct::Complete) => w.complete(),
             (Stage::Pick, _) => return typed(w, act, &k),
@@ -147,10 +188,15 @@ impl BasePick {
         if let Answer::Fetched { dir, name, result } = answer {
             return self.fetched(dir, name, result);
         }
-        let Some(w) = self.window.as_mut() else { return Vec::new() };
+        let Some(w) = self.window.as_mut() else {
+            return Vec::new();
+        };
         match answer {
-            Answer::Branches { dir, list } if dir == w.label.dir => {
-                w.note = list.as_ref().err().map(|e| format!("the branches did not come: {e}"));
+            Answer::Branches { dir, list } if dir == w.label.dir && w.loading() => {
+                w.note = list
+                    .as_ref()
+                    .err()
+                    .map(|e| format!("the branches did not come: {e}"));
                 w.branches = Some(list.unwrap_or_default());
             }
             Answer::Checked { dir, name, found } if w.waits(&dir, &name, false) => match found {
@@ -180,17 +226,30 @@ impl BasePick {
     /// failure of the last choice shows in the window that waits for it, else in the status bar
     /// (FILES-94, FILES-95).
     fn fetched(&mut self, dir: PathBuf, name: String, result: Result<(), String>) -> Vec<Out> {
-        let Some(i) = self.fetching.iter().position(|(d, n, _)| *d == dir && *n == name) else { return Vec::new() };
+        let Some(i) = self
+            .fetching
+            .iter()
+            .position(|(d, n, _)| *d == dir && *n == name)
+        else {
+            return Vec::new();
+        };
         let (_, _, choice) = self.fetching.remove(i);
         let last = self.choices.get(&dir) == Some(&choice);
-        let waits = last && self.window.as_ref().is_some_and(|w| w.waits(&dir, &name, true));
+        let waits = last
+            && self
+                .window
+                .as_ref()
+                .is_some_and(|w| w.waits(&dir, &name, true));
         match result {
             Ok(()) if !last => Vec::new(),
             Ok(()) => {
                 if waits {
                     self.window = None;
                 }
-                vec![Out::SetBase { dir, name: format!("refs/heads/{name}") }]
+                vec![Out::SetBase {
+                    dir,
+                    name: format!("refs/heads/{name}"),
+                }]
             }
             Err(e) => {
                 let text = format!("{} did not come from origin: {e}", short(&name));

@@ -1,7 +1,6 @@
 //! The open base window: its field, the local branches, the selection and what it does now
 //! (FILES-92 to FILES-95, FILES-99).
-use super::{Label, Out};
-use crate::docs::tree::base::Ask;
+use super::{Cmd, Label, Out};
 use crate::text::field::Field;
 
 /// What the window does now.
@@ -34,13 +33,26 @@ pub struct Window {
 
 impl Window {
     pub(super) fn new(label: Label) -> Self {
-        Self { label, field: Field::new(""), branches: None, note: None, sel: 0, moved: false, stage: Stage::Pick }
+        Self {
+            label,
+            field: Field::new(""),
+            branches: None,
+            note: None,
+            sel: 0,
+            moved: false,
+            stage: Stage::Pick,
+        }
     }
 
     /// The branches that match the text, without regard to case (FILES-92).
     pub fn rows(&self) -> Vec<&str> {
         let text = self.field.text().trim().to_lowercase();
-        self.branches.iter().flatten().filter(|b| b.to_lowercase().contains(&text)).map(String::as_str).collect()
+        self.branches
+            .iter()
+            .flatten()
+            .filter(|b| b.to_lowercase().contains(&text))
+            .map(String::as_str)
+            .collect()
     }
 
     /// Git still reads the branches.
@@ -76,7 +88,9 @@ impl Window {
         if self.branches.iter().flatten().any(|b| b == text) {
             return Some(text.to_string());
         }
-        let row = (self.moved || text.is_empty()).then(|| self.rows().get(self.sel).map(|r| r.to_string())).flatten();
+        let row = (self.moved || text.is_empty())
+            .then(|| self.rows().get(self.sel).map(|r| r.to_string()))
+            .flatten();
         row.or_else(|| (!text.is_empty()).then(|| text.to_string()))
     }
 
@@ -95,7 +109,11 @@ impl Window {
             return;
         }
         let last = rows - 1;
-        self.sel = if down { (self.sel + 1).min(last) } else { self.sel.saturating_sub(1) };
+        self.sel = if down {
+            (self.sel + 1).min(last)
+        } else {
+            self.sel.saturating_sub(1)
+        };
         self.moved = true;
     }
 
@@ -106,18 +124,37 @@ impl Window {
 
     /// Git checks `name`.
     pub(super) fn check(&mut self, name: String) -> Vec<Out> {
-        self.stage = Stage::Wait { name: name.clone(), fetch: false };
-        vec![Out::Ask(Ask::Check { root: self.label.root.clone(), dir: self.label.dir.clone(), name })]
+        self.stage = Stage::Wait {
+            name: name.clone(),
+            fetch: false,
+        };
+        vec![Out::Ask(Cmd::Check {
+            root: self.label.root.clone(),
+            dir: self.label.dir.clone(),
+            name,
+        })]
     }
 
     /// Git fetches `name` from `origin`.
     pub(super) fn fetch(&mut self, name: String) -> Out {
-        self.stage = Stage::Wait { name: name.clone(), fetch: true };
-        Out::Ask(Ask::Fetch { root: self.label.root.clone(), dir: self.label.dir.clone(), name })
+        self.stage = Stage::Wait {
+            name: name.clone(),
+            fetch: true,
+        };
+        Out::Ask(Cmd::Fetch {
+            root: self.label.root.clone(),
+            dir: self.label.dir.clone(),
+            name,
+        })
     }
 
     /// The window waits for the check (`fetch` false) or the fetch of `name` in `dir`.
     pub(super) fn waits(&self, dir: &std::path::Path, name: &str, fetch: bool) -> bool {
-        self.label.dir == dir && self.stage == Stage::Wait { name: name.to_string(), fetch }
+        self.label.dir == dir
+            && self.stage
+                == Stage::Wait {
+                    name: name.to_string(),
+                    fetch,
+                }
     }
 }

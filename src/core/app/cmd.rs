@@ -99,7 +99,7 @@ pub enum Cmd {
     /// List the folders in the folder `parent` of the repository, for the completion of a path.
     ListFolders { root: PathBuf, parent: String },
     /// Git for the base window of the worktree changed view (FILES-91 to FILES-95).
-    Base(crate::docs::tree::base::Ask),
+    Base(crate::core::base_pick::Cmd),
     /// The find panel asks its service, which walks and searches away from the UI loop
     /// (ADR 0017).
     Find(FindCmd),

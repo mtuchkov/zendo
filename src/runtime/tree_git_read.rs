@@ -2,7 +2,8 @@
 //! HEAD, with what the base was or why it was not read (WORK-6, WORK-14 to WORK-17).
 use super::tree_git_base::{LIMIT, asks, check};
 use super::tree_git_submodule::GITLINK;
-use crate::docs::tree::base::{AtBase, BaseSaid, Found, Rev, short};
+use crate::core::base_pick::Found;
+use crate::docs::tree::base::{AtBase, BaseSaid, Rev, short};
 use std::path::Path;
 
 /// The text of the file `rel`, from the root, at `rev` in its checkout (WORK-6, WORK-14).

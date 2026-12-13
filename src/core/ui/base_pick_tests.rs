@@ -1,7 +1,6 @@
 //! The lines of the base window (FILES-92, FILES-95).
 use super::*;
-use crate::core::base_pick::{BasePick, Label, Msg};
-use crate::docs::tree::base::Answer;
+use crate::core::base_pick::{Answer, BasePick, Label, Msg};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// A window with `n` branches `b00`, `b01`, …

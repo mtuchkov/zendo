@@ -1,7 +1,9 @@
 //! Git for the base of the worktree changed view (FILES-91 to FILES-99), away from the UI loop
 //! (CORE-1): the local branches to choose from, whether a name names a commit, and the fetch of a
 //! branch that only `origin` has.
-use crate::docs::tree::base::{Answer, Ask, Found, KINDS, no_branch};
+use crate::core::app::Msg;
+use crate::core::base_pick::{Answer, Cmd, Found};
+use crate::docs::tree::base::{KINDS, no_branch};
 use crate::setup::sync::git;
 use std::path::Path;
 use std::time::Duration;
@@ -11,15 +13,17 @@ pub(crate) const LIMIT: Duration = Duration::from_secs(5);
 /// A fetch goes over the network: it gets longer.
 const FETCH: Duration = Duration::from_secs(60);
 
-/// Does an ask: it runs git, so it runs away from the UI loop.
-pub fn perform(ask: Ask) -> Answer {
-    match ask {
-        Ask::Branches { root, dir } => Answer::Branches { list: branches(&root.join(&dir)), dir },
-        Ask::Check { root, dir, name } => Answer::Checked { found: check(&root.join(&dir), &name), dir, name },
+/// Does a command of the base window: it runs git, so it runs away from the UI loop. The answer
+/// goes to the window (COMP-6).
+pub fn perform(cmd: Cmd) -> Msg {
+    let answer = match cmd {
+        Cmd::Branches { root, dir } => Answer::Branches { list: branches(&root.join(&dir)), dir },
+        Cmd::Check { root, dir, name } => Answer::Checked { found: check(&root.join(&dir), &name), dir, name },
         // The worktrees share the branches of the main checkout; git there takes a relative URL of
         // `origin` from the folder that it names.
-        Ask::Fetch { root, dir, name } => Answer::Fetched { result: fetch(&root, &name), dir, name },
-    }
+        Cmd::Fetch { root, dir, name } => Answer::Fetched { result: fetch(&root, &name), dir, name },
+    };
+    Msg::Base(crate::core::base_pick::Msg::Answer(answer))
 }
 
 /// The local branches of the repository of `dir`, in the order of their names (FILES-91).
