@@ -265,7 +265,7 @@ fn a_click_on_a_task_box_in_write_mode() {
 }
 
 fn today() -> String {
-    zendo::text::editor::DateFormat::system().format(chrono::Local::now().date_naive())
+    zendo::runtime::system_dates().format(chrono::Local::now().date_naive())
 }
 
 // TEXT-15, TEXT-16, TEXT-17: in write mode `//` puts the date of today; while the selector is on, `k`

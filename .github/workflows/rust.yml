@@ -59,13 +59,19 @@ jobs:
   # The check of the baselines (.githooks/baseline-check.sh, issues #223, #227): no number of a
   # baseline of tests/ (each file tests/*-baseline.toml) goes above its value at the merge base
   # of a pull request, or at the commit before a push, and no named exception is new. The merge
-  # base needs the whole history.
+  # base needs the whole history. Issue #229: a new exception passes only with the line
+  # `Exception approved: <table>.<name>` in the body of its pull request, which the step reads
+  # when it runs, so a run again after an edit of the body sees the line, and lists the approved
+  # names in the summary of the job; a pull request that closes an issue of an exception fails;
+  # and no exception names a closed issue (.githooks/exception-issues.sh).
   baselines:
 
     runs-on: ubuntu-latest
 
     permissions:
       contents: read
+      issues: read
+      pull-requests: read
 
     steps:
     - uses: actions/checkout@v4
@@ -76,13 +82,24 @@ jobs:
         EVENT: ${{ github.event_name }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        NUMBER: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.sha }}
+        REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         if [ "$EVENT" = pull_request ]; then
           base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          PR_BODY=$(gh api "repos/$REPO/pulls/$NUMBER" --jq '.body // ""')
         else
           base=$(git rev-parse HEAD^)
+          PR_BODY=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].body // ""')
         fi
+        export PR_BODY
         .githooks/baseline-check.sh --base "$base"
+    - name: Check that no exception names a closed issue
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: .githooks/exception-issues.sh
 
   # The jobs: `lint` runs clippy on Linux; `format` checks the format of the code; `baselines`
   # checks that no number of the baselines goes up; `test` runs the tests on Linux in four parts,

@@ -150,6 +150,21 @@ fn the_core_uses_no_io() {
     none("does IO", &IO);
 }
 
+// CORE-1 (issue #229): `text` does no IO outside `text::clipboard`, which the app graph counts as
+// a module that does IO (`IO` of tests/governance/app_graph.rs): the rest of `text`, which the
+// core names, reads no file, no process, no environment and no clock. (Its caches hold a `Mutex`:
+// `text` is no model, so the handles of MODEL-2 are not checked here.)
+#[test]
+fn text_does_no_io_outside_the_clipboard() {
+    // A mark that starts with a letter starts a word: `syntax_refs::` is no `fs::`.
+    let word = |line: &str, mark: &str| line.match_indices(mark).any(|(at, _)| !mark.starts_with(|c: char| c.is_alphanumeric()) || !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_'));
+    let marked = |text: &String| text.lines().filter(|line| IO.iter().chain(&CLOCK).any(|mark| word(line, mark))).count();
+    let files = code(&["src/text"]).into_iter().filter(|(path, _)| !path.ends_with("src/text/clipboard.rs"));
+    let found: Vec<(String, usize)> = files.map(|(path, text)| (path.display().to_string(), marked(&text))).filter(|(_, n)| *n > 0).collect();
+    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
+    assert!(found.is_empty(), "these files of src/text do IO: move the IO into the runtime, which gives its result to the code of text:\n{}", list.join("\n"));
+}
+
 // CORE-1, MSG-3, CORE-6: the core reads no clock: the time comes with each message, and `init`
 // gets the time of the start.
 #[test]
@@ -192,16 +207,18 @@ struct Waiting {
     found: Vec<String>,
 }
 
-/// The queues of the model that wait longer than a step, by design: the file, the field or
-/// function, and why.
-const QUEUES: [(&str, &str, &str); 2] = [
-    ("src/core/board_link.rs", "asks", "the asks wait while a command of the board runs: the journal takes one at a time"),
-    ("src/core/board_link.rs", "take_command", "the next command of the board takes the asks that waited"),
-];
+/// The queues of the model that wait longer than a step, the table `long_queues` of
+/// `tests/core-baseline.toml`: each `<file>:<field or function>`, with its reason and its end
+/// (issue #229).
+fn queues() -> Vec<(String, String)> {
+    let entries = crate::exceptions::list("tests/core-baseline.toml", "long_queues");
+    let split = |name: &str| name.rsplit_once(':').map(|(file, item)| (file.to_string(), item.to_string()));
+    entries.iter().map(|e| split(&e.name).unwrap_or_else(|| panic!("{} is no `<file>:<item>`", e.name))).collect()
+}
 
 impl Waiting {
     fn found(&mut self, kind: &str, name: String) {
-        if !QUEUES.iter().any(|(file, item, _)| self.path.ends_with(file) && name == *item) {
+        if !queues().iter().any(|(file, item)| self.path.ends_with(file) && name == *item) {
             self.found.push(format!("{kind} {name}"));
         }
     }

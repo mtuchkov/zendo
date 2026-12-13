@@ -3,38 +3,23 @@
 //! queue for each path), which writes in place with a backup through `atomic::lock` and
 //! `Locked::write` (ADR 0029, WRITE-8); the config, the keymap, doctor, setup and the fonts write
 //! the same way through `atomic::update` and `atomic::in_place`, under the locks of the runtime
-//! (WRITE-17). A file of `src` may write a file in another way only when it is in `OWN`: it writes
-//! a file of zendo itself, not user data. The write by a temporary file and a rename (`atomic::write`) puts a new file in
-//! place of the old one, so it is only for the files of `RENAMES` (ADR 0029, WRITE-5).
+//! (WRITE-17). A file of `src` may write a file in another way only when it is in `own_writes` of
+//! `tests/lists-baseline.toml`: it writes a file of zendo itself, not user data. The write by a
+//! temporary file and a rename (`atomic::write`) puts a new file in place of the old one, so it is
+//! only for the files of `rename_writes` (ADR 0029, WRITE-5).
 
 use std::path::{Path, PathBuf};
 
-/// The files of `src` that write files of zendo itself, with what they write.
-const OWN: [(&str, &str); 23] = [
-    ("src/atomic.rs", "the atomic write itself, to a temporary file and a rename"),
-    ("src/atomic/in_place.rs", "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)"),
-    ("src/atomic/lock.rs", "the lock files of zendo itself in the folder of the locks (WRITE-17)"),
-    ("src/telemetry/log.rs", "the telemetry log: whole lines appended to the files of this process (ADR 0025)"),
-    ("src/agent/acp.rs", "the log of the agent"),
-    ("src/session/pty.rs", "the hook settings and the MCP config of a session"),
-    ("src/setup/state.rs", "the .gitignore of .zendo"),
-    ("src/runtime/perform.rs", "the files of zendo itself in .zendo: the state and the index of the logs, each to a temporary file and a rename, and the lines of the log of the background mode"),
-    ("src/setup/logs.rs", "the index of the logs"),
-    ("src/setup/doctor/upgrade.rs", "the cache of the update check"),
-    ("src/setup/fonts/mod.rs", "the list of the recommended fonts that zendo named"),
-    ("src/setup/fonts/install.rs", "the font files, with a temporary file and a rename"),
-    ("src/text/clipboard.rs", "a pasted image in the data folder"),
-    ("src/board/journal.rs", "the journal of the message board: appends under a lock, compaction through zendo::atomic (ADR 0021)"),
-    ("src/bin/", "the mock programs of the tests"),
-    ("src/tea_demo/runtime/safe_file.rs", "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)"),
-    ("src/tea_demo/runtime/telemetry.rs", "the telemetry lines of the tea demo"),
-    ("src/test_folder.rs", "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for"),
-    ("src/setup/sync/pull.rs", "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)"),
-    ("src/setup/sync/lock.rs", "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)"),
-    ("src/setup/sync/mirror.rs", "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)"),
-    ("src/runtime/tty.rs", "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)"),
-    ("src/tea_demo/runtime/test_folder.rs", "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout"),
-];
+/// The names of the table `table` of `tests/lists-baseline.toml` (issue #229).
+fn names_of(table: &str) -> Vec<String> {
+    crate::exceptions::list(crate::exceptions::LISTS, table).into_iter().map(|e| e.name).collect()
+}
+
+/// The files of `src` that write files of zendo itself, the table `own_writes` of
+/// `tests/lists-baseline.toml`, each with what it writes.
+fn own() -> Vec<String> {
+    names_of("own_writes")
+}
 
 /// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
 /// with their options on the next lines. A call of a crate of system calls is a possible write by
@@ -43,82 +28,29 @@ const WRITES: [&str; 6] = ["fs::write(", "File::create(", "File::create_new(", "
 
 /// The crates of system calls. A file of `src` that names one of them can open, make or rename a
 /// file in a form that no list of calls holds for good, so it names only the items of its entry of
-/// `SYSTEM_CALLS` (A3R-70, A3R-80). A crate that `Cargo.toml` renames counts by its new name too.
+/// `system_calls` (A3R-70, A3R-80). A crate that `Cargo.toml` renames counts by its new name too.
 const SYSTEM_CRATES: [&str; 3] = ["libc", "rustix", "nix"];
 
-/// The files of `src` that name a crate of system calls, each with what it does with it and the
-/// closed set of the items that it may name: an item, or a path in it (`rustix::fs::OFlags` holds
+/// The files of `src` that name a crate of system calls, the table `system_calls` of
+/// `tests/lists-baseline.toml`: each with what it does with it and the closed set of the items
+/// that it may name (`calls`): an item, or a path in it (`rustix::fs::OFlags` holds
 /// `rustix::fs::OFlags::NONBLOCK`). Any other item of such a crate, and any glob of it, fails the
 /// check. These files are still checked for the writes of `std::fs`.
-const SYSTEM_CALLS: [(&str, &str, &[&str]); 11] = [
-    ("src/bin/zendo-mock-panic/main.rs", "a mock program of the tests: whether its output blocks, and whether its terminal is full", &["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl"]),
-    ("src/board/mod.rs", "whether the process of a session lives", &["rustix::process::Pid", "rustix::process::test_kill_process"]),
-    (
-        "src/procs/macos.rs",
-        "the processes, their groups and their arguments on macOS",
-        &[
-            "libc::CTL_KERN",
-            "libc::KERN_PROCARGS2",
-            "libc::PROC_PIDTBSDINFO",
-            "libc::SZOMB",
-            "libc::c_int",
-            "libc::pid_t",
-            "libc::proc_bsdinfo",
-            "libc::proc_listchildpids",
-            "libc::proc_listpgrppids",
-            "libc::proc_pidinfo",
-            "libc::sysctl",
-        ],
-    ),
-    ("src/procs/mod.rs", "the process group of zendo and the signals to a group", &["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getpgrp", "rustix::process::kill_process_group"]),
-    ("src/runtime/tty.rs", "the name of the terminal and whether its output blocks", &["rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::termios::ttyname"]),
-    ("src/session/pty.rs", "a second descriptor of the pty of a session", &["rustix::io::fcntl_dupfd_cloexec"]),
-    (
-        "src/session/pty_io.rs",
-        "the reads and the writes of the pty of a session, with a poll and no block; a pty is no file",
-        &[
-            "rustix::event::PollFd",
-            "rustix::event::PollFlags",
-            "rustix::event::Timespec",
-            "rustix::event::poll",
-            "rustix::fs::OFlags",
-            "rustix::fs::fcntl_getfl",
-            "rustix::fs::fcntl_setfl",
-            "rustix::io::Errno",
-            "rustix::io::fcntl_dupfd_cloexec",
-            "rustix::io::read",
-            "rustix::io::write",
-        ],
-    ),
-    (
-        "src/session/stops.rs",
-        "the signals to the processes of a session and the group of its terminal",
-        &["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getsid", "rustix::process::kill_process", "rustix::process::kill_process_group", "rustix::termios::tcgetpgrp"],
-    ),
-    ("src/session/teller.rs", "the foreground group of the terminal of a session", &["rustix::termios::tcgetpgrp"]),
-    ("src/setup/config/change.rs", "the check of the access of the user to a folder (A3R-14)", &["rustix::fs::Access", "rustix::fs::AtFlags", "rustix::fs::CWD", "rustix::fs::accessat", "rustix::io::Errno"]),
-    ("src/testing/waits.rs", "a fifo of a unit test in the folder of the test, where another thread or process waits", &["libc::mkfifo", "rustix::fs::CWD", "rustix::fs::Mode", "rustix::fs::mkfifoat"]),
-];
+fn system_calls() -> Vec<(String, Vec<String>)> {
+    let entries = crate::exceptions::list(crate::exceptions::LISTS, "system_calls");
+    entries.iter().map(|e| (e.name.clone(), e.strings("calls"))).collect()
+}
 
 /// The functions of `std::fs` that write a file, which an import can name with no `fs::` before
 /// them, also under a name of its own (`use std::fs::write as put`, A3R-13).
 const WRITE_IMPORTS: [&str; 2] = ["write", "copy"];
 
-/// The files of `src` that write a file by a temporary file and a rename, with what they write:
-/// files of zendo itself, a link that becomes a file, and a move that the user asks for.
-const RENAMES: [(&str, &str); 11] = [
-    ("src/atomic.rs", "the write by a temporary file and a rename itself, for the files of this list"),
-    ("src/atomic/backup.rs", "the backup that zendo keeps beside a file in a conflict, a whole new file that gets the name of the backup by a rename where the file system has no links (WRITE-19, WRITE-30)"),
-    ("src/runtime/perform_files.rs", "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name"),
-    ("src/runtime/perform.rs", "the files of zendo itself in .zendo: the state and the index of the logs"),
-    ("src/setup/logs.rs", "the index of the logs of zendo"),
-    ("src/setup/answers.rs", "the mark of the upgrade of the top bar, a file of zendo itself in its data folder (CMD-31); the answers go through atomic::update"),
-    ("src/setup/fonts/install.rs", "the font files that zendo installs, with a temporary file and a rename"),
-    ("src/board/beats.rs", "the heartbeats of the sessions on the message board"),
-    ("src/board/journal.rs", "the compaction of the journal of the message board (ADR 0021)"),
-    ("src/setup/doctor/fix.rs", "the copy of the structure file in the data folder of zendo, before a fix"),
-    ("src/setup/sync/", "the files of the notes sync in its folders and in `.git/zendo`, and a link of the notes that the remote made a file: the link becomes a file, and the file that it named stays"),
-];
+/// The files of `src` that write a file by a temporary file and a rename, the table
+/// `rename_writes` of `tests/lists-baseline.toml`, with what they write: files of zendo itself, a
+/// link that becomes a file, and a move that the user asks for.
+fn renames() -> Vec<String> {
+    names_of("rename_writes")
+}
 
 /// The calls of the write by a temporary file and a rename, and the rename itself, which also
 /// puts a new file in place of a file of the user (A3R-3).
@@ -289,9 +221,10 @@ fn writers(files: &[(String, String)], does: &dyn Fn(&str) -> bool) -> Vec<Strin
     files.iter().filter(|(_, text)| does(text)).map(|(file, _)| file.clone()).collect()
 }
 
-/// The files of `files` that may write a file and are not in `OWN`.
+/// The files of `files` that may write a file and are not in `own_writes`.
 fn unlisted(files: &[(String, String)]) -> Vec<String> {
-    writers(files, &may_write).into_iter().filter(|f| !listed(&OWN, f)).collect()
+    let own = own();
+    writers(files, &may_write).into_iter().filter(|f| !listed(&own, f)).collect()
 }
 
 /// The names of the crates of system calls in the code: `SYSTEM_CRATES`, and the name of each
@@ -372,9 +305,9 @@ fn system_items(text: &str, crates: &[String]) -> Vec<String> {
 }
 
 /// The items of the crates of system calls that the file `file` names with no place in its entry
-/// of `SYSTEM_CALLS`: each, for a file with no entry; each glob, which no entry closes.
+/// of `system_calls`: each, for a file with no entry; each glob, which no entry closes.
 fn system_misuse(file: &str, text: &str, crates: &[String]) -> Vec<String> {
-    let allowed: &[&str] = SYSTEM_CALLS.iter().find(|(f, _, _)| listed(&[(f, "")], file)).map(|(_, _, items)| *items).unwrap_or_default();
+    let allowed: Vec<String> = system_calls().into_iter().find(|(f, _)| listed(std::slice::from_ref(f), file)).map(|(_, items)| items).unwrap_or_default();
     let ok = |item: &String| !item.ends_with('*') && allowed.iter().any(|a| item == a || item.strip_prefix(a).is_some_and(|rest| rest.starts_with("::")));
     let mut wrong: Vec<String> = system_items(text, crates).into_iter().filter(|i| !ok(i)).collect();
     wrong.sort();
@@ -388,46 +321,49 @@ fn our_system_crates() -> Vec<String> {
 }
 
 /// `file` is in `list`: its name, or a folder that ends with `/`.
-fn listed(list: &[(&str, &str)], file: &str) -> bool {
-    list.iter().any(|(p, _)| if p.ends_with('/') { file.starts_with(p) } else { file == *p })
+fn listed(list: &[String], file: &str) -> bool {
+    list.iter().any(|p| if p.ends_with('/') { file.starts_with(p.as_str()) } else { file == p })
 }
 
 /// The entries of `list` that no file of `writers` matches.
-fn stale<'a>(list: &[(&'a str, &str)], writers: &[String]) -> Vec<&'a str> {
-    list.iter().map(|(p, _)| *p).filter(|p| !writers.iter().any(|f| listed(&[(p, "")], f))).collect()
+fn stale<'a>(list: &'a [String], writers: &[String]) -> Vec<&'a str> {
+    list.iter().filter(|p| !writers.iter().any(|f| listed(std::slice::from_ref(*p), f))).map(String::as_str).collect()
 }
 
 #[test]
 fn user_data_goes_through_the_atomic_write() {
     let files = source_texts();
     let (writers, direct) = (writers(&files, &may_write), unlisted(&files));
-    assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (Cmd::WriteNote, atomic::Locked::write), other user data through zendo::atomic, or add the file to OWN when it writes a file of zendo itself:\n{direct:#?}");
-    let stale = stale(&OWN, &writers);
-    assert!(stale.is_empty(), "these entries of OWN write no file any more; remove them:\n{stale:#?}");
+    assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (Cmd::WriteNote, atomic::Locked::write), other user data through zendo::atomic, or add the file to [own_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{direct:#?}");
+    let own = own();
+    let stale = stale(&own, &writers);
+    assert!(stale.is_empty(), "these entries of [own_writes] of tests/lists-baseline.toml write no file any more; remove them:\n{stale:#?}");
 }
 
 // FAIL-2, WRITE-5, WRITE-8, ADR 0029: user data goes in place, with a backup, under the lock:
-// the config, the keymap, doctor, setup and the fonts too. Only the files of `RENAMES` write by a
+// the config, the keymap, doctor, setup and the fonts too. Only the files of `rename_writes` write by a
 // temporary file and a rename.
 #[test]
 fn user_data_is_written_in_place() {
     let writers = writers(&source_texts(), &|text| writes(text, &RENAME_WRITES, &RENAME_IMPORTS));
-    let renames: Vec<&String> = writers.iter().filter(|f| !listed(&RENAMES, f)).collect();
-    assert!(renames.is_empty(), "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to RENAMES when it writes a file of zendo itself:\n{renames:#?}");
-    let stale = stale(&RENAMES, &writers);
-    assert!(stale.is_empty(), "these entries of RENAMES write no file by a rename any more; remove them:\n{stale:#?}");
+    let listed_renames = renames();
+    let renames: Vec<&String> = writers.iter().filter(|f| !listed(&listed_renames, f)).collect();
+    assert!(renames.is_empty(), "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to [rename_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{renames:#?}");
+    let stale = stale(&listed_renames, &writers);
+    assert!(stale.is_empty(), "these entries of [rename_writes] of tests/lists-baseline.toml write no file by a rename any more; remove them:\n{stale:#?}");
 }
 
 // FAIL-2, A3R-70, A3R-80: each file of `src` that names a crate of system calls has its entry in
-// `SYSTEM_CALLS` and names only its items; each entry names a file that still names such a crate.
+// `system_calls` and names only its items; each entry names a file that still names such a crate.
 #[test]
 fn system_calls_name_only_their_items() {
     let (files, crates) = (source_texts(), our_system_crates());
     let wrong: Vec<(String, Vec<String>)> = files.iter().map(|(f, t)| (f.clone(), system_misuse(f, t, &crates))).filter(|(_, w)| !w.is_empty()).collect();
-    assert!(wrong.is_empty(), "these files name items of a crate of system calls that their entry of SYSTEM_CALLS does not hold: a system call can open, make or rename a file outside zendo::atomic (FAIL-2); write through zendo::atomic, or add the items with the reason:\n{wrong:#?}");
+    assert!(wrong.is_empty(), "these files name items of a crate of system calls that their entry of [system_calls] of tests/lists-baseline.toml does not hold: a system call can open, make or rename a file outside zendo::atomic (FAIL-2); write through zendo::atomic, or add the items with the reason:\n{wrong:#?}");
     let naming: Vec<&String> = files.iter().filter(|(_, t)| !system_items(t, &crates).is_empty()).map(|(f, _)| f).collect();
-    let stale: Vec<&str> = SYSTEM_CALLS.iter().map(|(f, _, _)| *f).filter(|f| !naming.iter().any(|n| listed(&[(f, "")], n))).collect();
-    assert!(stale.is_empty(), "these entries of SYSTEM_CALLS name no crate of system calls any more; remove them:\n{stale:#?}");
+    let entries: Vec<String> = system_calls().into_iter().map(|(f, _)| f).collect();
+    let stale: Vec<&String> = entries.iter().filter(|f| !naming.iter().any(|n| listed(std::slice::from_ref(*f), n))).collect();
+    assert!(stale.is_empty(), "these entries of [system_calls] of tests/lists-baseline.toml name no crate of system calls any more; remove them:\n{stale:#?}");
 }
 
 // FAIL-2, A3R-13: the check sees a write by `File::create_new` and a write or a rename that an
@@ -506,7 +442,7 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
 }
 
 // FAIL-2, A3R-53, A3R-61, A3R-70, A3R-71, A3R-83: an item of a crate of system calls in a file with
-// no entry in `SYSTEM_CALLS`, whatever its form: a path, an import, a glob, an alias, in the body
+// no entry in `system_calls`, whatever its form: a path, an import, a glob, an alias, in the body
 // of a macro, by the name that `Cargo.toml` gives the crate. A mention in a comment or a string is
 // no item.
 #[test]
@@ -533,7 +469,7 @@ fn each_form_of_a_system_call_is_an_item() {
     assert!(system_misuse("src/x.rs", none, &crates).is_empty());
 }
 
-// FAIL-2, A3R-80: a file of `SYSTEM_CALLS` names only its items, takes no glob of a crate of
+// FAIL-2, A3R-80: a file of `system_calls` names only its items, takes no glob of a crate of
 // system calls, and is still checked for the writes of `std::fs`. The three writes that the review
 // put into `change.rs`, the writer of the settings, are each caught.
 #[test]

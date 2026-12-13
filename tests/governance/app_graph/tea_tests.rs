@@ -383,8 +383,8 @@ fn a_runtime_path_past_update_counts() {
     );
 }
 
-// The check of the baseline fails on a line that names no key, on a kept name that is no flat
-// variant, and on a kept name with no reason or no issue.
+// The check of the baseline fails on a line that names no key and on a kept name that is no flat
+// variant; the check of the exceptions fails on a kept name with no reason or no end (#229).
 #[test]
 fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
     let text = "nope = 1\n[tea_flat_messages_kept]\n\
@@ -400,10 +400,21 @@ fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
     for want in [
         "`nope` in tests/graph-baseline.toml is no key of the check: delete its line.".to_string(),
         format!("`core::app::Msg::A` {kept} is no flat variant of a parent: delete its line."),
-        format!("`core::app::Msg::Gone` {kept} needs a `reason` and an `issue`."),
-        format!("`core::app::Msg::Noissue` {kept} needs a `reason` and an `issue`."),
     ] {
         assert!(found.contains(&want), "{want}: {found:#?}");
+    }
+    let wrong = crate::exceptions::problems("tests/graph-baseline.toml", text);
+    let named = |name: &str| {
+        format!("`tea_flat_messages_kept.core::app::Msg::{name}` of tests/graph-baseline.toml")
+    };
+    for want in [
+        format!("{} needs a `reason`", named("Gone")),
+        format!("{} needs one end", named("Noissue")),
+    ] {
+        assert!(
+            wrong.iter().any(|w| w.starts_with(&want)),
+            "{want}: {wrong:#?}"
+        );
     }
     assert!(
         !found.iter().any(|f| f.contains("`core::app::Msg::Key`")),

@@ -29,8 +29,8 @@ graph_split_structs = 69
 graph_foreign_reads = 457
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
-# lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder (CORE-1).
-# Phase 3 of the structural refactor drives it to 0.
+# lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
+# text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drives it to 0.
 graph_core_to_io = 437
 
 # The TEA keys (tests/governance/app_graph/tea.rs and tea_paths.rs). The parent of a component is
@@ -69,6 +69,25 @@ tea_components_without_alone_test = 6
 # `update` of a child or of a part of the root counts: the runtime gives each message to the root.
 # The second counter of phase 3 of the structural refactor; the plan of #188 may sharpen it.
 tea_runtime_past_update = 44
+
+# The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
+# tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
+# itself, and it only goes down: an exception that the user approves raises it in the same pull
+# request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
+governance_exceptions = 113
+
+# Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
+[numbers]
+graph_cross_edges = { reason = "pairs between two top modules of src/, which no plan drives to 0", issue = 237 }
+graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower", issue = 187 }
+graph_split_structs = { reason = "structs with LCOM4 > 1, which no plan drives to 0", issue = 237 }
+graph_foreign_reads = { reason = "reads across top modules or components, which no plan drives to 0", issue = 237 }
+graph_core_to_io = { reason = "the core names the modules that do IO; phase 3 drives it to 0", issue = 188 }
+tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
+tea_edges_past_the_parent = { reason = "edges past the parent; the component pull requests lower it", issue = 187 }
+tea_flat_messages = { reason = "flat variants of a parent; each component lowers it", issue = 187 }
+tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it", issue = 187 }
+tea_runtime_past_update = { reason = "paths of the runtime into the core past `update`; phase 3 drives it to 0", issue = 188 }
 
 # The variants of the root that stay in the `Msg` and the `Cmd` of App: the inventory of #187
 # (https://github.com/mtuchkov/zendo/issues/187#issuecomment-7659519972, "Stay in the root
