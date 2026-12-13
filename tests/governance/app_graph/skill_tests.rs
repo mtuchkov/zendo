@@ -29,7 +29,8 @@ fn key(word: &str) -> bool {
     prefixed && !word.ends_with('_')
 }
 
-/// A requirement ID: capitals, a `-` and a number, such as `COMP-5`.
+/// A requirement ID: capitals, a `-` and a number, such as `COMP-5`. A word of the same form that
+/// is no requirement, such as `UTF-8`, fails the test: write it in other words in the skill.
 fn requirement(word: &str) -> bool {
     word.split_once('-').is_some_and(|(name, number)| {
         !name.is_empty()
@@ -53,8 +54,8 @@ fn defined(dir: &Path, out: &mut BTreeSet<String>) {
     }
 }
 
-// COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8, CORE-3 (issue #225): the skill names each TEA
-// key, and names no key that the graph does not have, so that the recipe and the test agree.
+// Issue #225: the skill names each TEA key, and names no key that the graph does not have, so that
+// the recipe and the test agree.
 #[test]
 fn the_skill_of_a_component_names_each_tea_key_and_no_other() {
     let named = words(&skill(), &key);

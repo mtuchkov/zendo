@@ -8,113 +8,115 @@ description: Use before you add a component to src/core of zendo or move a part 
 A component of `src/core` has its own model, messages, out-messages, `update`, view and tests
 ([Components](../../docs/zendo/internals/components.md),
 [Core and runtime](../../docs/zendo/internals/core-and-runtime.md)). Each step names the key of
-`tests/graph-baseline.toml` that checks it. Work test first.
+`tests/graph-baseline.toml` that checks it. Work test first, and end with the full check of
+`AGENTS.md`, section Tests.
 
 ## The rule of the user (#229, 2026-12-13)
 
-Never pass a check by an exception, a raised number or a widened list: no number of
-`tests/graph-baseline.toml` or `tests/core-baseline.toml` goes up, and no name goes into
-`[tea_flat_messages_kept]` or another list of `tests/governance/`. IF a step cannot keep a rule,
-THEN stop and ask the user. WHERE the user asked to work autonomously, change the code until the
-check passes, and IF that does not fit in the task, THEN create an issue for the rest and leave
-the check as it is.
+"The agent shall not add an exception, raise a number, or widen a list of a governance check to
+make the check pass. IF a change cannot pass a check, THEN the agent shall stop and ask the user
+(this is already the rule of the core; it now covers every governance check). WHERE the user asked
+directly in the session to work autonomously, the agent shall not stop to ask: it shall change the
+code so that the check passes, and IF that does not fit in the task, THEN it shall create an issue
+for the rest (type, priority, sub-issue of the epic), leave the check as it is, and go on with the
+plan."
+
+So no number of `tests/graph-baseline.toml` or `tests/core-baseline.toml` goes up, and no name
+goes into `[tea_flat_messages_kept]`.
 
 ## 1. Read the component tree
 
-Read the section "Component tree" of `tests/app-graph.md`: each component under its parent, with
-its model, its messages and its out-messages. The parent of a component is the deepest component
-that holds its model in a field of a struct; a component that no other one holds is a child of the
-root.
-
-Put the component under the nearest common parent of the components that it talks to (COMP-8).
-Add a parent that only passes messages only to keep out-messages away from the root or to relieve
-a parent with too many children (COMP-10). A rule across children lives in their parent (COMP-9).
+Read "Component tree" in `tests/app-graph.md`: each component under its parent (the deepest
+component that holds its model in a field, else the root). Put the component under the nearest
+common parent of the components that it talks to (COMP-8). A parent that only passes messages
+needs a reason (COMP-10); a rule across children lives in their parent (COMP-9).
 
 ## 2. The model
 
-The component is a module `src/core/<name>.rs` (a folder `src/core/<name>/` for its parts),
-declared in `src/core/mod.rs`. Its model is a struct with private fields, data only: no channel,
-handle, file, lock, cell or atomic (MODEL-2). Only its `update` changes it, as the answer to a
-message (MODEL-3). A field that a command fills is a `Latest<T>` of `core::shared` (TICKET-2). The
-parent holds the model in a field of its own model.
+A module `src/core/<name>.rs`, declared in `src/core/mod.rs`. The model is a struct with private
+fields, data only: no channel, handle, file, lock, cell or atomic (MODEL-2). Only its `update`
+changes it (MODEL-3). A field that a command fills is a `Latest<T>` of `core::shared`
+(TICKET-2). The parent holds the model in a field.
 
-Key: `tea_components_without_shape` (COMP-1) counts a component with no model (no type with an
-`update`), no `Msg`, no `update` or no view.
+Key: `tea_components_without_shape` (COMP-1): a model is a type with an `update`.
 
 ## 3. `Msg`
 
-One enum whose name ends with `Msg` lists each event that changes the model: an action of a key, a
-click, a paste, the answer of a command, a tick. A message holds data only (MSG-6). Key:
+An enum `Msg`, exported as `core::<name>::Msg`, lists each event that changes the model: a key
+action, a click, a paste, an answer, a tick. A message holds data only (MSG-6). Key:
 `tea_components_without_shape` (COMP-1).
 
 ## 4. `Out`, for what the parent decides
 
 WHEN an event needs a change in another component, `update` returns an `Out` that tells what
-occurred, such as `Out::FileDeleted(path)`, and names no other component (COMP-3). The parent
-matches each `Out` and gives its other children their own messages: the links between components
-live only in the nearest common parent (COMP-7).
+occurred, such as `Out::FileDeleted(path)` (COMP-3). The parent matches it and gives its other
+children their own messages (COMP-7). The component names no type of its parent, a sibling or the
+root, and reads no model but its own (COMP-2).
 
-The component names no type of its parent, of a sibling or of the root, and reads no model but its
-own (COMP-2). Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges`
-and `graph_foreign_reads` (COMP-2).
+Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
+`graph_foreign_reads` (COMP-2). A parent that holds the model of its child, wraps its message,
+matches its `Out` and calls its `update` and its view adds to none of them; a getter does.
 
 ## 5. `update`
 
-`pub fn update(&mut self, msg: Msg)` changes the model in place (MODEL-4) and gives the parent its
-out-messages and its commands. It does no IO (CORE-1): an effect is a command. Keep the methods of
-the model on shared fields: methods that fall into groups with no common field are two structs.
-Keys: `tea_components_without_shape` (COMP-1), `graph_split_structs` (COMP-1), and
-`graph_core_to_io` (CORE-1) for an edge into a module that does IO.
+`pub fn update(&mut self, msg: Msg) -> Vec<Out>` changes the model in place (MODEL-4) and does no
+IO (CORE-1). Methods of the model that share no field are two structs. Keys:
+`tea_components_without_shape` (COMP-1), `graph_split_structs` (COMP-1), `graph_core_to_io`
+(CORE-1).
 
 ## 6. The view
 
-A `view` or a `draw` that only reads the model (VIEW-1): it draws into a `&mut Frame`, or gives a
-value that is no reference, no option, no number and no text. A getter named `view` is no view.
-Key: `tea_components_without_shape` (COMP-1).
+A `view` or a `draw` that only reads the model (VIEW-1) and draws into a `&mut Frame`, or gives a
+value that is no reference, option, number or text. Key: `tea_components_without_shape` (COMP-1).
 
 ## 7. The variant of the parent that wraps the message
 
-The parent gets one variant that wraps the whole message of the child, `Msg::<Name>(<name>::Msg)`,
-and its `update` gives the content to the child and does nothing more with it (COMP-5). The parent
-changes the child only with a message to its `update` (COMP-11): keys, clicks, pastes and answers
-reach the child as its own messages. WHEN you move a component, each flat variant of the parent
-that belongs to it moves into its `Msg`. Key: `tea_flat_messages` (COMP-5) counts each variant of
-the `Msg` and the `Cmd` of a parent that wraps no type of a child.
+The parent gets one variant that wraps the message of the child, `Msg::<Name>(<name>::Msg)`, and
+gives the content to the child and does nothing more with it (COMP-5). It changes the child only
+with a message to its `update` (COMP-11). A move takes each flat variant of the parent that
+belongs to the component into its `Msg`. Key: `tea_flat_messages` (COMP-5) counts each
+variant of the `Msg` and the `Cmd` of a parent that wraps no type of a child.
 
 ## 8. The command and its answer
 
-The component has its own command type, and the `Cmd` of the parent wraps it in one variant, such
-as `Cmd::<Name>(<name>::Cmd)`. A command that fills a field holds the ticket of the field, and its
-answer returns it (TICKET-4). The runtime gives the result as a `Msg` of the component, which the
-parent wraps, and does not know where the component is in the tree (COMP-6). `update` applies the
-answer only while the model still waits for it (TICKET-1). `src/runtime/perform.rs` gives the
-command to one function for that owner.
+The component asks with an out-message that carries its command type (`lsp::Out::Do(LspCmd)`);
+each parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`), and the root
+turns it into one variant of its `Cmd` (`Cmd::Lsp(c)`). `src/runtime/perform.rs` gives that
+variant to one function for the owner, which answers with one variant of the root `Msg`
+(`Msg::Lsp(lsp::News)`). The root gives the answer down, each parent wrapping it in the message of
+its child (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does not know where the
+component is (COMP-6). A command that fills a field holds its ticket, and the answer returns it
+(TICKET-4); `update` applies it only while the model waits for it (TICKET-1).
 
-The runtime names only the messages, the commands, the subscriptions, the seam of the root and the
-queries that read a model and change nothing (CORE-3). Keys: `tea_flat_messages` (COMP-5) and
-`tea_runtime_past_update` (CORE-3).
+Keys:
+
+- `tea_flat_messages` (COMP-5) counts a variant of the root `Cmd` or `Msg` that wraps no type of a
+  child of the root. For a deeper component, wrap the type of the child of the root above it
+  (`Cmd::Board(board_link::Cmd)` counts today).
+- `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
+  messages, the commands, the subscriptions with what they carry, the seam and the queries.
+- `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `src/runtime` into the core past that
+  seam; the command and the answer of the component add none.
 
 ## 9. A test of the component alone
 
 `src/core/<name>_tests.rs`, declared with `#[cfg(test)] #[path = "<name>_tests.rs"] mod tests;`.
-Each test gives the model and a message, and checks the model, the commands and the out-messages,
-with no other component (COMP-4); it names only the component, its children and `core::shared`,
-and the requirements that it verifies. Key: `tea_components_without_alone_test` (COMP-4).
+Each test gives the model and a message, and checks the model and the out-messages, with no
+other component (COMP-4); it names only the component, its children and `core::shared`. Key:
+`tea_components_without_alone_test` (COMP-4).
 
 ## 10. Lower the numbers in the same commit
 
-1. Run `ZENDO_UPDATE_GRAPH=1 cargo nextest run --test governance the_numbers_of_the_graph`: it
-   writes `tests/app-graph.md` and `tests/app-graph.dot`.
-2. A failure names the key, its requirement, each new item at its place with its fix, and each
-   removed item. Fix each new item in the code.
-3. Lower each key whose count went down to the count in `tests/graph-baseline.toml`, and delete a
+1. Run `cargo nextest run --test governance the_numbers_of_the_graph`. A failure names each new
+   item with its place and its fix: fix it in the code, and run again until no item is new.
+2. Lower each key whose count went down to the count in `tests/graph-baseline.toml`, and delete a
    line at 0: the key is then strict. The same holds for `tests/core-baseline.toml`.
-4. Commit the baselines, the report and the full graph with the change. The pull request names each
-   edge between components that the change adds or removes, and the boyscout review starts from
-   that diff (`.skills/zendo-boyscout/SKILL.md`).
+3. Run the test with `ZENDO_UPDATE_GRAPH=1`: it writes `tests/app-graph.md` and
+   `tests/app-graph.dot`. Run it again without it: it passes.
+4. Commit the baselines, the report and the full graph with the change. The pull request names
+   each edge between components that it adds or removes.
 
-A move changes no snapshot. A moved file of `tests/unformatted-files.txt` is formatted, and its
-line goes.
-
-Then run the full check of `AGENTS.md`, section Tests. `tests/governance/app_graph.rs` checks
-that this skill names each key `tea_*` and no key that the baseline does not have.
+A move changes no snapshot. A new panel gets a snapshot scenario (`AGENTS.md`, section Visual
+evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file of
+`tests/unformatted-files.txt` is formatted, and its line goes. `tests/governance/app_graph.rs`
+checks that this skill names each key `tea_*` and no key that the baseline does not have.
