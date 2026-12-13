@@ -1,6 +1,7 @@
 //! The tips as a component (COMP-1, COMP-4; docs/zendo/tips.md): the tip menu at start, after
 //! the question about the music at the first start, and the tip of the status bar. The parent
-//! tells it whether the question about the music waits (COMP-7).
+//! tells it whether the question about the music waits (COMP-7). It asks the runtime with its own
+//! command, which the root wraps in `Cmd::Tips` (COMP-5, COMP-6).
 use std::path::PathBuf;
 
 /// The tips of zendo (TIPS-2).
@@ -36,11 +37,18 @@ pub enum Msg {
     Toggle,
 }
 
+/// What the tips ask of the runtime.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    /// Read the setting `tips` of this config file (TIPS-7); the answer is `Msg::Loaded`.
+    Load(PathBuf),
+}
+
 /// What the tips tell their parent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
-    /// Read the setting `tips` of this config file.
-    Load(PathBuf),
+    /// What the runtime has to do.
+    Ask(Cmd),
     /// Write `tips = false` into this config file (TIPS-4).
     SaveOff(PathBuf),
 }
@@ -65,7 +73,10 @@ impl Tips {
     /// Choose the tip of the status bar from the nanoseconds of the start (TIPS-8).
     /// The model with the tip that `nanos` of the start picks.
     pub fn picked(self, nanos: u32) -> Self {
-        Tips { tip: nanos as usize % TIPS.len().max(1), ..self }
+        Tips {
+            tip: nanos as usize % TIPS.len().max(1),
+            ..self
+        }
     }
 
     /// The tip of the status bar.
@@ -80,7 +91,7 @@ impl Tips {
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Start => return vec![Out::Load(self.config.clone())],
+            Msg::Start => return vec![Out::Ask(Cmd::Load(self.config.clone()))],
             Msg::Loaded(wanted) => self.pending = wanted,
             // The tip menu opens once the music question has its answer, or has none to wait for.
             Msg::MusicWaits(false) if self.pending => (self.pending, self.open) = (false, true),

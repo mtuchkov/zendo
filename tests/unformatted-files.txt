@@ -410,8 +410,6 @@ src/core/terms_io/terminals_read.rs
 src/core/terms_io/terminals_shells.rs
 src/core/terms_io/terminals_tests.rs
 src/core/terms_io_tests.rs
-src/core/tips.rs
-src/core/tips_tests.rs
 src/core/titles.rs
 src/core/titles_tests.rs
 src/core/transcript.rs

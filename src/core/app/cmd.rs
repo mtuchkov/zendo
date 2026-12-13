@@ -63,9 +63,10 @@ pub enum Cmd {
     Copy(String),
     /// Ring the bell of the terminal (ATTN-1).
     Ring,
-    /// Read from the config file whether the user wants the tips (TIPS-7).
-    /// `layers`: the files of the run over the config (PROFILE-11, REPO-1).
-    LoadTips { config: PathBuf, layers: crate::setup::config::layers::Sources },
+    /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
+    /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
+    /// knows (PROFILE-11, REPO-1).
+    Tips { ask: crate::core::tips::Cmd, layers: crate::setup::config::layers::Sources },
     /// Send the stop signal to the process group `pgid`, or the kill signal with `force`.
     StopGroup { pgid: u32, force: bool, label: String },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.

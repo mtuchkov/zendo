@@ -123,8 +123,9 @@ pub enum Msg {
     /// A message of the version, which the root passes on to the version (COMP-5): the runtime
     /// tells with it the answer of the check for a newer zendo, the newer commit or none.
     Version(crate::core::version::Msg),
-    /// The user wants the tips, as the config file says.
-    TipsLoaded(bool),
+    /// A message of the tips, which the root passes on to the tips (COMP-5): the runtime tells
+    /// with it whether the config file wants the tips (TIPS-7).
+    Tips(crate::core::tips::Msg),
     /// A scan of the process tree: the process of zendo, the processes, and the groups that
     /// the model lists and that are still there.
     Procs { me: u32, procs: Vec<crate::procs::Proc>, exist: Vec<u32> },

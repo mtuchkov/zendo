@@ -201,7 +201,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::StateLoaded(saved) => crate::core::app::new::state_loaded(app, cmds, saved),
         Msg::BoardStirred { alive } => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
         Msg::Board(news) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
-        Msg::TipsLoaded(wanted) => crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Loaded(wanted)),
+        Msg::Tips(msg) => crate::core::app::tips::tips_msg(app, cmds, msg),
         Msg::FontsSeen { missing, works, current } => crate::core::app::fonts::fonts_seen(app, &missing, works, current),
         Msg::FontSet { family, name, result } => crate::core::app::fonts::font_set(app, cmds, family, &name, result),
         other => return Some(other),

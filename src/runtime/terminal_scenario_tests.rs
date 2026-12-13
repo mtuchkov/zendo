@@ -191,7 +191,7 @@ async fn each_event_becomes_one_message() {
         let answered = [STARTS[0], ("LoadNotes", "NotesLoaded"), ("Write {", "Wrote")];
         // The fake disk answers none of the other commands of the start: the cancel of an old load
         // of the notes, the tips, the play of the music, the highlights of an empty frame.
-        let silent = ["Cancel(", "LoadTips", "Music(Play(", "Highlight("];
+        let silent = ["Cancel(", "Tips {", "Music(Play(", "Highlight("];
         wait_until_telling("the start settles", || start_settled(began, (&answered, &silent)), record_so_far);
         let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 7, row: 5, modifiers: KeyModifiers::NONE };
         let events = [key_of(KeyCode::Char('j'), KeyModifiers::NONE), input(Event::Paste("a pasted text".into())), input(Event::Mouse(click)), input(Event::Resize(100, 30))];
@@ -323,7 +323,7 @@ async fn an_idle_loop_does_not_wake() {
         let last = || lock(&shown).last().map_or(began, |(at, ..)| *at);
         // The disk of `begin_never` answers none of the other commands of the start: the tips, the
         // play of the music, the writes of the state, the highlights of an empty frame.
-        let silent = ["LoadTips", "Music(Play(", "Write { file: State", "Highlight("];
+        let silent = ["Tips {", "Music(Play(", "Write { file: State", "Highlight("];
         wait_until_telling("the start settles", || start_settled(last(), (&STARTS, &silent)), record_so_far);
         let idle = (waits_so_far(), steps());
         let sent = Instant::now();
