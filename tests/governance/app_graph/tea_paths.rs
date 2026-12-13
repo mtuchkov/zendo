@@ -171,26 +171,57 @@ fn paths_of(item: &syn::Item) -> Vec<(Vec<String>, usize)> {
     paths.0
 }
 
-/// The types of the core that the runtime may name: the messages, the commands and the
-/// subscriptions, and each type that they carry, also inside another type that they carry.
-fn seam_types(graph: &Graph) -> BTreeSet<usize> {
+/// The types that the signatures of the seam functions and of the queries of the core name: the
+/// model that the runtime holds to call `update` and the view, the arguments of `init` (CORE-6),
+/// and the values of the queries.
+fn signature_types(
+    graph: &Graph,
+    index: &Index,
+    sources: &[Source],
+    queries: &BTreeSet<(Vec<String>, String)>,
+) -> BTreeSet<usize> {
+    let mut found = BTreeSet::new();
+    for source in sources.iter().filter(|s| top(&s.module) == "core") {
+        walk(&source.tree.items, &source.module, &mut |item, module| {
+            let syn::Item::Fn(f) = item else { return };
+            let name = f.sig.ident.to_string();
+            let seam = SEAM.contains(&name.as_str());
+            if !seam && !queries.contains(&(module.to_vec(), name)) {
+                return;
+            }
+            let mut paths = Paths::default();
+            paths.visit_signature(&f.sig);
+            let types = paths
+                .0
+                .iter()
+                .filter_map(|(p, _)| index.resolve(module, p, None));
+            found.extend(types.filter(|&n| graph.nodes[n].kind != Kind::Free));
+        });
+    }
+    found
+}
+
+/// The types of the core that the runtime may name: the messages, the commands, the
+/// subscriptions, the types of the signatures of the seam and of the queries (`signature`), and
+/// each type that they carry, also inside another type that they carry. A model is named whole:
+/// what it holds is no part of the seam.
+fn seam_types(graph: &Graph, signature: BTreeSet<usize>) -> BTreeSet<usize> {
     let in_core = |n: usize| top(&graph.nodes[n].module) == "core";
     let named = |n: &usize| {
         let node = &graph.nodes[*n];
         node.kind != Kind::Free && SEAM_TYPES.iter().any(|end| node.name.ends_with(end))
     };
-    let mut found: BTreeSet<usize> = (0..graph.nodes.len())
-        .filter(|&n| in_core(n))
-        .filter(named)
-        .collect();
+    let all = (0..graph.nodes.len()).filter(named).chain(signature);
+    let mut found: BTreeSet<usize> = all.filter(|&n| in_core(n)).collect();
     let mut next: Vec<usize> = found.iter().copied().collect();
+    next.retain(|n| !graph.models.contains(n));
     while let Some(n) = next.pop() {
         let carried = graph
             .edges
             .keys()
             .filter(|e| e.from == n && e.kind == super::EdgeKind::Has);
         for to in carried.map(|e| e.to).filter(|&to| in_core(to)) {
-            if found.insert(to) {
+            if found.insert(to) && !graph.models.contains(&to) {
                 next.push(to);
             }
         }
@@ -199,11 +230,11 @@ fn seam_types(graph: &Graph) -> BTreeSet<usize> {
 }
 
 /// CORE-3: the paths of the program files of `src/runtime` into the core other than the messages,
-/// the commands and what they carry, `init`, `update`, the view, the subscriptions and the queries,
-/// each distinct path of a file at its first line.
+/// the commands and what they carry, `init`, `update`, the view, the subscriptions and the queries
+/// with the types of their signatures, each distinct path of a file at its first line.
 pub fn runtime_past_update(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
     let queries = queries(sources);
-    let seam = seam_types(graph);
+    let seam = seam_types(graph, signature_types(graph, index, sources, &queries));
     let mut found: BTreeMap<(String, String), usize> = BTreeMap::new();
     for source in sources.iter().filter(|s| top(&s.module) == "runtime") {
         walk(&source.tree.items, &source.module, &mut |item, module| {

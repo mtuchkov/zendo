@@ -6,7 +6,8 @@
 # `cargo test` checks that each number equals the code; this script checks that it did not go up.
 #
 # A key is a line `name = <number>` before the first table of the file; a named exception is a
-# line `"name" = ...` or `name = ...` in a table `[table]`. A key or a table that no file of tests/
+# line `"name" = { ... }` or `name = { ... }` in a table `[table]`. Any other line that is not
+# blank and no comment fails: the check reads no other form. A key or a table that no file of tests/
 # at the base names in quotes is new: its number and its names are the start. A key that the tests
 # of the base name and that the baseline of the base does not hold was strict at 0.
 #
@@ -57,6 +58,18 @@ names() {
 	' "$1"
 }
 
+# The numbers of the lines of the TOML file $1 that the check cannot read: each line shall be
+# blank, a comment, a key before the first table, a table header, or a name in a table.
+unread() {
+	awk '
+		/^[ \t]*(#.*)?$/ { next }
+		/^\[[A-Za-z0-9_]+\][ \t]*$/ { table = 1; next }
+		!table && /^[A-Za-z0-9_]+[ \t]*=[ \t]*[0-9]+[ \t]*(#.*)?$/ { next }
+		table && /^[ \t]*("[^"]+"|[A-Za-z0-9_]+)[ \t]*=[ \t]*\{.*\}[ \t]*(#.*)?$/ { next }
+		{ print NR }
+	' "$1"
+}
+
 # True when a file of tests/ at the base names $1 in quotes: the check of the base knows it.
 known() {
 	git grep -q -F -e "\"$1\"" "$base" -- tests
@@ -74,6 +87,10 @@ check_file() {
 		return 0
 	fi
 	bad=0
+	for n in $(unread "$file"); do
+		echo "✗ line $n of $file: the check cannot read it. Write \`name = <number>\` before the first table, \`[table]\`, or \`\"name\" = { ... }\` in a table."
+		bad=1
+	done
 	keys "$work/base" >"$work/base-keys"
 	names "$work/base" >"$work/base-names"
 	keys "$file" >"$work/keys"

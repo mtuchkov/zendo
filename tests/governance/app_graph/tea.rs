@@ -20,13 +20,14 @@ fn owner(module: &[String]) -> Option<&str> {
     component(module).filter(|c| *c != "shared")
 }
 
-/// The components that hold a model of each component in a field: an edge `has` into a model.
+/// The components that hold a model of each component in a field of a struct: an edge `has` from
+/// a struct into a model. A variant of an enum that carries a model holds none.
 fn holders(graph: &Graph) -> BTreeMap<String, BTreeSet<String>> {
     let mut holders: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let held = graph
-        .edges
-        .keys()
-        .filter(|e| e.kind == EdgeKind::Has && graph.models.contains(&e.to));
+    let held = graph.edges.keys().filter(|e| {
+        let of_a_struct = graph.nodes[e.from].kind == Kind::Struct;
+        e.kind == EdgeKind::Has && of_a_struct && graph.models.contains(&e.to)
+    });
     for edge in held {
         let (a, b) = (&graph.nodes[edge.from].module, &graph.nodes[edge.to].module);
         if let (Some(a), Some(b)) = (owner(a), owner(b))
@@ -112,6 +113,21 @@ fn descendants(parents: &BTreeMap<String, BTreeSet<String>>, c: &str) -> BTreeSe
     found
 }
 
+/// The nearest common parent of `x` and `y`: the first component up the first parents of `x`
+/// that is an ancestor of `y`, else the root.
+fn nearest_common(parents: &BTreeMap<String, BTreeSet<String>>, x: &str, y: &str) -> String {
+    let of_y = ancestors(parents, y);
+    let mut at = x.to_string();
+    for _ in 0..=parents.len() {
+        let up = parent_of(parents, &at).to_string();
+        if of_y.contains(&up) || up == "root" {
+            return up;
+        }
+        at = up;
+    }
+    "root".to_string()
+}
+
 /// The first parent of `c`, `root` for the root.
 fn parent_of<'a>(parents: &'a BTreeMap<String, BTreeSet<String>>, c: &str) -> &'a str {
     let first = parents.get(c).and_then(|p| p.iter().next());
@@ -127,13 +143,48 @@ struct Shape {
     at: Option<(usize, String)>,
 }
 
+/// The names of the types that a view does not give: a number, a flag, a text, an option.
+const NO_VIEW: [&str; 17] = [
+    "Option", "bool", "char", "str", "String", "u8", "u16", "u32", "u64", "u128", "usize", "i8",
+    "i16", "i32", "i64", "i128", "isize",
+];
+
+/// True if `ty` is `&mut Frame`.
+fn a_frame(ty: &syn::Type) -> bool {
+    matches!(ty, syn::Type::Reference(r) if r.mutability.is_some()
+        && crate::core_update::type_name(&r.elem).is_some_and(|name| name == "Frame"))
+}
+
+/// True if the function is a view (VIEW-1): `view` or `draw` that draws into a `&mut Frame`, or
+/// that reads its model (`&self` or a first parameter `&Model`) and gives a value that is no
+/// reference, no option, no number and no text.
+fn is_view(sig: &syn::Signature) -> bool {
+    let name = sig.ident.to_string();
+    let typed = |input: &syn::FnArg| match input {
+        syn::FnArg::Typed(t) => Some((*t.ty).clone()),
+        syn::FnArg::Receiver(_) => None,
+    };
+    let draws = sig.inputs.iter().filter_map(typed).any(|ty| a_frame(&ty));
+    let reads = match sig.inputs.first() {
+        Some(syn::FnArg::Receiver(r)) => r.reference.is_some() && r.mutability.is_none(),
+        Some(syn::FnArg::Typed(t)) => {
+            matches!(&*t.ty, syn::Type::Reference(r) if r.mutability.is_none())
+        }
+        None => false,
+    };
+    let gives = match &sig.output {
+        syn::ReturnType::Type(_, ty) => {
+            crate::core_update::type_name(ty).is_some_and(|name| !NO_VIEW.contains(&name.as_str()))
+        }
+        syn::ReturnType::Default => false,
+    };
+    (name == "view" || name == "draw") && (draws || (reads && gives))
+}
+
 /// The parts of `sig` that make a function of the shape: `update`, or a view.
 fn mark(shape: &mut Shape, sig: &syn::Signature) {
-    let name = sig.ident.to_string();
-    let gives_a_reference = matches!(&sig.output, syn::ReturnType::Type(_, ty)
-        if matches!(**ty, syn::Type::Reference(_)));
-    shape.update |= name == "update";
-    shape.view |= (name == "view" || name == "draw") && !gives_a_reference;
+    shape.update |= sig.ident == "update";
+    shape.view |= is_view(sig);
 }
 
 /// The shape of each component from its code.
@@ -223,8 +274,9 @@ fn wrapped(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeMap<String,
 }
 
 /// COMP-2, COMP-7, COMP-8: the edges between two components whose source is not the parent of
-/// the target, but into a type that a message or a command of the source, or of a component
-/// under it, wraps: the source builds a message that goes down its tree.
+/// the target, but from an ancestor into a type of a component under it that a message or a
+/// command of the source, or of a component under it, wraps: the source builds a message that
+/// goes down its tree. A parent or a sibling is never under the source.
 fn past_the_parent(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
     let parents = parents(graph);
     let wrapped = wrapped(graph, index, sources);
@@ -240,7 +292,8 @@ fn past_the_parent(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item
             return false;
         };
         let parent = parents.get(y).is_some_and(|p| p.contains(x));
-        let wraps = down.get(x).is_some_and(|w| w.contains(&e.to));
+        let under = descendants(&parents, x).contains(y);
+        let wraps = under && down.get(x).is_some_and(|w| w.contains(&e.to));
         names(e.kind) && x != y && !parent && !wraps
     };
     let fix = |a: &super::Node, b: &super::Node| {
@@ -257,9 +310,14 @@ fn past_the_parent(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item
             format!(
                 "give the message to `{down}`, the parent of `{y}`, which gives it to `{y}` (COMP-7)"
             )
-        } else {
+        } else if nearest_common(&parents, x, y) == up {
             format!(
                 "send an out-message to the parent `{up}`, which gives a message to `{y}` (COMP-3)"
+            )
+        } else {
+            let common = nearest_common(&parents, x, y);
+            format!(
+                "send an out-message up to `{common}`, the nearest common parent of `{x}` and `{y}`, which sends a message down to `{y}` (COMP-7)"
             )
         }
     };

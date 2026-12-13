@@ -12,11 +12,11 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `graph_split_structs` | 69 |
 | `graph_foreign_reads` | 455 |
 | `graph_core_to_io` | 437 |
-| `tea_components_without_shape` | 30 |
-| `tea_edges_past_the_parent` | 207 |
+| `tea_components_without_shape` | 33 |
+| `tea_edges_past_the_parent` | 238 |
 | `tea_flat_messages` | 144 |
 | `tea_components_without_alone_test` | 6 |
-| `tea_runtime_past_update` | 54 |
+| `tea_runtime_past_update` | 40 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -179,7 +179,7 @@ graph LR
 
 ## Component tree
 
-Read it before you add or move a component: each component of `src/core` under its parent, with its model, its messages and its out-messages.
+Read it before you add or move a component: each component of `src/core` under its parent, with its model, its messages and its out-messages. The parent of a component is the deepest component that holds a model of it in a field; a component that no other one holds is a child of the root.
 
 - **root**: model `AgentLink`, `App`, `ChatPane`, `ChatView`, `Conflicts`, `Files`, `Find`, `FontTip`, `Held`, `LinkWait`, `Overlays`, `Peek`, `Pointer`, `Rekey`, `StepWait`, `Symbols`, `TabRun`, `Work`, `Writes`; messages `FieldMsg`, `LogsMsg`, `Msg`, `StepMsg`, `WaitMsg`; out-messages `Out`, `StepOut`, `WaitOut`; parent none
   - **agent**: model `Agent`; messages `Msg`; out-messages `Out`; parent `root`
@@ -4468,7 +4468,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/background` (no view)
 - `core/base_pick` (no view)
 - `core/board_link` (no view)
+- `core/chat_input` (no view)
 - `core/codex_trust` (no model, no `Msg`, no `update`, no view)
+- `core/docs` (no view)
 - `core/editor` (no view)
 - `core/help` (no view)
 - `core/hold` (no view)
@@ -4488,6 +4490,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/status` (no view)
 - `core/syntax_ask` (no view)
 - `core/tabs` (no view)
+- `core/terms_io` (no view)
 - `core/tips` (no view)
 - `core/titles` (no view)
 - `core/transcript` (no view)
@@ -4497,14 +4500,24 @@ Lowest first; a target is a type, or `Type.member` for a read.
 ### `tea_edges_past_the_parent`
 
 - `core::agent::view::fn → core::app::chat_view::ChatView` (uses)
+- `core::agent::view::fn → core::app::chat_view::msg::Msg` (uses)
 - `core::agent::view::fn → core::app::chat_view::msg::Out` (uses)
 - `core::agent::Agent → core::app::chat_pane::ChatPane` (has, uses)
+- `core::agent::Agent → core::app::chat_pane::Msg` (uses)
 - `core::agent::Agent → core::app::chat_pane::Out` (uses)
 - `core::agent::Agent → core::app::chat_view::ChatView` (has, uses)
 - `core::agent::Agent → core::app::link::AgentLink` (has, reads, uses)
+- `core::agent::Agent → core::app::link::Msg` (uses)
 - `core::agent::Agent → core::app::link::Out` (uses)
+- `core::agent::Agent → core::chat_input::composer_msg::Msg` (uses)
 - `core::agent::Agent → core::images::fn` (uses)
 - `core::agent::Agent → core::images::Out` (uses)
+- `core::agent::Msg → core::app::chat_pane::Msg` (has)
+- `core::agent::Msg → core::app::chat_view::msg::Msg` (has)
+- `core::agent::Msg → core::app::link::Msg` (has)
+- `core::agent::Msg → core::chat_input::composer_msg::Msg` (has)
+- `core::agent::Msg → core::chat_input::window::Msg` (has)
+- `core::agent::Msg → core::chat_input::Msg` (has)
 - `core::agent::Out → core::app::chat_view::msg::Out` (has)
 - `core::agent::Out → core::app::cmd::Cmd` (has)
 - `core::agent::Out → core::chat_input::composer_msg::Out` (has)
@@ -4633,6 +4646,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::worktree::fn → core::transcript::thread::fn` (uses)
 - `core::app::write::fn → core::editor::Out` (uses)
 - `core::app::write_rows::fn → core::editor::writer::pass::Pass` (uses)
+- `core::docs::backups::fn → core::app::conflicts::Msg` (uses)
 - `core::docs::large::draft::Sized → core::app::writes::base::BaseHash` (has)
 - `core::docs::large::owner::Large → core::app::cmd::Cmd` (uses)
 - `core::docs::large::owner::Large → core::app::task::Task` (uses)
@@ -4640,25 +4654,42 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::docs::large::registry::LargeDocs → core::app::effect::Effect` (uses)
 - `core::docs::large::registry::fn → core::app::effect::Effect` (uses)
 - `core::docs::large::LargeCmd → core::app::task::Task` (uses)
+- `core::docs::loads::Loads → core::app::writes::writes_msg::Msg` (uses)
 - `core::docs::loads::fn → core::app::cmd::Cmd` (uses)
+- `core::docs::loads::fn → core::app::conflicts::Msg` (uses)
 - `core::docs::loads::fn → core::app::effect::Effect` (uses)
+- `core::docs::loads::fn → core::app::files_state::files_msg::Msg` (uses)
 - `core::docs::loads::fn → core::app::files_state::Files` (reads)
 - `core::docs::loads::fn → core::app::task::Task` (uses)
 - `core::docs::loads::fn → core::app::writes::Writes` (reads)
+- `core::docs::loads::fn → core::app::writes::writes_msg::Msg` (uses)
 - `core::docs::loads::fn → core::app::writes::writes_msg::Out` (uses)
 - `core::docs::moves::fn → core::app::effect::Effect` (uses)
+- `core::docs::moves::fn → core::app::writes::writes_msg::Msg` (uses)
 - `core::docs::Docs → core::app::cmd::Cmd` (uses)
 - `core::docs::Docs → core::app::cmd::FileOp` (uses)
 - `core::docs::Docs → core::app::conflicts::Conflicts` (has, reads, uses)
+- `core::docs::Docs → core::app::conflicts::Msg` (uses)
 - `core::docs::Docs → core::app::conflicts::Out` (uses)
 - `core::docs::Docs → core::app::conflicts::text::fn` (uses)
 - `core::docs::Docs → core::app::effect::Effect` (uses)
+- `core::docs::Docs → core::app::files_state::files_msg::Msg` (uses)
 - `core::docs::Docs → core::app::files_state::Files` (has, reads, uses)
 - `core::docs::Docs → core::app::work::Work` (has, uses)
+- `core::docs::Docs → core::app::work::work_msg::Msg` (uses)
 - `core::docs::Docs → core::app::writes::Writes` (has, reads, uses)
 - `core::docs::Docs → core::app::writes::base::BaseHash` (uses)
+- `core::docs::Docs → core::app::writes::writes_msg::Msg` (uses)
 - `core::docs::Docs → core::app::writes::writes_msg::Out` (uses)
+- `core::docs::Docs → core::app::writes::writes_msg::LogsMsg` (uses)
 - `core::docs::Docs → core::app::writes::writes_msg::fn` (uses)
+- `core::docs::Msg → core::app::conflicts::Msg` (has)
+- `core::docs::Msg → core::app::files_state::files_msg::Msg` (has)
+- `core::docs::Msg → core::app::find::model::find_msg::Msg` (has)
+- `core::docs::Msg → core::app::files_state::tree_msg::Msg` (has)
+- `core::docs::Msg → core::app::work::work_msg::Msg` (has)
+- `core::docs::Msg → core::app::writes::writes_msg::Msg` (has)
+- `core::docs::Msg → core::app::writes::writes_msg::LogsMsg` (has)
 - `core::docs::Out → core::app::cmd::Cmd` (has)
 - `core::docs::Out → core::app::effect::Effect` (has)
 - `core::docs::Out → core::app::find::model::find_msg::Out` (has)
@@ -4668,6 +4699,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::docs::fn → core::app::files_state::tree_msg::Out` (uses)
 - `core::editor::geometry::fn → core::ui::memo::fn` (uses)
 - `core::editor::writer::Writer → core::ui::memo::fn` (uses)
+- `core::jobs::Jobs → core::app::jobs::RecapJob` (has, uses)
+- `core::jobs::Msg → core::app::jobs::RecapJob` (has)
+- `core::jobs::Out → core::app::jobs::RecapJob` (has)
 - `core::picker::ThemePicker → core::ui::theme::fn` (uses)
 - `core::transcript::lay::fn → core::ui::memo::fn` (uses)
 - `core::ui::caret::fn → core::editor::writer::pass::Pass` (uses)
@@ -4862,16 +4896,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 ### `tea_runtime_past_update`
 
-- `runtime::driver → core::app::App` (path)
-- `runtime::driver → core::app::app_config::Config` (path)
 - `runtime::driver → core::app::commands::Commands` (path)
-- `runtime::driver → core::app::new::Machine` (path)
-- `runtime::driver_msgs → core::app::App` (path)
 - `runtime::driver_msgs → core::app::chat::input` (path)
 - `runtime::driver_msgs → core::app::files_apply::docs_msg` (path)
 - `runtime::driver_msgs → core::app::step::finish` (path)
-- `runtime::driver_msgs → core::chat_input::composer_msg::Out` (path)
-- `runtime::driver::steps → core::app::App` (path)
 - `runtime::driver::steps → core::app::attention::attention_msg` (path)
 - `runtime::driver::steps → core::app::background::background_msg` (path)
 - `runtime::driver::steps → core::app::chat::open_panel` (path)
@@ -4898,21 +4926,13 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::driver::steps → core::app::tree::toggle_tree` (path)
 - `runtime::driver::steps → core::work::end_visit` (path)
 - `runtime::driver::steps → core::work::sync_visit` (path)
-- `runtime::exit → core::app::App` (path)
 - `runtime::exit → core::app::info::flash` (path)
 - `runtime::exit → core::app::input::quit` (path)
 - `runtime::exit → core::app::step::run` (path)
-- `runtime → core::app::new::Machine` (path)
-- `runtime::terminal → core::app::App` (path)
 - `runtime::terminal → core::app::cli::settle_quit` (path)
 - `runtime::terminal → core::app::commands::Commands` (path)
 - `runtime::terminal → core::app::step::finish` (path)
 - `runtime::terminal → core::app::step::run` (path)
-- `runtime::terminal::caret → core::ui::caret::Caret` (path)
-- `runtime::terminal::frame → core::app::App` (path)
-- `runtime::terminal::modes → core::app::App` (path)
-- `runtime::terminal::modes → core::ui::caret::Caret` (path)
-- `runtime::terminal::start → core::app::App` (path)
 - `runtime::terminal::start → core::app::music::music_msg` (path)
 - `runtime::terminal::start → core::app::step::run` (path)
 - `runtime::terminal::start → core::app::tips::tips_msg` (path)

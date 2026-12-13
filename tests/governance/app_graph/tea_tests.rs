@@ -10,13 +10,13 @@ use super::{Graph, Item, failure, graph, keys, report, ungated};
 /// The root: it holds the models of `a` and `b`, and its message wraps theirs.
 const APP: &str = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
                    pub enum Msg { A(crate::core::a::Msg), B(crate::core::b::Msg) }\n\
-                   impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n";
+                   impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
 
 /// A component with its model `name`, its messages, its out-messages, its `update` and its view.
 fn part(name: &str) -> String {
     format!(
         "pub struct {name};\npub enum Msg {{ Go }}\npub enum Out {{ Done }}\n\
-         impl {name} {{ pub fn update(&mut self, m: Msg) {{}} pub fn view(&self) -> u8 {{ 0 }} }}\n"
+         impl {name} {{ pub fn update(&mut self, m: Msg) {{}} pub fn view(&self) -> crate::view::Ui {{ todo!() }} }}\n"
     )
 }
 
@@ -108,7 +108,7 @@ fn a_tree_of_components_breaks_no_tea_rule() {
 
 /// A component `b` without `update` (COMP-1).
 fn without_update() -> Graph {
-    let b = "pub struct B;\npub enum Msg { Go }\nimpl B { pub fn view(&self) -> u8 { 0 } }\n";
+    let b = "pub struct B;\npub enum Msg { Go }\nimpl B { pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
     tree(&[("core::b", b)], &[])
 }
 
@@ -136,18 +136,21 @@ fn not_alone() -> Graph {
     tree(&[], &[("core::b::tests", names), ("core::a::tests", "")])
 }
 
-/// A runtime that calls `init`, `update` and a query, names a command and what it carries, and
-/// changes the model with `poke` (CORE-3).
+/// A runtime that calls `init`, `update` and a query, names a command and what it carries, the
+/// model and the value of a query, and changes the model with `poke` and names a part of it
+/// (CORE-3).
 fn past_update() -> Graph {
     let app = format!(
         "{APP}pub fn init() -> App {{ todo!() }}\npub fn poke(app: &mut App) {{}}\n\
-         pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n"
+         pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n\
+         pub struct Seen;\npub fn seen(app: &App) -> Seen {{ Seen }}\n"
     );
     let runtime = "pub fn run(m: crate::core::app::Msg) {\n\
                    let mut app = crate::core::app::init();\n\
                    app.update(m);\n\
                    crate::core::app::poke(&mut app);\n\
-                   let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load));\n}\n";
+                   let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load));\n\
+                   let _: (crate::core::app::App, crate::core::app::Seen, crate::core::a::A) = todo!();\n}\n";
     tree(&[("core::app", &app), ("runtime", runtime)], &[])
 }
 
@@ -179,8 +182,8 @@ fn a_child_that_names_its_parent_is_past_the_parent() {
     );
 }
 
-// COMP-2, COMP-8: a sibling that names a sibling is an edge past the parent; a type that a
-// message of the source wraps does not count.
+// COMP-2, COMP-8: a sibling that names a sibling is an edge past the parent, also when a message
+// of the source wraps the type of the sibling.
 #[test]
 fn a_sibling_edge_is_past_the_parent() {
     assert_eq!(
@@ -188,12 +191,92 @@ fn a_sibling_edge_is_past_the_parent() {
         ["src/core/b.rs:5  core::b::Seen → core::a::Out (has)"]
     );
     let wraps = "pub struct B;\npub enum Msg { Go, FromA(crate::core::a::Out) }\n\
-                 impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n";
+                 impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
     let graph = tree(&[("core::b", wraps)], &[]);
     assert_eq!(
         items(&graph, "tea_edges_past_the_parent"),
+        ["src/core/b.rs:2  core::b::Msg → core::a::Out (has)"]
+    );
+}
+
+// COMP-7: the fix of an edge between two cousins names their nearest common parent.
+#[test]
+fn the_fix_of_a_cousin_edge_names_the_nearest_common_parent() {
+    let a = "pub struct A { c: crate::core::c::C }\npub enum Msg { Go, C(crate::core::c::Msg) }\n\
+             impl A { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let b = "pub struct B { d: crate::core::d::D }\npub enum Msg { Go, D(crate::core::d::Msg) }\n\
+             impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let c = format!(
+        "{}pub struct Seen {{ d: crate::core::d::Out }}\n",
+        part("C")
+    );
+    let d = part("D");
+    let tests = [("core::c::tests", OWN_TEST), ("core::d::tests", OWN_TEST)];
+    let graph = tree(
+        &[
+            ("core::a", a),
+            ("core::b", b),
+            ("core::c", &c),
+            ("core::d", &d),
+        ],
+        &tests,
+    );
+    let past = items_of(&graph, "tea_edges_past_the_parent");
+    assert_eq!(
+        past.iter().map(Item::line).collect::<Vec<_>>(),
+        ["src/core/c.rs:5  core::c::Seen → core::d::Out (has)"]
+    );
+    assert_eq!(
+        past[0].fix,
+        "send an out-message up to `root`, the nearest common parent of `c` and `d`, which sends a message down to `d` (COMP-7)"
+    );
+}
+
+// COMP-1: a view draws into a frame, or reads its model and gives a value that is no reference,
+// no option and no number: a getter named `view` is none.
+#[test]
+fn a_view_draws_a_frame_or_gives_a_value() {
+    let with = |view: &str| {
+        let b = format!(
+            "pub struct B;\npub enum Msg {{ Go }}\nimpl B {{ pub fn update(&mut self, m: Msg) {{}} }}\n{view}\n"
+        );
+        items(
+            &tree(&[("core::b", &b)], &[]),
+            "tea_components_without_shape",
+        )
+    };
+    let none = ["src/core/b.rs:1  core/b (no view)"];
+    assert_eq!(
+        with("impl B { pub fn view(&self) -> Option<usize> { None } }"),
+        none
+    );
+    assert_eq!(with("impl B { pub fn view(&self) -> usize { 0 } }"), none);
+    assert_eq!(
+        with("impl B { pub fn view(&mut self) -> Vec<u8> { todo!() } }"),
+        none
+    );
+    assert_eq!(
+        with("impl B { pub fn view(&self) -> Option<&u8> { None } }"),
+        none
+    );
+    assert_eq!(
+        with("pub fn draw(f: &mut ratatui::Frame, b: &B) {}"),
         Vec::<String>::new()
     );
+    assert_eq!(
+        with("pub fn view(b: &B) -> crate::view::Ui { todo!() }"),
+        Vec::<String>::new()
+    );
+}
+
+// COMP-1: a parent holds the model of a child in a field of a struct; a variant of an enum that
+// carries the model holds none.
+#[test]
+fn a_variant_that_carries_a_model_makes_no_parent() {
+    let b = format!("{}pub enum Kept {{ A(crate::core::a::A) }}\n", part("B"));
+    let graph = tree(&[("core::b", &b)], &[]);
+    let parents = super::tea::parents(&graph);
+    assert_eq!(parents["a"], BTreeSet::from(["root".to_string()]));
 }
 
 // COMP-7: the parent of a component is the deepest one that holds its model; the root that names
@@ -202,10 +285,10 @@ fn a_sibling_edge_is_past_the_parent() {
 fn the_parent_is_the_deepest_holder_of_the_model() {
     let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B, c: crate::core::c::C }\n\
                pub enum Msg { A(crate::core::a::Msg), B(crate::core::b::Msg) }\n\
-               impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n\
+               impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n\
                pub fn go() { let _ = crate::core::c::Msg::Go; }\n";
     let a = "pub struct A { c: crate::core::c::C }\npub enum Msg { Go, C(crate::core::c::Msg) }\n\
-             impl A { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n";
+             impl A { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
     let c = part("C");
     let graph = tree(
         &[("core::app", app), ("core::a", a), ("core::c", &c)],
@@ -259,12 +342,44 @@ fn a_test_that_names_another_component_is_not_alone() {
 }
 
 // CORE-3: a path of the runtime into the core counts, but the messages, the commands and what
-// they carry, `init`, `update`, the view, the subscriptions and the queries.
+// they carry, `init`, `update`, the view, the subscriptions and the queries with the types of
+// their parameters and of their values; a part of the model counts.
 #[test]
 fn a_runtime_path_past_update_counts() {
     assert_eq!(
         items(&past_update(), "tea_runtime_past_update"),
-        ["src/runtime.rs:4  runtime → core::app::poke (path)"]
+        [
+            "src/runtime.rs:6  runtime → core::a::A (path)",
+            "src/runtime.rs:4  runtime → core::app::poke (path)",
+        ]
+    );
+}
+
+// The check of the baseline fails on a line that names no key, on a kept name that is no flat
+// variant, and on a kept name with no reason or no issue.
+#[test]
+fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
+    let text = "nope = 1\n[tea_flat_messages_kept]\n\
+                \"core::app::Msg::Key\" = { reason = \"input\", issue = 187 }\n\
+                \"core::app::Msg::A\" = { reason = \"a child\", issue = 187 }\n\
+                \"core::app::Msg::Gone\" = { issue = 187 }\n\
+                \"core::app::Msg::Noissue\" = { reason = \"x\" }\n";
+    let table: toml::Table = text.parse().unwrap();
+    let mut graph = flat_key();
+    graph.kept = failure::kept(&table);
+    let found = failure::check(&table, &keys(&graph), &graph, &Default::default());
+    let kept = "in [tea_flat_messages_kept] of tests/graph-baseline.toml";
+    for want in [
+        "`nope` in tests/graph-baseline.toml is no key of the check: delete its line.".to_string(),
+        format!("`core::app::Msg::A` {kept} is no flat variant of a parent: delete its line."),
+        format!("`core::app::Msg::Gone` {kept} needs a `reason` and an `issue`."),
+        format!("`core::app::Msg::Noissue` {kept} needs a `reason` and an `issue`."),
+    ] {
+        assert!(found.contains(&want), "{want}: {found:#?}");
+    }
+    assert!(
+        !found.iter().any(|f| f.contains("`core::app::Msg::Key`")),
+        "{found:#?}"
     );
 }
 
@@ -355,7 +470,7 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
             "tea_runtime_past_update",
             past_update(),
             &["CORE-3"],
-            "src/runtime.rs:4  runtime → core::app::poke (path)",
+            "src/runtime.rs:6  runtime → core::a::A (path)",
             "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)",
         ),
     ];

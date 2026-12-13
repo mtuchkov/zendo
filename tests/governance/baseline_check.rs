@@ -219,3 +219,37 @@ fn a_base_without_the_baselines_passes_and_a_wrong_base_fails() {
         .unwrap();
     fails_with(&out, "usage: .githooks/baseline-check.sh --base <rev>");
 }
+
+#[test]
+fn a_line_that_the_check_cannot_read_fails() {
+    let cases = [
+        (
+            "quoted-key",
+            GRAPH.replace("graph_a = 5", "\"graph_a\" = 50"),
+            2,
+        ),
+        (
+            "underscore",
+            GRAPH.replace("graph_a = 5", "graph_a = 5_0"),
+            2,
+        ),
+        (
+            "single-quotes",
+            format!("{GRAPH}'x::Two' = {{ reason = \"r\", issue = 187 }}\n"),
+            7,
+        ),
+        (
+            "table-comment",
+            GRAPH.replace("[tea_b_kept]", "[tea_b_kept] # c"),
+            5,
+        ),
+    ];
+    for (name, text, line) in cases {
+        let dir = repo(name);
+        write(&dir, "tests/graph-baseline.toml", &text);
+        fails_with(
+            &check(&dir),
+            &format!("line {line} of tests/graph-baseline.toml: the check cannot read it"),
+        );
+    }
+}
