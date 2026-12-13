@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::Visit;
 
 use super::edges::{EdgeKind, Paths};
-use super::nodes::{Index, Kind, Source, walk};
+use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::{Graph, Item, component, names, pairs};
 
 /// The component of the core that a module belongs to, without `shared`, which every component
@@ -334,17 +334,80 @@ pub fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usiz
     (node.kind == Kind::Enum && owner(&node.module) == Some(c)).then_some(found)
 }
 
-/// COMP-5: the variants of the `Msg` and the `Cmd` of each parent that wrap no type of a child.
+/// The names that end the messages, the commands and the out-messages of a component.
+const MESSAGES: [&str; 3] = ["Msg", "Cmd", "Out"];
+
+/// The messages of the components `kids`: each enum of a kid whose name ends with one of
+/// `MESSAGES`, and each enum of the same kid that one of them carries, such as an answer
+/// (`lsp::News` in `lsp::Msg::News`). A struct, a model too, is none.
+fn messages_of(graph: &Graph, kids: &BTreeSet<String>) -> BTreeSet<usize> {
+    let kid = |n: usize| owner(&graph.nodes[n].module).filter(|c| kids.contains(*c));
+    let an_enum = |n: usize| graph.nodes[n].kind == Kind::Enum && !graph.models.contains(&n);
+    let named = |n: &usize| {
+        MESSAGES
+            .iter()
+            .any(|end| graph.nodes[*n].name.ends_with(end))
+    };
+    let all = (0..graph.nodes.len()).filter(|&n| an_enum(n) && kid(n).is_some());
+    let mut found: BTreeSet<usize> = all.filter(named).collect();
+    let mut has: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    let held = graph.edges.keys().filter(|e| e.kind == EdgeKind::Has);
+    held.for_each(|e| has.entry(e.from).or_default().push(e.to));
+    let mut next: Vec<usize> = found.iter().copied().collect();
+    while let Some(n) = next.pop() {
+        let carried = has.get(&n).into_iter().flatten().copied();
+        for to in carried.filter(|&to| an_enum(to) && kid(to) == kid(n)) {
+            if found.insert(to) {
+                next.push(to);
+            }
+        }
+    }
+    found
+}
+
+/// COMP-5 (#243): true if the variant `v` of the enum of `parent` in `module` wraps a message of
+/// a child: one field carries one of `messages`, also in a `Box`, and no other field holds a type
+/// of a component other than `parent`, such as a model or a message of a component. The other
+/// fields carry data of the parent beside the message (`Cmd::Tips { ask, layers }`).
+fn wraps_a_child(
+    graph: &Graph,
+    index: &Index,
+    (module, parent): (&[String], &str),
+    v: &syn::Variant,
+    messages: &BTreeSet<usize>,
+) -> bool {
+    let carries = |f: &syn::Field| {
+        let path = inner_path(&f.ty);
+        let found = path.and_then(|p| index.resolve(module, &p, None));
+        found.is_some_and(|n| messages.contains(&n))
+    };
+    let of_a_component = |f: &syn::Field| {
+        let mut paths = Paths::default();
+        paths.visit_type(&f.ty);
+        let mut types = paths
+            .0
+            .iter()
+            .filter_map(|(p, _)| index.resolve(module, p, None));
+        types.any(|n| owner(&graph.nodes[n].module).is_some_and(|c| c != parent))
+    };
+    let Some(at) = v.fields.iter().position(carries) else {
+        return false;
+    };
+    let others = v.fields.iter().enumerate().filter(|(i, _)| *i != at);
+    !others.map(|(_, f)| f).any(of_a_component)
+}
+
+/// COMP-5: the variants of the `Msg` and the `Cmd` of each parent that wrap no message of a
+/// child (`wraps_a_child`).
 fn flat(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
     let parents = parents(graph);
     let mut found = Vec::new();
     let parent_names: BTreeSet<&String> = parents.values().flatten().collect();
     for p in parent_names {
-        let kids = children(&parents, p);
+        let messages = messages_of(graph, &children(&parents, p));
         let enums = ["Msg", "Cmd"].map(|name| enum_of(graph, index, p, name));
         for n in enums.into_iter().flatten() {
             let node = &graph.nodes[n];
-            let of_kid = |m: usize| owner(&graph.nodes[m].module).is_some_and(|c| kids.contains(c));
             let holds = sources
                 .iter()
                 .filter(|s| node.module.starts_with(&s.module));
@@ -356,16 +419,9 @@ fn flat(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
                 if module != node.module.as_slice() || e.ident != node.name {
                     return;
                 }
-                for v in &e.variants {
-                    let mut paths = Paths::default();
-                    paths.visit_fields(&v.fields);
-                    let mut types = paths
-                        .0
-                        .iter()
-                        .filter_map(|(p, _)| index.resolve(module, p, None));
-                    if types.any(of_kid) {
-                        continue;
-                    }
+                let wraps =
+                    |v: &&syn::Variant| wraps_a_child(graph, index, (module, p), v, &messages);
+                for v in e.variants.iter().filter(|v| !wraps(v)) {
                     found.push(Item {
                         at: format!("{}:{}", source.file, v.ident.span().start().line),
                         what: format!("{}::{}", node.id(), v.ident),

@@ -14,7 +14,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `graph_core_to_io` | 434 |
 | `tea_components_without_shape` | 33 |
 | `tea_edges_past_the_parent` | 238 |
-| `tea_flat_messages` | 139 |
+| `tea_flat_messages` | 141 |
 | `tea_components_without_alone_test` | 6 |
 | `tea_runtime_past_update` | 43 |
 | `governance_exceptions` | 113 |
@@ -4318,6 +4318,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::msg::Msg::SyntaxesChanged` (flat)
 - `core::app::msg::Msg::SyntaxesLoaded` (flat)
 - `core::app::msg::Msg::Forks` (flat)
+- `core::app::msg::Msg::Codex` (flat)
 - `core::app::msg::Msg::FoldersListed` (flat)
 - `core::app::msg::Msg::Base` (flat)
 - `core::app::msg::Msg::ScreenText` (flat)
@@ -4359,6 +4360,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::cmd::Cmd::FindUncovered` (flat)
 - `core::app::cmd::Cmd::LoadSyntaxes` (flat)
 - `core::app::cmd::Cmd::Forks` (flat)
+- `core::app::cmd::Cmd::Codex` (flat)
 - `core::app::cmd::Cmd::ListFolders` (flat)
 - `core::app::cmd::Cmd::Base` (flat)
 - `core::app::cmd::Cmd::Find` (flat)

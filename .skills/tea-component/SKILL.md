@@ -76,7 +76,10 @@ The parent gets one variant that wraps the message of the child, `Msg::<Name>(<n
 gives the content to the child and does nothing more with it (COMP-5). It changes the child only
 with a message to its `update` (COMP-11). A move takes each flat variant of the parent that
 belongs to the component into its `Msg`. Key: `tea_flat_messages` (COMP-5) counts each
-variant of the `Msg` and the `Cmd` of a parent that wraps no type of a child.
+variant of the `Msg` and the `Cmd` of a parent that wraps no message of a child: one field carries
+an enum of the child whose name ends with `Msg`, `Cmd` or `Out`, or an answer that one of them
+carries, and no other field holds a type of a component. A model, a `Vec` of messages, or a dummy
+field of a type of a child does not wrap it.
 
 ## 8. The command and its answer
 
@@ -93,9 +96,10 @@ answer returns it (TICKET-4); `update` applies it only while the model waits for
 
 Keys:
 
-- `tea_flat_messages` (COMP-5) counts a variant of the root `Cmd` or `Msg` that wraps no type of a
-  child of the root. For a deeper component, wrap the type of the child of the root above it
-  (`Cmd::Board(board_link::Cmd)` counts today).
+- `tea_flat_messages` (COMP-5) counts a variant of the root `Cmd` or `Msg` that wraps no message
+  of a child of the root (step 7). Data of the root beside the message (`layers` in
+  `Cmd::Tips { ask, layers }`) is allowed. For a deeper component, wrap the message of the child of
+  the root above it (`Cmd::Board(board_link::Cmd)` counts today).
 - `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
   messages, the commands, the subscriptions with what they carry, the seam and the queries.
 - `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `src/runtime` into the core past that
