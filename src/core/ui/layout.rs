@@ -69,13 +69,10 @@ fn side_width(app: &App, side: Side, total: u16) -> u16 {
     }
 }
 
-/// The side panels that show, left to right: the class of the screen chooses them by the order
-/// of their opening (SIDE-2 to SIDE-5); with the widths that the user gave them, the panel opened
-/// first hides while the note has less than its least width, so the widths only lower their
-/// number (SIDE-10, SIDE-11). The side panel that opened last always shows: in a window too
-/// narrow for it and the least width of the note, the note has what is left (SIDE-2, SIDE-8).
-/// The file tree and the chat stand next to the note; the delta and the theme picker beyond the
-/// chat, in the order of their opening (SIDE-1, SIDE-4).
+/// The side panels that show, left to right: the view of the side panels chooses them by the
+/// class of the screen, the order of their opening and the widths that the user gave them
+/// (SIDE-1 to SIDE-11). The layout tells it which panels are open and have something to show,
+/// and their widths.
 pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
@@ -83,20 +80,12 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
         Side::Delta => app.docs.work().delta_open() && app.docs.files().current().is_some() && app.agent.view().pinned().is_none(),
         Side::Theme => app.picker.view().list.is_some(),
     };
-    // Before the first size of the screen comes, the open side panels are all there.
-    let class = if crate::core::app::info::sized(app) { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
-    let mut shown = crate::core::app::info::side(app).shown(class, shows);
-    let need = |side: &Side| user_width(app, *side).unwrap_or_else(|| side_min(*side));
-    let by_user = |shown: &[Side]| shown.iter().any(|side| user_width(app, *side).is_some());
-    while crate::core::app::info::sized(app) && shown.len() > 1 && by_user(&shown) && shown.iter().map(need).sum::<u16>() + NOTE_MIN > width {
-        shown.remove(0);
-    }
-    shown.sort_by_key(|side| match side {
-        Side::Tree => 0,
-        Side::Chat => 1,
-        Side::Delta | Side::Theme => 2,
-    });
-    shown
+    let all = [Side::Tree, Side::Chat, Side::Delta, Side::Theme];
+    let open = all.map(|side| (side, shows(side)));
+    let least = all.map(|side| (side, side_min(side)));
+    let given = all.map(|side| (side, user_width(app, side)));
+    let width = crate::core::app::info::sized(app).then_some(width);
+    crate::core::app::info::side(app).view(width, NOTE_MIN, open, least, given)
 }
 
 /// The panes that show, left to right: the note and the side panels that are panes.

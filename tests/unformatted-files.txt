@@ -359,11 +359,9 @@ src/core/shared/items.rs
 src/core/shared/items_index.rs
 src/core/shared/items_tests.rs
 src/core/shared/latest.rs
-src/core/side.rs
 src/core/side_chats.rs
 src/core/side_chats/names.rs
 src/core/side_chats_tests.rs
-src/core/side_tests.rs
 src/core/syntax_ask.rs
 src/core/syntax_ask_tests.rs
 src/core/tabs.rs

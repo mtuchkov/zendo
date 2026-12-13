@@ -15,7 +15,7 @@ graph_cross_edges = 1271
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
 # of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
 # a method of the child that is a view.
-graph_core_cross_edges = 707
+graph_core_cross_edges = 705
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -41,7 +41,7 @@ graph_core_to_io = 411
 # function or a view of their own (COMP-1). A view is a `view` or a `draw` that draws into a
 # `&mut Frame`, or that reads its model and gives a value that is no reference, no option, no
 # number and no text: a getter named `view` is none.
-tea_components_without_shape = 28
+tea_components_without_shape = 27
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
 # source is not the parent of the target: a child that names its parent or the root, a sibling
