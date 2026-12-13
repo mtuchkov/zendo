@@ -1,39 +1,18 @@
 //! zendo needs no utility (AGENTS.md, "Code"): it does its work in its own code, and it starts a
-//! program only from a file of `KNOWN`. A file of `src` that starts a program is in `KNOWN`, with
-//! the programs that it names and what zendo needs them for. A new program needs the approval of
-//! the user.
+//! program only from a file of `[external_programs]` of `tests/lists-baseline.toml`. A file of
+//! `src` that starts a program is there, with the programs that it names and what zendo needs them
+//! for. A new program needs the approval of the user (issue #229).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// The files of `src` that start a program: the programs that the file names as a text, and what
+/// The files of `src` that start a program, the table `external_programs` of
+/// `tests/lists-baseline.toml`: the programs that each file names as a text (`programs`), and what
 /// zendo needs them for. A program without a name in the file, as the command of the agent, is in
-/// the reason only.
-const KNOWN: [(&str, &[&str], &str); 23] = [
-    ("src/main.rs", &[], "zendo itself: the new version after an upgrade"),
-    ("src/agent/acp.rs", &[], "the agent of the chat: the command of `--agent-cmd`"),
-    ("src/agent/api/cli.rs", &[], "claude, by its path: the name model and its login check"),
-    ("src/docs/disk.rs", &["git"], "a document as it is on main or in the last commit, and the last commit of a file for a recap"),
-    ("src/runtime/perform_forks.rs", &["git"], "changes that are not committed, before a fork closes or a new thread starts"),
-    ("src/board/mod.rs", &["git"], "the main checkout of a worktree, for the board"),
-    ("src/board/tools_posts.rs", &["git"], "the branch of a session"),
-    ("src/music/output.rs", &["paplay", "aplay", "pw-cat"], "the sound of the music on Linux"),
-    ("src/session/pty.rs", &[], "Claude Code, Codex and the shell of the user in a terminal of zendo"),
-    ("src/setup/doctor/mod.rs", &[], "the helper `run` of the checks; its callers name the programs"),
-    ("src/setup/doctor/agent_checks.rs", &["node", "npm", "claude"], "the checks of the agent"),
-    ("src/setup/doctor/setup.rs", &["node", "npm"], "the install of the adapter of the agent"),
-    ("src/setup/doctor/upgrade.rs", &["git", "cargo"], "`zendo upgrade`, and zendo itself after it"),
-    ("src/setup/doctor/fonts.rs", &["fc-cache"], "the font cache, and Claude Code or Codex for a font recipe"),
-    ("src/setup/fonts/recipe.rs", &[], "the commands of a font recipe, without a shell (FONT-30)"),
-    ("src/setup/fonts/remote.rs", &["curl"], "the download of a font"),
-    ("src/setup/sync/git.rs", &["git"], "the sync of the notes repository"),
-    ("src/setup/sync/mod.rs", &["git", "scutil", "hostname"], "the origin of a repository, and the name of the machine"),
-    ("src/text/clipboard.rs", &["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], "the clipboard; `open` and `xdg-open`, by a variable, for a link"),
-    ("src/runtime/terminal_sound.rs", &[], "afplay, by a variable: the sound of a notice on macOS"),
-    ("src/lsp/programs.rs", &[], "language servers, approved by the user on 2026-12-10 (ADR 0037): the server of an entry of [lsp] with --version, and its install command; rust-analyzer and rustup by default, as data of the entry"),
-    ("src/lsp/session.rs", &[], "language servers, approved by the user on 2026-12-10 (ADR 0037): the command of an entry of [lsp], as a server of the code of a checkout"),
-    ("src/bin/", &[], "the mock programs of the tests"),
-];
+/// the reason only. Each has its end: the date of the approval of the user (issue #229).
+fn known() -> Vec<crate::exceptions::Exception> {
+    crate::exceptions::list(crate::exceptions::LISTS, "external_programs")
+}
 
 /// The calls that start a program: of the standard library and of tokio, of the terminal, of the
 /// chat agent, and the helper `run` of `zendo doctor`.
@@ -92,24 +71,25 @@ fn named(text: &str) -> BTreeSet<String> {
 
 #[test]
 fn zendo_starts_only_the_known_programs() {
-    let starters = starters();
-    let new: Vec<&String> = starters.iter().filter(|f| !KNOWN.iter().any(|(k, _, _)| covers(k, f))).collect();
-    assert!(new.is_empty(), "these files start a program, and they are not in KNOWN. zendo needs no utility: do the work in the code of zendo. Add a file to KNOWN only when the user approves its program:\n{new:#?}");
-    let stale: Vec<&str> = KNOWN.iter().map(|(k, _, _)| *k).filter(|k| !starters.iter().any(|f| covers(k, f))).collect();
-    assert!(stale.is_empty(), "these entries of KNOWN start no program any more; remove them:\n{stale:#?}");
+    let (starters, known) = (starters(), known());
+    let new: Vec<&String> = starters.iter().filter(|f| !known.iter().any(|k| covers(&k.name, f))).collect();
+    assert!(new.is_empty(), "these files start a program, and they are not in [external_programs] of tests/lists-baseline.toml. zendo needs no utility: do the work in the code of zendo. Add a file only when the user approves its program (#229):\n{new:#?}");
+    let stale: Vec<&str> = known.iter().map(|k| k.name.as_str()).filter(|k| !starters.iter().any(|f| covers(k, f))).collect();
+    assert!(stale.is_empty(), "these entries of [external_programs] of tests/lists-baseline.toml start no program any more; remove them:\n{stale:#?}");
 }
 
-// A new program in a file that starts programs already: the names in the file and in `KNOWN` are
-// the same.
+// A new program in a file that starts programs already: the names in the file and in
+// `[external_programs]` are the same.
 #[test]
 fn a_known_file_names_only_its_known_programs() {
-    let differs = |(file, programs, _): &(&str, &[&str], &str)| {
+    let differs = |entry: &crate::exceptions::Exception| {
+        let file = &entry.name;
         let found = named(&std::fs::read_to_string(root().join(file)).unwrap());
-        let known: BTreeSet<String> = programs.iter().map(|p| p.to_string()).collect();
-        (found != known).then(|| format!("{file}: the file names {found:?}, KNOWN has {known:?}"))
+        let known: BTreeSet<String> = entry.strings("programs").into_iter().collect();
+        (found != known).then(|| format!("{file}: the file names {found:?}, [external_programs] has {known:?}"))
     };
-    let wrong: Vec<String> = KNOWN.iter().filter(|(f, _, _)| !f.ends_with('/')).filter_map(differs).collect();
-    assert!(wrong.is_empty(), "the programs of these files and of KNOWN differ. zendo needs no utility: add a program to KNOWN only when the user approves it:\n{wrong:#?}");
+    let wrong: Vec<String> = known().iter().filter(|k| !k.name.ends_with('/')).filter_map(differs).collect();
+    assert!(wrong.is_empty(), "the programs of these files and of [external_programs] of tests/lists-baseline.toml differ. zendo needs no utility: add a program only when the user approves it (#229):\n{wrong:#?}");
 }
 
 // The check sees a program in each of the three forms, and no other text.

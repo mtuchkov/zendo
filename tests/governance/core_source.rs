@@ -192,16 +192,18 @@ struct Waiting {
     found: Vec<String>,
 }
 
-/// The queues of the model that wait longer than a step, by design: the file, the field or
-/// function, and why.
-const QUEUES: [(&str, &str, &str); 2] = [
-    ("src/core/board_link.rs", "asks", "the asks wait while a command of the board runs: the journal takes one at a time"),
-    ("src/core/board_link.rs", "take_command", "the next command of the board takes the asks that waited"),
-];
+/// The queues of the model that wait longer than a step, the table `long_queues` of
+/// `tests/core-baseline.toml`: each `<file>:<field or function>`, with its reason and its end
+/// (issue #229).
+fn queues() -> Vec<(String, String)> {
+    let entries = crate::exceptions::list("tests/core-baseline.toml", "long_queues");
+    let split = |name: &str| name.rsplit_once(':').map(|(file, item)| (file.to_string(), item.to_string()));
+    entries.iter().map(|e| split(&e.name).unwrap_or_else(|| panic!("{} is no `<file>:<item>`", e.name))).collect()
+}
 
 impl Waiting {
     fn found(&mut self, kind: &str, name: String) {
-        if !QUEUES.iter().any(|(file, item, _)| self.path.ends_with(file) && name == *item) {
+        if !queues().iter().any(|(file, item)| self.path.ends_with(file) && name == *item) {
             self.found.push(format!("{kind} {name}"));
         }
     }

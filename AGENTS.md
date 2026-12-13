@@ -120,14 +120,38 @@ Rules:
 - The agent shall prefer iterators, from the standard library or its own, to nested loops.
 - The agent shall write user data only with `zendo::atomic` (FAIL-2).
   `tests/governance/user_data_writes.rs` checks it in `cargo test`; a file of `src` that writes a
-  file of zendo itself is in its list `OWN`, with the reason.
+  file of zendo itself is in its list `[own_writes]` of `tests/lists-baseline.toml`, with the
+  reason.
 - zendo shall need no utility: a program that the user must install for a feature of zendo to
   work. zendo shall do its work in its own code: for example, it shall read and parse a file
   itself, not through a program.
 - The agent shall not make zendo start a program that zendo does not start already, unless the user
   approves that program directly. `tests/governance/external_programs.rs` checks it in `cargo test`:
-  a file of `src` that starts a program is in its list `KNOWN`, with the programs that it names and
-  the reason.
+  a file of `src` that starts a program is in its list `[external_programs]` of
+  `tests/lists-baseline.toml`, with the programs that it names and the reason.
+- An exception to a check of `tests/governance/` is a named item with its reason and one of: the
+  issue that removes it, or the words "by design" with the date of the approval of the user. Each
+  exception is an item of a table of a baseline file `tests/*-baseline.toml`, one inline table:
+  `"<name>" = { <data of the check>, reason = "...", issue = <number> }`, or with
+  `by_design = "YYYY-MM-DD"` in place of the issue. Each number of a baseline above 0 has such an
+  item in the table `[numbers]` of its file; the lists of the checks are in
+  `tests/lists-baseline.toml`.
+- The agent shall not add an exception, raise a number, or widen a list of a governance check to
+  make the check pass. IF a change cannot pass a check, THEN the agent shall stop and ask the user.
+  WHERE the user asked directly in the session to work autonomously, the agent shall not stop to
+  ask: it shall change the code so that the check passes, and IF that does not fit in the task,
+  THEN it shall create an issue for the rest (type, priority, sub-issue of the epic), leave the
+  check as it is, and go on with the plan.
+- WHEN the user approves a new exception, the agent shall record the date and the reason at the
+  item, and shall create the issue that removes it unless the user said "by design". The body of
+  the pull request shall have the line `Exception approved: <table>.<name>` for each new exception
+  and for each exception whose end changes.
+- The number of exceptions of each check shall only go down. `tests/governance/exceptions.rs`
+  checks the form of each item in `cargo test`, and `governance_exceptions` of
+  `tests/graph-baseline.toml` counts the items. In CI, `.githooks/baseline-check.sh --base` fails
+  on a new exception or a changed end without its line, and on an end that is not new: an issue
+  that an exception of the base names, or a date before the base. `.githooks/exception-issues.sh`
+  fails while an exception names a closed issue.
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
@@ -160,7 +184,8 @@ zendo is built as a core that decides and a runtime that does
   its out-messages, with no other component (COMP-4).
 - `tests/governance/core_source.rs`, `tests/governance/core_update.rs` and
   `tests/core-baseline.toml` check a part of these rules. The agent shall not raise a number of the
-  baseline, and shall lower it in the same commit WHEN it removes an old pattern.
+  baseline, and shall lower it in the same commit WHEN it removes an old pattern. Each number and
+  each named exception follows the rule of the exceptions of section Code.
 - `tests/governance/app_graph.rs` builds the graph of the types of `src/` and checks its numbers
   in `tests/graph-baseline.toml` by the same rule (ADR 0040): the cohesion keys `graph_*`, and the
   TEA keys `tea_*` of COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8 and CORE-3. A key at 0
@@ -169,7 +194,8 @@ zendo is built as a core that decides and a runtime that does
   and the full graph `tests/app-graph.dot`.
 - CI runs `.githooks/baseline-check.sh --base <rev>` (job `baselines`): a number of a baseline
   of `tests/` (each file `tests/*-baseline.toml`) above its value at the base, a key of the base
-  above 0 that no baseline holds, or a named exception that the base does not have, fails.
+  above 0 that no baseline holds, or a named exception that the base does not have, fails; a new
+  exception that the user approved passes with its line in the pull request (section Code).
 - WHEN the agent adds or moves a component, the agent shall first read the component tree of
   `tests/app-graph.md`, and shall follow the skill
   [.skills/tea-component/SKILL.md](.skills/tea-component/SKILL.md), which names the key of
@@ -178,7 +204,11 @@ zendo is built as a core that decides and a runtime that does
   change, and the pull request shall name each edge between components that the change adds or
   removes.
 - IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
-  add an exception, a public field or a door into a model.
+  add an exception, a public field or a door into a model. WHERE the user asked directly in the
+  session to work autonomously, the agent shall not stop to ask: it shall change the code so that
+  it keeps the rules, and IF that does not fit in the task, THEN it shall create an issue for the
+  rest (type, priority, sub-issue of the epic) and go on with the plan (changed by the user on
+  2026-12-13).
 
 ## Boyscout review
 

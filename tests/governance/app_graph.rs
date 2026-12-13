@@ -335,13 +335,15 @@ fn updating() -> bool {
 
 // COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each key
 // of tests/graph-baseline.toml is the exact count of the graph of the app, a key with no line is
-// strict at 0, and the summary of tests/app-graph.md is current.
+// strict at 0, and the summary of tests/app-graph.md is current. Issue #229: the key
+// `governance_exceptions` is the count of the exceptions of the governance checks.
 #[test]
 fn the_numbers_of_the_graph_of_the_app_only_go_down() {
     let table: toml::Table = std::fs::read_to_string(BASELINE).unwrap().parse().unwrap();
     let mut graph = graph(&sources(), &tests());
     graph.kept = failure::kept(&table);
-    let keys = keys(&graph);
+    let mut keys = keys(&graph);
+    keys.push((crate::exceptions::COUNT, exception_items()));
     let summary = report::summary(&keys);
     let before = std::fs::read_to_string("tests/app-graph.md").unwrap_or_default();
     if updating() {
@@ -375,6 +377,18 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         "the summary of tests/app-graph.md is not the graph of the code: run again with \
          ZENDO_UPDATE_GRAPH=1"
     );
+}
+
+/// The exceptions of the governance checks, each an item of the key `governance_exceptions`
+/// (issue #229): its file, its table and name, and its end.
+fn exception_items() -> Vec<Item> {
+    let item = |e: &crate::exceptions::Exception| Item {
+        at: e.file.clone(),
+        what: format!("{}.{}", e.table, e.name),
+        detail: e.end(),
+        fix: String::new(),
+    };
+    crate::exceptions::all().iter().map(item).collect()
 }
 
 /// The graph of fixture files, each a module (`core::app`) with its text.

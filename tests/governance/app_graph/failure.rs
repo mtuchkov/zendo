@@ -46,7 +46,7 @@ pub const SENTENCES: [(&str, &str); 8] = [
 ];
 
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
-pub const RULES: [(&str, &[&str], &str); 10] = [
+pub const RULES: [(&str, &[&str], &str); 11] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -96,6 +96,11 @@ pub const RULES: [(&str, &[&str], &str); 10] = [
         "tea_runtime_past_update",
         &["CORE-3"],
         "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)",
+    ),
+    (
+        "governance_exceptions",
+        &[],
+        "fix the code in the place of the exception and delete its item; a new exception needs the approval of the user (#229)",
     ),
 ];
 
@@ -187,6 +192,9 @@ pub fn failure(
     Some(text.join("\n"))
 }
 
+/// The table of the baseline that gives each number above 0 its reason and its end (issue #229).
+const NUMBERS: &str = "numbers";
+
 /// The table of the baseline that keeps variants out of `tea_flat_messages` by name.
 pub const KEPT: &str = "tea_flat_messages_kept";
 
@@ -206,8 +214,8 @@ fn line(table: &toml::Table, key: &str) -> Option<usize> {
     )
 }
 
-/// The problems of the names that the baseline keeps: each has a reason and an issue, and is a
-/// flat variant of a parent.
+/// The problems of the names that the baseline keeps: each is a flat variant of a parent. The
+/// reason and the end of each are checked with each exception (`exceptions.rs`, issue #229).
 fn kept_problems(table: &toml::Table, graph: &Graph) -> Vec<String> {
     let flat = graph
         .tea
@@ -222,26 +230,14 @@ fn kept_problems(table: &toml::Table, graph: &Graph) -> Vec<String> {
         .and_then(toml::Value::as_table)
         .cloned()
         .unwrap_or_default();
-    let problem = |(name, value): (&String, &toml::Value)| {
-        let reason = value
-            .get("reason")
-            .and_then(toml::Value::as_str)
-            .is_some_and(|r| !r.trim().is_empty());
-        let issue = value
-            .get("issue")
-            .and_then(toml::Value::as_integer)
-            .is_some();
-        match () {
-            () if !reason || !issue => Some(format!(
-                "`{name}` in [{KEPT}] of {FILE} needs a `reason` and an `issue`."
-            )),
-            () if !flat.contains(name.as_str()) => Some(format!(
+    let problem = |name: &String| {
+        (!flat.contains(name.as_str())).then(|| {
+            format!(
                 "`{name}` in [{KEPT}] of {FILE} is no flat variant of a parent: delete its line."
-            )),
-            () => None,
-        }
+            )
+        })
     };
-    names.iter().filter_map(problem).collect()
+    names.keys().filter_map(problem).collect()
 }
 
 /// The failures of the baseline against the keys of the code: each key whose number differs, each
@@ -262,7 +258,8 @@ pub fn check(
             listed.get(*key).unwrap_or(&none),
         )
     });
-    let known = |name: &String| name == KEPT || keys.iter().any(|(key, _)| key == name);
+    let known =
+        |name: &String| name == KEPT || name == NUMBERS || keys.iter().any(|(key, _)| key == name);
     let unknown = table
         .keys()
         .filter(|name| !known(name))

@@ -62,3 +62,20 @@ fn the_check_finds_each_fault_of_the_list() {
     assert!(found(" src/c.rs\n").starts_with("\" src/c.rs\" is no .rs file"));
     assert!(found("src/gone.rs\n").starts_with("src/gone.rs: no such file"));
 }
+
+// Issue #229: the list is an exception of the format check until #210 empties it: it has its item
+// in [burn_down_lists] of tests/lists-baseline.toml while it is there, and no item after.
+#[test]
+fn the_list_is_an_exception_while_it_is_there() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let items = crate::exceptions::all();
+    let item = items
+        .iter()
+        .find(|e| e.table == "burn_down_lists" && e.name == LIST);
+    assert_eq!(
+        item.is_some(),
+        root.join(LIST).is_file(),
+        "{LIST} is there if and only if [burn_down_lists] of {} names it",
+        crate::exceptions::LISTS
+    );
+}

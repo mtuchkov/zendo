@@ -12,7 +12,7 @@ use syn::visit::Visit;
 const COLORS: [&str; 10] = ["Theme", "THEMES", "theme", "Style", "Color", "Modifier", "Span", "Line", "Stylize", "ratatui"];
 
 /// The folders of the layout: each file in them that is no test is a file of the layout, but for
-/// the styled form of markdown and the files of `MIXED`.
+/// the styled form of markdown and the files of `mixed_layouts`.
 const LAYOUT_DIRS: [&str; 2] = ["src/text/markdown", "src/core/transcript"];
 
 /// The other files of the layout: the rows with no theme, and the rows after the items of the
@@ -26,12 +26,13 @@ const TRANSCRIPT_LAYOUT: &str = "lay";
 /// The styled form of markdown: the wrappers that give the rows of the layout a theme.
 const STYLED: &str = "src/text/markdown/themed.rs";
 
-/// The files that hold a layout and its styled form, and their styled functions: each other
-/// function and item of the file names no color.
-const MIXED: [(&str, &[&str]); 2] = [
-    ("src/text/code.rs", &["render"]),
-    ("src/core/ui/thread_chips.rs", &["chip_styles", "chip_spans_at"]),
-];
+/// The files that hold a layout and its styled form, the table `mixed_layouts` of
+/// `tests/lists-baseline.toml`, and their styled functions: each other function and item of the
+/// file names no color.
+fn mixed() -> Vec<(String, Vec<String>)> {
+    let entries = crate::exceptions::list(crate::exceptions::LISTS, "mixed_layouts");
+    entries.iter().map(|e| (e.name.clone(), e.strings("functions"))).collect()
+}
 
 /// The names of colors in the code of `text`: no comment counts, and neither does the slot of a
 /// theme for lines, `Hue::Line`, nor that variant of `Hue`.
@@ -49,7 +50,7 @@ fn layout() -> Vec<String> {
     };
     let transcript = |f: &String| !f.starts_with("src/core/transcript/") || f.starts_with(&format!("src/core/transcript/{TRANSCRIPT_LAYOUT}"));
     let found = LAYOUT_DIRS.iter().flat_map(|dir| in_dir(dir)).filter(transcript);
-    let mut files: Vec<String> = found.chain(LAYOUT_FILES.map(str::to_string)).filter(|f| f != STYLED && !MIXED.iter().any(|m| m.0 == f)).collect();
+    let mut files: Vec<String> = found.chain(LAYOUT_FILES.map(str::to_string)).filter(|f| f != STYLED && !mixed().iter().any(|m| m.0 == *f)).collect();
     files.sort();
     files
 }
@@ -58,7 +59,7 @@ fn layout() -> Vec<String> {
 /// color.
 #[derive(Default)]
 struct Styled {
-    names: Vec<&'static str>,
+    names: Vec<String>,
     found: Vec<String>,
     lines: Vec<(usize, usize)>,
 }
@@ -88,8 +89,8 @@ impl<'ast> Visit<'ast> for Styled {
 }
 
 /// The names of colors in `text` outside the functions `styled` and the `use` items.
-fn colors_outside(file: &str, text: &str, styled: &'static [&'static str]) -> Vec<String> {
-    let mut seen = Styled { names: styled.to_vec(), ..Styled::default() };
+fn colors_outside(file: &str, text: &str, styled: &[&str]) -> Vec<String> {
+    let mut seen = Styled { names: styled.iter().map(|s| (*s).to_string()).collect(), ..Styled::default() };
     seen.visit_file(&syn::parse_file(text).unwrap());
     let missing: Vec<&&str> = styled.iter().filter(|n| !seen.found.iter().any(|f| f == *n)).collect();
     assert!(missing.is_empty(), "{file}: no function {missing:?}");
@@ -115,8 +116,9 @@ fn the_files_of_the_layout_name_no_theme() {
 // `use` items name a theme, a style or a color: a new function is a function of the layout.
 #[test]
 fn the_functions_of_the_layout_name_no_theme() {
-    for (file, styled) in MIXED {
-        let found = colors_outside(file, &std::fs::read_to_string(Path::new(file)).unwrap(), styled);
+    for (file, styled) in mixed() {
+        let styled: Vec<&str> = styled.iter().map(String::as_str).collect();
+        let found = colors_outside(&file, &std::fs::read_to_string(Path::new(&file)).unwrap(), &styled);
         assert!(found.is_empty(), "{file}: only {styled:?} read a theme: {found:?}");
     }
 }

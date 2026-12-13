@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 /// program goes into it, and a folder with no `main.rs` (`common`, `snapshots`) is no program.
 const PROGRAMS: [&str; 10] = ["chat", "cli_ops", "code_nav", "editor", "evidence", "find", "governance", "sessions_term", "tree_worktrees", "ui_panes"];
 
-/// The programs that stay alone: `lsp_end_all` ends every language server of its process,
-/// `project_structure` is the quick check of the pre-commit hook, `write_mode_copies` sets the
-/// global allocator, and `zz_scan` is a manual benchmark.
-const ALONE: [&str; 4] = ["lsp_end_all", "project_structure", "write_mode_copies", "zz_scan"];
+/// The programs that stay alone, the table `alone_programs` of `tests/lists-baseline.toml`, each
+/// with its reason (issue #229).
+fn alone() -> BTreeSet<String> {
+    crate::exceptions::list(crate::exceptions::LISTS, "alone_programs").into_iter().map(|e| e.name).collect()
+}
 
 /// The stems of the `.rs` files at the top of `tests/`.
 fn top_level() -> BTreeSet<String> {
@@ -25,16 +26,16 @@ fn tests_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
 }
 
-// AGENTS.md, Tests; issue #183: `tests/` holds at its top only the programs of `ALONE`, and each
-// program of `ALONE` is there.
+// AGENTS.md, Tests; issue #183: `tests/` holds at its top only the programs of `alone_programs`,
+// and each of them is there.
 #[test]
 fn the_top_of_tests_holds_only_the_listed_files() {
-    let listed: BTreeSet<String> = ALONE.iter().map(|s| (*s).to_string()).collect();
+    let listed = alone();
     let found = top_level();
     let new: Vec<&String> = found.difference(&listed).collect();
     let gone: Vec<&String> = listed.difference(&found).collect();
-    assert!(new.is_empty(), "top-level files of tests/ that are not in ALONE: move each into a module of a program, as tests/<program>/<file>.rs: {new:?}");
-    assert!(gone.is_empty(), "programs of ALONE that tests/ no longer holds at its top: remove them from ALONE: {gone:?}");
+    assert!(new.is_empty(), "top-level files of tests/ that are not in [alone_programs] of tests/lists-baseline.toml: move each into a module of a program, as tests/<program>/<file>.rs: {new:?}");
+    assert!(gone.is_empty(), "programs of [alone_programs] of tests/lists-baseline.toml that tests/ no longer holds at its top: remove them: {gone:?}");
 }
 
 /// The folders of `tests` that hold a `main.rs` and are not in `known`.

@@ -621,3 +621,176 @@ fn a_name_of_one_table_of_the_base_copied_into_another_fails() {
         "tea_c_kept.x::Msg::Key of tests/graph-baseline.toml is a named exception that the base does not have",
     );
 }
+
+/// The check of the checkout of `dir` against its first commit, with the body of the pull request
+/// `body` in the variable `PR_BODY`, as CI gives it.
+fn check_with_body(dir: &Path, body: &str) -> Output {
+    let base = git(dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--base", &base])
+        .current_dir(dir)
+        .env("PR_BODY", body)
+        .output()
+        .unwrap()
+}
+
+/// The date of the commit `rev` of `dir`, `YYYY-MM-DD`.
+fn date_of(dir: &Path, rev: &str) -> String {
+    git(dir, &["show", "-s", "--format=%cs", rev])
+}
+
+#[test]
+fn a_new_exception_with_a_new_issue_and_its_approval_passes() {
+    // Issue #229: a new exception comes in only with a new end and the line of the user in the
+    // body of the pull request.
+    let dir = repo("approved");
+    let text = format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    let named = "tea_b_kept.x::Msg::Paste of tests/graph-baseline.toml is a named exception that the base does not have";
+    fails_with(&check_with_body(&dir, "No line."), named);
+    fails_with(
+        &check_with_body(&dir, "No line."),
+        "add the line `Exception approved: tea_b_kept.x::Msg::Paste`",
+    );
+    passes(&check_with_body(
+        &dir,
+        "Text.\r\nException approved: tea_b_kept.x::Msg::Paste\r\nMore.",
+    ));
+    fails_with(
+        &check_with_body(&dir, "Exception approved: tea_b_kept.x::Msg::Other"),
+        named,
+    );
+}
+
+#[test]
+fn a_new_exception_with_an_issue_or_a_date_of_the_base_fails() {
+    // Issue #229: an approval names a new end: an issue that no exception of the base names, or a
+    // date of approval not before the base.
+    let dir = repo("old-end");
+    let body = "Exception approved: tea_b_kept.x::Msg::Paste";
+    let with = |end: &str| format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", {end} }}\n");
+    write(&dir, "tests/graph-baseline.toml", &with("issue = 187"));
+    fails_with(
+        &check_with_body(&dir, body),
+        "its end, issue 187, is not new: an approved exception names a new issue or the date of its approval",
+    );
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &with("by_design = \"2000-01-01\""),
+    );
+    fails_with(
+        &check_with_body(&dir, body),
+        "its end, by_design 2000-01-01, is not new",
+    );
+    let today = date_of(&dir, "HEAD");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &with(&format!("by_design = \"{today}\"")),
+    );
+    passes(&check_with_body(&dir, body));
+}
+
+#[test]
+fn a_changed_end_of_an_exception_of_the_base_needs_its_approval() {
+    // Issue #229: an exception of the base that gets another end is approved as a new one is.
+    let dir = repo("changed-end");
+    let text = GRAPH.replace("issue = 187", "issue = 241");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end issue 241, and the base has issue 187",
+    );
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: tea_b_kept.x::Msg::Key",
+    ));
+    let text = GRAPH.replace("reason = \"input\"", "reason = \"the input\"");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn the_count_of_the_exceptions_rises_only_by_the_approved_ones() {
+    // Issue #229: `governance_exceptions` only goes down, but for each approved new exception.
+    let dir = repo("count");
+    let base = GRAPH.replace("tea_b = 2\n", "tea_b = 2\ngovernance_exceptions = 1\n");
+    write(&dir, "tests/graph-baseline.toml", &base);
+    commit(&dir, "count");
+    let text = format!("{base}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n")
+        .replace("governance_exceptions = 1", "governance_exceptions = 2");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--base", "HEAD"])
+        .current_dir(&dir)
+        .env("PR_BODY", "Exception approved: tea_b_kept.x::Msg::Paste")
+        .output()
+        .unwrap();
+    passes(&out);
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &text.replace("governance_exceptions = 2", "governance_exceptions = 3"),
+    );
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--base", "HEAD"])
+        .current_dir(&dir)
+        .env("PR_BODY", "Exception approved: tea_b_kept.x::Msg::Paste")
+        .output()
+        .unwrap();
+    fails_with(
+        &out,
+        "`governance_exceptions` of tests/graph-baseline.toml is 3, above 1 at the base and its 1 approved new exceptions",
+    );
+}
+
+#[test]
+fn the_body_of_the_pull_request_comes_from_a_file_too() {
+    // Issue #229: by hand, `--body <file>` gives the body that CI gives in `PR_BODY`.
+    let dir = repo("body-file");
+    let text = format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    write(
+        &dir,
+        "body.md",
+        "Exception approved: tea_b_kept.x::Msg::Paste\n",
+    );
+    let base = git(&dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--base", &base, "--body", "body.md"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    passes(&out);
+}
+
+#[test]
+fn the_item_of_a_new_number_is_its_start() {
+    // Issue #229: a new key of a new check starts with its number and its item of [numbers]; the
+    // item of a number of the base is no new exception either.
+    let dir = repo("numbers");
+    let text = GRAPH.replace("tea_b = 2\n", "tea_b = 2\ntea_c = 9\n")
+        + "\n[numbers]\ntea_c = { reason = \"new\", issue = 240 }\ngraph_a = { reason = \"a\", issue = 241 }\n";
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(&dir, ""));
+    commit(&dir, "numbers");
+    let text = text.replace(
+        "graph_a = { reason = \"a\", issue = 241 }\n",
+        "graph_a = { reason = \"a\", issue = 241 }\ntea_b = { reason = \"b\", issue = 242 }\n",
+    );
+    write(&dir, "tests/graph-baseline.toml", &text);
+    let out = check_against(&dir, "HEAD");
+    fails_with(
+        &out,
+        "numbers.tea_b of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
+    let text = GRAPH.replace("tea_b = 2\n", "tea_b = 2\ntea_c = 9\ntea_d = 3\n")
+        + "\n[numbers]\ntea_c = { reason = \"new\", issue = 240 }\ngraph_a = { reason = \"a\", issue = 241 }\ntea_d = { reason = \"d\", issue = 243 }\n";
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_against(&dir, "HEAD"));
+}

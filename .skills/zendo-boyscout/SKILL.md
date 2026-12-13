@@ -102,9 +102,11 @@ authority", "No AI attribution", "Failure requirements", "Code", "Tests", "Book"
   environment variable and no current directory of the process; a test that cannot run in
   parallel is `#[serial]` or `#[file_serial]` with the reason; WHEN an architecturally significant
   requirement changes, the tests that it touches are checked again.
-- Code: no new program without the direct approval of the user (a new entry of `KNOWN` in
-  `tests/governance/external_programs.rs`); a new entry of `OWN` in `tests/governance/user_data_writes.rs` with its
-  reason; no utility that the user must install; unit tests in a `*_tests.rs` file, not inline;
+- Code: no new program without the direct approval of the user (a new entry of
+  `[external_programs]` in `tests/lists-baseline.toml`); a new entry of `[own_writes]` with its
+  reason; each exception of a governance check with its reason and its issue or its date of
+  approval, and a new one or a changed end only with the line `Exception approved:` of the user
+  in the pull request (#229); no utility that the user must install; unit tests in a `*_tests.rs` file, not inline;
   files of at most 300 lines and functions of at most 70, with fewer branches after a refactoring;
   iterators in place of nested loops; `actionlint` before a change of `.github/workflows/`.
 - Checks: `tests/governance/traceability.rs` and `tests/governance/doc_limits.rs` pass; each number of their baselines

@@ -9,6 +9,7 @@ mod code_size;
 mod core_source;
 mod core_update;
 mod doc_limits;
+mod exceptions;
 mod external_programs;
 mod format_list;
 mod handoffs;
