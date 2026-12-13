@@ -58,6 +58,12 @@ Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_ed
 `Cmd` and `Out` and what they carry, and calls its `update` and its view adds to none of them; a
 getter of the child does, also through a parameter.
 
+A model that the root changes through its methods and public fields, with no `update` of its own,
+gives the root an edge into each of them. WHEN the model gets its own `update`, each of those
+edges becomes a delegation (`→ <name>::{Msg, Out, Cmd}`), and the edges go: `codex_trust` lowered
+`graph_core_cross_edges` by 13. So a model of `app/` that is no component yet can be the bigger
+win of a move: count the edges of the root into it before you choose.
+
 ## 5. `update`
 
 `pub fn update(&mut self, msg: Msg) -> Vec<Out>` changes the model in place (MODEL-4) and does no
@@ -90,7 +96,10 @@ turns it into one variant of its `Cmd` (`Cmd::Lsp(c)`). `src/runtime/perform.rs`
 variant to one function for the owner, which answers with one variant of the root `Msg`
 (`Msg::Lsp(lsp::News)`). Where the runtime needs data that only the root holds (`app.cfg`), the
 root variant carries it as a field beside the child's command (`Cmd::Tips { ask, layers }`); the
-child does not name the type of that data. The root gives the answer down, each parent wrapping it
+child does not name the type of that data. Where a command carries a constant of a module of IO (a
+question or a mark of `setup::answers`), the child names a data enum in its place
+(`codex_trust::Question { Trust, Recipe(terminal) }`) and the runtime maps it to the constant: the
+core then names no module of IO, and `graph_core_to_io` does not go up. The root gives the answer down, each parent wrapping it
 in the message of its child (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does
 not know where the component is (COMP-6). A command that fills a field holds its ticket, and the
 answer returns it (TICKET-4); `update` applies it only while the model waits for it (TICKET-1).
@@ -123,6 +132,10 @@ A variant that moves or gets a new name changes these places with it:
 - `src/core/app/cmd_order.rs`, the lane of each command;
 - each test that sends the old variant: `cargo build --tests` names them.
 
+A variant whose name stays (`Msg::Codex` that wraps `codex_trust::Msg` in place of a flat type)
+needs no edit of `msg_kind.rs`, `cmd_order.rs` or `STARTS`, but its reason in `named` may: the
+reason tells what the answer carries and how it holds back a late one.
+
 ## 9. A test of the component alone
 
 `src/core/<name>_tests.rs`, declared with `#[cfg(test)] #[path = "<name>_tests.rs"] mod tests;`.
@@ -150,5 +163,7 @@ A move changes no snapshot. A new panel gets a snapshot scenario (`AGENTS.md`, s
 evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file is each file of the
 component (`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type
 left: each that `tests/unformatted-files.txt` lists is formatted
-(`.githooks/format-check.sh --fix <file>`), and its line goes. `tests/governance/app_graph.rs`
+(`.githooks/format-check.sh --fix <file>`), and its line goes. The check reads only the files that
+git tracks: `git add` each new file before you run `.githooks/format-check.sh`, else it does not
+see the file. `tests/governance/app_graph.rs`
 checks that this skill names each key `tea_*` and no key that the baseline does not have.
