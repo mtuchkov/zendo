@@ -215,6 +215,33 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
     let _ = std::fs::remove_dir_all(&p.dir);
 }
 
+// FILES-123: only a selection of the note copies the source of a comment. A selection in the
+// hover, whose rows lie where the rows of the doc comment of the note would be, copies what the
+// hover shows, with no mark of a comment.
+#[tokio::test]
+async fn a_selection_in_the_hover_copies_what_it_shows() {
+    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    let p = store_mock("comments-hover");
+    let path = p.dir.join("script.json");
+    let mut script: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    script["hover"] = json!("plain words of the hover");
+    std::fs::write(&path, script.to_string()).unwrap();
+    let mut a = rendered(&p).await;
+    place(&mut a, 7, 12);
+    a.on_key(KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT));
+    until(&mut a, "the hover", |a| zendo::core::app::code_nav::hover::shown(a).is_some()).await;
+    frame(&mut a);
+    let hover = a.screen().regions().into_iter().find(|(r, _)| *r == zendo::text::select::Region::Hover);
+    let (_, area) = hover.expect("the hover shows");
+    let mouse = |kind, (x, y): (u16, u16)| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
+    a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), (area.x, area.y)));
+    a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), (area.x + 10, area.y)));
+    a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), (area.x + 10, area.y)));
+    a.tick();
+    assert_eq!(a.clip(), Some("plain words"), "the text of the hover, not the source of the note");
+    let _ = std::fs::remove_dir_all(&p.dir);
+}
+
 /// An answer of the agent with a grid table.
 const GRID: &str = "The keys:\n\n+------+------+\n|Key   |Pane  |\n+======+======+\n|g d   |code  |\n+------+------+\n";
 
