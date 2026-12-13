@@ -117,8 +117,8 @@ pub enum Msg {
     FontSet { family: String, name: String, result: Result<Option<String>, String> },
     /// What the sync of the notes repository wants the user to know now; none: nothing.
     SyncLabel(Option<String>),
-    /// A message of the music, as the player of the runtime told that its output plays or died
-    /// (LOFI-3, COMP-5).
+    /// A message of the music, which the root passes on to the music (COMP-5): the player of the
+    /// runtime tells with it that its output plays or died (LOFI-3).
     Music(crate::core::music::Msg),
     /// The answer of the check for a newer zendo: the newer commit, or none.
     UpdateFound(Option<String>),
