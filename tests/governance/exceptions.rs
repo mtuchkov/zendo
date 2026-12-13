@@ -160,17 +160,11 @@ fn read(file: &str) -> String {
     std::fs::read_to_string(root().join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
 }
 
-/// The items of the table `table` of the baseline `file`; the check of a list reads its list so.
+/// The items of the table `table` of the baseline `file`, none when it has no such table; the
+/// check of a list reads its list so.
 pub fn list(file: &str, table: &str) -> Vec<Exception> {
-    let items: Vec<Exception> = of_text(file, &read(file))
-        .into_iter()
-        .filter(|e| e.table == table)
-        .collect();
-    assert!(
-        !items.is_empty(),
-        "{file} has no items in [{table}]: the check reads its list there"
-    );
-    items
+    let items = of_text(file, &read(file)).into_iter();
+    items.filter(|e| e.table == table).collect()
 }
 
 /// What is wrong with the exceptions of the baseline `text` of the file `file`: an item with no
@@ -302,6 +296,14 @@ fn the_check_reads_each_item_of_a_table() {
         [Some(187), None, Some(5)]
     );
     assert!(problems("tests/a-baseline.toml", SAMPLE).is_empty());
+}
+
+// Issue #229: a list with no items, or with no table, is empty: the check of the list then lets no
+// exception pass.
+#[test]
+fn a_list_without_its_table_is_empty() {
+    assert!(list(LISTS, "no_such_table").is_empty());
+    assert!(!list(LISTS, "external_programs").is_empty());
 }
 
 // Issue #229: an item without a reason, without an end, with two ends, or with an end that is no

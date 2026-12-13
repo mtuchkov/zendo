@@ -21,6 +21,7 @@ const SEAM: [(&str, &str); 5] = [
     ("core::app::new", "init"),
     ("core::app::step", "update"),
     ("core::ui", "draw"),
+    // The wrapper of the view leaves the seam with `frame_reads` (#160).
     ("core::app::fit", "draw"),
     ("core::app::sub", "subscriptions"),
 ];

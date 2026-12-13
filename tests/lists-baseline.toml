@@ -36,13 +36,14 @@
 "src/bin/" = { programs = [], reason = "the mock programs of the tests", by_design = "2026-11-20" }
 
 # The files of src that write a file of zendo itself, not user data, in another way than
-# zendo::atomic (tests/governance/user_data_writes.rs, FAIL-2; AGENTS.md, Code). The rule of
-# 2026-11-18 puts each such file here, with what it writes.
+# zendo::atomic (tests/governance/user_data_writes.rs, FAIL-2; AGENTS.md, Code), with what they
+# write. The rows of the rule of 2026-11-18 are by design; the rows that came later have no
+# approval of their own and wait for the decision of #237.
 [own_writes]
 "src/atomic.rs" = { reason = "the atomic write itself, to a temporary file and a rename", by_design = "2026-11-18" }
-"src/atomic/in_place.rs" = { reason = "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)", by_design = "2026-11-18" }
-"src/atomic/lock.rs" = { reason = "the lock files of zendo itself in the folder of the locks (WRITE-17)", by_design = "2026-11-18" }
-"src/telemetry/log.rs" = { reason = "the telemetry log: whole lines appended to the files of this process (ADR 0025)", by_design = "2026-11-18" }
+"src/atomic/in_place.rs" = { reason = "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)", issue = 237 }
+"src/atomic/lock.rs" = { reason = "the lock files of zendo itself in the folder of the locks (WRITE-17)", issue = 237 }
+"src/telemetry/log.rs" = { reason = "the telemetry log: whole lines appended to the files of this process (ADR 0025)", issue = 237 }
 "src/agent/acp.rs" = { reason = "the log of the agent", by_design = "2026-11-18" }
 "src/session/pty.rs" = { reason = "the hook settings and the MCP config of a session", by_design = "2026-11-18" }
 "src/setup/state.rs" = { reason = "the .gitignore of .zendo", by_design = "2026-11-18" }
@@ -54,14 +55,14 @@
 "src/text/clipboard.rs" = { reason = "a pasted image in the data folder", by_design = "2026-11-18" }
 "src/board/journal.rs" = { reason = "the journal of the message board: appends under a lock, compaction through zendo::atomic (ADR 0021)", by_design = "2026-11-18" }
 "src/bin/" = { reason = "the mock programs of the tests", by_design = "2026-11-18" }
-"src/tea_demo/runtime/safe_file.rs" = { reason = "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)", by_design = "2026-11-18" }
-"src/tea_demo/runtime/telemetry.rs" = { reason = "the telemetry lines of the tea demo", by_design = "2026-11-18" }
-"src/test_folder.rs" = { reason = "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for", by_design = "2026-11-18" }
-"src/setup/sync/pull.rs" = { reason = "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)", by_design = "2026-11-18" }
-"src/setup/sync/lock.rs" = { reason = "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)", by_design = "2026-11-18" }
-"src/setup/sync/mirror.rs" = { reason = "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)", by_design = "2026-11-18" }
-"src/runtime/tty.rs" = { reason = "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)", by_design = "2026-11-18" }
-"src/tea_demo/runtime/test_folder.rs" = { reason = "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout", by_design = "2026-11-18" }
+"src/tea_demo/runtime/safe_file.rs" = { reason = "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)", issue = 237 }
+"src/tea_demo/runtime/telemetry.rs" = { reason = "the telemetry lines of the tea demo", issue = 237 }
+"src/test_folder.rs" = { reason = "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for", issue = 237 }
+"src/setup/sync/pull.rs" = { reason = "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)", issue = 237 }
+"src/setup/sync/lock.rs" = { reason = "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)", issue = 237 }
+"src/setup/sync/mirror.rs" = { reason = "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)", issue = 237 }
+"src/runtime/tty.rs" = { reason = "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)", issue = 237 }
+"src/tea_demo/runtime/test_folder.rs" = { reason = "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout", issue = 237 }
 
 # The files of src that name a crate of system calls, each with the closed set of the items that
 # it may name (tests/governance/user_data_writes.rs, FAIL-2, A3R-70, A3R-80).

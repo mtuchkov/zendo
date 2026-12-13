@@ -121,7 +121,8 @@ Rules:
 - The agent shall write user data only with `zendo::atomic` (FAIL-2).
   `tests/governance/user_data_writes.rs` checks it in `cargo test`; a file of `src` that writes a
   file of zendo itself is in its list `[own_writes]` of `tests/lists-baseline.toml`, with the
-  reason.
+  reason. A new file in the list is a new exception: it needs the approval of the user and its
+  line `Exception approved:` in the pull request.
 - zendo shall need no utility: a program that the user must install for a feature of zendo to
   work. zendo shall do its work in its own code: for example, it shall read and parse a file
   itself, not through a program.
