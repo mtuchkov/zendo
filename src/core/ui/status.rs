@@ -208,7 +208,7 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
 /// The right side: a flash, the sync, the agent, or the words of the note.
 /// The right side without a message: the sync, the agent, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
-    let pass = fr.pass;
+    let (pass, themes) = (fr.pass, app.picker.view());
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
     if crate::core::app::info::agent_late(app) {
         return format!("{} does not answer · zendo doctor", crate::core::app::info::agent_label(app));
@@ -238,7 +238,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
             format!("{words} words · {saved}")
         }
 
-        _ if app.picker.view().list.is_some() => THEMES[app.picker.view().theme].name.to_string(),
+        _ if themes.list.is_some() => THEMES[themes.theme].name.to_string(),
         _ if crate::core::app::info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
         _ => crate::core::app::info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
     }
