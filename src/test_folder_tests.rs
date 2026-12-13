@@ -99,3 +99,24 @@ fn the_locks_of_a_checkout_are_in_one_folder() {
     assert_eq!(locks().parent(), Some(std::env::temp_dir().as_path()));
     assert!(locks().file_name().is_some_and(|n| n.to_string_lossy().starts_with("zendo-test-locks-")));
 }
+
+// AGENTS.md, Tests (D27-6): a folder whose parent is not there yet, as at the first run, also
+// comes by its real path, so two runs through a linked folder take the lock of one path.
+#[test]
+fn a_folder_under_a_new_parent_comes_by_its_real_path() {
+    let (real, link) = std::thread::Builder::new()
+        .name("a test of a new parent behind a link".into())
+        .spawn(|| {
+            let base = temp("zendo-test-new-parent");
+            let (real, link) = (base.join("real"), base.join("link"));
+            std::fs::create_dir_all(&real).unwrap();
+            std::os::unix::fs::symlink(&real, &link).unwrap();
+            assert_eq!(own(link.join("new/folder")), real.join("new/folder"), "the path in the real parent");
+            assert!(real.join("new").is_dir(), "the parent is made");
+            (real, link)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    assert!(!real.exists() && !link.exists(), "the end of the test removes its folders");
+}

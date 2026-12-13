@@ -47,9 +47,12 @@ pub fn tag() -> u64 {
 
 /// `path` belongs to the test of this thread. At the first call for the path the test waits for a
 /// run of the same test in another process to end, and removes what an interrupted earlier run left
-/// there; the end of the test removes the path. It gives the path in the real folder of its parent:
-/// the temporary folder of macOS, `/var/folders/…`, is a link to `/private/var/folders/…`, and
-/// zendo names some files by their real path.
+/// there; the end of the test removes the path. It gives the path in the real folder of its parent,
+/// which it makes when it is not there: the temporary folder of macOS, `/var/folders/…`, is a link
+/// to `/private/var/folders/…`, and zendo names some files by their real path. The real path hides
+/// two defects of zendo with a linked folder on macOS, #214 (a notes folder through a link updates
+/// only at the full walk) and #215 (the message of a left backup mixes real and link paths): their
+/// fixes bring back a test with a linked root.
 pub fn own(path: PathBuf) -> PathBuf {
     let path = real_parent(path);
     let new = TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_default().insert(path.clone());
@@ -62,10 +65,12 @@ pub fn own(path: PathBuf) -> PathBuf {
     path
 }
 
-/// `path` in the real folder of its parent, when the parent is there.
+/// `path` in the real folder of its parent, which it makes first: a first run and a later run take
+/// the lock of one path. The path stays as it is when its parent cannot be made.
 fn real_parent(path: PathBuf) -> PathBuf {
-    let real = path.parent().and_then(|p| p.canonicalize().ok()).zip(path.file_name()).map(|(p, name)| p.join(name));
-    real.unwrap_or(path)
+    let real = |parent: &Path| std::fs::create_dir_all(parent).and_then(|()| parent.canonicalize()).ok();
+    let found = path.parent().and_then(real).zip(path.file_name()).map(|(p, name)| p.join(name));
+    found.unwrap_or(path)
 }
 
 /// The folder of the locks of the tests of this checkout, in the temporary folder of the system
