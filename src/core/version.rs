@@ -10,6 +10,8 @@ pub struct Update {
     now: bool,
     /// A development build that install-dev.sh made: it does not upgrade (CMD-29).
     dev: bool,
+    /// A release build: it takes no commit of main (CMD-34).
+    release: bool,
 }
 
 /// What the upgrade of a development build says (CMD-29).
@@ -34,9 +36,10 @@ pub enum Out {
 }
 
 impl Update {
-    /// The version of a development build (`dev`) or of an installed one (CMD-29).
-    pub fn of_dev_build(dev: bool) -> Self {
-        Self { dev, ..Self::default() }
+    /// The version of a development build (`dev`, CMD-29), of a release build (`release`,
+    /// CMD-34), or of a build from git.
+    pub fn of_build(dev: bool, release: bool) -> Self {
+        Self { dev, release, ..Self::default() }
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
@@ -54,7 +57,9 @@ impl Update {
     }
 
     /// The answer of the check: the newer commit that it found, or none. True when it found one.
+    /// A release build takes no commit of main (CMD-34).
     fn found(&mut self, found: Option<String>) -> bool {
+        let found = found.filter(|_| !self.release);
         let newer = found.is_some();
         self.latest = found.or(self.latest.take());
         newer

@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "2"
-date: "2026-11-17"
+revision: "3"
+date: "2026-12-12"
 parent: "cli.md"
 prev: "keymap-wizard.md"
 next: "config-errors.md"
 level: "what zendo upgrade builds and repairs, the version, and the update suggestion"
-note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The user approved CMD-29 on 2026-12-09. On 2026-12-09 the user changed CMD-29: the mark is made when install-dev.sh builds. On 2026-12-10 the user decided that the upgrade asks the questions of doctor that changed: in the terminal, or in popups after the upgrade of the top bar (CMD-30, CMD-31, new identifiers, approved by the user on 2026-12-10)."
+note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The user approved CMD-29 on 2026-12-09. On 2026-12-09 the user changed CMD-29: the mark is made when install-dev.sh builds. On 2026-12-10 the user decided that the upgrade asks the questions of doctor that changed: in the terminal, or in popups after the upgrade of the top bar (CMD-30, CMD-31, new identifiers, approved by the user on 2026-12-10). Revision 3 adds CMD-35, from the plan of issue #190 (2026-12-12)."
 ---
 
 # Upgrade
@@ -33,6 +33,11 @@ starts, it looks for a newer version in the background (CMD-4). When there is on
 shows the message "new version available" and the button `[upgrade]`. A click on the button
 upgrades zendo and starts it again. The message names no commit and no key.
 
+**Release builds.** The release workflow builds zendo from a tag `vX.Y.Z` of `main` (ADR 0041). A
+release build suggests no update from the commits of `main` (CMD-34, in [Commands](cli.md)). Its
+`zendo upgrade` builds nothing: it prints the line of `install.sh`, which installs the newest
+release (CMD-35).
+
 ## Detailed requirements
 
 | ID     | Pattern  | Requirement                                                                                                                              | Source                             |
@@ -45,6 +50,7 @@ upgrades zendo and starts it again. The message names no commit and no key.
 | CMD-30 | Event    | When the user runs `zendo upgrade` in a terminal, the system shall run `zendo doctor --fix` with that terminal, so that it asks its questions there. | User, 2026-12-10 |
 | CMD-31 | Event    | When zendo starts again after the upgrade of its top bar (CMD-11), the system shall ask in popups the questions of `zendo doctor --fix` that the upgrade skipped: the trust of the hooks of zendo for Codex, and the font recipe, which runs `zendo setup fonts` in the `F5` terminal. | User, 2026-12-10 |
 | CMD-29 | Optional | Where zendo is a development build made by install-dev.sh, the system shall not upgrade, and `zendo upgrade` and the upgrade button shall say to run install-dev.sh. | User, 2026-12-09 |
+| CMD-35 | Optional | Where zendo is a release build, when the user runs `zendo upgrade`, the system shall print the line of `install.sh` in place of a build with cargo. | User, 2026-12-12 (plan of #190) |
 
 Tests that verify detailed requirements: `an_upgrade_ends_with_doctor_fix` (CMD-8),
 `this_checkout_is_the_zendo_repo` (CMD-9),
@@ -53,7 +59,9 @@ Tests that verify detailed requirements: `an_upgrade_ends_with_doctor_fix` (CMD-
 `the_upgrade_starts_its_programs_outside_the_folder_of_the_user` (CMD-22),
 `a_dev_build_does_not_upgrade`, `the_upgrade_button_of_a_dev_build_says_to_run_install_dev`,
 `the_upgrade_of_a_dev_build_says_to_run_install_dev` and
-`install_dev_marks_the_build_as_a_dev_build` (CMD-29).
+`install_dev_marks_the_build_as_a_dev_build` (CMD-29),
+`the_upgrade_of_a_release_build_gives_the_line_of_install_sh` and
+`the_upgrade_of_a_release_build_runs_no_cargo` (CMD-35).
 
 Revision 1 changed CMD-8: before, the upgrade ran `zendo setup` with the new program. Revision 2
 changed CMD-11: before, the hint named the commit and the key `U`; now the top bar has a button.

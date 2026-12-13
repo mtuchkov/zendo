@@ -1,0 +1,91 @@
+name: Release
+
+# A tag vX.Y.Z of a commit of main builds zendo for macOS and Linux and publishes a GitHub release
+# with the archives and SHA256SUMS (ADR 0041, plan of issue #190, 5.3a). The jobs have no cache:
+# a release builds from nothing. Each action is pinned by the full SHA of its tag.
+on:
+  push:
+    tags: [ "v*.*.*" ]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The tag names a commit of main, and its version is the version of Cargo.toml.
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Check the tag against main and Cargo.toml
+      run: sh .githooks/release-check.sh "$GITHUB_REF_NAME" origin/main
+
+  # Both macOS targets build on macos-latest; Linux builds on Ubuntu 22.04, so the binaries need
+  # glibc 2.35 or newer (D3 of the plan of issue #190). The macOS binaries are not signed (D2).
+  build:
+    name: build (${{ matrix.target }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { target: aarch64-apple-darwin, runner: macos-latest }
+        - { target: x86_64-apple-darwin, runner: macos-latest }
+        - { target: x86_64-unknown-linux-gnu, runner: ubuntu-22.04 }
+        - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Install Rust with the target
+      run: |
+        if ! command -v rustup >/dev/null; then
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+        fi
+        rustup toolchain install stable --profile minimal --target "$TARGET"
+        rustup default stable
+    - name: Build the release binary
+      env:
+        ZENDO_RELEASE: "1"
+      run: cargo build --release --locked --bin zendo --target "$TARGET"
+    - name: Pack the archive
+      run: |
+        archive="zendo-${GITHUB_REF_NAME#v}-$TARGET.tar.gz"
+        tar -czf "$archive" -C "target/$TARGET/release" zendo
+        echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: zendo-${{ matrix.target }}
+        path: ${{ env.ARCHIVE }}
+        if-no-files-found: error
+
+  # The only job that writes: it publishes the release of the tag with the four archives.
+  publish:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        path: dist
+        pattern: zendo-*
+        merge-multiple: true
+    - name: Write SHA256SUMS
+      working-directory: dist
+      run: sha256sum zendo-*.tar.gz > SHA256SUMS
+    - name: Create the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "zendo ${GITHUB_REF_NAME#v}" --verify-tag --generate-notes

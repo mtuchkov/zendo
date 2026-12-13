@@ -164,28 +164,22 @@ fn fake_program(dir: &Path, name: &str, marks: &Path) {
     std::process::Command::new("/bin/chmod").arg("755").arg(&path).status().unwrap();
 }
 
-// CMD-29: `zendo upgrade` of a development build says to run install-dev.sh, fails, and starts
-// neither git nor cargo. The upgrade runs in a child process of this test with a PATH of fake
-// programs: the test changes no environment of its own process.
-#[test]
-fn the_upgrade_of_a_dev_build_says_to_run_install_dev() {
-    const CHILD: &str = "ZENDO_TEST_DEV_UPGRADE_CHILD";
-    if std::env::var_os(CHILD).is_some() {
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        assert!(!runtime.block_on(upgrade(false, true, false)));
-        return;
-    }
-    let dir = std::env::temp_dir().join(format!("zendo-dev-upgrade-{}", std::process::id()));
+/// Runs the test `test` of this module again in a child process with the variable `child`, a
+/// home of its own and a PATH of fake git and cargo: the test changes no environment of its own
+/// process. Gives what the child said, after a check that its test passed, and the programs that
+/// it started.
+fn upgrade_in_child(test: &str, child: &str) -> (String, String) {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-upgrade-child-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let marks = dir.join("started");
     fake_program(&bin, "git", &marks);
     fake_program(&bin, "cargo", &marks);
-    let name = module_path!().split_once("::").map_or("", |(_, m)| m).to_string() + "::the_upgrade_of_a_dev_build_says_to_run_install_dev";
+    let name = module_path!().split_once("::").map_or("", |(_, m)| m).to_string() + "::" + test;
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args([name.as_str(), "--exact", "--nocapture", "--test-threads=1"])
-        .env(CHILD, "1")
+        .env(child, "1")
         .env("PATH", &bin)
         .env("HOME", &dir)
         .env_remove("XDG_CONFIG_HOME")
@@ -197,9 +191,39 @@ fn the_upgrade_of_a_dev_build_says_to_run_install_dev() {
         .unwrap();
     let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     assert!(out.status.success() && said.contains("1 passed"), "{said}");
+    (said, std::fs::read_to_string(&marks).unwrap_or_default())
+}
+
+/// In the child process of `upgrade_in_child`: `zendo upgrade` of the build `build` fails.
+fn upgrade_fails(build: Build) {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    assert!(!runtime.block_on(upgrade(false, build, false)));
+}
+
+// CMD-29: `zendo upgrade` of a development build says to run install-dev.sh, fails, and starts
+// neither git nor cargo.
+#[test]
+fn the_upgrade_of_a_dev_build_says_to_run_install_dev() {
+    const CHILD: &str = "ZENDO_TEST_DEV_UPGRADE_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        return upgrade_fails(Build::Dev);
+    }
+    let (said, started) = upgrade_in_child("the_upgrade_of_a_dev_build_says_to_run_install_dev", CHILD);
     assert!(said.contains("install-dev.sh"), "{said}");
-    assert!(!marks.exists(), "started: {}", std::fs::read_to_string(&marks).unwrap_or_default());
-    let _ = std::fs::remove_dir_all(&dir);
+    assert!(started.is_empty(), "started: {started}");
+}
+
+// CMD-35: `zendo upgrade` of a release build gives the line of install.sh in place of a build
+// with cargo: it fails, and starts neither git nor cargo.
+#[test]
+fn the_upgrade_of_a_release_build_runs_no_cargo() {
+    const CHILD: &str = "ZENDO_TEST_RELEASE_UPGRADE_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        return upgrade_fails(Build::Release);
+    }
+    let (said, started) = upgrade_in_child("the_upgrade_of_a_release_build_runs_no_cargo", CHILD);
+    assert!(said.contains(INSTALL_LINE), "{said}");
+    assert!(started.is_empty(), "started: {started}");
 }
 
 // CMD-30, CMD-31: `zendo upgrade` gives `zendo doctor --fix` its own input, so in a terminal the

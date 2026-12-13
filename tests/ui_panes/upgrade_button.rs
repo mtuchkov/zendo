@@ -64,3 +64,18 @@ async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
     assert!(!a.update.upgrade_now() && !a.quit);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// CMD-34: a release build suggests no update from the commits of main: a newer commit of main
+// shows no message and no upgrade button.
+#[tokio::test]
+async fn a_release_build_suggests_no_update_from_main() {
+    let root = repo("upgrade-button-release", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
+    let machine = zendo::core::app::Machine { release: true, ..zendo::runtime::machine() };
+    let mut a = App::on_machine(config(&root), machine).unwrap();
+    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
+    let flash = a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
+    assert!(!flash.contains("new version"), "{flash}");
+    let rows = draw(&mut a, 160, 30);
+    assert!(!rows[0].contains("new version available") && find(&rows, "[upgrade]").is_none(), "{}", rows[0]);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -29,10 +29,21 @@ fn the_version_runs_alone() {
 // does not quit, so no upgrade runs at the quit.
 #[test]
 fn a_dev_build_does_not_upgrade() {
-    let mut u = Update::of_dev_build(true);
+    let mut u = Update::of_build(true, false);
     assert_eq!(u.update(Msg::Upgrade), [Out::Flash(DEV_BUILD.into())]);
     assert!(DEV_BUILD.contains("install-dev.sh"), "{DEV_BUILD}");
     assert!(!u.upgrade_now());
-    let mut released = Update::of_dev_build(false);
+    let mut released = Update::of_build(false, false);
     assert_eq!(released.update(Msg::Upgrade), [Out::Quit]);
+}
+
+// CMD-34: a release build suggests no update from the commits of main: a newer commit of main
+// says nothing and stays out of the top bar; a build from git takes it.
+#[test]
+fn a_release_build_takes_no_commit_of_main() {
+    let mut u = Update::of_build(false, true);
+    assert_eq!(u.update(Msg::Found(Some("abc1234".into()))), []);
+    assert!(u.latest().is_none());
+    let mut from_git = Update::of_build(false, false);
+    assert_eq!(from_git.update(Msg::Found(Some("abc1234".into()))), [Out::Flash("a new version of zendo is available".into())]);
 }
