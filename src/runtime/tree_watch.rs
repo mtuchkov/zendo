@@ -105,6 +105,8 @@ fn next(revs: &mut u64) -> u64 {
 
 /// A full walk of the folder of the view, under the lock of the facts of the tree.
 fn full(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, rev: u64) -> Known {
+    #[cfg(test)]
+    held(&scan);
     let (walk, walked) = tell_found(told, sink, false, || {
         let (found, walked) = answer_walked(scan.clone(), true);
         (found, walked.map_or((None, Walked::default()), |(walk, walked)| (Some(walk), walked)))
@@ -215,6 +217,31 @@ fn round(root: &Path) {
 #[cfg(test)]
 pub(crate) fn rounds(root: &Path) -> usize {
     ROUNDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
+}
+
+/// The gates of the scans of the tree that tests hold, by their roots.
+#[cfg(test)]
+static HOLDS: std::sync::Mutex<Vec<(PathBuf, std::sync::Arc<crate::testing::waits::Signal>)>> = std::sync::Mutex::new(Vec::new());
+
+/// Holds each scan of the tree of `root`, of the source and of the command, until the test sets
+/// the gate that it gives: the answer of a scan comes at a point that the test knows.
+#[cfg(test)]
+pub(crate) fn hold(root: &Path) -> std::sync::Arc<crate::testing::waits::Signal> {
+    let gate = std::sync::Arc::new(crate::testing::waits::Signal::new());
+    let mut holds = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    holds.retain(|(known, _)| known != root);
+    holds.push((root.to_path_buf(), std::sync::Arc::clone(&gate)));
+    gate
+}
+
+/// The scan `scan` waits while a test holds the scans of its root, at most twice `WITHIN`, so that
+/// a test that never opens its gate ends, and fails.
+#[cfg(test)]
+pub(super) fn held(scan: &Scan) {
+    let gate = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| std::sync::Arc::clone(gate));
+    if let Some(gate) = gate {
+        let _ = gate.set_within(crate::testing::waits::WITHIN * 2);
+    }
 }
 
 #[cfg(test)]

@@ -466,7 +466,8 @@ fn background(buffer: &ratatui::buffer::Buffer, name: &str) -> Option<ratatui::s
 
 // ASYNC-1: the loop never waits for a command. The user confirms the delete of a file, whose
 // answer the fake disk holds until the test lets it go, and moves the cursor of the tree two rows
-// down: the screen shows the cursor on its new row while the delete still runs.
+// down: the screen shows the cursor on its new row while the delete still runs. The scans of the
+// tree wait for a gate of the test, so the first key comes after their answer (#231).
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_key_is_handled_while_a_command_runs() {
@@ -485,6 +486,7 @@ async fn a_key_is_handled_while_a_command_runs() {
     let mut start = Start { first, ..Start::default() };
     let flushes = Flushes::default();
     let shown = std::sync::Arc::clone(&flushes);
+    let scans = crate::runtime::tree_watch::hold(&root);
     let (_, (selected, sent)) = recorded(&mut app, &mut start, (begin_slow_delete, &flushes), move |keys| {
         // The first frame that shows `name`.
         let found = |name: &str| lock(&shown).iter().find(|(_, text, ..)| text.contains(name)).map(|(.., buffer)| buffer.clone());
@@ -492,7 +494,13 @@ async fn a_key_is_handled_while_a_command_runs() {
             wait_until(&format!("a frame that shows {name}"), || found(name).is_some());
             found(name).unwrap_or_default()
         };
+        // The head of the tree names `**/docs/**` before the scan answers, when the tree has no
+        // row and the key would unfold nothing: the scans wait for the gate, so no frame has the
+        // row of the folder yet. The row comes with the answer of the scan.
         frame_with("docs/");
+        assert!(found("] docs/").is_none(), "the row of the folder before the answer of the scan");
+        scans.set();
+        frame_with("] docs/");
         let _ = keys.send(key_of(KeyCode::Char('='), KeyModifiers::NONE));
         // The cursor is on the folder: its background is the one of the cursor.
         // The tree shows the names of the notes with no `.md`.
