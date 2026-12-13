@@ -2,7 +2,7 @@
 use super::*;
 
 fn flash_of(app: &App) -> String {
-    app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+    app.status.view().said.unwrap_or_default()
 }
 
 // CODEXCLI-4: a component says `{agent}` and `{cli}`; the root shows the names of the agent of the

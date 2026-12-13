@@ -150,15 +150,13 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
 fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
-        Msg::CommandFailed { command, error } => crate::core::app::info::flash(app, format!("zendo: {command} failed: {error}")),
+        Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::NoteWritten { path, result } => crate::core::app::files::note_written(app, cmds, path, result),
         Msg::SpareMade(room) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Spare(room))),
         Msg::NoteHashed { body, hash } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Hashed { body, hash })),
         Msg::WritesEnded { path, done } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::Ended { path, done })),
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
-        Msg::WatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of {why} did not start: changes show within a second")),
-        Msg::TreeWatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of the folders of the tree did not start ({why}): changes show within 5 seconds")),
         Msg::WatchLimit(msg) => crate::core::app::watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),

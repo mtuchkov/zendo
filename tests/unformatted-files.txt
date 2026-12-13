@@ -370,8 +370,6 @@ src/core/side_chats.rs
 src/core/side_chats/names.rs
 src/core/side_chats_tests.rs
 src/core/side_tests.rs
-src/core/status.rs
-src/core/status_tests.rs
 src/core/syntax_ask.rs
 src/core/syntax_ask_tests.rs
 src/core/tabs.rs

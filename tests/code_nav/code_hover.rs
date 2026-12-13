@@ -179,7 +179,7 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
     a.focus_on(zendo::core::app::Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| matches!(rust(a, &a.cfg.root), State::Reading { percent: Some(42), .. })).await;
     let (x, y) = cell_of(&mut a, "Store::new", 2);
-    let flash = |a: &App| a.status.flash().clone().map(|(text, _)| text);
+    let flash = |a: &App| a.status.view().said;
     let before = flash(&a);
     point_at(&mut a, (x, y));
     let pause = a.now().instant + Duration::from_millis(600);

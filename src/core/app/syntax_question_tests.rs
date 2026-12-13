@@ -136,7 +136,7 @@ fn a_yes_without_the_chat_says_so() {
     app.cfg.offline = true;
     found(&mut app, &["proto"]);
     let cmds = press(&mut app, "yes");
-    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = app.status.view().said.unwrap_or_default();
     assert!(flash.contains("the question comes again at the next start"), "{flash}");
     assert!(!cmds.iter().any(|c| matches!(c, Cmd::SetConfig { .. })), "{cmds:?}");
 }

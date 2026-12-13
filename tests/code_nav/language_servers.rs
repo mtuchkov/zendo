@@ -107,7 +107,8 @@ async fn a_failed_server_turns_off_only_navigation() {
     let missing = json!([p.dir.join("bin/no-such-server")]);
     let mut a = App::new(p.config_with(&format!("[lsp.rust]\ncommand = {missing}\non = [{}]\n", json!(p.root)))).unwrap();
     until(&mut a, "the failure of the server", |a| matches!(rust(a, &a.cfg.root), State::Failed { .. })).await;
-    let first = a.status.flash().clone();
+    // The message and the end of its time: a new flash of the same words ends later.
+    let first = a.status.view().said.zip(a.status.ends_at());
     let said = first.clone().map(|(text, _)| text).unwrap_or_default();
     assert!(said.starts_with("no-such-server is missing, so code navigation of rust is off"), "{said}");
     a.open_file(p.root.join("src/main.rs"));
@@ -125,7 +126,8 @@ async fn a_failed_server_turns_off_only_navigation() {
     let user = a.agent.threads()[key].items.iter().any(|i| matches!(i, zendo::core::app::Item::User(q) if q.contains("what is in it")));
     assert!(user, "the agent got the question: {:?}", a.agent.threads()[key].items.iter().collect::<Vec<_>>());
     // A second word would be a new flash with a later time.
-    assert!(a.status.flash().as_ref().is_none_or(|f| !f.0.contains("is missing") || Some(f) == first.as_ref()), "said once: {:?}", a.status.flash());
+    let now = a.status.view().said.zip(a.status.ends_at());
+    assert!(now.as_ref().is_none_or(|f| !f.0.contains("is missing") || Some(f) == first.as_ref()), "said once: {now:?}");
 }
 
 // LSP-19: in a location that the user does not trust, no server starts.
@@ -153,7 +155,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     let waits = |a: &App| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > a.now.instant);
     until(&mut a, "the wait of the server for its next start", waits).await;
     assert_eq!(p.starts(), 2, "the first new start is at once");
-    let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert!(flash.starts_with("rust-analyzer failed, so code navigation of rust is off"), "{flash}");
     // VIEW-11: the model wakes at each second that the tab row shows, then at the new start; the
     // frames draw with the time of the model.
@@ -178,7 +180,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     until(&mut a, "the next failure of the server, a minute later", |a| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > second)).await;
     assert_eq!(p.starts(), 3, "it started again a minute later");
     // A second word would come with the failure of this step and show for its 4 s.
-    assert!(a.status.flash().as_ref().is_none_or(|(t, _)| !t.starts_with("rust-analyzer")), "said once: {:?}", a.status.flash());
+    assert!(a.status.view().said.is_none_or(|t| !t.starts_with("rust-analyzer")), "said once: {:?}", a.status.view().said);
 }
 
 // LSP-21: the choice of an agent session whose checkout has the language starts its server; the

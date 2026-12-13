@@ -188,7 +188,7 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
     let (mut app, executor, mut answers) = quitting("fails\n");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
-    let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    let said = app.status.view().said.unwrap_or_default();
     assert!(said.contains("not saved") && said.contains("quit again"), "{said}");
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::input::quit);
     cmds.into_iter().for_each(|c| executor.run(c));
@@ -1044,7 +1044,7 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
     assert_eq!(app.docs.texts_in_no_file().len(), 2, "two texts in no file");
     quit(&mut app, &executor);
     assert!(!app.quit, "the quit stays open once");
-    let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    let said = app.status.view().said.unwrap_or_default();
     assert!(said.contains("probe-q-bk-1.md") && said.contains("probe-q-bk-2.md"), "{said}");
 }
 
@@ -1066,7 +1066,7 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
             executor.drain(&mut answers, |answer| crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c))).await;
             quit(&mut app, &executor);
             assert!(!app.quit, "the first quit stays");
-            let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+            let said = app.status.view().said.unwrap_or_default();
             assert!(said.contains(&name) && said.contains("waits for the choice of a version"), "{said}");
             quit(&mut app, &executor);
             assert!(app.quit, "the second quit leaves");
@@ -1130,7 +1130,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     assert!(!app.quit);
     let found = crate::core::app::conflicts::Found::Failed("no room".into());
     drop(crate::core::app::step::update(&mut app, Msg::Backup { path: PathBuf::from("/exit/p15-bk-2.md"), found }, crate::runtime::clock::now()));
-    let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    let said = app.status.view().said.unwrap_or_default();
     assert!(said.contains("p15-bk-2.md") && said.contains("zendo stays open"), "{said}");
 }
 
@@ -1549,7 +1549,7 @@ async fn a_second_rename_of_a_folder_waits_for_the_first() {
         let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
         tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
         tree_now(&mut app, &executor, folder_rename(&root, "f", "h"));
-        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        let said = app.status.view().said.unwrap_or_default();
         moves_now(&mut app, &executor, &root, &[("f/a.md", "f/b.md")]);
         saves_now(&mut app, &executor, &root, &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")], false);
         all_answers(&mut app, &executor, &mut answers).await;
@@ -1601,7 +1601,7 @@ async fn a_new_file_in_a_renamed_folder(name: &str, perform: super::super::execu
     let make = |name: &str| crate::core::app::FileOp::Make { path: notes.join(name), title: Some("N".into()), template: None };
     tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
     tree_now(&mut app, &executor, make("f/n.md"));
-    let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let said = app.status.view().said.unwrap_or_default();
     all_answers(&mut app, &executor, &mut answers).await;
     tree_now(&mut app, &executor, make("g/n.md"));
     // The answer of the new file opens it in the editor.
@@ -1654,7 +1654,7 @@ async fn four_title_moves_end_at_the_last_name() {
         let moves = [("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md"), ("b.md", "a.md")];
         let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &moves, Some(("a.md", "# A\n1\n"))), false);
         all_answers(&mut app, &executor, &mut answers).await;
-        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        let said = app.status.view().said.unwrap_or_default();
         let waits = app.docs.moves_wait();
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
@@ -1709,7 +1709,7 @@ async fn a_refused_title_move_takes_back_each_move_after_it() {
         let moves = [("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md"), ("b.md", "a.md")];
         let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &moves, Some(("a.md", "# A\n1\n"))), false);
         all_answers(&mut app, &executor, &mut answers).await;
-        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        let said = app.status.view().said.unwrap_or_default();
         let waits = app.docs.moves_wait();
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], false);
         all_answers(&mut app, &executor, &mut answers).await;

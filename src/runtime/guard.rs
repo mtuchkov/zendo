@@ -110,7 +110,7 @@ impl Asked {
     /// The messages of the command `name` that failed with `error`: its own answer, which ends
     /// the wait of the core, and for an answer that holds no failure, the failure beside it.
     fn failed(self, name: String, error: String) -> Vec<Msg> {
-        let told = Msg::CommandFailed { command: name, error: error.clone() };
+        let told = Msg::Status(crate::core::status::Msg::CommandFailed { command: name, error: error.clone() });
         match self.told(error) {
             (Some(answer), true) => vec![answer],
             (answer, _) => answer.into_iter().chain([told]).collect(),

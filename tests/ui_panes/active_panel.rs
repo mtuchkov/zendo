@@ -197,7 +197,7 @@ async fn the_music_key_works_in_the_float() {
     assert!(a.docs.writer().float().is_some());
     let on = a.music.on;
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
-    let said = a.status.flash().as_ref().is_some_and(|(text, _)| text.contains("music"));
+    let said = a.status.view().said.is_some_and(|text| text.contains("music"));
     assert!(a.music.on != on || said, "alt-m in the float");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

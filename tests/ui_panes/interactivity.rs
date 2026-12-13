@@ -140,7 +140,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     let (root, mut a) = click_a_step_at("inter-past-end", 40, &["kept one", "kept two"]);
     let last = *zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows.last().expect("rows");
     assert_eq!(a.docs.writer().view().row(), last, "at the row of the last line");
-    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(window_lines(&a), Some(vec!["kept one".to_string(), "kept two".into()]), "the output of the step");
     assert_eq!(window_label(&a).as_deref(), Some("↩ Read docs/a.md · 2 lines"), "the title of the step and the lines of its output (W2R-5, W2R-7)");
@@ -248,7 +248,7 @@ async fn a_step_at_a_line_of_its_file_opens_no_window() {
 #[tokio::test]
 async fn a_step_past_the_end_without_output_opens_no_window() {
     let (root, a) = click_a_step_at("inter-past-end-empty", 40, &[]);
-    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(window_lines(&a), None);
     let _ = std::fs::remove_dir_all(&root);

@@ -630,7 +630,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 68] = [
+    let named: [(&str, &str); 66] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
         ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
         ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),
@@ -639,7 +639,6 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once),
         ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)"),
-        ("CommandFailed", change),
         ("ConfigSet", change),
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
         ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
@@ -652,15 +651,14 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Mouse", "the short timer of a drag at the edge of the transcript, an input of the loop, and the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
         ("Music", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
         ("QuestionNotSent", change), ("RecapInput", keyed), ("Rekey", "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)"), ("Resize", input),
-        ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StructureLoaded", ordered), ("SyncLabel", event),
+        ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once),
+        ("Status", "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once"), ("StructureLoaded", ordered), ("SyncLabel", event),
         ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1)"),
         ("SyntaxesChanged", "the news of the source of the plugin folder of the syntaxes: the core asks for a load (SYNTAX-5)"),
         ("SyntaxesLoaded", change), ("TermFailed", change), ("Terms", event), ("Tick", input), ("Tips", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
-        ("TreeWatchFailed", "the news of the source of the tree: a watch that does not start is told once"),
         ("Version", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
-        ("WatchFailed", "the news of the source of the disk: a watch that does not start is told once"),
         ("WatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the question asks once in a run (FILES-104)"),
         ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),
     ];

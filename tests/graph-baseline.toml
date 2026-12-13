@@ -15,7 +15,7 @@ graph_cross_edges = 1280
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
 # of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
 # a method of the child that is a view.
-graph_core_cross_edges = 723
+graph_core_cross_edges = 719
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -26,7 +26,7 @@ graph_split_structs = 67
 # delegation of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A
 # call of a method on a parameter whose type is a model of another component reads it, but for
 # `update`, `view` and `draw`.
-graph_foreign_reads = 454
+graph_foreign_reads = 450
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
@@ -41,7 +41,7 @@ graph_core_to_io = 416
 # function or a view of their own (COMP-1). A view is a `view` or a `draw` that draws into a
 # `&mut Frame`, or that reads its model and gives a value that is no reference, no option, no
 # number and no text: a getter named `view` is none.
-tea_components_without_shape = 32
+tea_components_without_shape = 31
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
 # source is not the parent of the target: a child that names its parent or the root, a sibling
@@ -56,7 +56,7 @@ tea_edges_past_the_parent = 238
 # also in a Box, an Rc or an Arc, an enum of the child whose name ends with `Msg` or `Cmd`, or an
 # enum that one of them carries directly (an answer), and no other field holds a type of a
 # component other than the parent (#243). #187 lowers it with each component.
-tea_flat_messages = 127
+tea_flat_messages = 124
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).

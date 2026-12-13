@@ -165,7 +165,7 @@ pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
     }
     crate::core::app::write_large::autosave(app, cmds, AUTOSAVE);
     // A message whose time is over goes; the next that waits shows (ENV-7).
-    app.status.update(crate::core::status::Msg::Tick(app.now.instant));
+    app.status.update(crate::core::status::Msg::Tick, app.now.instant);
 }
 
 /// While something on the screen moves with the time and no message comes for it, the

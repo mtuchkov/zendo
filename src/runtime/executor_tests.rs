@@ -362,7 +362,7 @@ async fn a_panic_in_a_plain_command_gives_an_answer() {
     executor.run(Cmd::Tips { ask: crate::core::tips::Cmd::Load(Default::default()), layers: Default::default() });
     let got = tokio::time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
-    assert!(matches!(&got, Ok(Some(Msg::CommandFailed { command, error })) if command == "Tips" && error.contains("a defect in a read")), "{got:?}");
+    assert!(matches!(&got, Ok(Some(Msg::Status(crate::core::status::Msg::CommandFailed { command, error }))) if command == "Tips" && error.contains("a defect in a read")), "{got:?}");
 }
 
 // DOC-3, TICKET-10 (D25-5): the highlight goes through the dedupe of the executor: a frame whose

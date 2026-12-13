@@ -122,7 +122,7 @@ async fn busy_terminals_show_the_command() {
         wait(&mut a, "the terminal runs its command", |a| a.agent.cli().busy(i));
     }
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
-    let flash = a.status.flash().as_ref().map(|(text, _)| text.to_string()).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert!(flash.contains("run: sudo sysctl -w fs.inotify.max_user_watches=32768"), "{flash}");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

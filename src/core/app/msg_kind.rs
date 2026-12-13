@@ -11,7 +11,6 @@ impl Msg {
             Msg::Focus(_) => "Focus",
             Msg::Resize { .. } => "Resize",
             Msg::Keyboard { .. } => "Keyboard",
-            Msg::CommandFailed { .. } => "CommandFailed",
             Msg::Agent(_) => "Agent",
             Msg::Tick => "Tick",
             Msg::Found(_) => "Found",
@@ -37,9 +36,8 @@ impl Msg {
             Msg::WritesEnded { .. } => "WritesEnded",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",
-            Msg::WatchFailed(_) => "WatchFailed",
+            Msg::Status(_) => "Status",
             Msg::WatchLimit(_) => "WatchLimit",
-            Msg::TreeWatchFailed(_) => "TreeWatchFailed",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",
@@ -93,7 +91,7 @@ impl Msg {
             Msg::Lsp(_) => "Lsp",
             Msg::TabsWhose { .. } => "TabsWhose",
             // The messages that `kind` names itself.
-            Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::CommandFailed { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
+            Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
             Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Highlighted | Msg::Diffed(..) | Msg::DiffFailed(_) | Msg::DeltaTold { .. } | Msg::Drawn { .. } | Msg::Frame => self.kind(),
         }
     }

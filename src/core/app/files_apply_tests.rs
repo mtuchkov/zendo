@@ -102,7 +102,7 @@ fn a_refused_move_goes_back() {
     assert!(app.docs.files().notes().iter().any(|n| n.path == old) && !app.docs.files().notes().iter().any(|n| n.path == new));
     assert_eq!(app.docs.work().visit().map(|v| &v.path), Some(&old), "the visit has the old name");
     assert!(app.docs.writes().waits(&old) && !app.docs.writes().waits(&new), "the write that waits keeps the old name");
-    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = app.status.view().said.unwrap_or_default();
     assert!(flash.contains("disk full"), "{flash}");
 }
 
@@ -523,7 +523,7 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
         crate::core::app::step::finish(app, cmds).iter().any(|cmd| matches!(cmd, Cmd::File(FileOp::Delete { .. })))
     };
     assert!(!deleted(&mut app), "the delete waits for the move");
-    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(app.status.view().said.is_some_and(|text| text.contains("waits")), "the screen says why");
     for (old, target) in [(&a, &b), (&b, &c)] {
         let done = Msg::FileDone { op: FileOp::Move { old: old.clone(), target: target.clone(), done: None }, result: Ok(None) };
         drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
@@ -556,7 +556,7 @@ fn a_rename_onto_the_name_of_a_waiting_move_waits_for_it() {
     let mut app = moving_twice(&a, &b, &c);
     let x = PathBuf::from("/r/docs/notes/x.md");
     assert!(!goes(&mut app, FileOp::Move { old: x.clone(), target: c.clone(), done: Some("renamed") }), "the rename waits for the move");
-    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(app.status.view().said.is_some_and(|text| text.contains("waits")), "the screen says why");
     assert!(!goes(&mut app, FileOp::Make { path: c.clone(), title: None, template: None }), "a new file there waits too");
     assert!(!goes(&mut app, FileOp::Move { old: x.clone(), target: b.clone(), done: Some("renamed") }), "the name of the first move waits too");
     assert!(goes(&mut app, FileOp::Move { old: x, target: PathBuf::from("/r/docs/notes/y.md"), done: Some("renamed") }), "another name goes");
@@ -569,7 +569,7 @@ fn a_rename_of_a_note_whose_move_waits_waits_for_it() {
     let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
     let mut app = moving_twice(&a, &b, &c);
     assert!(!goes(&mut app, FileOp::Move { old: c, target: PathBuf::from("/r/docs/notes/d.md"), done: Some("renamed") }), "the rename waits for the move");
-    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(app.status.view().said.is_some_and(|text| text.contains("waits")), "the screen says why");
 }
 
 #[test]
@@ -582,7 +582,7 @@ fn a_folder_operation_on_the_names_of_a_waiting_move_waits_for_it() {
     assert!(!goes(&mut app, FileOp::MakeFolder { path: c.clone() }), "a folder at the target");
     assert!(!goes(&mut app, FileOp::Move { old: notes.clone(), target: PathBuf::from("/r/docs/n2"), done: Some("renamed") }), "a rename of the folder");
     assert!(!goes(&mut app, FileOp::Delete { path: notes }), "a delete of the folder");
-    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(app.status.view().said.is_some_and(|text| text.contains("waits")), "the screen says why");
     assert!(goes(&mut app, FileOp::MakeFolder { path: PathBuf::from("/r/docs/notes-old") }), "a folder with a longer name goes");
 }
 
@@ -596,7 +596,7 @@ fn a_name_inside_the_target_of_a_waiting_move_waits_for_it() {
     assert!(!goes(&mut app, FileOp::Make { path: c.join("x.md"), title: None, template: None }), "a file inside the target");
     let x = PathBuf::from("/r/docs/notes/x.md");
     assert!(!goes(&mut app, FileOp::Move { old: x.clone(), target: c.join("y.md"), done: Some("moved") }), "a move inside the target");
-    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(app.status.view().said.is_some_and(|text| text.contains("waits")), "the screen says why");
     assert!(goes(&mut app, FileOp::Move { old: x, target: PathBuf::from("/r/docs/notes/c.md.old"), done: Some("renamed") }), "a name beside it goes");
 }
 
@@ -651,7 +651,7 @@ fn a_rename_of_a_folder_that_holds_a_waiting_tree_move_waits() {
     let rename = |old: &str, target: &str| FileOp::Move { old: at(old), target: at(target), done: Some("renamed") };
     assert!(goes(&mut app, rename("p/f", "p/g")), "the first rename goes");
     assert!(!goes(&mut app, rename("p", "q")), "the rename of the folder that holds it waits");
-    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(app.status.view().said.is_some_and(|text| text.contains("waits")), "the screen says why");
     let done = Msg::FileDone { op: rename("p/f", "p/g"), result: Ok(None) };
     drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
     assert!(goes(&mut app, rename("p", "q")), "after the answer it goes");
@@ -679,7 +679,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
     let said = crate::core::app::step::finish(&mut app, cmds);
     assert!(!said.iter().any(|cmd| matches!(cmd, Cmd::File(_))), "{said:?}");
-    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(app.status.view().said.is_some_and(|text| text.contains("waits")), "the screen says why");
     assert_eq!(text(&app), Some(typed.clone()), "the question stays with the typed name");
     // B4B-261, B4B-280: the line of the question on the screen shows the typed name, the way out
     // and why it waits, also on 80 columns.
@@ -817,7 +817,7 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
     let mut cmds = crate::core::app::Commands::default();
     crate::core::app::files_open::open_refused(&mut app, &mut cmds, first, at("f/b.md"), "No such file or directory (os error 2)".to_string());
     assert_eq!(app.docs.files().opening(), Some(&at("f/b.md")), "the open of now still waits");
-    assert!(!app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("No such file")), "{:?}", app.status.flash());
+    assert!(!app.status.view().said.is_some_and(|text| text.contains("No such file")), "{:?}", app.status.view().said);
 }
 
 #[test]

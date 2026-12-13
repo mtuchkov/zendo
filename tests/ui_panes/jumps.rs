@@ -114,7 +114,7 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     assert_eq!(cursor_row(&mut a), "Assignment");
     assert!(button(&mut a).is_some_and(|(_, row)| row.contains("Assignment")), "{:?}", button(&mut a));
     ctrl_click(&mut a, "nothing", 2);
-    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("#nothing is not found")));
+    assert!(a.status.view().said.is_some_and(|f| f.contains("#nothing is not found")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -193,7 +193,7 @@ async fn the_float_has_no_jumps() {
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     assert!(a.docs.writer().float().is_some(), "the float stays");
     assert!(last_jump(&a).is_none());
-    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("not from the float")), "LINK-13: it says so");
+    assert!(a.status.view().said.is_some_and(|f| f.contains("not from the float")), "LINK-13: it says so");
     let _ = std::fs::remove_dir_all(&root);
 }
 

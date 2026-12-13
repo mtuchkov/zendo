@@ -16,8 +16,7 @@ pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, fo
     // A keep that fails after the quit stayed for its text: the message keeps the words of the
     // quit (WRITE-7, S74-26).
     if failed && !app.quit && app.docs.writes().stopped_for(&path) && app.docs.texts_in_no_file().contains(&path) {
-        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-        crate::core::app::info::flash(app, format!("{said} · zendo stays open: quit again to leave without it"));
+        app.status.update(crate::core::status::Msg::Append("zendo stays open: quit again to leave without it".into()), app.now.instant);
     }
 }
 

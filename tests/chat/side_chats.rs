@@ -198,7 +198,7 @@ fn side_app(name: &str, env: &[(&str, &str)]) -> (PathBuf, App) {
 
 /// The status line that shows.
 fn flash(a: &App) -> String {
-    a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default()
+    a.status.view().said.unwrap_or_default()
 }
 
 /// Type `q` into the chat input and send it.

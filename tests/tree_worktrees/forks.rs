@@ -170,7 +170,7 @@ fn server(a: &App, session: usize) -> Ctx {
 }
 
 fn flash(a: &App) -> String {
-    a.status.flash().as_ref().map(|(m, _)| m.clone()).unwrap_or_default()
+    a.status.view().said.unwrap_or_default()
 }
 
 fn remove(dirs: &[&Path]) {

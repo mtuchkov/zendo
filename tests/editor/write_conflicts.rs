@@ -176,7 +176,7 @@ async fn no_valid_version_shows_a_failure_and_looks_again() {
     std::fs::write(backup(&path), b"\xfe\xff").unwrap();
     let mut a = app(&root);
     a.tick();
-    let said = a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    let said = a.status.view().said.unwrap_or_default();
     assert!(said.contains("2026-11-20-a.md~~") && said.contains("delete"), "{said}");
     assert_eq!(std::fs::read(&path).unwrap(), b"\xff\xfe");
     assert_eq!(std::fs::read(backup(&path)).unwrap(), b"\xfe\xff");
@@ -187,7 +187,7 @@ async fn no_valid_version_shows_a_failure_and_looks_again() {
 }
 
 fn flash(a: &App) -> String {
-    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
+    a.status.view().said.unwrap_or_default()
 }
 
 /// A conflict of the first line of A: the file has the version from outside, `name~~` the text of

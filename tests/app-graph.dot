@@ -1469,6 +1469,7 @@ digraph app {
     label="core::status";
     "core::status::fn" [label="fn", shape=note];
     "core::status::Status" [label="Status"];
+    "core::status::Shown" [label="Shown"];
     "core::status::Msg" [label="Msg"];
   }
   subgraph "cluster_core::syntax_ask" {
@@ -4748,7 +4749,7 @@ digraph app {
   "core::app::conflict::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::At" [label="reads"];
-  "core::app::conflict::fn" -> "core::status::Status" [label="reads"];
+  "core::app::conflict::fn" -> "core::status::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::ui::conflict::fn" [label="uses"];
   "core::app::conflict::fn" -> "docs::disk::Stamp" [label="uses"];
   "core::app::conflict::fn" -> "keys::Keymap" [label="reads"];
@@ -6072,6 +6073,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::pointer::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
+  "core::app::msg::Msg" -> "core::status::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::syntax_ask::SyntaxMsg" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Files" [label="has"];
@@ -7221,7 +7223,7 @@ digraph app {
   "core::app::write_large::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::write_large::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::write_large::fn" -> "core::shared::At" [label="reads"];
-  "core::app::write_large::fn" -> "core::status::Status" [label="reads"];
+  "core::app::write_large::fn" -> "core::status::Msg" [label="uses"];
   "core::app::write_large::fn" -> "core::work::fn" [label="uses"];
   "core::app::write_large::fn" -> "keys::act::resolve::fn" [label="uses"];
   "core::app::write_rows::RowSpan" -> "text::editor::fn" [label="uses"];
@@ -8172,6 +8174,7 @@ digraph app {
   "core::side_chats::Msg" -> "core::shared::Outgoing" [label="has"];
   "core::side_chats::Out" -> "core::shared::Outgoing" [label="has"];
   "core::status::Status" -> "core::status::fn" [label="uses"];
+  "core::status::Status" -> "core::status::Shown" [label="uses"];
   "core::status::Status" -> "core::status::Msg" [label="uses"];
   "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::fn" [label="uses"];
   "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::SyntaxMsg" [label="uses"];
@@ -10279,6 +10282,7 @@ digraph app {
   "runtime::guard::Asked" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::guard::Asked" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::shared::latest::Ticket" [label="has"];
+  "runtime::guard::Asked" -> "core::status::Msg" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::StructureNow" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::Opened" [label="uses"];
   "runtime::guard::Asked" -> "docs::tree::base::BaseSaid" [label="uses"];
@@ -10556,6 +10560,7 @@ digraph app {
   "runtime::sources::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::sources::fn" -> "core::background::Msg" [label="uses"];
   "runtime::sources::fn" -> "core::board_link::BoardWatch" [label="uses"];
+  "runtime::sources::fn" -> "core::status::Msg" [label="uses"];
   "runtime::sources::fn" -> "docs::disk::Look" [label="uses"];
   "runtime::sources::fn" -> "docs::disk::Seen" [label="uses"];
   "runtime::sources::fn" -> "docs::tree::scan::Scan" [label="uses"];
@@ -10806,6 +10811,7 @@ digraph app {
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::Watcher" [label="implements"];
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::fn" [label="uses"];
   "runtime::tree_watching::Watching" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::tree_watching::Watching" -> "core::status::Msg" [label="uses"];
   "runtime::tree_watching::Watching" -> "core::watch_limit::Msg" [label="uses"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Heard" [label="uses"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Refused" [label="uses"];

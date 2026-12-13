@@ -306,7 +306,7 @@ fn nothing_runs_while_nothing_changes() {
     let shows = end.duration_since(rest.instant);
     assert!(shows > Duration::from_secs(3) && shows < Duration::from_secs(5), "{shows:?}");
     zendo::core::app::step::update(&mut core, Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
-    assert!(core.status.flash().is_none() && zendo::core::app::wake::next_wake(&core).is_none(), "the timer message ended it");
+    assert!(core.status.view().said.is_none() && zendo::core::app::wake::next_wake(&core).is_none(), "the timer message ended it");
     // A change of the text in write mode is saved after a pause, with no key.
     let typed = later(rest, 10_000);
     zendo::core::app::step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)), typed);
@@ -504,7 +504,7 @@ fn agent(core: &mut zendo::core::app::App, msg: zendo::core::agent::Msg) {
 
 /// The message of the status bar, or no text.
 fn flash(core: &zendo::core::app::App) -> String {
-    core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+    core.status.view().said.unwrap_or_default()
 }
 
 // FAIL-1, FAIL-4: a notes folder that the runtime cannot read keeps the documents of the model;
@@ -601,11 +601,12 @@ fn a_scan_places_its_new_group_in_a_thread() {
 #[test]
 fn a_command_that_failed_shows_its_failure() {
     let (mut core, at, _root) = bare("command-failed");
-    zendo::core::app::step::update(&mut core, Msg::CommandFailed { command: "Tips".into(), error: "a defect in zendo: no file".into() }, at);
-    let shown = core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let failed = zendo::core::status::Msg::CommandFailed { command: "Tips".into(), error: "a defect in zendo: no file".into() };
+    zendo::core::app::step::update(&mut core, Msg::Status(failed), at);
+    let shown = core.status.view().said.unwrap_or_default();
     assert!(shown.contains("Tips") && shown.contains("a defect in zendo: no file"), "the status bar: {shown:?}");
     zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 100));
-    assert!(core.status.flash().is_some(), "the model goes on");
+    assert!(core.status.view().said.is_some(), "the model goes on");
 }
 
 // MSG-1: each event of the terminal becomes a message, a value that says what occurred.
@@ -758,7 +759,7 @@ fn select(a: &mut App, rel: &str) {
 
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.
 fn has_note(a: &App, root: &std::path::Path, rel: &str) -> bool {
-    let said = a.status.flash().as_ref().is_some_and(|(text, _)| text.contains("deleted"));
+    let said = a.status.view().said.is_some_and(|text| text.contains("deleted"));
     a.docs.files().notes().iter().any(|note| note.path == root.join(rel)) && !said
 }
 
@@ -829,7 +830,7 @@ fn the_result_of_a_command_comes_back_as_a_message() {
     let second = delete_of_selected(&mut a);
     a.send(Msg::FileDone { op: second, result: Err(zendo::core::app::Refusal::Failed("permission denied".into())) });
     assert!(shows(&a, "docs/locked/b.md"), "the second delete failed");
-    let said = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let said = a.status.view().said.unwrap_or_default();
     assert!(said.starts_with("delete failed"), "the failure shows: {said}");
     let screen = draw(&mut a, 140, 30).join("\n");
     assert_eq!(screen.matches("delete failed").count(), 1, "the failure shows once: {screen}");

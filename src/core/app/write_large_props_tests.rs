@@ -72,7 +72,7 @@ struct World {
     exited: bool,
     /// The last event was a quit that kept zendo open.
     warned: bool,
-    /// The message of the status line, with the time when it was said.
+    /// The message of the status line, with the end of its time: a new word ends later.
     flash: Option<(String, Instant)>,
     /// What the case did, for the share of the cases that reach each part.
     keys: bool,
@@ -118,7 +118,7 @@ impl World {
         }
         // A message counts once, when it is said: a message shows for a while, and the same one
         // at a later event is no new word (A6W-200).
-        let said = self.app.status.flash().clone();
+        let said = self.app.status.view().said.zip(self.app.status.ends_at());
         if let Some(said) = said.filter(|said| self.flash.as_ref() != Some(said)) {
             self.flash = Some(said.clone());
             self.said.push((self.event, said.0, !self.app.quit));

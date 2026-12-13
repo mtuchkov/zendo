@@ -360,14 +360,14 @@ async fn an_error_of_the_light_model_shows_once() {
     let mut a = app(&root);
     a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
     ask(&mut a, 0, "first question").await;
-    until(&mut a, "the error of the light model", |a| a.status.flash().as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
+    until(&mut a, "the error of the light model", |a| a.status.view().said.is_some_and(|f| f.contains("claude: Not logged in"))).await;
     assert_eq!(zendo::core::work::names::session_name(&a, 0), None);
     // An hour passes: the message of the status bar is over.
     a.pass(std::time::Duration::from_secs(3600));
-    assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
+    assert!(a.status.view().said.is_none(), "the flash is over, and no other waits");
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     // The second question got its answer, an error again.
     until(&mut a, "the answer of the second question", |a| cli.asked().len() >= 2 && a.agent.link().api_asks().is_empty()).await;
-    assert!(a.status.flash().is_none(), "the error shows once: {:?}", a.status.flash());
+    assert!(a.status.view().said.is_none(), "the error shows once: {:?}", a.status.view().said);
     done(&root, &mut a);
 }
