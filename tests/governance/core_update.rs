@@ -483,49 +483,66 @@ fn type_names(ty: &syn::Type) -> Vec<String> {
     names.0
 }
 
-/// A type of the core that holds a `Ticket` in a field: its module (`core::app::cmd`), its name,
-/// and, for an enum, each of its variants and whether the variant holds one; a struct has no parts.
-struct Ticketed {
+/// A struct or an enum of the core: its module (`core::app::cmd`), its name, and, when it holds a
+/// `Ticket` in a field, its parts: for an enum each of its variants and whether the variant holds
+/// one, for a struct none.
+struct Defined {
     module: String,
     name: String,
-    parts: Vec<(String, bool)>,
+    parts: Option<Vec<(String, bool)>>,
 }
 
-/// The module of the source file `file` of `src`: `src/core/app/cmd.rs` is `core::app::cmd`, and
-/// `src/core/lsp/mod.rs` is `core::lsp`.
+/// The module of the source file `file` of `src`, without `crate`: `src/core/app/cmd.rs` is
+/// `core::app::cmd`, `src/core/lsp/mod.rs` is `core::lsp`, and a file that a sibling mounts with
+/// `#[path]` is the module that the sibling declares (`src/core/app/fork_io.rs` is
+/// `core::app::forks::io`).
 fn module_of(file: &Path) -> String {
-    let rel = file.strip_prefix("src").unwrap_or(file).with_extension("");
-    let parts: Vec<String> = rel.iter().map(|p| p.to_string_lossy().into_owned()).filter(|p| p != "mod").collect();
-    parts.join("::")
+    let module = crate::core_source::paths::module_of(file);
+    module.iter().skip(1).cloned().collect::<Vec<_>>().join("::")
 }
 
-/// The types of the core that hold a `Ticket` in a field.
-fn types_with_a_ticket() -> Vec<Ticketed> {
+/// The structs and the enums of the files of the core, in the order of their paths.
+fn types_of_the_core() -> Vec<Defined> {
     let mut files = Vec::new();
     sources(Path::new("src/core"), &mut files);
+    files.sort();
     let holds = |fields: &syn::Fields| fields.iter().any(|f| names_a_ticket(&f.ty));
     let mut types = Vec::new();
     for file in &files {
         let module = module_of(file);
         for item in parse(file).items {
             let (name, parts) = match item {
-                syn::Item::Struct(s) if holds(&s.fields) => (s.ident.to_string(), Vec::new()),
-                syn::Item::Enum(e) if e.variants.iter().any(|v| holds(&v.fields)) => (e.ident.to_string(), e.variants.iter().map(|v| (v.ident.to_string(), holds(&v.fields))).collect()),
+                syn::Item::Struct(s) => (s.ident.to_string(), holds(&s.fields).then(Vec::new)),
+                syn::Item::Enum(e) => {
+                    let parts: Vec<(String, bool)> = e.variants.iter().map(|v| (v.ident.to_string(), holds(&v.fields))).collect();
+                    (e.ident.to_string(), parts.iter().any(|(_, holds)| *holds).then_some(parts))
+                }
                 _ => continue,
             };
-            types.push(Ticketed { module: module.clone(), name, parts });
+            types.push(Defined { module: module.clone(), name, parts });
         }
     }
     types
 }
 
-/// The type with a ticket that the name `name` of `type_names` names, and its parts: for a path,
-/// a type of its module or of a module under it, which the module gives on (`crate::core::app::Why`
-/// is the `Why` of `core::app::cmd`); for a name alone, a type of that name.
-fn ticket_parts<'a>(types: &'a [Ticketed], name: &str) -> Option<(&'a str, &'a Vec<(String, bool)>)> {
+/// The type that the name `name` of `type_names` names, and its parts when it holds a ticket.
+/// A path names the type of its own module, or else the one type of that name in a module under
+/// it, which the module gives on (`crate::core::app::Why` is the `Why` of `core::app::cmd`); a
+/// name alone names the one type of that name that holds a ticket. Two candidates fail: the check
+/// does not guess.
+fn ticket_parts<'a>(types: &'a [Defined], name: &str) -> Option<(&'a str, &'a Vec<(String, bool)>)> {
     let (module, bare) = name.rsplit_once("::").map_or((None, name), |(module, bare)| (Some(module), bare));
-    let inside = |t: &Ticketed| module.is_none_or(|m| t.module == m || t.module.strip_prefix(m).is_some_and(|rest| rest.starts_with("::")));
-    types.iter().rfind(|t| t.name == bare && inside(t)).map(|t| (t.name.as_str(), &t.parts))
+    let named = types.iter().filter(|t| t.name == bare);
+    let found: Vec<&Defined> = match module {
+        None => named.filter(|t| t.parts.is_some()).collect(),
+        Some(m) => {
+            let (own, under): (Vec<&Defined>, Vec<&Defined>) = named.filter(|t| t.module == m || t.module.strip_prefix(m).is_some_and(|rest| rest.starts_with("::"))).partition(|t| t.module == m);
+            if own.is_empty() { under } else { own }
+        }
+    };
+    let modules: Vec<&str> = found.iter().map(|t| t.module.as_str()).collect();
+    assert!(found.len() <= 1, "`{name}` names a type in more than one module of the core: {modules:?}");
+    found.first().and_then(|t| t.parts.as_ref().map(|parts| (t.name.as_str(), parts)))
 }
 
 /// The parts of each variant of `Msg` that carry no ticket, by the name of the variant: none for
@@ -533,7 +550,7 @@ fn ticket_parts<'a>(types: &'a [Ticketed], name: &str) -> Option<(&'a str, &'a V
 /// `WasRead`; `Variant(Type::Part)` for each part with no ticket of a field whose enum has other
 /// parts with one; the variant alone for a variant with no ticket (TICKET-1, TICKET-2).
 fn parts_without_a_ticket() -> std::collections::BTreeMap<String, Vec<String>> {
-    let types = types_with_a_ticket();
+    let types = types_of_the_core();
     let file = parse(Path::new("src/core/app/msg.rs"));
     let variants = file.items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter());
     variants
@@ -557,12 +574,38 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
     // each component calls its message `Msg`: `crate::core::music::Msg` is the `Msg` of the music,
     // not a `Msg` of another component that holds a ticket. A path names a type of its module or
     // of a module under it, as `crate::core::app::Why` names the `Why` of `core::app::cmd`.
-    let types = types_with_a_ticket();
+    let types = types_of_the_core();
     let parts = |ty: syn::Type| type_names(&ty).iter().filter_map(|name| ticket_parts(&types, name)).count();
     assert_eq!(parts(syn::parse_quote!(crate::core::music::Msg)), 0, "the music has no message with a ticket");
-    assert_eq!(parts(syn::parse_quote!(crate::core::tabs_whose::Msg)), 1, "the message of the colors of the tabs holds a ticket");
+    assert_eq!(parts(syn::parse_quote!(crate::core::tabs::whose::Msg)), 1, "the message of the colors of the tabs, which `tabs` mounts with `#[path]`, holds a ticket");
     assert_eq!(parts(syn::parse_quote!(crate::core::app::Why)), 1, "`Why` is in a module under `core::app`");
     assert_eq!(parts(syn::parse_quote!(Box<Why>)), 1, "a name alone, which `msg.rs` takes from the core");
+    assert!(types.iter().any(|t| t.module == "core::app::forks::io" && t.name == "Told"), "a file that a sibling mounts with `#[path]` is the module that the sibling declares");
+}
+
+/// A type of the module `module` named `name`, with a ticket or without one.
+fn defined(module: &str, name: &str, ticket: bool) -> Defined {
+    Defined { module: module.into(), name: name.into(), parts: ticket.then(|| vec![("Asked".to_string(), true)]) }
+}
+
+#[test]
+fn a_path_names_its_own_module_before_a_module_under_it() {
+    // TICKET-1, COMP-5: `crate::core::nav::Msg` is the `Msg` of `nav`, also where the modules
+    // under it define a `Msg` too, in any order of the files.
+    let types = [defined("core::nav::hover", "Msg", true), defined("core::nav", "Msg", false), defined("core::nav::occ", "Msg", true)];
+    assert!(ticket_parts(&types, "core::nav::Msg").is_none(), "the `Msg` of `nav` holds no ticket");
+    assert!(ticket_parts(&types, "core::nav::hover::Msg").is_some());
+    let types = [defined("core::app::cmd", "Why", true), defined("core::app", "App", false)];
+    assert!(ticket_parts(&types, "core::app::Why").is_some(), "the one `Why` under `core::app`");
+}
+
+#[test]
+#[should_panic(expected = "more than one module")]
+fn a_path_that_two_modules_under_it_answer_fails() {
+    // TICKET-1: with no type of its own module, a path that names a type of two modules under it
+    // fails: the check does not guess which one the module gives on.
+    let types = [defined("core::nav::hover", "Msg", true), defined("core::nav::occ", "Msg", false)];
+    let _ = ticket_parts(&types, "core::nav::Msg");
 }
 
 #[test]
