@@ -144,11 +144,9 @@ pub enum Msg {
     WorktreeDiff { wt: PathBuf, diff: String, name: String, base: Option<String> },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
-    /// A message of the question about the syntaxes (SYNTAX-1, SYNTAX-2).
-    Syntax(crate::core::syntax_ask::SyntaxMsg),
-    /// The plugin folder of the syntaxes changed (SYNTAX-5); the syntaxes of the load are loaded.
-    SyntaxesChanged,
-    SyntaxesLoaded,
+    /// A message of the question about the syntaxes (SYNTAX-1, SYNTAX-2), and the news of the
+    /// plugin folder of the syntaxes and of their load (SYNTAX-5).
+    Syntax(crate::core::syntax_ask::Msg),
     /// The answer to a question about the checkouts of the forks.
     Forks(crate::core::app::forks::io::Told),
     /// A message of the questions of the machine: the trust of the hooks of zendo in the Codex

@@ -87,12 +87,10 @@ pub enum Cmd {
     WorktreeDiff { root: PathBuf, wt: PathBuf, base: Option<String>, name: String },
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
-    /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1),
-    /// and the file of the settings `config` and `layers` that the setting `key`, `[highlight]`,
-    /// goes to (REPO-3).
-    FindUncovered { root: PathBuf, declined: Vec<String>, key: &'static str, config: PathBuf, layers: crate::setup::config::layers::Sources },
-    /// Load the syntaxes again from the plugin folder (SYNTAX-5).
-    LoadSyntaxes { dir: PathBuf },
+    /// A question of the syntaxes: the search for the extensions that no syntax covers (SYNTAX-1),
+    /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the
+    /// plugin folder (SYNTAX-5).
+    Syntax { ask: crate::core::syntax_ask::Cmd, layers: crate::setup::config::layers::Sources },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
     Forks(crate::core::app::forks::io::ForkAsk),
     /// A question of the machine: the trust of the hooks of zendo in the Codex config

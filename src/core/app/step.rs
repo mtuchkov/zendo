@@ -176,9 +176,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::Syntax(msg) => crate::core::app::syntax_question::syntax_msg(app, cmds, msg),
-        // The core loads the syntaxes again; their load draws the new colors (SYNTAX-5).
-        Msg::SyntaxesChanged => cmds.push(Cmd::LoadSyntaxes { dir: crate::core::app::syntax_question::plugins(app) }),
-        Msg::SyntaxesLoaded => {}
         Msg::Forks(told) => crate::core::app::forks::told(app, cmds, told),
         Msg::Base(msg) => crate::core::app::base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => crate::core::app::cli::codex_hooks::trust_msg(app, cmds, msg),

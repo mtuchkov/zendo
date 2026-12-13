@@ -18,8 +18,8 @@ fn the_stamp_sees_a_syntax_come_and_change() {
 }
 
 // SYNTAX-5: the first look of the source compares with the folder as the load at the start read
-// it: a syntax that came between the load and the first look makes a change. The test loads with
-// a loader and syntaxes of its own.
+// it: a syntax that came between the load and the first look makes a change, whose news names the
+// folder. The test loads with a loader and syntaxes of its own.
 #[test]
 fn a_syntax_between_the_load_and_the_first_look_is_a_change() {
     let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-first-look-{}", crate::runtime::test_folder::tag())));
@@ -37,7 +37,7 @@ fn a_syntax_between_the_load_and_the_first_look_is_a_change() {
         let end = std::time::Instant::now() + crate::testing::waits::WITHIN;
         let mut changed = false;
         while !changed && std::time::Instant::now() < end {
-            changed = matches!(told.try_recv(), Ok(Msg::SyntaxesChanged));
+            changed = matches!(told.try_recv(), Ok(Msg::Syntax(crate::core::syntax_ask::Msg::Changed { dir: d })) if d == dir);
             std::thread::sleep(Duration::from_millis(20));
         }
         *watched.lock().unwrap() = None;
