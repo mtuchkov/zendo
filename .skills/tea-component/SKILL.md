@@ -167,3 +167,37 @@ that `tests/unformatted-files.txt` lists is formatted (`.githooks/format-check.s
 and its line goes. The check reads only the files that git tracks: `git add` each new file before
 you run `.githooks/format-check.sh`, else it does not see the file. `tests/governance/app_graph.rs`
 checks that this skill names each key `tea_*` and no key that the baseline does not have.
+
+## 11. A count goes down only by a change of the design
+
+The graph reads the source with no types of its own, so some code hides an edge from it. A critic
+rejects a lower count that comes from such code. Each of these came up in a review of #187:
+
+- A name that a pattern binds has no type for the graph: after
+  `let pointer::Cmd::ReadScreen(selection) = ask;`, the reads of `selection.chat` give no edge.
+  Give the value to a function with a typed parameter, and read it there (#254).
+- A method call on the value that a view of a child returns is not followed. A view that gives a
+  copy of the state of the model (`Pointer::view() -> Gesture` with its getters) hides each read
+  of the parent. The view gives only what the screen draws, as plain data; each decision that the
+  parent took from a getter becomes a message of the child and an `Out` (`Release` →
+  `Out::Released`).
+- A typed parameter that becomes a tuple of numbers drops an edge and keeps the reads. A struct of
+  the callee with only the values that it needs (`ScreenCells` of `code_comments`) drops the edge
+  alike; it is the real change because it names what the callee needs. Say in the pull request why
+  the callee needs no more.
+- `graph_split_structs` does not see a read inside a macro (`vec![self.a]`): a read that moves out
+  of a macro changes the count with no change of the design. Say so in the pull request (#251).
+
+Some rules came up with them:
+
+- The router of the parent has an arm for each `Out`, and no arm drops one. WHEN a function of the
+  parent sends a message and takes the answer back from the same call, the router gives the answer
+  to that function (`scroll_lines` waits for `Out::Lines`); an answer that no function waits for
+  goes to the fallback of the core.
+- A child takes the time that the message of the root brought (MSG-3) as a parameter of `update`
+  (`update(msg, at)`), as `agent::update(msg, now)` does, not as a field of its messages.
+- A bound that a module of IO knows (the count of the slots of `session`) comes from the parent as
+  data (`Attention::new(sound, config, slots)`); the child names no module of IO.
+- A message that only the test driver sends has a reason in `named` that says so.
+- A test fails on the old code or on the defect that it guards: break the code on purpose once,
+  and see it fail.
