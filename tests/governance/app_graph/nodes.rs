@@ -58,6 +58,11 @@ pub struct Index {
     pub nodes: Vec<Node>,
     places: BTreeMap<Place, usize>,
     free: BTreeMap<Vec<String>, usize>,
+    /// The functions, constants and statics of each module, which name its free code.
+    free_names: BTreeSet<Place>,
+    /// The names of all free items, so that a name that no free item has (a variable) is no
+    /// lookup.
+    callable: BTreeSet<String>,
     modules: BTreeSet<Vec<String>>,
     uses: BTreeMap<Vec<String>, Vec<Named>>,
     aliases: BTreeMap<Place, Vec<String>>,
@@ -223,11 +228,16 @@ impl Index {
             }
             _ => {}
         }
-        if matches!(
-            item,
-            syn::Item::Fn(_) | syn::Item::Const(_) | syn::Item::Static(_)
-        ) {
+        let free = match item {
+            syn::Item::Fn(f) => Some(&f.sig.ident),
+            syn::Item::Const(c) => Some(&c.ident),
+            syn::Item::Static(s) => Some(&s.ident),
+            _ => None,
+        };
+        if let Some(name) = free {
             self.free_of(module);
+            self.free_names.insert((module.to_vec(), name.to_string()));
+            self.callable.insert(name.to_string());
         }
         let mut inner = InnerUses::default();
         match item {
@@ -320,8 +330,11 @@ impl Index {
                     seen,
                 )
             }
-            // A variable, a function or a module of another crate: no type has a small letter.
-            _ if path.len() == 1 && !first.starts_with(char::is_uppercase) => None,
+            // A variable, or a function of another crate: no free item of the code has the name.
+            _ if path.len() == 1 && !self.callable.contains(first) => {
+                first.starts_with(char::is_uppercase).then_some(())?;
+                self.relative(module, path, seen)
+            }
             _ => self.relative(module, path, seen),
         }
     }
@@ -365,8 +378,8 @@ impl Index {
         globbed.and_then(|glob| self.absolute(&[&glob, path].concat(), seen))
     }
 
-    /// A path from `crate`: its modules, then the name of a type; what follows the type (a
-    /// variant, a function) does not matter.
+    /// A path from `crate`: its modules, then the name of a type or of a free item; what follows
+    /// it (a variant, a method) does not matter.
     fn absolute(&self, path: &[String], seen: &mut BTreeSet<Place>) -> Option<usize> {
         let depth = (0..path.len())
             .take_while(|&n| self.modules.contains(&path[..=n]))
@@ -376,13 +389,20 @@ impl Index {
             .or_else(|| self.below(module, name))
     }
 
-    /// The type `name` that `module` declares, or brings with a `use`, an alias or a glob.
+    /// The type `name` that `module` declares, or its free code when `name` is a free item of it,
+    /// or what it brings with a `use`, an alias or a glob.
     fn lookup(&self, module: &[String], name: &str, seen: &mut BTreeSet<Place>) -> Option<usize> {
         if !seen.insert((module.to_vec(), name.to_string())) {
             return None;
         }
         if let Some(id) = self.place(module, name) {
             return Some(id);
+        }
+        if self
+            .free_names
+            .contains(&(module.to_vec(), name.to_string()))
+        {
+            return self.free(module);
         }
         if let Some(path) = self.aliases.get(&(module.to_vec(), name.to_string())) {
             return self.resolve_seen(module, path, None, seen);
@@ -394,13 +414,22 @@ impl Index {
         globs.iter().find_map(|glob| self.lookup(glob, name, seen))
     }
 
-    /// The first type `name` in a module under `module`, which `module` re-exports in a way that
-    /// the lookup does not follow.
+    /// The type `name` in the nearest module under `module`, which `module` re-exports in a way
+    /// that the lookup does not follow; none when two modules at that depth declare it.
     fn below(&self, module: &[String], name: &str) -> Option<usize> {
-        let mut under = self
+        let under = self
             .places
             .iter()
             .filter(|((at, n), _)| !module.is_empty() && n == name && at.starts_with(module));
-        under.next().map(|(_, &id)| id)
+        let found: Vec<(usize, usize)> = under.map(|((at, _), &id)| (at.len(), id)).collect();
+        let nearest = found.iter().map(|(depth, _)| *depth).min()?;
+        match found
+            .iter()
+            .filter(|(depth, _)| *depth == nearest)
+            .collect::<Vec<_>>()[..]
+        {
+            [(_, id)] => Some(*id),
+            _ => None,
+        }
     }
 }

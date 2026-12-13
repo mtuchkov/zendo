@@ -1,25 +1,27 @@
 # The numbers of the graph of the types of the app that tests/governance/app_graph.rs counts
 # (ADR 0040, issue #223). Each number is the exact count: a new item fails the check, and a removed
-# item fails it until its number here goes down. The report tests/app-graph.md lists the items;
-# `ZENDO_UPDATE_GRAPH=1` writes it again. A node is a struct, an enum or a trait of src/, or the
-# free code of a module; std and the other crates are no node.
+# item fails it until its number here goes down. The report tests/app-graph.md lists the items of
+# each key in its section "Items of the keys"; `ZENDO_UPDATE_GRAPH=1` writes it again. A node is a
+# struct, an enum or a trait of src/, or the free code of a module (its functions, constants and
+# statics); std and the other crates are no node.
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
 # src/ (COMP-2, CORE-1).
-graph_cross_edges = 1127
+graph_cross_edges = 1488
 
 # The same between two different components of src/core, without `shared` (COMP-2).
-graph_core_cross_edges = 983
+graph_core_cross_edges = 1050
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
-graph_split_structs = 71
+graph_split_structs = 69
 
 # Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
-# src/core without `shared` (COMP-2).
-graph_foreign_reads = 477
+# src/core without `shared` (COMP-2). A call of `update` on a model of a component is the
+# delegation of a parent (COMP-7) and is no read.
+graph_foreign_reads = 455
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
-# lsp, agent, setup, session, board, music, procs, telemetry (CORE-1). Phase 3 of the structural
-# refactor drives it to 0.
-graph_core_to_io = 373
+# lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder (CORE-1).
+# Phase 3 of the structural refactor drives it to 0.
+graph_core_to_io = 437

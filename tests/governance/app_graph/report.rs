@@ -7,13 +7,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use super::nodes::Kind;
-use super::{Graph, component, group, top};
+use super::{Graph, Item, component, group, top};
 
 const START: &str = "<!-- summary -->";
 const END: &str = "<!-- end of summary -->";
 
 /// The summary block: each key with its count.
-pub fn summary(keys: &[(&str, Vec<String>)]) -> String {
+pub fn summary(keys: &[(&str, Vec<Item>)]) -> String {
     let rows: String = keys
         .iter()
         .map(|(key, items)| format!("| `{key}` | {} |\n", items.len()))
@@ -240,28 +240,21 @@ fn branch(
         .for_each(|c| branch(parts, c, depth + 1, shown, out));
 }
 
-/// The structs with LCOM4 > 1 and the parts of their methods.
-fn split(graph: &Graph) -> String {
-    graph
-        .split
-        .iter()
-        .map(|(n, parts)| {
-            let parts: Vec<String> = parts
-                .iter()
-                .map(|part| format!("{{{}}}", part.join(", ")))
-                .collect();
-            format!(
-                "- `{}`: LCOM4 {}: {}\n",
-                graph.nodes[*n].id(),
-                parts.len(),
-                parts.join(" ")
-            )
-        })
-        .collect()
+/// The items of each key, with no place in the code, so that a swap of two items shows in the
+/// diff of the report; the structs with LCOM4 > 1 come with the parts of their methods.
+fn items(keys: &[(&str, Vec<Item>)]) -> String {
+    let section = |(key, items): &(&str, Vec<Item>)| {
+        let rows: String = items
+            .iter()
+            .map(|item| format!("- `{}` ({})\n", item.what, item.detail))
+            .collect();
+        format!("\n### `{key}`\n\n{rows}")
+    };
+    keys.iter().map(section).collect()
 }
 
 /// The report `tests/app-graph.md`.
-pub fn markdown(graph: &Graph, keys: &[(&str, Vec<String>)]) -> String {
+pub fn markdown(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
     let module = |m: &[String]| {
         Some(m.join("::"))
             .filter(|m| !m.is_empty())
@@ -285,8 +278,8 @@ pub fn markdown(graph: &Graph, keys: &[(&str, Vec<String>)]) -> String {
         cohesion(graph, &component_of),
         "\n## Cohesion of the modules\n\nLowest first; a target is a type, or `Type.member` for a read.\n\n".to_string(),
         cohesion(graph, &module),
-        "\n## Structs with LCOM4 > 1\n\n".to_string(),
-        split(graph),
+        "\n## Items of the keys\n".to_string(),
+        items(keys),
     ]
     .concat()
 }

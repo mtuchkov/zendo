@@ -2,7 +2,7 @@
 //! names in its signature or its body), `reads` (a field chain through `self` or a parameter,
 //! resolved through the declared field types only) and `implements`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::Visit;
 
@@ -80,41 +80,71 @@ impl<'ast> Visit<'ast> for Paths {
             .segments
             .first()
             .map_or(0, |s| s.ident.span().start().line);
-        let text = mac
-            .tokens
-            .to_string()
-            .replace(['(', ')', '[', ']', '{', '}', ',', '&', '!', '.', ';'], " ");
-        let tokens: Vec<&str> = text.split_whitespace().collect();
-        let ident = |t: &str| {
-            t.chars()
-                .next()
-                .is_some_and(|c| c.is_alphabetic() || c == '_')
-                && t.chars().all(|c| c.is_alphanumeric() || c == '_')
-        };
-        let mut at = 0;
-        while at < tokens.len() {
-            let mut path = vec![tokens[at].to_string()];
-            while ident(tokens[at])
-                && at + 2 < tokens.len()
-                && tokens[at + 1] == "::"
-                && ident(tokens[at + 2])
-            {
-                path.push(tokens[at + 2].to_string());
-                at += 2;
-            }
-            if ident(&path[0]) && (path.len() > 1 || path[0].starts_with(char::is_uppercase)) {
-                self.0.push((path, line));
-            }
-            at += 1;
-        }
+        let paths = macro_paths(mac.tokens.clone());
+        self.0.extend(paths.into_iter().map(|path| (path, line)));
         syn::visit::visit_macro(self, mac);
     }
+}
+
+/// A token of a macro for its paths: a name, a `:`, or anything else.
+enum Token {
+    Name(String),
+    Colon,
+    Other,
+}
+
+/// The tokens of a stream, each group as a separation; a literal, the text of a string too, is no
+/// name.
+fn tokens(stream: proc_macro2::TokenStream) -> Vec<Vec<Token>> {
+    let mut runs = vec![Vec::new()];
+    for tree in stream {
+        match tree {
+            proc_macro2::TokenTree::Ident(ident) => runs[0].push(Token::Name(ident.to_string())),
+            proc_macro2::TokenTree::Punct(p) if p.as_char() == ':' => runs[0].push(Token::Colon),
+            proc_macro2::TokenTree::Group(group) => {
+                runs[0].push(Token::Other);
+                runs.extend(tokens(group.stream()));
+            }
+            _ => runs[0].push(Token::Other),
+        }
+    }
+    runs
+}
+
+/// The paths of the tokens of a macro: `a :: b :: c`, and a name with a capital letter alone.
+fn macro_paths(stream: proc_macro2::TokenStream) -> Vec<Vec<String>> {
+    let run = |run: Vec<Token>| {
+        // The paths so far, and the number of `:` since the last name.
+        let start: (Vec<Vec<String>>, usize) = (Vec::new(), 0);
+        let (paths, _) = run
+            .into_iter()
+            .fold(start, |(mut paths, colons), token| match token {
+                Token::Name(name) if colons == 2 && !paths.is_empty() => {
+                    paths.last_mut().unwrap().push(name);
+                    (paths, 0)
+                }
+                Token::Name(name) => {
+                    paths.push(vec![name]);
+                    (paths, 0)
+                }
+                Token::Colon => (paths, colons + 1),
+                Token::Other => (paths, 3),
+            });
+        paths
+    };
+    let kept = |path: &Vec<String>| path.len() > 1 || path[0].starts_with(char::is_uppercase);
+    tokens(stream)
+        .into_iter()
+        .flat_map(run)
+        .filter(kept)
+        .collect()
 }
 
 /// The graph builder: the index, the fields of each struct with the node of their type, and what
 /// it found.
 struct Builder<'i> {
     index: &'i Index,
+    models: &'i BTreeSet<usize>,
     fields: BTreeMap<usize, BTreeMap<String, usize>>,
     found: Found,
 }
@@ -332,7 +362,9 @@ impl Builder<'_> {
         });
         let mut reads = Reads {
             fields: &self.fields,
+            models: self.models,
             params: params.collect(),
+            bound: BTreeMap::new(),
             this: body.this,
             found: Vec::new(),
         };
@@ -372,7 +404,10 @@ impl Builder<'_> {
 /// the type of `x`; `y` is a field or a method.
 struct Reads<'f> {
     fields: &'f BTreeMap<usize, BTreeMap<String, usize>>,
+    models: &'f BTreeSet<usize>,
     params: BTreeMap<String, usize>,
+    /// The names that a `let` binds to a field of a chain: `let d = &app.docs;`.
+    bound: BTreeMap<String, usize>,
     this: Option<usize>,
     found: Vec<(usize, String, usize)>,
 }
@@ -393,7 +428,8 @@ impl Reads<'_> {
                 if name == "self" {
                     self.this
                 } else {
-                    self.params.get(&name).copied()
+                    let bound = self.bound.get(&name);
+                    bound.or_else(|| self.params.get(&name)).copied()
                 }
             }
             syn::Expr::Field(f) => self
@@ -409,7 +445,27 @@ impl Reads<'_> {
     }
 }
 
+/// The expression under references and parentheses.
+fn bare(expr: &syn::Expr) -> &syn::Expr {
+    match expr {
+        syn::Expr::Reference(r) => bare(&r.expr),
+        syn::Expr::Paren(p) => bare(&p.expr),
+        other => other,
+    }
+}
+
 impl<'ast> Visit<'ast> for Reads<'_> {
+    fn visit_local(&mut self, local: &'ast syn::Local) {
+        syn::visit::visit_local(self, local);
+        let Some(init) = &local.init else { return };
+        if let syn::Pat::Ident(name) = &local.pat
+            && let syn::Expr::Field(_) = bare(&init.expr)
+            && let Some(to) = self.chain(&init.expr)
+        {
+            self.bound.insert(name.ident.to_string(), to);
+        }
+    }
+
     fn visit_expr_field(&mut self, field: &'ast syn::ExprField) {
         if let Some(to) = self.chain(&field.base) {
             let line = match &field.member {
@@ -421,11 +477,24 @@ impl<'ast> Visit<'ast> for Reads<'_> {
         syn::visit::visit_expr_field(self, field);
     }
 
-    // A method call reads when its receiver is a field of a chain (`app.x.m()`); a call on
-    // `self` or on a parameter alone is the use of a type that the signature names.
+    // A method call reads when its receiver is a field of a chain (`app.x.m()`), also through
+    // a name that a `let` binds to one; a call on `self` or on a parameter alone is the use of a
+    // type that the signature names. A call of `update` on a model gives it a message, as the
+    // parent does in TEA (COMP-7): no read.
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-        let of_a_field = matches!(&*call.receiver, syn::Expr::Field(_));
-        if let Some(to) = self.chain(&call.receiver).filter(|_| of_a_field) {
+        let of_a_field = match &*call.receiver {
+            syn::Expr::Field(_) => true,
+            syn::Expr::Path(p) => p
+                .path
+                .get_ident()
+                .is_some_and(|name| self.bound.contains_key(&name.to_string())),
+            _ => false,
+        };
+        let delegates = |to: &usize| call.method == "update" && self.models.contains(to);
+        let read = self
+            .chain(&call.receiver)
+            .filter(|to| of_a_field && !delegates(to));
+        if let Some(to) = read {
             self.found
                 .push((to, call.method.to_string(), call.method.span().start().line));
         }
@@ -433,10 +502,12 @@ impl<'ast> Visit<'ast> for Reads<'_> {
     }
 }
 
-/// The edges of `sources` and the methods of their structs.
-pub fn edges(index: &Index, sources: &[Source]) -> Found {
+/// The edges of `sources` and the methods of their structs; `models` are the models of the
+/// components (COMP-1).
+pub fn edges(index: &Index, models: &BTreeSet<usize>, sources: &[Source]) -> Found {
     let mut builder = Builder {
         index,
+        models,
         fields: BTreeMap::new(),
         found: Found::default(),
     };

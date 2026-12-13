@@ -10,7 +10,7 @@ sources:
   - "ADR 0028 (a core that decides and a runtime that does)"
 ---
 
-# 0040 Code size, the files of a folder, and formatting
+# 0040 Code size, the cohesion of the app, and formatting
 
 ## Context
 

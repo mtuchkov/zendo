@@ -24,8 +24,10 @@ use nodes::{Index, Node, Source};
 /// The baseline of the keys.
 const BASELINE: &str = "tests/graph-baseline.toml";
 
-/// The top modules of `src/` that do IO (CORE-1).
-const IO: [&str; 10] = [
+/// The top modules of `src/` that do IO (CORE-1): they read or write files, start processes,
+/// talk to the network or play sound. `atomic` writes the files of the user, `repo` reads the
+/// files of git, and `test_folder` makes and locks the folders of the tests.
+const IO: [&str; 13] = [
     "runtime",
     "docs",
     "lsp",
@@ -36,6 +38,9 @@ const IO: [&str; 10] = [
     "music",
     "procs",
     "telemetry",
+    "atomic",
+    "repo",
+    "test_folder",
 ];
 
 /// The graph: the nodes, each edge with the place where it was first seen, the structs with
@@ -51,13 +56,13 @@ pub struct Graph {
 /// The graph of `sources`.
 pub fn graph(sources: &[Source]) -> Graph {
     let index = Index::of(sources);
-    let found = edges::edges(&index, sources);
+    let models = models(&index, sources);
+    let found = edges::edges(&index, &models, sources);
     let parts = found
         .methods
         .iter()
         .map(|(id, methods)| (*id, lcom::parts(methods)));
     let split = parts.filter(|(_, parts)| parts.len() > 1).collect();
-    let models = models(&index, sources);
     Graph {
         nodes: index.nodes,
         edges: found.edges,
@@ -117,9 +122,26 @@ fn names(kind: EdgeKind) -> bool {
 /// A place in the code: a file and a line.
 type Place = (String, usize);
 
-/// The distinct pairs (A, B) of the edges that `keep` takes, each as `file:line  A → B (kinds)`
-/// at the first place where an edge of the pair was seen.
-fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool) -> Vec<String> {
+/// An item of a key: where it is (`file:line`, empty for a struct), what it is (`A → B`, or a
+/// struct), and its detail (the kinds of the edges, or the parts of the methods).
+pub struct Item {
+    pub at: String,
+    pub what: String,
+    pub detail: String,
+}
+
+impl Item {
+    /// The line of the item in the message of a failed check.
+    fn line(&self) -> String {
+        format!("{}  {} ({})", self.at, self.what, self.detail)
+            .trim_start()
+            .to_string()
+    }
+}
+
+/// The distinct pairs (A, B) of the edges that `keep` takes, each at the first place where an
+/// edge of the pair was seen.
+fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool) -> Vec<Item> {
     let mut found: BTreeMap<(usize, usize), (BTreeSet<&str>, &Place)> = BTreeMap::new();
     for (edge, at) in &graph.edges {
         let (a, b) = (&graph.nodes[edge.from], &graph.nodes[edge.to]);
@@ -133,23 +155,30 @@ fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool) -> Vec<Strin
     }
     found
         .into_iter()
-        .map(|((a, b), (kinds, (file, line)))| {
-            let kinds: Vec<&str> = kinds.into_iter().collect();
-            let (a, b) = (graph.nodes[a].id(), graph.nodes[b].id());
-            format!("{file}:{line}  {a} → {b} ({})", kinds.join(", "))
+        .map(|((a, b), (kinds, (file, line)))| Item {
+            at: format!("{file}:{line}"),
+            what: format!("{} → {}", graph.nodes[a].id(), graph.nodes[b].id()),
+            detail: kinds.into_iter().collect::<Vec<_>>().join(", "),
         })
         .collect()
 }
 
 /// The keys of the baseline, each with its items.
-pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<String>)> {
+pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     let cross = pairs(graph, &|e, a, b| {
         names(e.kind) && top(&a.module) != top(&b.module)
     });
     let core_cross = pairs(graph, &|e, a, b| names(e.kind) && across_components(a, b));
     let split = graph.split.iter().map(|(id, parts)| {
-        let parts: Vec<String> = parts.iter().map(|part| part.join(", ")).collect();
-        format!("{}: {{{}}}", graph.nodes[*id].id(), parts.join("} {"))
+        let parts: Vec<String> = parts
+            .iter()
+            .map(|part| format!("{{{}}}", part.join(", ")))
+            .collect();
+        Item {
+            at: String::new(),
+            what: graph.nodes[*id].id(),
+            detail: format!("LCOM4 {}: {}", parts.len(), parts.join(" ")),
+        }
     });
     let foreign = pairs(graph, &|e, a, b| {
         e.kind == EdgeKind::Reads && (top(&a.module) != top(&b.module) || across_components(a, b))
@@ -166,11 +195,16 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<String>)> {
     ]
 }
 
-/// The source files of `src/`, without the unit tests (`*_tests.rs`).
-fn sources() -> Vec<Source> {
+/// The paths of the source files of `src/`, without the unit tests (`*_tests.rs`), sorted.
+fn files() -> Vec<std::path::PathBuf> {
     let mut files = Vec::new();
     crate::core_source::sources(Path::new("src"), &mut files);
     files.sort();
+    files
+}
+
+/// The source files of `src/` that are a part of the program.
+fn sources() -> Vec<Source> {
     let source = |file: &std::path::PathBuf| {
         let module = crate::core_source::paths::module_of(file)
             .into_iter()
@@ -183,7 +217,40 @@ fn sources() -> Vec<Source> {
             tree,
         }
     };
-    files.iter().map(source).collect()
+    ungated(files().iter().map(source).collect())
+}
+
+/// `sources` without the modules that only the unit tests declare (`#[cfg(test)] mod x;`) and
+/// the modules under them.
+fn ungated(sources: Vec<Source>) -> Vec<Source> {
+    let gated: Vec<Vec<String>> = sources
+        .iter()
+        .flat_map(|source| gated(&source.tree.items, &source.module))
+        .collect();
+    let kept = |source: &Source| !gated.iter().any(|g| source.module.starts_with(g));
+    sources.into_iter().filter(kept).collect()
+}
+
+/// The modules that `items` declare only for the unit tests, in their inline modules too.
+fn gated(items: &[syn::Item], module: &[String]) -> Vec<Vec<String>> {
+    let modules = items.iter().filter_map(|item| match item {
+        syn::Item::Mod(declared) => Some(declared),
+        _ => None,
+    });
+    modules
+        .flat_map(|declared| {
+            let child: Vec<String> = module
+                .iter()
+                .cloned()
+                .chain([declared.ident.to_string()])
+                .collect();
+            match &declared.content {
+                _ if crate::core_update::of_tests(&declared.attrs) => vec![child],
+                Some((_, inner)) => gated(inner, &child),
+                None => Vec::new(),
+            }
+        })
+        .collect()
 }
 
 /// `ZENDO_UPDATE_GRAPH=1` asks to write the report and the full graph.
@@ -203,7 +270,7 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         std::fs::write("tests/app-graph.dot", report::dot(&graph)).unwrap();
     }
     for (key, items) in &keys {
-        let found: Vec<(String, usize)> = items.iter().map(|item| (item.clone(), 1)).collect();
+        let found: Vec<(String, usize)> = items.iter().map(|item| (item.line(), 1)).collect();
         crate::core_source::check_in(BASELINE, key, &found);
     }
     let written = std::fs::read_to_string("tests/app-graph.md").unwrap_or_default();
@@ -219,10 +286,14 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
 fn fixture(files: &[(&str, &str)]) -> Graph {
     let source = |(module, text): &(&str, &str)| Source {
         file: format!("src/{}.rs", module.replace("::", "/")),
-        module: module.split("::").map(str::to_string).collect(),
+        module: module
+            .split("::")
+            .filter(|part| !part.is_empty())
+            .map(str::to_string)
+            .collect(),
         tree: syn::parse_file(text).unwrap(),
     };
-    graph(&files.iter().map(source).collect::<Vec<_>>())
+    graph(&ungated(files.iter().map(source).collect()))
 }
 
 /// The edges of `kind`, each as `A → B`, or `A → B.via` for a read.
@@ -400,8 +471,9 @@ fn the_keys_count_the_edges_across_the_groups() {
         ("runtime", "pub enum Cmd { Go }\n"),
         ("text", "pub struct Line;\n"),
     ]);
+    let lines: Vec<String> = keys(&graph)[4].1.iter().map(Item::line).collect();
     assert_eq!(
-        keys(&graph)[4].1,
+        lines,
         ["src/core/app.rs:2  core::app::fn → runtime::Cmd (uses)"]
     );
     assert_eq!(count(&graph, "graph_cross_edges"), 2, "runtime and text");
@@ -428,7 +500,7 @@ fn the_unit_tests_are_skipped() {
         "no edge: {:?}",
         edges_of(&graph, EdgeKind::Uses)
     );
-    let files: Vec<String> = sources().into_iter().map(|s| s.file).collect();
+    let files: Vec<String> = files().iter().map(|f| f.display().to_string()).collect();
     assert!(
         files.iter().any(|f| f == "src/core/tips.rs"),
         "the sources of src/"
@@ -436,5 +508,129 @@ fn the_unit_tests_are_skipped() {
     assert!(
         !files.iter().any(|f| f.ends_with("_tests.rs")),
         "no unit tests: {files:?}"
+    );
+}
+
+// CORE-1: a call of a free function names the free code of its module, by its path or by a `use`
+// name: the core that calls a function of a module that does IO counts.
+#[test]
+fn a_call_of_a_free_function_is_an_edge_uses() {
+    let a = "use crate::session::plain;\n\
+             pub fn run() { crate::runtime::go(); plain(); let local = 1; let _ = local; }\n";
+    let graph = fixture(&[
+        ("core::a", a),
+        ("runtime", "pub fn go() {}\n"),
+        ("session", "pub fn plain() {}\n"),
+    ]);
+    let uses = ["core::a::fn → runtime::fn", "core::a::fn → session::fn"];
+    assert_eq!(edges_of(&graph, EdgeKind::Uses), uses);
+    assert_eq!(count(&graph, "graph_core_to_io"), 2);
+}
+
+// COMP-2: the words of a text in a macro are no path; the paths of its tokens are.
+#[test]
+fn a_word_in_the_text_of_a_macro_is_no_edge() {
+    let a = "pub struct Find;\n\
+             pub fn ask() -> String { format!(\"open the Find panel {}\", crate::core::b::B::NAME) }\n";
+    let b = "pub struct B;\nimpl B { pub const NAME: &str = \"b\"; }\n";
+    let graph = fixture(&[("core::a", a), ("core::b", b)]);
+    assert_eq!(
+        edges_of(&graph, EdgeKind::Uses),
+        ["core::a::fn → core::b::B"]
+    );
+}
+
+// COMP-1: a module that only the unit tests declare (`#[cfg(test)] mod testing;`) and all under
+// it are no part of the program.
+#[test]
+fn a_module_of_the_unit_tests_is_skipped() {
+    let graph = fixture(&[
+        ("", "#[cfg(test)]\npub(crate) mod testing;\npub mod a;\n"),
+        ("testing", "pub struct T;\n"),
+        ("testing::deep", "pub struct U;\n"),
+        ("a", "pub struct A;\n#[cfg(test)]\nmod fake;\n"),
+        ("a::fake", "pub struct F;\n"),
+    ]);
+    let ids: Vec<String> = graph.nodes.iter().map(Node::id).collect();
+    assert_eq!(ids, ["a::A"]);
+}
+
+// COMP-7: a parent that gives a message to the `update` of a child model delegates, as TEA
+// asks: no read; another method of the child is a read.
+#[test]
+fn a_call_of_update_on_a_model_is_no_read() {
+    let app = "pub struct App { pub docs: crate::core::docs::Docs }\n\
+               pub fn step(app: &mut App, m: crate::core::docs::Msg) { app.docs.update(m); \
+               app.docs.size(); }\n";
+    let docs = "pub struct Docs;\npub enum Msg { Go }\n\
+                impl Docs { pub fn update(&mut self, m: Msg) {} pub fn size(&self) -> usize { 0 } }\n";
+    let graph = fixture(&[("core::app", app), ("core::docs", docs)]);
+    let reads = [
+        "core::app::fn → core::app::App.docs",
+        "core::app::fn → core::docs::Docs.size",
+    ];
+    assert_eq!(edges_of(&graph, EdgeKind::Reads), reads);
+}
+
+// COMP-2: a chain that a `let` binds is read through its name.
+#[test]
+fn a_chain_bound_by_let_is_read_through_its_name() {
+    let app = "pub struct App { pub docs: crate::core::docs::Docs }\n\
+               pub fn bound(app: &App) -> usize { let d = &app.docs; d.size() }\n";
+    let docs = "pub struct Docs;\nimpl Docs { pub fn size(&self) -> usize { 0 } }\n";
+    let graph = fixture(&[("core::app", app), ("core::docs", docs)]);
+    let reads = [
+        "core::app::fn → core::app::App.docs",
+        "core::app::fn → core::docs::Docs.size",
+    ];
+    assert_eq!(edges_of(&graph, EdgeKind::Reads), reads);
+}
+
+// COMP-2: a glob, a type alias and a type that a module holds below it without a re-export name
+// the declared type; a name that two modules at the same depth below declare names none, and of
+// two at different depths the nearer one counts.
+#[test]
+fn a_glob_an_alias_and_a_type_below_name_the_declared_type() {
+    let a = "use super::b::*;\npub type Held = Box<crate::core::c::C>;\n\
+             pub struct A { b: B, h: Held, t: crate::core::deep::Thing, o: crate::core::two::One }\n";
+    let graph = fixture(&[
+        ("core::a", a),
+        ("core::a::x", "use super::*;\npub struct X { a: A }\n"),
+        ("core::b", "pub struct B;\n"),
+        ("core::c", "pub struct C;\n"),
+        ("core::deep", "mod inner;\n"),
+        ("core::deep::inner", "pub struct Thing;\nmod more;\n"),
+        ("core::deep::inner::more", "pub struct Thing;\n"),
+        ("core::two", "mod x;\nmod y;\n"),
+        ("core::two::x", "pub struct One;\n"),
+        ("core::two::y", "pub struct One;\n"),
+    ]);
+    let has = [
+        "core::a::A → core::b::B",
+        "core::a::A → core::c::C",
+        "core::a::A → core::deep::inner::Thing",
+        "core::a::x::X → core::a::A",
+    ];
+    assert_eq!(edges_of(&graph, EdgeKind::Has), has);
+}
+
+// COMP-2: the report lists the items of each key as `A → B (kinds)`, with no place in the code,
+// so that a swap of two edges shows in its diff.
+#[test]
+fn the_report_lists_the_items_of_each_key() {
+    let app = "pub fn run() { let _ = crate::runtime::Cmd::Go; }\n";
+    let graph = fixture(&[("core::app", app), ("runtime", "pub enum Cmd { Go }\n")]);
+    let text = report::markdown(&graph, &keys(&graph));
+    let at = text
+        .find("### `graph_core_to_io`")
+        .expect("a section of the key");
+    let section = &text[at..];
+    assert!(
+        section.contains("- `core::app::fn → runtime::Cmd` (uses)"),
+        "{section}"
+    );
+    assert!(
+        !section.contains("src/core/app.rs"),
+        "no place in the code: {section}"
     );
 }

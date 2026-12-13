@@ -85,7 +85,7 @@ These lists exist only during the milestone:
 | List | What it holds | Removed when |
 | ---- | ------------- | ------------ |
 | `tests/unformatted-files.txt` | The sorted paths of `src/`, `tests/` and `build.rs` that are not formatted yet. A pull request that moves or splits such a file formats it and deletes its line. | The list is empty: CI then runs `cargo fmt --all -- --check`. |
-| `tests/graph-baseline.toml` and its report `tests/app-graph.md` | The cohesion keys of ADR 0040. | Each key is 0. |
+| `tests/graph-baseline.toml`, `tests/app-graph.md` | Cohesion keys that only go down; a key at 0 turns strict. | Each key is 0. |
 | The allowed top-level files of `tests/` | The test programs of phase 1, in the check of Refactor 1.1. | No pull request that opened before Refactor 1.1 is still open. |
 
 ## Acceptance
@@ -99,7 +99,7 @@ The milestone is accepted when:
 - the test functions before and after phase 1 are the same set of pairs of the old file and the
   name;
 - `tests/unformatted-files.txt` is gone;
-- the cohesion keys are in the baseline, and the report is current;
+- the report of the cohesion keys is current;
 - `graph_core_to_io` is 0 at the end of phase 3;
 - the full check passes on Linux and on macOS.
 
