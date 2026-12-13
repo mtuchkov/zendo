@@ -41,7 +41,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
     if !alternate || mode != vt100::MouseProtocolMode::None {
         return false;
     }
-    let lines = app.pointer.scroll_step(app.now.instant);
+    let lines = app.pointer.view().scroll_step(app.now.instant);
     app.pointer.update(PointerMsg::Scrolled(app.now.instant));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&key, app_cursor).repeat(lines) }));
     true

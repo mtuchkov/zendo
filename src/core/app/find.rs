@@ -106,7 +106,7 @@ fn page_rows(app: &App) -> usize {
 
 /// The wheel over the list moves the selection by the rows of a turn, as in the other panes.
 pub(crate) fn wheel_find(app: &mut App, cmds: &mut Commands, up: bool) {
-    let n = app.pointer.scroll_step(app.now.instant) as isize;
+    let n = app.pointer.view().scroll_step(app.now.instant) as isize;
     app.pointer.update(PointerMsg::Scrolled(app.now.instant));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Step(if up { -n } else { n })));
 }

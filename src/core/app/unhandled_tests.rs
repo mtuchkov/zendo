@@ -9,11 +9,11 @@ use super::*;
 fn a_message_without_a_handler_warns_and_logs_one_line_without_a_panic() {
     let mut app = crate::core::app::new::tests::app();
     let mut cmds = Commands::default();
-    unhandled(&mut app, &mut cmds, &Msg::Pulse);
+    unhandled(&mut app, &mut cmds, &Msg::Tick);
     let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-    assert_eq!(flash, "zendo: a message without a handler: Pulse", "the warning of the status bar");
+    assert_eq!(flash, "zendo: a message without a handler: Tick", "the warning of the status bar");
     let cmds = cmds.into_vec();
-    assert!(matches!(&cmds[..], [Cmd::Log(lines)] if lines == &["zendo: a message without a handler: Pulse"]), "one line for the log: {cmds:?}");
+    assert!(matches!(&cmds[..], [Cmd::Log(lines)] if lines == &["zendo: a message without a handler: Tick"]), "one line for the log: {cmds:?}");
 }
 
 // The temporary behavior of docs/milestones/structural-refactor.md (issue #186): the runtime

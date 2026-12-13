@@ -132,9 +132,8 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::QuestionNotSent { key, why } => crate::core::app::events::question_not_sent(app, cmds, key, &why),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
-        Msg::Pulse => crate::core::app::transcript_mouse::edge_scroll(app, cmds),
         Msg::Clipboard { into, image, text, files } => crate::core::app::field_keys::clipboard(app, cmds, into, image, text, files),
-        Msg::ScreenText { text, chat } => crate::core::app::selection::selected(app, cmds, text, chat, false),
+        Msg::Mouse(msg) => crate::core::app::pointer::pointer_msg(app, cmds, msg),
         Msg::Dropped { text, files } => {
             crate::core::app::chat::pasted_into_chat(app, cmds, &text, files);
             crate::core::app::undo::commit_edits(app, cmds);

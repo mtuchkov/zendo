@@ -28,38 +28,82 @@ impl Mouse {
         if matches!(event.kind, MouseEventKind::Down(_)) {
             self.pressed = Some(at);
         }
-        let way = |from: Position| (i32::from(at.x) - i32::from(from.x), i32::from(at.y) - i32::from(from.y));
+        let way = |from: Position| {
+            (
+                i32::from(at.x) - i32::from(from.x),
+                i32::from(at.y) - i32::from(from.y),
+            )
+        };
         let held = matches!(event.kind, MouseEventKind::Drag(_) | MouseEventKind::Up(_));
         let moved = self.pressed.filter(|_| held).map_or((0, 0), way);
         if matches!(event.kind, MouseEventKind::Up(_)) {
             self.pressed = None;
         }
-        Msg::Pointer(Pointed { kind: event.kind, mods: event.modifiers, under: self.under(at), moved })
+        Msg::Pointer(Pointed {
+            kind: event.kind,
+            mods: event.modifiers,
+            under: self.under(at),
+            moved,
+        })
     }
 
     fn under(&self, at: Position) -> Vec<Under> {
-        let inside = |(area, target): &(Rect, Target)| Under { target: target.clone(), x: at.x - area.x, y: at.y - area.y, width: area.width, height: area.height };
-        self.hits.iter().rev().filter(|(area, _)| area.contains(at)).map(inside).collect()
+        let inside = |(area, target): &(Rect, Target)| Under {
+            target: target.clone(),
+            x: at.x - area.x,
+            y: at.y - area.y,
+            width: area.width,
+            height: area.height,
+        };
+        self.hits
+            .iter()
+            .rev()
+            .filter(|(area, _)| area.contains(at))
+            .map(inside)
+            .collect()
     }
 
     /// Where the last frame shows `target`.
     pub fn place_of(&self, target: &Target) -> Option<Rect> {
-        self.hits.iter().rev().find(|(_, shown)| shown == target).map(|(area, _)| *area)
+        self.hits
+            .iter()
+            .rev()
+            .find(|(_, shown)| shown == target)
+            .map(|(area, _)| *area)
     }
 
     /// The places of the elements that `want` takes, in the order of the frame.
     pub fn places<T>(&self, want: impl Fn(&Target) -> Option<T>) -> Vec<(Rect, T)> {
-        self.hits.iter().filter_map(|(area, target)| want(target).map(|found| (*area, found))).collect()
+        self.hits
+            .iter()
+            .filter_map(|(area, target)| want(target).map(|found| (*area, found)))
+            .collect()
     }
 }
 
-/// The text of a mouse selection in the cells of `frame`, as a message. The selection is in the
-/// coordinates of its region, and `mouse` knows where the frame shows the region.
-pub fn screen_text(frame: Option<&ratatui::buffer::Buffer>, mouse: &Mouse, selection: &crate::text::select::Selection) -> Msg {
-    let origin = mouse.place_of(&Target::Region(selection.region)).map(|area| Position::new(area.x, area.y));
-    let shown = frame.zip(origin).map(|(frame, origin)| (frame, selection.at(origin)));
-    let text = shown.filter(|(frame, shown)| frame.area.union(shown.rect) == frame.area).map(|(frame, shown)| shown.text(frame)).unwrap_or_default();
-    Msg::ScreenText { text, chat: selection.chat }
+/// The answer of a command of the pointer: the text of a mouse selection in the cells of `frame`,
+/// as a message of the pointer (MOUSE-2, COMP-6). The selection is in the coordinates of its
+/// region, and `mouse` knows where the frame shows the region.
+pub fn screen_text(
+    frame: Option<&ratatui::buffer::Buffer>,
+    mouse: &Mouse,
+    ask: crate::core::pointer::Cmd,
+) -> Msg {
+    let crate::core::pointer::Cmd::ReadScreen(selection) = ask;
+    let origin = mouse
+        .place_of(&Target::Region(selection.region))
+        .map(|area| Position::new(area.x, area.y));
+    let shown = frame
+        .zip(origin)
+        .map(|(frame, origin)| (frame, selection.at(origin)));
+    let text = shown
+        .filter(|(frame, shown)| frame.area.union(shown.rect) == frame.area)
+        .map(|(frame, shown)| shown.text(frame))
+        .unwrap_or_default();
+    Msg::Mouse(crate::core::pointer::Msg::ScreenText {
+        text,
+        chat: selection.chat,
+    })
 }
 
 #[cfg(test)]

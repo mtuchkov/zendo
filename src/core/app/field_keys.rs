@@ -65,7 +65,7 @@ pub(crate) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -
 /// that zendo copied goes (TEXT-2). `files`: the files that the text names, for the chat.
 pub(crate) fn clipboard(app: &mut App, cmds: &mut Commands, into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>>) {
     let own = text.is_none();
-    let text = text.or_else(|| app.pointer.last_copy());
+    let text = crate::core::app::pointer::paste_text(app, text);
     match (into, image, text) {
         // An image on the clipboard is an attachment; text may be dropped files.
         (PasteInto::Chat, Some(path), _) => crate::core::app::chat::attach_pasted_image(app, cmds, path),

@@ -124,7 +124,7 @@ fn the_program_gets_the_mouse(name: &str, full: bool) {
     let want = "^[[<0;1;1M^[[<32;3;2M^[[<0;3;2m^[[<64;2;1M^[[<65;2;1M";
     assert!(got(&mut a, want).contains(want), "the program gets the press, the drag, the release and the wheel:\n{}", got(&mut a, want));
     draw(&mut a, W, H);
-    assert!(a.pointer.sel().is_none() && a.clip().is_none(), "zendo does not select text itself");
+    assert!(a.pointer.view().sel().is_none() && a.clip().is_none(), "zendo does not select text itself");
     done(root, a);
 }
 

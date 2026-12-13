@@ -119,7 +119,7 @@ fn a_drag_past_an_edge_scrolls_to_its_side_and_a_press_does_not() {
     let scroll = |a: &mut App| (0..4).for_each(|_| a.edge_scroll());
     let start = top(&mut a);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, b.y);
-    assert!(a.pointer.rows(), "the press is in the transcript");
+    assert!(a.pointer.view().rows(), "the press is in the transcript");
     scroll(&mut a);
     assert_eq!(top(&mut a), start, "a press is no drag: nothing scrolls");
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, b.y.saturating_sub(1));

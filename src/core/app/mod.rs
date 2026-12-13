@@ -153,7 +153,8 @@ pub use crate::core::transcript::Threads;
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
 pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use crate::core::editor::Mode;
-pub use pointer::{Msg as PointerMsg, Pointer};
+pub use crate::core::pointer::{Msg as PointerMsg, Out as PointerOut, Pointer};
+pub use crate::core::shared::Focus;
 pub use crate::core::editor::{Draft, Pass, Pos, Reader, Writer};
 pub use work::{Base, Diffed, Work};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
@@ -169,15 +170,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use ratatui::layout::Rect;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Focus {
-    Tree,
-    #[default]
-    Note,
-    Delta,
-    Claude,
-}
 
 /// `new::init` makes the one model of a run from its config (CORE-6): it has no `Default`.
 pub struct App {

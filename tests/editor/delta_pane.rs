@@ -159,17 +159,17 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), body.x + 2, body.y + 1));
     a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), body.x + 20, body.y + 4));
     draw(&mut a, W, H);
-    let (scroll, sel, shown) = (a.docs.work().delta_scroll(), a.pointer.sel(), text(&cells(&a), body));
+    let (scroll, sel, shown) = (a.docs.work().delta_scroll(), a.pointer.view().sel(), text(&cells(&a), body));
     assert!(scroll > 0 && sel.is_some(), "the pane scrolled and has a selection");
     std::fs::write(root.join(NOTE), format!("{}The last line, new.\n", changed(300))).unwrap();
     a.look();
     let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
     assert!(frame.iter().any(|c| matches!(c, Cmd::Diff(_))), "the new text asks for its diff");
-    assert_eq!((a.docs.work().delta_scroll(), a.pointer.sel()), (scroll, sel), "before the answer");
+    assert_eq!((a.docs.work().delta_scroll(), a.pointer.view().sel()), (scroll, sel), "before the answer");
     assert_eq!(text(&cells(&a), body), shown, "the old diff at its scroll before the answer");
     a.perform_now(frame);
     draw(&mut a, W, H);
-    assert_eq!((a.docs.work().delta_scroll(), a.pointer.sel()), (scroll, sel), "after the answer");
+    assert_eq!((a.docs.work().delta_scroll(), a.pointer.view().sel()), (scroll, sel), "after the answer");
     assert_eq!(text(&cells(&a), body), shown, "the same rows of the diff after the answer");
     let _ = std::fs::remove_dir_all(&root);
 }

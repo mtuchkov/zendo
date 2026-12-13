@@ -134,10 +134,10 @@ pub(crate) fn link_click(app: &App, mods: KeyModifiers) -> Option<Selection> {
     // transcript: no button, tab, overlay or other pane.
     // In write mode only in a code file whose server runs: there the click opens a definition (NAV-1).
     let note = |s: Selection| s.region == Region::Note && (crate::core::app::info::reads(app, Pass::Front) || crate::core::app::code_nav::writes_code(app));
-    let in_text = |s: Selection| note(s) || app.pointer.rows();
-    let ctrl = mods.contains(KeyModifiers::CONTROL) || app.pointer.ctrl();
+    let in_text = |s: Selection| note(s) || app.pointer.view().rows();
+    let ctrl = mods.contains(KeyModifiers::CONTROL) || app.pointer.view().ctrl();
     // A hand that moves one char on the row during the click still clicks (LINK-9).
-    app.pointer.sel().filter(|s| ctrl && !app.pointer.moved() && in_text(*s))
+    app.pointer.view().sel().filter(|s| ctrl && !app.pointer.view().moved() && in_text(*s))
 }
 
 /// The left button is up: the selection ends; a click with ctrl and no drag opens the link under
@@ -146,7 +146,7 @@ pub(crate) fn release_left(app: &mut App, cmds: &mut Commands, mods: KeyModifier
     let Some(s) = link_click(app, mods) else { return crate::core::app::selection::end_selection(app, cmds, mods) };
     // A click, not a selection: nothing goes to the clipboard, and the link is the one of the
     // press.
-    let rows = app.pointer.rows();
+    let rows = app.pointer.view().rows();
     app.pointer.update(PointerMsg::Clear);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(ViewMsg::Unselect));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));

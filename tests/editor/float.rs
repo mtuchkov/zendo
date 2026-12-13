@@ -859,13 +859,13 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 6));
     draw(&mut a, 160, 40);
     let model: &zendo::core::app::App = &a;
-    assert!(model.pointer.sel().is_some() && model.docs.writer().float().is_some(), "a selection in the float");
+    assert!(model.pointer.view().sel().is_some() && model.docs.writer().float().is_some(), "a selection in the float");
     let stamp = |app: &zendo::core::app::App| {
         let (w, pane) = (app.docs.writer(), app.docs.writer().seen(Pass::Screen));
         let float = w.float().map(|f| (f.rect, f.opened, f.error.clone()));
         let front = (w.mode(), w.path().cloned(), w.editor().text(), (w.editor().row, w.editor().col), w.view().scroll(), w.view().cursor(), w.view().anchor());
         let behind = (pane.mode(), pane.path().cloned(), pane.editor().text(), (pane.editor().row, pane.editor().col), pane.view().scroll(), pane.view().cursor(), pane.view().anchor());
-        format!("{:?}", (float, w.float_number(), front, behind, app.pointer.sel(), app.pointer.rows(), app.focus))
+        format!("{:?}", (float, w.float_number(), front, behind, app.pointer.view().sel(), app.pointer.view().rows(), app.focus))
     };
     let before = stamp(model);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 40)).unwrap();

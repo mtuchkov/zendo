@@ -119,9 +119,9 @@ pub enum Cmd {
     /// Make the text of the changes of the note for a question about them, away from the loop
     /// (ASYNC-4, WORK-8).
     DeltaText(Box<crate::text::decor::DeltaText>),
-    /// Read the text of a mouse selection from the cells of the last frame: the user selected
-    /// what the screen showed (MOUSE-2).
-    ReadScreen(crate::text::select::Selection),
+    /// A command of the pointer for the loop of the program (COMP-6): read the text of a mouse
+    /// selection from the cells of the last frame (MOUSE-2).
+    Pointer(crate::core::pointer::Cmd),
     /// Tell whether `text`, pasted into the chat, is nothing but paths of files that are there.
     DroppedFiles { text: String },
     /// Read the clipboard of the system for a paste into `into`.

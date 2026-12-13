@@ -55,9 +55,9 @@ const MOMENT: Duration = Duration::from_millis(1);
 /// `next_wake` runs them after the last one.
 pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     let now = app.now.instant;
-    if timer && crate::core::app::transcript_mouse::edge_drag(app).is_some() && app.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
+    if timer && app.pointer.view().edge().is_some() && app.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
         app.wakes.edged = Some(now);
-        crate::core::app::transcript_mouse::edge_scroll(app, cmds);
+        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Pulse);
     }
     // Only a timer message moves the scroll of the transcript to the end (PANES-65).
     if timer && follow_at(app).is_some()
@@ -111,7 +111,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
-    let edge = crate::core::app::transcript_mouse::edge_drag(app).map(|_| w.edged.map_or(now, |at| at + EDGE));
+    let edge = app.pointer.view().edge().map(|_| w.edged.map_or(now, |at| at + EDGE));
     let flash = app.status.ends_at().map(|at| at + MOMENT);
     let unsaved = app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty && w.autosaved != Some(app.docs.writer().last_edit());
     let autosave = unsaved.then(|| app.docs.writer().last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT)).or_else(|| crate::core::app::write_large::autosave_at(app, AUTOSAVE + MOMENT));

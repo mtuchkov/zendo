@@ -20,6 +20,16 @@ pub use items::Items;
 pub mod latest;
 pub use latest::{Latest, Ticket};
 
+/// The pane that has the keys.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Focus {
+    Tree,
+    #[default]
+    Note,
+    Delta,
+    Claude,
+}
+
 /// The time of a message, as the runtime read it: on the clock that only goes forward, and on the
 /// calendar of the user.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

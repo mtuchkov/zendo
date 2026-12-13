@@ -41,8 +41,8 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
     }
     match p.kind {
         MouseEventKind::Down(MouseButton::Left) if crate::core::app::jumps::click_back(app, cmds, &p) || start_drag(app, &p) => {}
-        MouseEventKind::Drag(MouseButton::Left) if app.pointer.grabbed().is_some() => drag_to(app, p.moved.0),
-        MouseEventKind::Up(MouseButton::Left) if app.pointer.grabbed().is_some() => {
+        MouseEventKind::Drag(MouseButton::Left) if app.pointer.view().grabbed().is_some() => drag_to(app, p.moved.0),
+        MouseEventKind::Up(MouseButton::Left) if app.pointer.view().grabbed().is_some() => {
             app.pointer.update(PointerMsg::LetGo);
             crate::core::app::cmd::save_state(app, cmds);
         }
@@ -143,7 +143,7 @@ fn start_drag(app: &mut App, p: &Pointed) -> bool {
 
 /// The pointer is `dx` columns right of the press on the edge.
 pub(crate) fn drag_to(app: &mut App, dx: i32) {
-    let Some((pane, width, grows_right)) = app.pointer.grabbed() else { return };
+    let Some((pane, width, grows_right)) = app.pointer.view().grabbed() else { return };
     let Some(key) = pane_key(pane) else { return };
     let w = i32::from(width) + if grows_right { dx } else { -dx };
     let max = max_width(app, pane);
@@ -254,7 +254,7 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
 
 /// The wheel scrolls the pane under the pointer; a drag in the transcript keeps its selection.
 fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
-    let n = app.pointer.scroll_step(app.now.instant);
+    let n = app.pointer.view().scroll_step(app.now.instant);
     app.pointer.update(PointerMsg::Scrolled(app.now.instant));
     if super::code_nav::hover::wheel(app, cmds, p, up, n) {
         return;

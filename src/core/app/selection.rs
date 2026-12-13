@@ -46,8 +46,8 @@ fn selection_context(app: &App) -> Option<String> {
 /// screen, which a scroll of the transcript moves; for the transcript, its anchor and its
 /// cursor (PANES-45, PANES-50).
 pub(crate) fn selects(app: &App) -> bool {
-    match app.pointer.sel() {
-        Some(_) if app.pointer.rows() => app.agent.view().transcript().selection().is_some_and(|(from, to)| from != to),
+    match app.pointer.view().sel() {
+        Some(_) if app.pointer.view().rows() => app.agent.view().transcript().selection().is_some_and(|(from, to)| from != to),
         Some(s) => !s.is_empty(),
         None => false,
     }
@@ -69,9 +69,9 @@ pub(crate) fn transcript_text(app: &mut App) -> String {
 /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;
 /// an empty one goes away.
 pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, m: KeyModifiers) {
-    let rows = app.pointer.rows() && app.pointer.dragging();
+    let rows = app.pointer.view().rows() && app.pointer.view().dragging();
     app.pointer.update(PointerMsg::Release(m, selects(app)));
-    let Some((region, to_chat)) = app.pointer.released() else {
+    let Some((region, to_chat)) = app.pointer.view().released() else {
         // A drag in the transcript that selects nothing leaves no char selected (PANES-50).
         if rows {
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(ViewMsg::Unselect));
@@ -81,15 +81,15 @@ pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, m: KeyModifiers)
     crate::core::app::count::count_selection(app, cmds, region, to_chat);
     // A selection in the transcript is of its rows, which the model has (PANES-50); the
     // text of each other selection is what the last frame shows in its cells.
-    match app.pointer.sel() {
-        Some(_) if app.pointer.rows() => {
+    match app.pointer.view().sel() {
+        Some(_) if app.pointer.view().rows() => {
             let text = transcript_text(app);
             selected(app, cmds, text, to_chat, true);
         }
         // A selection in a rendered comment copies its source, with its marks (FILES-123).
         Some(selection) => match crate::core::app::code_nav::comments::screen_source(app, &selection).filter(|_| !to_chat) {
             Some(text) => selected(app, cmds, text, false, false),
-            None => cmds.push(Cmd::ReadScreen(selection)),
+            None => crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::ReadScreen),
         },
         None => {}
     }
@@ -121,7 +121,7 @@ pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
 /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
 /// from, and the focus goes to the input (PANES-44).
 fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String) {
-    let Some(s) = app.pointer.sel() else { return };
+    let Some(s) = app.pointer.view().sel() else { return };
     app.pointer.update(PointerMsg::Clear);
     if text.trim().is_empty() {
         return crate::core::app::info::flash(app, "nothing to add here");
