@@ -81,7 +81,7 @@ fn without_a_server_the_hover_closes_and_a_move_asks_nothing() {
     app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
     follow(&mut app, &mut cmds);
     assert!(shown(&app).is_none() && !app.nav.hover().busy());
-    assert!(app.pointer.view().sel().is_none(), "the selection went with the hover");
+    assert!(app.pointer.view(Default::default()).sel.is_none(), "the selection went with the hover");
 }
 
 // NAV-14: in another pane `esc` is a key of that pane, as the interrupt of the agent: it closes the
@@ -104,7 +104,7 @@ fn a_press_on_the_border_of_the_hover_does_nothing_under_it() {
     let down = pointed(MouseEventKind::Down(MouseButton::Left), &[Target::Hover, Target::Region(Region::Note), Target::Pane(Focus::Note)]);
     crate::core::app::mouse::mouse_in(&mut app, &mut cmds, down);
     assert!(shown(&app).is_some());
-    assert!(app.pointer.view().sel().is_none(), "no selection in the code under the border");
+    assert!(app.pointer.view(Default::default()).sel.is_none(), "no selection in the code under the border");
 }
 
 // NAV-14: a move of the pointer reaches the hover before anything takes the mouse: under an
@@ -140,5 +140,5 @@ fn a_scroll_of_the_hover_ends_its_selection() {
     update(&mut app, Msg::Answer(lay::lay(&text, "rs", 40), at));
     app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
     assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 1));
-    assert!(app.pointer.view().sel().is_none());
+    assert!(app.pointer.view(Default::default()).sel.is_none());
 }

@@ -211,7 +211,7 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
     a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), (to.0 + 5, to.1)));
     a.tick();
     let lines: Vec<&str> = STORE.lines().collect();
-    assert_eq!(a.pointer.last_copy(), Some(format!("{}\n{}\npub st", lines[5], lines[6])));
+    assert_eq!(a.clip().map(str::to_string), Some(format!("{}\n{}\npub st", lines[5], lines[6])));
     let _ = std::fs::remove_dir_all(&p.dir);
 }
 

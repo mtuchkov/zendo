@@ -21,10 +21,20 @@ pub struct Pointer {
     last_copy: Option<String>,
 }
 
-/// What the pointer does now: its selection, the pane edge in its drag, and its last scroll. The
-/// view of the pointer gives it, for what the screen draws (VIEW-1).
+/// What the pointer shows: the selection, whether it is of the rows of the transcript, which
+/// paints them (PANES-50), the pane edge in the grab (PANES-10), and whether a drag selects text
+/// and is no click, for the status bar (PANES-45, LINK-1, LINK-9).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shown {
+    pub sel: Option<Selection>,
+    pub rows: bool,
+    pub grabbed: Option<Grab>,
+    pub selects: bool,
+}
+
+/// What the pointer does now: its selection, the pane edge in its drag, and its last scroll.
 #[derive(Clone, Copy, Default)]
-pub struct Gesture {
+struct Gesture {
     sel: Option<Selection>,
     /// The selection is one of the rows of the chat transcript, not of the screen (PANES-50).
     rows: bool,
@@ -55,20 +65,25 @@ impl Pointer {
             }
             gesture => self.gesture.update(gesture),
         };
+        // The parent hears of the edge first: what the rest tells it can give the pointer a
+        // message of its own, whose edge is newer.
         let now = self.gesture.edge();
         if now != edge {
-            outs.push(Out::Edge(now));
+            outs.insert(0, Out::Edge(now));
         }
         outs
     }
 
-    /// What the pointer does now, for the screen (VIEW-1).
-    pub fn view(&self) -> Gesture {
-        self.gesture
-    }
-
-    pub fn last_copy(&self) -> Option<String> {
-        self.last_copy.clone()
+    /// What the pointer shows, with what the parent knows of the selection (VIEW-1).
+    pub fn view(&self, ctx: Context) -> Shown {
+        let g = &self.gesture;
+        let selects = g.selects(ctx) && g.link_click(KeyModifiers::NONE, ctx).is_none();
+        Shown {
+            sel: g.sel,
+            rows: g.rows,
+            grabbed: g.grab,
+            selects,
+        }
     }
 }
 
@@ -103,26 +118,6 @@ impl Gesture {
             Msg::Copied(_) | Msg::PasteText(_) => {}
         }
         Vec::new()
-    }
-
-    pub fn sel(&self) -> Option<Selection> {
-        self.sel
-    }
-
-    /// The selection is one of the rows of the chat transcript, which the transcript paints
-    /// (PANES-50).
-    pub fn rows(&self) -> bool {
-        self.rows
-    }
-
-    pub fn grabbed(&self) -> Option<Grab> {
-        self.grab
-    }
-
-    /// A drag selects: the selection holds text and is no click, so the status bar shows it
-    /// (PANES-45, LINK-1, LINK-9).
-    pub fn selects_text(&self, ctx: Context) -> bool {
-        self.selects(ctx) && self.link_click(KeyModifiers::NONE, ctx).is_none()
     }
 
     /// A press starts a selection, or with `None` ends the one before.

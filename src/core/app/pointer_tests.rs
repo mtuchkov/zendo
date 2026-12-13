@@ -15,7 +15,7 @@ fn selected() -> (App, Selection) {
     });
     let ctx = PointerContext::default();
     app.pointer.update(PointerMsg::Release { mods, ctx });
-    let Some(selection) = app.pointer.view().sel() else {
+    let Some(selection) = app.pointer.view(PointerContext::default()).sel else {
         panic!("a final selection")
     };
     (app, selection)
@@ -52,7 +52,13 @@ fn the_text_of_the_screen_goes_to_the_clipboard() {
         matches!(&copies[..], [Cmd::Copy(t)] if t == "word"),
         "one copy: {cmds:?}"
     );
-    assert_eq!(app.pointer.last_copy().as_deref(), Some("word"));
+    let mut cmds = Commands::default();
+    let pasted = paste_text(&mut app, &mut cmds, None);
+    assert_eq!(
+        pasted.as_deref(),
+        Some("word"),
+        "the pointer keeps the copy"
+    );
 }
 
 // TEXT-2: without a clipboard of the system, a paste gets the last text that zendo copied.
@@ -102,6 +108,56 @@ fn the_timer_of_the_edge_scroll_follows_the_pointer() {
         },
     );
     assert!(edge(&app).is_none(), "a drag inside it");
+}
+
+/// The app with a drag in the transcript above its top row: the timer of the edge scroll runs.
+fn edge_drag(app: &mut App, cmds: &mut Commands) {
+    let start = Selection::start(Region::Panel, Rect::new(0, 0, 80, 20), 2, 3);
+    pointer_msg(app, cmds, PointerMsg::Press(Some(start)));
+    pointer_msg(app, cmds, PointerMsg::InRows);
+    let mods = KeyModifiers::ALT;
+    pointer_msg(
+        app,
+        cmds,
+        PointerMsg::Drag {
+            moved: (4, -5),
+            mods,
+        },
+    );
+    assert!(edge_timer(app).is_some(), "a drag above the transcript");
+}
+
+fn edge_timer(app: &App) -> Option<std::time::Instant> {
+    let timers = crate::core::app::wake::timers(app);
+    timers
+        .into_iter()
+        .find(|(name, _)| *name == "edge")
+        .and_then(|(_, at)| at)
+}
+
+// PANES-52, VIEW-11: the release ends the drag at the edge: the timer stops.
+#[test]
+fn the_release_of_a_drag_at_the_edge_stops_its_timer() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    edge_drag(&mut app, &mut cmds);
+    crate::core::app::selection::end_selection(&mut app, &mut cmds, KeyModifiers::ALT);
+    assert!(
+        edge_timer(&app).is_none(),
+        "no edge scroll after the release"
+    );
+}
+
+// PANES-52, VIEW-11: a key during the drag ends the selection, and with it the edge scroll.
+#[test]
+fn a_key_during_a_drag_at_the_edge_stops_its_timer() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    edge_drag(&mut app, &mut cmds);
+    let key = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE);
+    let at = app.now;
+    crate::core::app::step::update(&mut app, Msg::Key(key), at);
+    assert!(edge_timer(&app).is_none(), "no edge scroll after a key");
 }
 
 // COMP-3: an answer of the pointer to a message from outside has no root function that waits

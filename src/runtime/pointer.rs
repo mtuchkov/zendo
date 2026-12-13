@@ -88,30 +88,31 @@ pub fn screen_text(
     ask: crate::core::pointer::Cmd,
 ) -> Msg {
     let crate::core::pointer::Cmd::ReadScreen(selection) = ask;
-    let text = shown_text(frame, mouse, &selection);
-    Msg::Mouse(crate::core::pointer::Msg::ScreenText {
-        text,
-        chat: selection.chat,
-    })
+    read_screen(frame, mouse, &selection)
 }
 
-/// The text of a mouse selection in the cells of `frame`. The selection is in the coordinates of
-/// its region, and `mouse` knows where the frame shows the region.
-fn shown_text(
+/// The text of a mouse selection in the cells of `frame`, with where the selection asked it to
+/// go. The selection is in the coordinates of its region, and `mouse` knows where the frame shows
+/// the region.
+fn read_screen(
     frame: Option<&ratatui::buffer::Buffer>,
     mouse: &Mouse,
     selection: &crate::text::select::Selection,
-) -> String {
+) -> Msg {
     let origin = mouse
         .place_of(&Target::Region(selection.region))
         .map(|area| Position::new(area.x, area.y));
     let shown = frame
         .zip(origin)
         .map(|(frame, origin)| (frame, selection.at(origin)));
-    shown
+    let text = shown
         .filter(|(frame, shown)| frame.area.union(shown.rect) == frame.area)
         .map(|(frame, shown)| shown.text(frame))
-        .unwrap_or_default()
+        .unwrap_or_default();
+    Msg::Mouse(crate::core::pointer::Msg::ScreenText {
+        text,
+        chat: selection.chat,
+    })
 }
 
 #[cfg(test)]

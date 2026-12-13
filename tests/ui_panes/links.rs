@@ -323,7 +323,7 @@ async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
     a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
-    assert!(a.pointer.view().sel().is_none(), "no selection is left");
+    assert!(a.pointer.view(Default::default()).sel.is_none(), "no selection is left");
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -1369,6 +1369,7 @@ digraph app {
   subgraph "cluster_core::pointer" {
     label="core::pointer";
     "core::pointer::Pointer" [label="Pointer"];
+    "core::pointer::Shown" [label="Shown"];
     "core::pointer::Gesture" [label="Gesture"];
   }
   subgraph "cluster_core::pointer::msg" {
@@ -8055,11 +8056,13 @@ digraph app {
   "core::pointer::msg::Out" -> "core::pointer::msg::Cmd" [label="has"];
   "core::pointer::msg::Out" -> "core::shared::Focus" [label="has"];
   "core::pointer::msg::Out" -> "text::select::Selection" [label="has"];
+  "core::pointer::Pointer" -> "core::pointer::msg::Context" [label="uses"];
   "core::pointer::Pointer" -> "core::pointer::msg::Msg" [label="uses"];
   "core::pointer::Pointer" -> "core::pointer::msg::Out" [label="uses"];
+  "core::pointer::Pointer" -> "core::pointer::Shown" [label="uses"];
   "core::pointer::Pointer" -> "core::pointer::Gesture" [label="has"];
   "core::pointer::Pointer" -> "core::pointer::Gesture" [label="reads"];
-  "core::pointer::Pointer" -> "core::pointer::Gesture" [label="uses"];
+  "core::pointer::Shown" -> "text::select::Selection" [label="has"];
   "core::pointer::Gesture" -> "core::pointer::msg::Context" [label="reads"];
   "core::pointer::Gesture" -> "core::pointer::msg::Context" [label="uses"];
   "core::pointer::Gesture" -> "core::pointer::msg::Msg" [label="uses"];
@@ -8717,6 +8720,7 @@ digraph app {
   "core::ui::fn" -> "core::app::App" [label="uses"];
   "core::ui::fn" -> "core::app::fn" [label="uses"];
   "core::ui::fn" -> "core::app::overlays::Overlay" [label="uses"];
+  "core::ui::fn" -> "core::app::selection::fn" [label="uses"];
   "core::ui::fn" -> "core::app::wake::fn" [label="uses"];
   "core::ui::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::fn" -> "core::editor::writer::pass::Pass" [label="uses"];

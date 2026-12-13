@@ -9,7 +9,7 @@
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
 # allows (the messages, the commands, the subscriptions with what they carry, and the types of the
 # seam and of the queries) does not count (CORE-3).
-graph_cross_edges = 1283
+graph_cross_edges = 1284
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model

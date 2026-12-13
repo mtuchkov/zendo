@@ -36,14 +36,14 @@ fn a_drag_and_the_release_make_a_final_selection() {
     press(&mut p, Region::Note, 2, 3);
     drag(&mut p, (7, 0), KeyModifiers::NONE);
     let outs = release(&mut p, KeyModifiers::NONE, NO_TEXT);
-    let Some(sel) = p.view().sel() else {
+    let Some(sel) = p.view(NO_TEXT).sel else {
         panic!("a final selection")
     };
     assert!(sel.done && sel.region == Region::Note && !sel.chat);
     assert_eq!(outs, vec![Out::Released { sel, rows: false }]);
     drag(&mut p, (28, 6), KeyModifiers::NONE);
     assert_eq!(
-        p.view().sel().map(|s| s.head),
+        p.view(NO_TEXT).sel.map(|s| s.head),
         Some((9, 3)),
         "a final selection does not move"
     );
@@ -56,7 +56,7 @@ fn a_release_without_text_leaves_no_selection() {
     let mut p = Pointer::default();
     press(&mut p, Region::Note, 2, 3);
     assert_eq!(release(&mut p, KeyModifiers::NONE, NO_TEXT), Vec::new());
-    assert!(p.view().sel().is_none());
+    assert!(p.view(NO_TEXT).sel.is_none());
     press_rows(&mut p, 2, 3);
     drag(&mut p, (7, 0), KeyModifiers::NONE);
     assert_eq!(
@@ -64,7 +64,7 @@ fn a_release_without_text_leaves_no_selection() {
         vec![Out::Unselect],
         "a drag in the transcript that selects nothing leaves no char selected"
     );
-    assert!(p.view().sel().is_none());
+    assert!(p.view(NO_TEXT).sel.is_none());
 }
 
 // PANES-50: a selection in the transcript holds text while the transcript selects more than one
@@ -78,7 +78,7 @@ fn a_selection_of_the_transcript_holds_the_text_of_its_rows() {
         transcript: true,
         note: false,
     };
-    assert!(p.view().selects_text(ctx) && !p.view().selects_text(NO_TEXT));
+    assert!(p.view(ctx).selects && !p.view(NO_TEXT).selects);
     let outs = release(&mut p, KeyModifiers::NONE, ctx);
     assert!(
         matches!(&outs[..], [Out::Released { rows: true, .. }]),
@@ -114,15 +114,6 @@ fn a_fast_run_of_scroll_events_moves_by_one_line() {
     assert_eq!(p.update(Msg::Scrolled(later)), vec![Out::Lines(3)]);
 }
 
-// ADR 0008: the pointer keeps the last text that went to the clipboard, for a paste.
-#[test]
-fn the_pointer_keeps_the_last_copy() {
-    let mut p = Pointer::default();
-    assert_eq!(p.last_copy(), None);
-    p.update(Msg::Copied("one".into()));
-    assert_eq!(p.last_copy().as_deref(), Some("one"));
-}
-
 // TEXT-2: without a clipboard of the system, the paste gives the last text that zendo copied; the
 // text of the clipboard comes first.
 #[test]
@@ -142,7 +133,7 @@ fn a_paste_without_a_clipboard_gives_the_last_copy() {
 fn a_pane_edge_stays_in_the_grab_until_the_release() {
     let mut p = Pointer::default();
     p.update(Msg::Grab((Focus::Claude, 100, false)));
-    assert_eq!(p.view().grabbed(), Some((Focus::Claude, 100, false)));
+    assert_eq!(p.view(NO_TEXT).grabbed, Some((Focus::Claude, 100, false)));
     let resize = Out::Resize {
         pane: Focus::Claude,
         width: 93,
@@ -158,7 +149,7 @@ fn a_pane_edge_stays_in_the_grab_until_the_release() {
         release(&mut p, KeyModifiers::NONE, NO_TEXT),
         vec![Out::LetGo]
     );
-    assert_eq!(p.view().grabbed(), None);
+    assert_eq!(p.view(NO_TEXT).grabbed, None);
 }
 
 // LINK-1, LINK-9: a press with ctrl on the text of the note, and a hand that moves one char on
@@ -173,7 +164,7 @@ fn a_press_with_ctrl_that_does_not_move_is_a_click() {
     };
     press(&mut p, Region::Note, 4, 2);
     drag(&mut p, (1, 0), KeyModifiers::CONTROL);
-    assert!(!p.view().selects_text(note), "a click selects nothing");
+    assert!(!p.view(note).selects, "a click selects nothing");
     let click = Out::Click {
         x: 4,
         y: 2,
@@ -181,7 +172,7 @@ fn a_press_with_ctrl_that_does_not_move_is_a_click() {
         rows: false,
     };
     assert_eq!(release(&mut p, KeyModifiers::CONTROL, note), vec![click]);
-    assert!(p.view().sel().is_none());
+    assert!(p.view(NO_TEXT).sel.is_none());
     press(&mut p, Region::Note, 4, 2);
     drag(&mut p, (5, 0), KeyModifiers::CONTROL);
     let outs = release(&mut p, KeyModifiers::CONTROL, note);
@@ -208,12 +199,9 @@ fn a_scroll_under_a_drag_is_a_move() {
     };
     press(&mut p, Region::Note, 2, 3);
     drag(&mut p, (1, 0), KeyModifiers::CONTROL);
-    assert!(!p.view().selects_text(note), "a shaky click");
+    assert!(!p.view(note).selects, "a shaky click");
     p.update(Msg::Shifted);
-    assert!(
-        p.view().selects_text(note),
-        "the view scrolled under the drag"
-    );
+    assert!(p.view(note).selects, "the view scrolled under the drag");
 }
 
 // PANES-50: a drag in the transcript selects its rows: the pointer tells the char under it, on
@@ -229,9 +217,19 @@ fn a_drag_in_the_transcript_selects_its_rows() {
         free: false,
     };
     assert_eq!(drag(&mut p, (5, 2), KeyModifiers::NONE), vec![to(5, 7)]);
-    assert_eq!(drag(&mut p, (-9, -8), KeyModifiers::NONE)[0], to(0, 0));
-    assert_eq!(drag(&mut p, (0, 30), KeyModifiers::NONE)[0], to(19, 2));
-    assert_eq!(p.update(Msg::ViewScrolled)[0], to(19, 2), "the view moved");
+    assert_eq!(
+        drag(&mut p, (-9, -8), KeyModifiers::NONE).last(),
+        Some(&to(0, 0))
+    );
+    assert_eq!(
+        drag(&mut p, (0, 30), KeyModifiers::NONE).last(),
+        Some(&to(19, 2))
+    );
+    assert_eq!(
+        p.update(Msg::ViewScrolled),
+        vec![to(19, 2)],
+        "the view moved"
+    );
     press(&mut p, Region::Note, 2, 3);
     assert_eq!(
         drag(&mut p, (5, 2), KeyModifiers::NONE),
@@ -269,10 +267,13 @@ fn a_selection_in_the_hover_goes_with_it() {
     let mut p = Pointer::default();
     press(&mut p, Region::Note, 2, 3);
     p.update(Msg::HoverChanged);
-    assert!(p.view().sel().is_some(), "the note keeps its selection");
+    assert!(
+        p.view(NO_TEXT).sel.is_some(),
+        "the note keeps its selection"
+    );
     press(&mut p, Region::Hover, 2, 3);
     p.update(Msg::HoverChanged);
-    assert!(p.view().sel().is_none());
+    assert!(p.view(NO_TEXT).sel.is_none());
 }
 
 // PANES-52, COMP-3: a tick of the edge scroll while a drag in the transcript holds the pointer
@@ -299,26 +300,27 @@ fn a_pulse_at_the_edge_of_the_transcript_scrolls_it() {
 }
 
 // PANES-52, VIEW-11: the pointer tells its parent when a drag at the edge of the transcript
-// starts, turns and ends, for the timer of the edge scroll.
+// starts, turns and ends, for the timer of the edge scroll, before what the same message does
+// next, which can give the pointer a message of its own.
 #[test]
 fn the_pointer_tells_when_a_drag_at_the_edge_starts_and_ends() {
     let mut p = Pointer::default();
     press_rows(&mut p, 2, 3);
     let above = drag(&mut p, (0, -5), KeyModifiers::NONE);
-    assert_eq!(above.last(), Some(&Out::Edge(Some(-1))), "{above:?}");
+    assert_eq!(above.first(), Some(&Out::Edge(Some(-1))), "{above:?}");
     let still = drag(&mut p, (1, -6), KeyModifiers::NONE);
     assert!(
         !still.iter().any(|o| matches!(o, Out::Edge(_))),
         "{still:?}"
     );
     let below = drag(&mut p, (0, 20), KeyModifiers::NONE);
-    assert_eq!(below.last(), Some(&Out::Edge(Some(1))), "{below:?}");
+    assert_eq!(below.first(), Some(&Out::Edge(Some(1))), "{below:?}");
     let rows = Context {
         transcript: true,
         note: false,
     };
     let up = release(&mut p, KeyModifiers::NONE, rows);
-    assert_eq!(up.last(), Some(&Out::Edge(None)), "{up:?}");
+    assert_eq!(up.first(), Some(&Out::Edge(None)), "{up:?}");
 }
 
 // PANES-52, LINK-1: no drag in the transcript, no edge scroll: a press of the note, and a press in
@@ -347,7 +349,7 @@ fn the_text_of_a_selection_comes_from_the_screen() {
     press(&mut p, Region::Note, 2, 3);
     drag(&mut p, (7, 0), KeyModifiers::ALT);
     release(&mut p, KeyModifiers::ALT, NO_TEXT);
-    let Some(selection) = p.view().sel() else {
+    let Some(selection) = p.view(NO_TEXT).sel else {
         panic!("a final selection")
     };
     let read = Out::Do(Cmd::ReadScreen(selection));
