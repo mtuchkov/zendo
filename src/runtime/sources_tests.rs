@@ -9,7 +9,7 @@ fn look(root: &std::path::Path) -> Look {
 }
 
 /// The looks of the disk source of the test `N` so far: each test counts the steps of its source.
-static LOOKS: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
+static LOOKS: [AtomicUsize; 3] = [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)];
 
 /// The look at the disk of the program, counted in `LOOKS[N]`.
 fn counted<const N: usize>(look: &Look) -> Seen {
@@ -269,9 +269,29 @@ fn the_folder_of_the_open_document_is_watched() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FAIL-1 (S75-7): a watch that the system refuses is told to the core once; the look goes on, on
+// each system: the test refuses the watch (`folder_watch::refuse`).
+#[test]
+fn a_refused_watch_is_told() {
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-refused-by-test-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    super::super::folder_watch::refuse(&root.join("docs"));
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    (sources.look, sources.disk_every) = (counted::<2>, Duration::from_millis(100));
+    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    // Each look of the source comes after its try of the watch: three looks, three tries.
+    wait_until("three looks of the source", || LOOKS[2].load(Ordering::SeqCst) >= 3);
+    let told = all(&mut inbox);
+    sources.sync(&[], &mut Record::default());
+    assert_eq!(told.iter().filter(|m| matches!(m, Msg::WatchFailed(_))).count(), 1, "{told:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FAIL-1 (S75-7): a watch that does not start is told to the core once; the look goes on.
 #[test]
-#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: the watch does not fail")]
+#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: `a_refused_watch_is_told` refuses it in the test")]
 fn a_watch_that_does_not_start_is_told() {
     use std::os::unix::fs::PermissionsExt;
     let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-refused-{}", crate::runtime::test_folder::tag())));

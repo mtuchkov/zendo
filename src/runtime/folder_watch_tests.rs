@@ -299,7 +299,7 @@ fn lost_events_count_as_a_change() {
 
 // FAIL-1 (S75-7): a folder that is there and cannot be watched gives its reason once.
 #[test]
-#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: the watch does not fail")]
+#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: `a_refused_watch_is_told_once` refuses it in the test")]
 fn a_watch_that_does_not_start_is_told_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("refused");
@@ -313,6 +313,39 @@ fn a_watch_that_does_not_start_is_told_once() {
     assert!(told.is_some_and(|why| !why.is_empty()), "the reason");
     watch.follow(std::slice::from_ref(&shut));
     assert!(watch.failure().is_none(), "once");
+}
+
+// FAIL-1 (S75-7): a folder that is there and whose watch the system refuses gives its reason
+// once, on each system: the test refuses it (`refuse`).
+#[test]
+fn a_refused_watch_is_told_once() {
+    let dir = folder("refused-by-test");
+    let shut = dir.join("shut");
+    std::fs::create_dir_all(&shut).unwrap();
+    refuse(&shut);
+    let mut watch = FolderWatch::default();
+    watch.follow(std::slice::from_ref(&shut));
+    assert!(watch.failure().is_some_and(|why| why.contains("the test refuses the watch")), "the reason");
+    watch.follow(std::slice::from_ref(&shut));
+    assert!(watch.failure().is_none(), "once");
+}
+
+// FAIL-1, FAIL-6 (S75-7): the failure of a refused watch names the folder once, and says whether
+// it is the notes folder or the folder of the open document, on each system.
+#[test]
+fn the_failure_of_a_refused_watch_names_the_folder_once() {
+    let dir = folder("named-by-test");
+    let shut = dir.join("shut");
+    std::fs::create_dir_all(&shut).unwrap();
+    refuse(&shut);
+    let mut open = FolderWatch::default();
+    open.follow(&[dir.clone(), shut.clone()]);
+    let mut notes = FolderWatch::default();
+    notes.follow(std::slice::from_ref(&shut));
+    let (open, notes) = (open.failure().unwrap_or_default(), notes.failure().unwrap_or_default());
+    let path = shut.display().to_string();
+    assert!(open.starts_with(&format!("the folder of the open document {path} (")) && open.matches(&path).count() == 1, "{open}");
+    assert!(notes.starts_with(&format!("the notes folder {path} (")) && notes.matches(&path).count() == 1, "{notes}");
 }
 
 // WRITE-16 (S75-8): a watched folder that is renamed away is gone for the watch: the new folder
@@ -369,7 +402,7 @@ fn a_folder_that_is_not_there_is_no_failure() {
 // FAIL-1, FAIL-6 (S75-7): the failure names the folder once, in a readable form, and says whether
 // it is the notes folder or the folder of the open document.
 #[test]
-#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: the watch does not fail")]
+#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: `the_failure_of_a_refused_watch_names_the_folder_once` refuses it in the test")]
 fn the_failure_names_the_folder_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("named");
