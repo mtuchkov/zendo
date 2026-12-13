@@ -59,6 +59,9 @@ pub struct Machine {
     pub locks: PathBuf,
     /// A development build that install-dev.sh made (`ZENDO_DEV_BUILD`): it does not upgrade (CMD-29).
     pub dev: bool,
+    /// A release build of the release workflow (`ZENDO_RELEASE`): it suggests no update from the
+    /// commits of main (CMD-34).
+    pub release: bool,
     /// The Codex home of the process, `$CODEX_HOME` or `~/.codex`, where the Codex config is
     /// (CODEXCLI-6); none: zendo does not look at the trust of its hooks, as in a test.
     pub codex: Option<PathBuf>,
@@ -101,7 +104,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
-    let Machine { version, dates, fonts, board, measured, dev, codex, answers, zendo, after_upgrade, ask_again, .. } = machine;
+    let Machine { version, dates, fonts, board, measured, dev, release, codex, answers, zendo, after_upgrade, ask_again, .. } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
@@ -129,7 +132,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         side: Default::default(),
         picker: Default::default(),
         state: Default::default(),
-        update: crate::core::version::Update::of_dev_build(dev),
+        update: crate::core::version::Update::of_build(dev, release),
         focus: Default::default(),
         tab_run: Default::default(),
         status: Default::default(),

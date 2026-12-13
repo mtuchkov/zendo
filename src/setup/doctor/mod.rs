@@ -12,6 +12,8 @@ mod notes;
 mod off;
 pub use off::{agents_off, agents_off_here};
 mod project;
+mod release;
+pub use release::{Build, INSTALL_LINE};
 mod setup;
 mod upgrade;
 

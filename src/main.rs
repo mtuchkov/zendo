@@ -169,7 +169,7 @@ async fn main() -> Result<()> {
         Run::Notes(paths, agent, action) => std::process::exit(if doctor::notes(&paths, agent, &action).await { 0 } else { 1 }),
         Run::Init(paths, agent) => std::process::exit(if doctor::init(&paths, agent) { 0 } else { 1 }),
         Run::Doctor(paths, agent, flags) => std::process::exit(if doctor::doctor(&paths, agent, flags).await { 0 } else { 1 }),
-        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force, zendo::setup::exe::dev_build(), true).await { 0 } else { 1 }),
+        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force, zendo::setup::exe::build(), true).await { 0 } else { 1 }),
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = zendo::setup::exe::exe();
@@ -264,7 +264,7 @@ fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
 async fn upgrade_and_restart(exe: Option<PathBuf>) {
     // The new version and an exit take the place of this process with no end of its runtime.
     zendo::runtime::lsp_client::end_all();
-    if !doctor::upgrade(false, zendo::setup::exe::dev_build(), false).await {
+    if !doctor::upgrade(false, zendo::setup::exe::build(), false).await {
         std::process::exit(1);
     }
     if let Some(exe) = exe {
@@ -288,7 +288,7 @@ fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, Strin
     let data = zendo::setup::config::data_dir();
     let (answers, after_upgrade) = (Some(data.join("answers.json")), zendo::setup::answers::take_upgrade_mark(&data));
     let ask_again = zendo::setup::answers::Answers::of_machine().retries();
-    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), codex, answers, zendo: zendo::setup::exe::exe(), after_upgrade, ask_again, ..zendo::runtime::machine() }
+    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), release: zendo::setup::exe::release_build(), codex, answers, zendo: zendo::setup::exe::exe(), after_upgrade, ask_again, ..zendo::runtime::machine() }
 }
 
 #[cfg(test)]

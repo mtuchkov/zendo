@@ -153,9 +153,9 @@ async fn github_head() -> Option<String> {
 
 /// On start: is there a newer commit on main? Asks GitHub at most once a day and never waits longer
 /// than 5 s; until the next day, the answer of that check holds, also when GitHub did not answer
-/// (CMD-4, CMD-20). `None` for builds not installed from git.
+/// (CMD-4, CMD-20). `None` for builds not installed from git, and for a release build (CMD-34).
 pub async fn update_available() -> Option<String> {
-    if std::env::var("ZENDO_NO_UPDATE_CHECK").is_ok() {
+    if std::env::var("ZENDO_NO_UPDATE_CHECK").is_ok() || crate::setup::exe::release_build() {
         return None;
     }
     let mine = installed_commit()?;
@@ -233,16 +233,15 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &m
 }
 
 /// `zendo upgrade`: build the latest `main` from GitHub when it is newer, then run `zendo doctor --fix`.
-/// A development build (`dev`) does not upgrade (CMD-29). With `terminal`, `zendo doctor --fix` gets
-/// the terminal of the upgrade and asks there (CMD-30); else it gets no input and skips its
-/// questions, as after the upgrade of the top bar (CMD-31).
-pub async fn upgrade(force: bool, dev: bool, terminal: bool) -> bool {
+/// A development build does not upgrade (CMD-29), and a release build gives the line of install.sh
+/// (CMD-35). With `terminal`, `zendo doctor --fix` gets the terminal of the upgrade and asks there
+/// (CMD-30); else it gets no input and skips its questions, as after the upgrade of the top bar (CMD-31).
+pub async fn upgrade(force: bool, build: Build, terminal: bool) -> bool {
     let mut o = Out::new();
     o.head("zendo upgrade");
     o.ok("installed", version_line());
-    if dev {
-        o.fail("dev build", crate::core::version::DEV_BUILD);
-        return false;
+    if let Some(done) = super::release::instead_of_upgrade(build, &mut o) {
+        return done;
     }
     // Built from your clone: the clone pulls from its own origin.
     if let Some(src) = local_clone() {

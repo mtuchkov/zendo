@@ -12,6 +12,7 @@ mod handoffs;
 mod ink_source;
 mod old_name;
 mod one_arm;
+mod release;
 mod tea_demo_source;
 mod test_binaries;
 mod traceability;

@@ -10,10 +10,21 @@ pub struct Update {
     now: bool,
     /// A development build that install-dev.sh made: it does not upgrade (CMD-29).
     dev: bool,
+    /// A release build: it takes no commit of main (CMD-34).
+    release: bool,
 }
 
 /// What the upgrade of a development build says (CMD-29).
 pub const DEV_BUILD: &str = "a development build does not upgrade: run install-dev.sh";
+
+/// The line that installs the newest zendo (INSTALLATION.md): `zendo upgrade` of a release build
+/// shows it (CMD-35).
+pub const INSTALL_LINE: &str = "curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh";
+
+/// What the upgrade key of a release build says: install.sh upgrades it, and `zendo upgrade` shows
+/// the line. It fits beside the badge of the status bar in 80 columns; a message fades, so it
+/// holds no line to copy (CMD-35).
+pub const RELEASE_BUILD: &str = "release build: zendo upgrade shows the install.sh line";
 
 /// A message of the version.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,9 +45,10 @@ pub enum Out {
 }
 
 impl Update {
-    /// The version of a development build (`dev`) or of an installed one (CMD-29).
-    pub fn of_dev_build(dev: bool) -> Self {
-        Self { dev, ..Self::default() }
+    /// The version of a development build (`dev`, CMD-29), of a release build (`release`,
+    /// CMD-34), or of a build from git.
+    pub fn of_build(dev: bool, release: bool) -> Self {
+        Self { dev, release, ..Self::default() }
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
@@ -46,6 +58,7 @@ impl Update {
                 newer.then(|| Out::Flash("a new version of zendo is available".into())).into_iter().collect()
             }
             Msg::Upgrade if self.dev => vec![Out::Flash(DEV_BUILD.into())],
+            Msg::Upgrade if self.release => vec![Out::Flash(RELEASE_BUILD.into())],
             Msg::Upgrade => {
                 self.upgrade();
                 vec![Out::Quit]
@@ -54,7 +67,9 @@ impl Update {
     }
 
     /// The answer of the check: the newer commit that it found, or none. True when it found one.
+    /// A release build takes no commit of main (CMD-34).
     fn found(&mut self, found: Option<String>) -> bool {
+        let found = found.filter(|_| !self.release);
         let newer = found.is_some();
         self.latest = found.or(self.latest.take());
         newer
