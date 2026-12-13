@@ -148,7 +148,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         pointer: Default::default(),
         wakes: Default::default(),
         held: Default::default(),
-        link_wait: Default::default(),
+        link_open: Default::default(),
         step_read: Default::default(),
         write_failed: Vec::new(),
         lsp: crate::core::app::lsp::of_config(user),

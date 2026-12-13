@@ -4,9 +4,10 @@
 use super::*;
 use crate::core::watch_limit::{Answer, Msg as LimitMsg, Out as LimitOut};
 
-/// The question of the limit that shows, for the view and the tests.
-pub fn limit_question(app: &App) -> Option<&crate::core::watch_limit::Ask> {
-    app.watch_limit.asking()
+/// The words of the question of the limit that shows, from its view, for the screen and the
+/// tests (VIEW-1).
+pub fn limit_question(app: &App) -> Option<String> {
+    app.watch_limit.view().question
 }
 
 /// A message of the question: a command goes into the first free terminal, typed and not run.

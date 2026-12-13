@@ -16,7 +16,7 @@ fn labels(app: &App) -> Vec<String> {
 
 /// The lines of the question, `width` wide: its words, a free row, the answers.
 fn lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
-    let text = crate::core::app::watch_limit::limit_question(app).map(|ask| ask.text()).unwrap_or_default();
+    let text = crate::core::app::watch_limit::limit_question(app).unwrap_or_default();
     let mut lines = markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ");
     lines.push(Line::raw(""));
     let mut answers = vec![Span::raw("  ")];

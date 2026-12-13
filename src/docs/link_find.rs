@@ -1,17 +1,7 @@
-//! The target of a link (docs/zendo/panes/links.md, ADR 0031): what a link opens, where its targets
-//! are, and the headings of a markdown text. The parser gives the candidates at the cursor, and the
+//! The target of a link (docs/zendo/panes/links.md, ADR 0031): where its targets are, and the
+//! headings of a markdown text. The parser gives the candidates at the cursor, and the
 //! runtime opens the first whose target exists (`runtime::link_resolve`); the core reads no file.
 use std::path::{Path, PathBuf};
-
-/// What a link opens.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Opening {
-    /// A file, with the line of the link.
-    File(PathBuf, Option<u32>),
-    Url(String),
-    /// The target of a markdown or a note link that does not exist (LINK-11).
-    Missing(String),
-}
 
 /// Where the targets of a text are: the folders of a relative path in order, the notes, the home
 /// folder, and the document of the text (LINK-7).

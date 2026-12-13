@@ -64,3 +64,25 @@ fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
         "an escape sequence"
     );
 }
+
+// JUMP-3, LINK-4: the search of a link reads after the writes that were asked for before it; a web
+// address goes to the program of the system beside them.
+#[test]
+fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
+    use crate::core::link_open::{Cmd as LinkCmd, LinkAsk, NoLink};
+    let ask = Box::new(LinkAsk {
+        found: Vec::new(),
+        dirs: Vec::new(),
+        notes: "notes".into(),
+        doc: None,
+    });
+    let (ticket, _) = Latest::<()>::default().start();
+    let find = LinkCmd::Find {
+        ticket,
+        or: NoLink::Nothing,
+        ask,
+    };
+    assert!(Cmd::LinkOpen(find).in_order(), "a search of a link");
+    let open = LinkCmd::Open("https://example.com".into());
+    assert!(!Cmd::LinkOpen(open).in_order(), "a web address");
+}

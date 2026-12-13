@@ -1,39 +1,10 @@
-//! Open a link of the note or of the transcript (docs/zendo/panes/links.md, ADR 0031): the parser
-//! gives the candidates at the cursor, the runtime tells the first whose target exists, and it
-//! opens: a file in a tab of the note pane, a web address in the program of the system.
+//! Open a link of the note or of the transcript under the root (docs/zendo/panes/links.md, ADR
+//! 0031): the root gives the search of a link the texts at the cursor and where the user is, passes
+//! its commands to the runtime, and opens what it tells: a file in a tab of the note pane, a key
+//! that does what it did before (COMP-3, COMP-6).
 use super::note_tabs::TabChange;
 use super::*;
-use crate::docs::link_find::Opening;
-use crate::text::link_ref::{Found, Target as Link, links_at};
-
-/// What goes on where no target of a link is found: `enter` does what it did before (LINK-8).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoLink {
-    Nothing,
-    /// `enter` in read mode starts write mode.
-    Write,
-    /// `enter` in the transcript goes back to the input.
-    Input,
-    /// A ctrl-click in a code file: the server of its language finds the definition of the name
-    /// at this line and char, from 0 (NAV-1, NAV-5).
-    Code { line: usize, column: usize },
-}
-
-/// The candidates of the links at a cursor, and where their targets are (LINK-7).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LinkAsk {
-    /// The candidates of each text of the cursor, in the order of the texts.
-    pub found: Vec<Vec<Found>>,
-    /// The folders of a relative path, in order.
-    pub dirs: Vec<PathBuf>,
-    pub notes: PathBuf,
-    /// The document of the text.
-    pub doc: Option<PathBuf>,
-}
-
-#[path = "link_open_model.rs"]
-mod model;
-pub use model::{Here, LinkWait, WaitMsg, WaitOut};
+use crate::core::link_open::{Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut};
 
 /// The agent session and the document on the screen now.
 pub(super) fn here(app: &App) -> Here {
@@ -48,39 +19,40 @@ fn session_root(app: &App) -> PathBuf {
 /// Ask for the target of the link at the char of each text; `doc` is the document of the texts.
 /// False when no text has a candidate there: nothing is asked (LINK-1, LINK-8).
 pub(super) fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: Option<&Path>, or: NoLink) -> bool {
-    // A note link counts in markdown and in the transcript, not in code: `[[bin]]` of TOML.
-    let notes_ok = doc.is_none_or(|d| d.extension().is_some_and(|e| e == "md"));
-    let at = |(text, col): &(String, usize)| links_at(text, *col).into_iter().filter(|f| notes_ok || !matches!(f.target, Link::Note(_))).collect::<Vec<_>>();
-    let found: Vec<Vec<Found>> = texts.iter().map(at).filter(|found| !found.is_empty()).collect();
-    if found.is_empty() {
-        return false;
-    }
-    let mut dirs: Vec<PathBuf> = doc.and_then(Path::parent).map(Path::to_path_buf).into_iter().collect();
-    dirs.push(session_root(app));
     let notes = crate::core::app::version::session_path(app, &app.docs.files().store().dir);
-    let WaitOut::Ticket(ticket, replaced) = app.link_wait.update(WaitMsg::Ask(here(app))) else { return false };
-    Cmd::cancel(crate::core::app::Task::Link, replaced).into_iter().for_each(|cancel| cmds.push(cancel));
-    // The link is the latest wish of the user: a step file that waits opens no more (A5R-11).
-    crate::core::app::steps::drop_step_read(app, cmds);
-    cmds.push(Cmd::FindLink { ticket, or, ask: Box::new(LinkAsk { found, dirs, notes, doc: doc.map(Path::to_path_buf) }) });
-    true
+    let ask = LinkOpenMsg::Ask { texts: texts.to_vec(), doc: doc.map(Path::to_path_buf), checkout: session_root(app), notes, or };
+    link_open_msg(app, cmds, ask)
 }
 
-/// The answer of the runtime: what the link opens, or none where no target is there. An answer
-/// of a search that is not the latest, or that comes when the user went elsewhere, to another
-/// document, tab or agent session, changes nothing (LINK-8, TICKET-1).
-pub(crate) fn link_found(app: &mut App, cmds: &mut Commands, ticket: Ticket, or: NoLink, opening: Option<Opening>) {
-    if app.link_wait.update(WaitMsg::Answer(ticket, here(app))) != WaitOut::Counts(true) {
-        return;
+/// A message of the search of a link, while the user is where the root says. An answer of a
+/// search that is not the latest, or that comes when the user went elsewhere, to another document,
+/// tab or agent session, opens nothing (LINK-8, TICKET-1). True when a search of a link went.
+pub(crate) fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: LinkOpenMsg) -> bool {
+    let mut asked = false;
+    for out in app.link_open.update(msg, here(app)) {
+        match out {
+            LinkOpenOut::Cancel(replaced) => cmds.push(Cmd::Cancel(crate::core::app::Task::Link, replaced)),
+            // The link is the latest wish of the user: a step file that waits opens no more (A5R-11).
+            LinkOpenOut::Asked => {
+                asked = true;
+                crate::core::app::steps::drop_step_read(app, cmds);
+            }
+            LinkOpenOut::Do(ask) => cmds.push(Cmd::LinkOpen(ask)),
+            LinkOpenOut::File(path, line) => open_file(app, cmds, path, line),
+            LinkOpenOut::Flash(text) => crate::core::app::info::flash(app, text),
+            LinkOpenOut::NoLink(or) => no_link(app, cmds, or),
+        }
     }
-    match opening {
-        Some(Opening::File(p, Some(line))) if crate::core::app::jumps::shows(app, &p) => crate::core::app::note_tabs::leave_and_change(app, cmds, TabChange::Jump(line)),
+    asked
+}
+
+/// The file of a link opens at its line (LINK-2).
+fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<u32>) {
+    match line {
+        Some(line) if crate::core::app::jumps::shows(app, &path) => crate::core::app::note_tabs::leave_and_change(app, cmds, TabChange::Jump(line)),
         // The open document itself: it shows already; the keys go to it.
-        Some(Opening::File(p, None)) if crate::core::app::jumps::shows(app, &p) => app.focus = Focus::Note,
-        Some(Opening::File(p, line)) => crate::core::app::jumps::open_link(app, cmds, p, line),
-        Some(Opening::Url(url)) => cmds.push(Cmd::OpenOutside(url)),
-        Some(Opening::Missing(target)) => crate::core::app::info::flash(app, format!("{target} is not found")),
-        None => no_link(app, cmds, or),
+        None if crate::core::app::jumps::shows(app, &path) => app.focus = Focus::Note,
+        line => crate::core::app::jumps::open_link(app, cmds, path, line),
     }
 }
 
@@ -90,13 +62,6 @@ fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {
         NoLink::Write => crate::core::app::files::start_write(app, cmds, false),
         NoLink::Input => crate::core::app::transcript_keys::key_transcript(app, cmds, Some(crate::keys::TranscriptAct::Input)),
         NoLink::Code { line, column } => drop(crate::core::app::code_nav::ask(app, cmds, crate::lsp::client::Kind::Definition, line, column)),
-    }
-}
-
-/// The program of the system took the web address, or failed (LINK-12).
-pub(crate) fn opened_outside(app: &mut App, target: &str, failure: Option<String>) {
-    if let Some(error) = failure {
-        crate::core::app::info::flash(app, format!("could not open {target}: {error}"));
     }
 }
 

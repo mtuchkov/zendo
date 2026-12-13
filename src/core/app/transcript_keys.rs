@@ -13,7 +13,7 @@ pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<Tra
     }
     // `enter` opens the link under the cursor; elsewhere it goes back to the input (LINK-8).
     let act = match act {
-        TranscriptAct::OpenLink if crate::core::app::link_open::open_link_at_transcript(app, cmds, crate::core::app::NoLink::Input) => return,
+        TranscriptAct::OpenLink if crate::core::app::link_open::open_link_at_transcript(app, cmds, crate::core::link_open::NoLink::Input) => return,
         TranscriptAct::OpenLink => TranscriptAct::Input,
         other => other,
     };

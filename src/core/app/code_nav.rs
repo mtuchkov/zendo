@@ -6,7 +6,8 @@
 //! The pane `code` is a layer over `read` and `write` while the note pane shows a file whose server
 //! runs (NAV-18): in read mode each of its keys comes first; in write mode only a key with `ctrl`
 //! or `alt`, or a function key, so that a key that types stays a key of the text (Design).
-use super::link_open::{NoLink, ask_link, reader_at};
+use super::link_open::{ask_link, reader_at};
+use crate::core::link_open::NoLink;
 use super::*;
 use crate::core::lsp::{Other, Want};
 use crate::keys::{CodeAct, Pane};

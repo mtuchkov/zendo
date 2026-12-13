@@ -76,11 +76,10 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>, busy: Vec<PathBuf> },
     /// The load of the documents failed: the notes folder cannot be read (FAIL-1).
     NotesFailed { ticket: Ticket, error: String },
-    /// What the link at a cursor opens; none: no target of it is there. `ticket` and `or` come
-    /// back from the command (LINK-3, TICKET-1).
-    LinkFound { ticket: Ticket, or: NoLink, opening: Option<crate::docs::link_find::Opening> },
-    /// The program of the system took `target`, or failed (LINK-4, LINK-12).
-    OpenedOutside { target: String, failure: Option<String> },
+    /// An answer of the runtime to the search of a link, which the root passes on to it (COMP-5,
+    /// COMP-6): what the link at a cursor opens (LINK-3, TICKET-1), and whether the program of the
+    /// system took a web address (LINK-4, LINK-12).
+    LinkOpen(crate::core::link_open::News),
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
     /// The text of the file `rel` at a base of the delta for the read `ticket`, with what the base
