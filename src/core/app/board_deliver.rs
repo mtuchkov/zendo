@@ -32,7 +32,7 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     }
     let known = app.state.session(&app.cfg.threads_key(), &key);
     crate::core::app::chat::send_now(app, cmds, key, out, known);
-    // A fork's id is not a slot: it has no button to blink.
+    // Only an agent session gets here: a fork returned above, and its id is not a slot.
     if r < SESSIONS && !super::attention::sees(app, r) {
         crate::core::app::attention::attention_msg(app, cmds, crate::core::attention::Msg::Blink { slot: r, at: app.now.instant });
     }
