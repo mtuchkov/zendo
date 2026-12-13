@@ -630,7 +630,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 66] = [
+    let named: [(&str, &str); 65] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
         ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
         ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),
@@ -643,7 +643,8 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
         ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
-        ("Focus", input), ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once),
+        ("Focus", input), ("FoldersListed", keyed),
+        ("Fonts", "the answer of a look at the fonts, a whole state that the next look replaces, and the end of a set of a font by the recipe, applied once"),
         ("Forks", "the answer of one action of the user about the checkouts of the forks: it carries the action that waits for it, which goes on or stops once"),
         ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
         ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input),

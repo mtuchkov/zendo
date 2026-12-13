@@ -13,8 +13,10 @@ impl Cmd {
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::HashNote { .. } | Cmd::Spare { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) | Cmd::TabsWhose { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::FindUncovered { .. } | Cmd::LoadSyntaxes { .. } | Cmd::ListFolders { .. } | Cmd::Forks(_) | Cmd::Base(_) => false,
-            Cmd::FindApi { .. } | Cmd::Lsp(_) | Cmd::Term(_) | Cmd::Attention(_) | Cmd::Tips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::Pointer(_) => false,
-            Cmd::SetFont { .. } | Cmd::Board(_) | Cmd::LoadState { .. } => true,
+            Cmd::FindApi { .. } | Cmd::Lsp(_) | Cmd::Term(_) | Cmd::Attention(_) | Cmd::Tips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::Pointer(_) => false,
+            Cmd::Fonts(crate::core::fonts::Cmd::Set { .. }) | Cmd::Board(_) | Cmd::LoadState { .. } => true,
+            // The look at the fonts reads, and the loop writes an escape sequence itself.
+            Cmd::Fonts(_) => false,
             // The answers of the user and the Codex config change in the order of the asks (CMD-33).
             Cmd::Codex(_) => true,
             // The last copy is the one that the clipboard keeps.

@@ -129,7 +129,6 @@ pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
 pub use find::{Find, FindItem, FindMode, FindMsg, FindOut, SymbolsAsk, SymbolsTab};
 pub use crate::core::editor::Float;
-pub use fonts::{FontTip, Msg as FontMsg};
 pub use chat_pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
 pub use jobs::*;
 pub use crate::core::help::KeyHelp;
@@ -221,7 +220,7 @@ pub struct App {
     /// The lofi music, its button, and the question at the first start (LOFI-8 to LOFI-15).
     pub music: crate::music::Music,
     /// The font list of the theme picker (FONT-34 to FONT-38).
-    pub font_tip: FontTip,
+    pub font_tip: crate::core::fonts::FontTip,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
     watch_limit: crate::core::watch_limit::WatchLimit,
     /// The question about the extensions that no syntax covers (SYNTAX-2).

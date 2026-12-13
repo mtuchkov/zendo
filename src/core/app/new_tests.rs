@@ -33,7 +33,11 @@ fn init_takes_the_facts_of_the_machine() {
     let machine = Machine { version: "zendo 1".into(), fonts, board: Some((PathBuf::from("/board"), "repo".into())), ..Machine::default() };
     let (app, first) = start(machine);
     assert_eq!(app.machine.version, "zendo 1");
-    assert_eq!((app.font_tip.dirs(), app.font_tip.recipes(), app.font_tip.terminal()), (&[PathBuf::from("/fonts")][..], Path::new("/recipes.toml"), "kitty"));
+    let mut app = app;
+    let mut cmds = Commands::default();
+    crate::core::app::fonts::fonts_msg(&mut app, &mut cmds, crate::core::fonts::Msg::Look);
+    let look = crate::core::fonts::Cmd::Look { dirs: vec![PathBuf::from("/fonts")], recipes: PathBuf::from("/recipes.toml"), terminal: "kitty".into() };
+    assert!(matches!(&cmds.root[..], [Cmd::Fonts(ask)] if *ask == look), "the font list looks at the fonts of the machine: {:?}", cmds.root);
     assert_eq!((app.agent.board().dir().as_deref(), app.agent.board().repo().as_str()), (Some(Path::new("/board")), "repo"));
     let kinds = |cmds: &[Cmd]| cmds.iter().map(|c| format!("{c:?}").split([' ', '(', '{']).next().unwrap_or_default().to_string()).collect::<Vec<_>>();
     assert_eq!(kinds(&first), kinds(&start(Machine::default()).1), "the board asks for nothing at the start");

@@ -154,10 +154,10 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
         Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) | Cmd::Annotation { .. } => Vec::new(),
-        // The runtime takes these before `perform`: the loop writes the first three to its
+        // The runtime takes these before `perform`: the loop writes the first two to its
         // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
         // defect, whose failure the guard gives to the core (COMMAND-2).
-        Cmd::Escape(_) | Cmd::Attention(_) | Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        Cmd::Attention(_) | Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         Cmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
         // The loop wrote the sequence of the copy to the terminal; the tool of the system is left.
         Cmd::Copy(text) => {
@@ -177,11 +177,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             Vec::new()
         }
         Cmd::Board(board) => vec![Msg::Board(Box::new(super::perform_board::board(&board.dir, board.at, board.asks)))],
-        Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
-        Cmd::SetFont { recipes, terminal, family, name } => {
-            let result = set_font(&context.locks, &recipes, &terminal, &family);
-            vec![Msg::FontSet { family, name, result }]
-        }
+        Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::FindApi { kind, names, hints, env } => {
             use crate::agent::api::Api;
             let find = |model| Api::find(kind, model, &crate::agent::api::on_path).map(|api| Api { env: env.clone(), ..api });
@@ -218,26 +214,6 @@ fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path:
     let user = config::layers::load_in(locks, config, layers).cfg;
     let (keys, problems) = user.keymap_in(locks);
     crate::core::rekey::KeysNow { path, keys, problems, file: user.keymap.clone() }
-}
-
-/// The fonts on the machine, and the recipe of the terminal (FONT-34).
-fn fonts_seen(dirs: &[PathBuf], recipes: &std::path::Path, terminal: &str) -> Msg {
-    use crate::setup::fonts::{self, recipe};
-    let missing = fonts::missing(fonts::FONTS, dirs).iter().map(|font| font.name.to_string()).collect();
-    let all = recipe::Recipes::load(recipes).unwrap_or_default();
-    let own = all.get(terminal);
-    Msg::FontsSeen { missing, works: own.is_some_and(|r| r.check(&recipe::on_path).is_ok()), current: own.and_then(|r| r.font.clone()) }
-}
-
-/// Set the font by the recipe of the terminal, and keep it in the file of the recipes; the
-/// escape sequence that the terminal has to get, if the recipe has one (FONT-35).
-fn set_font(locks: &Path, recipes: &Path, terminal: &str, family: &str) -> Result<Option<String>, String> {
-    use crate::setup::fonts::recipe;
-    let all = recipe::Recipes::load(recipes)?;
-    let own = all.get(terminal).ok_or_else(|| format!("no font recipe for {terminal}"))?;
-    let escape = own.set(locks, family, &recipe::System)?;
-    recipe::remember(locks, recipes, terminal, family)?;
-    Ok(escape)
 }
 
 /// A command of the background processes. A stop sends the signal to the group `pgid` and writes

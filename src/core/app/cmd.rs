@@ -47,13 +47,10 @@ pub enum Cmd {
     /// What the model asks of the journal of the message board in `dir`, for the repository
     /// `repo`; `at` is the place that the model read to: the journal file and the offset in it.
     Board(crate::core::board_link::Cmd),
-    /// Look at the fonts in `dirs` and at the recipe of `terminal` in the file `recipes`
-    /// (FONT-34).
-    LookAtFonts { dirs: Vec<PathBuf>, recipes: PathBuf, terminal: String },
-    /// Set the font `family` in `terminal` by its recipe (FONT-35).
-    SetFont { recipes: PathBuf, terminal: String, family: String, name: String },
-    /// An escape sequence for the terminal of zendo: the loop writes it between two frames.
-    Escape(String),
+    /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
+    /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
+    /// of the recipe, which the loop writes to the terminal between two frames.
+    Fonts(crate::core::fonts::Cmd),
     /// A command of the music for the player of the lofi music (COMP-6).
     Music(crate::core::music::Cmd),
     /// One event of an action of the user for the telemetry log (TELEM-1).

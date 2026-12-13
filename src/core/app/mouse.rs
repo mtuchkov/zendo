@@ -174,11 +174,12 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     crate::core::app::chip_keys::tools::click(app, cmds, p.on(&Target::DocLine));
-    if app.picker.open() && app.font_tip.list().is_some() && crate::core::app::fonts::click_font_list(app, cmds, p) {
+    if app.picker.open() && crate::core::app::fonts::click_font_list(app, cmds, p) {
         return;
     }
     if app.picker.open() && p.on(&Target::FontButton) {
-        return crate::core::app::fonts::open_font_list(app);
+        crate::core::app::fonts::fonts_msg(app, cmds, crate::core::fonts::Msg::Open);
+        return;
     }
     if super::base_pick::click(app, cmds, p) || crate::core::app::rekey::click_key(app, cmds, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
         return;

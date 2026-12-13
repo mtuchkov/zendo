@@ -33,7 +33,7 @@ fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (Pa
     let machine = zendo::core::app::Machine { fonts: (fonts(&root, with), root.join("terminal-fonts.toml"), "test-term".into()), ..zendo::runtime::machine() };
     let a = App::on_machine(zendo::core::app::Config { offline, ..common::config(&root) }, machine).unwrap();
     if let Some(r) = recipe {
-        std::fs::write(a.font_tip.recipes(), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
+        std::fs::write(root.join("terminal-fonts.toml"), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
     }
     (root, a)
 }
@@ -78,7 +78,7 @@ fn the_font_list_sets_the_font_by_the_recipe() {
     assert_eq!(std::fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
     assert!(a.picker.open(), "the picker stays open");
     assert!(draw(&mut a, 160, 40).join("\n").contains("Font  [ Iosevka Term ▾ ]"));
-    assert!(std::fs::read_to_string(a.font_tip.recipes()).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
+    assert!(std::fs::read_to_string(root.join("terminal-fonts.toml")).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
     assert_eq!(users(&a), 0, "no request to the agent");
     key(&mut a, KeyCode::Esc);
     assert!(picker(&mut a).contains("Font  [ Iosevka Term ▾ ]"), "the font that zendo set last");
