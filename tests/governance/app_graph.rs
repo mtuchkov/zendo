@@ -9,6 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+#[path = "app_graph/delegations.rs"]
+mod delegations;
 #[path = "app_graph/edges.rs"]
 mod edges;
 #[path = "app_graph/failure.rs"]
@@ -85,7 +87,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
         models,
         ..Graph::default()
     };
-    graph.delegations = tea::delegations(&graph, &index, sources);
+    graph.delegations = delegations::delegations(&graph, &index, sources);
     graph.seam = tea_paths::seam_of(&graph, &index, sources);
     graph.tea = tea::keys(&graph, &index, sources, tests);
     graph

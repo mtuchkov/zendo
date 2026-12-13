@@ -16,7 +16,7 @@ use super::{Graph, Item, component, names, pairs};
 
 /// The component of the core that a module belongs to, without `shared`, which every component
 /// may name.
-fn owner(module: &[String]) -> Option<&str> {
+pub fn owner(module: &[String]) -> Option<&str> {
     component(module).filter(|c| *c != "shared")
 }
 
@@ -73,10 +73,11 @@ pub fn parents(graph: &Graph) -> BTreeMap<String, BTreeSet<String>> {
             .filter(|a| depth.get(a.as_str()) == deepest)
             .cloned()
             .collect();
-        let found = if found.is_empty() {
-            BTreeSet::from(["root".to_string()])
-        } else {
+        // Two holders at the same depth are no parent: each hold is then an edge past the parent.
+        let found = if found.len() == 1 {
             found
+        } else {
+            BTreeSet::from(["root".to_string()])
         };
         (c.clone(), found)
     };
@@ -158,7 +159,7 @@ fn a_frame(ty: &syn::Type) -> bool {
 /// True if the function is a view (VIEW-1): `view` or `draw` that draws into a `&mut Frame`, or
 /// that reads its model (`&self` or a first parameter `&Model`) and gives a value that is no
 /// reference, no option, no number and no text.
-fn is_view(sig: &syn::Signature) -> bool {
+pub fn is_view(sig: &syn::Signature) -> bool {
     let name = sig.ident.to_string();
     let typed = |input: &syn::FnArg| match input {
         syn::FnArg::Typed(t) => Some((*t.ty).clone()),
@@ -324,41 +325,8 @@ fn past_the_parent(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item
     pairs(graph, &keep, &fix)
 }
 
-/// The edges by which a parent delegates to a child (COMP-5, COMP-7): it holds or names the model
-/// of the child, names a type that a message or a command of the parent wraps or an out-message of
-/// the child (COMP-3), and calls the view of the child. The cohesion keys do not count them; a read
-/// of any other member of the child still counts.
-pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<super::Edge> {
-    let parents = parents(graph);
-    let wrapped = wrapped(graph, index, sources);
-    let named = |x: &str, to: usize| {
-        let node = &graph.nodes[to];
-        let out = node.kind == Kind::Enum && node.name.ends_with("Out");
-        out || graph.models.contains(&to) || wrapped.get(x).is_some_and(|w| w.contains(&to))
-    };
-    let delegates = |e: &super::Edge| {
-        let (a, b) = (&graph.nodes[e.from].module, &graph.nodes[e.to].module);
-        let (Some(x), Some(y)) = (owner(a), owner(b)) else {
-            return false;
-        };
-        let drawn = graph.models.contains(&e.to) && matches!(e.via.as_str(), "view" | "draw");
-        let parent = x != y && parents.get(y).is_some_and(|p| p.contains(x));
-        let delegated = match e.kind {
-            EdgeKind::Reads => drawn,
-            _ => named(x, e.to),
-        };
-        parent && delegated
-    };
-    graph
-        .edges
-        .keys()
-        .filter(|e| delegates(e))
-        .cloned()
-        .collect()
-}
-
 /// The enum `name` of the component `c`, as its module exports it: `core::app::Msg` for the root.
-fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usize> {
+pub fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usize> {
     let module = if c == "root" { "app" } else { c };
     let path = ["crate", "core", module, name].map(str::to_string);
     let found = index.resolve(&[], &path, None)?;

@@ -569,7 +569,7 @@ fn pairs_of(graph: &Graph, key: &str) -> Vec<String> {
 // COMP-2, COMP-5, COMP-7 (issue #225): a parent that holds the model of its child, wraps its
 // message, matches its out-messages and calls its `update` and its view delegates to it, and adds
 // no pair to `graph_core_cross_edges` and no read to `graph_foreign_reads`; a read of a getter of
-// the child, and a child that names its parent, still count.
+// the child, also through a parameter, and a child that names its parent, still count.
 #[test]
 fn a_parent_that_delegates_to_its_child_is_no_cross_edge() {
     let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
@@ -578,9 +578,14 @@ fn a_parent_that_delegates_to_its_child_is_no_cross_edge() {
                pub fn update(&mut self, m: Msg) { if let Msg::A(m) = m { \
                for out in self.a.update(m) { match out { crate::core::a::Out::Done => {} } } } }\n\
                pub fn view(&self) -> crate::view::Ui { self.a.view() }\n\
-               pub fn size(&self) -> usize { self.b.size() } }\n";
+               pub fn size(&self) -> usize { self.b.size() } }\n\
+               pub fn show(a: &crate::core::a::A) -> crate::view::Ui { a.view() }\n\
+               pub fn peek(b: &crate::core::b::B) -> usize { b.size() }\n";
     let graph = tree(&[("core::app", app)], &[]);
-    let read = ["core::app::App → core::b::B (reads)"];
+    let read = [
+        "core::app::App → core::b::B (reads)",
+        "core::app::fn → core::b::B (reads)",
+    ];
     assert_eq!(pairs_of(&graph, "graph_core_cross_edges"), read);
     assert_eq!(pairs_of(&graph, "graph_foreign_reads"), read);
     let a = format!(
@@ -606,5 +611,82 @@ fn a_runtime_that_names_the_messages_and_the_commands_is_no_cross_edge() {
     assert_eq!(
         pairs_of(&graph, "graph_cross_edges"),
         ["runtime::fn → core::app::Seen (uses)"]
+    );
+}
+
+// COMP-2 (issue #225): a parent that calls a getter of its child named `draw`, which gives a
+// number and so is no view, reads the model of the child.
+#[test]
+fn a_getter_named_draw_of_a_child_is_a_read() {
+    let app = APP.replace(
+        "pub fn view(&self) -> crate::view::Ui { todo!() } }",
+        "pub fn view(&self) -> crate::view::Ui { todo!() }\n\
+         pub fn count(&self) -> usize { self.b.draw() } }",
+    );
+    let b = format!(
+        "{}impl B {{ pub fn draw(&self) -> usize {{ 0 }} }}\n",
+        part("B")
+    );
+    let graph = tree(&[("core::app", &app), ("core::b", &b)], &[]);
+    let read = ["core::app::App → core::b::B (reads)"];
+    assert_eq!(pairs_of(&graph, "graph_core_cross_edges"), read);
+    assert_eq!(pairs_of(&graph, "graph_foreign_reads"), read);
+}
+
+// COMP-2 (issue #225): a parent names freely the messages, the commands and the out-messages of
+// its child and what they carry; another type of the child, also one that a message of the parent
+// wraps or an enum whose name ends with `Out`, counts.
+#[test]
+fn a_parent_names_freely_only_the_messages_of_its_child() {
+    let app = APP.replace(
+        "B(crate::core::b::Msg) }",
+        "B(crate::core::b::Msg), Info(crate::core::b::Info) }\n\
+         pub fn go() { let _ = (crate::core::b::Data, crate::core::b::LogOut::Y); }",
+    );
+    let b = "pub struct B;\npub struct Data;\npub enum Info { X }\npub enum LogOut { Y }\n\
+             pub enum Msg { Go, Got(Data) }\npub enum Out { Done }\n\
+             impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let graph = tree(&[("core::app", &app), ("core::b", b)], &[]);
+    assert_eq!(
+        pairs_of(&graph, "graph_core_cross_edges"),
+        [
+            "core::app::Msg → core::b::Info (has)",
+            "core::app::fn → core::b::LogOut (uses)",
+        ]
+    );
+}
+
+// COMP-2, COMP-7 (issue #225): two components at the same depth that both hold the model of a
+// third are no parent of it: it stays a child of the root, and each hold is an edge past the
+// parent.
+#[test]
+fn two_holders_at_the_same_depth_are_no_parent() {
+    let app = "pub struct App { b: crate::core::b::B, c: crate::core::c::C }\n\
+               pub enum Msg { B(crate::core::b::Msg), C(crate::core::c::Msg) }\n\
+               impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let holder = |name: &str| {
+        part(name).replace(
+            &format!("pub struct {name};"),
+            &format!("pub struct {name} {{ a: crate::core::a::A }}"),
+        )
+    };
+    let (b, c) = (holder("B"), holder("C"));
+    let graph = tree(
+        &[("core::app", app), ("core::b", &b), ("core::c", &c)],
+        &[("core::c::tests", OWN_TEST)],
+    );
+    let parents = super::tea::parents(&graph);
+    assert_eq!(parents["a"], BTreeSet::from(["root".to_string()]));
+    assert_eq!(
+        pairs_of(&graph, "tea_edges_past_the_parent"),
+        [
+            "core::b::B → core::a::A (has)",
+            "core::c::C → core::a::A (has)"
+        ]
+    );
+    let text = report::markdown(&graph, &keys(&graph));
+    assert!(
+        text.contains("  - **a**: model `A`; messages `Msg`; out-messages `Out`; parent `root`\n"),
+        "{text}"
     );
 }

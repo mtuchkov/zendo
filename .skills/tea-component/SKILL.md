@@ -54,8 +54,9 @@ children their own messages (COMP-7). The component names no type of its parent,
 root, and reads no model but its own (COMP-2).
 
 Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
-`graph_foreign_reads` (COMP-2). A parent that holds the model of its child, wraps its message,
-matches its `Out` and calls its `update` and its view adds to none of them; a getter does.
+`graph_foreign_reads` (COMP-2). A parent that holds the model of its child, names its `Msg`,
+`Cmd` and `Out` and what they carry, and calls its `update` and its view adds to none of them; a
+getter of the child does, also through a parameter.
 
 ## 5. `update`
 

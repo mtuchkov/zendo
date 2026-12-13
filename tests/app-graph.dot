@@ -4322,6 +4322,7 @@ digraph app {
   "core::app::chat_view::ChatView" -> "core::transcript::laid::RowPlace" [label="has"];
   "core::app::chat_view::ChatView" -> "core::transcript::laid::RowPlace" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::transcript::laid::follow::fn" [label="uses"];
+  "core::app::chat_view::ChatView" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::chat_view::ChatView" -> "core::transcript::threads::Threads" [label="uses"];
   "core::app::chat_view::ChatView" -> "text::ink::Row" [label="has"];
   "core::app::chat_view::ChatView" -> "text::ink::Row" [label="uses"];
@@ -4331,6 +4332,7 @@ digraph app {
   "core::app::chat_view::fn" -> "core::app::chat_view::frozen::Freeze" [label="reads"];
   "core::app::chat_view::fn" -> "core::app::chat_view::frozen::Freeze" [label="uses"];
   "core::app::chat_view::fn" -> "core::app::shown::Shown" [label="uses"];
+  "core::app::chat_view::fn" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::chat_view::fn" -> "core::transcript::threads::Threads" [label="uses"];
   "core::app::chat_view::msg::Msg" -> "core::app::chat_view::frozen::Refreeze" [label="has"];
   "core::app::chat_view::msg::Msg" -> "core::shared::At" [label="has"];
