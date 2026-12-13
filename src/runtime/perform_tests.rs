@@ -561,7 +561,7 @@ fn a_write_of_the_keys_without_the_layers_fails_and_writes_nothing() {
     let target = crate::core::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
     let ask = crate::core::rekey::Cmd::Write { config, target, keys: vec![key], word: "ask".into() };
     let got = perform(Cmd::Rekey { ask, layers: None }, &context(&dir));
-    assert!(matches!(&got[..], [Msg::Rekey(crate::core::rekey::Msg::Written { result: Err(_), .. })]), "{got:?}");
+    assert!(matches!(&got[..], [Msg::Rekey(crate::core::rekey::Msg::Written { result: Err(e), .. })] if e == "no layers of the run"), "{got:?}");
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "no file is written");
 }
 
