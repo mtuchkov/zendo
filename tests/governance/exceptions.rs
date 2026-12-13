@@ -436,3 +436,13 @@ fn the_script_reads_no_issue_in_a_reason() {
         "187 kept.a::B tests/a-baseline.toml\n"
     );
 }
+
+// Issue #229: a reason in single quotes, a literal string of TOML, names no issue for the script.
+#[test]
+fn the_script_reads_no_issue_in_a_literal_string() {
+    let baseline =
+        "[kept]\n\"a::B\" = { reason = 'see, issue = 5, here', by_design = \"2026-12-13\" }\n";
+    let dir = scratch("literal", baseline, &[]);
+    let out = run(&dir.join("repo"), &dir.join("bin"), &["--list"]);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "");
+}

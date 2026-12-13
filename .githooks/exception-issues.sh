@@ -25,14 +25,15 @@ issues() {
 	for file in tests/*-baseline.toml; do
 		[ -f "$file" ] || continue
 		f="$file" awk '
-			function blank(s,    out, i, c, inq, esc) {
+			function blank(s,    out, i, c, q, esc) {
 				out = ""
 				for (i = 1; i <= length(s); i++) {
 					c = substr(s, i, 1)
-					if (inq && esc) { esc = 0; c = "x" }
-					else if (inq && c == "\\") { esc = 1; c = "x" }
-					else if (inq && c != "\"") { c = "x" }
-					else if (c == "\"") { inq = !inq }
+					if (q == "\"" && esc) { esc = 0; c = "x" }
+					else if (q == "\"" && c == "\\") { esc = 1; c = "x" }
+					else if (q != "" && c != q) { c = "x" }
+					else if (q != "") { q = "" }
+					else if (c == "\"" || c == "\047") { q = c }
 					out = out c
 				}
 				return out

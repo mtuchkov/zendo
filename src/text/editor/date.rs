@@ -11,7 +11,8 @@ enum Part {
     Day,
 }
 
-/// The order of the parts and the char between them, from the locale of the system.
+/// The order of the parts and the char between them, from the locale of the system, which the
+/// runtime reads (`runtime::system_dates`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DateFormat {
     order: [Part; 3],
@@ -26,12 +27,6 @@ impl Default for DateFormat {
 }
 
 impl DateFormat {
-    /// The format of the locale of the system: `LC_ALL`, `LC_TIME`, then `LANG`.
-    pub fn system() -> Self {
-        let var = ["LC_ALL", "LC_TIME", "LANG"].into_iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty());
-        Self::from_locale(&var.unwrap_or_default())
-    }
-
     /// The format of a locale name such as `ru_RU.UTF-8`; ISO 8601 for `C` and the unknown ones.
     pub fn from_locale(locale: &str) -> Self {
         use Part::*;

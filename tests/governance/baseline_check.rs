@@ -950,3 +950,23 @@ fn a_pull_request_that_closes_an_issue_of_an_exception_fails() {
         "Closes #188. Disclosed #187.\n```\nCloses #187\n```\n",
     ));
 }
+
+#[test]
+fn an_end_in_a_literal_string_of_a_reason_is_no_end() {
+    // Issue #229: a reason in single quotes, a literal string of TOML, holds no end either.
+    let decoy = GRAPH.replace(
+        "{ reason = \"input\", issue = 187 }",
+        "{ reason = 'input, issue = 5, see', by_design = \"2026-01-01\" }",
+    );
+    let dir = repo_with("literal", &[("tests/graph-baseline.toml", &decoy)]);
+    passes(&check_with_body(&dir, ""));
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &decoy.replace("2026-01-01", "2026-01-02"),
+    );
+    fails_with(
+        &check_with_body(&dir, ""),
+        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end by_design 2026-01-02, and the base has by_design 2026-01-01",
+    );
+}

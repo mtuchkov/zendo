@@ -90,17 +90,18 @@ names() {
 
 # The end of each named exception of the TOML file $1, one `table.name<TAB>end` on each line: the
 # end is `issue <n>`, `by_design <date>`, or empty. The end is read on the line with the text of
-# each string blanked, so that a text in a reason is no end.
+# each string blanked, basic ("...") and literal ('...'), so that a text in a reason is no end.
 ends() {
 	awk '
-		function blank(s,    out, i, c, inq, esc) {
+		function blank(s,    out, i, c, q, esc) {
 			out = ""
 			for (i = 1; i <= length(s); i++) {
 				c = substr(s, i, 1)
-				if (inq && esc) { esc = 0; c = "x" }
-				else if (inq && c == "\\") { esc = 1; c = "x" }
-				else if (inq && c != "\"") { c = "x" }
-				else if (c == "\"") { inq = !inq }
+				if (q == "\"" && esc) { esc = 0; c = "x" }
+				else if (q == "\"" && c == "\\") { esc = 1; c = "x" }
+				else if (q != "" && c != q) { c = "x" }
+				else if (q != "") { q = "" }
+				else if (c == "\"" || c == "\047") { q = c }
 				out = out c
 			}
 			return out
@@ -116,10 +117,10 @@ ends() {
 				end = substr($0, RSTART, RLENGTH)
 				gsub(/[^0-9]/, "", end)
 				end = "issue " end
-			} else if (match(b, /[{,][ \t]*by_design[ \t]*=[ \t]*"[^"]*"/)) {
+			} else if (match(b, /[{,][ \t]*by_design[ \t]*=[ \t]*("[^"]*"|\047[^\047]*\047)/)) {
 				end = substr($0, RSTART, RLENGTH)
-				sub(/^[^"]*"/, "", end)
-				sub(/"$/, "", end)
+				sub(/^[^=]*=[ \t]*/, "", end)
+				end = substr(end, 2, length(end) - 2)
 				end = "by_design " end
 			}
 			print table "." name "\t" end

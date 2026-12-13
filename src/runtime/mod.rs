@@ -69,5 +69,13 @@ pub fn app_identity() -> u64 {
 /// (`Driver::on_machine`), so each start reads the keymap under a lock (WRITE-17, A3R-100,
 /// A3R-110, A3R-120).
 pub fn machine() -> crate::core::app::Machine {
-    crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system(), ..Default::default() }
+    crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: system_dates(), ..Default::default() }
+}
+
+/// The format of the dates of the locale of the system: the first of `LC_ALL`, `LC_TIME` and
+/// `LANG` that is set and not empty (TEXT-15). The runtime reads the environment; `text` only
+/// turns the name of the locale into a format (CORE-1).
+pub fn system_dates() -> crate::text::editor::DateFormat {
+    let var = ["LC_ALL", "LC_TIME", "LANG"].into_iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty());
+    crate::text::editor::DateFormat::from_locale(&var.unwrap_or_default())
 }
