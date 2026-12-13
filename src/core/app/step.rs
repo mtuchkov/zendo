@@ -133,7 +133,7 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
         Msg::Clipboard { into, image, text, files } => crate::core::app::field_keys::clipboard(app, cmds, into, image, text, files),
-        Msg::Mouse(msg) => crate::core::app::pointer::pointer_msg(app, cmds, msg),
+        Msg::Mouse(msg) => crate::core::app::pointer::outside_msg(app, cmds, msg),
         Msg::Dropped { text, files } => {
             crate::core::app::chat::pasted_into_chat(app, cmds, &text, files);
             crate::core::app::undo::commit_edits(app, cmds);

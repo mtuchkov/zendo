@@ -126,6 +126,6 @@ pub(crate) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -
     if let Some(click) = click {
         cmds.push(Cmd::Annotation { path: d.path().to_path_buf(), click });
     }
-    app.pointer.update(PointerMsg::Clear);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     true
 }

@@ -1,10 +1,14 @@
 //! The mouse: the selection that it makes, the pane edge that it drags, and the text that goes to
 //! the clipboard or to the chat (ADR 0008). The pointer does not see the app: what another part
-//! does for it, it tells its parent (COMP-3).
+//! does for it, it tells its parent (COMP-3), and what the parent knows of a release comes with
+//! the message (`Context`).
 use crate::core::shared::Focus;
 use crate::text::select::{Region, Selection};
 use ratatui::crossterm::event::KeyModifiers;
 use std::time::{Duration, Instant};
+
+mod msg;
+pub use msg::{Cmd, Context, Msg, Out};
 
 /// A pane edge in a drag: the pane, its width at the press, and whether it grows to the right.
 pub type Grab = (Focus, u16, bool);
@@ -18,7 +22,7 @@ pub struct Pointer {
 }
 
 /// What the pointer does now: its selection, the pane edge in its drag, and its last scroll. The
-/// parent reads it through the view of the pointer (VIEW-1).
+/// view of the pointer gives it, for what the screen draws (VIEW-1).
 #[derive(Clone, Copy, Default)]
 pub struct Gesture {
     sel: Option<Selection>,
@@ -37,88 +41,28 @@ pub struct Gesture {
     moved: bool,
 }
 
-/// A message of the pointer.
-#[derive(Clone, Debug)]
-pub enum Msg {
-    /// A press starts a selection, or with none ends the one before.
-    Press(Option<Selection>),
-    /// The selection of the press is one of the rows of the chat transcript (PANES-50).
-    InRows,
-    /// The selection goes.
-    Clear,
-    /// The modifier keys of a mouse event count for the selection that it makes (PANES-43,
-    /// PANES-44).
-    Hold(KeyModifiers),
-    /// A drag: the pointer is `moved` cells from the press.
-    Drag {
-        moved: (i32, i32),
-        mods: KeyModifiers,
-    },
-    /// The view scrolled under a drag: the text under the pointer moved, so the press is no
-    /// click (LINK-9).
-    Shifted,
-    /// The button is up: the selection is final; one that holds no text (`false`) goes away.
-    Release(KeyModifiers, bool),
-    /// A pane edge is in a drag; the drag ends.
-    Grab(Grab),
-    LetGo,
-    /// A scroll event came at this time.
-    Scrolled(Instant),
-    /// The short timer of a drag at the edge of the transcript (PANES-52).
-    Pulse,
-    /// The final selection holds the text that the last frame shows in its cells: read it
-    /// (MOUSE-2).
-    ReadScreen,
-    /// The text of a mouse selection, as the last frame showed it; `chat`: it goes to the chat
-    /// input as a chip (PANES-44), else to the clipboard.
-    ScreenText {
-        text: String,
-        chat: bool,
-    },
-    /// The text went to the system clipboard.
-    Copied(String),
-    /// The system clipboard was read for a paste: its text, none where it cannot be read
-    /// (TEXT-2).
-    Clipboard(Option<String>),
-}
-
-/// A command of the pointer for the runtime (COMP-6).
-#[derive(Clone, Debug, PartialEq)]
-pub enum Cmd {
-    /// Read the text of a mouse selection from the cells of the last frame: the user selected
-    /// what the screen showed (MOUSE-2).
-    ReadScreen(Selection),
-}
-
-/// What the pointer tells its parent.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Out {
-    /// Give the command to the runtime (COMP-6).
-    Do(Cmd),
-    /// The drag at the edge of the chat transcript scrolls it by a row, up for -1 and down for 1,
-    /// and its selection grows (PANES-52).
-    EdgeScroll(isize),
-    /// The text of a mouse selection came: to the chat input when `chat` (PANES-44), else to the
-    /// clipboard.
-    Text { text: String, chat: bool },
-    /// The text of a paste: the text of the clipboard, else the last text that zendo copied
-    /// (TEXT-2).
-    Paste(Option<String>),
-}
-
 impl Pointer {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
-        match msg {
-            Msg::Copied(text) => self.last_copy = Some(text),
-            Msg::Clipboard(text) => {
-                return vec![Out::Paste(text.or_else(|| self.last_copy.clone()))];
+        let edge = self.gesture.edge();
+        let mut outs = match msg {
+            Msg::Copied(text) => {
+                self.last_copy = Some(text);
+                Vec::new()
             }
-            gesture => return self.gesture.update(gesture),
+            Msg::PasteText(text) => {
+                let paste = text.or_else(|| self.last_copy.clone());
+                vec![Out::Paste(paste)]
+            }
+            gesture => self.gesture.update(gesture),
+        };
+        let now = self.gesture.edge();
+        if now != edge {
+            outs.push(Out::Edge(now));
         }
-        Vec::new()
+        outs
     }
 
-    /// What the pointer does now (VIEW-1).
+    /// What the pointer does now, for the screen (VIEW-1).
     pub fn view(&self) -> Gesture {
         self.gesture
     }
@@ -135,12 +79,17 @@ impl Gesture {
             Msg::InRows => self.rows = true,
             Msg::Clear => (self.sel, self.ctrl) = (None, false),
             Msg::Hold(mods) => self.hold(mods),
-            Msg::Drag { moved, mods } => self.drag_by(moved, mods),
+            Msg::Drag { moved, mods } => return self.drag_by(moved, mods),
+            Msg::ViewScrolled => return self.rows_drag().into_iter().collect(),
             Msg::Shifted => self.moved |= self.sel.is_some(),
-            Msg::Release(mods, holds) => self.release(mods, holds),
+            Msg::Release { mods, ctx } => return self.release(mods, ctx),
             Msg::Grab(grab) => self.grab = Some(grab),
-            Msg::LetGo => self.grab = None,
-            Msg::Scrolled(now) => self.last_scroll = Some(now),
+            Msg::Scrolled(now) => {
+                let lines = self.scrolled(now);
+                return vec![Out::Lines(lines)];
+            }
+            Msg::Wheel(ctx) => return self.wheel(ctx).into_iter().collect(),
+            Msg::HoverChanged => self.sel = self.sel.filter(|s| s.region != Region::Hover),
             Msg::Pulse => return self.edge().map(Out::EdgeScroll).into_iter().collect(),
             Msg::ReadScreen => {
                 return self
@@ -149,15 +98,31 @@ impl Gesture {
                     .into_iter()
                     .collect();
             }
-            Msg::ScreenText { text, chat } => return vec![Out::Text { text, chat }],
+            Msg::ScreenText { text, chat } => return self.text(text, chat).into_iter().collect(),
             // The model of the pointer keeps the copies.
-            Msg::Copied(_) | Msg::Clipboard(_) => {}
+            Msg::Copied(_) | Msg::PasteText(_) => {}
         }
         Vec::new()
     }
 
     pub fn sel(&self) -> Option<Selection> {
         self.sel
+    }
+
+    /// The selection is one of the rows of the chat transcript, which the transcript paints
+    /// (PANES-50).
+    pub fn rows(&self) -> bool {
+        self.rows
+    }
+
+    pub fn grabbed(&self) -> Option<Grab> {
+        self.grab
+    }
+
+    /// A drag selects: the selection holds text and is no click, so the status bar shows it
+    /// (PANES-45, LINK-1, LINK-9).
+    pub fn selects_text(&self, ctx: Context) -> bool {
+        self.selects(ctx) && self.link_click(KeyModifiers::NONE, ctx).is_none()
     }
 
     /// A press starts a selection, or with `None` ends the one before.
@@ -169,34 +134,33 @@ impl Gesture {
         }
     }
 
-    /// The drag left the char of the press by more than one char or its row, or the view
-    /// scrolled under it.
-    pub fn moved(&self) -> bool {
-        self.moved
-    }
-
-    /// Ctrl was held at the press or since (LINK-1).
-    pub fn ctrl(&self) -> bool {
-        self.ctrl
-    }
-
-    pub fn rows(&self) -> bool {
-        self.rows
-    }
-
-    /// The pointer in the last drag, in the cells of the region of the selection; it can be
-    /// outside the region, on each side.
-    pub fn at(&self) -> (i32, i32) {
-        self.at
-    }
-
     /// A selection grows: the button is down.
-    pub fn dragging(&self) -> bool {
+    fn dragging(&self) -> bool {
         self.sel.is_some_and(|s| !s.done)
     }
 
     fn live(&mut self) -> Option<&mut Selection> {
         self.sel.as_mut().filter(|s| !s.done)
+    }
+
+    /// The mouse selection holds text: its ends are two places of the text, not two cells of
+    /// the screen, which a scroll of the transcript moves; for the transcript, its anchor and
+    /// its cursor, which the parent knows (PANES-45, PANES-50).
+    fn selects(&self, ctx: Context) -> bool {
+        match self.sel {
+            Some(_) if self.rows => ctx.transcript,
+            Some(s) => !s.is_empty(),
+            None => false,
+        }
+    }
+
+    /// The press with ctrl at the press or in `mods` is a click on the text of the note or of
+    /// the transcript, with no drag (LINK-1, LINK-9).
+    fn link_click(&self, mods: KeyModifiers, ctx: Context) -> Option<Selection> {
+        let in_text = |s: &Selection| (s.region == Region::Note && ctx.note) || self.rows;
+        let ctrl = mods.contains(KeyModifiers::CONTROL) || self.ctrl;
+        // A hand that moves one char on the row during the click still clicks (LINK-9).
+        self.sel.filter(|s| ctrl && !self.moved && in_text(s))
     }
 
     /// The modifier keys of a mouse event count for the selection that it makes (PANES-43,
@@ -208,44 +172,107 @@ impl Gesture {
         }
     }
 
-    /// A drag moves the end of the selection, until the button is up: the pointer is `moved`
-    /// cells from the press.
-    fn drag_by(&mut self, moved: (i32, i32), m: KeyModifiers) {
+    /// A drag moves the pane edge in the grab (PANES-10), else the end of the selection, until
+    /// the button is up: the pointer is `moved` cells from the press.
+    fn drag_by(&mut self, moved: (i32, i32), m: KeyModifiers) -> Vec<Out> {
+        if let Some((pane, width, grows_right)) = self.grab {
+            let by = if grows_right { moved.0 } else { -moved.0 };
+            let width = i32::from(width) + by;
+            return vec![Out::Resize { pane, width }];
+        }
         self.moved |= self.sel.is_some() && (moved.1 != 0 || moved.0.abs() > 1);
         self.hold(m);
-        let Some(s) = self.live() else { return };
-        let at = (
-            i32::from(s.anchor.0) + moved.0,
-            i32::from(s.anchor.1) + moved.1,
-        );
-        s.drag(at.0, at.1);
-        self.at = at;
+        if let Some(s) = self.live() {
+            let at = (
+                i32::from(s.anchor.0) + moved.0,
+                i32::from(s.anchor.1) + moved.1,
+            );
+            s.drag(at.0, at.1);
+            self.at = at;
+        }
+        self.rows_drag().into_iter().collect()
     }
 
-    /// The button is up: the selection is final; one that holds no text goes away. The caller
-    /// tells it from the places of the text: a scroll moves the text under the cells (PANES-50).
-    fn release(&mut self, m: KeyModifiers, holds: bool) {
+    /// A drag that started in the transcript: the char under the pointer, or the top or the
+    /// bottom row of the view when the pointer is beyond it.
+    fn rows_drag(&self) -> Option<Out> {
+        let s = self.sel.filter(|_| self.rows)?;
+        let (x, y) = self.at;
+        let y = y.clamp(0, i32::from(s.rect.height.saturating_sub(1))) as usize;
+        let (h, x, free) = (usize::from(s.rect.height), x.max(0) as usize, s.free);
+        Some(Out::RowsDrag { y, h, x, free })
+    }
+
+    /// The button is up: the pane edge leaves the grab; a click with ctrl and no drag is no
+    /// selection; else the selection is final, and one that holds no text goes away.
+    fn release(&mut self, m: KeyModifiers, ctx: Context) -> Vec<Out> {
+        if self.grab.take().is_some() {
+            return vec![Out::LetGo];
+        }
+        if let Some(s) = self.link_click(m, ctx) {
+            let rows = self.rows;
+            (self.sel, self.ctrl) = (None, false);
+            let (x, y) = (
+                s.anchor.0.saturating_sub(s.rect.x),
+                s.anchor.1.saturating_sub(s.rect.y),
+            );
+            return vec![Out::Click {
+                x,
+                y,
+                height: s.rect.height,
+                rows,
+            }];
+        }
+        let rows_drag = self.rows && self.dragging();
+        let holds = self.selects(ctx);
         self.hold(m);
         if !holds {
             self.sel = None;
         } else if let Some(s) = self.sel.as_mut() {
             s.done = true;
         }
+        let rows = self.rows;
+        match self.sel {
+            Some(sel) => vec![Out::Released { sel, rows }],
+            None if rows_drag => vec![Out::Unselect],
+            None => Vec::new(),
+        }
     }
 
-    pub fn grabbed(&self) -> Option<Grab> {
-        self.grab
+    /// The lines of a scroll event at `now`, which starts a run of them.
+    fn scrolled(&mut self, now: Instant) -> usize {
+        let fast = self
+            .last_scroll
+            .is_some_and(|t| now.duration_since(t) < Duration::from_millis(40));
+        self.last_scroll = Some(now);
+        if fast { 1 } else { 3 }
     }
 
-    /// The region of the final selection, and whether it goes to the chat.
-    pub fn released(&self) -> Option<(Region, bool)> {
-        self.sel.filter(|s| s.done).map(|s| (s.region, s.chat))
+    /// The wheel during a drag in the transcript goes on with it; a press there that selects
+    /// nothing, or a click, ends, and leaves no char selected for the cursor to grow from.
+    fn wheel(&self, ctx: Context) -> Option<Out> {
+        if !(self.rows && self.dragging()) {
+            return None;
+        }
+        let ends = self.link_click(KeyModifiers::NONE, ctx).is_some() || !self.selects(ctx);
+        Some(if ends { Out::Unselect } else { Out::Dragging })
+    }
+
+    /// The text of a selection of the screen: to the chat with its selection, while there is
+    /// one, else to the clipboard.
+    fn text(&self, text: String, chat: bool) -> Option<Out> {
+        let chat = match self.sel {
+            Some(s) if chat => Some(s),
+            _ if chat => return None,
+            _ => None,
+        };
+        Some(Out::Text { text, chat })
     }
 
     /// The direction of the edge scroll: up while a drag in the transcript holds the pointer on
     /// the top row of the pane or above it, down on the bottom row or below it. A press that did
     /// not move is no drag: the pointer of the last drag is old then (LINK-1, PANES-52).
-    pub fn edge(&self) -> Option<isize> {
+    fn edge(&self) -> Option<isize> {
         let s = self
             .sel
             .filter(|_| self.rows && self.dragging() && self.moved)?;
@@ -255,15 +282,6 @@ impl Gesture {
             _ if y + 1 >= i32::from(s.rect.height) => Some(1),
             _ => None,
         }
-    }
-
-    /// Lines for a scroll event at `now`: 3 for a wheel notch, 1 inside a fast run of events (a
-    /// trackpad).
-    pub fn scroll_step(&self, now: Instant) -> usize {
-        let fast = self
-            .last_scroll
-            .is_some_and(|t| now.duration_since(t) < Duration::from_millis(40));
-        if fast { 1 } else { 3 }
     }
 }
 

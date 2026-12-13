@@ -81,29 +81,37 @@ impl Mouse {
     }
 }
 
-/// The answer of a command of the pointer: the text of a mouse selection in the cells of `frame`,
-/// as a message of the pointer (MOUSE-2, COMP-6). The selection is in the coordinates of its
-/// region, and `mouse` knows where the frame shows the region.
+/// The answer of a command of the pointer, as a message of the pointer (MOUSE-2, COMP-6).
 pub fn screen_text(
     frame: Option<&ratatui::buffer::Buffer>,
     mouse: &Mouse,
     ask: crate::core::pointer::Cmd,
 ) -> Msg {
     let crate::core::pointer::Cmd::ReadScreen(selection) = ask;
+    let text = shown_text(frame, mouse, &selection);
+    Msg::Mouse(crate::core::pointer::Msg::ScreenText {
+        text,
+        chat: selection.chat,
+    })
+}
+
+/// The text of a mouse selection in the cells of `frame`. The selection is in the coordinates of
+/// its region, and `mouse` knows where the frame shows the region.
+fn shown_text(
+    frame: Option<&ratatui::buffer::Buffer>,
+    mouse: &Mouse,
+    selection: &crate::text::select::Selection,
+) -> String {
     let origin = mouse
         .place_of(&Target::Region(selection.region))
         .map(|area| Position::new(area.x, area.y));
     let shown = frame
         .zip(origin)
         .map(|(frame, origin)| (frame, selection.at(origin)));
-    let text = shown
+    shown
         .filter(|(frame, shown)| frame.area.union(shown.rect) == frame.area)
         .map(|(frame, shown)| shown.text(frame))
-        .unwrap_or_default();
-    Msg::Mouse(crate::core::pointer::Msg::ScreenText {
-        text,
-        chat: selection.chat,
-    })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

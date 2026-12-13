@@ -145,8 +145,8 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     if app.nav.hover().busy() {
         go_on(app, cmds);
     }
-    if shown(app).is_none() && app.pointer.view().sel().is_some_and(|s| s.region == Region::Hover) {
-        app.pointer.update(PointerMsg::Clear);
+    if shown(app).is_none() {
+        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
     }
 }
 
@@ -212,9 +212,7 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool, n
         let (_, height) = crate::core::ui::code_hover::text_size(at.width, at.height);
         update(app, Msg::Scroll(if up { -(n as isize) } else { n as isize }, height));
         // A selection in the hover holds cells, whose text the scroll changes.
-        if app.pointer.view().sel().is_some_and(|s| s.region == Region::Hover) {
-            app.pointer.update(PointerMsg::Clear);
-        }
+        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
         return true;
     }
     if app.nav.hover().busy() && p.on(&Target::Pane(Focus::Note)) {

@@ -42,21 +42,17 @@ fn selection_context(app: &App) -> Option<String> {
     Some(read_context(app, &text, a, b))
 }
 
-/// The mouse selection holds text: its ends are two places of the text, not two cells of the
-/// screen, which a scroll of the transcript moves; for the transcript, its anchor and its
-/// cursor (PANES-45, PANES-50).
-pub(crate) fn selects(app: &App) -> bool {
-    match app.pointer.view().sel() {
-        Some(_) if app.pointer.view().rows() => app.agent.view().transcript().selection().is_some_and(|(from, to)| from != to),
-        Some(s) => !s.is_empty(),
-        None => false,
-    }
+/// What the root knows of a release that the pointer does not see: whether the transcript
+/// selects text, and whether a click on the note opens a link (PANES-50, LINK-1, NAV-1).
+pub(crate) fn pointer_context(app: &App) -> PointerContext {
+    let transcript = app.agent.view().transcript().selection().is_some_and(|(from, to)| from != to);
+    let note = crate::core::app::info::reads(app, Pass::Front) || crate::core::app::code_nav::writes_code(app);
+    PointerContext { transcript, note }
 }
 
-/// A drag moves the end of the selection, until the button is up.
+/// A drag moves a pane edge in the grab, else the end of the selection, until the button is up.
 pub(crate) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    app.pointer.update(PointerMsg::Drag { moved: p.moved, mods: p.mods });
-    crate::core::app::transcript_mouse::drag_rows(app, cmds);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Drag { moved: p.moved, mods: p.mods });
 }
 
 /// The selected text of the transcript, or the message under its cursor: the rows of the
@@ -66,43 +62,44 @@ pub(crate) fn transcript_text(app: &mut App) -> String {
     app.agent.view().transcript().text(&app.agent.view().rows(app.agent.threads()))
 }
 
-/// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;
-/// an empty one goes away.
-pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, m: KeyModifiers) {
-    let rows = app.pointer.view().rows() && app.pointer.view().dragging();
-    app.pointer.update(PointerMsg::Release(m, selects(app)));
-    let Some((region, to_chat)) = app.pointer.view().released() else {
-        // A drag in the transcript that selects nothing leaves no char selected (PANES-50).
-        if rows {
-            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(ViewMsg::Unselect));
-        }
-        return;
-    };
+/// The button is up: a pane edge stays, a click with ctrl opens its link, and a selection is
+/// final (PANES-10, LINK-1, PANES-43).
+pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, mods: KeyModifiers) {
+    let ctx = pointer_context(app);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Release { mods, ctx });
+}
+
+/// The selection is final: it goes to the clipboard, or with alt to the chat.
+pub(crate) fn released(app: &mut App, cmds: &mut Commands, sel: Selection, rows: bool) {
+    let (region, to_chat) = (sel.region, sel.chat);
     crate::core::app::count::count_selection(app, cmds, region, to_chat);
+    let chat = Some(sel).filter(|_| to_chat);
     // A selection in the transcript is of its rows, which the model has (PANES-50); the
     // text of each other selection is what the last frame shows in its cells.
-    match app.pointer.view().sel() {
-        Some(_) if app.pointer.view().rows() => {
-            let text = transcript_text(app);
-            selected(app, cmds, text, to_chat, true);
-        }
+    if rows {
+        let text = transcript_text(app);
+        selected(app, cmds, text, chat, true);
+    } else {
         // A selection in a rendered comment copies its source, with its marks (FILES-123).
-        Some(selection) => match crate::core::app::code_nav::comments::screen_source(app, &selection).filter(|_| !to_chat) {
-            Some(text) => selected(app, cmds, text, false, false),
-            None => crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::ReadScreen),
-        },
-        None => {}
+        let cells = (region == Region::Note, (sel.rect.x, sel.rect.y), [sel.anchor, sel.head]);
+        match crate::core::app::code_nav::comments::screen_source(app, cells).filter(|_| !to_chat) {
+            Some(text) => selected(app, cmds, text, None, false),
+            None => {
+                crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::ReadScreen);
+            }
+        }
     }
     if region != Region::Panel {
         crate::core::work::interact(app, cmds, 2);
     }
 }
 
-/// The text of a mouse selection came: with alt it goes to the chat input as a chip
-/// (PANES-44), else to the clipboard. `rows`: the selection is of rows of the transcript.
-pub(crate) fn selected(app: &mut App, cmds: &mut Commands, text: String, chat: bool, rows: bool) {
-    if chat {
-        mouse_to_chat(app, cmds, text);
+/// The text of a mouse selection came: with alt it goes to the chat input as a chip, with the
+/// selection that it is of (PANES-44), else to the clipboard. `rows`: the selection is of rows of
+/// the transcript.
+pub(crate) fn selected(app: &mut App, cmds: &mut Commands, text: String, chat: Option<Selection>, rows: bool) {
+    if let Some(s) = chat {
+        mouse_to_chat(app, cmds, text, s);
     } else if rows || !text.is_empty() {
         cmds.copy(text);
     }
@@ -114,15 +111,14 @@ pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
     let Some(text) = cmds.clip.take() else { return };
     cmds.push(Cmd::Copy(text.clone()));
     let n = text.chars().count();
-    app.pointer.update(PointerMsg::Copied(text));
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Copied(text));
     crate::core::app::info::flash(app, format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
 }
 
 /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
 /// from, and the focus goes to the input (PANES-44).
-fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String) {
-    let Some(s) = app.pointer.view().sel() else { return };
-    app.pointer.update(PointerMsg::Clear);
+fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection) {
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     if text.trim().is_empty() {
         return crate::core::app::info::flash(app, "nothing to add here");
     }

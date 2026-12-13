@@ -1370,9 +1370,13 @@ digraph app {
     label="core::pointer";
     "core::pointer::Pointer" [label="Pointer"];
     "core::pointer::Gesture" [label="Gesture"];
-    "core::pointer::Msg" [label="Msg"];
-    "core::pointer::Cmd" [label="Cmd"];
-    "core::pointer::Out" [label="Out"];
+  }
+  subgraph "cluster_core::pointer::msg" {
+    label="core::pointer::msg";
+    "core::pointer::msg::Context" [label="Context"];
+    "core::pointer::msg::Msg" [label="Msg"];
+    "core::pointer::msg::Cmd" [label="Cmd"];
+    "core::pointer::msg::Out" [label="Out"];
   }
   subgraph "cluster_core::recaps" {
     label="core::recaps";
@@ -4460,7 +4464,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::lsp::msgs::LspCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::music::Cmd" [label="has"];
-  "core::app::cmd::Cmd" -> "core::pointer::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::pointer::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::tabs::whose::Files" [label="has"];
@@ -4520,10 +4524,7 @@ digraph app {
   "core::app::code_nav::comments::fn" -> "lsp::client::Answer" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::code::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::link_ref::fn" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "text::select::Region" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::select::fn" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "text::select::Selection" [label="reads"];
-  "core::app::code_nav::comments::fn" -> "text::select::Selection" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::app::code_nav::hover::lay::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::code_nav::fn" [label="uses"];
@@ -4536,6 +4537,7 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::app::App" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::app::App" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::overlays::Overlays" [label="reads"];
+  "core::app::code_nav::hover::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Pointed" [label="uses"];
@@ -4555,8 +4557,7 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::nav::Nav" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::nav::Msg" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::Out" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::ui::code_hover::fn" [label="uses"];
@@ -5247,6 +5248,7 @@ digraph app {
   "core::app::find::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::find::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::find::fn" -> "core::app::overlays::Msg" [label="uses"];
+  "core::app::find::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::selection::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::find::fn" -> "core::app::tree::fn" [label="uses"];
@@ -5261,8 +5263,6 @@ digraph app {
   "core::app::find::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::find::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::app::find::fn" -> "core::picker::Msg" [label="uses"];
-  "core::app::find::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::find::fn" -> "core::pointer::Msg" [label="uses"];
   "core::app::find::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::find::fn" -> "core::shared::At" [label="reads"];
   "core::app::find::fn" -> "core::tabs::fn" [label="uses"];
@@ -5716,6 +5716,7 @@ digraph app {
   "core::app::input::fn" -> "core::app::overlays::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::input::fn" -> "core::app::overlays::Msg" [label="uses"];
+  "core::app::input::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::read::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::selection::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::side_info::fn" [label="uses"];
@@ -5740,7 +5741,7 @@ digraph app {
   "core::app::input::fn" -> "core::key_seq::Seq" [label="uses"];
   "core::app::input::fn" -> "core::music::Msg" [label="uses"];
   "core::app::input::fn" -> "core::picker::ThemePicker" [label="reads"];
-  "core::app::input::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::input::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::input::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::input::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::input::fn" -> "core::shared::At" [label="reads"];
@@ -5831,7 +5832,6 @@ digraph app {
   "core::app::link_open::fn" -> "core::app::App" [label="uses"];
   "core::app::link_open::fn" -> "core::app::note_tabs::TabChange" [label="uses"];
   "core::app::link_open::fn" -> "core::app::note_tabs::fn" [label="uses"];
-  "core::app::link_open::fn" -> "core::app::selection::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::steps::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::link_open::fn" -> "core::app::transcript_keys::fn" [label="uses"];
@@ -5840,8 +5840,6 @@ digraph app {
   "core::app::link_open::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::link_open::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::link_open::fn" -> "core::editor::read::Msg" [label="uses"];
-  "core::app::link_open::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::link_open::fn" -> "core::pointer::Msg" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::link_open::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -5852,8 +5850,6 @@ digraph app {
   "core::app::link_open::fn" -> "text::link_ref::Target" [label="uses"];
   "core::app::link_open::fn" -> "text::link_ref::Found" [label="uses"];
   "core::app::link_open::fn" -> "text::link_ref::fn" [label="uses"];
-  "core::app::link_open::fn" -> "text::select::Region" [label="uses"];
-  "core::app::link_open::fn" -> "text::select::Selection" [label="uses"];
   "core::app::link_open::model::LinkWait" -> "core::app::link_open::model::WaitMsg" [label="uses"];
   "core::app::link_open::model::LinkWait" -> "core::app::link_open::model::WaitOut" [label="uses"];
   "core::app::link_open::model::LinkWait" -> "core::shared::latest::Latest" [label="has"];
@@ -5971,7 +5967,6 @@ digraph app {
   "core::app::mouse::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::input::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::jumps::fn" [label="uses"];
-  "core::app::mouse::fn" -> "core::app::link_open::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::App" [label="reads"];
   "core::app::mouse::fn" -> "core::app::App" [label="uses"];
   "core::app::mouse::fn" -> "core::app::mouse::buttons::fn" [label="uses"];
@@ -5980,6 +5975,7 @@ digraph app {
   "core::app::mouse::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::mouse::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::mouse::fn" -> "core::app::overlays::Msg" [label="uses"];
+  "core::app::mouse::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::read::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::rekey::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::selection::fn" [label="uses"];
@@ -6010,8 +6006,7 @@ digraph app {
   "core::app::mouse::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::key_seq::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::picker::ThemePicker" [label="reads"];
-  "core::app::mouse::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::mouse::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::mouse::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::mouse::fn" -> "core::shared::At" [label="reads"];
@@ -6071,7 +6066,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::editor::geometry::notes::Annotated" [label="has"];
   "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
   "core::app::msg::Msg" -> "core::music::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::pointer::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::pointer::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::msg::Msg" -> "core::syntax_ask::SyntaxMsg" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
@@ -6283,13 +6278,20 @@ digraph app {
   "core::app::pointer::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::pointer::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::pointer::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::pointer::fn" -> "core::app::events::fn" [label="uses"];
+  "core::app::pointer::fn" -> "core::app::link_open::fn" [label="uses"];
   "core::app::pointer::fn" -> "core::app::App" [label="reads"];
   "core::app::pointer::fn" -> "core::app::App" [label="uses"];
+  "core::app::pointer::fn" -> "core::app::mouse::fn" [label="uses"];
+  "core::app::pointer::fn" -> "core::app::msg::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::app::selection::fn" [label="uses"];
-  "core::app::pointer::fn" -> "core::pointer::Msg" [label="uses"];
-  "core::app::pointer::fn" -> "core::pointer::Out" [label="uses"];
+  "core::app::pointer::fn" -> "core::app::unhandled::fn" [label="uses"];
+  "core::app::pointer::fn" -> "core::app::wake::fn" [label="uses"];
+  "core::app::pointer::fn" -> "core::pointer::msg::Msg" [label="uses"];
+  "core::app::pointer::fn" -> "core::pointer::msg::Out" [label="uses"];
+  "core::app::pointer::fn" -> "core::shared::At" [label="reads"];
   "core::app::questions::fn" -> "agent::questions::Question" [label="uses"];
   "core::app::questions::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Msg" [label="uses"];
@@ -6336,6 +6338,7 @@ digraph app {
   "core::app::read::fn" -> "core::app::modes::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::note_tabs::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::peek::Other" [label="uses"];
+  "core::app::read::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::read::large::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::say::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::selection::fn" [label="uses"];
@@ -6353,7 +6356,7 @@ digraph app {
   "core::app::read::fn" -> "core::editor::read::Out" [label="uses"];
   "core::app::read::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::read::fn" -> "core::picker::Msg" [label="uses"];
-  "core::app::read::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::read::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::shared::At" [label="reads"];
   "core::app::read::fn" -> "core::version::Msg" [label="uses"];
   "core::app::read::fn" -> "core::work::fn" [label="uses"];
@@ -6463,6 +6466,7 @@ digraph app {
   "core::app::selection::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::selection::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
+  "core::app::selection::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::selection::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::selection::fn" -> "core::app::count::fn" [label="uses"];
@@ -6477,7 +6481,6 @@ digraph app {
   "core::app::selection::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="uses"];
-  "core::app::selection::fn" -> "core::app::transcript_mouse::fn" [label="uses"];
   "core::app::selection::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::chat_input::composer_msg::Out" [label="uses"];
   "core::app::selection::fn" -> "core::docs::Docs" [label="reads"];
@@ -6489,8 +6492,8 @@ digraph app {
   "core::app::selection::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::editor::Out" [label="uses"];
   "core::app::selection::fn" -> "core::picker::ThemePicker" [label="reads"];
-  "core::app::selection::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::selection::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::selection::fn" -> "core::pointer::msg::Context" [label="uses"];
+  "core::app::selection::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::selection::fn" -> "core::shared::At" [label="reads"];
   "core::app::selection::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -6499,6 +6502,8 @@ digraph app {
   "core::app::selection::fn" -> "keys::Keymap" [label="reads"];
   "core::app::selection::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::selection::fn" -> "text::select::Region" [label="uses"];
+  "core::app::selection::fn" -> "text::select::Selection" [label="reads"];
+  "core::app::selection::fn" -> "text::select::Selection" [label="uses"];
   "core::app::shown::Shown" -> "core::app::cursor_map::fn" [label="uses"];
   "core::app::shown::Shown" -> "core::app::chat_view::frozen::Rows" [label="uses"];
   "core::app::shown::Shown" -> "core::app::shown::Local" [label="uses"];
@@ -6887,15 +6892,14 @@ digraph app {
   "core::app::terminal_mouse::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::app::App" [label="reads"];
   "core::app::terminal_mouse::fn" -> "core::app::App" [label="uses"];
+  "core::app::terminal_mouse::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::app::selection::fn" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::app::target::Under" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::terminal_mouse::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::picker::ThemePicker" [label="reads"];
-  "core::app::terminal_mouse::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::terminal_mouse::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::terminal_mouse::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::terminal_mouse::fn" -> "core::shared::At" [label="reads"];
   "core::app::terminal_mouse::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::terminal_mouse::fn" -> "session::keys::fn" [label="uses"];
   "core::app::terminal_mouse::fn" -> "session::mouse::fn" [label="uses"];
@@ -6964,12 +6968,10 @@ digraph app {
   "core::app::transcript_mouse::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::app::events::fn" [label="uses"];
-  "core::app::transcript_mouse::fn" -> "core::app::link_open::fn" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::app::App" [label="reads"];
   "core::app::transcript_mouse::fn" -> "core::app::App" [label="uses"];
-  "core::app::transcript_mouse::fn" -> "core::app::selection::fn" [label="uses"];
-  "core::app::transcript_mouse::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::transcript_mouse::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::transcript_mouse::fn" -> "core::app::pointer::fn" [label="uses"];
+  "core::app::transcript_mouse::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::ui::chat_plan::fn" [label="uses"];
   "core::app::chat_view::transcript::places::Places" -> "core::transcript::laid::RowPlace" [label="has"];
   "core::app::tree::fn" -> "agent::Attachment" [label="uses"];
@@ -7114,8 +7116,7 @@ digraph app {
   "core::app::wake::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::wake::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::wake::fn" -> "core::hold::fn" [label="uses"];
-  "core::app::wake::fn" -> "core::pointer::Pointer" [label="reads"];
-  "core::app::wake::fn" -> "core::pointer::Msg" [label="uses"];
+  "core::app::wake::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::shared::At" [label="reads"];
   "core::app::wake::fn" -> "core::status::Status" [label="reads"];
   "core::app::wake::fn" -> "core::status::Msg" [label="uses"];
@@ -8048,19 +8049,25 @@ digraph app {
   "core::picker::ThemePicker" -> "core::picker::Msg" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Out" [label="uses"];
   "core::picker::ThemePicker" -> "core::ui::theme::fn" [label="uses"];
+  "core::pointer::msg::Msg" -> "core::pointer::msg::Context" [label="has"];
+  "core::pointer::msg::Msg" -> "text::select::Selection" [label="has"];
+  "core::pointer::msg::Cmd" -> "text::select::Selection" [label="has"];
+  "core::pointer::msg::Out" -> "core::pointer::msg::Cmd" [label="has"];
+  "core::pointer::msg::Out" -> "core::shared::Focus" [label="has"];
+  "core::pointer::msg::Out" -> "text::select::Selection" [label="has"];
+  "core::pointer::Pointer" -> "core::pointer::msg::Msg" [label="uses"];
+  "core::pointer::Pointer" -> "core::pointer::msg::Out" [label="uses"];
   "core::pointer::Pointer" -> "core::pointer::Gesture" [label="has"];
+  "core::pointer::Pointer" -> "core::pointer::Gesture" [label="reads"];
   "core::pointer::Pointer" -> "core::pointer::Gesture" [label="uses"];
-  "core::pointer::Pointer" -> "core::pointer::Msg" [label="uses"];
-  "core::pointer::Pointer" -> "core::pointer::Out" [label="uses"];
-  "core::pointer::Gesture" -> "core::pointer::Msg" [label="uses"];
-  "core::pointer::Gesture" -> "core::pointer::Cmd" [label="uses"];
-  "core::pointer::Gesture" -> "core::pointer::Out" [label="uses"];
+  "core::pointer::Gesture" -> "core::pointer::msg::Context" [label="reads"];
+  "core::pointer::Gesture" -> "core::pointer::msg::Context" [label="uses"];
+  "core::pointer::Gesture" -> "core::pointer::msg::Msg" [label="uses"];
+  "core::pointer::Gesture" -> "core::pointer::msg::Cmd" [label="uses"];
+  "core::pointer::Gesture" -> "core::pointer::msg::Out" [label="uses"];
   "core::pointer::Gesture" -> "text::select::Region" [label="uses"];
   "core::pointer::Gesture" -> "text::select::Selection" [label="has"];
   "core::pointer::Gesture" -> "text::select::Selection" [label="uses"];
-  "core::pointer::Msg" -> "text::select::Selection" [label="has"];
-  "core::pointer::Cmd" -> "text::select::Selection" [label="has"];
-  "core::pointer::Out" -> "core::pointer::Cmd" [label="has"];
   "core::recaps::fn" -> "core::recaps::Out" [label="uses"];
   "core::recaps::Recaps" -> "core::recaps::fn" [label="uses"];
   "core::recaps::Recaps" -> "core::recaps::Msg" [label="uses"];
@@ -8938,7 +8945,6 @@ digraph app {
   "core::ui::status::fn" -> "core::app::files_state::file_prompt::FilePrompt" [label="uses"];
   "core::ui::status::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::info::fn" [label="uses"];
-  "core::ui::status::fn" -> "core::app::link_open::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::App" [label="reads"];
   "core::ui::status::fn" -> "core::app::App" [label="uses"];
   "core::ui::status::fn" -> "core::app::overlays::Overlay" [label="uses"];
@@ -8951,6 +8957,7 @@ digraph app {
   "core::ui::status::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::status::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::ui::status::fn" -> "core::picker::ThemePicker" [label="reads"];
+  "core::ui::status::fn" -> "core::pointer::Pointer" [label="reads"];
   "core::ui::status::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::status::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::status::fn" -> "core::shared::At" [label="reads"];
@@ -9976,7 +9983,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::editor::read::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::music::Msg" [label="uses"];
-  "runtime::driver::Driver" -> "core::pointer::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::pointer::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::shared::At" [label="has"];
   "runtime::driver::Driver" -> "core::shared::At" [label="reads"];
   "runtime::driver::Driver" -> "core::shared::At" [label="uses"];
@@ -10434,9 +10441,11 @@ digraph app {
   "runtime::pointer::Mouse" -> "core::app::target::Pointed" [label="uses"];
   "runtime::pointer::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::pointer::fn" -> "core::app::target::Target" [label="uses"];
-  "runtime::pointer::fn" -> "core::pointer::Msg" [label="uses"];
-  "runtime::pointer::fn" -> "core::pointer::Cmd" [label="uses"];
+  "runtime::pointer::fn" -> "core::pointer::msg::Msg" [label="uses"];
+  "runtime::pointer::fn" -> "core::pointer::msg::Cmd" [label="uses"];
   "runtime::pointer::fn" -> "runtime::pointer::Mouse" [label="uses"];
+  "runtime::pointer::fn" -> "text::select::Selection" [label="reads"];
+  "runtime::pointer::fn" -> "text::select::Selection" [label="uses"];
   "runtime::range_read::fn" -> "core::docs::large::Stamp" [label="reads"];
   "runtime::range_read::fn" -> "core::docs::large::Stamp" [label="uses"];
   "runtime::range_read::fn" -> "core::docs::large::Check" [label="reads"];
