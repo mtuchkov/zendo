@@ -60,18 +60,20 @@ git merge-base --is-ancestor "$reviewed" "$written" || fail "$file was written b
 # is no change of the pull request.
 fork=$(git merge-base "$head" "$base")
 late=""
-for f in $(git diff --name-only "$reviewed" "$head" -- '*.rs' docs); do
+for f in $(git -c core.quotePath=false diff --name-only "$reviewed" "$head" -- '*.rs' docs); do
     git diff --quiet "$fork" "$head" -- "$f" || late="$late $f"
 done
 [ -z "$late" ] || fail "the pull request changed Rust files or docs/ after the review at $reviewed:$late"
 
 # The rules are not newer than the review (ADR 0041): no commit of the base after the reviewed
 # commit modified or deleted a rule file that existed at the reviewed commit. A new file does not
-# count, and neither does a change of a decision record that stays in its front matter.
+# count, and neither does a change of a decision record that stays in its front matter. A merge
+# commit does not count either: a resolution of a conflict that rewrites a rule file inside a merge
+# of main goes unseen (an accepted limit).
 body() {
     git show "$1" | awk 'NR == 1 && $0 == "---" { front = 1; next } front && $0 == "---" { front = 0; next } !front'
 }
-changes=$(git log --no-merges --no-renames --diff-filter=MD --format='commit %H' --name-status "$reviewed..$base" -- \
+changes=$(git -c core.quotePath=false log --no-merges --no-renames --diff-filter=MD --format='commit %H' --name-status "$reviewed..$base" -- \
     AGENTS.md docs/zendo/internals docs/architecture/decisions)
 commit=""
 while read -r kind f; do

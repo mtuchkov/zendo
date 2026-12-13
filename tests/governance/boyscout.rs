@@ -328,3 +328,55 @@ fn a_change_of_another_file_of_docs_on_main_keeps_the_review() {
     main_changes(&dir, "docs/zendo/x.md", Some("# X\n\nThe system shall show x and y.\n"));
     passes(&check(&dir));
 }
+
+/// The evidence of an agreed review of the head of `work`, as it is now.
+fn review(dir: &Path) {
+    let reviewed = git(dir, &["rev-parse", "HEAD"]);
+    evidence(dir, &reviewed, "agreed", "");
+}
+
+#[test]
+fn a_rule_file_with_a_name_out_of_ascii_that_main_modifies_drops_the_review() {
+    // git quotes such a name in its output (core.quotePath); the check reads it unquoted.
+    let dir = repo("rule-non-ascii");
+    let rel = "docs/architecture/decisions/0002-é.md";
+    main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 É\n\nThe system shall é.\n"));
+    review(&dir);
+    let commit = main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 É\n\nThe system shall do é.\n"));
+    let out = check(&dir);
+    fails_with(&out, rel);
+    fails_with(&out, &commit);
+}
+
+#[test]
+fn a_rule_file_that_main_renames_after_the_review_drops_it() {
+    // ADR 0041 counts a rename: the file of the reviewed commit is gone.
+    let dir = reviewed_repo("rule-renamed");
+    git(&dir, &["switch", "-q", "main"]);
+    git(&dir, &["mv", DECISION, "docs/architecture/decisions/0001-b.md"]);
+    git(&dir, &["commit", "-q", "-m", "main renames a decision record"]);
+    let commit = git(&dir, &["rev-parse", "HEAD"]);
+    git(&dir, &["switch", "-q", "work"]);
+    git(&dir, &["merge", "-q", "--no-edit", "main"]);
+    let out = check(&dir);
+    fails_with(&out, DECISION);
+    fails_with(&out, &commit);
+}
+
+#[test]
+fn a_rule_change_that_the_branch_merged_before_the_review_keeps_it() {
+    // ADR 0041: only a commit of main that the reviewed commit does not hold counts.
+    let dir = repo("rule-merged-before");
+    main_changes(&dir, "AGENTS.md", Some("# Rules\n\nThe agent shall test first, always.\n"));
+    review(&dir);
+    passes(&check(&dir));
+}
+
+#[test]
+fn a_docs_file_with_a_name_out_of_ascii_changed_after_the_review_fails() {
+    let dir = reviewed_repo("docs-non-ascii");
+    write(&dir, "docs/zendo/é.md", "a requirement, written after the review\n");
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "late docs"]);
+    fails_with(&check(&dir), "docs/zendo/é.md");
+}
