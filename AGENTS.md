@@ -167,6 +167,9 @@ zendo is built as a core that decides and a runtime that does
   leaves the baseline, and its check is then strict. A failure names the requirement, each new
   item at its place, and its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md`
   and the full graph `tests/app-graph.dot`.
+- CI runs `.githooks/baseline-check.sh --base <rev>` (job `baselines`): a number of
+  `tests/core-baseline.toml` or `tests/graph-baseline.toml` above its value at the base, or a
+  named exception that the base does not have, fails.
 - WHEN the agent adds or moves a component, the agent shall first read the component tree of
   `tests/app-graph.md`.
 - WHEN a change alters the graph, the agent shall commit the report and the full graph with the
