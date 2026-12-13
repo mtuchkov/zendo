@@ -70,6 +70,29 @@ fn runs_on(job: &Job, runner: &str) -> bool {
     job.lines.iter().filter_map(|l| value_of(l, "runs-on")).any(|v| v.trim_matches('"') == runner)
 }
 
+/// The number of parts of the tests of `job`: `N` of `--partition count:<part>/N`, 1 without it.
+/// The part can be an expression with spaces, such as `${{ matrix.shard }}`.
+fn parts(job: &Job) -> usize {
+    let count = |c: String| {
+        let (_, after) = c.split_once("--partition count:")?.1.split_once('/')?;
+        after.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()
+    };
+    commands(job).into_iter().filter_map(count).max().unwrap_or(1)
+}
+
+/// The values of the matrix key `shard:` of `job`, such as `[ 1, 2 ]`; empty without it.
+fn shards(job: &Job) -> Vec<String> {
+    let list = job.lines.iter().find_map(|l| value_of(l, "shard")).unwrap_or("");
+    list.trim_matches(|c| c == '[' || c == ']').split(',').map(str::trim).filter(|v| !v.is_empty()).map(str::to_string).collect()
+}
+
+/// A problem when the tests of `job` run in parts and the matrix does not run each part once.
+fn part_problem(job: &Job) -> Option<String> {
+    let count = parts(job);
+    let want: Vec<String> = (1..=count).map(|n| n.to_string()).collect();
+    (count > 1 && shards(job) != want).then(|| format!("the job {} runs {count} parts of the tests, but its matrix has the shards {:?}", job.name, shards(job)))
+}
+
 /// The problems of the workflow `text` against the macOS job of issue #203; empty when one job
 /// on `macos-latest` runs each command of `MACOS_COMMANDS` and lets no failure pass.
 fn macos_problems(text: &str) -> Vec<String> {
@@ -80,7 +103,12 @@ fn macos_problems(text: &str) -> Vec<String> {
     let run = commands(job);
     let missing = MACOS_COMMANDS.iter().filter(|c| !run.iter().any(|r| r.contains(**c))).map(|c| format!("the job {} does not run `{c}`", job.name));
     let lenient = job.lines.iter().filter(|l| value_of(l, "continue-on-error").is_some_and(|v| v != "false")).map(|l| format!("the job {} lets a failure pass: {}", job.name, l.trim()));
-    missing.chain(lenient).collect()
+    missing.chain(lenient).chain(part_problem(job)).collect()
+}
+
+/// The macOS job of the workflow `text`.
+fn macos_job(text: &str) -> Option<Job> {
+    jobs(text).into_iter().find(|j| runs_on(j, "macos-latest"))
 }
 
 const GOOD: &str = "name: Rust
@@ -144,6 +172,27 @@ fn a_command_in_a_comment_or_another_job_does_not_count() {
 fn the_check_fails_when_the_macos_job_lets_a_failure_pass() {
     let lenient = GOOD.replace("    - name: Tests\n", "    - name: Tests\n      continue-on-error: true\n");
     assert_eq!(macos_problems(&lenient), ["the job macos lets a failure pass: continue-on-error: true"]);
+}
+
+#[test]
+fn the_check_fails_when_a_part_of_the_tests_has_no_runner() {
+    let two = GOOD.replace("cargo nextest run --no-fail-fast", "cargo nextest run --no-fail-fast --partition count:${{ matrix.shard }}/2");
+    assert_eq!(parts(&macos_job(&two).unwrap()), 2);
+    assert_eq!(macos_problems(&two), ["the job macos runs 2 parts of the tests, but its matrix has the shards []"]);
+    let one_shard = two.replace("    runs-on: macos-latest\n", "    runs-on: macos-latest\n    strategy:\n      matrix:\n        shard: [ 1 ]\n");
+    assert_eq!(macos_problems(&one_shard), ["the job macos runs 2 parts of the tests, but its matrix has the shards [\"1\"]"]);
+    let both = one_shard.replace("shard: [ 1 ]", "shard: [ 1, 2 ]");
+    assert_eq!(macos_problems(&both), Vec::<String>::new());
+}
+
+// Issue #203, plan of issue #190 (D6): the tests on macOS took 971 s alone in the probe run
+// 49052280761, over 15 minutes, so they run in two parts, each on a runner of its own.
+#[test]
+fn the_tests_on_macos_run_in_two_parts() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows/rust.yml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    let job = macos_job(&text).unwrap_or_else(|| panic!("{}: no job runs on macos-latest (issue #203)", path.display()));
+    assert_eq!(parts(&job), 2, "{}: the job {} runs the tests in two parts (D6 of the plan of issue #190)", path.display(), job.name);
 }
 
 // Issue #203, plan of issue #190 (D5, D6): CI runs clippy, the tests and the doctests on macOS too.
