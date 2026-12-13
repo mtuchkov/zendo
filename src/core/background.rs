@@ -1,7 +1,8 @@
 //! The background processes as a component (COMP-1, COMP-4; docs/zendo/background.md, ADR 0016):
 //! the list that the chat shows, the stop of one, and the question at the quit. The scans of the
-//! runtime come to the component; the parent finds the new groups in them and the thread of each
-//! (COMP-7, COMP-9), and the component keeps the list and tells what to signal and what to say.
+//! runtime come to the component: the component finds the new groups, and the parent finds the
+//! thread of each (COMP-7, COMP-9); the component keeps the list and tells what to signal and what
+//! to say.
 use crate::procs::{self, Proc};
 use std::time::{Duration, Instant};
 
@@ -123,10 +124,6 @@ impl Background {
         &self.list
     }
 
-    pub fn quit_asked(&self) -> Option<Instant> {
-        self.quit_asked
-    }
-
     pub fn open(&self) -> bool {
         self.open
     }
@@ -191,7 +188,7 @@ impl Background {
     }
 
     /// The background processes under `me` that the list does not have, out of the subtrees of
-    /// the `terminals` (BG-1, BG-5).
+    /// the `terminals` (BG-1, BG-2).
     fn new_groups(&self, procs: &[Proc], me: u32, terminals: &[u32], at: Instant) -> Vec<Group> {
         let new = procs::groups(procs, me, terminals);
         let new = new

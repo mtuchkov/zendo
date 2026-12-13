@@ -99,7 +99,7 @@ fn the_background_runs_alone() {
     );
 }
 
-// COMP-3, BG-1, BG-5, BG-10: a scan of the runtime keeps each group whose process still runs,
+// COMP-3, BG-1, BG-2, BG-10: a scan of the runtime keeps each group whose process still runs,
 // and asks the parent to place each new group of a command under zendo, out of the terminals of
 // the user; the list takes them only with `Found`.
 #[test]
