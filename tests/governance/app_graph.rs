@@ -36,10 +36,12 @@ use nodes::{Index, Node, Source};
 /// The baseline of the keys.
 const BASELINE: &str = "tests/graph-baseline.toml";
 
-/// The top modules of `src/` that do IO (CORE-1): they read or write files, start processes,
-/// talk to the network or play sound. `atomic` writes the files of the user, `repo` reads the
-/// files of git, and `test_folder` makes and locks the folders of the tests.
-const IO: [&str; 13] = [
+/// The modules of `src/` that do IO (CORE-1), each a top module or a module in one: they read or
+/// write files, start processes, talk to the network or play sound. `atomic` writes the files of
+/// the user, `repo` reads the files of git, `test_folder` makes and locks the folders of the tests,
+/// `text::clipboard` runs the programs of the clipboard, and `mcp` serves the tools of the agent on
+/// its streams. The rest of `text` does no IO.
+const IO: [&str; 15] = [
     "runtime",
     "docs",
     "lsp",
@@ -53,7 +55,18 @@ const IO: [&str; 13] = [
     "atomic",
     "repo",
     "test_folder",
+    "text::clipboard",
+    "mcp",
 ];
+
+/// True for a module of `IO` or a module in one.
+fn does_io(module: &[String]) -> bool {
+    let within = |io: &&str| {
+        let parts: Vec<&str> = io.split("::").collect();
+        module.len() >= parts.len() && parts.iter().zip(module).all(|(p, m)| p == m)
+    };
+    IO.iter().any(within)
+}
 
 /// The graph: the nodes, each edge with the place where it was first seen, the structs with
 /// LCOM4 > 1 and the parts of their methods, the models of the components (COMP-1), the items of
@@ -231,7 +244,7 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     );
     let to_io = pairs(
         graph,
-        &|_, a, b| top(&a.module) == "core" && IO.contains(&top(&b.module)),
+        &|_, a, b| top(&a.module) == "core" && does_io(&b.module),
         &none,
     );
     let kept =
@@ -634,6 +647,31 @@ fn a_call_of_a_free_function_is_an_edge_uses() {
     let uses = ["core::a::fn → runtime::fn", "core::a::fn → session::fn"];
     assert_eq!(edges_of(&graph, EdgeKind::Uses), uses);
     assert_eq!(count(&graph, "graph_core_to_io"), 2);
+}
+
+// CORE-1: `text::clipboard` runs the programs of the clipboard, and `mcp` serves the tools of the
+// agent on its streams: the core that calls them does IO; the rest of `text` does none (issue
+// #229, a correction of the measure).
+#[test]
+fn the_clipboard_and_mcp_are_modules_that_do_io() {
+    let a = "pub fn run() { crate::text::clipboard::copy(); crate::mcp::serve(); \
+             crate::text::ink::lay(); }\n";
+    let graph = fixture(&[
+        ("core::a", a),
+        ("text::clipboard", "pub fn copy() {}\n"),
+        ("text::ink", "pub fn lay() {}\n"),
+        ("mcp", "pub fn serve() {}\n"),
+    ]);
+    let mut found: Vec<String> = keys(&graph)
+        .into_iter()
+        .find(|(key, _)| *key == "graph_core_to_io")
+        .map(|(_, items)| items.into_iter().map(|i| i.what).collect())
+        .unwrap_or_default();
+    found.sort();
+    assert_eq!(
+        found,
+        ["core::a::fn → mcp::fn", "core::a::fn → text::clipboard::fn"]
+    );
 }
 
 // COMP-2: the words of a text in a macro are no path; the paths of its tokens are.
