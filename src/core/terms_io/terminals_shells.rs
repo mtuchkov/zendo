@@ -76,8 +76,8 @@ impl Terminals {
     /// The quit decides whether a command runs in a terminal: with a terminal that runs, the quit
     /// asks the service once and goes on with its answer. The service answers with the facts of
     /// the last look of each terminal, which come about every 100 ms: a command that started less
-    /// than one look before the quit can be missed. True when the service told its facts after
-    /// the ask, or no terminal runs.
+    /// than one look before the quit can be missed. True when no slot runs (the slots hold the
+    /// agent sessions and the terminals), or when the service told its facts after the ask.
     pub(in crate::core::terms_io) fn fresh_for_quit(&mut self, asks: &mut Vec<TermCmd>) -> bool {
         if self.slots.iter().all(Option::is_none) {
             return true;
