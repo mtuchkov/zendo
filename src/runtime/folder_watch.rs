@@ -206,7 +206,6 @@ fn wake(heard: &mut impl Heard, most: Duration, woke: Option<Instant>) -> Result
     Ok(Some(wake))
 }
 
-/// Why a folder could not be watched, with no path: the message names the folder (S75-7).
 /// The folders whose watch the system refuses in a test (`refuse`): the FSEvents of macOS refuse
 /// no folder that is there, so a test of a refused watch says which one.
 #[cfg(test)]
@@ -231,6 +230,7 @@ fn refused(_: &Path) -> Option<notify::Error> {
     None
 }
 
+/// Why a folder could not be watched, with no path: the message names the folder (S75-7).
 fn reason(why: &notify::Error) -> String {
     match &why.kind {
         notify::ErrorKind::Io(error) => error.to_string(),

@@ -118,5 +118,5 @@ fn a_folder_under_a_new_parent_comes_by_its_real_path() {
         .unwrap()
         .join()
         .unwrap();
-    assert!(!real.exists() && !link.exists(), "the end of the test removes its folders");
+    assert!(!real.exists() && std::fs::symlink_metadata(&link).is_err(), "the end of the test removes its folders");
 }
