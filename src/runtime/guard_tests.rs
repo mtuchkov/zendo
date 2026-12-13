@@ -107,7 +107,8 @@ fn a_look_and_a_scan_that_panic_send_their_failure() {
 }
 
 // COMMAND-2, FAIL-1 (R2C-21): a command of the board that panics gives the link its answer, no
-// news at the place where the link reads: the link is free again and sends its next command.
+// news at the place where the link reads: the link is free again and sends its next command. The
+// failure names the command of the board, not the agent group that wraps it.
 #[test]
 fn the_board_asks_again_after_a_command_that_panics() {
     use crate::core::board_link::{BoardLink, Msg as Link, Out};
@@ -123,7 +124,7 @@ fn the_board_asks_again_after_a_command_that_panics() {
     let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Board(first)));
     let answers: [Msg; 2] = answers.try_into().expect("the answer of the board and the failure");
     let [Msg::AgentGroup(crate::core::agent::Msg::Board(Link::News(news))), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] = answers else { panic!("not the answer of the board") };
-    assert_eq!((command.as_str(), news.offset, news.file, news.reset, news.lines.len()), ("AgentGroup", at.0, at.1, false, 0));
+    assert_eq!((command.as_str(), news.offset, news.file, news.reset, news.lines.len()), ("Board", at.0, at.1, false, 0));
     b.update(Link::News(news));
     assert!(asks(&mut b).is_some(), "after the answer of the command that failed the board sends its next command");
 }

@@ -180,6 +180,8 @@ impl Asked {
 }
 
 /// The name of the kind of `command`, with none of its data: a command can hold a whole text.
+/// A command of the agent group is named by the command of its child (`Board`), which tells the
+/// user more than the wrapper.
 fn name_of(command: &Cmd) -> String {
     /// Takes the first word of a text and stops the writer of the rest.
     struct Word(String);
@@ -191,7 +193,10 @@ fn name_of(command: &Cmd) -> String {
         }
     }
     let mut name = Word(String::new());
-    let _ = write!(name, "{command:?}");
+    let _ = match command {
+        Cmd::AgentGroup(inner) => write!(name, "{inner:?}"),
+        command => write!(name, "{command:?}"),
+    };
     name.0
 }
 
