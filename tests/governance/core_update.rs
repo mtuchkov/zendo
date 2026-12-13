@@ -462,15 +462,18 @@ fn names_a_ticket(ty: &syn::Type) -> bool {
 }
 
 /// The names of the types of the core that the type `ty` names: a name alone, which `msg.rs`
-/// takes from the core, or a path of `crate::core`; `Box<Why>` names `Box` and `Why`, and
+/// takes from the core, or the path of a type of `crate::core` without `crate`; `Box<Why>` names
+/// `Box` and `Why`, `crate::core::music::Msg` names `core::music::Msg`, and
 /// `crate::docs::grep::Out` names none.
 fn type_names(ty: &syn::Type) -> Vec<String> {
     struct Names(Vec<String>);
     impl<'ast> Visit<'ast> for Names {
         fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
             let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
-            if segments.len() == 1 || segments.starts_with(&["crate".into(), "core".into()]) {
-                self.0.extend(segments.last().cloned());
+            match segments.split_first() {
+                Some((_, [])) => self.0.extend(segments.last().cloned()),
+                Some((first, rest)) if first == "crate" && rest.first().is_some_and(|s| s == "core") => self.0.push(rest.join("::")),
+                _ => {}
             }
             syn::visit::visit_type_path(self, path);
         }
@@ -480,25 +483,49 @@ fn type_names(ty: &syn::Type) -> Vec<String> {
     names.0
 }
 
-/// The types of the core that hold a `Ticket` in a field: a struct with no parts, an enum with
-/// each of its variants and whether the variant holds one.
-fn types_with_a_ticket() -> std::collections::BTreeMap<String, Vec<(String, bool)>> {
+/// A type of the core that holds a `Ticket` in a field: its module (`core::app::cmd`), its name,
+/// and, for an enum, each of its variants and whether the variant holds one; a struct has no parts.
+struct Ticketed {
+    module: String,
+    name: String,
+    parts: Vec<(String, bool)>,
+}
+
+/// The module of the source file `file` of `src`: `src/core/app/cmd.rs` is `core::app::cmd`, and
+/// `src/core/lsp/mod.rs` is `core::lsp`.
+fn module_of(file: &Path) -> String {
+    let rel = file.strip_prefix("src").unwrap_or(file).with_extension("");
+    let parts: Vec<String> = rel.iter().map(|p| p.to_string_lossy().into_owned()).filter(|p| p != "mod").collect();
+    parts.join("::")
+}
+
+/// The types of the core that hold a `Ticket` in a field.
+fn types_with_a_ticket() -> Vec<Ticketed> {
     let mut files = Vec::new();
     sources(Path::new("src/core"), &mut files);
     let holds = |fields: &syn::Fields| fields.iter().any(|f| names_a_ticket(&f.ty));
-    let mut types = std::collections::BTreeMap::new();
-    for item in files.iter().flat_map(|file| parse(file).items) {
-        match item {
-            syn::Item::Struct(s) if holds(&s.fields) => {
-                types.insert(s.ident.to_string(), Vec::new());
-            }
-            syn::Item::Enum(e) if e.variants.iter().any(|v| holds(&v.fields)) => {
-                types.insert(e.ident.to_string(), e.variants.iter().map(|v| (v.ident.to_string(), holds(&v.fields))).collect());
-            }
-            _ => {}
+    let mut types = Vec::new();
+    for file in &files {
+        let module = module_of(file);
+        for item in parse(file).items {
+            let (name, parts) = match item {
+                syn::Item::Struct(s) if holds(&s.fields) => (s.ident.to_string(), Vec::new()),
+                syn::Item::Enum(e) if e.variants.iter().any(|v| holds(&v.fields)) => (e.ident.to_string(), e.variants.iter().map(|v| (v.ident.to_string(), holds(&v.fields))).collect()),
+                _ => continue,
+            };
+            types.push(Ticketed { module: module.clone(), name, parts });
         }
     }
     types
+}
+
+/// The type with a ticket that the name `name` of `type_names` names, and its parts: for a path,
+/// a type of its module or of a module under it, which the module gives on (`crate::core::app::Why`
+/// is the `Why` of `core::app::cmd`); for a name alone, a type of that name.
+fn ticket_parts<'a>(types: &'a [Ticketed], name: &str) -> Option<(&'a str, &'a Vec<(String, bool)>)> {
+    let (module, bare) = name.rsplit_once("::").map_or((None, name), |(module, bare)| (Some(module), bare));
+    let inside = |t: &Ticketed| module.is_none_or(|m| t.module == m || t.module.strip_prefix(m).is_some_and(|rest| rest.starts_with("::")));
+    types.iter().rfind(|t| t.name == bare && inside(t)).map(|t| (t.name.as_str(), &t.parts))
 }
 
 /// The parts of each variant of `Msg` that carry no ticket, by the name of the variant: none for
@@ -513,7 +540,7 @@ fn parts_without_a_ticket() -> std::collections::BTreeMap<String, Vec<String>> {
         .map(|v| {
             let name = v.ident.to_string();
             let direct = v.fields.iter().any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket") || names_a_ticket(&f.ty));
-            let inner: Vec<(&String, &Vec<(String, bool)>)> = v.fields.iter().flat_map(|f| type_names(&f.ty)).filter_map(|t| types.get_key_value(&t)).collect();
+            let inner: Vec<(&str, &Vec<(String, bool)>)> = v.fields.iter().flat_map(|f| type_names(&f.ty)).filter_map(|t| ticket_parts(&types, &t)).collect();
             let parts = match () {
                 () if direct || inner.iter().any(|(_, parts)| parts.is_empty()) => Vec::new(),
                 () if inner.is_empty() => vec![name.clone()],
@@ -522,6 +549,20 @@ fn parts_without_a_ticket() -> std::collections::BTreeMap<String, Vec<String>> {
             (name, parts)
         })
         .collect()
+}
+
+#[test]
+fn a_path_of_the_core_names_the_type_of_its_own_module() {
+    // TICKET-1, COMP-5: a variant that wraps the message of a child names it with its path, and
+    // each component calls its message `Msg`: `crate::core::music::Msg` is the `Msg` of the music,
+    // not a `Msg` of another component that holds a ticket. A path names a type of its module or
+    // of a module under it, as `crate::core::app::Why` names the `Why` of `core::app::cmd`.
+    let types = types_with_a_ticket();
+    let parts = |ty: syn::Type| type_names(&ty).iter().filter_map(|name| ticket_parts(&types, name)).count();
+    assert_eq!(parts(syn::parse_quote!(crate::core::music::Msg)), 0, "the music has no message with a ticket");
+    assert_eq!(parts(syn::parse_quote!(crate::core::tabs_whose::Msg)), 1, "the message of the colors of the tabs holds a ticket");
+    assert_eq!(parts(syn::parse_quote!(crate::core::app::Why)), 1, "`Why` is in a module under `core::app`");
+    assert_eq!(parts(syn::parse_quote!(Box<Why>)), 1, "a name alone, which `msg.rs` takes from the core");
 }
 
 #[test]
