@@ -61,8 +61,9 @@ jobs:
   # of a pull request, or at the commit before a push, and no named exception is new. The merge
   # base needs the whole history. Issue #229: a new exception passes only with the line
   # `Exception approved: <table>.<name>` in the body of its pull request, which the step reads
-  # when it runs, so a run again after an edit of the body sees the line; and no exception names
-  # a closed issue (.githooks/exception-issues.sh).
+  # when it runs, so a run again after an edit of the body sees the line, and lists the approved
+  # names in the summary of the job; a pull request that closes an issue of an exception fails;
+  # and no exception names a closed issue (.githooks/exception-issues.sh).
   baselines:
 
     runs-on: ubuntu-latest

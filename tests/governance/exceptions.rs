@@ -421,3 +421,16 @@ fn the_script_reads_the_issues_of_the_check() {
     assert_eq!(listed, found);
     assert!(!listed.is_empty());
 }
+
+// Issue #229: the script reads the issue of an item, not a text in its reason.
+#[test]
+fn the_script_reads_no_issue_in_a_reason() {
+    let baseline =
+        "[kept]\n\"a::B\" = { reason = \"see \\\"x\\\", issue = 5, here\", issue = 187 }\n";
+    let dir = scratch("decoy", baseline, &[]);
+    let out = run(&dir.join("repo"), &dir.join("bin"), &["--list"]);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "187 kept.a::B tests/a-baseline.toml\n"
+    );
+}

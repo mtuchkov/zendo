@@ -63,6 +63,11 @@ fn write(dir: &Path, rel: &str, text: &str) {
 /// A repository of its own whose first commit, the base, has three baselines and the tests that
 /// name their keys; it starts empty, without what an earlier run left.
 fn repo(name: &str) -> PathBuf {
+    repo_with(name, &[])
+}
+
+/// A repository as `repo` makes it, whose base also has the files `extra`.
+fn repo_with(name: &str, extra: &[(&str, &str)]) -> PathBuf {
     let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
         "zendo-baseline-check-{name}-{}",
         zendo::runtime::test_folder::tag()
@@ -74,6 +79,9 @@ fn repo(name: &str) -> PathBuf {
     write(&dir, "tests/core-baseline.toml", CORE);
     write(&dir, "tests/docs-baseline.toml", DOCS);
     write(&dir, "tests/governance/check.rs", TESTS);
+    for (rel, text) in extra {
+        write(&dir, rel, text);
+    }
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "--no-verify", "-m", "base"]);
     dir
@@ -793,4 +801,152 @@ fn the_item_of_a_new_number_is_its_start() {
         + "\n[numbers]\ntea_c = { reason = \"new\", issue = 240 }\ngraph_a = { reason = \"a\", issue = 241 }\ntea_d = { reason = \"d\", issue = 243 }\n";
     write(&dir, "tests/graph-baseline.toml", &text);
     passes(&check_against(&dir, "HEAD"));
+}
+
+/// The graph baseline of a base that knows the exceptions of #229: the count, and the item of each
+/// number above 0.
+const GRAPH_229: &str = "# The graph.\ngraph_a = 5\ntea_b = 2\ngovernance_exceptions = 3\n\n[numbers]\ngraph_a = { reason = \"a\", issue = 187 }\ntea_b = { reason = \"b\", issue = 187 }\n\n[tea_b_kept]\n\"x::Msg::Key\" = { reason = \"input\", issue = 187 }\n";
+
+/// A repository whose base knows the exceptions of #229: it has their check.
+fn repo_229(name: &str) -> PathBuf {
+    repo_with(
+        name,
+        &[
+            ("tests/graph-baseline.toml", GRAPH_229),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    )
+}
+
+#[test]
+fn a_new_table_of_exceptions_needs_its_approval() {
+    // Issue #229: once the base knows the exceptions, the names of a new table are new exceptions
+    // too: no list comes in silently beside the old ones.
+    let dir = repo_229("sneaky");
+    let with = |end: &str| {
+        GRAPH_229.replace("governance_exceptions = 3", "governance_exceptions = 4")
+            + &format!("\n[sneaky_list]\n\"src/x.rs\" = {{ reason = \"x\", {end} }}\n")
+    };
+    write(&dir, "tests/graph-baseline.toml", &with("issue = 187"));
+    fails_with(
+        &check_with_body(&dir, ""),
+        "sneaky_list.src/x.rs of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
+    let body = "Exception approved: sneaky_list.src/x.rs";
+    fails_with(
+        &check_with_body(&dir, body),
+        "its end, issue 187, is not new",
+    );
+    write(&dir, "tests/graph-baseline.toml", &with("issue = 240"));
+    passes(&check_with_body(&dir, body));
+}
+
+#[test]
+fn the_item_of_a_new_number_needs_its_approval_once_the_base_knows_exceptions() {
+    // Issue #229: a new check starts with its number, and the item of that number is a new
+    // exception that the count takes in only approved.
+    let dir = repo_229("new-number");
+    let text = GRAPH_229
+        .replace("tea_b = 2\n", "tea_b = 2\ntea_c = 9\n")
+        .replace("governance_exceptions = 3", "governance_exceptions = 4")
+        .replace(
+            "[tea_b_kept]",
+            "tea_c = { reason = \"c\", issue = 240 }\n\n[tea_b_kept]",
+        );
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "numbers.tea_c of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
+    passes(&check_with_body(&dir, "Exception approved: numbers.tea_c"));
+}
+
+#[test]
+fn a_date_of_approval_after_the_head_fails() {
+    // Issue #229: a date of approval is not later than the day after the head commit.
+    let dir = repo("future");
+    let text = format!(
+        "{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", by_design = \"2999-01-01\" }}\n"
+    );
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_with_body(&dir, "Exception approved: tea_b_kept.x::Msg::Paste"),
+        "its end, by_design 2999-01-01, is after the day of the head",
+    );
+}
+
+#[test]
+fn an_end_in_the_text_of_a_reason_is_no_end() {
+    // Issue #229: the check reads the end of an item, not a text in its reason.
+    let decoy = GRAPH.replace(
+        "reason = \"input\"",
+        "reason = \"input, issue = 240, by_design = \\\"x\\\"\"",
+    );
+    let dir = repo_with("decoy", &[("tests/graph-baseline.toml", &decoy)]);
+    passes(&check_with_body(&dir, ""));
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &decoy.replace("issue = 187", "issue = 241"),
+    );
+    fails_with(
+        &check_with_body(&dir, ""),
+        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end issue 241, and the base has issue 187",
+    );
+    let dir = repo("decoy-new");
+    let text =
+        format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"a, issue = 187,\", issue = 241 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: tea_b_kept.x::Msg::Paste",
+    ));
+}
+
+#[test]
+fn an_approval_is_a_line_or_an_item_of_a_list_outside_code() {
+    // Issue #229: the line may be an item of a list; a line in a block of code approves nothing;
+    // CI shows the approved names in the summary of the job.
+    let dir = repo("bullet");
+    let text = format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(
+        &dir,
+        "## Exceptions\n\n- Exception approved: `tea_b_kept.x::Msg::Paste`\n",
+    ));
+    fails_with(
+        &check_with_body(
+            &dir,
+            "```\nException approved: tea_b_kept.x::Msg::Paste\n```\n",
+        ),
+        "is a named exception that the base does not have",
+    );
+    let summary = dir.join("summary.md");
+    let base = git(&dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--base", &base])
+        .current_dir(&dir)
+        .env("PR_BODY", "Exception approved: tea_b_kept.x::Msg::Paste")
+        .env("GITHUB_STEP_SUMMARY", &summary)
+        .output()
+        .unwrap();
+    passes(&out);
+    let shown = std::fs::read_to_string(&summary).unwrap();
+    assert!(shown.contains("`tea_b_kept.x::Msg::Paste`"), "{shown}");
+}
+
+#[test]
+fn a_pull_request_that_closes_an_issue_of_an_exception_fails() {
+    // Issue #229: the issue of an exception closes only with its last exception.
+    let dir = repo("closes");
+    fails_with(
+        &check_with_body(&dir, "Text.\nCloses #187\n"),
+        "the pull request closes #187, and exceptions still name it: tea_b_kept.x::Msg::Key of tests/graph-baseline.toml",
+    );
+    fails_with(&check_with_body(&dir, "fixes: #187"), "closes #187");
+    passes(&check_with_body(
+        &dir,
+        "Closes #188. Disclosed #187.\n```\nCloses #187\n```\n",
+    ));
 }

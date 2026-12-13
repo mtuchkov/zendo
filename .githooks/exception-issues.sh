@@ -19,17 +19,30 @@ usage() {
 	exit 2
 }
 
-# The issues of the items of the baseline files, one `number table.name file` on each line.
+# The issues of the items of the baseline files, one `number table.name file` on each line; the
+# issue is read with the text of each string blanked, so that a text in a reason is no issue.
 issues() {
 	for file in tests/*-baseline.toml; do
 		[ -f "$file" ] || continue
 		f="$file" awk '
+			function blank(s,    out, i, c, inq, esc) {
+				out = ""
+				for (i = 1; i <= length(s); i++) {
+					c = substr(s, i, 1)
+					if (inq && esc) { esc = 0; c = "x" }
+					else if (inq && c == "\\") { esc = 1; c = "x" }
+					else if (inq && c != "\"") { c = "x" }
+					else if (c == "\"") { inq = !inq }
+					out = out c
+				}
+				return out
+			}
 			/^\[[^]]+\][ \t]*$/ { table = $0; gsub(/[][ \t]/, "", table); next }
 			table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=[ \t]*\{/ {
 				name = $0
 				sub(/[ \t]*=.*/, "", name)
 				gsub(/^[ \t]*"?|"?[ \t]*$/, "", name)
-				if (match($0, /[{,][ \t]*issue[ \t]*=[ \t]*[0-9]+[ \t]*[,}]/)) {
+				if (match(blank($0), /[{,][ \t]*issue[ \t]*=[ \t]*[0-9]+[ \t]*[,}]/)) {
 					n = substr($0, RSTART, RLENGTH)
 					gsub(/[^0-9]/, "", n)
 					print n, table "." name, ENVIRON["f"]
