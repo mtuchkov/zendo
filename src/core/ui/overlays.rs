@@ -1,5 +1,6 @@
 //! The theme picker and the keys help.
 use super::*;
+use crate::core::help::KeyHelp;
 
 pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
@@ -62,8 +63,8 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
 
 /// The area of the help in `area`: as high as its longest column, one column wide for each 72 chars, at the center.
 pub(super) fn help_rect(app: &App, t: &Theme, area: Rect) -> Rect {
-    let (cols, footer) = help_parts(app, t, area.height);
-    let h = (cols.iter().map(Vec::len).max().unwrap_or(0) + footer.len() + 1) as u16;
+    let cols = help_columns(app, t, area.height);
+    let h = cols.iter().map(Vec::len).max().unwrap_or(0) as u16 + KeyHelp::FOOTER_ROWS + 1;
     super::layers::centered(area, 72 * cols.len() as u16, h)
 }
 
@@ -71,10 +72,10 @@ pub(super) fn help_rect(app: &App, t: &Theme, area: Rect) -> Rect {
 /// groups (PANES-30); under them the keymap file and the version (PANES-31). `r` is the area of
 /// its layer.
 fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
-    let (cols, footer) = help_parts(app, t, r.height);
+    let cols = help_columns(app, t, r.height);
     f.render_widget(Clear, r);
     f.render_widget(Block::new().style(Style::new().bg(t.panel).fg(t.fg)), r);
-    let fh = (footer.len() as u16).min(r.height);
+    let fh = KeyHelp::FOOTER_ROWS.min(r.height);
     let keys = Rect { y: r.y + 1, height: r.height.saturating_sub(fh + 1), ..r };
     let bottom = Rect { y: r.y + r.height - fh, height: fh, ..r };
     let n = cols.len() as u32;
@@ -83,36 +84,25 @@ fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
         let lines: Vec<Line> = col.into_iter().enumerate().map(|(i, row)| row.line(app, t, a.x, a.y + i as u16, &mut fr.key_targets)).collect();
         f.render_widget(Paragraph::new(lines), *a);
     }
-    f.render_widget(Paragraph::new(footer), bottom);
+    let package = concat!("zendo ", env!("CARGO_PKG_VERSION"));
+    let version = Some(app.machine.version.as_str()).filter(|line| !line.is_empty()).unwrap_or(package);
+    app.key_help.draw(f, bottom, version, Style::new().fg(t.dim));
 }
 
-/// The rows of the help in columns for an area of `height` rows, and its footer.
-fn help_parts(app: &App, t: &Theme, height: u16) -> (Vec<Vec<Row>>, Vec<Line<'static>>) {
-    use crate::keys::Pane;
-    let pane = app.key_help.pane();
+/// The rows of the help in columns for an area of `height` rows, above its footer: a section for
+/// each pane that the help shows, after a free row.
+fn help_columns(app: &App, t: &Theme, height: u16) -> Vec<Vec<Row>> {
     // While the pane `code` applies, its keys come above the keys of the mode (NAV-21).
-    let code = matches!(pane, Pane::Read | Pane::Write) && crate::core::app::code_nav::applies(app);
-    let mut groups = if code { help_section(t, Pane::Code) } else { Vec::new() };
-    // Where the user writes, the keys while text is selected (PANES-39); where a one-line field
-    // takes keys: find and search (the global help), the tree filter (TEXT-11).
-    let more = [(true, pane), (matches!(pane, Pane::Write | Pane::Chat), Pane::Selected), (matches!(pane, Pane::Global | Pane::Tree), Pane::Field), (pane != Pane::Global, Pane::Global)];
-    for (_, each) in more.into_iter().filter(|(on, _)| *on) {
+    let sections = app.key_help.view(crate::core::app::code_nav::applies(app));
+    let mut groups = Vec::new();
+    for each in sections {
         let mut section = help_section(t, each);
         if !groups.is_empty() {
             section[0].insert(0, Row::Text(Line::raw("")));
         }
         groups.append(&mut section);
     }
-    let dim = Style::new().fg(t.dim);
-    let package = concat!("zendo ", env!("CARGO_PKG_VERSION"));
-    let version = Some(app.machine.version.as_str()).filter(|line| !line.is_empty()).unwrap_or(package);
-    let keymap = match app.key_help.file() {
-        Some(path) => format!("  keymap: {path}"),
-        None => "  keymap: none · start one: zendo keymap > ~/.zendo/keymap.toml".to_string(),
-    };
-    let footer = vec![Line::raw(""), Line::styled(keymap, dim), Line::styled(format!("  {} · any key closes this", version), dim)];
-    let cols = columns(groups, height.saturating_sub(footer.len() as u16 + 1) as usize);
-    (cols, footer)
+    columns(groups, height.saturating_sub(KeyHelp::FOOTER_ROWS + 1) as usize)
 }
 
 /// A row of the help: a heading, or the keys and the help of an action.

@@ -8842,6 +8842,7 @@ digraph app {
   "core::ui::overlays::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::overlays::fn" -> "core::fonts::FontTip" [label="reads"];
   "core::ui::overlays::fn" -> "core::help::KeyHelp" [label="reads"];
+  "core::ui::overlays::fn" -> "core::help::KeyHelp" [label="uses"];
   "core::ui::overlays::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::ui::overlays::fn" -> "core::ui::base_pick::fn" [label="uses"];
   "core::ui::overlays::fn" -> "core::ui::chip_view::fn" [label="uses"];

@@ -319,8 +319,6 @@ src/core/editor/writer_active.rs
 src/core/editor/writer_notes.rs
 src/core/editor/writer_tests.rs
 src/core/editor_tests.rs
-src/core/help.rs
-src/core/help_tests.rs
 src/core/hold.rs
 src/core/hold_tests.rs
 src/core/images.rs
