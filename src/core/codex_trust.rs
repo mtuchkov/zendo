@@ -141,6 +141,8 @@ pub struct CodexTrust {
     waiting: Vec<Start>,
     /// The popup of the font recipe shows, about this state and terminal.
     recipe: Option<(String, String)>,
+    /// A check of the font recipe runs: its answer counts once (TICKET-1).
+    recipe_check: bool,
 }
 
 impl CodexTrust {
@@ -209,6 +211,7 @@ impl CodexTrust {
             self.check(true, out);
         }
         if let Some((recipes, terminal)) = recipe {
+            self.recipe_check = true;
             out.push(Out::Ask(Cmd::Recipe {
                 answers: self.answers.clone(),
                 recipes,
@@ -217,12 +220,15 @@ impl CodexTrust {
         }
     }
 
+    /// What the runtime found or did; it counts only while the model waits for it: a check or a
+    /// record of the trust, or the check of the font recipe (TICKET-1).
     fn told(&mut self, told: Told, out: &mut Vec<Out>) {
-        if matches!(
-            told,
-            Told::Checked { .. } | Told::NoCodex | Told::Recorded { .. }
-        ) {
-            self.busy = false;
+        let waits = match told {
+            Told::Recipe { .. } => std::mem::take(&mut self.recipe_check),
+            _ => std::mem::take(&mut self.busy),
+        };
+        if !waits {
+            return;
         }
         match told {
             Told::Checked { trusted: true, .. } | Told::Recorded { error: None } => {

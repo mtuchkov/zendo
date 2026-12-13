@@ -634,7 +634,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Base", keyed), ("Board", event),
         ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once),
-        ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, and its answer starts the starts of Codex that wait for it once"),
+        ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)"),
         ("CommandFailed", change),
         ("ConfigSet", change),
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),

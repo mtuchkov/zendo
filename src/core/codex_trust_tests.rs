@@ -192,8 +192,9 @@ fn the_questions_of_the_start() {
             terminal: "term".into(),
         })
     };
-    assert_eq!(t.update(told(true)), []);
-    assert!(!t.asking_recipe(), "a recipe that works asks nothing");
+    let mut works = t.clone();
+    assert_eq!(works.update(told(true)), []);
+    assert!(!works.asking_recipe(), "a recipe that works asks nothing");
     t.update(told(false));
     assert!(t.asking_recipe());
     assert_eq!(
@@ -204,6 +205,10 @@ fn the_questions_of_the_start() {
         }]
     );
     let mut kept = trust(true);
+    kept.update(Msg::AtStart {
+        trust: false,
+        recipe: Some(("/fonts.toml".into(), "term".into())),
+    });
     kept.update(told(false));
     assert_eq!(
         kept.update(Msg::RecipeAnswer(false)),
@@ -215,4 +220,34 @@ fn the_questions_of_the_start() {
         })]
     );
     assert!(!kept.asking_recipe());
+}
+
+// TICKET-1, CODEXCLI-6, CMD-31: an answer that the model does not wait for changes nothing: no
+// popup, no start, and a check that runs stays the one that runs.
+#[test]
+fn a_late_answer_changes_nothing() {
+    let mut t = trust(false);
+    let recipe = Msg::Told(Told::Recipe {
+        works: false,
+        state: "r".into(),
+        said_no: false,
+        terminal: "term".into(),
+    });
+    assert_eq!(t.update(recipe), []);
+    assert_eq!(t.update(untrusted()), []);
+    assert_eq!(
+        t.update(Msg::Told(Told::Recorded {
+            error: Some("e".into())
+        })),
+        []
+    );
+    assert!(!t.asking() && !t.asking_recipe() && !t.pending());
+    t.update(wait(0));
+    assert!(t.pending(), "the check runs");
+    assert_eq!(t.update(Msg::Told(Told::NoCodex)), [start(0, false)]);
+    assert_eq!(
+        t.update(Msg::Told(Told::NoCodex)),
+        [],
+        "the answer came once"
+    );
 }
