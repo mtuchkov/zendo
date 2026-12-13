@@ -91,3 +91,11 @@ fn a_tag_that_is_not_a_release_tag_fails() {
     fails_with(&check(&dir, "0.2.0"), "is not a release tag vX.Y.Z");
     fails_with(&check(&dir, "v9.9.9"), "no tag v9.9.9");
 }
+
+// ADR 0041: the check without a tag fails with its usage.
+#[test]
+fn the_check_without_a_tag_fails_with_its_usage() {
+    let dir = repo("no-argument");
+    let out = Command::new("sh").arg(SCRIPT).current_dir(&dir).output().unwrap();
+    fails_with(&out, "usage: release-check.sh <tag> [<main>]");
+}

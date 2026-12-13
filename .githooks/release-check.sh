@@ -6,7 +6,7 @@
 # .github/workflows/release.yml runs it; tests/governance/release.rs tests it.
 set -eu
 
-tag=$1
+tag=${1:?usage: release-check.sh <tag> [<main>]}
 main=${2:-origin/main}
 
 fail() {

@@ -56,7 +56,7 @@ most once a day (CMD-20, ADR 0023). Nothing else uses the network.
 | CMD-2 | Unwanted   | If a check fails, then the command shall show what failed and the fix, and exit with an error.                        | User, 2026-11-11 |
 | CMD-3 | Ubiquitous | The installer shall never wait for input.                                                                             | Design           |
 | CMD-4 | State      | While zendo starts, the system shall look for a newer version in the background, and shall not make the start slower. | User, 2026-11-11 |
-| CMD-34 | Optional  | Where zendo is a release build, the system shall suggest no update from the commits of `main`. | User, 2026-12-12 (plan of #190) |
+| CMD-34 | Optional  | Where zendo is a release build, the system shall suggest no update from the commits of `main`.                        | User, 2026-12-12 (plan of #190) |
 | CMD-17 | Unwanted  | If a line of `~/.zendo/config.toml` has an error, then zendo shall still read every other setting in the file. | User, 2026-11-15 |
 | CMD-18 | Unwanted  | If a line of `~/.zendo/config.toml` has an error, then `zendo doctor` shall show the line number and the error. | User, 2026-11-15 |
 | CMD-19 | Event     | When zendo saves a setting, zendo shall change only the line of that setting, or add one line when the setting is missing, and shall keep every other line as it is. | User, 2026-11-15 |

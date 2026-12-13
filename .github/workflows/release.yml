@@ -17,6 +17,7 @@ jobs:
   # The tag names a commit of main, and its version is the version of Cargo.toml.
   check:
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -31,6 +32,7 @@ jobs:
     name: build (${{ matrix.target }})
     needs: check
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -74,6 +76,7 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

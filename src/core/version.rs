@@ -17,6 +17,19 @@ pub struct Update {
 /// What the upgrade of a development build says (CMD-29).
 pub const DEV_BUILD: &str = "a development build does not upgrade: run install-dev.sh";
 
+/// The line that installs the newest zendo (INSTALLATION.md), for both constants below.
+macro_rules! install_line {
+    () => {
+        "curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh"
+    };
+}
+
+/// The line that installs the newest zendo (INSTALLATION.md).
+pub const INSTALL_LINE: &str = install_line!();
+
+/// What the upgrade key of a release build says: the line of install.sh (CMD-35).
+pub const RELEASE_BUILD: &str = concat!("a release build upgrades with install.sh: ", install_line!());
+
 /// A message of the version.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
@@ -49,6 +62,7 @@ impl Update {
                 newer.then(|| Out::Flash("a new version of zendo is available".into())).into_iter().collect()
             }
             Msg::Upgrade if self.dev => vec![Out::Flash(DEV_BUILD.into())],
+            Msg::Upgrade if self.release => vec![Out::Flash(RELEASE_BUILD.into())],
             Msg::Upgrade => {
                 self.upgrade();
                 vec![Out::Quit]

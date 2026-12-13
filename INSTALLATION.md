@@ -267,6 +267,17 @@ zendo upgrade
 
 `zendo upgrade` compares the commit you installed with `main` on GitHub. It builds only when `main` is newer. Then it runs `zendo doctor --fix`, which also installs a new adapter version when the new zendo needs one, and brings the files of zendo on the machine and in the repository up to date.
 
+### Upgrade a release build
+
+A release build comes from an archive of a GitHub release. It does not build itself again:
+`zendo upgrade` and `U` show the line of `install.sh`, and you run it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh
+```
+
+A release build suggests no update from the commits of `main`.
+
 ### Upgrade a build from your clone
 
 When zendo was built from your clone (`./install.sh` or `cargo install --path .`), `zendo upgrade` and `U` run `git pull --ff-only` in that clone and build it again. They do not switch you to a build from GitHub. If the pull cannot fast-forward (local commits or changes), zendo says so and builds nothing.
