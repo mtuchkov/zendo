@@ -279,7 +279,7 @@ impl Driver {
     }
 
     pub fn edge_scroll(&mut self) {
-        self.send(Msg::Pulse);
+        self.send(Msg::Mouse(crate::core::pointer::Msg::Pulse));
     }
 }
 

@@ -17,7 +17,6 @@ impl Msg {
             Msg::Found(_) => "Found",
             Msg::FindMeta(_) => "FindMeta",
             Msg::FindPreview { .. } => "FindPreview",
-            Msg::Pulse => "Pulse",
             Msg::Highlighted => "Highlighted",
             Msg::Diffed(..) => "Diffed",
             Msg::DiffFailed(_) => "DiffFailed",
@@ -81,7 +80,7 @@ impl Msg {
             Msg::Base(_) => "Base",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::Dropped { .. } => "Dropped",
-            Msg::ScreenText { .. } => "ScreenText",
+            Msg::Mouse(_) => "Mouse",
             Msg::ChipOpened { .. } => "ChipOpened",
             Msg::RecapInput { .. } => "RecapInput",
             Msg::DiskSeen(_) => "DiskSeen",
@@ -96,7 +95,7 @@ impl Msg {
             Msg::TabsWhose { .. } => "TabsWhose",
             // The messages that `kind` names itself.
             Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::CommandFailed { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
-            Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Pulse | Msg::Highlighted | Msg::Diffed(..) | Msg::DiffFailed(_) | Msg::DeltaTold { .. } | Msg::Drawn { .. } | Msg::Frame => self.kind(),
+            Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Highlighted | Msg::Diffed(..) | Msg::DiffFailed(_) | Msg::DeltaTold { .. } | Msg::Drawn { .. } | Msg::Frame => self.kind(),
         }
     }
 }

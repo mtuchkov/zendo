@@ -27,8 +27,6 @@ pub enum Msg {
     /// The file of the selected row of the find panel, and the blocks of its body with the rows
     /// around the match rendered; none: it does not read.
     FindPreview { ticket: Ticket, note: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>> },
-    /// The short timer of a drag at the edge of the transcript.
-    Pulse,
     /// The cache of the view has new highlight of code: the screen draws it (DOC-6).
     Highlighted,
     /// The cache of the view has the diff of the delta pane for an input: the model takes its rows
@@ -168,9 +166,10 @@ pub enum Msg {
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
     /// chat also the files that the text names (`Dropped`).
     Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>> },
-    /// The text of a mouse selection, as the last frame showed it; `chat`: it goes to the chat
-    /// input as a chip (PANES-44), else to the clipboard.
-    ScreenText { text: String, chat: bool },
+    /// A message of the pointer, which the root passes on to the pointer (COMP-5): the short
+    /// timer of a drag at the edge of the transcript, and the text of a mouse selection as the
+    /// last frame showed it.
+    Mouse(crate::core::pointer::Msg),
     /// The files that a text pasted into the chat names, when it is nothing but paths of files
     /// that are there: what a terminal pastes when files are dropped on it.
     Dropped { text: String, files: Option<Vec<PathBuf>> },

@@ -41,8 +41,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
     if !alternate || mode != vt100::MouseProtocolMode::None {
         return false;
     }
-    let lines = app.pointer.scroll_step(app.now.instant);
-    app.pointer.update(PointerMsg::Scrolled(app.now.instant));
+    let lines = crate::core::app::pointer::scroll_lines(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&key, app_cursor).repeat(lines) }));
     true
 }
@@ -52,12 +51,12 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
 pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointed) {
     match p.kind {
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
-            app.pointer.update(PointerMsg::Clear);
+            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up: p.kind == MouseEventKind::ScrollUp }));
         }
         MouseEventKind::Down(MouseButton::Left) => {
             let start = |(region, at): (Region, &Under)| Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y).with(p.mods);
-            app.pointer.update(PointerMsg::Press(p.region().map(start)));
+            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Press(p.region().map(start)));
         }
         MouseEventKind::Drag(MouseButton::Left) => crate::core::app::selection::drag_selection(app, cmds, p),
         MouseEventKind::Up(MouseButton::Left) => crate::core::app::selection::end_selection(app, cmds, p.mods),
@@ -70,7 +69,7 @@ pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointe
 /// the keys, as after a click in the transcript (TERM-47).
 fn press_in_session(app: &mut App, cmds: &mut Commands, n: usize, at: (u16, u16, u16, u16)) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(Some((n, at)))));
-    app.pointer.update(PointerMsg::Clear);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     if app.agent.cli().view().is_none() && !app.picker.open() {
         app.focus = Focus::Claude;
     }

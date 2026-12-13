@@ -40,9 +40,9 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
             }
             Cmd::Attention(ask) => attention(ask, played).into_iter().for_each(&mut write),
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
-            Cmd::ReadScreen(selection) => {
+            Cmd::Pointer(ask) => {
                 let shown = shown();
-                executor.tell(crate::runtime::pointer::screen_text(shown.frame.as_ref(), &shown.mouse, &selection));
+                executor.tell(crate::runtime::pointer::screen_text(shown.frame.as_ref(), &shown.mouse, ask));
             }
             other => executor.run(other),
         }

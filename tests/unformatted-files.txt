@@ -185,8 +185,6 @@ src/core/app/overlays.rs
 src/core/app/overlays_tests.rs
 src/core/app/peek.rs
 src/core/app/peek_tests.rs
-src/core/app/pointer.rs
-src/core/app/pointer_tests.rs
 src/core/app/questions.rs
 src/core/app/read.rs
 src/core/app/read_large.rs
@@ -657,7 +655,6 @@ src/runtime/perform_files_tests.rs
 src/runtime/perform_forks.rs
 src/runtime/perform_forks_tests.rs
 src/runtime/perform_tests.rs
-src/runtime/pointer.rs
 src/runtime/pointer_tests.rs
 src/runtime/range_read.rs
 src/runtime/range_read_tests.rs

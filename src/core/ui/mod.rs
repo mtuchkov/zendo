@@ -137,7 +137,7 @@ fn draw_saving(f: &mut Frame, app: &App) {
 /// The selection of the mouse that the pass shows: the one of the float is not on the screen
 /// behind it.
 pub(crate) fn selection(app: &App, pass: Pass) -> Option<crate::text::select::Selection> {
-    app.pointer.sel().filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
+    app.pointer.view(crate::core::app::selection::pointer_context(app)).sel.filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
 }
 
 /// The float with a new note, over the screen behind it that `draw` drew. The overlays of the
@@ -204,7 +204,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
 /// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
 /// the transcript paints it (PANES-50).
 pub(super) fn draw_selection(f: &mut Frame, app: &App, fr: &Cache, t: &Theme) {
-    let Some(sel) = selection(app, fr.pass).filter(|_| !app.pointer.rows()) else { return };
+    let Some(sel) = selection(app, fr.pass).filter(|_| !app.pointer.view(crate::core::app::selection::pointer_context(app)).rows) else { return };
     // The model has the selection in the cells of its region; the frame knows where the region is.
     if let Some((_, area)) = fr.regions.iter().find(|(region, _)| *region == sel.region) {
         sel.at(ratatui::layout::Position::new(area.x, area.y)).paint(f.buffer_mut(), t.acc2, t.bg);
@@ -224,7 +224,7 @@ fn draw_panes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, panes: &[(Foc
         }
         // The edge between panes: drag it to resize.
         if i > 0 {
-            let dragging = app.pointer.grabbed().is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
+            let dragging = app.pointer.view(crate::core::app::selection::pointer_context(app)).grabbed.is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
             let style = Style::new().fg(if dragging { t.acc2 } else { t.line }).bg(t.bg);
             let rule: Vec<Line> = (0..a.height).map(|_| Line::styled("│", style)).collect();
             f.render_widget(Paragraph::new(rule), Rect { width: 1, ..*a });

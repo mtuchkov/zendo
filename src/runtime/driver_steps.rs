@@ -248,7 +248,7 @@ impl Terminal {
                 self.copied = Some(text);
                 Ok(None)
             }
-            Cmd::ReadScreen(selection) => Ok(Some(crate::runtime::pointer::screen_text(self.frame.as_ref(), &self.mouse, &selection))),
+            Cmd::Pointer(ask) => Ok(Some(crate::runtime::pointer::screen_text(self.frame.as_ref(), &self.mouse, ask))),
             other => Err(Box::new(other)),
         }
     }

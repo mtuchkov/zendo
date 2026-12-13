@@ -100,15 +100,27 @@ pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Opti
     Some((l1..=l2).map(part).collect::<Vec<_>>().join("\n"))
 }
 
-/// The source text of the mouse selection `s` in read mode, as `source_of`.
-pub(crate) fn screen_source(app: &App, s: &crate::text::select::Selection) -> Option<String> {
-    let reads = s.region == crate::text::select::Region::Note && crate::core::app::info::reads(app, Pass::Front);
+/// The cells of a mouse selection: the comments need its place on the screen, not its type.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ScreenCells {
+    /// The selection is in the note.
+    pub note: bool,
+    /// The first cell of its region.
+    pub origin: (u16, u16),
+    pub anchor: (u16, u16),
+    pub head: (u16, u16),
+}
+
+/// The source text of a mouse selection in read mode, as `source_of` (FILES-123).
+pub(crate) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
+    let ScreenCells { note, origin, anchor, head } = cells;
+    let reads = note && crate::core::app::info::reads(app, Pass::Front);
     let shown = crate::core::app::fit::shown(app, Pass::Front);
     let at = |(x, y): (u16, u16)| {
-        let row = app.docs.writer().view().scroll() + usize::from(y.saturating_sub(s.rect.y));
-        (row, crate::text::select::col_at(shown.text.get(row).map_or("", String::as_str), usize::from(x.saturating_sub(s.rect.x))))
+        let row = app.docs.writer().view().scroll() + usize::from(y.saturating_sub(origin.1));
+        (row, crate::text::select::col_at(shown.text.get(row).map_or("", String::as_str), usize::from(x.saturating_sub(origin.0))))
     };
-    let (a, b) = (at(s.anchor), at(s.head));
+    let (a, b) = (at(anchor), at(head));
     source_of(app, a.min(b), a.max(b)).filter(|_| reads)
 }
 

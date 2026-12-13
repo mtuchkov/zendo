@@ -40,18 +40,14 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         return crate::core::app::terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
-        MouseEventKind::Down(MouseButton::Left) if crate::core::app::jumps::click_back(app, cmds, &p) || start_drag(app, &p) => {}
-        MouseEventKind::Drag(MouseButton::Left) if app.pointer.grabbed().is_some() => drag_to(app, p.moved.0),
-        MouseEventKind::Up(MouseButton::Left) if app.pointer.grabbed().is_some() => {
-            app.pointer.update(PointerMsg::LetGo);
-            crate::core::app::cmd::save_state(app, cmds);
-        }
+        MouseEventKind::Down(MouseButton::Left) if crate::core::app::jumps::click_back(app, cmds, &p) || start_drag(app, cmds, &p) => {}
         MouseEventKind::Down(MouseButton::Left) => {
             click(app, cmds, &p);
-            app.pointer.update(PointerMsg::Hold(p.mods));
+            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Hold(p.mods));
         }
+        // A drag moves a pane edge in the grab, else the selection (PANES-10).
         MouseEventKind::Drag(MouseButton::Left) => crate::core::app::selection::drag_selection(app, cmds, &p),
-        MouseEventKind::Up(MouseButton::Left) => crate::core::app::link_open::release_left(app, cmds, p.mods),
+        MouseEventKind::Up(MouseButton::Left) => crate::core::app::selection::end_selection(app, cmds, p.mods),
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp),
         _ => {}
     }
@@ -85,7 +81,7 @@ fn overlay_mouse(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 
 /// A click while a question is the top overlay: only its buttons count.
 fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Pointed) {
-    app.pointer.update(PointerMsg::Clear);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     match question {
         Overlay::Tips => super::tips::click_tips(app, cmds, p),
         Overlay::KeyFloat => crate::core::app::rekey::click_key_float(app, cmds, p),
@@ -132,20 +128,19 @@ fn max_width(app: &App, pane: Focus) -> u16 {
 
 /// A press on the edge between two panes, or one column beside it, starts a drag; returns true
 /// when it did (PANES-10). The drag changes the width that the pane has now.
-fn start_drag(app: &mut App, p: &Pointed) -> bool {
+fn start_drag(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
     let lay = crate::core::ui::layout(app, Pass::Front);
     let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
     // The note fills the rest: resize the other pane of the edge.
-    app.pointer.update(PointerMsg::Grab(if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) }));
+    let grab = if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) };
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Grab(grab));
     true
 }
 
-/// The pointer is `dx` columns right of the press on the edge.
-pub(crate) fn drag_to(app: &mut App, dx: i32) {
-    let Some((pane, width, grows_right)) = app.pointer.grabbed() else { return };
+/// The drag of the pane edge gives `pane` the width `w`, within its bounds.
+pub(crate) fn drag_to(app: &mut App, pane: Focus, w: i32) {
     let Some(key) = pane_key(pane) else { return };
-    let w = i32::from(width) + if grows_right { dx } else { -dx };
     let max = max_width(app, pane);
     app.state.widths.insert(key.into(), (w.max(0) as u16).clamp(20, max));
 }
@@ -177,7 +172,7 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 
 /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
 fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    app.pointer.update(PointerMsg::Clear);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     crate::core::app::chip_keys::tools::click(app, cmds, p.on(&Target::DocLine));
     if app.picker.open() && app.font_tip.list().is_some() && crate::core::app::fonts::click_font_list(app, cmds, p) {
         return;
@@ -211,10 +206,10 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return;
     }
     // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
-    app.pointer.update(PointerMsg::Press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y))));
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y))));
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
     if region == Region::Note && crate::core::app::tasks::click_task(app, cmds, dy, dx) {
-        app.pointer.update(PointerMsg::Clear);
+        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
         return crate::core::work::interact(app, cmds, 1);
     }
     match region {
@@ -254,15 +249,14 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
 
 /// The wheel scrolls the pane under the pointer; a drag in the transcript keeps its selection.
 fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
-    let n = app.pointer.scroll_step(app.now.instant);
-    app.pointer.update(PointerMsg::Scrolled(app.now.instant));
+    let n = crate::core::app::pointer::scroll_lines(app, cmds);
     if super::code_nav::hover::wheel(app, cmds, p, up, n) {
         return;
     }
     if crate::core::app::transcript_mouse::wheel_drag(app, cmds, up, n) {
         return;
     }
-    app.pointer.update(PointerMsg::Clear);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
         drop(super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scroll { up, n }));
         return;

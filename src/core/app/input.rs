@@ -106,7 +106,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::DropPick });
     }
     // Any key ends a mouse selection; the text is already copied.
-    app.pointer.update(PointerMsg::Clear);
+    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     false
 }
 

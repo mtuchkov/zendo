@@ -23,6 +23,8 @@ pub struct Wakes {
     unsettled: bool,
     /// The last row that a drag at the edge scrolled.
     edged: Option<Instant>,
+    /// The direction of the drag at the edge of the transcript, as the pointer told it (PANES-52).
+    edge: Option<isize>,
     /// The change of the text that the editor tried to save after its pause: a text that cannot
     /// be saved, such as an empty new note, is not tried again until it changes.
     autosaved: Option<Option<Instant>>,
@@ -30,6 +32,11 @@ pub struct Wakes {
     writing: Option<Instant>,
     /// The last edit of a large document in write mode: its autosave waits for a pause.
     pub(crate) large_edited: Option<Instant>,
+}
+
+/// A drag at the edge of the transcript started, turned or ended: its timer follows it (PANES-52).
+pub(crate) fn edge_drag(app: &mut App, edge: Option<isize>) {
+    app.wakes.edge = edge;
 }
 
 /// The end of each step: since when writes run or wait, while they do (WRITE-4, S76-50).
@@ -55,9 +62,9 @@ const MOMENT: Duration = Duration::from_millis(1);
 /// `next_wake` runs them after the last one.
 pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     let now = app.now.instant;
-    if timer && crate::core::app::transcript_mouse::edge_drag(app).is_some() && app.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
+    if timer && app.wakes.edge.is_some() && app.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
         app.wakes.edged = Some(now);
-        crate::core::app::transcript_mouse::edge_scroll(app, cmds);
+        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Pulse);
     }
     // Only a timer message moves the scroll of the transcript to the end (PANES-65).
     if timer && follow_at(app).is_some()
@@ -111,7 +118,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
-    let edge = crate::core::app::transcript_mouse::edge_drag(app).map(|_| w.edged.map_or(now, |at| at + EDGE));
+    let edge = w.edge.map(|_| w.edged.map_or(now, |at| at + EDGE));
     let flash = app.status.ends_at().map(|at| at + MOMENT);
     let unsaved = app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty && w.autosaved != Some(app.docs.writer().last_edit());
     let autosave = unsaved.then(|| app.docs.writer().last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT)).or_else(|| crate::core::app::write_large::autosave_at(app, AUTOSAVE + MOMENT));

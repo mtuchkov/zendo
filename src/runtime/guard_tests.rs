@@ -179,7 +179,7 @@ fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
     use crate::text::select::{Region, Selection};
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let selection = Selection::start(Region::Note, ratatui::layout::Rect::default(), 0, 0);
-    let before = [Cmd::Escape("\x1b[1m".into()), Cmd::Attention(crate::core::attention::Cmd::Ring), Cmd::ReadScreen(selection), Cmd::Cancel(crate::core::app::Task::Preview, ticket)];
+    let before = [Cmd::Escape("\x1b[1m".into()), Cmd::Attention(crate::core::attention::Cmd::Ring), Cmd::Pointer(crate::core::pointer::Cmd::ReadScreen(selection)), Cmd::Cancel(crate::core::app::Task::Preview, ticket)];
     for command in before {
         let name = name_of(&command);
         let answer = guarded(crate::runtime::perform::perform, command, &Context::default());

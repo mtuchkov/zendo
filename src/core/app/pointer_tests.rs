@@ -1,86 +1,173 @@
-//! The pointer without an app (ADR 0008).
+//! The pointer in the app: the root gives it its messages and does what it tells (COMP-3,
+//! COMP-5, COMP-6).
 use super::*;
 use ratatui::layout::Rect;
 
-fn press(p: &mut Pointer, x: u16, y: u16) {
-    p.press(Some(Selection::start(Region::Note, Rect::new(0, 0, 80, 20), x, y)));
+/// The app with a final selection of the note.
+fn selected() -> (App, Selection) {
+    let mut app = crate::core::app::new::tests::app();
+    let start = Selection::start(Region::Note, Rect::new(0, 0, 80, 20), 2, 3);
+    app.pointer.update(PointerMsg::Press(Some(start)));
+    let mods = KeyModifiers::NONE;
+    app.pointer.update(PointerMsg::Drag {
+        moved: (7, 0),
+        mods,
+    });
+    let ctx = PointerContext::default();
+    app.pointer.update(PointerMsg::Release { mods, ctx });
+    let Some(selection) = app.pointer.view(PointerContext::default()).sel else {
+        panic!("a final selection")
+    };
+    (app, selection)
 }
 
-// ADR 0008, PANES-43: a drag and the release make a final selection.
+// MOUSE-2, COMP-6: the root gives the read of the screen that the pointer asks for to the runtime.
 #[test]
-fn a_drag_and_the_release_make_a_final_selection() {
-    let mut p = Pointer::default();
-    press(&mut p, 2, 3);
-    p.drag_by((7, 0), KeyModifiers::NONE);
-    assert_eq!(p.release(KeyModifiers::NONE, true), Some((Region::Note, false)));
-    assert!(p.sel().is_some_and(|s| s.done));
-    p.drag_by((28, 6), KeyModifiers::NONE);
-    assert_eq!(p.sel().map(|s| s.head), Some((9, 3)), "a final selection does not move");
+fn the_root_gives_the_read_of_the_screen_to_the_runtime() {
+    let (mut app, selection) = selected();
+    let at = app.now;
+    let cmds = crate::core::app::step::update(&mut app, Msg::Mouse(PointerMsg::ReadScreen), at);
+    let reads: Vec<&Cmd> = cmds
+        .iter()
+        .filter(|c| matches!(c, Cmd::Pointer(_)))
+        .collect();
+    assert!(
+        matches!(&reads[..], [Cmd::Pointer(crate::core::pointer::Cmd::ReadScreen(s))] if *s == selection),
+        "one read of the selection: {cmds:?}"
+    );
 }
 
-// ADR 0008, PANES-50: a selection that holds no text goes at the release, also after a drag: the
-// caller tells it from the places of the text, which a scroll moves under the cells.
+// COMP-3, MOUSE-2: the text of the screen that the runtime read goes to the clipboard.
 #[test]
-fn a_release_without_text_leaves_no_selection() {
-    let mut p = Pointer::default();
-    press(&mut p, 2, 3);
-    assert_eq!(p.release(KeyModifiers::NONE, false), None);
-    assert!(p.sel().is_none());
-    press(&mut p, 2, 3);
-    p.drag_by((7, 0), KeyModifiers::NONE);
-    assert_eq!(p.release(KeyModifiers::NONE, false), None, "a drag back over text that scrolled");
-    assert!(p.sel().is_none());
+fn the_text_of_the_screen_goes_to_the_clipboard() {
+    let (mut app, _) = selected();
+    let at = app.now;
+    let text = PointerMsg::ScreenText {
+        text: "word".into(),
+        chat: false,
+    };
+    let cmds = crate::core::app::step::update(&mut app, Msg::Mouse(text), at);
+    let copies: Vec<&Cmd> = cmds.iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
+    assert!(
+        matches!(&copies[..], [Cmd::Copy(t)] if t == "word"),
+        "one copy: {cmds:?}"
+    );
+    let mut cmds = Commands::default();
+    let pasted = paste_text(&mut app, &mut cmds, None);
+    assert_eq!(
+        pasted.as_deref(),
+        Some("word"),
+        "the pointer keeps the copy"
+    );
 }
 
-// ADR 0008, PANES-44: alt in the drag sends the selection to the chat.
+// TEXT-2: without a clipboard of the system, a paste gets the last text that zendo copied.
 #[test]
-fn alt_sends_the_selection_to_the_chat() {
-    let mut p = Pointer::default();
-    press(&mut p, 2, 3);
-    p.drag_by((7, 0), KeyModifiers::ALT);
-    assert_eq!(p.release(KeyModifiers::ALT, true), Some((Region::Note, true)));
+fn a_paste_without_a_clipboard_gets_the_last_copy() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    assert_eq!(paste_text(&mut app, &mut cmds, None), None);
+    app.pointer.update(PointerMsg::Copied("one".into()));
+    let one = paste_text(&mut app, &mut cmds, None);
+    assert_eq!(one.as_deref(), Some("one"));
+    let two = paste_text(&mut app, &mut cmds, Some("two".into()));
+    assert_eq!(two.as_deref(), Some("two"));
 }
 
-// ADR 0008: a fast run of scroll events is a trackpad: one line for each event.
+// PANES-52, VIEW-11: the root keeps the timer of the edge scroll while the pointer tells a drag
+// at the edge of the transcript.
 #[test]
-fn a_fast_run_of_scroll_events_moves_by_one_line() {
-    let (mut p, t) = (Pointer::default(), Instant::now());
-    assert_eq!(p.scroll_step(t), 3, "a wheel notch");
-    p.update(Msg::Scrolled(t));
-    assert_eq!(p.scroll_step(t + Duration::from_millis(10)), 1);
-    p.update(Msg::Scrolled(t + Duration::from_millis(10)));
-    assert_eq!(p.scroll_step(t + Duration::from_millis(200)), 3);
+fn the_timer_of_the_edge_scroll_follows_the_pointer() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    let edge = |app: &App| {
+        crate::core::app::wake::timers(app)
+            .into_iter()
+            .find(|(name, _)| *name == "edge")
+            .and_then(|(_, at)| at)
+    };
+    let start = Selection::start(Region::Panel, Rect::new(0, 0, 80, 20), 2, 3);
+    pointer_msg(&mut app, &mut cmds, PointerMsg::Press(Some(start)));
+    pointer_msg(&mut app, &mut cmds, PointerMsg::InRows);
+    let mods = KeyModifiers::NONE;
+    pointer_msg(
+        &mut app,
+        &mut cmds,
+        PointerMsg::Drag {
+            moved: (0, -5),
+            mods,
+        },
+    );
+    assert!(edge(&app).is_some(), "a drag above the transcript");
+    pointer_msg(
+        &mut app,
+        &mut cmds,
+        PointerMsg::Drag {
+            moved: (0, 2),
+            mods,
+        },
+    );
+    assert!(edge(&app).is_none(), "a drag inside it");
 }
 
-// ADR 0008: the pointer keeps the last text that went to the clipboard, for a paste.
-#[test]
-fn the_pointer_keeps_the_last_copy() {
-    let mut p = Pointer::default();
-    assert_eq!(p.last_copy(), None);
-    p.update(Msg::Copied("one".into()));
-    assert_eq!(p.last_copy().as_deref(), Some("one"));
+/// The app with a drag in the transcript above its top row: the timer of the edge scroll runs.
+fn edge_drag(app: &mut App, cmds: &mut Commands) {
+    let start = Selection::start(Region::Panel, Rect::new(0, 0, 80, 20), 2, 3);
+    pointer_msg(app, cmds, PointerMsg::Press(Some(start)));
+    pointer_msg(app, cmds, PointerMsg::InRows);
+    let mods = KeyModifiers::ALT;
+    pointer_msg(
+        app,
+        cmds,
+        PointerMsg::Drag {
+            moved: (4, -5),
+            mods,
+        },
+    );
+    assert!(edge_timer(app).is_some(), "a drag above the transcript");
 }
 
-// ADR 0008, PANES-10: the edge of a pane stays in the grab until the button is up.
-#[test]
-fn a_pane_edge_stays_in_the_grab_until_the_release() {
-    let mut p = Pointer::default();
-    p.update(Msg::Grab((Focus::Claude, 100, false)));
-    assert_eq!(p.grabbed(), Some((Focus::Claude, 100, false)));
-    p.update(Msg::LetGo);
-    assert_eq!(p.grabbed(), None);
+fn edge_timer(app: &App) -> Option<std::time::Instant> {
+    let timers = crate::core::app::wake::timers(app);
+    timers
+        .into_iter()
+        .find(|(name, _)| *name == "edge")
+        .and_then(|(_, at)| at)
 }
 
-// LINK-9: a scroll of the view under a drag moves the text under the pointer: the press is no
-// click any more. With no press, nothing moves.
+// PANES-52, VIEW-11: the release ends the drag at the edge: the timer stops.
 #[test]
-fn a_scroll_under_a_drag_is_a_move() {
-    let mut p = Pointer::default();
-    p.update(Msg::Shifted);
-    assert!(!p.moved(), "no press, no move");
-    press(&mut p, 2, 3);
-    p.drag_by((1, 0), KeyModifiers::NONE);
-    assert!(!p.moved(), "a shaky click");
-    p.update(Msg::Shifted);
-    assert!(p.moved(), "the view scrolled under the drag");
+fn the_release_of_a_drag_at_the_edge_stops_its_timer() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    edge_drag(&mut app, &mut cmds);
+    crate::core::app::selection::end_selection(&mut app, &mut cmds, KeyModifiers::ALT);
+    assert!(
+        edge_timer(&app).is_none(),
+        "no edge scroll after the release"
+    );
+}
+
+// PANES-52, VIEW-11: a key during the drag ends the selection, and with it the edge scroll.
+#[test]
+fn a_key_during_a_drag_at_the_edge_stops_its_timer() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    edge_drag(&mut app, &mut cmds);
+    let key = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE);
+    let at = app.now;
+    crate::core::app::step::update(&mut app, Msg::Key(key), at);
+    assert!(edge_timer(&app).is_none(), "no edge scroll after a key");
+}
+
+// COMP-3: an answer of the pointer to a message from outside has no root function that waits
+// for it: the fallback tells it, and it is not lost without a word.
+#[test]
+fn an_answer_that_no_step_asked_for_goes_to_the_fallback() {
+    let mut app = crate::core::app::new::tests::app();
+    let at = app.now;
+    let msg = Msg::Mouse(PointerMsg::Scrolled(at.instant));
+    let cmds = crate::core::app::step::update(&mut app, msg, at);
+    let logs = cmds.iter().filter(|c| matches!(c, Cmd::Log(_))).count();
+    assert_eq!(logs, 1, "one line for the log: {cmds:?}");
 }

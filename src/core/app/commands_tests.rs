@@ -62,5 +62,6 @@ fn the_end_of_the_step_copies_the_last_text() {
     cmds.copy("two".into());
     let copies: Vec<Cmd> = crate::core::app::step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
     assert!(matches!(&copies[..], [Cmd::Copy(t)] if t == "two"), "{copies:?}");
-    assert_eq!(app.pointer.last_copy().as_deref(), Some("two"));
+    let pasted = crate::core::app::pointer::paste_text(&mut app, &mut Commands::default(), None);
+    assert_eq!(pasted.as_deref(), Some("two"), "the pointer keeps the last copy");
 }

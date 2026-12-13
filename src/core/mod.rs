@@ -38,3 +38,4 @@ pub mod ui;
 pub mod work;
 pub mod lsp;
 pub mod nav;
+pub mod pointer;
