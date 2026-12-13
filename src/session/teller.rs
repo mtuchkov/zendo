@@ -133,12 +133,13 @@ impl Teller {
     }
 
     /// The result of the command of a shell, looked at each `RESULT_LOOK`: a free quiet shell
-    /// ends its command first (TERM-27).
+    /// ends its command first (TERM-27). The look takes the screen with the lock that the reader
+    /// gives way to, so that a flood does not hold back the change *busy* (ASYNC-1, TERM-18).
     fn result(&mut self, screen: &Shared, busy: bool, now: Instant) -> Option<Output> {
         if !self.shell || self.result.0.is_some_and(|at| now.saturating_duration_since(at) < RESULT_LOOK) {
             return self.result.1.clone();
         }
-        let mut parser = screen.lock_for_output();
+        let mut parser = screen.lock();
         let recorder = &mut parser.callbacks_mut().1;
         recorder.poll_free(busy, self.printed, now);
         self.result = (Some(now), recorder.result());
