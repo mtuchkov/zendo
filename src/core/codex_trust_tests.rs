@@ -165,11 +165,7 @@ fn the_answers_of_the_popup_are_kept() {
         t.update(Msg::Answer(Answer::No)),
         [answered(true), start(1, false)]
     );
-    assert_eq!(
-        t.update(Msg::Answer(Answer::No)),
-        [],
-        "no popup: no answer"
-    );
+    assert_eq!(t.update(Msg::Answer(Answer::No)), [], "no popup: no answer");
 }
 
 // CMD-31, CMD-33: the start asks about the trust only on a machine with a Codex home, and about the

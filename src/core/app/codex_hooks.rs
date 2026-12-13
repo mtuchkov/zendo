@@ -69,7 +69,7 @@ fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-/// Run `line` in the `F5` terminal.
+/// Run `command` in the `F5` terminal.
 fn put(app: &mut App, cmds: &mut Commands, command: String) {
     let put = crate::core::terms_io::choice::Msg::Put { command, run: true };
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(put));
