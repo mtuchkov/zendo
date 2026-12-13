@@ -60,9 +60,13 @@ git merge-base --is-ancestor "$reviewed" "$written" || fail "$file was written b
 # is no change of the pull request.
 fork=$(git merge-base "$head" "$base")
 late=""
-for f in $(git -c core.quotePath=false diff --name-only "$reviewed" "$head" -- '*.rs' docs); do
+changed=$(git -c core.quotePath=false diff --name-only "$reviewed" "$head" -- '*.rs' docs)
+while IFS= read -r f; do
+    [ -n "$f" ] || continue
     git diff --quiet "$fork" "$head" -- "$f" || late="$late $f"
-done
+done <<EOF
+$changed
+EOF
 [ -z "$late" ] || fail "the pull request changed Rust files or docs/ after the review at $reviewed:$late"
 
 # The rules are not newer than the review (ADR 0041): no commit of the base after the reviewed

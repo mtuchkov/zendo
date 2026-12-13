@@ -380,3 +380,12 @@ fn a_docs_file_with_a_name_out_of_ascii_changed_after_the_review_fails() {
     git(&dir, &["commit", "-q", "-m", "late docs"]);
     fails_with(&check(&dir), "docs/zendo/é.md");
 }
+
+#[test]
+fn a_docs_file_with_a_space_in_its_name_changed_after_the_review_fails() {
+    let dir = reviewed_repo("docs-space");
+    write(&dir, "docs/zendo/a b.md", "a requirement, written after the review\n");
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "late docs"]);
+    fails_with(&check(&dir), "docs/zendo/a b.md");
+}
