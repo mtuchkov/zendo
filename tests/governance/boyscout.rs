@@ -1,13 +1,16 @@
 //! AGENTS.md, Boyscout review: `.githooks/boyscout.sh` checks that a pull request commits
 //! `.boyscout/pr-<number>.boyscout`, in which an architect (part I, TEA) and a reviewer (part II,
 //! requirements) reviewed the change and a critic agreed with each part, with no code of the pull
-//! request after the review and no file that `main` holds.
+//! request after the review and no file that `main` holds. ADR 0041 (plan of #190, 5.2a): the
+//! review also drops when `main` modified or deleted a rule file that existed at the reviewed
+//! commit.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/boyscout.sh");
 const PR: &str = "7";
+const DECISION: &str = "docs/architecture/decisions/0001-a.md";
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git").arg("-C").arg(dir).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap();
@@ -32,6 +35,10 @@ fn repo(name: &str) -> PathBuf {
     write(&dir, "src/b.rs", "b\n");
     write(&dir, ".boyscout/.gitkeep", "");
     write(&dir, ".boyscout/pr-1.boyscout", "pr = 1\n");
+    write(&dir, "AGENTS.md", "# Rules\n\nThe agent shall test first.\n");
+    write(&dir, "docs/zendo/internals/core.md", "# Core\n\nThe core shall do no IO.\n");
+    write(&dir, DECISION, "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n");
+    write(&dir, "docs/zendo/x.md", "# X\n\nThe system shall show x.\n");
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "base"]);
     git(&dir, &["switch", "-q", "-c", "work"]);
@@ -243,4 +250,81 @@ fn a_merge_of_main_that_changes_a_file_of_the_pull_request_fails() {
     write(&dir, "src/a.rs", "a of the pull request and of main\n");
     git(&dir, &["commit", "-q", "-a", "-m", "merge main"]);
     fails_with(&check(&dir), "after the review");
+}
+
+/// `main` writes `text` into `rel`, or deletes it for `None`, in a commit of its own, and the branch
+/// `work` merges `main`. The id of the commit of `main`.
+fn main_changes(dir: &Path, rel: &str, text: Option<&str>) -> String {
+    git(dir, &["switch", "-q", "main"]);
+    match text {
+        Some(text) => write(dir, rel, text),
+        None => std::fs::remove_file(dir.join(rel)).unwrap(),
+    }
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "-m", "main changes a file"]);
+    let commit = git(dir, &["rev-parse", "HEAD"]);
+    git(dir, &["switch", "-q", "work"]);
+    git(dir, &["merge", "-q", "--no-edit", "main"]);
+    commit
+}
+
+/// A pull request with the evidence of an agreed review of its head.
+fn reviewed_repo(name: &str) -> PathBuf {
+    let dir = repo(name);
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    dir
+}
+
+fn passes(out: &Output) {
+    assert!(out.status.success(), "the check should pass: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn a_rule_file_that_main_modifies_after_the_review_drops_it() {
+    // ADR 0041: AGENTS.md, a file of docs/zendo/internals/ and the text of a decision record.
+    for (name, rel, text) in [
+        ("rule-agents", "AGENTS.md", "# Rules\n\nThe agent shall test first, always.\n"),
+        ("rule-internals", "docs/zendo/internals/core.md", "# Core\n\nThe core shall do no IO at all.\n"),
+        ("rule-decision", DECISION, "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall keep a review.\n"),
+    ] {
+        let dir = reviewed_repo(name);
+        let commit = main_changes(&dir, rel, Some(text));
+        let out = check(&dir);
+        fails_with(&out, rel);
+        fails_with(&out, &commit);
+    }
+}
+
+#[test]
+fn a_rule_file_that_main_deletes_after_the_review_drops_it() {
+    let dir = reviewed_repo("rule-deleted");
+    let commit = main_changes(&dir, DECISION, None);
+    let out = check(&dir);
+    fails_with(&out, DECISION);
+    fails_with(&out, &commit);
+}
+
+#[test]
+fn a_decision_record_that_main_adds_after_the_review_keeps_it() {
+    // ADR 0041: a new file changes no rule that the review saw, also when main edits it again.
+    let dir = reviewed_repo("rule-new");
+    let rel = "docs/architecture/decisions/0002-b.md";
+    main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 B\n\nThe system shall b.\n"));
+    main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 B\n\nThe system shall do b.\n"));
+    passes(&check(&dir));
+}
+
+#[test]
+fn a_change_of_only_the_front_matter_of_a_decision_record_keeps_the_review() {
+    let dir = reviewed_repo("rule-front-matter");
+    main_changes(&dir, DECISION, Some("---\nstatus: approved\napproved: 2026-12-12\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n"));
+    passes(&check(&dir));
+}
+
+#[test]
+fn a_change_of_another_file_of_docs_on_main_keeps_the_review() {
+    let dir = reviewed_repo("rule-other-docs");
+    main_changes(&dir, "docs/zendo/x.md", Some("# X\n\nThe system shall show x and y.\n"));
+    passes(&check(&dir));
 }

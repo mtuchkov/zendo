@@ -9,9 +9,11 @@
 # when: the file is missing; its field pr, or a field of a part, is wrong; a finding has no part,
 # no severity or no outcome; the reviewed commit is not an ancestor of the head; the file is earlier than the
 # reviewed commit; the pull request changed a Rust file or a file of docs/ after it (a file that a
-# merge brought from the base unchanged does not count); or the head still holds a .boyscout file
-# that the base holds. CI runs it in
-# .github/workflows/pr-requirements.yml.
+# merge brought from the base unchanged does not count); a commit of the base that the reviewed
+# commit does not hold modified or deleted a rule file that existed at the reviewed commit:
+# AGENTS.md or a file of docs/zendo/internals/ or docs/architecture/decisions/ (a change only in the
+# front matter of a decision record does not count; ADR 0041); or the head still holds a .boyscout
+# file that the base holds. CI runs it in .github/workflows/pr-requirements.yml.
 set -eu
 
 pr=$1
@@ -62,6 +64,29 @@ for f in $(git diff --name-only "$reviewed" "$head" -- '*.rs' docs); do
     git diff --quiet "$fork" "$head" -- "$f" || late="$late $f"
 done
 [ -z "$late" ] || fail "the pull request changed Rust files or docs/ after the review at $reviewed:$late"
+
+# The rules are not newer than the review (ADR 0041): no commit of the base after the reviewed
+# commit modified or deleted a rule file that existed at the reviewed commit. A new file does not
+# count, and neither does a change of a decision record that stays in its front matter.
+body() {
+    git show "$1" | awk 'NR == 1 && $0 == "---" { front = 1; next } front && $0 == "---" { front = 0; next } !front'
+}
+changes=$(git log --no-merges --no-renames --diff-filter=MD --format='commit %H' --name-status "$reviewed..$base" -- \
+    AGENTS.md docs/zendo/internals docs/architecture/decisions)
+commit=""
+while read -r kind f; do
+    case $kind in
+        commit) commit=$f; continue ;;
+        M | D) git cat-file -e "$reviewed:$f" 2>/dev/null || continue ;;
+        *) continue ;;
+    esac
+    case $kind:$f in
+        M:docs/architecture/decisions/*) [ "$(body "$commit^:$f")" = "$(body "$commit:$f")" ] && continue ;;
+    esac
+    fail "$base changed the rule file $f in $commit after the review at $reviewed"
+done <<EOF
+$changes
+EOF
 
 findings=$(printf '%s\n' "$text" | grep -c '^\[\[finding\]\]' || true)
 outcomes=$(printf '%s\n' "$text" | grep -cE '^outcome[[:space:]]*=[[:space:]]*"(fixed|skipped|no change needed)"' || true)

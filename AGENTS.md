@@ -163,6 +163,11 @@ zendo is built as a core that decides and a runtime that does
   did not write the change; a critic shall not have written its fixes either.
 - WHEN the pull request changes a Rust file or a file of `docs/` after the reviewed commit, the
   agent shall run the skill again.
+- WHEN a commit of `main` that the reviewed commit does not hold modifies or deletes `AGENTS.md`,
+  or a file of `docs/zendo/internals/` or `docs/architecture/decisions/` that existed at the
+  reviewed commit, the agent shall run the skill again. A new file does not count, and neither does
+  a change of a decision record only in its front matter
+  ([ADR 0041](docs/architecture/decisions/0041-versions-on-release-tags-and-a-branch-up-to-date-with-main.md)).
 - The last commit of the skill shall delete each `.boyscout` file that `main` already holds.
 - `.githooks/boyscout.sh` checks it in CI (`.github/workflows/pr-requirements.yml`) for each pull
   request that is not a draft.
