@@ -2,7 +2,8 @@
 //! with `-D warnings`, the tests with nextest and the doctests (issue #203, plan of issue #190,
 //! D6). No crate of the build reads YAML, so the check reads the lines of the file: the jobs are
 //! the keys under `jobs:`, their steps are the entries of `steps:`, and the commands are the values
-//! of `run:`, one line or a block.
+//! of `run:`, one line or a block. Not read: a `defaults:` block at the top of the workflow, and
+//! `set +e` inside a block of commands.
 
 use std::path::Path;
 
