@@ -303,7 +303,8 @@ pub fn markdown(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
     .concat()
 }
 
-/// The full graph in the language of Graphviz, with the modules as clusters.
+/// The full graph in the language of Graphviz, with the modules as clusters. Each cluster is named
+/// after its module, so a new module changes no line of another cluster (issue #247).
 pub fn dot(graph: &Graph) -> String {
     let mut modules: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     graph
@@ -312,8 +313,11 @@ pub fn dot(graph: &Graph) -> String {
         .enumerate()
         .for_each(|(n, node)| modules.entry(node.module.join("::")).or_default().push(n));
     let mut out = String::from("digraph app {\n  rankdir=LR;\n  node [shape=box, fontsize=10];\n");
-    for (i, (module, nodes)) in modules.iter().enumerate() {
-        let _ = writeln!(out, "  subgraph cluster_{i} {{\n    label=\"{module}\";");
+    for (module, nodes) in &modules {
+        let _ = writeln!(
+            out,
+            "  subgraph \"cluster_{module}\" {{\n    label=\"{module}\";"
+        );
         for &n in nodes {
             let node = &graph.nodes[n];
             let shape = if node.kind == Kind::Free {
