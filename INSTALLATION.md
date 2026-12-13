@@ -270,7 +270,7 @@ zendo upgrade
 ### Upgrade a release build
 
 A release build comes from an archive of a GitHub release. It does not build itself again:
-`zendo upgrade` and `U` show the line of `install.sh`, and you run it:
+`zendo upgrade` shows the line of `install.sh` (`U` says to run `zendo upgrade`), and you run it:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh

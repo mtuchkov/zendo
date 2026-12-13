@@ -17,18 +17,14 @@ pub struct Update {
 /// What the upgrade of a development build says (CMD-29).
 pub const DEV_BUILD: &str = "a development build does not upgrade: run install-dev.sh";
 
-/// The line that installs the newest zendo (INSTALLATION.md), for both constants below.
-macro_rules! install_line {
-    () => {
-        "curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh"
-    };
-}
+/// The line that installs the newest zendo (INSTALLATION.md): `zendo upgrade` of a release build
+/// shows it (CMD-35).
+pub const INSTALL_LINE: &str = "curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh";
 
-/// The line that installs the newest zendo (INSTALLATION.md).
-pub const INSTALL_LINE: &str = install_line!();
-
-/// What the upgrade key of a release build says: the line of install.sh (CMD-35).
-pub const RELEASE_BUILD: &str = concat!("a release build upgrades with install.sh: ", install_line!());
+/// What the upgrade key of a release build says: install.sh upgrades it, and `zendo upgrade` shows
+/// the line. It fits beside the badge of the status bar in 80 columns; a message fades, so it
+/// holds no line to copy (CMD-35).
+pub const RELEASE_BUILD: &str = "release build: zendo upgrade shows the install.sh line";
 
 /// A message of the version.
 #[derive(Clone, Debug, PartialEq, Eq)]

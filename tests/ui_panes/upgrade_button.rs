@@ -79,3 +79,19 @@ async fn a_release_build_suggests_no_update_from_main() {
     assert!(!rows[0].contains("new version available") && find(&rows, "[upgrade]").is_none(), "{}", rows[0]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// CMD-35: in a release build, `U` names install.sh and `zendo upgrade` in the status bar, whole
+// beside the badge in 80 columns, and zendo neither quits nor upgrades.
+#[tokio::test]
+async fn the_upgrade_key_of_a_release_build_names_install_sh() {
+    let root = repo("upgrade-key-release", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
+    let machine = zendo::core::app::Machine { release: true, ..zendo::runtime::machine() };
+    let mut a = App::on_machine(config(&root), machine).unwrap();
+    key(&mut a, ratatui::crossterm::event::KeyCode::Char('U'));
+    let flash = a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
+    assert_eq!(flash, zendo::core::version::RELEASE_BUILD);
+    let rows = draw(&mut a, 80, 24);
+    assert!(rows.iter().any(|r| r.contains(&flash)), "the whole message in 80 columns: {rows:#?}");
+    assert!(!a.update.upgrade_now() && !a.quit);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -48,12 +48,13 @@ fn a_release_build_takes_no_commit_of_main() {
     assert_eq!(from_git.update(Msg::Found(Some("abc1234".into()))), [Out::Flash("a new version of zendo is available".into())]);
 }
 
-// CMD-35: in a release build, the upgrade key gives the line of install.sh and does not quit, so
-// no upgrade runs at the quit.
+// CMD-35: in a release build, the upgrade key names install.sh and `zendo upgrade`, which shows
+// the line, and does not quit, so no upgrade runs at the quit.
 #[test]
-fn the_upgrade_key_of_a_release_build_gives_the_line_of_install_sh() {
+fn the_upgrade_key_of_a_release_build_names_install_sh() {
     let mut u = Update::of_build(false, true);
     assert_eq!(u.update(Msg::Upgrade), [Out::Flash(RELEASE_BUILD.into())]);
-    assert!(RELEASE_BUILD.ends_with(INSTALL_LINE) && INSTALL_LINE.ends_with("/install.sh | sh"), "{RELEASE_BUILD}");
+    assert!(RELEASE_BUILD.contains("install.sh") && RELEASE_BUILD.contains("zendo upgrade"), "{RELEASE_BUILD}");
+    assert!(INSTALL_LINE.ends_with("/install.sh | sh"), "{INSTALL_LINE}");
     assert!(!u.upgrade_now());
 }
