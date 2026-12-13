@@ -350,12 +350,13 @@ fn a_flat_variant_of_a_parent_counts_unless_kept() {
 }
 
 // COMP-5 (#243): a variant wraps a child only when one field carries a message of the child, also
-// in a `Box`, and no other field holds a type of a component. A message of the child is an enum of
-// it whose name ends with `Msg`, `Cmd` or `Out`, or an enum that one of them carries, such as an
-// answer. A dummy field of a type of a child, a model of a child, a `Vec` of messages of a child,
-// an enum of a child that no message of it carries, or a message of a child beside a type of
-// another component, leave the variant flat; a command of a child beside data of the root
-// (`Cmd::Tips { ask, layers }`) wraps it.
+// in a `Box`, and no other field holds a type of a component other than the parent. A message of
+// the child is an enum of it whose name ends with `Msg` or `Cmd`, or an enum that one of them
+// carries directly, such as an answer. The `Out` of a child goes up to the parent, so a variant
+// that carries it is flat. A dummy field of a type of a child, a model of a child, a `Vec` of
+// messages of a child, an enum of a child that no message of it carries directly, or a message of
+// a child beside a type of another component, leave the variant flat too; a command of a child
+// beside data of the root (`Cmd::Tips { ask, layers }`) wraps it.
 #[test]
 fn a_variant_wraps_a_child_only_by_its_message_beside_root_data() {
     let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
@@ -369,11 +370,13 @@ fn a_variant_wraps_a_child_only_by_its_message_beside_root_data() {
                Many(Vec<crate::core::a::Msg>),\n\
                Mixed { go: crate::core::a::Msg, other: crate::core::b::B },\n\
                Kind(crate::core::a::Kind),\n\
+               Deep(crate::core::a::Deeper),\n\
                }\n\
                pub enum Cmd { A { ask: crate::core::a::AskCmd, layers: crate::setup::Sources } }\n\
                impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
     let a = part("A").replace("pub enum Msg { Go }", "pub enum Msg { Go, News(News) }")
-        + "pub enum AskCmd { Ask }\npub enum News { Seen }\npub enum Kind { One }\npub struct Seen;\n";
+        + "pub enum AskCmd { Ask }\npub enum News { Seen, Deep(Deeper) }\npub enum Deeper { Two }\n\
+           pub enum Kind { One }\npub struct Seen;\n";
     let graph = tree(
         &[
             ("core::app", app),
@@ -385,11 +388,13 @@ fn a_variant_wraps_a_child_only_by_its_message_beside_root_data() {
     assert_eq!(
         items(&graph, "tea_flat_messages"),
         [
+            "src/core/app.rs:5  core::app::Msg::Done (flat)",
             "src/core/app.rs:7  core::app::Msg::Dummy (flat)",
             "src/core/app.rs:8  core::app::Msg::Model (flat)",
             "src/core/app.rs:9  core::app::Msg::Many (flat)",
             "src/core/app.rs:10  core::app::Msg::Mixed (flat)",
             "src/core/app.rs:11  core::app::Msg::Kind (flat)",
+            "src/core/app.rs:12  core::app::Msg::Deep (flat)",
         ]
     );
 }

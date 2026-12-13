@@ -77,9 +77,10 @@ gives the content to the child and does nothing more with it (COMP-5). It change
 with a message to its `update` (COMP-11). A move takes each flat variant of the parent that
 belongs to the component into its `Msg`. Key: `tea_flat_messages` (COMP-5) counts each
 variant of the `Msg` and the `Cmd` of a parent that wraps no message of a child: one field carries
-an enum of the child whose name ends with `Msg`, `Cmd` or `Out`, or an answer that one of them
-carries, and no other field holds a type of a component. A model, a `Vec` of messages, or a dummy
-field of a type of a child does not wrap it.
+an enum of the child whose name ends with `Msg` or `Cmd`, or an answer that one of them carries
+directly, and no other field holds a type of a component other than the parent. The `Out` of a
+child goes up to the parent and wraps nothing; a model, a `Vec` of messages, or a dummy field of a
+type of a child does not wrap it either.
 
 ## 8. The command and its answer
 

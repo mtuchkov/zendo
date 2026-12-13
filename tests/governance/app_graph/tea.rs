@@ -334,12 +334,16 @@ pub fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usiz
     (node.kind == Kind::Enum && owner(&node.module) == Some(c)).then_some(found)
 }
 
-/// The names that end the messages, the commands and the out-messages of a component.
-const MESSAGES: [&str; 3] = ["Msg", "Cmd", "Out"];
+/// The names that end the messages and the commands of a component. The `Out` of a child goes up
+/// to its parent, so a variant of the parent that carries it is flat (COMP-5).
+const MESSAGES: [&str; 2] = ["Msg", "Cmd"];
 
 /// The messages of the components `kids`: each enum of a kid whose name ends with one of
-/// `MESSAGES`, and each enum of the same kid that one of them carries, such as an answer
-/// (`lsp::News` in `lsp::Msg::News`). A struct, a model too, is none.
+/// `MESSAGES`, and each enum of the same kid that one of them carries directly, such as an answer
+/// (`lsp::News` in `lsp::Msg::News`). A struct, a model too, is none. The limit of the measure:
+/// any enum of a kid with such a name passes, a data enum too, and a variant of the parent that
+/// carries it beside data of its own (`Foo { x: u32, _d: tips::Msg }`) has the shape of a command
+/// with data of the root (`Cmd::Tips { ask, layers }`).
 fn messages_of(graph: &Graph, kids: &BTreeSet<String>) -> BTreeSet<usize> {
     let kid = |n: usize| owner(&graph.nodes[n].module).filter(|c| kids.contains(*c));
     let an_enum = |n: usize| graph.nodes[n].kind == Kind::Enum && !graph.models.contains(&n);
@@ -349,26 +353,20 @@ fn messages_of(graph: &Graph, kids: &BTreeSet<String>) -> BTreeSet<usize> {
             .any(|end| graph.nodes[*n].name.ends_with(end))
     };
     let all = (0..graph.nodes.len()).filter(|&n| an_enum(n) && kid(n).is_some());
-    let mut found: BTreeSet<usize> = all.filter(named).collect();
-    let mut has: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    let held = graph.edges.keys().filter(|e| e.kind == EdgeKind::Has);
-    held.for_each(|e| has.entry(e.from).or_default().push(e.to));
-    let mut next: Vec<usize> = found.iter().copied().collect();
-    while let Some(n) = next.pop() {
-        let carried = has.get(&n).into_iter().flatten().copied();
-        for to in carried.filter(|&to| an_enum(to) && kid(to) == kid(n)) {
-            if found.insert(to) {
-                next.push(to);
-            }
-        }
-    }
-    found
+    let named: BTreeSet<usize> = all.filter(named).collect();
+    let carried = graph.edges.keys().filter(|e| {
+        let from_a_message = e.kind == EdgeKind::Has && named.contains(&e.from);
+        from_a_message && an_enum(e.to) && kid(e.to) == kid(e.from)
+    });
+    let carried: Vec<usize> = carried.map(|e| e.to).collect();
+    named.into_iter().chain(carried).collect()
 }
 
 /// COMP-5 (#243): true if the variant `v` of the enum of `parent` in `module` wraps a message of
-/// a child: one field carries one of `messages`, also in a `Box`, and no other field holds a type
-/// of a component other than `parent`, such as a model or a message of a component. The other
-/// fields carry data of the parent beside the message (`Cmd::Tips { ask, layers }`).
+/// a child: one field carries one of `messages`, also in a `Box`, an `Rc` or an `Arc`, and no other
+/// field holds a type of a component other than `parent`, such as a model or a message of a
+/// component; a type of `shared` is of no component. The other fields carry data of the parent
+/// beside the message (`Cmd::Tips { ask, layers }`).
 fn wraps_a_child(
     graph: &Graph,
     index: &Index,
