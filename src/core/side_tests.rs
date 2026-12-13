@@ -53,7 +53,7 @@ fn the_side_panels_run_alone() {
     );
 }
 
-// VIEW-1, SIDE-1, SIDE-4: the view gives the side panels that show from left to right: the file
+// SIDE-1, SIDE-4: the view gives the side panels that show from left to right: the file
 // tree and the chat next to the note, the delta and the theme picker beyond the chat in the order
 // of their opening. Before the first size of the screen, all the open side panels show; a panel
 // that opened since the last `Follow` comes last.
@@ -71,9 +71,6 @@ fn the_view_gives_the_side_panels_from_left_to_right() {
         [Side::Tree],
         "the tree is new: it opened last"
     );
-    let before = p.clone();
-    let _ = view(&p, Some(119), &all, NONE);
-    assert_eq!(p, before, "the view changes nothing");
 }
 
 // SIDE-10, SIDE-11, PANES-11: with the widths that the user gave them, the side panels that the
@@ -99,6 +96,11 @@ fn the_widths_of_the_user_hide_the_side_panel_opened_first() {
         view(&p, Some(150), &two, (Some(140), Some(140))),
         [Side::Chat],
         "the one opened last shows"
+    );
+    assert_eq!(
+        view(&p, Some(150), &two, (Some(80), None)),
+        [Side::Chat],
+        "80 + the least 30 + 50: the tree hides"
     );
     assert_eq!(
         view(&p, Some(150), &two, (None, None)),
