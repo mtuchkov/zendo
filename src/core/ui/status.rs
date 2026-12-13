@@ -3,7 +3,7 @@ use super::*;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.agent.view().shown() && app.focus == Focus::Claude && !app.picker.open() && !app.overlays.has(crate::core::app::overlays::Overlay::Find)
+    app.agent.view().shown() && app.focus == Focus::Claude && app.picker.view().list.is_none() && !app.overlays.has(crate::core::app::overlays::Overlay::Find)
 }
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
@@ -105,8 +105,8 @@ type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
     let pass = fr.pass;
     use crate::keys::Pane;
-    let delta = app.docs.work().delta_open() && app.focus == Focus::Delta && !app.picker.open();
-    let tree = app.state.tree && app.focus == Focus::Tree && !app.picker.open();
+    let delta = app.docs.work().delta_open() && app.focus == Focus::Delta && app.picker.view().list.is_none();
+    let tree = app.state.tree && app.focus == Focus::Tree && app.picker.view().list.is_none();
     let hints = |p: Pane, list: &[(&'static str, &str)]| hints(app, p, list);
     let one = |p: Pane, a: &'static str, text: &str| one(app, p, a, text);
     let next = one(Pane::Global, "next_pane", "next pane");
@@ -153,7 +153,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
     }
-    if app.picker.open() {
+    if app.picker.view().list.is_some() {
         let mut v = hints(Pane::Theme, &[("down", "preview"), ("keep", "keep")]);
         v.push(("esc".into(), "cancel".into(), Vec::new()));
         return ("THEME", t.acc, v);
@@ -238,7 +238,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
             format!("{words} words · {saved}")
         }
 
-        _ if app.picker.open() => THEMES[app.picker.index()].name.to_string(),
+        _ if app.picker.view().list.is_some() => THEMES[app.picker.view().theme].name.to_string(),
         _ if crate::core::app::info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
         _ => crate::core::app::info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
     }

@@ -1369,6 +1369,7 @@ digraph app {
   subgraph "cluster_core::picker" {
     label="core::picker";
     "core::picker::ThemePicker" [label="ThemePicker"];
+    "core::picker::Shown" [label="Shown"];
     "core::picker::Msg" [label="Msg"];
     "core::picker::Out" [label="Out"];
   }
@@ -5946,6 +5947,7 @@ digraph app {
   "core::app::modes::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::modes::fn" -> "core::picker::Out" [label="uses"];
   "core::app::modes::fn" -> "core::shared::Focus" [label="uses"];
+  "core::app::modes::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::modes::fn" -> "core::work::fn" [label="uses"];
   "core::app::modes::fn" -> "core::work::recap::fn" [label="uses"];
   "core::app::modes::fn" -> "docs::tree::View" [label="uses"];
@@ -6161,6 +6163,7 @@ digraph app {
   "core::app::new::fn" -> "core::help::KeyHelp" [label="uses"];
   "core::app::new::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::new::fn" -> "core::key_seq::KeySeq" [label="uses"];
+  "core::app::new::fn" -> "core::picker::ThemePicker" [label="uses"];
   "core::app::new::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::new::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::new::fn" -> "core::rekey::msg::Msg" [label="uses"];
@@ -6171,6 +6174,7 @@ digraph app {
   "core::app::new::fn" -> "core::terms_io::terminals::Terminals" [label="uses"];
   "core::app::new::fn" -> "core::tips::Tips" [label="uses"];
   "core::app::new::fn" -> "core::ui::fn" [label="uses"];
+  "core::app::new::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::new::fn" -> "core::version::Update" [label="uses"];
   "core::app::new::fn" -> "docs::notes::Store" [label="uses"];
   "core::app::new::fn" -> "music::Music" [label="reads"];
@@ -8071,9 +8075,9 @@ digraph app {
   "core::nav::Out" -> "core::nav::occ::Out" [label="has"];
   "core::nav::Out" -> "core::nav::Landed" [label="has"];
   "core::nav::Out" -> "lsp::client::Kind" [label="has"];
+  "core::picker::ThemePicker" -> "core::picker::Shown" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Msg" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Out" [label="uses"];
-  "core::picker::ThemePicker" -> "core::ui::theme::fn" [label="uses"];
   "core::pointer::msg::Msg" -> "core::pointer::msg::Context" [label="has"];
   "core::pointer::msg::Msg" -> "text::select::Selection" [label="has"];
   "core::pointer::msg::Cmd" -> "text::select::Selection" [label="has"];

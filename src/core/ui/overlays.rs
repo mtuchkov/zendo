@@ -7,8 +7,9 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
     let inner = Rect { x: area.x + 2, y: area.y + 1, width: area.width.saturating_sub(4), height: area.height.saturating_sub(1) };
     let dim = Style::new().fg(t.dim);
     let mut lines = vec![Line::styled("THEME", dim), Line::raw("")];
+    let row = app.picker.view().list;
     for (i, th) in THEMES.iter().enumerate() {
-        let sel = i == app.picker.index();
+        let sel = Some(i) == row;
         let mut spans = vec![
             Span::styled(if sel { "› " } else { "  " }, Style::new().fg(t.acc)),
             Span::styled(format!("{:<9}", th.name), Style::new().fg(t.fg)),

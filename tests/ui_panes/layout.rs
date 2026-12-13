@@ -258,10 +258,10 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     same_as_view(&a, "at the start");
     assert!(model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has the recap");
     let start = model(&a);
-    let theme = a.picker.index();
+    let theme = a.picker.view().theme;
     a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Show(theme + 1)));
     a.send(Msg::Tick);
-    assert_ne!(a.picker.index(), theme, "another theme shows");
+    assert_ne!(a.picker.view().theme, theme, "another theme shows");
     assert!(std::rc::Rc::ptr_eq(&start, &model(&a)), "another theme keeps the rows of the model");
     key(&mut a, KeyCode::F(9));
     assert!(!model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has no recap");

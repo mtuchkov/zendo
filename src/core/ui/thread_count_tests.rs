@@ -516,7 +516,7 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
         }
         (0..10).for_each(|_| press(&mut app, KeyCode::PageUp, at));
         let kept = screen(&app, at).0;
-        let other = (app.picker.index() + 1) % 2;
+        let other = (app.picker.view().theme + 1) % 2;
         app.picker.update(crate::core::picker::Msg::Show(other));
         tick(&mut app, at);
         assert_eq!(screen(&app, at).0, kept, "{fronts} items in front");
