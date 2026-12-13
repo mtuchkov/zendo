@@ -191,8 +191,7 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: LargeMsg) {
     if app.quit && (words.is_some() || app.docs.large().drops() > drops) {
         app.quit = false;
         send(app, cmds, Step::Warn);
-        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-        crate::core::app::info::flash(app, format!("{said} · zendo stays open: quit again to leave without the edits"));
+        app.status.update(crate::core::status::Msg::Append("zendo stays open: quit again to leave without the edits".into()), app.now.instant);
     }
 }
 

@@ -45,9 +45,10 @@ pub enum Msg {
     Frame,
     /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
     Wrote { file: Own, failure: Option<String> },
-    /// A command of the kind `command` ended by a defect of zendo, with `error`; the answer of
-    /// the command, when it has one, comes beside this message (COMMAND-2, FAIL-1).
-    CommandFailed { command: String, error: String },
+    /// A message of the status bar, which the root passes on to the status bar (COMP-5): the
+    /// runtime tells with it a failure that the user sees there, a command that ended by a defect
+    /// of zendo and a watch that did not start (COMMAND-2, FAIL-1).
+    Status(crate::core::status::Msg),
     /// The write of a document ended: the text that the file holds now, or the failure.
     NoteWritten { path: PathBuf, result: Result<crate::text::shared::Shared, String> },
     /// The hash of a text of the library, which the runtime made (BUDGET-1).
@@ -62,16 +63,10 @@ pub enum Msg {
     QuestionNotSent { key: String, why: String },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
     NoteOutside { path: PathBuf, disk: String },
-    /// The watch of the folders of the documents did not start, for this reason: the look of
-    /// each second goes on (FAIL-1, S75-7).
-    WatchFailed(String),
     /// A message of the question of the limit of the watches, which the root passes on to the
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
     WatchLimit(crate::core::watch_limit::Msg),
-    /// The watch of the folders of the tree did not start, for this reason: the tree walks at its
-    /// interval (FAIL-1).
-    TreeWatchFailed(String),
     /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
     Backup { path: PathBuf, found: crate::core::app::conflicts::Found },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).

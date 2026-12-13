@@ -31,7 +31,9 @@ pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
 fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let (badge, color, keys) = bar_keys(app, fr, t);
     let mut spans = vec![Span::raw("  "), Span::styled(format!(" {badge} "), Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
-    let message = app.status.flash().as_ref().map(|(m, _)| m.clone());
+    // The message of the status line (VIEW-1).
+    let shown = app.status.view();
+    let message = shown.said.clone();
     // The name of a document that loads for a while shimmers, before a message or a failure
     // (DOC-13, ZENDO-2).
     let loading = loading(app, fr.now());
@@ -64,13 +66,13 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let mut pad = (area.width as usize).saturating_sub(used + right.width() + 2);
     // A tip after the hints, when no message shows and it has room: it gives way first (TIPS-6).
     let tip = app.tips.status();
-    if app.status.flash().is_none() && pad >= tip.width() + 3 {
+    if shown.said.is_none() && pad >= tip.width() + 3 {
         spans.push(Span::styled(tip, Style::new().fg(t.dim).add_modifier(Modifier::ITALIC)));
         pad -= tip.width();
     }
     spans.push(Span::raw(" ".repeat(pad)));
     // An error that turned a feature off shows in red (PROFILE-19).
-    let red = app.status.flash().as_ref().is_some_and(|(m, _)| app.red.contains(m));
+    let red = shown.said.as_ref().is_some_and(|m| app.red.contains(m));
     let style = Style::new().fg(if red { t.del } else { t.dim });
     match loading {
         Some((name, long)) => {

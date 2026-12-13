@@ -601,7 +601,8 @@ fn a_scan_places_its_new_group_in_a_thread() {
 #[test]
 fn a_command_that_failed_shows_its_failure() {
     let (mut core, at, _root) = bare("command-failed");
-    zendo::core::app::step::update(&mut core, Msg::CommandFailed { command: "Tips".into(), error: "a defect in zendo: no file".into() }, at);
+    let failed = zendo::core::status::Msg::CommandFailed { command: "Tips".into(), error: "a defect in zendo: no file".into() };
+    zendo::core::app::step::update(&mut core, Msg::Status(failed), at);
     let shown = core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert!(shown.contains("Tips") && shown.contains("a defect in zendo: no file"), "the status bar: {shown:?}");
     zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 100));

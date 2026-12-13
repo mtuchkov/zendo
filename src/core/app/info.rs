@@ -162,12 +162,12 @@ pub fn scope(app: &App, pass: Pass) -> String {
 }
 
 pub fn flash(app: &mut App, s: impl Into<String>) {
-    app.status.update(crate::core::status::Msg::Say(s.into(), app.now.instant));
+    app.status.update(crate::core::status::Msg::Say(s.into()), app.now.instant);
 }
 
 /// The message `s` goes from the status line, if it shows.
 pub(crate) fn unsay(app: &mut App, s: String) {
-    app.status.update(crate::core::status::Msg::Unsay(s, app.now.instant));
+    app.status.update(crate::core::status::Msg::Unsay(s), app.now.instant);
 }
 
 /// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
@@ -199,7 +199,7 @@ pub fn flash_red(app: &mut App, messages: impl IntoIterator<Item = String>) {
 /// Show `messages` one after another, each for the time of a flash, so that no message hides
 /// another (ENV-7).
 pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {
-    app.status.update(crate::core::status::Msg::SayEach(messages.into_iter().collect(), app.now.instant));
+    app.status.update(crate::core::status::Msg::SayEach(messages.into_iter().collect()), app.now.instant);
 }
 
 /// The width of the text column: the one of this repository, else the one of the config.

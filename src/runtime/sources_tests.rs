@@ -196,7 +196,7 @@ fn a_look_of_the_core_that_panics_tells_its_failure() {
     sources.look = panics;
     sources.look_now(Look::default());
     let told = next(&mut inbox, WITHIN);
-    assert!(matches!(&told, Some(Msg::CommandFailed { command, error }) if command == "LookAtDisk" && error.contains("a defect in a look")), "{told:?}");
+    assert!(matches!(&told, Some(Msg::Status(crate::core::status::Msg::CommandFailed { command, error })) if command == "LookAtDisk" && error.contains("a defect in a look")), "{told:?}");
 }
 
 /// The messages that wait in the inbox now.
@@ -285,7 +285,7 @@ fn a_refused_watch_is_told() {
     wait_until("three looks of the source", || LOOKS[2].load(Ordering::SeqCst) >= 3);
     let told = all(&mut inbox);
     sources.sync(&[], &mut Record::default());
-    assert_eq!(told.iter().filter(|m| matches!(m, Msg::WatchFailed(_))).count(), 1, "{told:?}");
+    assert_eq!(told.iter().filter(|m| matches!(m, Msg::Status(crate::core::status::Msg::WatchFailed(_)))).count(), 1, "{told:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -307,6 +307,6 @@ fn a_watch_that_does_not_start_is_told() {
     let told = all(&mut inbox);
     sources.sync(&[], &mut Record::default());
     std::fs::set_permissions(root.join("docs"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(told.iter().filter(|m| matches!(m, Msg::WatchFailed(_))).count(), 1, "{told:?}");
+    assert_eq!(told.iter().filter(|m| matches!(m, Msg::Status(crate::core::status::Msg::WatchFailed(_)))).count(), 1, "{told:?}");
     let _ = std::fs::remove_dir_all(&root);
 }

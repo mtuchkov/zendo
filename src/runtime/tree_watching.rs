@@ -118,7 +118,7 @@ impl Watching {
     }
 
     fn fail(&mut self, why: String) -> Option<Msg> {
-        (!std::mem::replace(&mut self.told, true)).then_some(Msg::TreeWatchFailed(why))
+        (!std::mem::replace(&mut self.told, true)).then_some(Msg::Status(crate::core::status::Msg::TreeWatchFailed(why)))
     }
 
     /// Waits until a change, at most `most`; the changes of a burst come as one.
