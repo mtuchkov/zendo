@@ -6,7 +6,9 @@
 //! the baseline of the base does not hold was strict at 0.
 //!
 //! Issue #227: the check reads every baseline of `tests/`, each file `tests/*-baseline.toml`, by
-//! the same rules; a baseline file that the base does not have is taken as it is, once.
+//! the same rules. A key of a file that the base does not have is compared with its value in any
+//! baseline of the base, so only a new check starts with its numbers. A key of the base above 0
+//! that no baseline of the checkout holds fails: a key leaves at 0, also with its file.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -77,12 +79,23 @@ fn repo(name: &str) -> PathBuf {
 /// The check of the checkout of `dir` against its first commit.
 fn check(dir: &Path) -> Output {
     let base = git(dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    check_against(dir, &base)
+}
+
+/// The check of the checkout of `dir` against `base`.
+fn check_against(dir: &Path, base: &str) -> Output {
     Command::new("sh")
         .arg(SCRIPT)
-        .args(["--base", &base])
+        .args(["--base", base])
         .current_dir(dir)
         .output()
         .unwrap()
+}
+
+/// Commits each change of `dir`: the next base.
+fn commit(dir: &Path, message: &str) {
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "--no-verify", "-m", message]);
 }
 
 fn passes(out: &Output) {
@@ -136,8 +149,17 @@ fn a_number_above_the_base_fails() {
 }
 
 #[test]
-fn a_number_below_the_base_and_a_key_that_leaves_pass() {
+fn a_number_below_the_base_and_a_key_at_0_that_leaves_pass() {
     let dir = repo("below");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &GRAPH
+            .replace("graph_a = 5", "graph_a = 0")
+            .replace("tea_b = 2", "tea_b = 1"),
+    );
+    passes(&check(&dir));
+    commit(&dir, "graph_a at 0");
     write(
         &dir,
         "tests/graph-baseline.toml",
@@ -145,7 +167,7 @@ fn a_number_below_the_base_and_a_key_that_leaves_pass() {
             .replace("graph_a = 5\n", "")
             .replace("tea_b = 2", "tea_b = 1"),
     );
-    passes(&check(&dir));
+    passes(&check_against(&dir, "HEAD"));
 }
 
 #[test]
@@ -191,6 +213,7 @@ fn a_new_named_exception_fails() {
 
 #[test]
 fn a_base_without_the_baselines_passes_and_a_wrong_base_fails() {
+    // The base has neither the two baselines nor the tests that check them: their checks are new.
     let dir = repo("no-base");
     write(&dir, "README", "a\n");
     git(&dir, &["add", "-A"]);
@@ -202,6 +225,7 @@ fn a_base_without_the_baselines_passes_and_a_wrong_base_fails() {
             "--cached",
             "tests/graph-baseline.toml",
             "tests/core-baseline.toml",
+            "tests/governance/check.rs",
         ],
     );
     git(&dir, &["commit", "-q", "--no-verify", "-m", "second"]);
@@ -285,7 +309,7 @@ fn a_number_of_another_baseline_below_the_base_passes() {
         "tests/docs-baseline.toml",
         &DOCS
             .replace("long_docs = 16", "long_docs = 15")
-            .replace("wrong_rows = 2\n", ""),
+            .replace("wrong_rows = 2", "wrong_rows = 0"),
     );
     let out = check(&dir);
     passes(&out);
@@ -378,7 +402,10 @@ fn baseline_files(dir: &Path, root: &Path, found: &mut Vec<String>) {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if path.is_dir() {
-            baseline_files(&path, root, found);
+            // The screen snapshots are no baselines, and they are many.
+            if name != "snapshots" {
+                baseline_files(&path, root, found);
+            }
         } else if name.contains("baseline") && !name.ends_with(".rs") {
             let rel = path.strip_prefix(root).unwrap();
             found.push(rel.to_string_lossy().replace('\\', "/"));
@@ -418,5 +445,90 @@ fn the_check_reads_each_baseline_file_of_tests() {
         listed, found,
         "each baseline of tests/ shall be a file tests/<name>-baseline.toml that \
          .githooks/baseline-check.sh reads (issue #227)"
+    );
+}
+
+#[test]
+fn a_renamed_baseline_file_keeps_the_numbers_of_the_base() {
+    // Issue #227: a file that the base does not have compares each key with its value in any
+    // baseline file of the base.
+    let dir = repo("renamed-file");
+    git(
+        &dir,
+        &[
+            "mv",
+            "tests/core-baseline.toml",
+            "tests/core2-baseline.toml",
+        ],
+    );
+    passes(&check(&dir));
+    write(
+        &dir,
+        "tests/core2-baseline.toml",
+        "# The core.\nold_pattern = 4\n",
+    );
+    fails_with(
+        &check(&dir),
+        "`old_pattern` of tests/core2-baseline.toml is 4, above 3 at the base",
+    );
+}
+
+#[test]
+fn a_new_baseline_file_with_a_key_that_the_base_checks_fails() {
+    // Issue #227: the tests of the base name `short_docs`, so the base had it at 0, also when it
+    // comes in a new file.
+    let dir = repo("new-file-strict");
+    write(
+        &dir,
+        "tests/style-baseline.toml",
+        "# Style.\nshort_docs = 1\n",
+    );
+    fails_with(
+        &check(&dir),
+        "`short_docs` of tests/style-baseline.toml is 1, and the base had no line: it was strict at 0",
+    );
+}
+
+#[test]
+fn a_deleted_baseline_file_fails_while_a_number_is_above_0() {
+    // Issue #227: a key leaves only at 0, also with its file.
+    let dir = repo("deleted-file");
+    git(&dir, &["rm", "-q", "tests/docs-baseline.toml"]);
+    fails_with(
+        &check(&dir),
+        "`long_docs` of tests/docs-baseline.toml was 16 at the base, and no baseline of the checkout holds it",
+    );
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        "# The docs.\nlong_docs = 0\nwrong_rows = 0\n",
+    );
+    commit(&dir, "docs at 0");
+    git(&dir, &["rm", "-q", "tests/docs-baseline.toml"]);
+    passes(&check_against(&dir, "HEAD"));
+}
+
+#[test]
+fn a_key_above_0_that_vanishes_or_gets_a_new_name_fails() {
+    // Issue #227: a key leaves only at 0; a new name is no way around its number.
+    let dir = repo("vanished-key");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &GRAPH.replace("graph_a = 5\n", ""),
+    );
+    fails_with(
+        &check(&dir),
+        "`graph_a` of tests/graph-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
+    );
+    let dir = repo("renamed-key");
+    write(
+        &dir,
+        "tests/docs-baseline.toml",
+        &DOCS.replace("long_docs = 16", "long_docs2 = 50"),
+    );
+    fails_with(
+        &check(&dir),
+        "`long_docs` of tests/docs-baseline.toml was 16 at the base, and no baseline of the checkout holds it",
     );
 }

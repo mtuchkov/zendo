@@ -168,8 +168,8 @@ zendo is built as a core that decides and a runtime that does
   item at its place, and its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md`
   and the full graph `tests/app-graph.dot`.
 - CI runs `.githooks/baseline-check.sh --base <rev>` (job `baselines`): a number of a baseline
-  of `tests/` (each file `tests/*-baseline.toml`) above its value at the base, or a named
-  exception that the base does not have, fails.
+  of `tests/` (each file `tests/*-baseline.toml`) above its value at the base, a key of the base
+  above 0 that no baseline holds, or a named exception that the base does not have, fails.
 - WHEN the agent adds or moves a component, the agent shall first read the component tree of
   `tests/app-graph.md`, and shall follow the skill
   [.skills/tea-component/SKILL.md](.skills/tea-component/SKILL.md), which names the key of
