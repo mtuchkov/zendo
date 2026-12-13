@@ -73,12 +73,9 @@ async fn f5_puts_the_block_into_the_shell_and_does_not_run_it() {
     f5(&mut a, false);
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal shows in the chat pane");
     wait(&mut a, "the block shows in the shell", |a| a.terminal_text(shell(0)).contains("echo ran >> ran"));
-    #[cfg(target_os = "linux")]
-    {
-        let stat = std::fs::read_to_string(format!("/proc/{}/stat", a.agent.cli().pid(shell(0)).unwrap())).unwrap();
-        let ppid: u32 = stat.rsplit(')').next().unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
-        assert_eq!(ppid, std::process::id(), "zendo itself runs the shell, no multiplexer");
-    }
+    let pid = a.agent.cli().pid(shell(0)).unwrap();
+    let ppid = zendo::procs::list().into_iter().find(|p| p.pid == pid).map(|p| p.ppid);
+    assert_eq!(ppid, Some(std::process::id()), "zendo itself runs the shell, no multiplexer");
     a.term_write(shell(0), b" typed");
     key(&mut a, KeyCode::Enter);
     let ran = || std::fs::read_to_string(root.join("ran")).unwrap_or_default();

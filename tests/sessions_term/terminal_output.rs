@@ -95,9 +95,10 @@ async fn a_shell_without_marks_gives_the_output_and_no_exit_code() {
 fn two_results(name: &str) -> (PathBuf, App) {
     let (root, mut a) = app_with(name, "/bin/sh", "");
     key(&mut a, KeyCode::F(5));
-    // The command of the F5 terminal runs until the test makes the file `go`.
+    // The command of the F5 terminal runs until the test makes the file `go`, in the folder of the
+    // shell: a short command fits on one line of the terminal, whatever the temporary folder.
     let go = root.join("go");
-    a.term_put(0, &format!("sh -c 'until [ -e {} ]; do sleep 0.01; done'; echo first", go.display()), true);
+    a.term_put(0, "sh -c 'until [ -e go ]; do sleep 0.01; done'; echo first", true);
     wait(&mut a, "the F5 terminal runs its command", |a| a.agent.cli().busy(0));
     a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "echo second".into(), run: true }));
     assert_eq!(a.agent.cli().pane(), Some(shell(1)), "the [>] terminal");

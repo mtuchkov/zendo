@@ -15,10 +15,9 @@ fn log(dir: &Path) -> Vec<Value> {
     text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
 }
 
-/// True while the process `pid` runs and is no zombie.
+/// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-    stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
+    zendo::procs::runs(pid)
 }
 
 // LSP-24: a server that ignores its stop and the end of its input, with a program of its own, ends

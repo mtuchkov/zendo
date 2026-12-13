@@ -80,3 +80,14 @@ fn a_group_runs_while_its_leader_runs() {
     assert!(!leader_runs(&base, 700), "no such process");
     let _ = fs::remove_dir_all(&base);
 }
+
+// BOARD-30: the start of a process is the field 22 of its `stat`, after a name with brackets; a
+// process that is not there has none.
+#[test]
+fn the_start_of_a_process_is_in_its_stat() {
+    let base = fake_proc("start");
+    process(&base, P(800, 1, 800, 'S', 4242), &["a"], &[]);
+    assert_eq!(start(&base, 800), Some(4242));
+    assert_eq!(start(&base, 900), None, "no such process");
+    let _ = fs::remove_dir_all(&base);
+}

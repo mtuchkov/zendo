@@ -30,6 +30,21 @@ fn new_gh(dir: &Path) -> PathBuf {
     fake_gh(dir, "  --attach file   Attach a file")
 }
 
+/// True when the folder of the test tells the names `a` and `A` apart. A file system that does not,
+/// as the one of macOS, cannot hold two pictures whose names differ only by case: a test of such
+/// pictures says why it checks nothing there.
+fn tells_case(dir: &Path) -> bool {
+    let probe = dir.join("case");
+    std::fs::create_dir_all(&probe).unwrap();
+    std::fs::write(probe.join("a"), b"a").unwrap();
+    let tells = !probe.join("A").exists();
+    std::fs::remove_dir_all(&probe).unwrap();
+    if !tells {
+        eprintln!("the folder {} does not tell a from A: it cannot hold the pictures of this test", dir.display());
+    }
+    tells
+}
+
 fn pictures(dir: &Path, names: &[&str]) -> PathBuf {
     let folder = dir.join("evidence");
     std::fs::create_dir_all(&folder).unwrap();
@@ -250,10 +265,14 @@ fn a_name_that_ends_a_comment_is_skipped() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "the default APFS does not tell a from A")]
 fn a_second_picture_after_of_another_case_comes_alone() {
     // EVID-21: of `m-after.png` and `m-after.PNG`, one pairs with `m-before.png`, and the other
     // still comes, alone.
     let dir = zendo::test_folder::temp("evidence-two-cases");
+    if !tells_case(&dir) {
+        return;
+    }
     let bin = new_gh(&dir);
     let folder = pictures(&dir, &["m-before.png", "m-after.png", "m-after.PNG"]);
     ok(&run(&dir, &bin, &folder, "pr", "5"));
@@ -286,10 +305,14 @@ fn a_mark_matches_its_whole_name() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "the default APFS does not tell a from A")]
 fn each_picture_after_goes_into_one_pair() {
     // EVID-21: two pictures before of one scenario share no picture after; a pair keeps one case
     // of the extension when it can.
     let dir = zendo::test_folder::temp("evidence-cases");
+    if !tells_case(&dir) {
+        return;
+    }
     let bin = new_gh(&dir);
     let folder = pictures(&dir, &["m-before.png", "m-before.PNG", "m-after.png"]);
     ok(&run(&dir, &bin, &folder, "pr", "5"));
@@ -315,9 +338,13 @@ fn an_arrow_in_another_file_is_no_warning() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "the default APFS does not tell a from A")]
 fn a_stage_word_in_capitals_pairs_with_its_like() {
     // EVID-21: `m-BEFORE.png` pairs with `m-AFTER.png`, and `m-before.png` with `m-after.png`.
     let dir = zendo::test_folder::temp("evidence-stage-case");
+    if !tells_case(&dir) {
+        return;
+    }
     let bin = new_gh(&dir);
     let folder = pictures(&dir, &["m-BEFORE.png", "m-before.png", "m-after.png", "m-AFTER.png"]);
     ok(&run(&dir, &bin, &folder, "pr", "5"));
@@ -326,9 +353,13 @@ fn a_stage_word_in_capitals_pairs_with_its_like() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "the default APFS does not tell a from A")]
 fn a_stage_word_in_title_case_pairs_with_its_like() {
     // EVID-21: `m-Before.png` pairs with `m-After.png`; `m-after.png` comes alone.
     let dir = zendo::test_folder::temp("evidence-title-case");
+    if !tells_case(&dir) {
+        return;
+    }
     let bin = new_gh(&dir);
     let folder = pictures(&dir, &["m-Before.png", "m-After.png", "m-after.png"]);
     ok(&run(&dir, &bin, &folder, "pr", "5"));

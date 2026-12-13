@@ -1,5 +1,4 @@
 use super::*;
-use std::os::unix::ffi::OsStrExt;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
@@ -446,8 +445,7 @@ fn a_new_record_is_put_in_as_text() {
 // TRUST-5: zendo reads the config file in its own way, and counts `'''` and `"""` on a line as the
 // start or the end of a text over several lines. So the text of a record holds neither, also for
 // a folder or a user with them in its name: the record does not change how zendo reads the lines
-// below it, now or after a later edit of the file. A folder whose path is no text has no record
-// that names it, so its trust is not saved.
+// below it, now or after a later edit of the file.
 #[test]
 fn a_record_does_not_change_the_reading_of_the_file() {
     let t = fresh("reading");
@@ -500,9 +498,18 @@ fn a_record_does_not_change_the_reading_of_the_file() {
             assert!(kept && problems.len() == 1, "{name}, {what}: {problems:?}\n{saved}");
         }
     }
+}
+
+// TRUST-5: a folder whose path is no text has no record that names it, so its trust is not saved.
+// The file system of macOS (APFS) takes no name that is not UTF-8: the test runs elsewhere.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_folder_whose_path_is_no_text_gets_no_record() {
+    use std::os::unix::ffi::OsStrExt;
+    let t = fresh("no-text");
+    let path = t.join("config.toml");
     let odd = t.join(std::ffi::OsStr::from_bytes(b"a\xff"));
     let (main, _) = repository(&odd);
-    std::fs::remove_file(&path).unwrap();
     let (env, said) = run(&path, &main, false, Some("y\n"));
     assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
 }

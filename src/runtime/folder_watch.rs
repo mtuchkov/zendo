@@ -64,7 +64,7 @@ impl FolderWatch {
         let Some((watcher, _)) = &mut self.on else { return };
         let new: Vec<(usize, PathBuf)> = self.folders.iter().cloned().enumerate().filter(|(_, f)| !self.watched.contains(f) && f.is_dir()).collect();
         for (at, folder) in new {
-            match watcher.watch(&folder, RecursiveMode::NonRecursive) {
+            match refused(&folder).map_or_else(|| watcher.watch(&folder, RecursiveMode::NonRecursive), Err) {
                 Ok(()) => self.watched.push(folder),
                 Err(why) => {
                     // The notes folder is the first one (`folders_of`).
@@ -204,6 +204,30 @@ fn wake(heard: &mut impl Heard, most: Duration, woke: Option<Instant>) -> Result
     }
     wake.at = heard.now();
     Ok(Some(wake))
+}
+
+/// The folders whose watch the system refuses in a test (`refuse`): the FSEvents of macOS refuse
+/// no folder that is there, so a test of a refused watch says which one.
+#[cfg(test)]
+static REFUSED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// The system refuses the watch of `folder` from now on, in this test process.
+#[cfg(test)]
+pub(super) fn refuse(folder: &Path) {
+    REFUSED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(folder.to_path_buf());
+}
+
+/// The refusal of the watch of `folder` that a test asked for.
+#[cfg(test)]
+fn refused(folder: &Path) -> Option<notify::Error> {
+    let refused = REFUSED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|f| f == folder);
+    refused.then(|| notify::Error::generic("the test refuses the watch"))
+}
+
+/// No refusal but the ones of the system.
+#[cfg(not(test))]
+fn refused(_: &Path) -> Option<notify::Error> {
+    None
 }
 
 /// Why a folder could not be watched, with no path: the message names the folder (S75-7).

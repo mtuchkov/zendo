@@ -210,8 +210,10 @@ fn the_fix_after_an_upgrade_gets_the_terminal_of_the_command_only() {
     use std::os::unix::fs::PermissionsExt;
     const CHILD: &str = "ZENDO_TEST_AFTER_UPGRADE_CHILD";
     if let Some(dir) = std::env::var_os(CHILD).map(PathBuf::from) {
-        for (terminal, name) in [(true, "command"), (false, "top-bar")] {
-            let script = format!("#!/bin/sh\nreadlink /proc/self/fd/0 > '{}'\n", dir.join(name).display());
+        // The program copies its input. The upgrade of the top bar runs first: had it the input of
+        // the command, it would read its text, and the command after it would read none.
+        for (terminal, name) in [(false, "top-bar"), (true, "command")] {
+            let script = format!("#!/bin/sh\ncat > '{}'\n", dir.join(name).display());
             std::fs::write(dir.join("new-zendo"), script).unwrap();
             std::fs::set_permissions(dir.join("new-zendo"), std::fs::Permissions::from_mode(0o755)).unwrap();
             after_upgrade(&dir.join("new-zendo"), terminal).status().unwrap();
@@ -222,7 +224,7 @@ fn the_fix_after_an_upgrade_gets_the_terminal_of_the_command_only() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let input = dir.join("input-of-the-upgrade");
-    std::fs::write(&input, "").unwrap();
+    std::fs::write(&input, "the input of the upgrade\n").unwrap();
     let name = module_path!().split_once("::").map_or("", |(_, m)| m).to_string() + "::the_fix_after_an_upgrade_gets_the_terminal_of_the_command_only";
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args([name.as_str(), "--exact", "--nocapture", "--test-threads=1"])
@@ -232,8 +234,8 @@ fn the_fix_after_an_upgrade_gets_the_terminal_of_the_command_only() {
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let seen = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap().trim().to_string();
-    assert_eq!(seen("command"), input.display().to_string(), "`zendo upgrade` passes its input on");
-    assert_eq!(seen("top-bar"), "/dev/null", "the upgrade of the top bar gives none");
+    assert_eq!(seen("top-bar"), "", "the upgrade of the top bar gives none");
+    assert_eq!(seen("command"), "the input of the upgrade", "`zendo upgrade` passes its input on");
 }
 
 /// A folder of the test `name` with the config `config` and a repository file `team` at `main`,

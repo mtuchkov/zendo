@@ -37,13 +37,28 @@ pub fn folder(name: &str) -> PathBuf {
     if !LOCKS.with_borrow(|locks| locks.contains_key(&dir)) {
         let name = lock_of(&dir);
         std::fs::create_dir_all(name.parent().unwrap()).unwrap();
-        let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(name).unwrap();
-        lock.lock().unwrap();
+        let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&name).unwrap();
+        if lock.try_lock().is_err() {
+            wait_for(&lock, name);
+        }
         LOCKS.with_borrow_mut(|locks| locks.insert(dir.clone(), lock));
     }
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+/// The lock files that a thread of this process found held by another run and waits for.
+static WAITING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Takes the lock `lock` at `name`, which another run holds, when that run lets it go; while the
+/// thread waits, the test sees it in `WAITING`.
+fn wait_for(lock: &File, name: PathBuf) {
+    let waiting = || WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    waiting().push(name.clone());
+    let locked = lock.lock();
+    waiting().retain(|w| *w != name);
+    locked.unwrap();
 }
 
 /// The number of the checkout.

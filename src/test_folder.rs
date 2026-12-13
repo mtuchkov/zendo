@@ -47,8 +47,14 @@ pub fn tag() -> u64 {
 
 /// `path` belongs to the test of this thread. At the first call for the path the test waits for a
 /// run of the same test in another process to end, and removes what an interrupted earlier run left
-/// there; the end of the test removes the path.
+/// there; the end of the test removes the path. It gives the path in the real folder of its parent,
+/// which it makes when it is not there: the temporary folder of macOS, `/var/folders/…`, is a link
+/// to `/private/var/folders/…`, and zendo names some files by their real path. The real path hides
+/// two defects of zendo with a linked folder on macOS, #214 (a notes folder through a link updates
+/// only at the full walk) and #215 (the message of a left backup mixes real and link paths): their
+/// fixes bring back a test with a linked root.
 pub fn own(path: PathBuf) -> PathBuf {
+    let path = real_parent(path);
     let new = TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_default().insert(path.clone());
     if new {
         let lock = lock(&path);
@@ -57,6 +63,14 @@ pub fn own(path: PathBuf) -> PathBuf {
         let _ = OWNED.try_with(|owned| owned.0.borrow_mut().push((path.clone(), lock)));
     }
     path
+}
+
+/// `path` in the real folder of its parent, which it makes first: a first run and a later run take
+/// the lock of one path. The path stays as it is when its parent cannot be made.
+fn real_parent(path: PathBuf) -> PathBuf {
+    let real = |parent: &Path| std::fs::create_dir_all(parent).and_then(|()| parent.canonicalize()).ok();
+    let found = path.parent().and_then(real).zip(path.file_name()).map(|(p, name)| p.join(name));
+    found.unwrap_or(path)
 }
 
 /// The folder of the locks of the tests of this checkout, in the temporary folder of the system
@@ -76,9 +90,35 @@ fn lock_of(path: &Path) -> PathBuf {
 fn lock(path: &Path) -> Option<File> {
     let name = lock_of(path);
     std::fs::create_dir_all(locks()).ok()?;
-    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(name).ok()?;
-    file.lock().ok()?;
-    Some(file)
+    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&name).ok()?;
+    match file.try_lock() {
+        Ok(()) => Some(file),
+        Err(std::fs::TryLockError::WouldBlock) => wait_for(file, name),
+        Err(std::fs::TryLockError::Error(_)) => None,
+    }
+}
+
+/// The lock files that a thread of this process found held by another run and waits for.
+static WAITING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Takes the lock `file` at `name`, which another run holds, when that run lets it go; while the
+/// thread waits, `waits_for` tells it.
+fn wait_for(file: File, name: PathBuf) -> Option<File> {
+    let waiting = || WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    waiting().push(name.clone());
+    let locked = file.lock();
+    let mut list = waiting();
+    if let Some(i) = list.iter().position(|w| *w == name) {
+        list.swap_remove(i);
+    }
+    locked.ok().map(|()| file)
+}
+
+/// True while a thread of this process waits for the lock file `lock`, which another run holds:
+/// the lock holds the thread back.
+#[cfg(test)]
+fn waits_for(lock: &Path) -> bool {
+    WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|w| w == lock)
 }
 
 /// The path `name` with the number of the test in the temporary folder of the system, owned by

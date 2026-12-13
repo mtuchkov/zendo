@@ -22,7 +22,11 @@ struct Disk {
     /// Two writes of one path ran at one time.
     overlapped: Mutex<bool>,
     open: Mutex<bool>,
+    /// A write started: the condition of `started`.
     changed: Condvar,
+    /// The test let the held writes go: the condition of `open`. A condition waits with one mutex
+    /// only; macOS refuses a second one.
+    opened: Condvar,
 }
 
 impl Disk {
@@ -41,7 +45,7 @@ impl Disk {
         self.changed.notify_all();
         if body.starts_with("held") {
             let open = self.open.lock().unwrap();
-            drop(self.changed.wait_timeout_while(open, LONG * 2, |open| !*open).unwrap());
+            drop(self.opened.wait_timeout_while(open, LONG * 2, |open| !*open).unwrap());
         }
         self.running.lock().unwrap().retain(|p| *p != path);
         let result = if body.starts_with("fail") { Err(format!("{body}: no room")) } else { Ok(body.into()) };
@@ -50,7 +54,7 @@ impl Disk {
 
     fn let_go(&self) {
         *self.open.lock().unwrap() = true;
-        self.changed.notify_all();
+        self.opened.notify_all();
     }
 
     /// Waits until `count` writes started, at most `LONG`.

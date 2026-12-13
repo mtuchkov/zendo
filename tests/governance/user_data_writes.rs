@@ -50,7 +50,7 @@ const SYSTEM_CRATES: [&str; 3] = ["libc", "rustix", "nix"];
 /// closed set of the items that it may name: an item, or a path in it (`rustix::fs::OFlags` holds
 /// `rustix::fs::OFlags::NONBLOCK`). Any other item of such a crate, and any glob of it, fails the
 /// check. These files are still checked for the writes of `std::fs`.
-const SYSTEM_CALLS: [(&str, &str, &[&str]); 10] = [
+const SYSTEM_CALLS: [(&str, &str, &[&str]); 11] = [
     ("src/bin/zendo-mock-panic/main.rs", "a mock program of the tests: whether its output blocks, and whether its terminal is full", &["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl"]),
     ("src/board/mod.rs", "whether the process of a session lives", &["rustix::process::Pid", "rustix::process::test_kill_process"]),
     (
@@ -97,6 +97,7 @@ const SYSTEM_CALLS: [(&str, &str, &[&str]); 10] = [
     ),
     ("src/session/teller.rs", "the foreground group of the terminal of a session", &["rustix::termios::tcgetpgrp"]),
     ("src/setup/config/change.rs", "the check of the access of the user to a folder (A3R-14)", &["rustix::fs::Access", "rustix::fs::AtFlags", "rustix::fs::CWD", "rustix::fs::accessat", "rustix::io::Errno"]),
+    ("src/testing/waits.rs", "a fifo of a unit test in the folder of the test, where another thread or process waits", &["libc::mkfifo", "rustix::fs::CWD", "rustix::fs::Mode", "rustix::fs::mkfifoat"]),
 ];
 
 /// The functions of `std::fs` that write a file, which an import can name with no `fs::` before

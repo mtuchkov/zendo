@@ -71,11 +71,9 @@ pub fn repo_of(dir: &Path) -> String {
 }
 
 /// The start time of the process `pid`, so that another process with the same id does not count
-/// (BOARD-30). None where zendo cannot read it.
+/// (BOARD-30): from `/proc` on Linux and from libproc on macOS. None where zendo cannot read it.
 pub fn proc_start(pid: u32) -> Option<u64> {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let after = stat.rsplit_once(')')?.1;
-    after.split_whitespace().nth(19)?.parse().ok()
+    crate::procs::start(pid)
 }
 
 /// The process `pid` runs, and started at `start` when that is known.

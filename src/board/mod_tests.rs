@@ -34,14 +34,15 @@ pub(crate) fn beat(c: &tools::Ctx) {
     c.journal.beat(&Beat { pid: std::process::id(), repo: c.repo.clone(), at: c.journal.now(), sessions: Vec::new() }).unwrap();
 }
 
-// ADR 0021: the start time tells this process from another process with the same id.
+// BOARD-30, ADR 0021: the start time tells this process from another process with the same id,
+// on each system that zendo runs on: with no start time, a post of a process that ended would
+// live on in a new process with its id.
 #[test]
 fn this_process_is_alive_with_its_start_time() {
     let me = std::process::id();
-    assert!(proc_alive(me, proc_start(me)));
-    if let Some(s) = proc_start(me) {
-        assert!(!proc_alive(me, Some(s + 1)), "another start time is another process");
-    }
+    let start = proc_start(me).expect("the start time of this process");
+    assert!(proc_alive(me, Some(start)));
+    assert!(!proc_alive(me, Some(start + 1)), "another start time is another process");
 }
 
 // ADR 0021: a folder outside git names itself.

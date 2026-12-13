@@ -66,7 +66,7 @@ fn a_second_run_of_a_test_waits_for_the_first() {
     });
     // The lock of the folder holds the second run back: it waits for that lock, so it has sent
     // nothing.
-    crate::testing::waits::wait_until("the second run waits for the lock of the folder", || crate::testing::waits::lock_waits(&lock_of(&dir)));
+    crate::testing::waits::wait_until("the second run waits for the lock of the folder", || waits_for(&lock_of(&dir)));
     assert_eq!(got.1.try_recv(), Err(TryRecvError::Empty), "the second run waits");
     assert!(dir.join("in use").exists(), "the files of the first run stay while it runs");
     end.0.send(()).unwrap();
@@ -85,8 +85,9 @@ fn the_locks_of_a_checkout_are_in_one_folder() {
             let dir = std::env::temp_dir().join(format!("zendo-test-lock-place-{:016x}", tag()));
             // A lock beside the folder that an older run of the test left.
             let _ = std::fs::remove_file(format!("{}.lock", dir.display()));
-            assert_eq!(temp("zendo-test-lock-place"), dir);
-            (dir.clone(), lock_of(&dir))
+            let real = real_parent(dir.clone());
+            assert_eq!(temp("zendo-test-lock-place"), real);
+            (dir, lock_of(&real))
         })
         .unwrap()
         .join()
@@ -97,4 +98,25 @@ fn the_locks_of_a_checkout_are_in_one_folder() {
     assert!(lock.exists() && lock.parent() == Some(locks().as_path()), "the lock in the folder of the locks: {lock:?}");
     assert_eq!(locks().parent(), Some(std::env::temp_dir().as_path()));
     assert!(locks().file_name().is_some_and(|n| n.to_string_lossy().starts_with("zendo-test-locks-")));
+}
+
+// AGENTS.md, Tests (D27-6): a folder whose parent is not there yet, as at the first run, also
+// comes by its real path, so two runs through a linked folder take the lock of one path.
+#[test]
+fn a_folder_under_a_new_parent_comes_by_its_real_path() {
+    let (real, link) = std::thread::Builder::new()
+        .name("a test of a new parent behind a link".into())
+        .spawn(|| {
+            let base = temp("zendo-test-new-parent");
+            let (real, link) = (base.join("real"), base.join("link"));
+            std::fs::create_dir_all(&real).unwrap();
+            std::os::unix::fs::symlink(&real, &link).unwrap();
+            assert_eq!(own(link.join("new/folder")), real.join("new/folder"), "the path in the real parent");
+            assert!(real.join("new").is_dir(), "the parent is made");
+            (real, link)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    assert!(!real.exists() && std::fs::symlink_metadata(&link).is_err(), "the end of the test removes its folders");
 }

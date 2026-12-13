@@ -12,10 +12,9 @@ use std::time::Duration;
 use zendo::core::lsp::State;
 use zendo::runtime::Driver as App;
 
-/// True while the process `pid` runs and is no zombie.
+/// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-    stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
+    zendo::procs::runs(pid)
 }
 
 // LSP-20: the server of the checkout of the active agent session starts when zendo starts, with
