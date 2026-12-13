@@ -1,7 +1,7 @@
 ---
 status: "approved"
 approved: "2026-12-11"
-revision: "3"
+revision: "4"
 date: "2026-12-12"
 parent: "../zendo.md"
 prev: "../project-structure.md"
@@ -14,12 +14,13 @@ children:
   - "upgrade.md"
   - "config-errors.md"
 level: "the commands around zendo and the job of each one: setup, init, doctor, upgrade"
-note: "Revision 2 splits commands.md into this parent and one child for each command, from the requests of the user on 2026-11-14. The user approved CMD-17, CMD-18 and CMD-19 on 2026-11-15, and this document on 2026-12-11 in chat. Revision 3 adds CMD-34, which limits CMD-4, from the plan of issue #190 (2026-12-12); the user reviews it in the diff of its pull request."
+note: "Revision 2 splits commands.md into this parent and one child for each command, from the requests of the user on 2026-11-14. The user approved CMD-17, CMD-18 and CMD-19 on 2026-11-15, and this document on 2026-12-11 in chat. Revision 3 adds CMD-34, which limits CMD-4, from the plan of issue #190 (2026-12-12); the user reviews it in the diff of its pull request. Revision 4 has the installer take the release of the machine (CMD-36 to CMD-38 in setup.md) and the acceptance test of CMD-3 written, from the plan of issue #190 (2026-12-12); the user reviews it in the diff of its pull request."
 ---
 
 # Commands
 
-The user installs zendo with one line, `curl … | sh`. The installer builds zendo, puts it on the
+The user installs zendo with one line, `curl … | sh`. The installer installs the program of the
+latest release for the machine, or builds zendo from source when there is none, puts it on the
 `PATH` and runs `zendo setup`. The steps for each case are in
 [INSTALLATION.md](../../../INSTALLATION.md).
 
@@ -77,11 +78,13 @@ CMD-1). See [zendo](../zendo.md).
 - When `zendo setup` reports it.
 - Then the report shows the reason of npm and the path of its log.
 
-**`installer_runs_without_a_terminal`** (terminal check, not written yet; verifies CMD-3)
+**`installer_runs_without_a_terminal`** (integration test; verifies CMD-3)
 
-- Given a machine without zendo, and SSH that needs a password.
-- When the user pipes the installer into `sh`.
-- Then the installer finishes, or fails with a fix, and asks nothing.
+- Given stdin with no input, and a release with a good archive, one with a wrong sum, and one with
+  no archive for the machine.
+- When the installer runs.
+- Then it installs the archive, stops and keeps the old zendo, or builds from source, and asks
+  nothing.
 
 **`a_line_with_an_error_does_not_hide_the_others`** (unit test; verifies CMD-17, CMD-18)
 
@@ -111,8 +114,8 @@ CMD-1). See [zendo](../zendo.md).
 
 ## Detailed requirements
 
-The detailed requirements are in the child documents: CMD-5, CMD-6, CMD-12 and CMD-13 in
-[Setup](setup.md), CMD-16 in [Init](init.md), CMD-7 and CMD-15 in [Doctor](doctor.md), and CMD-8 to
+The detailed requirements are in the child documents: CMD-5, CMD-6, CMD-12, CMD-13 and CMD-36 to
+CMD-38 in [Setup](setup.md), CMD-16 in [Init](init.md), CMD-7 and CMD-15 in [Doctor](doctor.md), and CMD-8 to
 CMD-11 and CMD-35 in [Upgrade](upgrade.md).
 
 ## Open points

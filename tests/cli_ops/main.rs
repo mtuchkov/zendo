@@ -5,6 +5,7 @@ mod common;
 
 mod dev_scripts;
 mod doctor_fix;
+mod install_script;
 mod mcp;
 mod telemetry;
 mod usage;

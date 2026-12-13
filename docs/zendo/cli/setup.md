@@ -1,12 +1,12 @@
 ---
 status: "approved"
 approved: "2026-11-19"
-revision: "1"
-date: "2026-11-14"
+revision: "2"
+date: "2026-12-12"
 parent: "cli.md"
 next: "init.md"
 level: "what the installer and zendo setup do on the machine"
-note: "Draft, split from commands.md on 2026-11-14. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). CMD-21 (2026-11-19, from the fix of an empty XDG_DATA_HOME) is a proposal, approved by the user on 2026-11-19."
+note: "Draft, split from commands.md on 2026-11-14. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). CMD-21 (2026-11-19, from the fix of an empty XDG_DATA_HOME) is a proposal, approved by the user on 2026-11-19. Revision 2 adds CMD-36, CMD-37 and CMD-38, the release download of the installer, from the plan of issue #190 (2026-12-12); the user reviews them in the diff of its pull request."
 ---
 
 # Setup
@@ -35,7 +35,12 @@ with a certificate error, setup tries again with the certificate store of the sy
 setting when it works.
 
 **The installer.** `install.sh` is POSIX `sh` and runs piped, so it never waits for input (CMD-3).
-It builds zendo, puts it on the `PATH`, and runs `zendo setup`.
+It installs the program of the latest GitHub release for the machine, puts it on the `PATH`, and
+runs `zendo setup`. It checks the archive against its line in `SHA256SUMS` and runs the program
+with `--version` before it replaces the old zendo, in one rename (CMD-36). A wrong sum stops it
+(CMD-37). When the release has no archive for the machine, or the program does not start, it builds
+zendo from source, as it does from a clone of zendo or with `ZENDO_REPO` (CMD-38). Only the build
+needs git and Rust.
 
 ## Detailed requirements
 
@@ -45,7 +50,12 @@ It builds zendo, puts it on the `PATH`, and runs `zendo setup`.
 | CMD-6  | Unwanted   | If the adapter install fails with a certificate error, then the system shall try again with the certificate store of the system, and keep that setting when it works. | User, 2026-11-11 |
 | CMD-12 | Unwanted   | If `zendo setup` runs outside a repository, then the system shall not report the repository checks as failures.                                                       | Design           |
 | CMD-13 | Ubiquitous | The installer shall put zendo on the `PATH` and tell the user how to get the new `PATH` in the open shell.                                                            | Design           |
+| CMD-36 | Event      | When the latest release has an archive for the machine, the installer shall install its program only after the sum of the archive matches its line in `SHA256SUMS` and the program answers `--version`; under Rosetta, the machine counts as arm64. | User, 2026-12-12 (plan of #190) |
+| CMD-37 | Unwanted   | If the sum of the archive differs from its line in `SHA256SUMS`, or `SHA256SUMS` has no line for the archive, then the installer shall stop with an error and keep the installed zendo as it was. | User, 2026-12-12 (plan of #190) |
+| CMD-38 | Unwanted   | If the latest release has no archive for the machine, or its program does not start, then the installer shall build zendo from source. | User, 2026-12-12 (plan of #190) |
 | CMD-21 | Unwanted   | If `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_CACHE_HOME` is empty or is not an absolute path, then the system shall use the default folder in the home folder of the user in its place. | Design; XDG Base Directory Specification |
 
 Tests that verify detailed requirements: `detects_the_npm_tls_error_from_the_field` (CMD-6),
-`system_ca_is_appended_once` (CMD-6), `an_empty_or_relative_xdg_folder_counts_as_not_set` (CMD-21).
+`system_ca_is_appended_once` (CMD-6), `an_empty_or_relative_xdg_folder_counts_as_not_set` (CMD-21), `installer_runs_without_a_terminal`
+(CMD-36, CMD-37, CMD-38), `rosetta_counts_as_arm64` (CMD-36),
+`a_program_that_does_not_start_builds_from_source` (CMD-38).
