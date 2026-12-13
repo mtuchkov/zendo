@@ -22,20 +22,10 @@ fn moved(h: &mut Hover, on: Option<Name>, now: Instant) -> Out {
 /// The hover of `name` shows: the pointer rested on it, and the server answered.
 fn shown(h: &mut Hover, n: &Name, t0: Instant) {
     moved(h, Some(n.clone()), t0);
-    assert_eq!(h.update(Msg::Due(t0 + PAUSE)), Out::Ask(n.clone(), n.from));
+    assert_eq!(h.update(Msg::Due(t0 + PAUSE)), Out::Ask(n.clone(), (n.line, n.from)));
     h.update(Msg::Asked { name: n.clone(), pointer: true, at: here("a.rs") });
     h.update(Msg::Answer(laid(10), here("a.rs")));
     assert!(h.shown().is_some());
-}
-
-// NAV-11: the name under a char is its run of letters, digits and `_`, or the one char that is no
-// space; it starts on the screen where its first char is.
-#[test]
-fn the_name_under_a_char_is_its_word() {
-    assert_eq!(name_of("    let _ = Store::new();", 4, 14, 7, 20), Some(Name { line: 4, from: 12, to: 17, row: 7, x: 18 }));
-    assert_eq!(name_of("a + b", 0, 2, 0, 2), Some(Name { line: 0, from: 2, to: 3, row: 0, x: 2 }), "an operator is a name of one char");
-    assert_eq!(name_of("a + b", 0, 1, 0, 1), None, "a space is no name");
-    assert_eq!(name_of("ab", 0, 2, 0, 2), None, "past the end of the line");
 }
 
 // NAV-11: a pause of the pointer on a name asks its hover once the pause is over, and only once;
@@ -49,7 +39,7 @@ fn a_pause_on_a_name_asks_its_hover_once() {
     assert_eq!(h.update(Msg::Due(t0 + Duration::from_millis(200))), Out::Done, "the pause is not over");
     h.update(Msg::Moved { on: Some((store.clone(), 14)), over: false, now: t0 + Duration::from_millis(300), at: here("a.rs") });
     assert_eq!(h.due_at(), Some(t0 + PAUSE), "a move inside the name keeps the pause");
-    assert_eq!(h.update(Msg::Due(t0 + PAUSE)), Out::Ask(store.clone(), 12));
+    assert_eq!(h.update(Msg::Due(t0 + PAUSE)), Out::Ask(store.clone(), (4, 12)), "at the char of the pointer in the line of the name");
     assert_eq!(h.update(Msg::Due(t0 + PAUSE * 2)), Out::Done, "asked once");
     assert_eq!(h.due_at(), None, "no timer while nothing waits for the time");
 }
@@ -75,7 +65,7 @@ fn the_hover_stays_while_the_pointer_is_on_the_name_or_on_the_hover() {
     let (mut h, t0) = (Hover::default(), Instant::now());
     let store = name(4, 12, 17);
     shown(&mut h, &store, t0);
-    assert_eq!(h.shown().map(|s| (s.name.clone(), s.pointer)), Some((store.clone(), true)));
+    assert_eq!(h.shown().map(|s| (s.row, s.x, s.width, s.rows.len(), s.scroll)), Some((4, 12, 10, 10, 0)), "under its name, from its first row");
     h.update(Msg::Moved { on: None, over: true, now: t0 + PAUSE, at: here("a.rs") });
     assert!(h.shown().is_some(), "the pointer is on the hover");
     moved(&mut h, Some(store.clone()), t0 + PAUSE);
@@ -92,13 +82,17 @@ fn a_key_closes_the_hover_and_spends_the_pause() {
     let (mut h, t0) = (Hover::default(), Instant::now());
     let store = name(4, 12, 17);
     shown(&mut h, &store, t0);
-    assert_eq!(h.update(Msg::Close), Out::Done);
+    assert_eq!(h.update(Msg::Close), Out::Closed { cancelled: false }, "the hover that showed went");
     assert_eq!((h.shown(), h.busy()), (None, false));
     assert_eq!(h.update(Msg::Due(t0 + PAUSE * 4)), Out::Done);
     h.update(Msg::Asked { name: store.clone(), pointer: false, at: here("a.rs") });
     assert_eq!(h.update(Msg::Close), Out::Cancelled, "the request that waits ends");
     h.update(Msg::Answer(laid(10), here("a.rs")));
     assert_eq!(h.shown(), None);
+    assert_eq!(h.update(Msg::Close), Out::Done, "nothing to close");
+    shown(&mut h, &name(5, 0, 3), t0 + PAUSE * 5);
+    h.update(Msg::Asked { name: store, pointer: false, at: here("a.rs") });
+    assert_eq!(h.update(Msg::Close), Out::Closed { cancelled: true }, "the hover went, and the request that waited ends");
 }
 
 // NAV-12, NAV-14: the hover of the cursor stays when the pointer moves; it goes when the tab, the
@@ -110,7 +104,7 @@ fn the_hover_of_the_cursor_goes_with_its_place() {
     h.update(Msg::Asked { name: store.clone(), pointer: false, at: here("a.rs") });
     h.update(Msg::Answer(laid(10), here("a.rs")));
     moved(&mut h, None, Instant::now());
-    assert_eq!(h.shown().map(|s| s.pointer), Some(false), "a move of the pointer keeps the hover of the cursor");
+    assert!(h.shown().is_some(), "a move of the pointer keeps the hover of the cursor");
     assert_eq!(h.update(Msg::Follow(here("a.rs"))), Out::Done);
     assert!(h.shown().is_some());
     h.update(Msg::Follow(Here { scroll: 1, ..here("a.rs") }));
@@ -138,8 +132,9 @@ fn an_empty_answer_shows_nothing() {
 #[test]
 fn the_wheel_scrolls_the_hover_within_its_rows() {
     let mut h = Hover::default();
+    assert_eq!(h.update(Msg::Scroll(1, 5)), Out::Done, "no hover takes the wheel");
     shown(&mut h, &name(4, 12, 17), Instant::now());
-    h.update(Msg::Scroll(-1, 5));
+    assert_eq!(h.update(Msg::Scroll(-1, 5)), Out::Scrolled, "the hover takes the wheel");
     assert_eq!(h.shown().map(|s| s.scroll), Some(0));
     h.update(Msg::Scroll(3, 5));
     h.update(Msg::Scroll(3, 5));

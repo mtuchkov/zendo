@@ -29,8 +29,8 @@ pub(super) fn place(col: Rect, pane: Rect, at: (u16, u16), size: (usize, usize))
 /// The hover that shows, over the text column `col` of the note pane `pane`: its area.
 fn area(app: &App, col: Rect, pane: Rect) -> Option<Rect> {
     let h = crate::core::app::code_nav::hover::shown(app)?;
-    let y = h.name.row.checked_sub(app.docs.writer().view().scroll()).filter(|y| *y < usize::from(col.height))?;
-    place(col, pane, (col.x + h.name.x, col.y + y as u16), (h.width + FRAME.0, h.rows.len() + FRAME.1))
+    let y = h.row.checked_sub(app.docs.writer().view().scroll()).filter(|y| *y < usize::from(col.height))?;
+    place(col, pane, (col.x + h.x, col.y + y as u16), (h.width + FRAME.0, h.rows.len() + FRAME.1))
 }
 
 /// The hover over the note pane, after the panes and under the overlays: its rows from the first

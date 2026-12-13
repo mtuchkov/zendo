@@ -18,7 +18,6 @@ fn a_text_is_asked_once_while_the_server_is_ready() {
     assert_eq!(c.update(Msg::Follow(seen(1, true, true, None))), Out::Ask(text(1)));
     c.update(Msg::Asked(text(1)));
     assert_eq!(c.update(Msg::Follow(seen(1, true, true, None))), Out::Done, "asked once");
-    assert_eq!(c.asked(), Some(&text(1)));
     assert_eq!(c.update(Msg::Follow(seen(1, true, true, Some(1)))), Out::Done, "the document has them");
 }
 
@@ -50,10 +49,23 @@ fn with_the_server_off_the_comments_clear() {
 fn a_text_is_asked_again_once_after_an_error() {
     let mut c = Comments::default();
     c.update(Msg::Asked(text(1)));
-    c.update(Msg::Failed);
+    assert_eq!(c.update(Msg::Answer { lines: None, held: Some(text(1)) }), Out::Done, "an error");
     assert_eq!(c.update(Msg::Follow(seen(1, true, true, None))), Out::Ask(text(1)), "again after the error");
     c.update(Msg::Asked(text(1)));
-    c.update(Msg::Failed);
+    assert_eq!(c.update(Msg::Answer { lines: None, held: Some(text(1)) }), Out::Done, "an error");
     assert_eq!(c.update(Msg::Follow(seen(1, true, true, None))), Out::Done, "once");
     assert_eq!(c.update(Msg::Follow(seen(2, true, true, None))), Out::Ask(text(2)), "a new text");
+}
+
+// FILES-119: the lines of the answer go to the document only for the text that the server was
+// asked for, while the note pane holds it; an answer with no request gives nothing.
+#[test]
+fn the_answer_goes_to_the_text_that_was_asked_for_while_it_shows() {
+    let mut c = Comments::default();
+    let answer = |held| Msg::Answer { lines: Some(vec![0..2, 4..5]), held };
+    assert_eq!(c.update(answer(Some(text(1)))), Out::Done, "no request went");
+    c.update(Msg::Asked(text(1)));
+    assert_eq!(c.update(answer(Some(text(2)))), Out::Done, "the note pane holds another text");
+    assert_eq!(c.update(answer(None)), Out::Done, "the note pane holds no text");
+    assert_eq!(c.update(answer(Some(text(1)))), Out::Give(text(1), vec![0..2, 4..5]));
 }

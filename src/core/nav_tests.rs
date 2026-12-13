@@ -4,6 +4,11 @@ fn here(doc: &str) -> Spot {
     Spot { session: 0, doc: Some(PathBuf::from(doc)), writes: false, float: false, find: false, focus: Focused::Note, version: None }
 }
 
+/// The user asks the calls of the name with the chars `range` of the line `line` of `path`.
+fn call(path: &str, line: usize, range: (usize, usize)) -> Msg {
+    Msg::Call(PathBuf::from(path), line, range)
+}
+
 // NAV-7: the answer of a request counts only where the user asked it; a new request takes the
 // place of the one that waits, and a cancel ends it.
 #[test]
@@ -56,9 +61,9 @@ fn the_place_of_a_call_stays_until_the_next_place() {
     let landed = Landed { path: PathBuf::from("/r/src/a.rs"), line: 3, column: 4, version: None, name: "open".into(), item };
     nav.update(Msg::Landed(Some(landed.clone())));
     nav.update(Msg::Follow(here("b.rs")));
-    assert_eq!(nav.landed(), Some(&landed), "a move keeps it: the cursor tells where it is");
+    assert_eq!(nav.update(call("/r/src/a.rs", 3, (4, 8))), Out::Call(Some(landed)), "a move keeps it: the cursor tells where it is");
     nav.update(Msg::Landed(None));
-    assert_eq!(nav.landed(), None);
+    assert_eq!(nav.update(call("/r/src/a.rs", 3, (4, 8))), Out::Call(None));
 }
 
 // NAV-33: the place of a call counts for the name of the call, in the text where it opened: an edit
@@ -68,16 +73,40 @@ fn the_place_of_a_call_counts_for_its_name_in_its_text() {
     let mut nav = Nav::default();
     let item = CallItem::for_test("open");
     let landed = Landed { path: PathBuf::from("/r/src/a.rs"), line: 3, column: 4, version: None, name: "open".into(), item };
-    let path = std::path::Path::new("/r/src/a.rs");
-    assert!(landed.under(path, 3, (4, 8)) && landed.under(path, 3, (2, 5)));
-    assert!(!landed.under(path, 3, (9, 12)), "another name of the line");
-    assert!(!landed.under(path, 4, (4, 8)) && !landed.under(std::path::Path::new("/r/src/b.rs"), 3, (4, 8)));
-    nav.update(Msg::Landed(Some(landed)));
+    nav.update(Msg::Landed(Some(landed.clone())));
+    let on = |nav: &mut Nav, path: &str, line: usize, range: (usize, usize)| nav.update(call(path, line, range)) != Out::Call(None);
+    assert!(on(&mut nav, "/r/src/a.rs", 3, (4, 8)) && on(&mut nav, "/r/src/a.rs", 3, (2, 5)));
+    assert!(!on(&mut nav, "/r/src/a.rs", 3, (9, 12)), "another name of the line");
+    assert!(!on(&mut nav, "/r/src/a.rs", 4, (4, 8)) && !on(&mut nav, "/r/src/b.rs", 3, (4, 8)));
     nav.update(Msg::Text(Some((PathBuf::from("/r/src/b.rs"), 1))));
     nav.update(Msg::Text(Some((PathBuf::from("/r/src/a.rs"), 7))));
-    assert_eq!(nav.landed().and_then(|l| l.version), Some(7), "the text where it opened");
+    let seven = Landed { version: Some(7), ..landed };
+    assert_eq!(nav.update(call("/r/src/a.rs", 3, (4, 8))), Out::Call(Some(seven)), "the text where it opened");
     nav.update(Msg::Text(Some((PathBuf::from("/r/src/a.rs"), 7))));
-    assert!(nav.landed().is_some());
+    assert!(on(&mut nav, "/r/src/a.rs", 3, (4, 8)));
     nav.update(Msg::Text(Some((PathBuf::from("/r/src/a.rs"), 8))));
-    assert_eq!(nav.landed(), None, "an edit ends it");
+    assert!(!on(&mut nav, "/r/src/a.rs", 3, (4, 8)), "an edit ends it");
+}
+
+// VIEW-1, NAV-11, NAV-28: the view gives what the screen draws: the hover that shows, and the marks
+// of the occurrences in the text of the note pane, none in another text.
+#[test]
+fn the_view_gives_the_hover_and_the_marks_of_the_text_that_shows() {
+    let (mut nav, t0) = (Nav::default(), std::time::Instant::now());
+    let text = Some((std::path::Path::new("/r/src/a.rs"), 1));
+    let view = nav.view(text);
+    assert!(view.hover.is_none() && view.marks.is_empty(), "nothing shows");
+    let at = hover::Here { spot: here("/r/src/a.rs"), scroll: 0, width: 80 };
+    let name = hover::Name { line: 3, from: 4, to: 8, row: 5, x: 6 };
+    nav.update(Msg::Hover(hover::Msg::Asked { name, pointer: false, at: at.clone() }));
+    nav.update(Msg::Hover(hover::Msg::Answer(Some((vec![crate::text::ink::Row::default(); 2], 9)), at)));
+    let on = occ::At { doc: PathBuf::from("/r/src/a.rs"), version: 1, line: 3, from: 4, to: 8 };
+    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on.clone()), now: t0, ready: true }));
+    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on), now: t0 + occ::REST, ready: true }));
+    let other = crate::lsp::client::Occurrence { line: 7, from: 1, to: 5, access: crate::lsp::client::Access::Write };
+    nav.update(Msg::Occ(occ::Msg::Answer(vec![other])));
+    let view = nav.view(text);
+    assert_eq!(view.hover.map(|h| (h.row, h.x, h.width, h.rows.len())), Some((5, 6, 9, 2)), "the hover under its name");
+    assert_eq!(view.marks, [occ::Mark { line: 7, from: 1, to: 5, writes: true }], "the other occurrence, written there");
+    assert!(nav.view(Some((std::path::Path::new("/r/src/a.rs"), 2))).marks.is_empty(), "an edit: another text");
 }

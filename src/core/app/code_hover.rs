@@ -11,7 +11,7 @@
 //! for nothing.
 use super::*;
 use crate::core::app::write_rows::cursor_span;
-use crate::core::nav::hover::{Here, Msg, Name, Out, Shown, name_of};
+use crate::core::nav::hover::{Here, Msg, Name, Out, Shown};
 #[path = "code_hover_lay.rs"]
 mod lay;
 
@@ -41,15 +41,15 @@ fn update(app: &mut App, msg: Msg) -> Out {
 /// A message of the hover; a request that waits and is not wanted any more ends at its server.
 fn hover_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Out {
     let out = update(app, msg);
-    if out == Out::Cancelled {
+    if matches!(out, Out::Cancelled | Out::Closed { cancelled: true }) {
         crate::core::app::lsp::cancel(app, cmds, Want::Hover);
     }
     out
 }
 
-/// The hover that shows (NAV-11).
+/// The hover that shows, as the view of navigation gives it (NAV-11, VIEW-1).
 pub fn shown(app: &App) -> Option<&Shown> {
-    app.nav.hover().shown()
+    app.nav.view(text(app)).hover
 }
 
 /// The time at which the pause of the pointer is over (NAV-11).
@@ -76,6 +76,26 @@ pub(crate) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
     let on = if applies { pointed(app, p) } else { None };
     hover_msg(app, cmds, Msg::Moved { on, over, now: app.now.instant, at: here(app) });
+}
+
+/// The chars `from..to` of the name under the char `column` of `text`: a run of letters, digits and
+/// `_`, or the one char that is no space; none on a space or past the end of the line (NAV-11).
+pub(crate) fn word_at(text: &str, column: usize) -> Option<(usize, usize)> {
+    let chars: Vec<char> = text.chars().collect();
+    let c = *chars.get(column).filter(|c| !c.is_whitespace())?;
+    let word = |c: &char| c.is_alphanumeric() || *c == '_';
+    Some(match word(&c) {
+        true => (column - chars[..column].iter().rev().take_while(|c| word(c)).count(), column + chars[column..].iter().take_while(|c| word(c)).count()),
+        false => (column, column + 1),
+    })
+}
+
+/// The name under the char `column` of the source line `line`, whose text is `text`, at the row
+/// `row` and the cell `x`: it starts on the screen where its first char is (NAV-11).
+fn name_of(text: &str, line: usize, column: usize, row: usize, x: u16) -> Option<Name> {
+    let (from, to) = word_at(text, column)?;
+    let before: usize = text.chars().skip(from).take(column - from).map(crate::text::editor::char_width).sum();
+    Some(Name { line, from, to, row, x: x.saturating_sub(before as u16) })
 }
 
 /// The name under the pointer in the text of the note pane, and the char of its line there.
@@ -108,32 +128,32 @@ fn read_place(app: &App, row: usize, x: usize) -> Option<(usize, usize, String)>
 /// `code.hover`: the hover of the name under the cursor (NAV-12). On a space, nothing.
 pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
     let found = if pane == Pane::Write { write_cursor(app) } else { read_cursor(app) };
-    if let Some((name, column)) = found {
-        ask(app, cmds, name, column, false);
+    if let Some((name, place)) = found {
+        ask(app, cmds, name, place, false);
     }
 }
 
-/// The name under the read cursor.
-fn read_cursor(app: &App) -> Option<(Name, usize)> {
+/// The name under the read cursor, and the line and the char of the cursor.
+fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let (_, text, line, column) = reader_at(app)?;
     let (row, i) = app.docs.writer().view().cursor();
     let shown = crate::core::app::fit::shown(app, Pass::Front);
     let x: usize = shown.text.get(row)?.chars().take(i).map(crate::text::editor::char_width).sum();
-    name_of(&text, line, column, row, x as u16).map(|name| (name, column))
+    name_of(&text, line, column, row, x as u16).map(|name| (name, (line, column)))
 }
 
-/// The name under the cursor of write mode.
-fn write_cursor(app: &App) -> Option<(Name, usize)> {
+/// The name under the cursor of write mode, and the line and the char of the cursor.
+fn write_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let e = app.docs.writer().editor();
     let plan = crate::core::app::fit::written(app, Pass::Front);
     let span = &plan.shown.spans[cursor_span(&plan.shown.spans, (e.row, e.col))?];
-    name_of(e.lines.get(e.row)?, e.row, e.col, span.row, span.x_of((e.row, e.col)) as u16).map(|name| (name, e.col))
+    name_of(e.lines.get(e.row)?, e.row, e.col, span.row, span.x_of((e.row, e.col)) as u16).map(|name| (name, (e.row, e.col)))
 }
 
-/// Ask the hover of `name` at the char `column` of its line, while the server reads no code:
-/// while it does, nothing shows (NAV-15).
-fn ask(app: &mut App, cmds: &mut Commands, name: Name, column: usize, pointer: bool) {
-    if crate::core::app::lsp::ready(app) && crate::core::app::lsp::send(app, cmds, Kind::Hover, name.line, column) {
+/// Ask the hover of `name` at the char `column` of the line `line`, while the server reads no
+/// code: while it does, nothing shows (NAV-15).
+fn ask(app: &mut App, cmds: &mut Commands, name: Name, (line, column): (usize, usize), pointer: bool) {
+    if crate::core::app::lsp::ready(app) && crate::core::app::lsp::send(app, cmds, Kind::Hover, line, column) {
         let at = here(app);
         update(app, Msg::Asked { name, pointer, at });
     }
@@ -145,7 +165,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     if app.nav.hover().busy() {
         go_on(app, cmds);
     }
-    if shown(app).is_none() {
+    if app.nav.hover().shown().is_none() {
         crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
     }
 }
@@ -157,8 +177,8 @@ fn go_on(app: &mut App, cmds: &mut Commands) {
         return;
     }
     hover_msg(app, cmds, Msg::Follow(here(app)));
-    if let Out::Ask(name, column) = update(app, Msg::Due(app.now.instant)) {
-        ask(app, cmds, name, column, true);
+    if let Out::Ask(name, place) = update(app, Msg::Due(app.now.instant)) {
+        ask(app, cmds, name, place, true);
     }
 }
 
@@ -182,40 +202,40 @@ fn lang(app: &App) -> String {
 /// A key closes the hover; `esc` does nothing else while a hover shows (NAV-14). True when the key
 /// is done.
 pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
-    if k.kind == ratatui::crossterm::event::KeyEventKind::Release || !app.nav.hover().busy() {
+    if k.kind == ratatui::crossterm::event::KeyEventKind::Release {
         return false;
     }
-    let showed = shown(app).is_some();
-    hover_msg(app, cmds, Msg::Close);
-    showed && k.code == KeyCode::Esc && k.modifiers.is_empty() && app.focus == Focus::Note
+    let closed = matches!(hover_msg(app, cmds, Msg::Close), Out::Closed { .. });
+    closed && k.code == KeyCode::Esc && k.modifiers.is_empty() && app.focus == Focus::Note
 }
 
 /// The terminal window lost the focus: the hover goes, and the pause is spent (NAV-14).
 pub(crate) fn focus(app: &mut App, cmds: &mut Commands, focused: bool) {
-    if !focused && app.nav.hover().busy() {
+    if !focused {
         hover_msg(app, cmds, Msg::Close);
     }
 }
 
 /// A press of a button outside the hover closes it (NAV-14).
 pub(crate) fn pressed(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    if app.nav.hover().busy() && !p.on(&Target::Hover) {
+    if !p.on(&Target::Hover) {
         hover_msg(app, cmds, Msg::Close);
     }
 }
 
-/// The wheel: over the hover it scrolls the hover, by `n` rows up or down (NAV-13); over the note
-/// pane it closes the hover, and the code scrolls (NAV-14). True when the hover took it.
+/// The wheel: over the hover that shows it scrolls the hover, by `n` rows up or down (NAV-13);
+/// over the note pane it closes the hover, and the code scrolls (NAV-14). True when the hover took
+/// it.
 pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool, n: usize) -> bool {
-    let on = p.under.iter().find(|u| u.target == Target::Hover).filter(|_| shown(app).is_some());
-    if let Some(at) = on {
+    if let Some(at) = p.under.iter().find(|u| u.target == Target::Hover) {
         let (_, height) = crate::core::ui::code_hover::text_size(at.width, at.height);
-        update(app, Msg::Scroll(if up { -(n as isize) } else { n as isize }, height));
-        // A selection in the hover holds cells, whose text the scroll changes.
-        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
-        return true;
+        if update(app, Msg::Scroll(if up { -(n as isize) } else { n as isize }, height)) == Out::Scrolled {
+            // A selection in the hover holds cells, whose text the scroll changes.
+            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
+            return true;
+        }
     }
-    if app.nav.hover().busy() && p.on(&Target::Pane(Focus::Note)) {
+    if p.on(&Target::Pane(Focus::Note)) {
         hover_msg(app, cmds, Msg::Close);
     }
     false

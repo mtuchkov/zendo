@@ -37,13 +37,20 @@ fn seen(app: &App) -> Seen {
 /// The end of each step: a text whose places the document lacks is asked for, once, while its
 /// server is ready; while its server does not run, the comments show as they are (FILES-120).
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
-    match update(app, Msg::Follow(seen(app))) {
+    let out = update(app, Msg::Follow(seen(app)));
+    route(app, cmds, out);
+}
+
+/// What the comments ask: the tokens of a text from its server, or lines for the document.
+fn route(app: &mut App, cmds: &mut Commands, out: Out) {
+    match out {
         Out::Ask(text) => {
             if crate::core::app::lsp::other(app, cmds, text.0.clone(), crate::core::lsp::Other::Tokens) {
                 update(app, Msg::Asked(text));
             }
         }
         Out::Clear(path) => give(app, cmds, Comments { path, version: None, lines: Vec::new(), rows: window(app) }),
+        Out::Give((path, version), lines) => give(app, cmds, Comments { path, version: Some(version), lines, rows: window(app) }),
         Out::Done => {}
     }
 }
@@ -53,14 +60,13 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// it reads the code, shows nothing: the comments stay as they are, and the text is asked again
 /// once (FILES-120).
 pub(crate) fn answered(app: &mut App, cmds: &mut Commands) {
-    let Some((path, version)) = app.nav.comments().asked().cloned() else { return };
     let lines = match crate::core::app::lsp::answer(app, Want::Tokens) {
-        Some(Answer::Comments(lines)) => lines.clone(),
-        _ => return drop(update(app, Msg::Failed)),
+        Some(Answer::Comments(lines)) => Some(lines.clone()),
+        _ => None,
     };
-    if app.docs.writer().held().is_some_and(|(p, editor)| p == path && editor.version() == version) {
-        give(app, cmds, Comments { path, version: Some(version), lines, rows: window(app) });
-    }
+    let held = app.docs.writer().held().map(|(p, editor)| (p.to_path_buf(), editor.version()));
+    let out = update(app, Msg::Answer { lines, held });
+    route(app, cmds, out);
 }
 
 fn give(app: &mut App, cmds: &mut Commands, comments: Comments) {

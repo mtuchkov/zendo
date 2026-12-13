@@ -142,3 +142,24 @@ fn a_scroll_of_the_hover_ends_its_selection() {
     assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 1));
     assert!(app.pointer.view(Default::default()).sel.is_none());
 }
+
+// NAV-11: the name under a char is its run of letters, digits and `_`, or the one char that is no
+// space: its chars in the line.
+#[test]
+fn the_word_under_a_char_is_its_run_of_letters_digits_and_underscores() {
+    assert_eq!(word_at("    let _ = Store::new();", 14), Some((12, 17)));
+    assert_eq!(word_at("    let _ = Store::new();", 12), Some((12, 17)), "the first char of the word");
+    assert_eq!(word_at("a_1+b", 1), Some((0, 3)), "letters, digits and `_`");
+    assert_eq!(word_at("a + b", 2), Some((2, 3)), "an operator is a name of one char");
+    assert_eq!(word_at("a + b", 1), None, "a space is no name");
+    assert_eq!(word_at("ab", 2), None, "past the end of the line");
+}
+
+// NAV-11: the name of the hover starts on the screen where its first char is.
+#[test]
+fn the_name_under_a_char_starts_where_its_first_char_is() {
+    assert_eq!(name_of("    let _ = Store::new();", 4, 14, 7, 20), Some(Name { line: 4, from: 12, to: 17, row: 7, x: 18 }));
+    assert_eq!(name_of("a + b", 0, 2, 0, 2), Some(Name { line: 0, from: 2, to: 3, row: 0, x: 2 }), "an operator is a name of one char");
+    assert_eq!(name_of("a + b", 0, 1, 0, 1), None, "a space is no name");
+    assert_eq!(name_of("\u{4e2d}\u{6587}ab", 0, 1, 0, 2), Some(Name { line: 0, from: 0, to: 4, row: 0, x: 0 }), "a wide char takes two cells");
+}

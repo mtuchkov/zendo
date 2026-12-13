@@ -41,6 +41,11 @@ pub(crate) fn writes_code(app: &App) -> bool {
     app.docs.writer().mode() == Mode::Write && served(app)
 }
 
+/// The document of the note pane and the version of its text, for the view of navigation (NAV-28).
+fn text(app: &App) -> Option<(&std::path::Path, u64)> {
+    app.docs.files().current().map(|doc| (doc.as_path(), app.docs.writer().editor().version()))
+}
+
 /// The kind of the request that waits for its answer (NAV-7).
 pub fn waits(app: &App) -> Option<Kind> {
     app.nav.waits()
@@ -88,8 +93,8 @@ fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, 
         Mode::Write => app.docs.writer().editor().lines.get(line).cloned(),
         _ => reader_at(app).filter(|(_, _, l, _)| *l == line).map(|(_, text, _, _)| text),
     }?;
-    let n = crate::core::nav::hover::name_of(&text, line, column, 0, 0)?;
-    Some((text.chars().skip(n.from).take(n.to - n.from).collect(), (n.from, n.to)))
+    let (from, to) = hover::word_at(&text, column)?;
+    Some((text.chars().skip(from).take(to - from).collect(), (from, to)))
 }
 
 /// The request that waits ends with no place, and its server forgets it (NAV-7). True when one
@@ -236,9 +241,9 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) 
     // opened in (NAV-33).
     let path = app.docs.files().current().cloned().unwrap_or_default();
     let on = at.and_then(|(line, column)| name_range(app, line, column).map(|(_, range)| (line, range)));
-    let landed = app.nav.landed().filter(|l| on.is_some_and(|(line, range)| l.under(&path, line, range))).cloned();
+    let landed = on.filter(|_| matches!(kind, Kind::Callers | Kind::Callees)).map(|(line, range)| app.nav.update(NavMsg::Call(path, line, range)));
     match (at, landed) {
-        (Some(_), Some(landed)) if matches!(kind, Kind::Callers | Kind::Callees) => drop(ask_calls(app, cmds, kind, landed)),
+        (Some(_), Some(NavOut::Call(Some(landed)))) => drop(ask_calls(app, cmds, kind, landed)),
         (Some((line, column)), _) => drop(ask(app, cmds, kind, line, column)),
         (None, _) => crate::core::app::info::flash(app, "code navigation: the place under the cursor is not known yet; try again"),
     }

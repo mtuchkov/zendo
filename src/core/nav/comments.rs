@@ -1,7 +1,8 @@
 //! The model of the comments of documentation of a code file (docs/zendo/files/files-code-comments.md,
 //! FILES-119, FILES-120): the text of the file whose semantic tokens the server was asked for, so
-//! that one text is asked once. The root reads the note pane, asks the server and gives the places
-//! to the document (`code_comments.rs`).
+//! that one text is asked once, and that its answer goes only to that text. The root reads the note
+//! pane, asks the server and gives the places to the document (`code_comments.rs`).
+use std::ops::Range;
 use std::path::PathBuf;
 
 /// A code file in read mode, and the version of its text.
@@ -26,8 +27,9 @@ pub enum Msg {
     Follow(Seen),
     /// The tokens of the text went to the server.
     Asked(Text),
-    /// The server answered the text that it was asked for with an error.
-    Failed,
+    /// The answer of the server for the text that it was asked for: the lines of its comments, or
+    /// none for an error; `held`: the text that the note pane holds now.
+    Answer { lines: Option<Vec<Range<usize>>>, held: Option<Text> },
 }
 
 /// What the comments ask of the root.
@@ -38,6 +40,8 @@ pub enum Out {
     Ask(Text),
     /// The server of the file does not run: its comments show as they are (FILES-120).
     Clear(PathBuf),
+    /// The lines of the comments of this text go to the document (FILES-119).
+    Give(Text, Vec<Range<usize>>),
 }
 
 /// The text whose tokens the server was asked for last, and the last text whose answer was an
@@ -56,20 +60,26 @@ impl Comments {
                 self.asked = Some(text);
                 Out::Done
             }
-            // A text is asked again once after an error, as `ContentModified` while the server
-            // reads the code; a server that always fails is not asked in a loop.
-            Msg::Failed => {
+            Msg::Answer { lines, held } => self.answer(lines, held),
+        }
+    }
+
+    /// The answer is of the text whose tokens the server was asked for last: its lines go to that
+    /// text while the note pane holds it. A text is asked again once after an error, as
+    /// `ContentModified` while the server reads the code; a server that always fails is not asked
+    /// in a loop.
+    fn answer(&mut self, lines: Option<Vec<Range<usize>>>, held: Option<Text>) -> Out {
+        let Some(asked) = self.asked.clone() else { return Out::Done };
+        match lines {
+            Some(lines) if held.as_ref() == Some(&asked) => Out::Give(asked, lines),
+            Some(_) => Out::Done,
+            None => {
                 if self.failed != self.asked {
                     self.failed = self.asked.take();
                 }
                 Out::Done
             }
         }
-    }
-
-    /// The text whose tokens the server was asked for last: its answer is of that text.
-    pub fn asked(&self) -> Option<&Text> {
-        self.asked.as_ref()
     }
 
     /// A text whose places the document lacks is asked for once, while its server reads no code;

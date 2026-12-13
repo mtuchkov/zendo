@@ -4,7 +4,7 @@
 //! (FILES-120). The root asks the server and opens the places (`app/code_nav.rs`); more places show
 //! in the Symbols tab of the find panel (NAV-6, `app/code_search.rs`).
 use crate::lsp::client::{CallItem, Kind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub mod comments;
 pub mod hover;
@@ -21,6 +21,14 @@ pub struct Nav {
     hover: hover::Hover,
     occ: occ::Occ,
     comments: comments::Comments,
+}
+
+/// What the screen draws of navigation (VIEW-1): the hover over the code (NAV-11, NAV-13), and the
+/// marks of the occurrences of the name under the cursor in the text of the note pane (NAV-28).
+#[derive(Debug, PartialEq, Eq)]
+pub struct View<'a> {
+    pub hover: Option<&'a hover::Shown>,
+    pub marks: &'a [occ::Mark],
 }
 
 /// A request that waits: its kind, where the user asked it, and the name under the cursor then.
@@ -46,7 +54,7 @@ pub struct Landed {
 
 impl Landed {
     /// The name with the chars `from..to` of the line `line` of `path` is the name of the call.
-    pub fn under(&self, path: &std::path::Path, line: usize, (from, to): (usize, usize)) -> bool {
+    fn under(&self, path: &Path, line: usize, (from, to): (usize, usize)) -> bool {
         self.path == path && self.line == line && (from..to).contains(&self.column)
     }
 }
@@ -67,6 +75,9 @@ pub enum Msg {
     /// The document of the note pane shows this version of its text: an edit of the file where a
     /// call opened ends its place (NAV-33).
     Text(Option<(PathBuf, u64)>),
+    /// The user asks the callers or the callees of the name with the chars `from..to` of the line of
+    /// the file: on the name of the call where a call opened, the next level starts there (NAV-33).
+    Call(PathBuf, usize, (usize, usize)),
     /// A message of the hover (NAV-11).
     Hover(hover::Msg),
     /// A message of the occurrences (NAV-28).
@@ -83,6 +94,9 @@ pub enum Out {
     Cancelled(bool),
     /// The kind and the name of the request whose answer counts: the user is where it was asked.
     Counts(Option<(Kind, String)>),
+    /// The place where a call opened, when the user asks the calls of the name of that call: the
+    /// next level of the calls starts there (NAV-33).
+    Call(Option<Landed>),
     /// What the hover tells.
     Hover(hover::Out),
     /// What the occurrences tell.
@@ -101,6 +115,7 @@ impl Nav {
             Msg::Landed(landed) => self.landed = landed,
             Msg::Text(Some((path, version))) => self.text(&path, version),
             Msg::Text(None) => {}
+            Msg::Call(path, line, range) => return Out::Call(self.landed.clone().filter(|l| l.under(&path, line, range))),
             Msg::Hover(msg) => return Out::Hover(self.hover.update(msg)),
             Msg::Occ(msg) => return Out::Occ(self.occ.update(msg)),
             Msg::Comments(msg) => return Out::Comments(self.comments.update(msg)),
@@ -108,14 +123,16 @@ impl Nav {
         Out::Done
     }
 
+    /// What the screen draws, where the note pane shows the text `text`, its document and the
+    /// version of its text: the marks of the occurrences show only in the text that they came for
+    /// (NAV-31).
+    pub fn view(&self, text: Option<(&Path, u64)>) -> View<'_> {
+        View { hover: self.hover.shown(), marks: self.occ.marks(text) }
+    }
+
     /// The kind of the request that waits.
     pub fn waits(&self) -> Option<Kind> {
         self.waits.as_ref().map(|a| a.kind)
-    }
-
-    /// The place where a call opened last (NAV-33).
-    pub fn landed(&self) -> Option<&Landed> {
-        self.landed.as_ref()
     }
 
     pub fn hover(&self) -> &hover::Hover {
@@ -126,13 +143,9 @@ impl Nav {
         &self.occ
     }
 
-    pub fn comments(&self) -> &comments::Comments {
-        &self.comments
-    }
-
     /// The file where a call opened shows the text `version`: the first one counts, another one
     /// ends the place.
-    fn text(&mut self, path: &std::path::Path, version: u64) {
+    fn text(&mut self, path: &Path, version: u64) {
         let Some(landed) = self.landed.as_mut().filter(|l| l.path == path) else { return };
         match landed.version {
             None => landed.version = Some(version),
