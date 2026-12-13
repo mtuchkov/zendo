@@ -334,54 +334,6 @@ pub fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usiz
     (node.kind == Kind::Enum && owner(&node.module) == Some(c)).then_some(found)
 }
 
-/// COMP-5: the variants of the `Msg` and the `Cmd` of each parent that wrap no type of a child.
-fn flat(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
-    let parents = parents(graph);
-    let mut found = Vec::new();
-    let parent_names: BTreeSet<&String> = parents.values().flatten().collect();
-    for p in parent_names {
-        let kids = children(&parents, p);
-        let enums = ["Msg", "Cmd"].map(|name| enum_of(graph, index, p, name));
-        for n in enums.into_iter().flatten() {
-            let node = &graph.nodes[n];
-            let of_kid = |m: usize| owner(&graph.nodes[m].module).is_some_and(|c| kids.contains(c));
-            let holds = sources
-                .iter()
-                .filter(|s| node.module.starts_with(&s.module));
-            let Some(source) = holds.max_by_key(|s| s.module.len()) else {
-                continue;
-            };
-            walk(&source.tree.items, &source.module, &mut |item, module| {
-                let syn::Item::Enum(e) = item else { return };
-                if module != node.module.as_slice() || e.ident != node.name {
-                    return;
-                }
-                for v in &e.variants {
-                    let mut paths = Paths::default();
-                    paths.visit_fields(&v.fields);
-                    let mut types = paths
-                        .0
-                        .iter()
-                        .filter_map(|(p, _)| index.resolve(module, p, None));
-                    if types.any(of_kid) {
-                        continue;
-                    }
-                    found.push(Item {
-                        at: format!("{}:{}", source.file, v.ident.span().start().line),
-                        what: format!("{}::{}", node.id(), v.ident),
-                        detail: "flat".into(),
-                        fix: format!(
-                            "move `{}` into the `{}` of the child of `{p}` that handles it, and wrap that `{}` in one variant (COMP-5)",
-                            v.ident, node.name, node.name
-                        ),
-                    });
-                }
-            });
-        }
-    }
-    found
-}
-
 /// The items of the TEA keys, but the names of `tea_flat_messages` that the baseline keeps.
 pub fn keys(
     graph: &Graph,
@@ -403,7 +355,10 @@ pub fn keys(
             "tea_edges_past_the_parent",
             past_the_parent(graph, index, sources),
         ),
-        ("tea_flat_messages", flat(graph, index, sources)),
+        (
+            "tea_flat_messages",
+            super::tea_flat::flat(graph, index, sources),
+        ),
         (
             "tea_components_without_alone_test",
             super::tea_paths::without_alone_test(graph, index, &parents, tests, &places),
