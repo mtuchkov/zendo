@@ -81,7 +81,7 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
         Side::Tree => app.state.tree,
         Side::Chat => app.agent.view().shown(),
         Side::Delta => app.docs.work().delta_open() && app.docs.files().current().is_some() && app.agent.view().pinned().is_none(),
-        Side::Theme => app.picker.open(),
+        Side::Theme => app.picker.view().list.is_some(),
     };
     // Before the first size of the screen comes, the open side panels are all there.
     let class = if crate::core::app::info::sized(app) { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
@@ -163,7 +163,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
     let right = draw_top_right(f, app, fr, t, area);
 
     // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
-    if app.update.latest().is_some() && !app.picker.open() {
+    if app.update.latest().is_some() && app.picker.view().list.is_none() {
         let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
         let x = area.right().saturating_sub(right + 5 + w);
         if x > area.x + (lead + left.width()) as u16 + 4 {

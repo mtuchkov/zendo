@@ -118,7 +118,7 @@ pub fn sync_label(app: &App) -> Option<String> {
 }
 
 pub fn theme(app: &App) -> &Theme {
-    &THEMES[app.picker.index()]
+    &THEMES[app.picker.view().theme]
 }
 
 pub fn note(app: &App) -> Option<&Note> {

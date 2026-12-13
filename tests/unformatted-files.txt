@@ -349,7 +349,6 @@ src/core/nav/hover_tests.rs
 src/core/nav/occ.rs
 src/core/nav/occ_tests.rs
 src/core/nav_tests.rs
-src/core/picker_tests.rs
 src/core/recaps.rs
 src/core/recaps_tests.rs
 src/core/reviews.rs

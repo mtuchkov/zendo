@@ -130,7 +130,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         sized: false,
         unfit: false,
         side: Default::default(),
-        picker: Default::default(),
+        picker: crate::core::picker::ThemePicker::new(THEMES.len()),
         state: Default::default(),
         update: crate::core::version::Update::of_build(dev, release),
         focus: Default::default(),

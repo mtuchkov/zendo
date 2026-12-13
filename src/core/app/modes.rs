@@ -49,8 +49,8 @@ pub fn picker_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::picker::
             Out::Opened => {
                 crate::core::app::fonts::fonts_msg(app, cmds, crate::core::fonts::Msg::Look);
             }
-            Out::Keep(name) => {
-                app.state.theme = name.to_string();
+            Out::Keep(index) => {
+                app.state.theme = THEMES[index].name.to_string();
                 crate::core::app::cmd::save_state(app, cmds);
             }
         }
