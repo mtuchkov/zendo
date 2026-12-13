@@ -52,17 +52,17 @@ fn seen(app: &App) -> Option<Seen> {
 /// the cursor moved or the text changed.
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = if applies(app) { seen(app) } else { None };
-    let (seen, on) = match seen.as_ref().map(|s| app.nav.occ().known(s).cloned()) {
-        Some(Some(known)) => (seen, known),
+    let (now, ready) = (app.now.instant, crate::core::app::lsp::ready(app));
+    let mut out = update(app, Msg::Cursor { seen: seen.clone(), on: None, now, ready });
+    if out == Out::Look {
         // A place that is not known yet is looked for again at the next step.
-        Some(None) => cursor_name(app).map_or((None, None), |on| (seen, on)),
-        None => (None, None),
-    };
-    let ready = crate::core::app::lsp::ready(app);
-    match update(app, Msg::Cursor { seen, on, now: app.now.instant, ready }) {
+        let (seen, on) = cursor_name(app).map_or((None, None), |on| (seen, on));
+        out = update(app, Msg::Cursor { seen, on: Some(on), now, ready });
+    }
+    match out {
         Out::Ask(at) => drop(crate::core::app::lsp::send(app, cmds, Kind::Highlights, at.line, at.from)),
         Out::Cancelled => crate::core::app::lsp::cancel(app, cmds, Want::Occurrences),
-        Out::Done => {}
+        Out::Done | Out::Look => {}
     }
 }
 

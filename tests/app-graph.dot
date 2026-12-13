@@ -4562,7 +4562,6 @@ digraph app {
   "core::app::code_nav::comments::fn" -> "core::nav::comments::Seen" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::nav::comments::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::nav::comments::Out" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::nav::Nav" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::nav::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::nav::Out" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -4593,7 +4592,6 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Spot" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::fn" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Name" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Name" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Here" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Shown" [label="uses"];
@@ -8047,7 +8045,6 @@ digraph app {
   "core::nav::occ::Msg" -> "lsp::symbols::Occurrence" [label="has"];
   "core::nav::occ::Out" -> "core::nav::occ::At" [label="has"];
   "core::nav::Nav" -> "core::nav::comments::Comments" [label="has"];
-  "core::nav::Nav" -> "core::nav::comments::Comments" [label="uses"];
   "core::nav::Nav" -> "core::nav::hover::Spot" [label="uses"];
   "core::nav::Nav" -> "core::nav::hover::Hover" [label="has"];
   "core::nav::Nav" -> "core::nav::hover::Hover" [label="reads"];
@@ -8059,7 +8056,6 @@ digraph app {
   "core::nav::Nav" -> "core::nav::Asked" [label="has"];
   "core::nav::Nav" -> "core::nav::Asked" [label="uses"];
   "core::nav::Nav" -> "core::nav::Landed" [label="has"];
-  "core::nav::Nav" -> "core::nav::Landed" [label="uses"];
   "core::nav::Nav" -> "core::nav::Msg" [label="uses"];
   "core::nav::Nav" -> "core::nav::Out" [label="uses"];
   "core::nav::Nav" -> "lsp::client::Kind" [label="uses"];
@@ -8077,6 +8073,7 @@ digraph app {
   "core::nav::Out" -> "core::nav::comments::Out" [label="has"];
   "core::nav::Out" -> "core::nav::hover::Out" [label="has"];
   "core::nav::Out" -> "core::nav::occ::Out" [label="has"];
+  "core::nav::Out" -> "core::nav::Landed" [label="has"];
   "core::nav::Out" -> "lsp::client::Kind" [label="has"];
   "core::picker::ThemePicker" -> "core::picker::Msg" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Out" [label="uses"];

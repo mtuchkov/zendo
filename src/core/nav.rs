@@ -54,7 +54,7 @@ pub struct Landed {
 
 impl Landed {
     /// The name with the chars `from..to` of the line `line` of `path` is the name of the call.
-    pub fn under(&self, path: &std::path::Path, line: usize, (from, to): (usize, usize)) -> bool {
+    fn under(&self, path: &Path, line: usize, (from, to): (usize, usize)) -> bool {
         self.path == path && self.line == line && (from..to).contains(&self.column)
     }
 }
@@ -75,6 +75,9 @@ pub enum Msg {
     /// The document of the note pane shows this version of its text: an edit of the file where a
     /// call opened ends its place (NAV-33).
     Text(Option<(PathBuf, u64)>),
+    /// The user asks the callers or the callees of the name with the chars `from..to` of the line of
+    /// the file: on the name of the call where a call opened, the next level starts there (NAV-33).
+    Call(PathBuf, usize, (usize, usize)),
     /// A message of the hover (NAV-11).
     Hover(hover::Msg),
     /// A message of the occurrences (NAV-28).
@@ -91,6 +94,9 @@ pub enum Out {
     Cancelled(bool),
     /// The kind and the name of the request whose answer counts: the user is where it was asked.
     Counts(Option<(Kind, String)>),
+    /// The place where a call opened, when the user asks the calls of the name of that call: the
+    /// next level of the calls starts there (NAV-33).
+    Call(Option<Landed>),
     /// What the hover tells.
     Hover(hover::Out),
     /// What the occurrences tell.
@@ -109,6 +115,7 @@ impl Nav {
             Msg::Landed(landed) => self.landed = landed,
             Msg::Text(Some((path, version))) => self.text(&path, version),
             Msg::Text(None) => {}
+            Msg::Call(path, line, range) => return Out::Call(self.landed.clone().filter(|l| l.under(&path, line, range))),
             Msg::Hover(msg) => return Out::Hover(self.hover.update(msg)),
             Msg::Occ(msg) => return Out::Occ(self.occ.update(msg)),
             Msg::Comments(msg) => return Out::Comments(self.comments.update(msg)),
@@ -128,11 +135,6 @@ impl Nav {
         self.waits.as_ref().map(|a| a.kind)
     }
 
-    /// The place where a call opened last (NAV-33).
-    pub fn landed(&self) -> Option<&Landed> {
-        self.landed.as_ref()
-    }
-
     pub fn hover(&self) -> &hover::Hover {
         &self.hover
     }
@@ -141,13 +143,9 @@ impl Nav {
         &self.occ
     }
 
-    pub fn comments(&self) -> &comments::Comments {
-        &self.comments
-    }
-
     /// The file where a call opened shows the text `version`: the first one counts, another one
     /// ends the place.
-    fn text(&mut self, path: &std::path::Path, version: u64) {
+    fn text(&mut self, path: &Path, version: u64) {
         let Some(landed) = self.landed.as_mut().filter(|l| l.path == path) else { return };
         match landed.version {
             None => landed.version = Some(version),

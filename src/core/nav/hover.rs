@@ -150,10 +150,14 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     Done,
-    /// The pause on this name, at the char of its line, is over: ask its hover.
-    Ask(Name, usize),
+    /// The pause on this name is over: ask its hover at this line and char.
+    Ask(Name, (usize, usize)),
     /// The request that waited is not wanted any more: the parent cancels it at its server.
     Cancelled,
+    /// The hover that showed went (NAV-14); `cancelled`: the request that waited as well.
+    Closed { cancelled: bool },
+    /// The hover took the wheel: its scroll changed, or it stands at its end (NAV-13).
+    Scrolled,
 }
 
 impl Hover {
@@ -165,7 +169,7 @@ impl Hover {
             Msg::Answer(text, here) => self.answer(text, &here),
             Msg::Close => return self.close(),
             Msg::Follow(here) => return self.follow(&here),
-            Msg::Scroll(by, height) => self.showing.iter_mut().map(|s| &mut s.shown).for_each(|s| s.scroll = s.scroll.saturating_add_signed(by).min(s.rows.len().saturating_sub(height))),
+            Msg::Scroll(by, height) => return self.scroll(by, height),
         }
         Out::Done
     }
@@ -212,7 +216,7 @@ impl Hover {
         match self.rest.as_mut().filter(|r| !r.asked && now >= r.since + PAUSE) {
             Some(rest) => {
                 rest.asked = true;
-                Out::Ask(rest.name.clone(), rest.column)
+                Out::Ask(rest.name.clone(), (rest.name.line, rest.column))
             }
             None => Out::Done,
         }
@@ -228,12 +232,21 @@ impl Hover {
     }
 
     fn close(&mut self) -> Out {
-        self.showing = None;
+        let showed = self.showing.take().is_some();
         if let Some(rest) = &mut self.rest {
             rest.asked = true;
         }
         let waits = self.asked.is_some();
-        self.drop_asked(waits)
+        match (showed, self.drop_asked(waits)) {
+            (true, out) => Out::Closed { cancelled: out == Out::Cancelled },
+            (false, out) => out,
+        }
+    }
+
+    fn scroll(&mut self, by: isize, height: usize) -> Out {
+        let Some(s) = self.showing.as_mut().map(|s| &mut s.shown) else { return Out::Done };
+        s.scroll = s.scroll.saturating_add_signed(by).min(s.rows.len().saturating_sub(height));
+        Out::Scrolled
     }
 
     fn follow(&mut self, here: &Here) -> Out {

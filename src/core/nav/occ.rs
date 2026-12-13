@@ -44,7 +44,7 @@ struct Rest {
 
 /// What the place of the cursor depends on: the document, the version of its text, write mode and
 /// the cursor. While it stays, the name under the cursor stays, and the parent does not look for
-/// it again.
+/// it again (`Out::Look`).
 pub type Seen = (PathBuf, u64, bool, (usize, usize));
 
 /// The occurrences of the name under the cursor.
@@ -61,8 +61,9 @@ pub struct Occ {
 pub enum Msg {
     /// The cursor, seen as `seen` (none: the occurrences do not apply), is on the name `on`, or on
     /// none, at `now`; `ready`: the server reads no code. A pause that is over asks once while the
-    /// server is ready (NAV-28, NAV-31).
-    Cursor { seen: Option<Seen>, on: Option<At>, now: Instant, ready: bool },
+    /// server is ready (NAV-28, NAV-31). `on` is none where the parent did not look for the name:
+    /// the name of a cursor seen the same is known, and a cursor seen anew asks for a look.
+    Cursor { seen: Option<Seen>, on: Option<Option<At>>, now: Instant, ready: bool },
     /// The answer of the server for the name where the cursor rests.
     Answer(Vec<Occurrence>),
 }
@@ -75,12 +76,22 @@ pub enum Out {
     Ask(At),
     /// The request that went is not wanted any more: the parent cancels it at its server.
     Cancelled,
+    /// The cursor is seen anew: the parent looks for the name under it, and tells it again.
+    Look,
 }
 
 impl Occ {
     pub fn update(&mut self, msg: Msg) -> Out {
         match msg {
             Msg::Cursor { seen, on, now, ready } => {
+                let on = match (on, &seen) {
+                    (Some(on), _) => on,
+                    (None, None) => None,
+                    (None, Some(seen)) => match self.known(seen) {
+                        Some(on) => on.clone(),
+                        None => return Out::Look,
+                    },
+                };
                 self.seen = seen.map(|seen| (seen, on.clone()));
                 self.cursor(on, now, ready)
             }
@@ -118,7 +129,7 @@ impl Occ {
     }
 
     /// The name under the cursor, where the cursor was seen as `seen` last.
-    pub fn known(&self, seen: &Seen) -> Option<&Option<At>> {
+    fn known(&self, seen: &Seen) -> Option<&Option<At>> {
         self.seen.as_ref().filter(|(was, _)| was == seen).map(|(_, on)| on)
     }
 

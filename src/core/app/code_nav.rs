@@ -41,8 +41,7 @@ pub(crate) fn writes_code(app: &App) -> bool {
     app.docs.writer().mode() == Mode::Write && served(app)
 }
 
-/// The text of the note pane, its document and the version of its text: the view of navigation
-/// shows the marks of the occurrences only in the text that they came for (NAV-28).
+/// The document of the note pane and the version of its text, for the view of navigation (NAV-28).
 fn text(app: &App) -> Option<(&std::path::Path, u64)> {
     app.docs.files().current().map(|doc| (doc.as_path(), app.docs.writer().editor().version()))
 }
@@ -242,9 +241,9 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) 
     // opened in (NAV-33).
     let path = app.docs.files().current().cloned().unwrap_or_default();
     let on = at.and_then(|(line, column)| name_range(app, line, column).map(|(_, range)| (line, range)));
-    let landed = app.nav.landed().filter(|l| on.is_some_and(|(line, range)| l.under(&path, line, range))).cloned();
+    let landed = on.filter(|_| matches!(kind, Kind::Callers | Kind::Callees)).map(|(line, range)| app.nav.update(NavMsg::Call(path, line, range)));
     match (at, landed) {
-        (Some(_), Some(landed)) if matches!(kind, Kind::Callers | Kind::Callees) => drop(ask_calls(app, cmds, kind, landed)),
+        (Some(_), Some(NavOut::Call(Some(landed)))) => drop(ask_calls(app, cmds, kind, landed)),
         (Some((line, column)), _) => drop(ask(app, cmds, kind, line, column)),
         (None, _) => crate::core::app::info::flash(app, "code navigation: the place under the cursor is not known yet; try again"),
     }
