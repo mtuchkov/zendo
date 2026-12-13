@@ -171,6 +171,10 @@ impl Builder<'_> {
     ) {
         for (path, line) in paths.0 {
             if let Some(to) = self.index.resolve(module, &path, this) {
+                // A constant in a field type (`[u8; N]`) is a use: a type has no free code.
+                let free = self.index.nodes[to].kind == Kind::Free;
+                let kind = if free { EdgeKind::Uses } else { kind };
+                let via = String::new();
                 self.add(
                     file,
                     line,
@@ -178,7 +182,7 @@ impl Builder<'_> {
                         from,
                         to,
                         kind,
-                        via: String::new(),
+                        via,
                     },
                 );
             }
@@ -341,6 +345,15 @@ impl Builder<'_> {
         body.block
             .into_iter()
             .for_each(|block| paths.visit_block(block));
+        // A local name (a parameter, a `let`, a closure parameter) names no free item.
+        let mut locals = Locals::default();
+        locals.visit_signature(body.sig);
+        body.block
+            .into_iter()
+            .for_each(|block| locals.visit_block(block));
+        paths
+            .0
+            .retain(|(path, _)| !matches!(&path[..], [name] if locals.0.contains(name)));
         self.named(
             body.file,
             &body.module,
@@ -397,6 +410,17 @@ impl Builder<'_> {
                 .or_default()
                 .push(method);
         }
+    }
+}
+
+/// The names that the patterns of a function bind.
+#[derive(Default)]
+struct Locals(BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for Locals {
+    fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
+        self.0.insert(pat.ident.to_string());
+        syn::visit::visit_pat_ident(self, pat);
     }
 }
 

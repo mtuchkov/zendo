@@ -85,6 +85,15 @@ fn fan_out(graph: &Graph) -> String {
     format!("| Type | Fan-out | Fan-in | Instability |\n| --- | ---: | ---: | ---: |\n{rows}")
 }
 
+/// The name of a target in a table: the name of a type, or `<module>::fn` for free code.
+fn target(node: &super::Node) -> String {
+    if node.kind == Kind::Free {
+        node.id()
+    } else {
+        node.name.clone()
+    }
+}
+
 /// The pairs of a group: the inner ones, all that start in it, and the targets of the leaving
 /// edges by their group.
 type Cohesion = (usize, usize, BTreeMap<String, BTreeSet<String>>);
@@ -113,7 +122,7 @@ fn cohesion(graph: &Graph, of: &dyn Fn(&[String]) -> Option<String>) -> String {
                 .2
                 .entry(group(&b.module))
                 .or_default()
-                .insert(format!("{}{via}", b.name));
+                .insert(format!("{}{via}", target(b)));
         }
     }
     let mut rows: Vec<(f64, String, String)> = groups

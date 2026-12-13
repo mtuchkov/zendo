@@ -287,13 +287,15 @@ impl Index {
             return syn::Item::Use(u);
         };
         let name = path.ident.to_string();
+        // A child module comes before a `use` name: `pub use ask::{Question, ask};` names the
+        // module `ask`, not the function `ask` that the same item brings.
         let from = match known.iter().find(|(alias, _)| *alias == name) {
             _ if name == "zendo" => vec!["crate".to_string()],
+            _ if self.modules.contains(&child(module, &name)) => vec!["self".to_string(), name],
             Some((_, Some(full))) => ["crate".to_string()]
                 .into_iter()
                 .chain(full.iter().cloned())
                 .collect(),
-            _ if self.modules.contains(&child(module, &name)) => vec!["self".to_string(), name],
             _ => return syn::Item::Use(u),
         };
         u.tree = nest(&from, (*path.tree).clone());
@@ -368,7 +370,7 @@ impl Index {
         if self.modules.contains(&child(module, &path[0])) {
             return self.absolute(&[module, path].concat(), seen);
         }
-        if let Some(found) = self.lookup(module, &path[0], seen) {
+        if let Some(found) = self.lookup(module, &path[0], path.len() == 1, seen) {
             return Some(found);
         }
         let globbed = self
@@ -385,13 +387,30 @@ impl Index {
             .take_while(|&n| self.modules.contains(&path[..=n]))
             .count();
         let (module, name) = (&path[..depth], path.get(depth)?);
-        self.lookup(module, name, seen)
+        self.lookup(module, name, depth + 1 == path.len(), seen)
             .or_else(|| self.below(module, name))
     }
 
     /// The type `name` that `module` declares, or its free code when `name` is a free item of it,
-    /// or what it brings with a `use`, an alias or a glob.
-    fn lookup(&self, module: &[String], name: &str, seen: &mut BTreeSet<Place>) -> Option<usize> {
+    /// or what it brings with a `use`, an alias or a glob. A free item is only the last name of a
+    /// path (`last`): a name with more after it is a type or a module.
+    fn lookup(
+        &self,
+        module: &[String],
+        name: &str,
+        last: bool,
+        seen: &mut BTreeSet<Place>,
+    ) -> Option<usize> {
+        let found = self.lookup_any(module, name, seen);
+        found.filter(|&id| last || self.nodes[id].kind != Kind::Free)
+    }
+
+    fn lookup_any(
+        &self,
+        module: &[String],
+        name: &str,
+        seen: &mut BTreeSet<Place>,
+    ) -> Option<usize> {
         if !seen.insert((module.to_vec(), name.to_string())) {
             return None;
         }
@@ -411,7 +430,9 @@ impl Index {
             return self.absolute(full.as_deref()?, seen);
         }
         let globs: Vec<Vec<String>> = self.globs(module).cloned().collect();
-        globs.iter().find_map(|glob| self.lookup(glob, name, seen))
+        globs
+            .iter()
+            .find_map(|glob| self.lookup_any(glob, name, seen))
     }
 
     /// The type `name` in the nearest module under `module`, which `module` re-exports in a way

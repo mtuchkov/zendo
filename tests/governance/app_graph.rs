@@ -269,6 +269,24 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         std::fs::write("tests/app-graph.md", report::markdown(&graph, &keys)).unwrap();
         std::fs::write("tests/app-graph.dot", report::dot(&graph)).unwrap();
     }
+    // A type has no free code: an edge `has` or `implements` into it is a wrong resolution.
+    let into_free = graph.edges.keys().filter(|edge| {
+        let free = graph.nodes[edge.to].kind == nodes::Kind::Free;
+        free && matches!(edge.kind, EdgeKind::Has | EdgeKind::Implements)
+    });
+    let wrong: Vec<String> = into_free
+        .map(|edge| {
+            format!(
+                "{} → {}",
+                graph.nodes[edge.from].id(),
+                graph.nodes[edge.to].id()
+            )
+        })
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "has or implements into free code: {wrong:?}"
+    );
     for (key, items) in &keys {
         let found: Vec<(String, usize)> = items.iter().map(|item| (item.line(), 1)).collect();
         crate::core_source::check_in(BASELINE, key, &found);
@@ -633,4 +651,39 @@ fn the_report_lists_the_items_of_each_key() {
         !section.contains("src/core/app.rs"),
         "no place in the code: {section}"
     );
+}
+
+// COMP-2: a module and a function with the same name (`pub use ask::{Question, ask};`): a path
+// through the module names the type, and a free item is only the last name of a path; a constant
+// in a field type is a use, not a part that the type has.
+#[test]
+fn a_free_item_is_only_the_last_name_of_a_path() {
+    let graph = fixture(&[
+        ("x", "mod ask;\npub use ask::{Question, ask};\n"),
+        ("x::ask", "pub struct Question;\npub fn ask() {}\n"),
+        (
+            "core::a",
+            "pub const N: usize = 2;\npub struct A { q: crate::x::Question, v: [u8; N] }\n",
+        ),
+    ]);
+    assert_eq!(
+        edges_of(&graph, EdgeKind::Has),
+        ["core::a::A → x::ask::Question"]
+    );
+    assert_eq!(
+        edges_of(&graph, EdgeKind::Uses),
+        ["core::a::A → core::a::fn"]
+    );
+}
+
+// COMP-2: a parameter, a `let` and a closure parameter are local names: they name no free item
+// that a glob or a `use` brings.
+#[test]
+fn a_local_name_is_no_free_item() {
+    let a = "use super::b::*;\nuse super::b::third;\n\
+             pub fn run(plain: u8) -> u8 { let other = 1; let f = |third: u8| third; \
+             f(plain + other) }\n";
+    let b = "pub fn plain() {}\npub fn other() {}\npub fn third() {}\n";
+    let graph = fixture(&[("core::a", a), ("core::b", b)]);
+    assert_eq!(edges_of(&graph, EdgeKind::Uses), Vec::<String>::new());
 }

@@ -7,10 +7,10 @@
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
 # src/ (COMP-2, CORE-1).
-graph_cross_edges = 1488
+graph_cross_edges = 1491
 
 # The same between two different components of src/core, without `shared` (COMP-2).
-graph_core_cross_edges = 1050
+graph_core_cross_edges = 1049
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
