@@ -25,9 +25,15 @@ file of `docs/` still runs both parts: the architect and the reviewer say so.
 
 ## Part I: TEA
 
-The architect reads `AGENTS.md` (section "Architecture: the core and the runtime"), ADR 0028 and
-`docs/zendo/internals/core-and-runtime.md`, and checks each changed file of `src/` and `tests/`
-against each rule of them. In particular:
+The architect starts from the diff of `tests/app-graph.md` and `tests/graph-baseline.toml`
+(`git diff origin/main...HEAD -- tests/app-graph.md tests/graph-baseline.toml`): each edge
+between components that comes or goes, each item of a key `tea_*` that comes or goes, each change
+of the component tree, and each number that changes. The pull request names each changed edge
+between components; a number goes only down.
+
+Then the architect reads `AGENTS.md` (section "Architecture: the core and the runtime"), ADR 0028
+and `docs/zendo/internals/core-and-runtime.md`, and checks each changed file of `src/` and
+`tests/` against each rule of them. In particular:
 
 - CORE-1: the core makes no file, process, network, clock, thread, channel or terminal call, and
   does not use the asynchronous runtime (tokio). New IO lives in `src/runtime`, or in a module that
@@ -56,8 +62,10 @@ against each rule of them. In particular:
   core but `esc`: keys come from the actions of the keymap.
 - COMP-4: a test of a component gives its model and a message, and checks its model, its commands
   and its out-messages, with no other component.
-- `tests/governance/core_source.rs` and `tests/governance/core_update.rs` pass; the numbers of `tests/core-baseline.toml`
-  do not go up, and a change that removes an old pattern lowers its number in the same commit.
+- `tests/governance/core_source.rs`, `tests/governance/core_update.rs` and
+  `tests/governance/app_graph.rs` pass; the numbers of `tests/core-baseline.toml` and
+  `tests/graph-baseline.toml` do not go up (`.githooks/baseline-check.sh --base <merge base>`),
+  and a change that removes an old pattern lowers its number in the same commit.
 
 Code of the pull requests merged since the core and the runtime came (issue #160) gets the same
 review line by line, also where the change only touches it. IF a finding of part I cannot be fixed

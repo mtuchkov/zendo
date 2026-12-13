@@ -56,9 +56,38 @@ jobs:
         fi
         .githooks/format-check.sh --base "$base"
 
-  # The jobs: `lint` runs clippy on Linux; `format` checks the format of the code; `test` runs the
-  # tests on Linux in four parts, each on a runner of its own: the run of all tests needs about 10
-  # minutes on the 4 cores of one runner. Each part builds the tests itself, from a shared cache.
+  # The check of the baselines (.githooks/baseline-check.sh, issue #223): no number of
+  # tests/graph-baseline.toml or tests/core-baseline.toml goes above its value at the merge base
+  # of a pull request, or at the commit before a push, and no named exception is new. The merge
+  # base needs the whole history.
+  baselines:
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Check that no number of the baselines goes up and no named exception is new
+      env:
+        EVENT: ${{ github.event_name }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        if [ "$EVENT" = pull_request ]; then
+          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+        else
+          base=$(git rev-parse HEAD^)
+        fi
+        .githooks/baseline-check.sh --base "$base"
+
+  # The jobs: `lint` runs clippy on Linux; `format` checks the format of the code; `baselines`
+  # checks that no number of the baselines goes up; `test` runs the tests on Linux in four parts,
+  # each on a runner of its own: the run of all tests needs about 10 minutes on the 4 cores of one
+  # runner. Each part builds the tests itself, from a shared cache.
   # `macos` runs clippy, the tests and the doctests on macOS, in two parts (issue #203;
   # tests/governance/workflows.rs checks it).
   test:

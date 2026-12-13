@@ -415,7 +415,7 @@ impl Builder<'_> {
 
 /// The names that the patterns of a function bind.
 #[derive(Default)]
-struct Locals(BTreeSet<String>);
+pub struct Locals(pub BTreeSet<String>);
 
 impl<'ast> Visit<'ast> for Locals {
     fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {

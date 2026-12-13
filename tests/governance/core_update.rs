@@ -77,7 +77,7 @@ pub(crate) fn parse(file: &Path) -> syn::File {
     syn::parse_file(&std::fs::read_to_string(file).unwrap()).unwrap()
 }
 
-fn type_name(ty: &syn::Type) -> Option<String> {
+pub(crate) fn type_name(ty: &syn::Type) -> Option<String> {
     match ty {
         syn::Type::Path(named) => named.path.segments.last().map(|segment| segment.ident.unraw().to_string()),
         _ => None,

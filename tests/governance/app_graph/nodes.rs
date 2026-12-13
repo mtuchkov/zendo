@@ -26,6 +26,7 @@ pub enum Kind {
 }
 
 /// A node of the graph: a type, or the free code of a module.
+#[derive(Clone)]
 pub struct Node {
     pub module: Vec<String>,
     pub name: String,
