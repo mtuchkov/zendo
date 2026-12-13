@@ -55,14 +55,14 @@ pub struct Start {
     /// The audio output that the music of the loop opens: the one of the system. A test of the
     /// loop gives the output that plays nothing and opens at once, so that its start is the same
     /// on a machine with a sound server and on one with none (LOFI-3).
-    #[default(crate::music::Output::System)]
-    pub music: crate::music::Output,
+    #[default(crate::core::music::Output::System)]
+    pub music: crate::core::music::Output,
 }
 
 /// The start plays the music (LOFI-11): it opens its output `music` here, not in `init`, so tests
 /// of the core play nothing, and the tip menu starts: their commands go after the first commands
 /// of the core.
-pub(super) fn started(app: &mut App, music: crate::music::Output) -> Vec<crate::core::app::Cmd> {
+pub(super) fn started(app: &mut App, music: crate::core::music::Output) -> Vec<crate::core::app::Cmd> {
     let ((), commands) = super::stepped(crate::core::app::step::run(app, |app, cmds| {
         crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(music));
         crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);

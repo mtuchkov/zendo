@@ -320,14 +320,14 @@ async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
 
 #[tokio::test]
 async fn the_music_output_comes_to_the_core_by_itself() {
-    // LOFI-3, ASYNC-1 (8.5): the core hears that the output of the music opened, with no tick of
-    // the loop.
+    // LOFI-3, ASYNC-1 (8.5), COMP-6: the core hears that the output of the music opened, with no
+    // tick of the loop, as a message of the music that the root wraps.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::default(), results);
-    executor.run(Cmd::Music(crate::music::Ask::Start(crate::music::Output::Test)));
+    executor.run(Cmd::Music(crate::core::music::Cmd::Start(crate::core::music::Output::Test)));
     let told = answers.try_recv().ok();
     executor.finish(LIMIT);
-    assert!(matches!(told, Some(Msg::MusicOutput(true))), "{told:?}");
+    assert!(matches!(told, Some(Msg::Music(crate::core::music::Msg::Output(true)))), "{told:?}");
 }
 
 /// As `slow`; a write of the text "boom" panics, as a defect in a command does.

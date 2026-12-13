@@ -41,7 +41,7 @@ impl Services {
     pub fn new(sink: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = sink.clone();
-        let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
+        let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::Music(crate::core::music::Msg::Output(open))))));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
         let servers = super::lsp_servers::Servers::new(sink.clone());

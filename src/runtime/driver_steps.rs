@@ -222,7 +222,6 @@ settled! {
     fn sync_visit(&mut self) = crate::core::work::sync_visit;
     fn end_visit(&mut self) = crate::core::work::end_visit;
     fn attention_msg(&mut self, msg: crate::core::attention::Msg) = crate::core::app::attention::attention_msg;
-    fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::core::app::music::music_msg;
     fn reload(&mut self) = crate::core::app::files::reload;
     fn scan_tree(&mut self) = crate::core::app::info::scan_tree;
     fn load_structure(&mut self) = crate::core::app::tree::load_structure;

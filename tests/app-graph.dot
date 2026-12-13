@@ -1301,6 +1301,8 @@ digraph app {
   }
   subgraph cluster_251 {
     label="core::music";
+    "core::music::Output" [label="Output"];
+    "core::music::Cmd" [label="Cmd"];
     "core::music::Msg" [label="Msg"];
     "core::music::Out" [label="Out"];
   }
@@ -2132,9 +2134,7 @@ digraph app {
     label="music";
     "music::fn" [label="fn", shape=note];
     "music::State" [label="State"];
-    "music::Output" [label="Output"];
     "music::Control" [label="Control"];
-    "music::Ask" [label="Ask"];
     "music::Player" [label="Player"];
     "music::Music" [label="Music"];
   }
@@ -4444,6 +4444,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::lsp::msgs::LspCmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::music::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::tabs::whose::Files" [label="has"];
@@ -4453,7 +4454,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "docs::tree::base::Ask" [label="has"];
   "core::app::cmd::Cmd" -> "docs::tree::scan::Scan" [label="has"];
   "core::app::cmd::Cmd" -> "keys::seq::KeySeq" [label="has"];
-  "core::app::cmd::Cmd" -> "music::Ask" [label="has"];
   "core::app::cmd::Cmd" -> "setup::config::profile::Kind" [label="has"];
   "core::app::cmd::Cmd" -> "setup::config::repo_file::Sources" [label="has"];
   "core::app::cmd::Cmd" -> "telemetry::Event" [label="has"];
@@ -6057,6 +6057,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::docs::large::LargeMsg" [label="has"];
   "core::app::msg::Msg" -> "core::editor::geometry::notes::Annotated" [label="has"];
   "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
+  "core::app::msg::Msg" -> "core::music::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::msg::Msg" -> "core::syntax_ask::SyntaxMsg" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
@@ -6662,7 +6663,6 @@ digraph app {
   "core::app::step::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::step::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::step::fn" -> "core::editor::Msg" [label="uses"];
-  "core::app::step::fn" -> "core::music::Msg" [label="uses"];
   "core::app::step::fn" -> "core::shared::At" [label="reads"];
   "core::app::step::fn" -> "core::shared::At" [label="uses"];
   "core::app::step::fn" -> "core::side::Msg" [label="uses"];
@@ -7926,8 +7926,9 @@ digraph app {
   "core::meta::Metadata" -> "core::meta::Msg" [label="uses"];
   "core::meta::Metadata" -> "core::meta::Out" [label="uses"];
   "core::meta::Msg" -> "core::meta::Meta" [label="has"];
-  "core::music::Msg" -> "music::Output" [label="has"];
-  "core::music::Out" -> "music::Ask" [label="has"];
+  "core::music::Cmd" -> "core::music::Output" [label="has"];
+  "core::music::Msg" -> "core::music::Output" [label="has"];
+  "core::music::Out" -> "core::music::Cmd" [label="has"];
   "core::names::fn" -> "core::names::Asked" [label="uses"];
   "core::names::fn" -> "core::shared::items::Items" [label="uses"];
   "core::names::fn" -> "core::shared::Item" [label="uses"];
@@ -9627,7 +9628,6 @@ digraph app {
   "main::fn" -> "main::Run" [label="uses"];
   "main::fn" -> "main::args::fn" [label="uses"];
   "main::fn" -> "mcp::fn" [label="uses"];
-  "main::fn" -> "music::Output" [label="uses"];
   "main::fn" -> "repo::Limits" [label="uses"];
   "main::fn" -> "repo::fn" [label="uses"];
   "main::fn" -> "runtime::clock::fn" [label="uses"];
@@ -9689,20 +9689,19 @@ digraph app {
   "music::fn" -> "music::synth::Synth" [label="uses"];
   "music::Control" -> "music::fn" [label="uses"];
   "music::Control" -> "music::tell::Teller" [label="has"];
-  "music::Ask" -> "music::Output" [label="has"];
-  "music::Player" -> "music::Output" [label="uses"];
+  "music::Player" -> "core::music::Output" [label="uses"];
+  "music::Player" -> "core::music::Cmd" [label="uses"];
   "music::Player" -> "music::Control" [label="has"];
   "music::Player" -> "music::Control" [label="reads"];
   "music::Player" -> "music::Control" [label="uses"];
-  "music::Player" -> "music::Ask" [label="uses"];
   "music::Player" -> "music::output::fn" [label="uses"];
   "music::Player" -> "music::tell::Teller" [label="has"];
   "music::Player" -> "music::tell::Teller" [label="uses"];
+  "music::Music" -> "core::music::Output" [label="uses"];
+  "music::Music" -> "core::music::Cmd" [label="uses"];
   "music::Music" -> "core::music::Msg" [label="uses"];
   "music::Music" -> "core::music::Out" [label="uses"];
   "music::Music" -> "music::State" [label="uses"];
-  "music::Music" -> "music::Output" [label="uses"];
-  "music::Music" -> "music::Ask" [label="uses"];
   "music::Music" -> "setup::config::UserConfig" [label="reads"];
   "music::Music" -> "setup::config::UserConfig" [label="uses"];
   "music::output::fn" -> "music::fn" [label="uses"];
@@ -9925,6 +9924,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::docs::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::read::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::music::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::shared::At" [label="has"];
   "runtime::driver::Driver" -> "core::shared::At" [label="reads"];
   "runtime::driver::Driver" -> "core::shared::At" [label="uses"];
@@ -10420,6 +10420,7 @@ digraph app {
   "runtime::services::Services" -> "core::app::msg::Msg" [label="uses"];
   "runtime::services::Services" -> "core::app::sub::Sub" [label="uses"];
   "runtime::services::Services" -> "core::lsp::msgs::LspCmd" [label="uses"];
+  "runtime::services::Services" -> "core::music::Msg" [label="uses"];
   "runtime::services::Services" -> "core::terms_io::TermCmd" [label="uses"];
   "runtime::services::Services" -> "music::Player" [label="has"];
   "runtime::services::Services" -> "music::Player" [label="reads"];
@@ -10592,9 +10593,9 @@ digraph app {
   "runtime::terminal::start::fn" -> "core::app::music::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::step::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::tips::fn" [label="uses"];
+  "runtime::terminal::start::fn" -> "core::music::Output" [label="uses"];
   "runtime::terminal::start::fn" -> "core::music::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::tips::Msg" [label="uses"];
-  "runtime::terminal::start::fn" -> "music::Output" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::terminal::fn" [label="uses"];
@@ -10606,7 +10607,7 @@ digraph app {
   "runtime::terminal::start::fn" -> "runtime::terminal::start::Start" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::tty::Hold" [label="uses"];
   "runtime::terminal::start::Start" -> "core::app::cmd::Cmd" [label="has"];
-  "runtime::terminal::start::Start" -> "music::Output" [label="has"];
+  "runtime::terminal::start::Start" -> "core::music::Output" [label="has"];
   "runtime::terminal::start::Start" -> "setup::sync::syncer::Syncer" [label="has"];
   "runtime::terminal::start::Start" -> "telemetry::Telemetry" [label="has"];
   "runtime::tree_git::fn" -> "atomic::in_place::fn" [label="uses"];

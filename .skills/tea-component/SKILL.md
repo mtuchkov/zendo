@@ -99,6 +99,22 @@ Keys:
 - `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `src/runtime` into the core past that
   seam; the command and the answer of the component add none.
 
+A command that a service of the runtime takes (`Music`, `Term`, `Find`, the send of `Lsp`) goes
+through `Services::take` in `src/runtime/services.rs`, which gives it to the one function of its
+owner; `perform.rs` keeps an arm with no answer for it. A helper of the test driver for the
+component (a line of `settled!` in `src/runtime/driver_steps.rs`, such as `music_msg`) calls no
+function of the core: it sends `Msg::<Name>(…)` with `send`, and the line of
+`tea_runtime_past_update` goes.
+
+A variant that moves or gets a new name changes these places with it:
+
+- `named` in `each_answer_of_the_runtime_has_a_ticket_or_a_reason` of
+  `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason;
+- the kind of the message in `src/core/app/msg_kind.rs`;
+- `STARTS` in `src/runtime/terminal_scenario_tests.rs`, the answers of the start, by that kind;
+- `src/core/app/cmd_order.rs`, the lane of each command;
+- each test that sends the old variant: `cargo build --tests` names them.
+
 ## 9. A test of the component alone
 
 `src/core/<name>_tests.rs`, declared with `#[cfg(test)] #[path = "<name>_tests.rs"] mod tests;`.
@@ -110,6 +126,11 @@ other component (COMP-4); it names only the component, its children and `core::s
 
 1. Run `cargo nextest run --test governance the_numbers_of_the_graph`. A failure names each new
    item with its place and its fix: fix it in the code, and run again until no item is new.
+   A type that moves between two top modules of `src/` (into the core from `src/music`, say) can
+   show new items while the count of the key goes down: the modules that use the type now name
+   its new home. Move the rest that uses it as well. Or, when no key goes up, keep the change:
+   name each new item in the pull request, and create an issue for the move that stays (type,
+   priority, sub-issue of the epic). A key that goes up is no option.
 2. Lower each key whose count went down to the count in `tests/graph-baseline.toml`, and delete a
    line at 0: the key is then strict. The same holds for `tests/core-baseline.toml`.
 3. Run the test with `ZENDO_UPDATE_GRAPH=1`: it writes `tests/app-graph.md` and
@@ -118,6 +139,8 @@ other component (COMP-4); it names only the component, its children and `core::s
    each edge between components that it adds or removes.
 
 A move changes no snapshot. A new panel gets a snapshot scenario (`AGENTS.md`, section Visual
-evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file of
-`tests/unformatted-files.txt` is formatted, and its line goes. `tests/governance/app_graph.rs`
+evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file is each file of the
+component (`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type
+left: each that `tests/unformatted-files.txt` lists is formatted
+(`.githooks/format-check.sh --fix <file>`), and its line goes. `tests/governance/app_graph.rs`
 checks that this skill names each key `tea_*` and no key that the baseline does not have.

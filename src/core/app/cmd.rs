@@ -55,8 +55,8 @@ pub enum Cmd {
     SetFont { recipes: PathBuf, terminal: String, family: String, name: String },
     /// An escape sequence for the terminal of zendo: the loop writes it between two frames.
     Escape(String),
-    /// A command for the player of the lofi music.
-    Music(crate::music::Ask),
+    /// A command of the music for the player of the lofi music (COMP-6).
+    Music(crate::core::music::Cmd),
     /// One event of an action of the user for the telemetry log (TELEM-1).
     Record(crate::telemetry::Event),
     /// Put the text on the clipboard of the system.

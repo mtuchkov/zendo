@@ -36,6 +36,12 @@ impl Driver {
         self.step(|app, cmds| crate::core::app::chat::input(app, cmds, msg))
     }
 
+    /// A message of the music, which the root gives to the music as the player of the runtime
+    /// sends it (COMP-5): the driver names no function of the core for it.
+    pub fn music_msg(&mut self, msg: crate::core::music::Msg) {
+        self.send(crate::core::app::Msg::Music(msg));
+    }
+
     /// A message of the transcripts.
     pub fn transcript(&mut self, msg: crate::core::transcript::Msg) {
         self.agent_msg(crate::core::agent::Msg::Transcript(msg));

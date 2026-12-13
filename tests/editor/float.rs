@@ -608,7 +608,7 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     use zendo::core::app::Target;
     let (root, mut a) = float_right_of_a_wide_tree("float-music-wide");
     // The first start with no music setting: the question opens once the output plays (LOFI-12).
-    a.music_msg(zendo::core::music::Msg::Start(zendo::music::Output::Test));
+    a.music_msg(zendo::core::music::Msg::Start(zendo::core::music::Output::Test));
     assert!(a.music.asking, "the question of the first start");
     let at = click_on(&mut a, &Target::MusicAnswer(true));
     assert!(!a.music.asking && a.docs.writer().float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.docs.writer().float().is_some());

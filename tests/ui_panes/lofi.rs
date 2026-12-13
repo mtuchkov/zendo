@@ -10,7 +10,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use zendo::agent::Event;
 use zendo::core::app::session_key;
 use zendo::runtime::Driver as App;
-use zendo::music::{Output, State};
+use zendo::core::music::Output;
+use zendo::music::State;
 use zendo::setup::config::UserConfig;
 
 /// An app with its config file in the repository, not in the home folder, and the music of that
@@ -161,8 +162,8 @@ fn lofi_chime_in_place_of_the_bell() {
 #[test]
 fn a_dead_output_rings_the_bell_again() {
     let (root, mut a) = app_with("lofi-dead", Some(true), Output::Test);
-    // The player tells that its output died.
-    a.send(zendo::core::app::Msg::MusicOutput(false));
+    // The player tells that its output died: the root gives it to the music (COMP-5).
+    a.send(zendo::core::app::Msg::Music(zendo::core::music::Msg::Output(false)));
     assert_eq!(a.music.state(), State::Unavailable);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
     assert_eq!((a.attention.bells(), a.music.chimes()), (1, 0));

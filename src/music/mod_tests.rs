@@ -7,7 +7,10 @@ use crate::setup::config::UserConfig;
 fn the_config_sets_the_music() {
     let fresh = Music::from_config(&UserConfig::default());
     assert!(fresh.on && !fresh.asked);
-    let off = Music::from_config(&UserConfig { music: Some(false), ..Default::default() });
+    let off = Music::from_config(&UserConfig {
+        music: Some(false),
+        ..Default::default()
+    });
     assert!(!off.on && off.asked);
 }
 
@@ -94,18 +97,25 @@ fn the_player_tells_each_change_of_its_output() {
     let told = Arc::new(std::sync::Mutex::new(Vec::new()));
     let heard = Arc::clone(&told);
     let mut player = Player::telling(Arc::new(move |open| heard.lock().unwrap().push(open)));
-    player.ask(Ask::Start(Output::Test));
+    player.ask(Cmd::Start(Output::Test));
     player.control().report(false);
     player.control().report(false);
-    player.ask(Ask::Start(Output::Missing));
-    assert_eq!(*told.lock().unwrap(), [true, false], "open, then gone; an output that never opened tells nothing");
+    player.ask(Cmd::Start(Output::Missing));
+    assert_eq!(
+        *told.lock().unwrap(),
+        [true, false],
+        "open, then gone; an output that never opened tells nothing"
+    );
 }
 
 /// A player whose tells go to the list that comes back.
 fn told_player() -> (Player, Arc<std::sync::Mutex<Vec<bool>>>) {
     let told = Arc::new(std::sync::Mutex::new(Vec::new()));
     let heard = Arc::clone(&told);
-    (Player::telling(Arc::new(move |open| heard.lock().unwrap().push(open))), told)
+    (
+        Player::telling(Arc::new(move |open| heard.lock().unwrap().push(open))),
+        told,
+    )
 }
 
 // LOFI-3, ASYNC-1 (S81-49): after a new start, the output of the start before tells nothing: its
@@ -113,9 +123,9 @@ fn told_player() -> (Player, Arc<std::sync::Mutex<Vec<bool>>>) {
 #[test]
 fn a_late_report_of_an_old_output_tells_nothing() {
     let (mut player, told) = told_player();
-    player.ask(Ask::Start(Output::Test));
+    player.ask(Cmd::Start(Output::Test));
     let old = Arc::clone(&player.control);
-    player.ask(Ask::Start(Output::Test));
+    player.ask(Cmd::Start(Output::Test));
     old.report(false);
     assert!(player.control().open());
     let told = told.lock().unwrap().clone();
@@ -130,7 +140,9 @@ fn two_reports_at_once_end_with_the_tell_of_the_state() {
     let gate = Arc::new(std::sync::Barrier::new(3));
     let (to_a, from_a) = std::sync::mpsc::channel::<Arc<Control>>();
     let (to_b, from_b) = std::sync::mpsc::channel::<Arc<Control>>();
-    let reporter = |from: std::sync::mpsc::Receiver<Arc<Control>>, open: bool, gate: Arc<std::sync::Barrier>| {
+    let reporter = |from: std::sync::mpsc::Receiver<Arc<Control>>,
+                    open: bool,
+                    gate: Arc<std::sync::Barrier>| {
         std::thread::spawn(move || {
             while let Ok(control) = from.recv() {
                 gate.wait();
@@ -139,11 +151,20 @@ fn two_reports_at_once_end_with_the_tell_of_the_state() {
             }
         })
     };
-    let threads = [reporter(from_a, true, Arc::clone(&gate)), reporter(from_b, false, Arc::clone(&gate))];
+    let threads = [
+        reporter(from_a, true, Arc::clone(&gate)),
+        reporter(from_b, false, Arc::clone(&gate)),
+    ];
     let wrong = (0..20_000).filter(|_| {
         // A start whose output opens on its own: the two threads report for it.
-        let tell = player.tell.as_ref().map(|teller| (Arc::clone(teller), teller.restart()));
-        player.control = Arc::new(Control { tell, ..Control::default() });
+        let tell = player
+            .tell
+            .as_ref()
+            .map(|teller| (Arc::clone(teller), teller.restart()));
+        player.control = Arc::new(Control {
+            tell,
+            ..Control::default()
+        });
         told.lock().unwrap().clear();
         to_a.send(Arc::clone(&player.control)).unwrap();
         to_b.send(Arc::clone(&player.control)).unwrap();
