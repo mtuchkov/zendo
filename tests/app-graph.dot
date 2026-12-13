@@ -203,6 +203,10 @@ digraph app {
     "core::agent::Out" [label="Out"];
     "core::agent::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent::cmd" {
+    label="core::agent::cmd";
+    "core::agent::cmd::Cmd" [label="Cmd"];
+  }
   subgraph "cluster_core::agent::view" {
     label="core::agent::view";
     "core::agent::view::fn" [label="fn", shape=note];
@@ -3924,6 +3928,7 @@ digraph app {
   "board::watch::Watch" -> "board::watch::Seen" [label="uses"];
   "board::watch::fn" -> "board::events::Msg" [label="uses"];
   "board::watch::fn" -> "board::ids::fn" [label="uses"];
+  "core::agent::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
   "core::agent::view::fn" -> "core::app::chat_view::ChatView" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Out" [label="uses"];
@@ -3934,6 +3939,7 @@ digraph app {
   "core::agent::Agent" -> "agent::api::ask::Question" [label="uses"];
   "core::agent::Agent" -> "agent::Attachment" [label="uses"];
   "core::agent::Agent" -> "agent::Cmd" [label="uses"];
+  "core::agent::Agent" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::agent::Agent" -> "core::agent::view::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::Out" [label="uses"];
@@ -4138,6 +4144,7 @@ digraph app {
   "core::app::base_pick::fn" -> "docs::tree::View" [label="uses"];
   "core::app::base_pick::fn" -> "keys::Keymap" [label="reads"];
   "core::app::board::fn" -> "board::beats::SessionInfo" [label="uses"];
+  "core::app::board::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::app::board::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::board::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::board::fn" -> "core::agent::Out" [label="uses"];
@@ -4482,6 +4489,8 @@ digraph app {
   "core::app::cmd::Cmd" -> "agent::api::ask::Question" [label="has"];
   "core::app::cmd::Cmd" -> "agent::api::Api" [label="has"];
   "core::app::cmd::Cmd" -> "agent::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::FindCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::PasteInto" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="has"];
@@ -4500,7 +4509,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::attention::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::background::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
-  "core::app::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="uses"];
@@ -6052,6 +6060,7 @@ digraph app {
   "core::app::msg::Msg" -> "agent::api::ask::Question" [label="has"];
   "core::app::msg::Msg" -> "agent::api::Api" [label="has"];
   "core::app::msg::Msg" -> "agent::Event" [label="has"];
+  "core::app::msg::Msg" -> "core::agent::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::PasteInto" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::Why" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::FileOp" [label="has"];
@@ -6066,7 +6075,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::attention::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::background::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::base_pick::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::board_link::BoardNews" [label="has"];
   "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::large::LargeMsg" [label="has"];
   "core::app::msg::Msg" -> "core::editor::geometry::notes::Annotated" [label="has"];
@@ -10319,6 +10327,7 @@ digraph app {
   "runtime::guard::fn" -> "runtime::guard::Asked" [label="uses"];
   "runtime::guard::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::guard::Asked" -> "agent::api::ask::Question" [label="has"];
+  "runtime::guard::Asked" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::app::cmd::Cmd" [label="reads"];
   "runtime::guard::Asked" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::app::cmd::PasteInto" [label="has"];
@@ -10349,6 +10358,7 @@ digraph app {
   "runtime::guard::Asked" -> "docs::tree::base::AtBase" [label="uses"];
   "runtime::guard::Asked" -> "docs::tree::scan::Scan" [label="has"];
   "runtime::guard::Asked" -> "docs::tree::scan::Scanned" [label="uses"];
+  "runtime::guard::Asked" -> "runtime::perform_board::fn" [label="uses"];
   "runtime::guard::Asked" -> "setup::state::State" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Own" [label="uses"];
@@ -10492,7 +10502,12 @@ digraph app {
   "runtime::perform_backup::fn" -> "text::windows::fn" [label="uses"];
   "runtime::perform_board::fn" -> "board::events::How" [label="uses"];
   "runtime::perform_board::fn" -> "board::journal::Journal" [label="uses"];
+  "runtime::perform_board::fn" -> "core::agent::cmd::Cmd" [label="uses"];
+  "runtime::perform_board::fn" -> "core::agent::Msg" [label="uses"];
+  "runtime::perform_board::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::perform_board::fn" -> "core::board_link::cmd::Cmd" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::cmd::BoardAsk" [label="uses"];
+  "runtime::perform_board::fn" -> "core::board_link::msg::Msg" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::BoardNews" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
@@ -10667,7 +10682,9 @@ digraph app {
   "runtime::sources::BoardEye" -> "board::beats::Beat" [label="uses"];
   "runtime::sources::BoardEye" -> "board::journal::Journal" [label="uses"];
   "runtime::sources::BoardEye" -> "board::fn" [label="uses"];
+  "runtime::sources::BoardEye" -> "core::agent::Msg" [label="uses"];
   "runtime::sources::BoardEye" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::sources::BoardEye" -> "core::board_link::msg::Msg" [label="uses"];
   "runtime::sources::BoardEye" -> "core::board_link::BoardWatch" [label="reads"];
   "runtime::sources::BoardEye" -> "core::board_link::BoardWatch" [label="uses"];
   "runtime::sources::BoardEye" -> "runtime::sources::fn" [label="uses"];

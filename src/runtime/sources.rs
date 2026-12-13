@@ -243,7 +243,7 @@ impl BoardEye {
         let now = (journal.stamp(), alive.clone());
         (self.seen.as_ref() != Some(&now)).then(|| {
             self.seen = Some(now);
-            Msg::BoardStirred { alive }
+            Msg::AgentGroup(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive)))
         })
     }
 }

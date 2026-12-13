@@ -2,8 +2,10 @@
 //! COMP-10): the link to the agent process, the chat threads, the terminals of Claude Code, the
 //! chat inputs, the message board, the waiting view, and the names and titles that the name model
 //! writes. They send each other out-messages, so they have one parent below the root.
+mod cmd;
 mod reads;
 mod view;
+pub use cmd::Cmd;
 
 use crate::core::app::{AgentLink, BoardLink, ChatMsg, ChatPane, ChatView, Hold, Terminals, Threads};
 

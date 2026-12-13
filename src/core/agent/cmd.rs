@@ -1,0 +1,10 @@
+//! The commands of the children of the agent group (COMP-5, COMP-6).
+
+/// A command of a child of the agent group. The root wraps it in one variant of its `Cmd`, and
+/// the runtime answers with the message of the child in the message of the group, so it does not
+/// know where the child is in the tree.
+#[derive(Clone, Debug)]
+pub enum Cmd {
+    /// A command of the message board for the journal (BOARD, ADR 0021).
+    Board(crate::core::board_link::Cmd),
+}

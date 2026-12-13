@@ -630,13 +630,13 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 63] = [
-        ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
+    let named: [(&str, &str); 62] = [
+        ("Agent", event),
+        ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the board link sends its next command only after the answer of the last one, but for the last command at the quit"),
+        ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
         ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
         ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),
         ("Backup", change), ("Base", "the answer of git for the base window: matched by the checkout and the name that it names, a list of branches by the ticket of the open of the window, and a fetch by the last choice of the user (TICKET-1)"),
-        ("Board", event),
-        ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once),
         ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)"),
         ("ConfigSet", change),

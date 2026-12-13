@@ -677,3 +677,18 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
         assert!(matches!(&got, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file), "{got:?}");
     }
 }
+
+// COMP-6, BOARD-1: the runtime answers a command of the board with the message of the board link
+// in the message of the agent group: it does not know where the link is in the tree, and the
+// answer holds the place in the journal after what the command read.
+#[test]
+fn a_command_of_the_board_answers_in_the_message_of_the_agent_group() {
+    use crate::core::board_link::{BoardAsk, Cmd as BoardCmd, Msg as Link};
+    let dir = folder("board");
+    let journal = crate::board::Journal::at(&dir);
+    journal.append(&[crate::board::Event::ThreadEnd { repo: "r".into(), session: 1 }]).unwrap();
+    let ask = BoardCmd { dir: dir.clone(), repo: "r".into(), at: (0, 0), asks: vec![BoardAsk::Poll] };
+    let answer = one(&dir, Cmd::AgentGroup(crate::core::agent::Cmd::Board(ask)));
+    let Msg::AgentGroup(crate::core::agent::Msg::Board(Link::News(news))) = answer else { panic!("not the news of the board: {answer:?}") };
+    assert_eq!((news.offset, news.lines.len()), (journal.stamp().1, 1), "the news holds the line of the journal and the place after it");
+}

@@ -14,7 +14,7 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::HashNote { .. } | Cmd::Spare { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) | Cmd::TabsWhose { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::Syntax { .. } | Cmd::ListFolders { .. } | Cmd::Forks(_) | Cmd::Base(_) => false,
             Cmd::FindApi { .. } | Cmd::Lsp(_) | Cmd::Term(_) | Cmd::Attention(_) | Cmd::Tips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::Pointer(_) => false,
-            Cmd::Fonts(crate::core::fonts::Cmd::Set { .. }) | Cmd::Board(_) | Cmd::LoadState { .. } => true,
+            Cmd::Fonts(crate::core::fonts::Cmd::Set { .. }) | Cmd::AgentGroup(crate::core::agent::Cmd::Board(_)) | Cmd::LoadState { .. } => true,
             // The look at the fonts reads, and the loop writes an escape sequence itself.
             Cmd::Fonts(_) => false,
             // The answers of the user and the Codex config change in the order of the asks (CMD-33).

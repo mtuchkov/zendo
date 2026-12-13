@@ -310,3 +310,18 @@ fn a_watch_that_does_not_start_is_told() {
     assert_eq!(told.iter().filter(|m| matches!(m, Msg::Status(crate::core::status::Msg::WatchFailed(_)))).count(), 1, "{told:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// COMP-5, COMP-6, BOARD-1: the source of the board tells a change of the journal as the message
+// of the board link in the message of the agent group, and is quiet while nothing changes.
+#[test]
+fn the_board_source_tells_the_board_link_through_the_agent_group() {
+    let dir = crate::runtime::test_folder::temp("zendo-sources-board");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let watch = BoardWatch { dir: dir.clone(), repo: "repo".into(), posts: Vec::new(), sessions: Vec::new() };
+    let mut eye = BoardEye::default();
+    let told = eye.look(&watch);
+    let link = |msg: &crate::core::agent::Msg| matches!(msg, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive)) if alive.is_empty());
+    assert!(matches!(&told, Some(Msg::AgentGroup(msg)) if link(msg)), "the first look tells the journal: {told:?}");
+    assert!(eye.look(&watch).is_none(), "nothing changed: no message");
+}

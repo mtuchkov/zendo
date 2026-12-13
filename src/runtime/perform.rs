@@ -171,7 +171,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::Board(board) => vec![Msg::Board(Box::new(super::perform_board::board(&board.dir, board.at, board.asks)))],
+        Cmd::AgentGroup(ask) => super::perform_board::agent_group(ask),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::FindApi { kind, names, hints, env } => {
             use crate::agent::api::Api;
