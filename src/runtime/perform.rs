@@ -135,9 +135,9 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
         Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
-        Cmd::Spare { bytes } => vec![Msg::SpareMade(crate::text::shared::spare(bytes))],
+        Cmd::Spare { bytes } => vec![Msg::Docs(crate::core::docs::News::Spare(crate::text::shared::spare(bytes)))],
         Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(super::tree_git::perform(scan)))],
-        Cmd::Large(command) => vec![Msg::Large(super::range_read::perform(command, &context.locks))],
+        Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
     })
 }

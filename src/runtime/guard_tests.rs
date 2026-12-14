@@ -34,18 +34,20 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
     assert_eq!(name_of(&Cmd::Attention(crate::core::attention::Cmd::Ring)), "Attention");
 }
 
-// A6b draft (read off the loop), FAIL-1: a scan or a read of a large document that panics answers
-// with its ticket and the failure, so that the document does not wait for it.
+// A6b draft (read off the loop), FAIL-1, COMP-6: a scan or a read of a large document that panics
+// answers with its ticket and the failure, through the docs group, so that the document does not
+// wait for it.
 #[test]
 fn a_read_of_a_large_document_that_panics_answers_its_ticket() {
-    use crate::core::docs::large::{Failure, LargeCmd, LargeMsg};
+    use crate::core::docs::News::Large;
+    use crate::core::docs::large::{self, Failure, News};
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let read = crate::text::windows::Read { kind: crate::text::windows::Kind::Place, bytes: 0..64 };
     let part = crate::core::docs::large::Part::Place;
-    let answer = failed(Cmd::Large(LargeCmd::Read { doc: 2, part, ticket, path: "/r/big.md".into(), read, check: Box::default() }));
-    assert!(matches!(&answer[..], [Msg::Large(LargeMsg::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. })] if *t == ticket && error.contains("a defect")), "{answer:?}");
-    let scan = failed(Cmd::Large(LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into(), known: None, held: Vec::new() }));
-    assert!(matches!(&scan[..], [Msg::Large(LargeMsg::Indexed { doc: 2, answer: Err(Failure::Failed(_)), .. })]), "{scan:?}");
+    let answer = failed(Cmd::Large(large::LargeCmd::Read { doc: 2, part, ticket, path: "/r/big.md".into(), read, check: Box::default() }));
+    assert!(matches!(&answer[..], [Msg::Docs(Large(News::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. }))] if *t == ticket && error.contains("a defect")), "{answer:?}");
+    let scan = failed(Cmd::Large(large::LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into(), known: None, held: Vec::new() }));
+    assert!(matches!(&scan[..], [Msg::Docs(Large(News::Indexed { doc: 2, answer: Err(Failure::Failed(_)), .. }))]), "{scan:?}");
 }
 
 // A command that does not panic gives its messages as they are.

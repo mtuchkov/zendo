@@ -9,12 +9,12 @@
 //! (WRITE-26, A6W-110).
 use super::*;
 use crate::core::app::conflicts::{Found, Version, Versions};
-use crate::core::docs::large::{Edit, LargeEvent, LargeMsg, Move, Saved, Sized, Step, Waiting};
+use crate::core::docs::large::{self, Edit, Move, News, Saved, Sized, Step, Waiting};
 use crate::keys::WriteAct;
 
 fn send(app: &mut App, cmds: &mut Commands, step: Step) {
     let height = crate::core::app::read::large::height(app);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Write { step, height }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(large::Msg::Write { step, height }));
 }
 
 /// Write mode is on in the large document of the note pane.
@@ -100,7 +100,7 @@ fn refuse(app: &mut App, act: WriteAct) -> bool {
 fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
     crate::core::app::read::large::by_hand(app, cmds);
     let height = crate::core::app::read::large::height(app);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Move { by: Move::Lines(by), height }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(large::Msg::Move { by: Move::Lines(by), height }));
     crate::core::work::interact(app, cmds, 1);
     true
 }
@@ -170,15 +170,25 @@ pub(crate) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
     }
 }
 
+/// What the large documents tell through the docs group: a command and a cancel go to the runtime
+/// after the commands of the root, words to the status line (COMP-3, TICKET-7).
+pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: large::Out) {
+    match out {
+        large::Out::Do(cmd) => cmds.files.push(Cmd::Large(cmd)),
+        large::Out::Cancel { doc, part, ticket } => cmds.files.push(Cmd::Cancel(Task::Large(doc, part), ticket)),
+        large::Out::Flash(words) => crate::core::app::info::flash(app, words),
+    }
+}
+
 /// An answer of the runtime for a large document; a save that did not write tells why. A save that
 /// a quit waits for and that did not write keeps zendo open once (WRITE-7).
-pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: LargeMsg) {
+pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
     let told = match &msg {
-        LargeMsg::Saved { path, answer, .. } => Some((path.clone(), answer.as_ref().map(|saved| matches!(saved, Saved::Written(_))).map_err(String::clone), waiting(answer))),
+        News::Saved { path, answer, .. } => Some((path.clone(), answer.as_ref().map(|saved| matches!(saved, Saved::Written(_))).map_err(String::clone), waiting(answer))),
         _ => None,
     };
     let (was, drops) = (in_no_file(app).is_some(), app.docs.large().drops());
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Answer(msg)));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Large(msg)));
     let said = told.and_then(|told| saved_words(app, cmds, told));
     // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
     // scan after a save that fails (A6W-102, A6W-132, A6W-190).

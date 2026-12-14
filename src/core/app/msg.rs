@@ -53,8 +53,6 @@ pub enum Msg {
     NoteWritten { path: PathBuf, result: Result<crate::text::shared::Shared, String> },
     /// The hash of a text of the library, which the runtime made (BUDGET-1).
     NoteHashed { body: crate::text::shared::Shared, hash: String },
-    /// Room for the text of the next save, which the runtime made (BUDGET-1).
-    SpareMade(String),
     /// The writer of the runtime ended the writes of `path` up to its request `done`, counted from
     /// the start, with the requests that a later one took the place of (WRITE-2, S76-21).
     WritesEnded { path: PathBuf, done: u64 },
@@ -174,8 +172,10 @@ pub enum Msg {
     StructureLoaded(Box<crate::docs::disk::StructureNow>),
     /// The files whose text differs from the last visit that counted, for the ask `ticket`.
     FilesMarked { ticket: Ticket, marks: std::collections::BTreeSet<PathBuf> },
-    /// The answer of a scan or a read of a large document (A6b draft).
-    Large(crate::core::docs::large::LargeMsg),
+    /// What the runtime tells the docs group, which the root passes on to the group (COMP-5,
+    /// COMP-6): room for the text of the next save (BUDGET-1) and the answer of a scan, a read or a
+    /// save of a large document (A6b draft).
+    Docs(crate::core::docs::News),
     /// The answer to a scan of the file tree.
     TreeScanned(Box<crate::docs::tree::Scanned>),
     /// A file operation ended. A new file comes with its first text.

@@ -61,10 +61,10 @@ Chosen: the 13 programs, faster than 3 for one test, plus `lsp_end_all` alone: u
 270 to 335 s), so CI keeps 4.
 
 **The grouping of `Msg` and `Cmd`.** Issue #177 groups the variants by their kind: `Input`, `Disk`,
-`Service`. This milestone groups them by the component that owns them, as `Msg::Lsp`, `Msg::Large`,
-`Cmd::Term` and `Cmd::Find` already do. The message of a parent wraps the message of its child
-(COMP-5), so a group by kind would have to be split again for issue #160. The grouping by owner
-applies ADR 0028.
+`Service`. This milestone groups them by the component that owns them, as `Msg::Lsp`,
+`docs::Msg::Large`, `Cmd::Term` and `Cmd::Find` already do. The message of a parent wraps the
+message of its child (COMP-5), so a group by kind would have to be split again for issue #160. The
+grouping by owner applies ADR 0028.
 
 ## Temporary behavior
 

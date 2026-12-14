@@ -11,15 +11,13 @@ use std::path::PathBuf;
 
 use super::editing::Edit;
 use super::view::{Move, View};
-use super::{Large, LargeMsg, Row, Writing};
-use crate::core::app::Cmd;
-use crate::core::docs::Out;
+use super::{Large, News, Out, Row, Writing};
 use crate::text::windows::Shape;
 
-/// What the docs group gives the large documents: an answer of the runtime, or what a view asks.
+/// A message of the large documents (COMP-5): an answer of the runtime, or what a view asks.
 #[derive(Debug)]
-pub enum LargeEvent {
-    Answer(LargeMsg),
+pub enum Msg {
+    News(News),
     Open { path: PathBuf, shape: Shape },
     Show { doc: u64, view: Range<usize> },
     Ahead { doc: u64, lines: Range<usize> },
@@ -72,7 +70,7 @@ pub struct LargeDocs {
 
 impl LargeDocs {
     /// Opens the document at `path`: its number, and the command of its scan.
-    pub fn open(&mut self, path: PathBuf, shape: Shape) -> (u64, Vec<Cmd>) {
+    pub fn open(&mut self, path: PathBuf, shape: Shape) -> (u64, Vec<Out>) {
         let doc = self.next;
         self.next += 1;
         let (owner, cmds) = Large::open(doc, path, shape);
@@ -85,48 +83,48 @@ impl LargeDocs {
     }
 
     /// The view of the document `doc` shows `view`.
-    pub fn show(&mut self, doc: u64, view: Range<usize>) -> Vec<Cmd> {
+    pub fn show(&mut self, doc: u64, view: Range<usize>) -> Vec<Out> {
         self.owners.get_mut(&doc).map(|owner| owner.show(view)).unwrap_or_default()
     }
 
     /// The view of the document `doc` will show `lines` soon: read them ahead.
-    pub fn ahead(&mut self, doc: u64, lines: Range<usize>) -> Vec<Cmd> {
+    pub fn ahead(&mut self, doc: u64, lines: Range<usize>) -> Vec<Out> {
         self.owners.get_mut(&doc).map(|owner| owner.ahead(lines)).unwrap_or_default()
     }
 
     /// The document `doc` closes: its owner goes, and the requests that wait are cancelled.
-    pub fn close(&mut self, doc: u64) -> Vec<Cmd> {
+    pub fn close(&mut self, doc: u64) -> Vec<Out> {
         self.owners.remove(&doc).map(|mut owner| owner.close()).unwrap_or_default()
     }
 
     /// The file of the document `doc` changed on disk: it is scanned again (A6W-31).
-    pub fn touched(&mut self, doc: u64) -> Vec<Cmd> {
+    pub fn touched(&mut self, doc: u64) -> Vec<Out> {
         self.owners.get_mut(&doc).map(Large::touched).unwrap_or_default()
     }
 
     /// The document `doc` opens again: the place of an older open that waits for a line goes.
-    fn reopen(&mut self, doc: u64) -> Vec<Cmd> {
+    fn reopen(&mut self, doc: u64) -> Vec<Out> {
         self.view.iter_mut().filter(|view| view.doc() == doc).for_each(View::forget);
         self.owners.get_mut(&doc).map(Large::reopen).unwrap_or_default()
     }
 
-    /// Does `event`; an open gives its number in the command of its scan.
-    pub fn event(&mut self, event: LargeEvent) -> Vec<Out> {
-        let cmds = match event {
-            LargeEvent::Write { step, height } => return self.write(step, height),
-            LargeEvent::Hide => return self.hide(),
-            LargeEvent::View { path, shape, height } => return self.view(path, shape, height),
-            LargeEvent::Answer(msg) => return self.answer(msg),
-            LargeEvent::Open { path, shape } => self.open(path, shape).1,
-            LargeEvent::Show { doc, view } => self.show(doc, view),
-            LargeEvent::Ahead { doc, lines } => self.ahead(doc, lines),
-            LargeEvent::Touched(doc) => self.touched(doc),
-            LargeEvent::Reopen(doc) => self.reopen(doc),
-            LargeEvent::Close(doc) => self.close(doc),
-            LargeEvent::Move { by, height } => self.moved(Some(by), height),
-            LargeEvent::Fit { height } => self.moved(None, height),
-        };
-        cmds.into_iter().map(Out::Cmd).collect()
+    /// Does `msg`: an answer goes to the owner of its document (`answer`); an open gives its
+    /// number in the command of its scan.
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        match msg {
+            Msg::Write { step, height } => self.write(step, height),
+            Msg::Hide => self.hide(),
+            Msg::View { path, shape, height } => self.view(path, shape, height),
+            Msg::News(news) => self.answer(news),
+            Msg::Open { path, shape } => self.open(path, shape).1,
+            Msg::Show { doc, view } => self.show(doc, view),
+            Msg::Ahead { doc, lines } => self.ahead(doc, lines),
+            Msg::Touched(doc) => self.touched(doc),
+            Msg::Reopen(doc) => self.reopen(doc),
+            Msg::Close(doc) => self.close(doc),
+            Msg::Move { by, height } => self.moved(Some(by), height),
+            Msg::Fit { height } => self.moved(None, height),
+        }
     }
 
     /// The read view of the large document that the note pane shows.
@@ -146,21 +144,21 @@ impl LargeDocs {
     /// owner of another view goes as the note pane leaves it, its edits saved first (A6W-130).
     fn view(&mut self, path: PathBuf, shape: Shape, height: usize) -> Vec<Out> {
         if self.view.as_ref().is_some_and(|view| view.path() == path) {
-            return self.moved(None, height).into_iter().map(Out::Cmd).collect();
+            return self.moved(None, height);
         }
         let mut outs = self.hide();
         let (doc, mut cmds) = self.open(path.clone(), shape);
         let view = View::new(doc, path, height);
         cmds.extend(self.show(doc, view.lines()));
         self.view = Some(view);
-        outs.extend(cmds.into_iter().map(Out::Cmd));
+        outs.extend(cmds);
         outs
     }
 
     /// The view after the move `by`, or after a new height of the screen: the owner reads what no
     /// window holds of the new view. A view that stays asks for nothing; before the first scan
     /// ends, the view does not move.
-    fn moved(&mut self, by: Option<Move>, height: usize) -> Vec<Cmd> {
+    fn moved(&mut self, by: Option<Move>, height: usize) -> Vec<Out> {
         let Some(view) = self.view.as_mut() else { return Vec::new() };
         let Some(lines) = self.owners.get(&view.doc()).and_then(Large::lines) else { return Vec::new() };
         let before = view.clone();
@@ -173,22 +171,17 @@ impl LargeDocs {
     }
 
     /// An answer of the runtime goes to the owner of its document; an answer for a document that
-    /// closed is dropped. The answer of a save gets the lines of the view (`Large::saved`).
-    pub fn update(&mut self, msg: LargeMsg) -> Vec<Cmd> {
-        self.answer(msg).into_iter().filter_map(|out| if let Out::Cmd(cmd) = out { Some(cmd) } else { None }).collect()
-    }
-
-    /// `update`, and a document that the note pane left closes once no save of it runs; edits
-    /// that its saves could not write go, and the status line says so (A6W-131).
-    fn answer(&mut self, msg: LargeMsg) -> Vec<Out> {
+    /// closed is dropped. The answer of a save gets the lines of the view (`Large::saved`). A
+    /// document that the note pane left closes once no save of it runs; edits that its saves
+    /// could not write go, and the status line says so (A6W-131).
+    fn answer(&mut self, msg: News) -> Vec<Out> {
         let doc = msg.doc();
         let shown = self.view.as_ref().filter(|view| view.doc() == doc).map_or(0..0, View::lines);
         let Some(owner) = self.owners.get_mut(&doc) else { return Vec::new() };
-        let cmds = match msg {
-            LargeMsg::Saved { ticket, answer, .. } => owner.saved(ticket, &answer, shown),
+        let mut outs = match msg {
+            News::Saved { ticket, answer, .. } => owner.saved(ticket, &answer, shown),
             msg => owner.update(msg),
         };
-        let mut outs: Vec<Out> = cmds.into_iter().map(Out::Cmd).collect();
         if !self.leaving.contains(&doc) || !settled(owner) {
             return outs;
         }
@@ -196,7 +189,7 @@ impl LargeDocs {
             outs.push(dropped(&mut self.drops, owner));
         }
         self.leaving.remove(&doc);
-        outs.extend(self.close(doc).into_iter().map(Out::Cmd));
+        outs.extend(self.close(doc));
         outs
     }
 
@@ -232,12 +225,12 @@ impl LargeDocs {
         let Some(view) = self.view.as_mut() else { return Vec::new() };
         let Some(owner) = self.owners.get_mut(&view.doc()) else { return Vec::new() };
         let cmds = match step {
-            Step::Start => owner.start_write().err().map(|why| vec![Out::Files(crate::core::app::Effect::Flash(why.into()))]).unwrap_or_default(),
+            Step::Start => owner.start_write().err().map(|why| vec![Out::Flash(why.into())]).unwrap_or_default(),
             Step::Stop | Step::Warn => {
                 owner.writing.iter_mut().for_each(|writing| if step == Step::Stop { writing.on = false } else { writing.warned = true });
                 Vec::new()
             }
-            Step::Save => return owner.save().into_iter().map(Out::Cmd).collect(),
+            Step::Save => return owner.save(),
             Step::Drop => {
                 owner.drop_edits();
                 Vec::new()
@@ -248,11 +241,11 @@ impl LargeDocs {
                     owner.writing.iter_mut().for_each(|writing| writing.col = col);
                     Vec::new()
                 }
-                Err(why) => vec![Out::Files(crate::core::app::Effect::Flash(why.into()))],
+                Err(why) => vec![Out::Flash(why.into())],
             },
         };
         let (doc, shown) = (view.doc(), view.lines());
-        cmds.into_iter().chain(self.show(doc, shown).into_iter().map(Out::Cmd)).collect()
+        cmds.into_iter().chain(self.show(doc, shown)).collect()
     }
 
     /// The note pane shows another document: the owner of the view closes. Its edits that are not
@@ -263,7 +256,7 @@ impl LargeDocs {
         let doc = view.doc();
         let mut outs = Vec::new();
         if let Some(owner) = self.owners.get_mut(&doc) {
-            outs.extend(owner.save().into_iter().map(Out::Cmd));
+            outs.extend(owner.save());
             // A save runs: the document stays until it and the scan after it end, and the edits
             // typed meanwhile are saved after them (A6W-131).
             if !settled(owner) {
@@ -275,7 +268,7 @@ impl LargeDocs {
                 outs.push(dropped(&mut self.drops, owner));
             }
         }
-        outs.extend(self.close(doc).into_iter().map(Out::Cmd));
+        outs.extend(self.close(doc));
         outs
     }
 }
@@ -292,7 +285,7 @@ fn settled(owner: &Large) -> bool {
 fn dropped(drops: &mut u64, owner: &Large) -> Out {
     *drops += 1;
     let name = owner.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    Out::Files(crate::core::app::Effect::Flash(format!("{name}: the edits that were not saved are dropped: they could not be saved over the file on the disk")))
+    Out::Flash(format!("{name}: the edits that were not saved are dropped: they could not be saved over the file on the disk"))
 }
 
 #[cfg(test)]

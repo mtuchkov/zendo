@@ -22,7 +22,6 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use crate::core::app::Task;
 use crate::core::shared::Ticket;
 use crate::text::windows::{Kind, LineIndex, Read};
 
@@ -39,21 +38,8 @@ pub use draft::{Base, Draft, Saved, Sized, Waiting, Written};
 pub use editing::{CONFLICT, Edit};
 pub use owner::Large;
 pub use write::{Op, Writing};
-pub use registry::{LargeDocs, LargeEvent, Step};
+pub use registry::{LargeDocs, Msg, Step};
 pub use view::{Move, View};
-
-impl super::Docs {
-    /// The large documents, and the read view of the one that the note pane shows (A6b draft).
-    pub fn large(&self) -> &LargeDocs {
-        &self.large
-    }
-
-    /// The read view of the large document that the note pane shows, while it is the current
-    /// document.
-    pub fn large_view(&self) -> Option<&View> {
-        self.large.shown().filter(|view| self.files.current().map(std::path::PathBuf::as_path) == Some(view.path()))
-    }
-}
 
 /// The changes of the file in a row, with no good read of the part whose read saw the last change
 /// between them, after which the owner stops and tells `CHANGING` (A6W-20, A6W-40).
@@ -138,7 +124,7 @@ impl Failure {
     }
 }
 
-/// What the owner of a large document asks the runtime: it answers with a `LargeMsg`.
+/// What the owner of a large document asks the runtime: it answers with a `News`.
 #[derive(Clone, Debug)]
 pub enum LargeCmd {
     /// Scan the file `path` once, as a stream, for its line index, its sums and its stamp; a file
@@ -156,7 +142,7 @@ pub enum LargeCmd {
 
 /// The answer of a `LargeCmd`, with its document and ticket.
 #[derive(Debug)]
-pub enum LargeMsg {
+pub enum News {
     /// `grown`: the scan extended the index of its `known` scan; `more`: the file grew while the
     /// scan read it, and the scan holds the bytes up to the length at its start (A6W-31).
     Indexed { doc: u64, ticket: Ticket, answer: Result<Box<Scan>, Failure>, grown: bool, more: bool },
@@ -167,31 +153,52 @@ pub enum LargeMsg {
 }
 
 impl LargeCmd {
-    /// The task of the command, which a cancel names: the document, the part and the ticket.
-    pub fn task(&self) -> (Task, Ticket) {
+    /// The key of the command that a cancel names: the document, the part and the ticket; the
+    /// root makes the `Task` of it.
+    pub fn cancel_key(&self) -> (u64, Part, Ticket) {
         match self {
-            LargeCmd::Index { doc, ticket, .. } => (Task::Large(*doc, Part::Index), *ticket),
-            LargeCmd::Read { doc, part, ticket, .. } => (Task::Large(*doc, *part), *ticket),
-            LargeCmd::Save { doc, ticket, .. } => (Task::Large(*doc, Part::Save), *ticket),
+            LargeCmd::Index { doc, ticket, .. } => (*doc, Part::Index, *ticket),
+            LargeCmd::Read { doc, part, ticket, .. } => (*doc, *part, *ticket),
+            LargeCmd::Save { doc, ticket, .. } => (*doc, Part::Save, *ticket),
         }
     }
 
     /// The answer of the command when it did not run to its end, with the words `error`.
-    pub fn failed(self, error: String) -> LargeMsg {
+    pub fn failed(self, error: String) -> News {
         match self {
-            LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
-            LargeCmd::Read { doc, part, ticket, read, .. } => LargeMsg::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
-            LargeCmd::Save { doc, ticket, path, .. } => LargeMsg::Saved { doc, ticket, path, answer: Err(error) },
+            LargeCmd::Index { doc, ticket, .. } => News::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
+            LargeCmd::Read { doc, part, ticket, read, .. } => News::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
+            LargeCmd::Save { doc, ticket, path, .. } => News::Saved { doc, ticket, path, answer: Err(error) },
         }
     }
 }
 
-impl LargeMsg {
+impl News {
     /// The document that the answer is for.
     pub fn doc(&self) -> u64 {
         match self {
-            LargeMsg::Indexed { doc, .. } | LargeMsg::Read { doc, .. } | LargeMsg::Saved { doc, .. } => *doc,
+            News::Indexed { doc, .. } | News::Read { doc, .. } | News::Saved { doc, .. } => *doc,
         }
+    }
+}
+
+/// What the large documents tell their parent (COMP-3): a command for the runtime, the cancel of
+/// a request that is not needed any more, or words for the status line.
+#[derive(Debug)]
+pub enum Out {
+    /// A scan, a read or a save for the runtime.
+    Do(LargeCmd),
+    /// The request `ticket` of `part` of the document `doc` waits no more (TICKET-7).
+    Cancel { doc: u64, part: Part, ticket: Ticket },
+    /// Words for the status line.
+    Flash(String),
+}
+
+impl Out {
+    /// The cancel of the request `ticket` of `part` of `doc`, when there is one: a field gives it
+    /// with a new request or with the end of the one that waits.
+    pub fn cancel(doc: u64, part: Part, ticket: Option<Ticket>) -> Option<Out> {
+        ticket.map(|ticket| Out::Cancel { doc, part, ticket })
     }
 }
 

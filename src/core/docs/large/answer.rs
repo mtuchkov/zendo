@@ -4,32 +4,31 @@
 use std::ops::Range;
 
 use super::owner::{Scanned, slot};
-use super::{Failure, LargeMsg, Part, RETRIES, Scan};
-use crate::core::app::{Cmd, Task};
+use super::{Failure, News, Out, Part, RETRIES, Scan};
 use crate::core::shared::Ticket;
 use crate::text::windows::{Kind, Read, Refused, Windows};
 
 impl super::Large {
     /// An answer of the runtime for this document; an answer for another one is dropped.
-    pub fn update(&mut self, msg: LargeMsg) -> Vec<Cmd> {
+    pub fn update(&mut self, msg: News) -> Vec<Out> {
         if msg.doc() != self.doc {
             return Vec::new();
         }
         match msg {
-            LargeMsg::Indexed { ticket, answer, grown, more, .. } => {
+            News::Indexed { ticket, answer, grown, more, .. } => {
                 let mut cmds = self.indexed(ticket, answer, (grown, more));
                 cmds.extend(self.save_due());
                 cmds
             }
-            LargeMsg::Read { part, ticket, read, answer, grown, .. } => self.read((part, ticket), &read, answer, grown),
+            News::Read { part, ticket, read, answer, grown, .. } => self.read((part, ticket), &read, answer, grown),
             // The registry gives the answer of a save with the view (`saved`).
-            LargeMsg::Saved { .. } => Vec::new(),
+            News::Saved { .. } => Vec::new(),
         }
     }
 
     /// `grown`: the scan extended the one before; `more`: the file grew while the scan ran, and
     /// a first scan goes on at once from where it ended (A6W-31).
-    fn indexed(&mut self, ticket: Ticket, answer: Result<Box<Scan>, Failure>, (grown, more): (bool, bool)) -> Vec<Cmd> {
+    fn indexed(&mut self, ticket: Ticket, answer: Result<Box<Scan>, Failure>, (grown, more): (bool, bool)) -> Vec<Out> {
         // The windows of the scan before, which an append keeps; a late answer leaves them.
         let old = self.scanned.edit().take();
         if !self.scanned.resolve(ticket, None) {
@@ -80,14 +79,14 @@ impl super::Large {
         if more && !grown {
             return self.scan();
         }
-        let mut cmds: Vec<Cmd> = first.into_iter().flat_map(|read| self.ask(read.kind.into(), read)).collect();
+        let mut cmds: Vec<Out> = first.into_iter().flat_map(|read| self.ask(read.kind.into(), read)).collect();
         cmds.extend(self.want());
         cmds
     }
 
     /// The answer of a read; a file that grew since the scan is scanned for its new part, once
     /// for each view (A6W-31).
-    fn read(&mut self, (part, ticket): (Part, Ticket), read: &Read, answer: Result<Vec<u8>, Failure>, grown: bool) -> Vec<Cmd> {
+    fn read(&mut self, (part, ticket): (Part, Ticket), read: &Read, answer: Result<Vec<u8>, Failure>, grown: bool) -> Vec<Out> {
         if !self.reads[slot(part)].resolve(ticket, ()) {
             return Vec::new();
         }
@@ -102,7 +101,7 @@ impl super::Large {
 
     /// A good read of `part`: it clears the failure, and ends the row of changes when the last
     /// change was not seen by a read of another part (A6W-40).
-    fn good(&mut self, part: Part, grown: bool) -> Vec<Cmd> {
+    fn good(&mut self, part: Part, grown: bool) -> Vec<Out> {
         self.failed = None;
         if self.changed.is_none_or(|changed| changed == part) {
             (self.changes, self.changed) = (0, None);
@@ -136,7 +135,7 @@ impl super::Large {
 
     /// The failure of a scan or a read: a change scans again, until `RETRIES` changes in a row;
     /// any other failure is kept for the view.
-    pub(super) fn fail(&mut self, failure: Failure) -> Vec<Cmd> {
+    pub(super) fn fail(&mut self, failure: Failure) -> Vec<Out> {
         if failure == Failure::Changed {
             self.changes += 1;
             if self.changes < RETRIES {
@@ -145,7 +144,7 @@ impl super::Large {
             // The windows of a file that changes show nothing; they stay for the next scan.
             let mut cmds = self.cancel_reads();
             self.stopped = true;
-            cmds.extend(Cmd::cancel(Task::Large(self.doc, Part::Index), self.scanned.cancel()));
+            cmds.extend(Out::cancel(self.doc, Part::Index, self.scanned.cancel()));
             self.failed = Some(failure.words());
             return cmds;
         }

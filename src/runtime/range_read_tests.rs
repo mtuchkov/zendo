@@ -1,5 +1,6 @@
 use super::*;
 use crate::core::app::{Cmd, Latest, Msg};
+use crate::core::docs::News as Docs;
 use crate::core::docs::large::{Part, Scan};
 use crate::test_folder;
 use crate::text::windows::{Kind, Read};
@@ -174,21 +175,22 @@ fn a_cancelled_read_stops() {
     assert_eq!(answer, Err(Failure::Failed("the read was cancelled".into())));
 }
 
-// A6b draft (read off the loop), A6W-27: `Cmd::Large` goes through the commands of the runtime
-// (`perform`) and answers with its document, its ticket and its read.
+// A6b draft (read off the loop), A6W-27, COMP-6: `Cmd::Large` goes through the commands of the
+// runtime (`perform`) and answers with its document, its ticket and its read, in the message of
+// the docs group, which gives it to the large documents.
 #[test]
 fn a_command_answers_through_the_runtime() {
     let path = file_with("zendo-range-read-command", "one\ntwo\n");
     let ticket = Latest::<()>::default().start().0;
     let context = super::super::perform::Context::default();
-    let index = Cmd::Large(LargeCmd::Index { doc: 7, ticket, path: path.clone(), known: None, held: Vec::new() });
-    let [Msg::Large(LargeMsg::Indexed { doc: 7, ticket: indexed, answer: Ok(scan), grown: false, more: false })] = &super::super::perform::perform(index, &context)[..] else { panic!("no index") };
+    let index = Cmd::Large(large::LargeCmd::Index { doc: 7, ticket, path: path.clone(), known: None, held: Vec::new() });
+    let [Msg::Docs(Docs::Large(News::Indexed { doc: 7, ticket: indexed, answer: Ok(scan), grown: false, more: false }))] = &super::super::perform::perform(index, &context)[..] else { panic!("no index") };
     assert_eq!((*indexed, scan.index.lines()), (ticket, 2));
     let read = Read { kind: Kind::Head, bytes: 0..8 };
     let check = Box::new(check_of(scan, &read.bytes));
-    let command = Cmd::Large(LargeCmd::Read { doc: 7, part: Part::Head, ticket, path, read: read.clone(), check });
+    let command = Cmd::Large(large::LargeCmd::Read { doc: 7, part: Part::Head, ticket, path, read: read.clone(), check });
     let answer = super::super::perform::perform(command, &context);
-    assert!(matches!(&answer[..], [Msg::Large(LargeMsg::Read { doc: 7, part: Part::Head, ticket: t, read: r, answer: Ok(text), grown: false })] if *t == ticket && *r == read && text == b"one\ntwo\n"), "{answer:?}");
+    assert!(matches!(&answer[..], [Msg::Docs(Docs::Large(News::Read { doc: 7, part: Part::Head, ticket: t, read: r, answer: Ok(text), grown: false }))] if *t == ticket && *r == read && text == b"one\ntwo\n"), "{answer:?}");
 }
 
 /// The test of the cancel through the executor saw its stop flag set.
@@ -217,8 +219,8 @@ async fn a_cancel_stops_a_read_that_runs() {
     let mut executor = super::super::executor::Executor::start_with(read_until_stopped, super::super::perform::Context::default(), results);
     let ticket = Latest::<()>::default().start().0;
     let read = Read { kind: Kind::Place, bytes: 0..8 };
-    let command = LargeCmd::Read { doc: 1, part: Part::Place, ticket, path: "/nowhere/big.md".into(), read, check: Box::default() };
-    let (task, _) = command.task();
+    let command = large::LargeCmd::Read { doc: 1, part: Part::Place, ticket, path: "/nowhere/big.md".into(), read, check: Box::default() };
+    let task = Cmd::Large(command.clone()).task().expect("the task of the read").0;
     executor.run(Cmd::Large(command));
     READ_RUNS.wait("the read runs");
     executor.run(Cmd::Cancel(task, ticket));
@@ -242,20 +244,20 @@ const LOG: crate::text::windows::Shape = crate::text::windows::Shape { budget: 8
 /// Runs the commands of `cmds` and the commands of their answers through the runtime, as the
 /// executor does, with `before` before each read; a cancel drops the command that waits. Gives the
 /// commands run, `limit` at most.
-fn drive(docs: &mut crate::core::docs::large::LargeDocs, cmds: Vec<Cmd>, limit: usize, mut before: impl FnMut()) -> usize {
-    let mut queue: std::collections::VecDeque<Cmd> = cmds.into();
+fn drive(docs: &mut crate::core::docs::large::LargeDocs, outs: Vec<large::Out>, limit: usize, mut before: impl FnMut()) -> usize {
+    let mut queue: std::collections::VecDeque<large::Out> = outs.into();
     let mut run = 0;
-    while let Some(cmd) = queue.pop_front().filter(|_| run < limit) {
-        match cmd {
-            Cmd::Large(ask) => {
-                if matches!(ask, LargeCmd::Read { .. }) {
+    while let Some(out) = queue.pop_front().filter(|_| run < limit) {
+        match out {
+            large::Out::Do(ask) => {
+                if matches!(ask, large::LargeCmd::Read { .. }) {
                     before();
                 }
                 run += 1;
-                queue.extend(docs.update(perform(ask, std::path::Path::new("/nonexistent-locks"))));
+                queue.extend(docs.update(large::Msg::News(perform(ask, std::path::Path::new("/nonexistent-locks")))));
             }
-            Cmd::Cancel(task, ticket) => queue.retain(|cmd| !matches!(cmd, Cmd::Large(ask) if ask.task() == (task, ticket))),
-            _ => {}
+            large::Out::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, large::Out::Do(ask) if ask.cancel_key() == (doc, part, ticket))),
+            large::Out::Flash(_) => {}
         }
     }
     run

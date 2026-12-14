@@ -131,7 +131,7 @@ impl Asked {
             Asked::Note(path) => Msg::NoteWritten { path, result: Err(error) },
             Asked::Backup(path) => Msg::Backup { path, found: crate::core::app::conflicts::Found::Failed(error) },
             Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
-            Asked::Large(command) => Msg::Large(command.failed(error)),
+            Asked::Large(command) => super::range_read::told(command.failed(error)),
             Asked::Font(family, name) => Msg::Fonts(crate::core::fonts::Msg::Set { family, name, result: Err(error) }),
             Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
             Asked::Config(setting) => Msg::ConfigSet { setting, failure: Some(error) },

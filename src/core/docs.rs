@@ -51,8 +51,10 @@ pub enum Msg {
     /// The disk refused a move during a quit, with these words: the words after the exit name it
     /// (FAIL-6, B4B-90).
     MoveRefused(String),
-    /// An answer or an ask for the large documents (A6b draft).
-    Large(large::LargeEvent),
+    /// A message of the large documents (A6b draft).
+    Large(large::Msg),
+    /// What the runtime tells the group, which the root gives on (COMP-6).
+    News(News),
     /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
     /// (B4B-221, B4B-222).
     TreeMove { old: std::path::PathBuf, target: std::path::PathBuf, asked: bool },
@@ -74,6 +76,15 @@ pub enum Msg {
     /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
     /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).
     Moved { old: std::path::PathBuf, new: std::path::PathBuf, follow: Follow },
+}
+
+/// What the runtime tells the docs group: the root gives it on in `Msg::News` (COMP-6).
+#[derive(Debug)]
+pub enum News {
+    /// Room for the text of the next save, which the runtime made (BUDGET-1).
+    Spare(String),
+    /// The answer of a scan, a read or a save of a large document (A6b draft).
+    Large(large::News),
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -101,6 +112,9 @@ pub enum Out {
     /// A command that the library asks for: a load of the documents, a scan of the tree. It goes
     /// to the runtime after the commands of the root.
     Cmd(crate::core::app::Cmd),
+    /// What the large documents tell: a command, a cancel or words, which the root turns into its
+    /// own (COMP-3).
+    Large(large::Out),
 }
 
 /// What the tree tells: a scan goes on as a command.
@@ -187,6 +201,17 @@ impl Docs {
         self.tabs.iter().map(|(session, tabs)| (*session, tabs))
     }
 
+    /// The large documents, and the read view of the one that the note pane shows (A6b draft).
+    pub fn large(&self) -> &large::LargeDocs {
+        &self.large
+    }
+
+    /// The read view of the large document that the note pane shows, while it is the current
+    /// document.
+    pub fn large_view(&self) -> Option<&large::View> {
+        self.large.shown().filter(|view| self.files.current().map(std::path::PathBuf::as_path) == Some(view.path()))
+    }
+
     /// A message of the writes: the writes of a path of which no write runs any more have their
     /// loads no more (WRITE-31, S75-12).
     fn writes_update(&mut self, msg: crate::core::app::WritesMsg) -> Vec<crate::core::app::WritesOut> {
@@ -250,7 +275,9 @@ impl Docs {
                 moves::follow(self, old, new, follow == Follow::Now);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
-            Msg::Large(event) => self.large.event(event),
+            Msg::Large(msg) => self.large.update(msg).into_iter().map(Out::Large).collect(),
+            Msg::News(News::Large(news)) => self.update(Msg::Large(large::Msg::News(news))),
+            Msg::News(News::Spare(room)) => self.update(Msg::Editor(crate::core::editor::Msg::Spare(room))),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]

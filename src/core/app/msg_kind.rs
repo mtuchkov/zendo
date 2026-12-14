@@ -35,7 +35,6 @@ impl Msg {
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteHashed { .. } => "NoteHashed",
-            Msg::SpareMade(_) => "SpareMade",
             Msg::WritesEnded { .. } => "WritesEnded",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",
@@ -84,7 +83,7 @@ impl Msg {
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::Rekey(_) => "Rekey",
-            Msg::Large(_) => "Large",
+            Msg::Docs(_) => "Docs",
             Msg::Lsp(_) => Self::LSP_KIND,
             Msg::TabsWhose { .. } => "TabsWhose",
             // The messages that `kind` names itself.
