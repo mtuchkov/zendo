@@ -113,7 +113,7 @@ fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent:
     // never went to the runtime: no backup holds its text, which is not saved (B4B-91, B4B-120).
     let held = app.docs.writes_held_by_moves();
     let not_sent = |p: &std::path::PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
-    let mut names: Vec<String> = app.docs.writes().running_paths().iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
+    let mut names: Vec<String> = app.docs.writes().view().running.iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
     names.sort();
     // Each text is named once: the saves of the names of a note wait under one name (B4B-191).
     let once: Vec<_> = held.iter().enumerate().filter(|(at, (path, _))| !held[..*at].iter().any(|(earlier, _)| earlier == path)).map(|(_, write)| write).collect();
@@ -155,7 +155,7 @@ fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, un
         names.sort();
         (!names.is_empty()).then(|| names.join(", "))
     };
-    let failed = names(app.docs.writes().unsaved().map(|(path, ..)| path.clone()).collect());
+    let failed = names(app.docs.writes().view().failed);
     // Each text that a backup stopped waits for the choice of a version (WRITE-26, B4B-81).
     let stopped = names(app.docs.texts_in_no_file());
     let not_saved: Vec<String> = [failed.map(|f| format!("the write of {f} failed: its text is not saved")), stopped.map(|s| format!("the text of {s} waits for the choice of a version: it is not saved"))].into_iter().flatten().collect();
@@ -216,7 +216,7 @@ fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<crate::co
 /// that did not go.
 fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiver<Msg>, mut late: Vec<crate::core::app::Cmd>, end: std::time::Instant) -> Vec<std::path::PathBuf> {
     use crate::core::app::{Cmd, FileOp};
-    let of_files = |cmd: &Cmd| matches!(cmd, Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } | Cmd::File(FileOp::Move { .. }));
+    let of_files = |cmd: &Cmd| matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } | Cmd::File(FileOp::Move { .. }));
     // Each round does what the answers of the round before released; a chain has a round for each
     // of its moves and one for the saves.
     for _ in 0..16 {
@@ -234,7 +234,7 @@ fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiv
         }
         late = drained(app, results);
     }
-    late.iter().filter_map(|cmd| if let Cmd::WriteNote { path, .. } = cmd { Some(path.clone()) } else { None }).collect()
+    late.iter().filter_map(|cmd| crate::runtime::writer::write_path(cmd).cloned()).collect()
 }
 
 /// What the terminal shows after an exit that gave up `why`: the notes sync waits for the next

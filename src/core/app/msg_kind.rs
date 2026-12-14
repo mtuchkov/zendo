@@ -33,10 +33,7 @@ impl Msg {
     fn answer_kind(&self) -> &'static str {
         match self {
             Msg::Wrote { .. } => "Wrote",
-            Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteHashed { .. } => "NoteHashed",
-            Msg::WritesEnded { .. } => "WritesEnded",
-            Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Status(_) => "Status",
             Msg::WatchLimit(_) => "WatchLimit",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",

@@ -630,7 +630,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 60] = [
+    let named: [(&str, &str); 57] = [
         ("Agent", event),
         ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the board link sends its next command only after the answer of the last one, but for the last command at the quit; and the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1)"),
         ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
@@ -642,7 +642,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("ConfigSet", change),
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
         ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered),
-        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1)"),
+        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names"),
         ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
         ("Focus", input), ("FoldersListed", keyed),
@@ -651,7 +651,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("LinkOpen(News::Opened)", change),
         ("Lsp", "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks"),
         ("Mouse", "the short timer of a drag at the edge of the transcript, an input of the loop, and the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
-        ("Music", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("Paste", input), ("Pointer", input),
+        ("Music", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NotePlaced", change), ("Paste", input), ("Pointer", input),
         ("QuestionNotSent", change), ("RecapInput", keyed), ("Rekey", "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)"), ("Resize", input),
         ("Screens", event), ("StateLoaded", once),
         ("Status", "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once"), ("StructureLoaded", ordered), ("SyncLabel", event),
@@ -661,7 +661,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Version", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
         ("WatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the question asks once in a run (FILES-104)"),
-        ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),
+        ("WorktreeDiff", keyed), ("Wrote", change),
     ];
     let parts = parts_without_a_ticket();
     let without: Vec<String> = answers_of_the_runtime().iter().flat_map(|name| parts.get(name).cloned().unwrap_or_else(|| vec![name.clone()])).collect();

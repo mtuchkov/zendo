@@ -24,6 +24,14 @@ pub use latest::{Latest, Ticket};
 pub mod renamed;
 pub use renamed::renamed;
 
+/// A step of the undo history of the document that waits for its writes: the root takes it,
+/// and the writes hold it until no write of the path waits (UNDO-12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AfterWrite {
+    Undo,
+    Redo,
+}
+
 /// The pane that has the keys.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Focus {

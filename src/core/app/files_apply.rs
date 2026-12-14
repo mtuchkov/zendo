@@ -22,14 +22,16 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
         crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
         crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
         crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().view())) }),
-        // The callers of the writes and of the fields read them (`writes`, `field_key`).
+        // The answers of the runtime to the writes go to `files::writes_news`, which reads what
+        // the writes tell; a step that waits for a write reads it in `undo::when_written`; the
+        // callers of the fields read what a key did (`field_key`).
         crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
         // The sender of a message of the tabs that opens, closes or shows a tab reads what they
         // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
         // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
         crate::core::docs::Out::Tabs(_) => {}
         crate::core::docs::Out::TabsCancel { session, ticket } => cmds.push(Cmd::Cancel(crate::core::app::Task::TabsWhose(session), ticket)),
-        crate::core::docs::Out::Write { path, body, base, queued, new } => cmds.push(Cmd::WriteNote { path, body, base: base.map(BaseHash::shared), queued, new }),
+        crate::core::docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
         crate::core::docs::Out::Large(out) => crate::core::app::write_large::told(app, cmds, out),
         crate::core::docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
@@ -120,7 +122,7 @@ fn notes_came(app: &mut App, cmds: &mut Commands) {
 fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     // A text whose write failed goes with its document (S76-16).
     let path = app.cfg.root.join(&key);
-    docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::Deleted(path)));
+    docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::writes::Msg::Deleted(path)));
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);

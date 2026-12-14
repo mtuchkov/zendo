@@ -3,7 +3,8 @@
 //! asked later reads after the write in the ordered lane (S75-4); each write keeps its own load
 //! (S75-9), until no write of its path waits (S75-12).
 use super::Docs;
-use crate::core::app::{Ticket, WritesMsg};
+use crate::core::app::Ticket;
+use crate::core::writes::{Msg as WritesMsg, News, Out as WritesOut};
 use crate::text::shared::Shared;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -49,11 +50,11 @@ impl Loads {
                 self.0.remove(old).into_iter().for_each(|asked| drop(self.0.insert(new.clone(), asked)));
                 Some(new)
             }
-            WritesMsg::Written { path, disk } => {
+            WritesMsg::News(News::Written { path, result: Ok(disk) }) => {
                 self.written(path, disk);
                 Some(path)
             }
-            WritesMsg::Ended { path, .. } | WritesMsg::Failed(path) | WritesMsg::Release { path, .. } | WritesMsg::Unknown(path) | WritesMsg::Hold { path, .. } | WritesMsg::Outside { path, .. } => Some(path),
+            WritesMsg::News(News::Ended { path, .. } | News::Written { path, .. } | News::Outside { path, .. }) | WritesMsg::Release { path, .. } | WritesMsg::Unknown(path) | WritesMsg::Hold { path, .. } => Some(path),
             _ => None,
         }
     }
@@ -111,9 +112,9 @@ pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> Vec<super::
 /// The runtime ended the requests of `path` up to its request `done`: the text that waits goes on
 /// the file that an answer told, when none is out any more (S76-19, S76-21).
 pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out> {
-    let outs = docs.writes_update(WritesMsg::Ended { path, done });
+    let outs = docs.writes_update(WritesMsg::News(News::Ended { path, done }));
     let write = |docs: &mut Docs, out| match out {
-        crate::core::app::WritesOut::Resend { path, body, base } => write(docs, path, body, (base, false, false)),
+        WritesOut::Resend { path, body, base } => write(docs, path, body, (base, false, false)),
         out => super::Out::Writes(out),
     };
     outs.into_iter().map(|out| write(docs, out)).collect()
@@ -125,7 +126,6 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 /// the library keeps the new name (S76-27). A new note that took the old name is not the moved
 /// note: it has no base, so it goes to a free name and never over the moved note (NOTE-35).
 pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, Shared, bool), at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
-    use crate::core::app::WritesOut;
     // The name that the save goes under. While a held move takes the note to its last name, each
     // save of any of its names waits under that name, behind the saves before it (B4B-172). Else,
     // while a move that went to the runtime takes the note to a new name, a save of the new name
@@ -175,6 +175,29 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, Shared, bool), 
 /// it is of a new note: each one is a request that the writes count, here and nowhere else
 /// (S76-25).
 pub(super) fn write(docs: &mut Docs, path: PathBuf, body: Shared, (base, queued, new): (Option<Shared>, bool, bool)) -> super::Out {
-    docs.writes_update(WritesMsg::Sent(path.clone()));
-    super::Out::Write { path, body, base, queued, new }
+    let outs = docs.writes_update(WritesMsg::Send { path, body, base, queued, new });
+    let asked = outs.into_iter().find_map(|out| if let WritesOut::Do(write) = out { Some(write) } else { None });
+    super::Out::Write(super::Cmd::Writes(asked.expect("the writes ask for each write that starts")))
+}
+
+/// What the runtime tells the writes, at `at`, goes to them (COMP-6). A write that the runtime
+/// did makes a load that waited when the model asked for it old (WRITE-31); a failed write keeps
+/// its text in the editor, marked as not saved (WRITE-3); the end of the requests of a path
+/// settles it (S76-21); a change from outside merges into the text that waits (WRITE-12).
+pub(super) fn writes_news(docs: &mut Docs, news: News, at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
+    let reload = |docs: &mut Docs| docs.update(super::Msg::Files(crate::core::app::FilesMsg::Reload));
+    match news {
+        // A load asked later reads after the write in the ordered lane (S75-4).
+        News::Written { ref path, result: Ok(ref disk) } => {
+            let loads = if docs.load_from_before(path, disk) { reload(docs) } else { Vec::new() };
+            loads.into_iter().chain(docs.update(super::Msg::Writes(WritesMsg::News(news)))).collect()
+        }
+        News::Written { ref path, result: Err(_) } => {
+            let marked = crate::core::editor::Msg::NotWritten(path.clone());
+            let failed = docs.update(super::Msg::Writes(WritesMsg::News(news)));
+            failed.into_iter().chain(docs.update(super::Msg::Editor(marked))).collect()
+        }
+        News::Ended { path, done } => ended(docs, path, done),
+        News::Outside { path, disk } => docs.outside(path, disk, at).unwrap_or_default(),
+    }
 }

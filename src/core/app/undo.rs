@@ -3,7 +3,7 @@
 //! A document records only what zendo saves: its loglet goes to `.zendo/db.log.json` with each
 //! save, and comes back when the document opens in write mode. The undo of a change of another
 //! writer asks first.
-use super::writes::AfterWrite;
+use crate::core::shared::AfterWrite;
 use super::*;
 
 /// The question before the undo of an external change (UNDO-12); it names the key of `no` from
@@ -104,7 +104,8 @@ pub(crate) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
-    let waits = app.docs.writer().path().cloned().is_some_and(|path| super::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::core::app::WritesOut::Waits)));
+    let then = |path| crate::core::docs::Msg::Writes(crate::core::writes::Msg::Then { path, step });
+    let waits = app.docs.writer().path().cloned().is_some_and(|path| super::docs_calls::docs_update(app, cmds, then(path)).iter().any(|o| matches!(o, crate::core::docs::Out::Writes(crate::core::writes::Out::Waits))));
     if !waits {
         after_write(app, cmds, step);
     }

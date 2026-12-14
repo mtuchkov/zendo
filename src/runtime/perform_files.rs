@@ -12,7 +12,8 @@ use crate::docs::notes;
 /// nothing is written, and the core gets the file (WRITE-10). A new note, for which the core
 /// knows no file, does not take a file that is there: it gets the next free name beside it, and
 /// the core hears of it (NOTE-35).
-pub(super) fn write_note(context: &Context, path: PathBuf, body: crate::text::shared::Shared, base: Option<BaseHash>, new: bool) -> Vec<Msg> {
+pub(super) fn write_note(context: &Context, write: crate::core::writes::Cmd) -> Vec<Msg> {
+    let crate::core::writes::Cmd::Write { path, body, base, new, .. } = write;
     let path = context.real(path);
     let written = |path: PathBuf, done: std::io::Result<Option<String>>| {
         let result = match done {
@@ -20,7 +21,8 @@ pub(super) fn write_note(context: &Context, path: PathBuf, body: crate::text::sh
             Ok(Some(_)) => Err("a file with this name is there".to_string()),
             Err(error) => Err(error.to_string()),
         };
-        Msg::NoteWritten { path: path.clone(), result: result.map_err(|error| format!("{}: {error}", name(&path))) }
+        let result = result.map_err(|error| format!("{}: {error}", name(&path)));
+        Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result }))
     };
     match over(&context.locks, &path, &body, base, new) {
         Ok(Some(Over::Disk(_))) if new => {
@@ -29,7 +31,7 @@ pub(super) fn write_note(context: &Context, path: PathBuf, body: crate::text::sh
             let done = over(&context.locks, &free, &body, None, false).map(|over| over.map(|_| String::new()));
             vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free.clone(), done)]
         }
-        Ok(Some(Over::Disk(disk))) => vec![Msg::NoteOutside { path, disk }],
+        Ok(Some(Over::Disk(disk))) => vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { path, disk }))],
         Ok(Some(Over::Waits(told))) => vec![*told],
         done => vec![written(path, done.map(|over| over.map(|_| String::new())))],
     }

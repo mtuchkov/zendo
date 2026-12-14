@@ -896,7 +896,7 @@ async fn a_write_that_runs_shows_in_the_status_bar() {
     let mut a = writes_first_line(&root);
     let save = ratatui::crossterm::event::KeyEvent::new(KeyCode::Esc, ratatui::crossterm::event::KeyModifiers::NONE);
     let commands = a.commands_of(zendo::core::app::Msg::Key(save), a.now());
-    assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the save asks for the write: {commands:?}");
+    assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { .. })))), "the save asks for the write: {commands:?}");
     let bar = |a: &mut App| status_bar(&draw(a, 120, 30));
     assert!(!bar(&mut a).contains("saving…"), "a write that has just started covers nothing: {}", bar(&mut a));
     a.pass(zendo::core::app::wake::SAVING_AFTER);

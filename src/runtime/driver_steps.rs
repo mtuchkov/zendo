@@ -189,10 +189,10 @@ impl Driver {
     /// After a write of a document, the message of the writer of the program: the writes of its
     /// path ended up to this one (S76-21).
     pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<Msg> {
-        let Cmd::WriteNote { path, .. } = command else { return None };
+        let path = crate::runtime::writer::write_path(command)?;
         let done = self.ended.entry(path.clone()).or_default();
         *done += 1;
-        Some(Msg::WritesEnded { path: path.clone(), done: *done })
+        Some(Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { path: path.clone(), done: *done })))
     }
 }
 

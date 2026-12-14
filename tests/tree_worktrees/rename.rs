@@ -101,7 +101,7 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     let answers: Vec<Msg> = commands.into_iter().filter(|c| matches!(c, Cmd::File(_))).flat_map(|c| perform(c, &context)).collect();
     assert!(!answers.is_empty(), "the rename asked for a move");
     // The autosave comes first.
-    let saves: Vec<Cmd> = a.commands_of(Msg::Tick, at(3000)).into_iter().filter(|c| matches!(c, Cmd::WriteNote { .. })).collect();
+    let saves: Vec<Cmd> = a.commands_of(Msg::Tick, at(3000)).into_iter().filter(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { .. })))).collect();
     assert!(!saves.is_empty(), "the autosave");
     let written: Vec<Msg> = saves.into_iter().flat_map(|c| perform(c, &context)).collect();
     written.into_iter().chain(answers).for_each(|msg| drop(a.commands_of(msg, at(3001))));

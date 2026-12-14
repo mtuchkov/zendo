@@ -277,7 +277,7 @@ fn a_replayed_log_gives_the_same_state() {
     zendo::core::app::step::update(&mut one, Msg::Tick, at);
     let (first, second) = (run(&mut one), run(&mut two));
     assert_eq!(first.0, second.0, "the two lists of commands are equal");
-    assert!(first.0.iter().any(|c| c.contains("WriteNote")), "the scenario writes a document: {:#?}", first.0);
+    assert!(first.0.iter().any(|c| c.contains("Writes(Write {")), "the scenario writes a document: {:#?}", first.0);
     assert_eq!(first.1, second.1, "the two models give the same screen");
 }
 
@@ -315,7 +315,7 @@ fn nothing_runs_while_nothing_changes() {
     let save = zendo::core::app::wake::next_wake(&core).expect("the pause before the save has an end").duration_since(typed.instant);
     assert!(save > Duration::from_millis(1400) && save < Duration::from_millis(1700), "{save:?}");
     let commands = zendo::core::app::step::update(&mut core, Msg::Tick, later(typed, save.as_millis() as u64 + 1));
-    assert!(commands.iter().any(|c| matches!(c, Cmd::WriteNote { .. })), "the timer message saves: {commands:?}");
+    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { .. })))), "the timer message saves: {commands:?}");
 }
 
 // SUB-1, SUB-3: the open tree is a subscription: the core asks for one scan when the tree opens,
@@ -669,7 +669,7 @@ async fn a_follow_up_question_names_the_note_that_it_reads() {
         app.focus_on(zendo::core::app::Focus::Claude);
         typ(&mut app, question);
         let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), zendo::runtime::clock::now());
-        assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the question saves the note");
+        assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { .. })))), "the question saves the note");
         assert_eq!(reads_of(&cmds), std::slice::from_ref(&note), "{question}");
         let key = zendo::core::app::info::key(&app);
         app.on_agent(zendo::agent::Event::TurnEnd { key, stop: "end_turn".into() });
@@ -736,7 +736,7 @@ async fn a_slash_command_names_the_note_that_it_saves() {
     app.focus_on(zendo::core::app::Focus::Claude);
     typ(&mut app, "/compact");
     let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::now());
-    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the command saves the note");
+    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { .. })))), "the command saves the note");
     assert_eq!(reads_of(&cmds), std::slice::from_ref(&note));
     let _ = std::fs::remove_dir_all(root);
 }

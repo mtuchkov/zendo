@@ -78,7 +78,7 @@ impl Asked {
     fn of(command: &Cmd) -> Self {
         match command {
             Cmd::Write { file, .. } => Asked::Write(*file),
-            Cmd::WriteNote { path, .. } => Asked::Note(path.clone()),
+            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, .. })) => Asked::Note(path.clone()),
             Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => Asked::Backup(r.path().clone()),
             Cmd::LoadNotes { ticket, .. } => Asked::Notes(*ticket),
             Cmd::Read { why, .. } => Asked::Read(why.clone()),
@@ -128,7 +128,7 @@ impl Asked {
     fn told(self, error: String) -> (Option<Msg>, bool) {
         let answer = match self {
             Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
-            Asked::Note(path) => Msg::NoteWritten { path, result: Err(error) },
+            Asked::Note(path) => Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Err(error) })),
             Asked::Backup(path) => Msg::Docs(crate::core::docs::News::Backup { path, found: crate::core::conflicts::Found::Failed(error) }),
             Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
             Asked::Large(command) => super::range_read::told(command.failed(error)),
@@ -210,6 +210,8 @@ fn name_of(command: &Cmd) -> String {
         Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => write!(name, "Reconcile"),
         // The question of the tabs keeps the name of the command that it was before the docs group.
         Cmd::Docs(crate::core::docs::Cmd::Tabs { .. }) => write!(name, "TabsWhose"),
+        // The write of a document keeps the name of the command that it was before the docs group.
+        Cmd::Docs(crate::core::docs::Cmd::Writes(_)) => write!(name, "WriteNote"),
         command => write!(name, "{command:?}"),
     };
     name.0

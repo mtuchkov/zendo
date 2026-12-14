@@ -98,7 +98,7 @@ fn a_choice_over_a_changed_file_changes_nothing() {
 fn a_write_over_a_backup_that_waits_tells_the_versions() {
     let (path, context) = file("write-waits");
     std::fs::write(backup(&path), "zendo\n").unwrap();
-    let write = Cmd::WriteNote { path: path.clone(), body: "new\n".into(), base: Some(BaseHash::of("outside\n")), queued: false, new: false };
+    let write = Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.clone(), body: "new\n".into(), base: Some(BaseHash::of("outside\n")), queued: false, new: false }));
     let answers = perform(write, &context);
     let both = Found::Both(Versions { file: text("outside\n"), backup: text("zendo\n") });
     assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Backup { found, .. })] if *found == both), "{answers:?}");

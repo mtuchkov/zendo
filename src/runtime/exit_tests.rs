@@ -67,14 +67,14 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
+    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, .. })) = command else { return Vec::new() };
     WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.clone());
     match body.as_str() {
         "never\n" => never_answers(),
         // A new note whose name a file holds goes to the next free name, as `write_note` does.
         placed if placed.contains("placed") => {
             let at = path.with_file_name(format!("{}-2.md", path.file_stem().unwrap_or_default().to_string_lossy()));
-            return vec![Msg::NotePlaced { asked: path, at: at.clone() }, Msg::NoteWritten { path: at, result: Ok(body) }];
+            return vec![Msg::NotePlaced { asked: path, at: at.clone() }, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path: at, result: Ok(body) }))];
         }
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
@@ -86,7 +86,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         _ => {}
     }
     let result = if body.contains("fails") { Err("a.md: no room".to_string()) } else { Ok(body) };
-    vec![Msg::NoteWritten { path, result }]
+    vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result }))]
 }
 
 /// The app with a write of `body` that the executor runs, and the quit asked.
@@ -565,11 +565,11 @@ fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
+    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, .. })) = command else { return Vec::new() };
     if let Some(gate) = body.strip_prefix("held:") {
         held_at(gate.trim_end());
     }
-    vec![Msg::NoteWritten { path, result: Err("no room".into()) }]
+    vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Err("no room".into()) }))]
 }
 
 #[tokio::test]
@@ -1164,8 +1164,8 @@ async fn held_moves_answered(app: &mut App, executor: &Executor, answers: &mut U
 /// name with "never", does not end in the time of a test.
 fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
     let never = |path: &std::path::Path| path.to_string_lossy().contains("never");
-    let slow = matches!(&command, Cmd::WriteNote { body, .. } if body.contains("slow"));
-    if slow || matches!(&command, Cmd::WriteNote { path, .. } | Cmd::File(crate::core::app::FileOp::Move { target: path, .. }) if never(path)) {
+    let slow = matches!(&command, Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { body, .. })) if body.contains("slow"));
+    if slow || matches!(&command, Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, .. })) | Cmd::File(crate::core::app::FileOp::Move { target: path, .. }) if never(path)) {
         never_answers();
         return Vec::new();
     }

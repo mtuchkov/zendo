@@ -19,7 +19,7 @@ fn never_answers_in_the_loop() {
 
 /// A disk whose writes of documents never end in the time of a test.
 fn never(command: Cmd, _: &Context) -> Vec<Msg> {
-    if matches!(command, Cmd::WriteNote { .. }) {
+    if matches!(command, Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { .. }))) {
         never_answers_in_the_loop();
     }
     Vec::new()

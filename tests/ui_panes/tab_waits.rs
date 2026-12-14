@@ -99,7 +99,7 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     typ(&mut a, "zz");
     let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT)), clock::now());
     assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Read, 0), "the tab changed in the step of the key");
-    let saved = cmds.iter().find_map(|c| if let Cmd::WriteNote { path, body, .. } = c { Some((path.clone(), body.clone())) } else { None }).expect("the tab key saves the document left");
+    let saved = cmds.iter().find_map(|c| if let Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { path, body, .. })) = c { Some((path.clone(), body.clone())) } else { None }).expect("the tab key saves the document left");
     assert!(saved.0.ends_with("docs/b.md") && saved.1.contains("zz"), "{saved:?}");
     // The same keys with a runtime that does each command: `i` and `q` are for `a.md`.
     drop(a);
@@ -222,7 +222,7 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
     click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
     let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL)), clock::now());
-    let write = cmds.iter().position(|c| matches!(c, Cmd::WriteNote { .. })).expect("the write of the document");
+    let write = cmds.iter().position(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { .. })))).expect("the write of the document");
     let find = cmds.iter().position(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. }))).expect("the search of the link");
     assert!(write < find, "the write comes first: {cmds:?}");
     assert!(cmds[find].in_order(), "the search waits for the writes before it");
@@ -268,7 +268,7 @@ async fn a_failed_write_of_the_document_left_is_said() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
     a.commands_of(alt_key(','), clock::now());
-    a.send(Msg::NoteWritten { path: root.join("docs/b.md"), result: Err("disk full".into()) });
+    a.send(Msg::Docs(zendo::core::docs::News::Writes(zendo::core::writes::News::Written { path: root.join("docs/b.md"), result: Err("disk full".into()) })));
     assert!(flash(&a).contains("not saved: disk full"), "{}", flash(&a));
     assert_eq!(tabs(&a).1, 0, "the new tab stays");
     let _ = std::fs::remove_dir_all(&root);

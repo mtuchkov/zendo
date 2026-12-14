@@ -64,7 +64,7 @@ fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
 /// write failed, which the one more try wrote again (S76-17, S76-22, S76-24). The screen is gone
 /// when the exit ends.
 pub fn exit_words(app: &App) -> Option<String> {
-    let again = app.docs.writes().written_again();
+    let again = app.docs.writes().view().again;
     let names: Vec<String> = again.iter().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
     let again = (!names.is_empty()).then(|| format!("written again: {}, deleted outside", names.join(", ")));
     // The moves that the disk refused during the quit, which no screen showed (FAIL-6, B4B-90).
@@ -160,7 +160,7 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     let lost: Vec<PathBuf> = app.docs.texts_in_no_file().into_iter().filter(|path| !app.docs.writes().stopped_for(path)).collect();
     if !lost.is_empty() {
         let names: Vec<String> = lost.iter().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-        lost.into_iter().for_each(|path| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::ExitStopped(path))));
+        lost.into_iter().for_each(|path| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::writes::Msg::ExitStopped(path))));
         return crate::core::app::info::flash(app, format!("{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it", names.join(", ")));
     }
     app.quit = true;

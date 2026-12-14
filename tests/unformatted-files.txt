@@ -234,10 +234,6 @@ src/core/app/write_large_props_tests.rs
 src/core/app/write_large_tests.rs
 src/core/app/write_rows.rs
 src/core/app/write_rows_tests.rs
-src/core/app/writes.rs
-src/core/app/writes_ends.rs
-src/core/app/writes_msg_tests.rs
-src/core/app/writes_tests.rs
 src/core/board_link.rs
 src/core/board_link/cmd.rs
 src/core/board_link/msg.rs

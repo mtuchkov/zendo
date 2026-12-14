@@ -14,7 +14,7 @@ pub struct Docs {
     /// selection, the scroll), the float, the mark of "say it here".
     writer: Writer,
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
-    writes: crate::core::app::Writes,
+    writes: crate::core::writes::Writes,
     /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
     logs: crate::core::logs::Logs,
     /// The backups `name~~` that wait for the choice of the user (WRITE-23).
@@ -42,7 +42,7 @@ pub enum Msg {
     Find(crate::core::app::FindMsg),
     Tree(crate::core::app::TreeMsg),
     Work(crate::core::app::WorkMsg),
-    Writes(crate::core::app::WritesMsg),
+    Writes(crate::core::writes::Msg),
     Logs(crate::core::logs::Msg),
     /// A message of the tabs of the agent sessions.
     Tabs(crate::core::tabs::Msg),
@@ -61,9 +61,6 @@ pub enum Msg {
     /// Write `body` to the document `path` at `at`: the library has the text at once, and the
     /// write holds what the file had before (WRITE-13); `new` for the first save of a new note.
     Write { path: std::path::PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local>, new: bool },
-    /// The file `path` changed outside to `disk` while a write waits: the change merges into the
-    /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
-    Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
     /// A message of the backups that wait, at `at` (WRITE-23).
     Conflicts(crate::core::conflicts::Msg, chrono::DateTime<chrono::Local>),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
@@ -84,6 +81,9 @@ pub enum News {
     Backup { path: std::path::PathBuf, found: crate::core::conflicts::Found },
     /// What the runtime tells the tabs (TABS-21, TABS-22).
     Tabs(crate::core::tabs::News),
+    /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
+    /// or the file changed outside, which merges into the text that waits (WRITE-12, S76-21).
+    Writes(crate::core::writes::News),
 }
 
 /// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
@@ -93,6 +93,8 @@ pub enum Cmd {
     Conflicts(crate::core::conflicts::Cmd),
     /// A command of the tabs of agent session `session` (TABS-21, TABS-22).
     Tabs { session: usize, ask: crate::core::tabs::Cmd },
+    /// A write of a document (WRITE-13).
+    Writes(crate::core::writes::Cmd),
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -107,16 +109,15 @@ pub enum Out {
     Find(crate::core::app::FindOut),
     Tree(crate::core::app::TreeOut),
     Work(crate::core::app::WorkOut),
-    Writes(crate::core::app::WritesOut),
+    Writes(crate::core::writes::Out),
     Tabs(crate::core::tabs::Out),
     /// The undo history changed: the history file is written again.
     Logs,
     /// What a key did in a field.
     Typed(crate::text::field::Typed),
-    /// Ask the runtime to write `body` to `path`; `base`: what the file has before; `queued`: the
-    /// base is the body of the write before it, which waits (WRITE-2); `new`: a new note, which a
-    /// file that is there does not take (NOTE-35).
-    Write { path: std::path::PathBuf, body: crate::text::shared::Shared, base: Option<crate::text::shared::Shared>, queued: bool, new: bool },
+    /// A write of a document that the writes ask for: the root sends it with its own commands, in
+    /// their order (WRITE-2, WRITE-13).
+    Write(Cmd),
     /// A command that the library asks for: a load of the documents, a scan of the tree. It goes
     /// to the runtime after the commands of the root.
     Cmd(crate::core::app::Cmd),
@@ -169,7 +170,7 @@ impl Docs {
     }
 
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
-    pub(crate) fn writes(&self) -> &crate::core::app::Writes {
+    pub(crate) fn writes(&self) -> &crate::core::writes::Writes {
         &self.writes
     }
 
@@ -248,16 +249,18 @@ impl Docs {
 
     /// A message of the writes: the writes of a path of which no write runs any more have their
     /// loads no more (WRITE-31, S75-12).
-    fn writes_update(&mut self, msg: crate::core::app::WritesMsg) -> Vec<crate::core::app::WritesOut> {
+    fn writes_update(&mut self, msg: crate::core::writes::Msg) -> Vec<crate::core::writes::Out> {
         let path = self.load_before.answered(&msg).cloned();
         let outs = self.writes.update(msg);
         path.filter(|path| !self.writes.runs(path)).into_iter().for_each(|path| self.load_before.forget(&path));
         outs
     }
 
+    /// The file `path` changed outside to `disk` while a write waits: the change merges into the
+    /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
     fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
-        use crate::core::app::{WritesMsg, WritesOut};
-        let outs = self.writes_update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
+        use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
+        let outs = self.writes_update(WritesMsg::News(crate::core::writes::News::Outside { path: path.clone(), disk: disk.clone() }));
         if let Some(WritesOut::Meets(own)) = outs.first() {
             return Some(backups::keep_both(self, path, own.clone()));
         }
@@ -292,7 +295,6 @@ impl Docs {
                 effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain(loads::said(self, e)).collect::<Vec<_>>()).collect()
             }
             Msg::Write { path, body, at, new } => loads::save(self, (path, body, new), at),
-            Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
             Msg::Conflicts(msg, at) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => {
                 // A move that the core asks for waits for its answer; the undo of its refusal
@@ -313,6 +315,7 @@ impl Docs {
             Msg::News(News::Spare(room), _) => self.update(Msg::Editor(crate::core::editor::Msg::Spare(room))),
             Msg::News(News::Backup { path, found }, at) => self.update(Msg::Conflicts(crate::core::conflicts::Msg::Found { path, found }, at)),
             Msg::News(News::Tabs(news), _) => self.update(Msg::Tabs(crate::core::tabs::Msg::News(news))),
+            Msg::News(News::Writes(news), at) => loads::writes_news(self, news, at),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -327,7 +330,7 @@ impl Docs {
                 effects.into_iter().flat_map(|e| moves::files_said(self, e)).collect()
             }
             Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
-            Msg::Writes(crate::core::app::WritesMsg::Ended { path, done }) => loads::ended(self, path, done),
+            Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path, done })) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),
             Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),

@@ -23,7 +23,7 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::LoadNotes { .. } | Cmd::LoadState { .. } | Cmd::LoadStructure { .. } | Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } => return None,
         Cmd::Write { file: Own::State, .. } => "the write of the state of zendo",
         Cmd::Write { file: Own::Logs, .. } => "the write of the undo history",
-        Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } => "the write of a document",
+        Cmd::Docs(crate::core::docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } => "the write of a document",
         Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
         Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } => "the write of the config",
@@ -111,7 +111,7 @@ impl Lane {
     /// The documents of the writes that wait in the lane and never went to the writer: a command
     /// before them held the lane to the end of the exit (B4B-173).
     pub fn queued_writes(&self) -> Vec<std::path::PathBuf> {
-        self.shared.lock().queue.iter().filter_map(|command| if let Cmd::WriteNote { path, .. } = command { Some(path.clone()) } else { None }).collect()
+        self.shared.lock().queue.iter().filter_map(|command| crate::runtime::writer::write_path(command).cloned()).collect()
     }
 
     /// No command waits in the lane, and none runs.
