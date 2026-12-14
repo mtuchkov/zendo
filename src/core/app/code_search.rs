@@ -45,7 +45,7 @@ pub(crate) fn open_query(app: &mut App, cmds: &mut Commands) {
 /// an empty query, or no server, asks nothing and shows no row.
 pub(crate) fn ask(app: &mut App, cmds: &mut Commands, ask: SymbolsAsk) {
     let other = Other::Symbols { query: ask.query.clone(), deps: ask.deps };
-    if ask.query.is_empty() || !crate::core::app::lsp::other(app, cmds, ask.from, other) {
+    if ask.query.is_empty() || crate::core::app::lsp::other(app, cmds, ask.from, other).is_none() {
         crate::core::app::lsp::cancel(app, cmds, Want::Symbols);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Symbols(Vec::new())));
     }
@@ -53,10 +53,10 @@ pub(crate) fn ask(app: &mut App, cmds: &mut Commands, ask: SymbolsAsk) {
 
 /// The symbols of the project came for the latest query: the tab shows them while the panel is
 /// open; an error of the server is said in the flash line.
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands) {
-    let rows = match crate::core::app::lsp::answer(app, Want::Symbols) {
-        Some(Answer::Symbols(rows)) => rows.clone(),
-        Some(Answer::Failed(why)) => {
+pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
+    let rows = match answer {
+        Answer::Symbols(rows) => rows,
+        Answer::Failed(why) => {
             crate::core::app::info::flash(app, format!("the language server could not answer: {why}"));
             Vec::new()
         }
@@ -91,10 +91,8 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// the list of the tab says so (NAV-35); a later check of the server shows nothing (NAV-40).
 /// Without a tab, the server of the active checkout.
 pub fn indexing(app: &App) -> Option<String> {
-    match app.docs.files().find().symbols() {
-        Some(tab) => crate::core::app::lsp::indexing_of(app, tab.from()),
-        None => crate::core::app::lsp::indexing(app),
-    }
+    let tab = app.docs.files().find().symbols();
+    crate::core::app::lsp::indexing(app, tab.map(|tab| tab.from()))
 }
 
 #[cfg(test)]

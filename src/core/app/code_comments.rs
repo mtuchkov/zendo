@@ -45,7 +45,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 fn route(app: &mut App, cmds: &mut Commands, out: Out) {
     match out {
         Out::Ask(text) => {
-            if crate::core::app::lsp::other(app, cmds, text.0.clone(), crate::core::lsp::Other::Tokens) {
+            if crate::core::app::lsp::other(app, cmds, text.0.clone(), crate::core::lsp::Other::Tokens).is_some() {
                 update(app, Msg::Asked(text));
             }
         }
@@ -59,9 +59,9 @@ fn route(app: &mut App, cmds: &mut Commands, out: Out) {
 /// the document, which takes them only for that text (FILES-119). An error of the server, as while
 /// it reads the code, shows nothing: the comments stay as they are, and the text is asked again
 /// once (FILES-120).
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands) {
-    let lines = match crate::core::app::lsp::answer(app, Want::Tokens) {
-        Some(Answer::Comments(lines)) => Some(lines.clone()),
+pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
+    let lines = match answer {
+        Answer::Comments(lines) => Some(lines),
         _ => None,
     };
     let held = app.docs.writer().held().map(|(p, editor)| (p.to_path_buf(), editor.version()));

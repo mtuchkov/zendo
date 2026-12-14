@@ -1,6 +1,6 @@
 //! The documents of the servers and their requests: a server has the text of zendo of the file of
-//! its language that the note pane holds (LSP-17), and the answer of a request goes into the field of
-//! its kind, which keeps only the latest one (TICKET-2).
+//! its language that the note pane holds (LSP-17), and the answer of a request goes to the parent
+//! only when it is the latest one of its kind (TICKET-2).
 use super::*;
 
 /// The ticket of the client for the request `number` of the kind `want`: the kinds have their own
@@ -83,7 +83,10 @@ impl Lsp {
         };
         server.asks.insert(ticket, at);
         server.used = at;
-        out.push(Out::Do(LspCmd::Send(Run { key, start: server.start }, cmd(ticket, path))));
+        let start = server.start;
+        let indexing = server.first.holds().then(|| self.name(&key));
+        out.push(Out::Do(LspCmd::Send(Run { key, start }, cmd(ticket, path))));
+        out.push(Out::Asked { indexing });
     }
 
     /// A request at no place, to the server of `path`: the calls of an item, the symbols of the
@@ -116,9 +119,9 @@ impl Lsp {
         self.key_of(path).and_then(|k| self.servers.get(&k)).is_some_and(|s| synced(s) && !s.first.holds())
     }
 
-    /// The name of the server of the file `path` while it is in its first indexing: a request on
-    /// the file waits for it (NAV-24).
-    pub fn indexing_of(&self, path: &Path) -> Option<String> {
+    /// The name of the server of the file `path` while it is in its first indexing: the list of the
+    /// Symbols tab says so (NAV-35).
+    pub(super) fn indexing_of(&self, path: &Path) -> Option<String> {
         self.key_of(path).filter(|k| self.servers.get(k).is_some_and(|s| s.first.holds())).map(|k| self.name(&k))
     }
 
@@ -131,8 +134,8 @@ impl Lsp {
         out.push(Out::Do(LspCmd::Send(Run { key: key.clone(), start: server.start }, client::Cmd::Cancel { ticket })));
     }
 
-    /// The answer of the request `ticket` of the server of `key`: the field of its kind takes it
-    /// when it is the latest request (TICKET-1).
+    /// The answer of the request `ticket` of the server of `key`: it goes to the parent when it is
+    /// the latest request of its kind (TICKET-1).
     pub(super) fn answered(&mut self, key: &Key, ticket: u64, answer: Answer, out: &mut Vec<Out>) {
         if let Some(server) = self.servers.get_mut(key) {
             server.asks.remove(&ticket);
@@ -142,8 +145,8 @@ impl Lsp {
         let Some(waits) = latest.waiting().filter(|t| code(want, t.number()) == ticket) else {
             return;
         };
-        latest.resolve(waits, Some(answer));
-        out.push(Out::Answered(want));
+        latest.resolve(waits, ());
+        out.push(Out::Answered(want, answer));
     }
 }
 

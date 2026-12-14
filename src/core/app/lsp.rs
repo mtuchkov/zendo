@@ -6,8 +6,8 @@
 //! server stopped or failed comes as `Answer::Failed`. When the user left the document of the
 //! request, navigation drops that answer quietly, with no word in the flash line.
 use super::*;
-use crate::core::lsp::{Held, LspCmd, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
-use crate::lsp::client::{self, Answer, Kind};
+use crate::core::lsp::{Held, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
+use crate::lsp::client::Kind;
 
 /// The servers of the languages of `[lsp]` of the config `user`.
 pub(crate) fn of_config(user: &crate::setup::config::UserConfig) -> crate::core::lsp::Lsp {
@@ -53,43 +53,55 @@ pub(crate) fn lsp_news(app: &mut App, cmds: &mut Commands, news: News) {
     apply(app, cmds, outs);
 }
 
+/// What the servers ask of the app. `Asked` goes to the function that sent the request
+/// (`asked`), which waits for it; one that no function waits for changes nothing.
 fn apply(app: &mut App, cmds: &mut Commands, outs: Vec<LspOut>) {
     for out in outs {
         match out {
             LspOut::Do(command) => cmds.push(Cmd::Lsp(command)),
             LspOut::Say(text) => crate::core::app::info::flash(app, text),
-            LspOut::Answered(want) => crate::core::app::code_nav::answered(app, cmds, want),
+            LspOut::Asked { .. } => {}
+            LspOut::Answered(want, answer) => crate::core::app::code_nav::answered(app, cmds, want, answer),
         }
     }
 }
 
+/// A request that went to its server: the name of the server while it is in its first indexing,
+/// which holds the answer back (NAV-24).
+pub(crate) struct Asked {
+    pub indexing: Option<String>,
+}
+
+/// The message `msg` of a request to the servers, and whether the request went.
+fn request(app: &mut App, cmds: &mut Commands, msg: LspMsg) -> Option<Asked> {
+    let outs = app.lsp.update(msg);
+    let asked = outs.iter().find_map(|out| match out {
+        LspOut::Asked { indexing } => Some(Asked { indexing: indexing.clone() }),
+        _ => None,
+    });
+    apply(app, cmds, outs);
+    asked
+}
+
 /// Ask the server of the open document about the name at the char `column` of the line `line`,
-/// both from 0 (NAV-1, NAV-2). The server has the text of the note pane first (LSP-17). True when
+/// both from 0 (NAV-1, NAV-2). The server has the text of the note pane first (LSP-17). Some when
 /// the request went: the server of its language runs and answered its handshake.
-pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
+pub(crate) fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> Option<Asked> {
     follow(app, cmds);
     send(app, cmds, kind, line, column)
 }
 
 /// `ask` with the servers as they follow the app already: the end of a step asks the hover of a
 /// pause of the pointer (NAV-11).
-pub(crate) fn send(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
-    let Some(path) = app.docs.files().current().cloned() else {
-        return false;
-    };
-    let outs = app.lsp.update(LspMsg::Ask { kind, path, line, column, at: app.now.instant });
-    let asked = outs.iter().any(|out| matches!(out, LspOut::Do(LspCmd::Send(_, client::Cmd::Ask { .. }))));
-    apply(app, cmds, outs);
-    asked
+pub(crate) fn send(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> Option<Asked> {
+    let path = app.docs.files().current().cloned()?;
+    request(app, cmds, LspMsg::Ask { kind, path, line, column, at: app.now.instant })
 }
 
 /// A request at no place of a file, to the server of `path`: the calls of a call item, or the
-/// symbols of the project (NAV-29, NAV-33). True when the request went.
-pub(crate) fn other(app: &mut App, cmds: &mut Commands, path: PathBuf, other: Other) -> bool {
-    let outs = app.lsp.update(LspMsg::Other { path, other, at: app.now.instant });
-    let asked = outs.iter().any(|out| matches!(out, LspOut::Do(LspCmd::Send(..))));
-    apply(app, cmds, outs);
-    asked
+/// symbols of the project (NAV-29, NAV-33). Some when the request went.
+pub(crate) fn other(app: &mut App, cmds: &mut Commands, path: PathBuf, other: Other) -> Option<Asked> {
+    request(app, cmds, LspMsg::Other { path, other, at: app.now.instant })
 }
 
 /// The request of the kind `want` that waits is not wanted any more (NAV-7).
@@ -104,21 +116,10 @@ pub(crate) fn ready(app: &App) -> bool {
     app.docs.files().current().is_some_and(|p| app.lsp.ready(p))
 }
 
-/// The name of the server of the active checkout while it is in its first indexing (NAV-24,
-/// NAV-35, NAV-40).
-pub fn indexing(app: &App) -> Option<String> {
-    app.lsp.indexing()
-}
-
-/// The name of the server of the file `path` while it is in its first indexing: a request on the
-/// file waits for it (NAV-24, NAV-35, NAV-40).
-pub fn indexing_of(app: &App, path: &Path) -> Option<String> {
-    app.lsp.indexing_of(path)
-}
-
-/// The latest answer of the kind `want` (TICKET-2).
-pub fn answer(app: &App, want: Want) -> Option<&Answer> {
-    app.lsp.answer(want)
+/// The name of the server of the file `file` while it is in its first indexing, without a file a
+/// server of the active checkout: the list of the Symbols tab says so (NAV-35, NAV-40).
+pub fn indexing(app: &App, file: Option<&Path>) -> Option<String> {
+    app.lsp.view(file).indexing
 }
 
 /// The servers that run: the subscriptions of the core (SUB-1).
@@ -133,7 +134,7 @@ pub fn state<'a>(app: &'a App, checkout: &Path, language: &str) -> &'a crate::co
 
 /// What the right end of the tab row shows (NAV-4, LSP-16).
 pub fn shows(app: &App) -> Option<Shows> {
-    app.lsp.shows()
+    app.lsp.view(None).server
 }
 
 /// The time of the next timed change of the servers.
@@ -141,7 +142,7 @@ pub(crate) fn wake_at(app: &App) -> Option<Instant> {
     app.lsp.wake_at(app.now.instant)
 }
 
-/// The tab row shows a server that reads the code: its animation moves (VIEW-9).
+/// The tab row shows a server that reads the code: its animation moves (NAV-4, VIEW-9).
 pub(crate) fn animates(app: &App) -> bool {
-    app.lsp.animates()
+    matches!(shows(app), Some(Shows::Reading { .. }))
 }

@@ -66,18 +66,17 @@ fn a_new_start_gets_the_documents_again() {
     assert_eq!(sent(&out), [client::Cmd::Open { path: main_rs(), text: "text 1".into() }]);
 }
 
-// TICKET-1, TICKET-2: a request goes to the server of its file with a ticket, and its answer
-// goes into the field of its kind.
+// TICKET-1, TICKET-2: a request goes to the server of its file with a ticket, and the answer of the
+// latest request of its kind goes to the parent with its kind.
 #[test]
-fn a_request_goes_to_the_server_of_its_file_and_its_answer_is_kept() {
+fn a_request_goes_to_the_server_of_its_file_and_its_answer_goes_to_the_parent() {
     let mut l = ready_rust();
     let out = l.update(Msg::Ask { kind: Kind::Definition, path: main_rs(), line: 3, column: 7, at: at(1) });
     let [client::Cmd::Ask { ticket, kind: Kind::Definition, line: 3, column: 7, .. }] = sent(&out)[..] else { panic!("{out:?}") };
     assert!(l.waiting(Want::Places));
     let answer = Answer::Places(Vec::new());
     let out = event(&mut l, &key(0, "rust"), client::Event::Answer { ticket, answer: answer.clone() }, 2);
-    assert_eq!(out, [Out::Answered(Want::Places)]);
-    assert_eq!(l.answer(Want::Places), Some(&answer));
+    assert_eq!(out, [Out::Answered(Want::Places, answer)]);
     let hover = l.update(Msg::Ask { kind: Kind::Hover, path: main_rs(), line: 0, column: 0, at: at(3) });
     assert!(matches!(sent(&hover)[..], [client::Cmd::Ask { ticket: t, .. }] if t != ticket), "each kind has its own tickets");
 }
@@ -92,7 +91,7 @@ fn a_new_request_cancels_the_one_that_waits() {
     let second = sent(&l.update(Msg::Ask { kind: Kind::References, path: main_rs(), line: 0, column: 0, at: at(2) }));
     assert!(matches!(&second[..], [client::Cmd::Cancel { ticket }, client::Cmd::Ask { .. }] if *ticket == one), "{second:?}");
     let late = event(&mut l, &key(0, "rust"), client::Event::Answer { ticket: one, answer: Answer::Places(Vec::new()) }, 3);
-    assert!(late.is_empty() && l.answer(Want::Places).is_none() && l.waiting(Want::Places));
+    assert!(late.is_empty() && l.waiting(Want::Places));
 }
 
 // LSP-4: no request goes to a server that does not run, nor for a file of no language.
@@ -138,7 +137,7 @@ fn a_cancel_drops_the_request_that_waits() {
     assert_eq!(sent(&l.update(Msg::Cancel(Want::Places))), [client::Cmd::Cancel { ticket }]);
     assert!(!l.waiting(Want::Places));
     let late = event(&mut l, &key(0, "rust"), client::Event::Answer { ticket, answer: Answer::Places(Vec::new()) }, 2);
-    assert!(late.is_empty() && l.answer(Want::Places).is_none());
+    assert!(late.is_empty());
     assert!(l.update(Msg::Cancel(Want::Places)).is_empty());
 }
 
@@ -155,8 +154,8 @@ fn a_file_is_served_while_its_server_runs() {
 }
 
 // FILES-120, TICKET-2: the semantic tokens of a file, the places of its comments of documentation,
-// are a request of their own kind: it cancels no request of another kind, and its answer goes into
-// its own field.
+// are a request of their own kind: it cancels no request of another kind, and its answer goes to
+// the parent with its own kind.
 #[test]
 fn the_tokens_of_a_file_are_a_request_of_their_own_kind() {
     let mut l = ready_rust();
@@ -167,7 +166,22 @@ fn the_tokens_of_a_file_are_a_request_of_their_own_kind() {
     assert!(l.waiting(Want::Places) && l.waiting(Want::Tokens));
     let answer = Answer::Comments(Vec::new());
     let out = event(&mut l, &key(0, "rust"), client::Event::Answer { ticket, answer: answer.clone() }, 3);
-    assert_eq!(out, [Out::Answered(Want::Tokens)]);
-    assert_eq!(l.answer(Want::Tokens), Some(&answer));
+    assert_eq!(out, [Out::Answered(Want::Tokens, answer)]);
     assert!(l.waiting(Want::Places));
+}
+
+// NAV-24, NAV-1: a request that goes tells the parent so, with the name of its server while the
+// server is in its first indexing, so the flash line can say that the place opens when it answers;
+// a request that does not go tells nothing.
+#[test]
+fn a_request_that_goes_names_the_server_that_indexes() {
+    let mut l = ready_rust();
+    let ask = |l: &mut Lsp, path: PathBuf| l.update(Msg::Ask { kind: Kind::Definition, path, line: 0, column: 0, at: at(1) });
+    let asked = |out: &[Out]| out.iter().filter_map(|o| if let Out::Asked { indexing } = o { Some(indexing.clone()) } else { None }).collect::<Vec<_>>();
+    assert_eq!(asked(&ask(&mut l, main_rs())), [None], "the server reads no code");
+    event(&mut l, &key(0, "rust"), reading(10), 2);
+    assert_eq!(asked(&ask(&mut l, main_rs())), [Some("rust-analyzer".to_string())], "the first indexing");
+    let calls = Other::Symbols { query: "a".into(), deps: false };
+    assert_eq!(asked(&l.update(Msg::Other { path: main_rs(), other: calls, at: at(3) })), [Some("rust-analyzer".to_string())]);
+    assert!(asked(&ask(&mut l, checkout(0).join("a.toy"))).is_empty(), "the server of toy took no event");
 }

@@ -153,7 +153,7 @@ fn write_cursor(app: &App) -> Option<(Name, (usize, usize))> {
 /// Ask the hover of `name` at the char `column` of the line `line`, while the server reads no
 /// code: while it does, nothing shows (NAV-15).
 fn ask(app: &mut App, cmds: &mut Commands, name: Name, (line, column): (usize, usize), pointer: bool) {
-    if crate::core::app::lsp::ready(app) && crate::core::app::lsp::send(app, cmds, Kind::Hover, line, column) {
+    if crate::core::app::lsp::ready(app) && crate::core::app::lsp::send(app, cmds, Kind::Hover, line, column).is_some() {
         let at = here(app);
         update(app, Msg::Asked { name, pointer, at });
     }
@@ -184,10 +184,10 @@ fn go_on(app: &mut App, cmds: &mut Commands) {
 
 /// The answer of the server: its markdown shows where it was asked; nothing, or an error, shows
 /// nothing and says nothing (NAV-15, NAV-16).
-pub(crate) fn answered(app: &mut App) {
+pub(crate) fn answered(app: &mut App, answer: Answer) {
     let at = here(app);
-    let laid = match crate::core::app::lsp::answer(app, Want::Hover) {
-        Some(Answer::Hover(Some(text))) => lay::lay(text, &lang(app), crate::core::ui::code_hover::text_size(at.width as u16, 0).0),
+    let laid = match answer {
+        Answer::Hover(Some(text)) => lay::lay(&text, &lang(app), crate::core::ui::code_hover::text_size(at.width as u16, 0).0),
         _ => None,
     };
     update(app, Msg::Answer(laid, at));

@@ -1,6 +1,17 @@
 //! What the servers show and when they need the time: the right end of the tab row (NAV-4,
-//! LSP-16), the animation, and the time of the next timed change.
+//! LSP-16), the server in its first indexing that the list of the Symbols tab names (NAV-35), and
+//! the time of the next timed change.
 use super::*;
+
+/// What the screen draws of the servers (VIEW-1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct View {
+    /// The right end of the tab row (NAV-4, LSP-16).
+    pub server: Option<Shows>,
+    /// The name of the server in its first indexing that the list of the Symbols tab names
+    /// (NAV-35).
+    pub indexing: Option<String>,
+}
 
 /// What the right end of the tab row shows of the servers of the active checkout.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,9 +56,17 @@ pub fn server_name(lang: &Language) -> String {
 }
 
 impl Lsp {
+    /// What the screen draws of the servers: the right end of the tab row, and the server of
+    /// `file` while it is in its first indexing, without a file a server of the active checkout
+    /// (NAV-4, NAV-35, LSP-16).
+    pub fn view(&self, file: Option<&Path>) -> View {
+        let indexing = file.map_or_else(|| self.indexing(), |path| self.indexing_of(path));
+        View { server: self.shows(), indexing }
+    }
+
     /// What the right end of the tab row shows of the servers of the active checkout: one that
     /// reads the code, else one that waits for its next start.
-    pub fn shows(&self) -> Option<Shows> {
+    fn shows(&self) -> Option<Shows> {
         let active = self.active.as_ref()?;
         let name = |key: &Key| self.name(key);
         let here = || self.servers.iter().filter(|(k, _)| &k.checkout == active);
@@ -65,7 +84,7 @@ impl Lsp {
 
     /// The name of the server of the active checkout while it is in its first indexing (NAV-24,
     /// NAV-35, NAV-40).
-    pub fn indexing(&self) -> Option<String> {
+    pub(super) fn indexing(&self) -> Option<String> {
         let active = self.active.as_ref()?;
         self.servers.iter().find(|(k, s)| &k.checkout == active && s.first.holds()).map(|(k, _)| self.name(k))
     }
@@ -73,11 +92,6 @@ impl Lsp {
     /// The name of the server of `key`: the file name of its program.
     pub(super) fn name(&self, key: &Key) -> String {
         self.lang(&key.language).map(server_name).unwrap_or_else(|| key.language.clone())
-    }
-
-    /// The tab row shows a server that reads the code: its animation moves (NAV-4, VIEW-9).
-    pub fn animates(&self) -> bool {
-        matches!(self.shows(), Some(Shows::Reading { .. }))
     }
 
     /// The time of the next timed change after `now`: a new start, the next second of the time of

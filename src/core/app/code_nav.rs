@@ -58,7 +58,7 @@ pub fn waits(app: &App) -> Option<Kind> {
 pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
     cancel(app, cmds);
     let name = name_at(app, line, column);
-    crate::core::app::lsp::ask(app, cmds, kind, line, column) && asked(app, kind, name)
+    crate::core::app::lsp::ask(app, cmds, kind, line, column).is_some_and(|went| asked(app, kind, name, went))
 }
 
 /// The calls of the function where a call opened: the next level (NAV-33).
@@ -66,16 +66,16 @@ fn ask_calls(app: &mut App, cmds: &mut Commands, kind: Kind, landed: Landed) -> 
     cancel(app, cmds);
     let Some(path) = app.docs.files().current().cloned() else { return false };
     let other = Other::Calls { item: landed.item, outgoing: kind == Kind::Callees };
-    crate::core::app::lsp::other(app, cmds, path, other) && asked(app, kind, landed.name)
+    crate::core::app::lsp::other(app, cmds, path, other).is_some_and(|went| asked(app, kind, landed.name, went))
 }
 
 /// A request of the kind about `name` went: it waits here. While the server of the file is in its
 /// first indexing, the flash line says that the place opens when it answers (NAV-24); a later check of
 /// the server says nothing (NAV-40).
-fn asked(app: &mut App, kind: Kind, name: String) -> bool {
+fn asked(app: &mut App, kind: Kind, name: String, went: crate::core::app::lsp::Asked) -> bool {
     let at = spot(app);
     app.nav.update(NavMsg::Ask(kind, at, name));
-    if let Some(name) = app.docs.files().current().and_then(|p| crate::core::app::lsp::indexing_of(app, p)) {
+    if let Some(name) = went.indexing {
         crate::core::app::info::flash(app, format!("{name} reads the code: the place opens when it answers · esc cancels"));
     }
     true
@@ -139,22 +139,22 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// the Symbols tab of the find panel (NAV-6, NAV-29); no place, or an error of the server, is said
 /// in the flash line (NAV-8). An answer that comes after the user left, or while the find panel
 /// is open, is dropped quietly.
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands, want: Want) {
+pub(crate) fn answered(app: &mut App, cmds: &mut Commands, want: Want, answer: Answer) {
     match want {
-        Want::Hover => return hover::answered(app),
-        Want::Occurrences => return occurrences::answered(app),
-        Want::Symbols => return search::answered(app, cmds),
-        Want::Tokens => return comments::answered(app, cmds),
+        Want::Hover => return hover::answered(app, answer),
+        Want::Occurrences => return occurrences::answered(app, answer),
+        Want::Symbols => return search::answered(app, cmds, answer),
+        Want::Tokens => return comments::answered(app, cmds, answer),
         Want::Places => {}
     }
     let NavOut::Counts(Some((kind, name))) = app.nav.update(NavMsg::Answer(spot(app))) else { return };
     if app.overlays.has(Overlay::Find) {
         return;
     }
-    let rows = match crate::core::app::lsp::answer(app, want).cloned() {
-        Some(Answer::Places(places)) => places.into_iter().map(|place| search::use_of(&name, place)).collect(),
-        Some(Answer::Symbols(rows)) => rows,
-        Some(Answer::Failed(why)) => return crate::core::app::info::flash(app, format!("the language server could not answer: {why}")),
+    let rows = match answer {
+        Answer::Places(places) => places.into_iter().map(|place| search::use_of(&name, place)).collect(),
+        Answer::Symbols(rows) => rows,
+        Answer::Failed(why) => return crate::core::app::info::flash(app, format!("the language server could not answer: {why}")),
         _ => return,
     };
     match <[Symbol; 1]>::try_from(rows) {

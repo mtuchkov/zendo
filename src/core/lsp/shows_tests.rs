@@ -3,20 +3,20 @@ use super::super::tests::*;
 use super::*;
 use crate::lsp::client::Event;
 
-// NAV-4: while the server of the active checkout reads the code, the tab row shows its name and
-// its progress; a server of another checkout shows nothing, and only a reading server animates.
+// NAV-4, VIEW-1: while the server of the active checkout reads the code, the view gives the tab
+// row its name and its progress; a server of another checkout shows nothing.
 #[test]
 fn the_tab_row_shows_the_progress_of_the_server_of_the_active_checkout() {
     let mut l = lsp();
     active(&mut l, 0, 0, &["rust"]);
-    assert_eq!(l.shows(), None);
+    assert_eq!(l.view(None).server, None);
     event(&mut l, &key(0, "rust"), Event::Ready { encoding: Default::default() }, 1);
     event(&mut l, &key(0, "rust"), reading(42), 2);
-    let shows = l.shows().expect("the progress shows");
-    assert_eq!((shows.text(at(3)), l.animates()), ("rust-analyzer 42%".to_string(), true));
+    let shows = l.view(None).server.expect("the progress shows");
+    assert_eq!(shows.text(at(3)), "rust-analyzer 42%");
     assert!(matches!(shows, Shows::Reading { since, .. } if since == at(2)));
     active(&mut l, 3, 1, &[]);
-    assert_eq!((l.shows(), l.animates()), (None, false), "the checkout of another session");
+    assert_eq!(l.view(None).server, None, "the checkout of another session");
 }
 
 // LSP-16: while a failed server of the active checkout waits, the tab row counts the seconds to
@@ -29,13 +29,12 @@ fn the_tab_row_counts_down_to_the_next_start() {
     event(&mut l, &k, failed(), 0);
     follow(&mut l, 0, 0);
     event(&mut l, &k, failed(), 10);
-    let shows = l.shows().expect("the wait shows");
+    let shows = l.view(None).server.expect("the wait shows");
     assert_eq!(shows.text(at(10)), "rust-analyzer: starts again in 60 s");
     let later = at(27) + Duration::from_millis(500);
     assert_eq!(shows.text(later), "rust-analyzer: starts again in 43 s");
     assert_eq!(l.wake_at(later), Some(at(28)), "the next second");
     assert_eq!(l.wake_at(at(69) + Duration::from_millis(1)), Some(at(70)), "the start");
-    assert!(!l.animates());
 }
 
 // LSP-15, LSP-16: the model wakes at the end of the wait of a request, for the next measure of the
@@ -68,7 +67,9 @@ fn the_wait_names_the_server_of_the_file() {
     event(&mut l, &rust, Event::Ready { encoding: Default::default() }, 1);
     event(&mut l, &toy, Event::Ready { encoding: Default::default() }, 1);
     event(&mut l, &toy, reading(42), 2);
-    assert_eq!(l.indexing_of(&checkout(0).join("src/main.rs")), None, "the server of rust does not index");
-    assert_eq!(l.indexing_of(&checkout(0).join("a.toy")), Some("rust-analyzer".to_string()), "the server of toy, whose program is named so");
-    assert_eq!(l.indexing_of(&checkout(0).join("a.md")), None, "no server");
+    let indexing = |l: &Lsp, file: &str| l.view(Some(&checkout(0).join(file))).indexing;
+    assert_eq!(indexing(&l, "src/main.rs"), None, "the server of rust does not index");
+    assert_eq!(indexing(&l, "a.toy"), Some("rust-analyzer".to_string()), "the server of toy, whose program is named so");
+    assert_eq!(indexing(&l, "a.md"), None, "no server");
+    assert_eq!(l.view(None).indexing, Some("rust-analyzer".to_string()), "without a file, a server of the active checkout");
 }

@@ -126,8 +126,7 @@ fn a_request_with_no_answer_for_30_seconds_stops_the_server() {
     assert!(sent(&follow(&mut l, 30, 0)).is_empty(), "29 s");
     let out = follow(&mut l, 31, 0);
     assert_eq!(sent(&out), [client::Cmd::Stop]);
-    assert!(out.contains(&Out::Answered(Want::Places)), "{out:?}");
-    assert!(matches!(l.answer(Want::Places), Some(Answer::Failed(_))));
+    assert!(out.iter().any(|o| matches!(o, Out::Answered(Want::Places, Answer::Failed(_)))), "{out:?}");
     assert_eq!((run(&l, &k).start, l.state(&k)), (2, &State::Starting), "the first failure starts it again in the same step");
 }
 
@@ -192,16 +191,20 @@ fn a_server_that_goes_answers_its_request() {
     };
     let mut l = start();
     let out = l.update(Msg::Follow(Seen { allowed: false, ..seen(2, Some(0)) }));
-    assert!(!l.waiting(Want::Places) && out.contains(&Out::Answered(Want::Places)), "the trust went: {out:?}");
+    let failed = |out: &[Out]| out.iter().any(|o| matches!(o, Out::Answered(Want::Places, Answer::Failed(_))));
+    assert!(!l.waiting(Want::Places) && failed(&out), "the trust went: {out:?}");
     let mut l = start();
     event(&mut l, &key(0, "rust"), Event::Ended { reason: End::Stopped }, 2);
     assert!(!l.waiting(Want::Places), "the server stopped");
     let mut l = start();
+    let mut out = Vec::new();
     for n in 1..6 {
-        active(&mut l, 1 + n as u64, n, &["rust"]);
+        out.extend(follow(&mut l, 1 + n as u64, n));
+        found(&mut l, n, &["rust"]);
+        out.extend(follow(&mut l, 1 + n as u64, n));
     }
     assert!(!l.running().iter().any(|w| w.run.key == key(0, "rust")) && !l.waiting(Want::Places), "the limit stopped it");
-    assert!(matches!(l.answer(Want::Places), Some(Answer::Failed(_))));
+    assert!(failed(&out), "{out:?}");
 }
 
 // LSP-15: a server of another checkout with no request for 10 minutes stops; the server of the
@@ -309,7 +312,7 @@ fn only_the_first_indexing_holds_the_requests_back() {
     follow(&mut l, 4 + SETTLE.as_secs(), 0);
     assert_eq!((l.ready(&main), l.indexing()), (true, None), "the first indexing is over");
     event(&mut l, &k, checking(), 20);
-    assert!(matches!(l.state(&k), State::Reading { .. }) && l.animates(), "the tab row shows the check");
+    assert!(matches!(l.view(None).server, Some(Shows::Reading { .. })), "the tab row shows the check");
     assert_eq!((l.ready(&main), l.indexing()), (true, None), "a check holds nothing back");
     event(&mut l, &k, failed(), 30);
     follow(&mut l, 30, 0);
@@ -351,7 +354,7 @@ fn a_work_after_the_first_indexing_holds_nothing() {
     follow(&mut l, 2 + SETTLE.as_secs(), 0);
     event(&mut l, &k, checking(), 2 + SETTLE.as_secs());
     assert_eq!((l.ready(&main), l.indexing()), (true, None), "a work after the first indexing");
-    assert!(matches!(l.state(&k), State::Reading { .. }) && l.animates(), "the tab row shows the work");
+    assert!(matches!(l.view(None).server, Some(Shows::Reading { .. })), "the tab row shows the work");
 }
 
 // NAV-40, NAV-50: a server whose first indexing starts late, as at the first document that it
