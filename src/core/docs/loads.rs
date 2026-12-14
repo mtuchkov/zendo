@@ -120,6 +120,18 @@ pub(super) fn seen_failed(
         .for_each(|(path, there)| drop(docs.writes_update(WritesMsg::Seen { path, there })));
 }
 
+/// The task of the root that a request `asked` of the library is: a cancel and the task of a
+/// command name it the same way (TICKET-6, TICKET-7).
+pub(super) fn task_of(asked: crate::core::library::Asked) -> crate::core::app::Task {
+    use crate::core::app::Task;
+    use crate::core::library::Asked;
+    match asked {
+        Asked::Notes => Task::Notes,
+        Asked::Marks => Task::Marks,
+        Asked::Peek => Task::Peek,
+    }
+}
+
 /// What the library said goes on; a load goes on as a command, built here for each load of the
 /// docs group: it also looks whether the files of failed writes are there, so that its answer
 /// names the ones that are gone (S76-22). The load that a new one replaces is cancelled, and so
@@ -127,12 +139,7 @@ pub(super) fn seen_failed(
 /// a command of the group, and what a key did in its field as the words of a field.
 pub(super) fn said(docs: &Docs, out: crate::core::library::Out) -> Vec<super::Out> {
     use crate::core::app::{Cmd, Task};
-    use crate::core::library::{Asked, Cmd as LibraryCmd, Out};
-    let task = |asked| match asked {
-        Asked::Notes => Task::Notes,
-        Asked::Marks => Task::Marks,
-        Asked::Peek => Task::Peek,
-    };
+    use crate::core::library::{Cmd as LibraryCmd, Out};
     match out {
         Out::Load {
             ticket,
@@ -160,7 +167,7 @@ pub(super) fn said(docs: &Docs, out: crate::core::library::Out) -> Vec<super::Ou
             let load = super::Out::Do(super::Cmd::Library(load));
             cancel.into_iter().chain([load]).collect()
         }
-        Out::Cancel(asked, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task(asked), ticket))],
+        Out::Cancel(asked, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task_of(asked), ticket))],
         Out::Do(cmd) => vec![super::Out::Do(super::Cmd::Library(cmd))],
         Out::Typed(typed) => vec![super::Out::Typed(typed)],
         out @ (Out::Flash(_)

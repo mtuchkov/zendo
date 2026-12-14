@@ -7730,11 +7730,11 @@ digraph app {
   "core::docs::News" -> "core::writes::msg::News" [label="has"];
   "core::docs::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::docs::Cmd" -> "core::conflicts::Cmd" [label="has"];
+  "core::docs::Cmd" -> "core::docs::loads::fn" [label="uses"];
   "core::docs::Cmd" -> "core::editor::Cmd" [label="has"];
   "core::docs::Cmd" -> "core::find::cmd::Cmd" [label="has"];
   "core::docs::Cmd" -> "core::find::cmd::Cmd" [label="uses"];
   "core::docs::Cmd" -> "core::library::msg::Cmd" [label="has"];
-  "core::docs::Cmd" -> "core::library::msg::Asked" [label="uses"];
   "core::docs::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::Cmd" -> "core::shared::wrap::Visible" [label="uses"];
   "core::docs::Cmd" -> "core::tabs::Cmd" [label="has"];

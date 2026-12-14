@@ -162,13 +162,8 @@ impl Cmd {
     /// of the base of the delta, whose files the tabs of a session show.
     pub fn task(&self) -> Option<(crate::core::app::Task, crate::core::shared::Ticket)> {
         use crate::core::app::Task;
-        let library = |asked| match asked {
-            crate::core::library::Asked::Notes => Task::Notes,
-            crate::core::library::Asked::Marks => Task::Marks,
-            crate::core::library::Asked::Peek => Task::Peek,
-        };
         match self {
-            Cmd::Library(cmd) => cmd.ticket().map(|(asked, ticket)| (library(asked), ticket)),
+            Cmd::Library(cmd) => cmd.ticket().map(|(asked, ticket)| (loads::task_of(asked), ticket)),
             Cmd::Find(crate::core::find::Cmd::Preview { ticket, .. }) => Some((Task::Preview, *ticket)),
             Cmd::Work(crate::core::work::Cmd::Read { ticket, .. }) => Some((Task::Head, *ticket)),
             Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, .. } } => Some((Task::TabsWhose(*session), *ticket)),
