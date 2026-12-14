@@ -43,6 +43,9 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.
         crate::core::docs::Out::Do(crate::core::docs::Cmd::Editor(cmd)) | crate::core::docs::Out::Editor(crate::core::editor::Out::Do(cmd)) => cmds.push(Cmd::Docs(crate::core::docs::Cmd::Editor(cmd))),
+        // The commands of the find panel go with the commands of the root, in the order of the
+        // step, as the root sent them before the docs group (ADR 0017, FIND-3).
+        crate::core::docs::Out::Do(cmd @ crate::core::docs::Cmd::Find(_)) => cmds.push(Cmd::Docs(cmd)),
         crate::core::docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
         crate::core::docs::Out::Explain { ticket, prompt } => crate::core::app::conflict::ask_light(app, cmds, ticket, prompt),
     }

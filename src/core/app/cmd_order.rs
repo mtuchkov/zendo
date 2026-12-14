@@ -32,9 +32,7 @@ impl Cmd {
             | Cmd::OpenChip { .. }
             | Cmd::Large(_)
             | Cmd::Docs(crate::core::docs::Cmd::Tabs { .. }) => false,
-            Cmd::Find(_)
-            | Cmd::FindMeta { .. }
-            | Cmd::FindPreview { .. }
+            Cmd::Docs(crate::core::docs::Cmd::Find(_))
             | Cmd::Highlight(_)
             | Cmd::Docs(crate::core::docs::Cmd::Work(_))
             | Cmd::ListFiles { .. }

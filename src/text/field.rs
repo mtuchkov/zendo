@@ -92,7 +92,8 @@ impl Field {
         self.e.set_text(&one_line(text));
         self.e.commit();
         self.e.end_group();
-        (self.e.anchor, self.e.col, self.e.want_x) = (None, at.min(self.text().chars().count()), None);
+        (self.e.anchor, self.e.col, self.e.want_x) =
+            (None, at.min(self.text().chars().count()), None);
     }
 
     pub fn clear(&mut self) {
@@ -106,7 +107,11 @@ impl Field {
 
     /// The columns on the screen before the cursor.
     pub fn cursor_width(&self) -> usize {
-        self.text().chars().take(self.cursor()).map(char_width).sum()
+        self.text()
+            .chars()
+            .take(self.cursor())
+            .map(char_width)
+            .sum()
     }
 
     /// The selection as a char range, start before end.
@@ -114,10 +119,12 @@ impl Field {
         self.e.selection().map(|((_, a), (_, b))| (a, b))
     }
 
-    /// Put the text in at the cursor, in place of the selection; a new line becomes a space (TEXT-3).
-    pub fn paste(&mut self, text: &str) {
+    /// Put the text in at the cursor, in place of the selection; a new line becomes a space
+    /// (TEXT-3). The text changed.
+    pub fn paste(&mut self, text: &str) -> Typed {
         self.e.type_str(&one_line(text));
         self.e.commit();
+        Typed::Changed
     }
 
     /// A key: `act` is its action in `[textbox]` of the keymap, when it has one.
@@ -151,10 +158,14 @@ impl Field {
 
     /// A key that is no action: typing, deleting and the arrows.
     fn plain(&mut self, k: &KeyEvent) -> Typed {
-        let typed = !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        let typed = !k
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
         let name = match k.code {
             KeyCode::Char(c) if typed => return self.changed(|e| e.type_char(c)),
-            KeyCode::Backspace => return self.changed(|e| e.delete_selection_or(Editor::backspace)),
+            KeyCode::Backspace => {
+                return self.changed(|e| e.delete_selection_or(Editor::backspace));
+            }
             KeyCode::Delete => return self.changed(|e| e.delete_selection_or(Editor::delete)),
             KeyCode::Left => "left",
             KeyCode::Right => "right",
@@ -174,12 +185,18 @@ impl Field {
 
 /// `Changed` when the text changed, else `Moved`.
 fn changed_if(changed: bool) -> Typed {
-    if changed { Typed::Changed } else { Typed::Moved }
+    if changed {
+        Typed::Changed
+    } else {
+        Typed::Moved
+    }
 }
 
 /// The text in one line: the new lines at the end go, the others become spaces.
 fn one_line(text: &str) -> String {
-    text.trim_end_matches(['\n', '\r']).replace("\r\n", " ").replace(['\n', '\r'], " ")
+    text.trim_end_matches(['\n', '\r'])
+        .replace("\r\n", " ")
+        .replace(['\n', '\r'], " ")
 }
 
 #[cfg(test)]

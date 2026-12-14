@@ -35,7 +35,10 @@ impl Cmd {
         match self {
             Cmd::LoadNotes { ticket, .. } => Some((Task::Notes, *ticket)),
             Cmd::HashFiles { ticket, .. } => Some((Task::Marks, *ticket)),
-            Cmd::FindPreview { ticket, .. } => Some((Task::Preview, *ticket)),
+            Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Preview {
+                ticket,
+                ..
+            })) => Some((Task::Preview, *ticket)),
             Cmd::Read {
                 why: Why::Peek(_, ticket),
                 ..

@@ -16,9 +16,6 @@ impl Msg {
             Msg::Keyboard { .. } => "Keyboard",
             Msg::Agent(_) => "Agent",
             Msg::Tick => "Tick",
-            Msg::Found(_) => "Found",
-            Msg::FindMeta(_) => "FindMeta",
-            Msg::FindPreview { .. } => "FindPreview",
             Msg::Highlighted => "Highlighted",
             Msg::Drawn { .. } => "Drawn",
             Msg::Frame => "Frame",
@@ -77,8 +74,15 @@ impl Msg {
             Msg::Docs(_) => "Docs",
             Msg::Lsp(_) => Self::LSP_KIND,
             // The messages that `kind` names itself.
-            Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
-            Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Highlighted | Msg::Drawn { .. } | Msg::Frame => self.kind(),
+            Msg::Key(_)
+            | Msg::Paste(_)
+            | Msg::Pointer(_)
+            | Msg::Focus(_)
+            | Msg::Resize { .. }
+            | Msg::Keyboard { .. }
+            | Msg::Agent(_)
+            | Msg::Tick => self.kind(),
+            Msg::Highlighted | Msg::Drawn { .. } | Msg::Frame => self.kind(),
         }
     }
 }

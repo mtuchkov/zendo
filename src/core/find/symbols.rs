@@ -38,14 +38,22 @@ pub enum Msg {
 }
 
 impl Symbols {
-    /// The tab of the places that code found, under the title `title`.
-    pub fn found(title: String, rows: Vec<Symbol>, (from, session): (PathBuf, usize)) -> Symbols {
-        Symbols { title: Some(title), rows, deps: false, from, session, asked: None, waits: false }
-    }
-
-    /// The tab of the symbols of the project, whose query the user types (`code.symbols`).
-    pub fn query((from, session): (PathBuf, usize)) -> Symbols {
-        Symbols { title: None, rows: Vec::new(), deps: false, from, session, asked: None, waits: false }
+    /// The tab of the places `rows` that code found, under the title `title`; with no title, the
+    /// tab of the symbols of the project, whose query the user types (`code.symbols`).
+    pub fn new(
+        title: Option<String>,
+        rows: Vec<Symbol>,
+        (from, session): (PathBuf, usize),
+    ) -> Symbols {
+        Symbols {
+            title,
+            rows,
+            deps: false,
+            from,
+            session,
+            asked: None,
+            waits: false,
+        }
     }
 
     /// The agent session where code opened the panel.
@@ -91,7 +99,10 @@ impl Symbols {
             }
             Msg::Deps => {
                 self.deps = !self.deps;
-                self.asked.as_ref().map(|(q, _)| q.clone()).unwrap_or_default()
+                self.asked
+                    .as_ref()
+                    .map(|(q, _)| q.clone())
+                    .unwrap_or_default()
             }
         };
         let now = (query.clone(), self.deps);
@@ -102,7 +113,11 @@ impl Symbols {
         if query.is_empty() {
             self.rows.clear();
         }
-        Some(Ask { query, deps: self.deps, from: self.from.clone() })
+        Some(Ask {
+            query,
+            deps: self.deps,
+            from: self.from.clone(),
+        })
     }
 }
 
@@ -118,7 +133,13 @@ pub struct Ask {
 impl FindMode {
     /// The modes in the order of `tab`: the Symbols tab, while it is there, before All (NAV-34).
     pub fn order(symbols: bool) -> &'static [FindMode] {
-        const WITH: [FindMode; 5] = [FindMode::Notes, FindMode::Docs, FindMode::Code, FindMode::Symbols, FindMode::All];
+        const WITH: [FindMode; 5] = [
+            FindMode::Notes,
+            FindMode::Docs,
+            FindMode::Code,
+            FindMode::Symbols,
+            FindMode::All,
+        ];
         if symbols { &WITH } else { &FindMode::ALL }
     }
 
@@ -141,8 +162,18 @@ impl Find {
     pub(super) fn symbol_items(&self) -> Vec<FindItem> {
         let rows = self.symbols.iter().flat_map(|s| s.rows.iter());
         rows.map(|r| {
-            let snippet = crate::docs::grep::Snippet { line: r.place.line, text: r.place.text.trim().to_string(), hits: Vec::new() };
-            FindItem { path: r.place.path.clone(), title: r.name.clone(), at: None, snippets: vec![snippet], path_hits: Vec::new() }
+            let snippet = crate::docs::grep::Snippet {
+                line: r.place.line,
+                text: r.place.text.trim().to_string(),
+                hits: Vec::new(),
+            };
+            FindItem {
+                path: r.place.path.clone(),
+                title: r.name.clone(),
+                at: None,
+                snippets: vec![snippet],
+                path_hits: Vec::new(),
+            }
         })
         .collect()
     }

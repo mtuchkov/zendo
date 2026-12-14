@@ -279,12 +279,9 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
             wanted.extend([read, written].map(|width| (note.path.clone(), usize::from(width))));
         }
     }
-    let find = app.docs.files().find();
-    wanted.extend(
-        find.preview()
-            .zip(find.preview_rows())
-            .map(|(note, (kept, _))| (note.path.clone(), kept.width())),
-    );
+    let preview = app.docs.find_view().preview;
+    let rows = preview.and_then(|p| p.rows.map(|(kept, _)| (p.note.path.clone(), kept.width())));
+    wanted.extend(rows);
     let texts: Vec<(String, usize)> = wanted
         .into_iter()
         .filter_map(|(path, width)| {

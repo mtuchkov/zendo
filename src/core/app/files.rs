@@ -229,7 +229,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
     }
     if changed.absent && app.overlays.has(Overlay::Find) {
         // A recent file that is gone does not show (FIND-7).
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::core::app::FindMsg::Run));
+        crate::core::app::find::run_again(app, cmds);
     }
     if changed.structure {
         crate::core::app::tree::load_structure(app, cmds);

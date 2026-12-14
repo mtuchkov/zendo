@@ -60,15 +60,32 @@ impl Driver {
     }
 
     /// The commands of one message, which the driver does not do: a test of what `update` asks.
-    pub fn commands_of(&mut self, msg: crate::core::app::Msg, at: crate::core::app::At) -> Vec<crate::core::app::Cmd> {
+    pub fn commands_of(
+        &mut self,
+        msg: crate::core::app::Msg,
+        at: crate::core::app::At,
+    ) -> Vec<crate::core::app::Cmd> {
         self.went_to(at);
         self.arrange(|app| crate::core::app::step::update(app, msg, at))
     }
 
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
     /// elements of the frame go to the caller.
-    pub fn draw_alone(&self, frame: &mut ratatui::Frame, at: crate::core::app::At) -> Vec<(ratatui::layout::Rect, crate::core::app::Target)> {
-        crate::core::app::fit::draw(self, frame, at, &self.context.decor.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    pub fn draw_alone(
+        &self,
+        frame: &mut ratatui::Frame,
+        at: crate::core::app::At,
+    ) -> Vec<(ratatui::layout::Rect, crate::core::app::Target)> {
+        crate::core::app::fit::draw(
+            self,
+            frame,
+            at,
+            &self
+                .context
+                .decor
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     /// The cache of the view that the highlight commands of the driver fill (DOC-3).
@@ -79,6 +96,12 @@ impl Driver {
     /// The commands that the end of a step with no change asks for, which the driver does not do.
     pub fn asks_now(&mut self) -> Vec<crate::core::app::Cmd> {
         self.arrange(|app| crate::core::app::step::finish(app, Default::default()))
+    }
+
+    /// The files whose title the find panel asked the runtime for so far, in the order of the
+    /// asks (FIND-61).
+    pub fn titles_read(&self) -> &[std::path::PathBuf] {
+        &self.titles
     }
 
     /// The world of a test, before the step that needs it: what a real run takes from the

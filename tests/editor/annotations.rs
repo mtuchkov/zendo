@@ -7,7 +7,9 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
 use zendo::core::docs::{Cmd as DocsCmd, News as DocsNews};
-use zendo::core::editor::{Annotated, Annotation, Cmd as EditorCmd, Geometry, Msg as EditorMsg, News as EditorNews, Pass};
+use zendo::core::editor::{
+    Annotated, Annotation, Cmd as EditorCmd, Geometry, Msg as EditorMsg, News as EditorNews, Pass,
+};
 use zendo::text::ink::{Ink, Row};
 
 /// A code file with three methods, at the lines `METHODS`.
@@ -19,7 +21,10 @@ const FILE: &str = "src/three.rs";
 fn opened(name: &str, text: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     let root = repo(name, &[(FILE, text)]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 100, height: 40 });
+    a.send(Msg::Resize {
+        width: 100,
+        height: 40,
+    });
     a.open_file(root.join(FILE));
     a.tick();
     a.focus_on(Focus::Note);
@@ -45,18 +50,37 @@ fn annotated(answer: Box<Annotated>) -> Msg {
 
 /// The annotations of the source line, text and click message of each.
 fn annotations(of: &[(usize, &str, u64)]) -> Vec<Annotation> {
-    of.iter().map(|&(line, text, click)| Annotation::new(line, vec![Row::whole(text, Ink::default())], click)).collect()
+    of.iter()
+        .map(|&(line, text, click)| {
+            Annotation::new(line, vec![Row::whole(text, Ink::default())], click)
+        })
+        .collect()
 }
 
 /// The fake source: the answer to the ask that waits, with the ticket and the version of the ask.
 fn answer(a: &mut zendo::runtime::Driver, of: &[(usize, &str, u64)]) {
     let (ticket, version) = a.docs.writer().annotations_asked().expect("the core asked");
-    let path = a.docs.writer().document().expect("the document").path().to_path_buf();
-    a.send(annotated(Box::new(Annotated { path, ticket, version, annotations: annotations(of) })));
+    let path = a
+        .docs
+        .writer()
+        .document()
+        .expect("the document")
+        .path()
+        .to_path_buf();
+    a.send(annotated(Box::new(Annotated {
+        path,
+        ticket,
+        version,
+        annotations: annotations(of),
+    })));
 }
 
 /// The author row of each method.
-const AUTHORS: [(usize, &str, u64); 3] = [(1, "Ann, 2 days ago", 1), (4, "Bob, a week ago", 2), (7, "Cy, today", 3)];
+const AUTHORS: [(usize, &str, u64); 3] = [
+    (1, "Ann, 2 days ago", 1),
+    (4, "Bob, a week ago", 2),
+    (7, "Cy, today", 3),
+];
 
 /// The read cursor to the row `row` with keys: `g g`, then `j`.
 fn cursor_to(a: &mut zendo::runtime::Driver, row: usize) {
@@ -81,12 +105,24 @@ async fn an_annotation_has_rows_in_the_geometry() {
     cursor_to(&mut a, last_of_one);
     key(&mut a, KeyCode::Char('j'));
     let g = shown(&a);
-    assert_eq!(a.docs.writer().view().row(), g.rows[METHODS[1]], "the first text row of the next method");
-    assert_eq!(g.rows[METHODS[1]] - g.rows[METHODS[1] - 1], 2, "the layout counts the author row between them");
+    assert_eq!(
+        a.docs.writer().view().row(),
+        g.rows[METHODS[1]],
+        "the first text row of the next method"
+    );
+    assert_eq!(
+        g.rows[METHODS[1]] - g.rows[METHODS[1] - 1],
+        2,
+        "the layout counts the author row between them"
+    );
     let author = g.rows[METHODS[1]] - 1;
     assert!(g.note[author], "the row between is an annotation");
     assert_eq!(g.text[author].trim_end(), "Bob, a week ago");
-    assert_eq!(g.text.len(), g.head + THREE.lines().count() + 3, "the rows of the text and of the three annotations");
+    assert_eq!(
+        g.text.len(),
+        g.head + THREE.lines().count() + 3,
+        "the rows of the text and of the three annotations"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -97,14 +133,34 @@ async fn a_reserved_annotation_moves_nothing() {
     let (root, mut a) = opened("annotations-reserved", THREE);
     ask(&mut a, &METHODS.map(|line| (line, 1)));
     let before = shown(&a);
-    assert!(METHODS.iter().all(|&line| before.note[before.rows[line] - 1] && before.text[before.rows[line] - 1].trim().is_empty()), "each author row is there, empty: {:#?}", before.text);
+    assert!(
+        METHODS
+            .iter()
+            .all(|&line| before.note[before.rows[line] - 1]
+                && before.text[before.rows[line] - 1].trim().is_empty()),
+        "each author row is there, empty: {:#?}",
+        before.text
+    );
     cursor_to(&mut a, before.rows[METHODS[2]]);
-    let (row, scroll) = (a.docs.writer().view().row(), a.docs.writer().view().scroll());
+    let (row, scroll) = (
+        a.docs.writer().view().row(),
+        a.docs.writer().view().scroll(),
+    );
     answer(&mut a, &AUTHORS);
     let after = shown(&a);
     assert_eq!(after.rows, before.rows, "each text row stays");
-    assert_eq!((a.docs.writer().view().row(), a.docs.writer().view().scroll()), (row, scroll), "the cursor and the scroll stay");
-    let authors: Vec<&str> = METHODS.iter().map(|&line| after.text[after.rows[line] - 1].trim_end()).collect();
+    assert_eq!(
+        (
+            a.docs.writer().view().row(),
+            a.docs.writer().view().scroll()
+        ),
+        (row, scroll),
+        "the cursor and the scroll stay"
+    );
+    let authors: Vec<&str> = METHODS
+        .iter()
+        .map(|&line| after.text[after.rows[line] - 1].trim_end())
+        .collect();
     assert_eq!(authors, ["Ann, 2 days ago", "Bob, a week ago", "Cy, today"]);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -121,14 +177,25 @@ fn long_code(n: usize) -> String {
 async fn an_annotation_above_the_screen_moves_nothing() {
     let (root, mut a) = opened("annotations-scroll", &long_code(400));
     let head = shown(&a).head;
-    a.reader(zendo::core::editor::read::Msg::SetPlace { scroll: head + 200, row: head + 210, col: 0 });
+    a.reader(zendo::core::editor::read::Msg::SetPlace {
+        scroll: head + 200,
+        row: head + 210,
+        col: 0,
+    });
     a.tick();
     let top = |a: &zendo::runtime::Driver| shown(a).text[a.docs.writer().view().scroll()].clone();
     let (first, before) = (top(&a), shown(&a));
-    assert_eq!(first, "let line_200 = 200;", "row 200 of the text at the top");
+    assert_eq!(
+        first, "let line_200 = 200;",
+        "row 200 of the text at the top"
+    );
     ask(&mut a, &[]);
     answer(&mut a, &[(50, "above the screen", 1)]);
-    assert_eq!(top(&a), first, "an annotation above the screen moves nothing on it");
+    assert_eq!(
+        top(&a),
+        first,
+        "an annotation above the screen moves nothing on it"
+    );
     let scroll = a.docs.writer().view().scroll();
     let on_screen = |g: &Geometry, line: usize| g.rows[line] - scroll;
     let middle = shown(&a);
@@ -136,14 +203,30 @@ async fn an_annotation_above_the_screen_moves_nothing() {
     answer(&mut a, &[(205, "on the screen", 2)]);
     let after = shown(&a);
     assert_eq!(top(&a), first, "the top row shows the same text");
-    assert_eq!(on_screen(&after, 204), on_screen(&middle, 204), "a row above the annotation stays");
-    assert_eq!(on_screen(&after, 205), on_screen(&middle, 205) + 1, "the rows under it move by one row");
-    assert_eq!(before.rows[200] + 1, middle.rows[200], "the first annotation is a row of the geometry");
+    assert_eq!(
+        on_screen(&after, 204),
+        on_screen(&middle, 204),
+        "a row above the annotation stays"
+    );
+    assert_eq!(
+        on_screen(&after, 205),
+        on_screen(&middle, 205) + 1,
+        "the rows under it move by one row"
+    );
+    assert_eq!(
+        before.rows[200] + 1,
+        middle.rows[200],
+        "the first annotation is a row of the geometry"
+    );
     // D28-8: an annotation of the line of the top row comes above the screen: the top row keeps
     // its text.
     ask(&mut a, &[]);
     answer(&mut a, &[(200, "over the top row", 3)]);
-    assert_eq!(top(&a), first, "an annotation of the top line moves the scroll with the text");
+    assert_eq!(
+        top(&a),
+        first,
+        "an annotation of the top line moves the scroll with the text"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -162,24 +245,62 @@ async fn the_cursor_goes_over_an_annotation() {
         seen.push(a.docs.writer().view().row());
         key(&mut a, KeyCode::Char('j'));
     }
-    assert!(seen.iter().all(|&row| !g.note[row]), "never on an annotation: {seen:?}");
-    let lines: Vec<usize> = (0..THREE.lines().count()).map(|line| g.rows[line]).collect();
-    assert!(lines.iter().all(|row| seen.contains(row)), "each line of text on the way down: {seen:?}");
+    assert!(
+        seen.iter().all(|&row| !g.note[row]),
+        "never on an annotation: {seen:?}"
+    );
+    let lines: Vec<usize> = (0..THREE.lines().count())
+        .map(|line| g.rows[line])
+        .collect();
+    assert!(
+        lines.iter().all(|row| seen.contains(row)),
+        "each line of text on the way down: {seen:?}"
+    );
     cursor_to(&mut a, g.rows[METHODS[1]]);
     key(&mut a, KeyCode::Char('k'));
-    assert_eq!(a.docs.writer().view().row(), g.rows[METHODS[1] - 1], "up over the author row");
+    assert_eq!(
+        a.docs.writer().view().row(),
+        g.rows[METHODS[1] - 1],
+        "up over the author row"
+    );
     key(&mut a, KeyCode::Char('G'));
-    assert!(!g.note[a.docs.writer().view().row()], "`G` on a row of text");
+    assert!(
+        !g.note[a.docs.writer().view().row()],
+        "`G` on a row of text"
+    );
     key(&mut a, KeyCode::PageUp);
-    assert!(!g.note[a.docs.writer().view().row()], "a page on a row of text");
+    assert!(
+        !g.note[a.docs.writer().view().row()],
+        "a page on a row of text"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A click on the row `row` of the view of the note pane, at its first char.
 fn click_on(a: &zendo::runtime::Driver, row: usize) -> Msg {
     let y = (row - a.docs.writer().view().scroll()) as u16;
-    let under = vec![Under { target: Target::Region(zendo::text::select::Region::Note), x: 0, y, width: 80, height: 30 }, Under { target: Target::Pane(Focus::Note), x: 0, y, width: 80, height: 30 }];
-    Msg::Pointer(Pointed { kind: MouseEventKind::Down(MouseButton::Left), mods: KeyModifiers::NONE, under, moved: (0, 0) })
+    let under = vec![
+        Under {
+            target: Target::Region(zendo::text::select::Region::Note),
+            x: 0,
+            y,
+            width: 80,
+            height: 30,
+        },
+        Under {
+            target: Target::Pane(Focus::Note),
+            x: 0,
+            y,
+            width: 80,
+            height: 30,
+        },
+    ];
+    Msg::Pointer(Pointed {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        mods: KeyModifiers::NONE,
+        under,
+        moved: (0, 0),
+    })
 }
 
 // DOC-23: a click on an annotation gives the core the message of that annotation, which goes to
@@ -192,18 +313,48 @@ async fn a_click_on_an_annotation_gives_its_message() {
     let author = shown(&a).rows[METHODS[1]] - 1;
     let before = a.docs.writer().view().cursor();
     let cmds = a.commands_of(click_on(&a, author), zendo::runtime::clock::now());
-    let clicks: Vec<u64> = cmds.iter().filter_map(|c| if let Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { click, .. })) = c { Some(*click) } else { None }).collect();
-    assert_eq!(clicks, [2], "the message of the author row of the second method");
-    assert_eq!(a.docs.writer().view().cursor(), before, "the cursor stays out of the annotation");
+    let clicks: Vec<u64> = cmds
+        .iter()
+        .filter_map(|c| {
+            if let Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { click, .. })) = c {
+                Some(*click)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        clicks,
+        [2],
+        "the message of the author row of the second method"
+    );
+    assert_eq!(
+        a.docs.writer().view().cursor(),
+        before,
+        "the cursor stays out of the annotation"
+    );
     let text = shown(&a).rows[METHODS[1]];
     let cmds = a.commands_of(click_on(&a, text), zendo::runtime::clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))), "a click on text gives no message of an annotation");
+    assert!(
+        !cmds
+            .iter()
+            .any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))),
+        "a click on text gives no message of an annotation"
+    );
     // A2: a place that the structure reserved has no message before its answer.
     ask(&mut a, &[(10, 1)]);
     let place = shown(&a).rows[10] - 1;
     let cmds = a.commands_of(click_on(&a, place), zendo::runtime::clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))), "a reserved place with no answer gives no message");
-    assert!(!shown(&a).note[a.docs.writer().view().row()], "the cursor stays out of it");
+    assert!(
+        !cmds
+            .iter()
+            .any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))),
+        "a reserved place with no answer gives no message"
+    );
+    assert!(
+        !shown(&a).note[a.docs.writer().view().row()],
+        "the cursor stays out of it"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -219,25 +370,62 @@ async fn an_answer_of_an_old_ask_or_text_is_dropped() {
     let old = a.docs.writer().annotations_asked().expect("the first ask");
     ask(&mut a, &[]);
     let path = root.join(FILE);
-    a.send(annotated(Box::new(Annotated { path: path.clone(), ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
+    a.send(annotated(Box::new(Annotated {
+        path: path.clone(),
+        ticket: old.0,
+        version: old.1,
+        annotations: annotations(&AUTHORS),
+    })));
     assert_eq!(rows(&a), plain, "the answer of an older ask is dropped");
     let (ticket, version) = a.docs.writer().annotations_asked().expect("the second ask");
-    a.editor(EditorMsg::Hold { path: path.clone(), text: format!("// a new first line\n{THREE}") });
+    a.editor(EditorMsg::Hold {
+        path: path.clone(),
+        text: format!("// a new first line\n{THREE}"),
+    });
     a.tick();
     let plain = rows(&a);
-    a.send(annotated(Box::new(Annotated { path: path.clone(), ticket, version, annotations: annotations(&AUTHORS) })));
+    a.send(annotated(Box::new(Annotated {
+        path: path.clone(),
+        ticket,
+        version,
+        annotations: annotations(&AUTHORS),
+    })));
     assert_eq!(rows(&a), plain, "the answer for an older text is dropped");
     ask(&mut a, &[]);
     let (ticket, version) = a.docs.writer().annotations_asked().expect("the third ask");
     let other = root.join("src/other.rs");
-    a.send(annotated(Box::new(Annotated { path: other, ticket, version, annotations: annotations(&AUTHORS) })));
-    assert_eq!(rows(&a), plain, "the answer for another file is dropped (D28-10)");
-    let latest = Annotated { path: path.clone(), ticket, version, annotations: annotations(&AUTHORS) };
+    a.send(annotated(Box::new(Annotated {
+        path: other,
+        ticket,
+        version,
+        annotations: annotations(&AUTHORS),
+    })));
+    assert_eq!(
+        rows(&a),
+        plain,
+        "the answer for another file is dropped (D28-10)"
+    );
+    let latest = Annotated {
+        path: path.clone(),
+        ticket,
+        version,
+        annotations: annotations(&AUTHORS),
+    };
     a.send(annotated(Box::new(latest.clone())));
-    assert_eq!(rows(&a), plain + 3, "the answer of the latest ask for the text now applies");
-    a.send(annotated(Box::new(Annotated { annotations: annotations(&[(2, "again", 4)]), ..latest })));
+    assert_eq!(
+        rows(&a),
+        plain + 3,
+        "the answer of the latest ask for the text now applies"
+    );
+    a.send(annotated(Box::new(Annotated {
+        annotations: annotations(&[(2, "again", 4)]),
+        ..latest
+    })));
     assert_eq!(rows(&a), plain + 3, "an answer applies once");
-    assert!(a.docs.writer().annotations_asked().is_none(), "no ask waits");
+    assert!(
+        a.docs.writer().annotations_asked().is_none(),
+        "no ask waits"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -249,10 +437,27 @@ async fn the_view_draws_the_annotation_rows() {
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS);
     let screen = draw(&mut a, 100, 40);
-    let at = |text: &str| screen.iter().position(|row| row.contains(text)).unwrap_or_else(|| panic!("{text} on the screen: {screen:#?}"));
-    assert_eq!(at("Bob, a week ago") + 1, at("fn two()"), "the author row over its method");
-    assert_eq!(at("Ann, 2 days ago") + 1, at("fn one()"), "the author row of the first method");
-    assert_eq!(at("Cy, today") + 1, at("fn three()"), "the author row of the last method");
+    let at = |text: &str| {
+        screen
+            .iter()
+            .position(|row| row.contains(text))
+            .unwrap_or_else(|| panic!("{text} on the screen: {screen:#?}"))
+    };
+    assert_eq!(
+        at("Bob, a week ago") + 1,
+        at("fn two()"),
+        "the author row over its method"
+    );
+    assert_eq!(
+        at("Ann, 2 days ago") + 1,
+        at("fn one()"),
+        "the author row of the first method"
+    );
+    assert_eq!(
+        at("Cy, today") + 1,
+        at("fn three()"),
+        "the author row of the last method"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -265,25 +470,50 @@ async fn write_mode_shows_no_annotation() {
     answer(&mut a, &AUTHORS);
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 100, 40);
-    assert!(!screen.iter().any(|row| row.contains("Bob, a week ago")), "no annotation in write mode: {screen:#?}");
-    let written = a.docs.writer().seen(Pass::Front).written_document().map(|d| d.kept().totals().0);
-    assert_eq!(written, Some(THREE.lines().count()), "the rows of write mode are the rows of the text");
+    assert!(
+        !screen.iter().any(|row| row.contains("Bob, a week ago")),
+        "no annotation in write mode: {screen:#?}"
+    );
+    let written = a
+        .docs
+        .writer()
+        .seen(Pass::Front)
+        .written_document()
+        .map(|d| d.kept().totals().0);
+    assert_eq!(
+        written,
+        Some(THREE.lines().count()),
+        "the rows of write mode are the rows of the text"
+    );
     key(&mut a, KeyCode::Esc);
     let screen = draw(&mut a, 100, 40);
-    assert!(screen.iter().any(|row| row.contains("Bob, a week ago")), "the annotations in read mode again: {screen:#?}");
+    assert!(
+        screen.iter().any(|row| row.contains("Bob, a week ago")),
+        "the annotations in read mode again: {screen:#?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Each annotation row of the read view, with the text of the line under its annotation.
 fn over(a: &zendo::runtime::Driver) -> Vec<(String, String)> {
     let g = shown(a);
-    let under = |row: usize| (row..g.text.len()).find(|&r| !g.note[r]).map_or(String::new(), |r| g.text[r].trim().to_string());
-    (0..g.text.len()).filter(|&row| g.note[row]).map(|row| (g.text[row].trim().to_string(), under(row))).collect()
+    let under = |row: usize| {
+        (row..g.text.len())
+            .find(|&r| !g.note[r])
+            .map_or(String::new(), |r| g.text[r].trim().to_string())
+    };
+    (0..g.text.len())
+        .filter(|&row| g.note[row])
+        .map(|row| (g.text[row].trim().to_string(), under(row)))
+        .collect()
 }
 
 /// The author rows `pairs`, each with the text of the line under it.
 fn authors_over(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-    pairs.iter().map(|(author, line)| (author.to_string(), line.to_string())).collect()
+    pairs
+        .iter()
+        .map(|(author, line)| (author.to_string(), line.to_string()))
+        .collect()
 }
 
 /// The app on `THREE` with the authors in read mode, then in write mode with the cursor at
@@ -302,10 +532,16 @@ fn written_at(name: &str, row: usize, col: usize) -> (std::path::PathBuf, zendo:
 #[tokio::test]
 async fn a_new_first_line_in_write_mode_moves_the_annotations_with_their_lines() {
     let (root, mut a) = written_at("annotations-write-first", 0, 0);
-    "// head".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    "// head"
+        .chars()
+        .for_each(|c| key(&mut a, KeyCode::Char(c)));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
-    let all = [("Ann, 2 days ago", "fn one() {"), ("Bob, a week ago", "fn two() {"), ("Cy, today", "fn three() {")];
+    let all = [
+        ("Ann, 2 days ago", "fn one() {"),
+        ("Bob, a week ago", "fn two() {"),
+        ("Cy, today", "fn three() {"),
+    ];
     assert_eq!(over(&a), authors_over(&all));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -317,7 +553,11 @@ async fn enter_at_the_start_of_an_annotated_line_moves_its_annotation() {
     let (root, mut a) = written_at("annotations-write-enter", METHODS[1], 0);
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
-    let all = [("Ann, 2 days ago", "fn one() {"), ("Bob, a week ago", "fn two() {"), ("Cy, today", "fn three() {")];
+    let all = [
+        ("Ann, 2 days ago", "fn one() {"),
+        ("Bob, a week ago", "fn two() {"),
+        ("Cy, today", "fn three() {"),
+    ];
     assert_eq!(over(&a), authors_over(&all));
     ask(&mut a, &[(1, 1), (5, 1), (8, 1)]);
     assert_eq!(over(&a), authors_over(&all), "no place of a method twice");
@@ -330,10 +570,19 @@ async fn enter_at_the_start_of_an_annotated_line_moves_its_annotation() {
 async fn a_delete_of_annotated_lines_in_write_mode_takes_the_annotation_away() {
     let (root, mut a) = written_at("annotations-write-delete", METHODS[1], 0);
     a.editor(EditorMsg::Anchor((METHODS[1], 0)));
-    a.editor(EditorMsg::Cursor { row: METHODS[2], col: 0 });
+    a.editor(EditorMsg::Cursor {
+        row: METHODS[2],
+        col: 0,
+    });
     key(&mut a, KeyCode::Backspace);
     key(&mut a, KeyCode::Esc);
-    assert_eq!(over(&a), authors_over(&[("Ann, 2 days ago", "fn one() {"), ("Cy, today", "fn three() {")]));
+    assert_eq!(
+        over(&a),
+        authors_over(&[
+            ("Ann, 2 days ago", "fn one() {"),
+            ("Cy, today", "fn three() {")
+        ])
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -342,13 +591,21 @@ async fn a_delete_of_annotated_lines_in_write_mode_takes_the_annotation_away() {
 #[tokio::test]
 async fn undo_and_redo_of_edits_in_two_places_keep_the_annotations_on_their_lines() {
     let (root, mut a) = written_at("annotations-undo-two-places", 0, 0);
-    "// head".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    "// head"
+        .chars()
+        .for_each(|c| key(&mut a, KeyCode::Char(c)));
     key(&mut a, KeyCode::Enter);
     a.editor(EditorMsg::Cursor { row: 11, col: 0 });
-    "// tail".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    "// tail"
+        .chars()
+        .for_each(|c| key(&mut a, KeyCode::Char(c)));
     key(&mut a, KeyCode::Enter);
     a.save();
-    let all = [("Ann, 2 days ago", "fn one() {"), ("Bob, a week ago", "fn two() {"), ("Cy, today", "fn three() {")];
+    let all = [
+        ("Ann, 2 days ago", "fn one() {"),
+        ("Bob, a week ago", "fn two() {"),
+        ("Cy, today", "fn three() {"),
+    ];
     ctrl(&mut a, 'z');
     key(&mut a, KeyCode::Esc);
     assert_eq!(over(&a), authors_over(&all), "after the undo");
@@ -370,7 +627,11 @@ async fn an_answer_to_an_earlier_document_of_the_file_is_dropped() {
     let (root, mut a) = opened("annotations-earlier", THREE);
     std::fs::write(root.join(OTHER), "fn other() {}\n").expect("the other file");
     ask(&mut a, &[]);
-    let old = a.docs.writer().annotations_asked().expect("the ask of the first document");
+    let old = a
+        .docs
+        .writer()
+        .annotations_asked()
+        .expect("the ask of the first document");
     a.open_file(root.join(OTHER));
     a.tick();
     std::fs::write(root.join(FILE), format!("// a new first line\n{THREE}")).expect("the new text");
@@ -380,13 +641,30 @@ async fn an_answer_to_an_earlier_document_of_the_file_is_dropped() {
     let plain = rows(&a);
     let late = |a: &mut zendo::runtime::Driver| {
         let path = root.join(FILE);
-        a.send(annotated(Box::new(Annotated { path, ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
+        a.send(annotated(Box::new(Annotated {
+            path,
+            ticket: old.0,
+            version: old.1,
+            annotations: annotations(&AUTHORS),
+        })));
     };
-    assert_eq!(a.docs.writer().document().map(|d| d.kept().edits()), Some(old.1), "the new text has the version of the old ask");
+    assert_eq!(
+        a.docs.writer().document().map(|d| d.kept().edits()),
+        Some(old.1),
+        "the new text has the version of the old ask"
+    );
     late(&mut a);
-    assert_eq!(rows(&a), plain, "the ask of the earlier document ended with it");
+    assert_eq!(
+        rows(&a),
+        plain,
+        "the ask of the earlier document ended with it"
+    );
     ask(&mut a, &[]);
-    assert_ne!(a.docs.writer().annotations_asked().map(|(t, _)| t), Some(old.0), "a new ticket");
+    assert_ne!(
+        a.docs.writer().annotations_asked().map(|(t, _)| t),
+        Some(old.0),
+        "a new ticket"
+    );
     late(&mut a);
     assert_eq!(rows(&a), plain, "the answer of the old ticket is dropped");
     answer(&mut a, &AUTHORS);
@@ -406,16 +684,31 @@ async fn the_cursor_at_a_line_end_keeps_its_line_across_modes() {
         a.editor(EditorMsg::Cursor { row: line, col });
         key(&mut a, KeyCode::Esc);
         let row = shown(&a).rows[line];
-        assert_eq!(a.docs.writer().view().row(), row, "the read cursor on line {line} after col {col}");
+        assert_eq!(
+            a.docs.writer().view().row(),
+            row,
+            "the read cursor on line {line} after col {col}"
+        );
     }
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// The text that `y` copies in read mode.
 fn copied(a: &mut zendo::runtime::Driver) -> String {
-    let y = Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+    let y = Msg::Key(ratatui::crossterm::event::KeyEvent::new(
+        KeyCode::Char('y'),
+        KeyModifiers::NONE,
+    ));
     let cmds = a.commands_of(y, zendo::runtime::clock::now());
-    cmds.into_iter().find_map(|c| if let Cmd::Copy(text) = c { Some(text) } else { None }).expect("a copy")
+    cmds.into_iter()
+        .find_map(|c| {
+            if let Cmd::Copy(text) = c {
+                Some(text)
+            } else {
+                None
+            }
+        })
+        .expect("a copy")
 }
 
 // DOC-19, DOC-22 (D28-5, A6): an annotation is no text: a selection over an author row, and the
@@ -426,18 +719,29 @@ async fn a_selection_takes_no_annotation_text() {
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS);
     let g = shown(&a);
-    let end_of = |row: usize| zendo::core::editor::read::Msg::Place { row, col: g.text[row].trim_end().chars().count() - 1 };
+    let end_of = |row: usize| zendo::core::editor::read::Msg::Place {
+        row,
+        col: g.text[row].trim_end().chars().count() - 1,
+    };
     cursor_to(&mut a, g.rows[METHODS[1] - 1]);
     key(&mut a, KeyCode::Char('v'));
     a.reader(end_of(g.rows[METHODS[1]]));
-    assert_eq!(copied(&mut a), "}\n    fn two() {", "the selection over the author row");
+    assert_eq!(
+        copied(&mut a),
+        "}\n    fn two() {",
+        "the selection over the author row"
+    );
     cursor_to(&mut a, g.rows[METHODS[1]]);
-    assert_eq!(copied(&mut a), "fn two() {\n        2\n    }", "the paragraph under the cursor ends at an annotation");
+    assert_eq!(
+        copied(&mut a),
+        "fn two() {\n        2\n    }",
+        "the paragraph under the cursor ends at an annotation"
+    );
     cursor_to(&mut a, g.rows[METHODS[1] - 1]);
     key(&mut a, KeyCode::Char('v'));
     a.reader(end_of(g.rows[METHODS[1]]));
     key(&mut a, KeyCode::Char('/'));
-    let seed = a.docs.files().find().query().text().to_string();
+    let seed = a.docs.find_view().query.text().to_string();
     assert_eq!(seed, "}⏎    fn two() {", "the find takes no annotation");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -451,9 +755,17 @@ async fn a_move_left_goes_up_over_an_annotation() {
     answer(&mut a, &AUTHORS);
     let g = shown(&a);
     cursor_to(&mut a, g.rows[METHODS[1]]);
-    assert_eq!(a.docs.writer().view().cursor().1, 0, "the first char of the row");
+    assert_eq!(
+        a.docs.writer().view().cursor().1,
+        0,
+        "the first char of the row"
+    );
     key(&mut a, KeyCode::Char('h'));
-    assert_eq!(a.docs.writer().view().row(), g.rows[METHODS[1] - 1], "up over the author row");
+    assert_eq!(
+        a.docs.writer().view().row(),
+        g.rows[METHODS[1] - 1],
+        "up over the author row"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -464,12 +776,19 @@ async fn new_annotation_rows_keep_the_column_of_the_cursor() {
     let (root, mut a) = opened("annotations-column", THREE);
     let g = shown(&a);
     cursor_to(&mut a, g.rows[7]);
-    a.reader(zendo::core::editor::read::Msg::Place { row: g.rows[7], col: 15 });
+    a.reader(zendo::core::editor::read::Msg::Place {
+        row: g.rows[7],
+        col: 15,
+    });
     key(&mut a, KeyCode::Char('j'));
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS[..1]);
     key(&mut a, KeyCode::Char('k'));
-    assert_eq!(a.docs.writer().view().cursor(), (shown(&a).rows[7], 15), "the column that the move wants");
+    assert_eq!(
+        a.docs.writer().view().cursor(),
+        (shown(&a).rows[7], 15),
+        "the column that the move wants"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -483,8 +802,15 @@ async fn the_fit_moves_the_cursor_off_an_annotation() {
     let g = shown(&a);
     let author = g.rows[METHODS[1]] - 1;
     cursor_to(&mut a, g.rows[METHODS[1] - 1]);
-    a.reader(zendo::core::editor::read::Msg::RowsMoved { scroll: 0, row: author, anchor: None });
+    a.reader(zendo::core::editor::read::Msg::RowsMoved {
+        scroll: 0,
+        row: author,
+        anchor: None,
+    });
     a.tick();
-    assert!(!shown(&a).note[a.docs.writer().view().row()], "the cursor is on a row of text");
+    assert!(
+        !shown(&a).note[a.docs.writer().view().row()],
+        "the cursor is on a row of text"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

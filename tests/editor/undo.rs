@@ -5,13 +5,16 @@ use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Mode};
-use zendo::runtime::Driver as App;
 use zendo::keys::{Keymap, Pane};
+use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-18-undo.md";
 
 fn files() -> Vec<(&'static str, &'static str)> {
-    vec![(NOTE, "# Undo\n\nThe first paragraph.\n"), ("docs/zendo/zendo.md", "# Zendo\n")]
+    vec![
+        (NOTE, "# Undo\n\nThe first paragraph.\n"),
+        ("docs/zendo/zendo.md", "# Zendo\n"),
+    ]
 }
 
 /// Write mode in a new paragraph at the end of the note.
@@ -21,7 +24,10 @@ fn writing(root: &std::path::Path) -> App {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    a.editor(zendo::core::editor::Msg::Cursor { row: usize::MAX, col: usize::MAX });
+    a.editor(zendo::core::editor::Msg::Cursor {
+        row: usize::MAX,
+        col: usize::MAX,
+    });
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     a
@@ -82,7 +88,11 @@ async fn undo_works_after_a_restart() {
     let mut a = writing(&root);
     typ(&mut a, "added");
     key(&mut a, KeyCode::Esc);
-    assert!(std::fs::read_to_string(root.join(NOTE)).unwrap().contains("added"));
+    assert!(
+        std::fs::read_to_string(root.join(NOTE))
+            .unwrap()
+            .contains("added")
+    );
     let log = std::fs::read_to_string(log_file(&root)).expect("db.log.json");
     assert!(log.contains(NOTE), "{log}");
     drop(a);
@@ -104,17 +114,23 @@ async fn undo_in_the_chat_input_and_a_field() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello world");
     ctrl(&mut a, 'z');
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "hello ");
+    assert_eq!(
+        zendo::core::app::info::composer(&a).input().text(),
+        "hello "
+    );
     ctrl(&mut a, 'y');
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "hello world");
+    assert_eq!(
+        zendo::core::app::info::composer(&a).input().text(),
+        "hello world"
+    );
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
     typ(&mut a, "zen");
     ctrl(&mut a, 'z');
-    assert_eq!(a.docs.files().find().query().text(), "");
+    assert_eq!(a.docs.find_view().query.text(), "");
     ctrl(&mut a, 'y');
-    assert_eq!(a.docs.files().find().query().text(), "zen");
+    assert_eq!(a.docs.find_view().query.text(), "zen");
     assert!(!log_file(&root).exists(), "no document changed");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -129,7 +145,11 @@ fn agent_wrote(name: &str) -> (std::path::PathBuf, App) {
     let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
-    assert!(text(&a).starts_with("theirs") && text(&a).ends_with("mine"), "{}", text(&a));
+    assert!(
+        text(&a).starts_with("theirs") && text(&a).ends_with("mine"),
+        "{}",
+        text(&a)
+    );
     (root, a)
 }
 
@@ -140,11 +160,21 @@ async fn the_undo_of_an_external_change_asks_first() {
     ctrl(&mut a, 'z');
     assert!(a.docs.writer().asks_external());
     let screen = draw(&mut a, 120, 30).join("\n");
-    assert!(screen.contains("undo it · y") && screen.contains("keep it · n"), "{screen}");
-    assert!(text(&a).starts_with("theirs"), "nothing changes before the answer");
+    assert!(
+        screen.contains("undo it · y") && screen.contains("keep it · n"),
+        "{screen}"
+    );
+    assert!(
+        text(&a).starts_with("theirs"),
+        "nothing changes before the answer"
+    );
     key(&mut a, KeyCode::Char('y'));
     assert!(!a.docs.writer().asks_external());
-    assert!(!text(&a).contains("theirs") && text(&a).ends_with("mine"), "{}", text(&a));
+    assert!(
+        !text(&a).contains("theirs") && text(&a).ends_with("mine"),
+        "{}",
+        text(&a)
+    );
     assert!(!disk(&root).contains("theirs"), "the file follows the undo");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -156,12 +186,22 @@ async fn undo_keeps_the_change_of_the_agent() {
     let (root, mut a) = agent_wrote("undo-agent-no");
     ctrl(&mut a, 'z');
     key(&mut a, KeyCode::Esc);
-    assert!(!a.docs.writer().asks_external() && text(&a).ends_with("mine"), "esc does nothing");
+    assert!(
+        !a.docs.writer().asks_external() && text(&a).ends_with("mine"),
+        "esc does nothing"
+    );
     ctrl(&mut a, 'z');
     key(&mut a, KeyCode::Char('n'));
-    assert!(text(&a).starts_with("theirs") && !text(&a).contains("mine"), "{}", text(&a));
+    assert!(
+        text(&a).starts_with("theirs") && !text(&a).contains("mine"),
+        "{}",
+        text(&a)
+    );
     ctrl(&mut a, 'z');
-    assert!(!a.docs.writer().asks_external(), "the change of the agent is no question any more");
+    assert!(
+        !a.docs.writer().asks_external(),
+        "the change of the agent is no question any more"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -176,7 +216,10 @@ async fn an_external_change_merges_with_unsaved_text() {
     a.reload();
     a.save();
     let saved = std::fs::read_to_string(root.join(NOTE)).unwrap();
-    assert!(saved.starts_with("theirs") && saved.trim_end().ends_with("unsaved"), "{saved}");
+    assert!(
+        saved.starts_with("theirs") && saved.trim_end().ends_with("unsaved"),
+        "{saved}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -195,7 +238,11 @@ async fn a_change_while_the_note_was_closed() {
     ctrl(&mut a, 'z');
     assert!(a.docs.writer().asks_external());
     key(&mut a, KeyCode::Char('y'));
-    assert!(!text(&a).contains("theirs") && text(&a).contains("mine"), "{}", text(&a));
+    assert!(
+        !text(&a).contains("theirs") && text(&a).contains("mine"),
+        "{}",
+        text(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -245,6 +292,10 @@ async fn the_focus_brings_the_external_change() {
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.on_focus(false);
     a.on_focus(true);
-    assert!(text(&a).starts_with("theirs") && a.docs.writer().editor().external_next(), "{}", text(&a));
+    assert!(
+        text(&a).starts_with("theirs") && a.docs.writer().editor().external_next(),
+        "{}",
+        text(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

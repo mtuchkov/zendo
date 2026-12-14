@@ -17,9 +17,17 @@ pub enum Cmd {
     /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6, TICKET-7).
     Cancel(Task, Ticket),
     /// Read the notes of the folder `dir`, the files `extra` from outside it, and `open` (A6W-91).
-    LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf>, open: Option<PathBuf> },
+    LoadNotes {
+        ticket: Ticket,
+        dir: PathBuf,
+        extra: Vec<PathBuf>,
+        open: Option<PathBuf>,
+    },
     /// Read one text for `why`: a file, or a file in a commit of git.
-    Read { why: Why, source: crate::docs::disk::Source },
+    Read {
+        why: Why,
+        source: crate::docs::disk::Source,
+    },
     /// A command of the search of a link for the runtime (COMP-6): find the first candidate of a
     /// link whose target is there (LINK-3, LINK-7), or give a web address to the program of the
     /// system that opens it (LINK-4).
@@ -27,13 +35,24 @@ pub enum Cmd {
     /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse
     /// and wrap as `wrap` says the part of its body that `visible` names, in one command, for a
     /// document of each size.
-    OpenDocument { ticket: u64, path: PathBuf, text: Option<String>, wrap: Wrap, visible: Visible },
+    OpenDocument {
+        ticket: u64,
+        path: PathBuf,
+        text: Option<String>,
+        wrap: Wrap,
+        visible: Visible,
+    },
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
     /// Find the light models on the machine: the one that names sessions and images, and the
     /// one of the key hints (NAMES-15, REKEY-6). They get the variables of the agents, `env`
     /// (ENV-1).
-    FindApi { kind: crate::setup::config::Kind, names: Option<String>, hints: Option<String>, env: std::collections::BTreeMap<String, String> },
+    FindApi {
+        kind: crate::setup::config::Kind,
+        names: Option<String>,
+        hints: Option<String>,
+        env: std::collections::BTreeMap<String, String>,
+    },
     /// Add the lines to the log of the repository, `.zendo/agent.log` (TRUST-10).
     Log(Vec<String>),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
@@ -56,7 +75,10 @@ pub enum Cmd {
     /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).
-    Tips { ask: crate::core::tips::Cmd, layers: crate::setup::config::layers::Sources },
+    Tips {
+        ask: crate::core::tips::Cmd,
+        layers: crate::setup::config::layers::Sources,
+    },
     /// A command of the background processes for the runtime (COMP-6): the stop or the kill
     /// signal to a process group (BG-3, BG-9).
     Background(crate::core::background::Cmd),
@@ -64,27 +86,48 @@ pub enum Cmd {
     /// read the keymap again (REKEY-2), or ask the light model for free keys (REKEY-3).
     /// `layers`: with a write, the files of the run over the config, whose keymap it reads, which
     /// the root knows (REPO-1).
-    Rekey { ask: crate::core::rekey::Cmd, layers: Option<crate::setup::config::layers::Sources> },
+    Rekey {
+        ask: crate::core::rekey::Cmd,
+        layers: Option<crate::setup::config::layers::Sources>,
+    },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
     Term(TermCmd),
     /// Start the process of the agent `command` in `root`, with its log in the file `log`.
-    StartAgent { command: String, env: std::collections::BTreeMap<String, String>, root: PathBuf, log: PathBuf },
+    StartAgent {
+        command: String,
+        env: std::collections::BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    },
     /// A command for the agent process.
     Agent(crate::agent::Cmd),
     /// Check that the light model `api` can be used: the `claude` login (NAMES-21).
     CheckApi(crate::agent::api::Api),
     /// One question to the light model.
-    AskApi { api: crate::agent::api::Api, question: crate::agent::api::Question, prompt: String, image: Option<PathBuf> },
+    AskApi {
+        api: crate::agent::api::Api,
+        question: crate::agent::api::Question,
+        prompt: String,
+        image: Option<PathBuf>,
+    },
     /// The changes of the worktree `wt` against the merge base with its base, for its recap: the
     /// chosen one, or none for the default, and the name of the base for the prompt (FILES-93,
     /// FILES-97).
-    WorktreeDiff { root: PathBuf, wt: PathBuf, base: Option<String>, name: String },
+    WorktreeDiff {
+        root: PathBuf,
+        wt: PathBuf,
+        base: Option<String>,
+        name: String,
+    },
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
     /// A question of the syntaxes: the search for the extensions that no syntax covers (SYNTAX-1),
     /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the
     /// plugin folder (SYNTAX-5).
-    Syntax { ask: crate::core::syntax_ask::Cmd, layers: crate::setup::config::layers::Sources },
+    Syntax {
+        ask: crate::core::syntax_ask::Cmd,
+        layers: crate::setup::config::layers::Sources,
+    },
     /// A question of the machine: the trust of the hooks of zendo in the Codex config
     /// (CODEXCLI-6), or the font recipe (CMD-31).
     Codex(crate::core::codex_trust::Cmd),
@@ -92,15 +135,6 @@ pub enum Cmd {
     ListFolders { root: PathBuf, parent: String },
     /// Git for the base window of the worktree changed view (FILES-91 to FILES-95).
     Base(crate::core::base_pick::Cmd),
-    /// The find panel asks its service, which walks and searches away from the UI loop
-    /// (ADR 0017).
-    Find(FindCmd),
-    /// Read the title of each file of `paths`, and whether it is text, for the rows of the find
-    /// panel.
-    FindMeta { paths: Vec<PathBuf> },
-    /// Read the file of the selected row of the find panel, for its preview: parse and wrap, at
-    /// `width`, the rows of a screen of `height` rows around the source line `line` (BUDGET-1).
-    FindPreview { ticket: Ticket, path: PathBuf, line: usize, width: usize, height: usize },
     /// Highlight the code of a window of a document into the cache of the view, away from the
     /// loop (DOC-3, ASYNC-4); a result needs no ticket: its key is the hash of its input (TICKET-9).
     Highlight(Box<crate::text::decor::Highlight>),
@@ -113,11 +147,21 @@ pub enum Cmd {
     ReadClipboard { into: PasteInto },
     /// Open the file of a chip of agent session `session`: its text for the chip window, or the
     /// program of the system for an image and for a file that is not text (CLAUDE-49, CLAUDE-52).
-    OpenChip { session: usize, ticket: Ticket, label: String, path: PathBuf, image: bool },
+    OpenChip {
+        session: usize,
+        ticket: Ticket,
+        label: String,
+        path: PathBuf,
+        image: bool,
+    },
     /// Read what the recap of the first file of `candidates` that needs one takes: its text,
     /// and what git has of it. A candidate: the path from `root`, and the hash of the text that
     /// its recap is of. `auto`: a recap that the user did not ask for.
-    RecapInput { root: PathBuf, candidates: Vec<(String, Option<String>)>, auto: bool },
+    RecapInput {
+        root: PathBuf,
+        candidates: Vec<(String, Option<String>)>,
+        auto: bool,
+    },
     /// Look at the disk beside the documents: the notes folder, the checkouts, the structure file.
     LookAtDisk(crate::docs::disk::Look),
     /// A scan or a read of a byte range of a large document, off the loop (A6b draft).
@@ -126,7 +170,11 @@ pub enum Cmd {
     LoadStructure { root: PathBuf },
     /// Tell which files of `known` (path from `root`, hash of the text) have a different text now;
     /// the answer returns `ticket` (TICKET-4).
-    HashFiles { ticket: Ticket, root: PathBuf, known: Vec<(String, String)> },
+    HashFiles {
+        ticket: Ticket,
+        root: PathBuf,
+        known: Vec<(String, String)>,
+    },
     /// Make the hash of a text of the library, off the loop (BUDGET-1).
     HashNote { body: crate::text::shared::Shared },
     /// Walk the files of the view of the file tree, or ask git for the changes of a worktree.
@@ -137,33 +185,13 @@ pub enum Cmd {
     /// The setting goes to the last overrides file of the run that sets it, or to the overrides
     /// file of the run when the repository file sets it (REPO-3); else to the profile file of the
     /// run when it sets it, else to `config` (PROFILE-23).
-    SetConfig { config: PathBuf, layers: crate::setup::config::layers::Sources, setting: Setting },
+    SetConfig {
+        config: PathBuf,
+        layers: crate::setup::config::layers::Sources,
+        setting: Setting,
+    },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
     Lsp(crate::core::lsp::LspCmd),
-}
-
-/// What the find panel asks of its service.
-#[derive(Clone, Debug)]
-pub enum FindCmd {
-    /// Walk the files of the roots again, and read the syntaxes of the plugins of the folder and
-    /// the rules of `[find]` of the settings of `config` and the files of `layers` over it again:
-    /// the panel opens (FIND-39, FIND-57, REPO-1).
-    /// `open` numbers the open of the panel, so that the answers of an older walk do not count;
-    /// `notes` are the notes folders, for the modes of the files of dir (FIND-62).
-    Walk { roots: Vec<PathBuf>, notes: Vec<PathBuf>, plugins: PathBuf, config: PathBuf, layers: crate::setup::config::layers::Sources, open: u64 },
-    /// Search for the query with the number `seq`, in dir by pages; the search of an older number
-    /// stops (FIND-40, FIND-62).
-    Search { seq: u64, ask: crate::docs::grep::Ask, dir: Option<crate::docs::grep::DirAsk> },
-    /// The next page of dir of the query `seq`: `want` more files of the mode `view` from the place
-    /// `place` in the order of dir, where the last page ended; `fill` numbers this `more` (FIND-66,
-    /// FIND-74, FIND-75).
-    More { seq: u64, view: usize, want: usize, fill: u64, place: usize },
-    /// The mode in view changed: each `more` before the number `fill` stops (FIND-75).
-    Halt { fill: u64 },
-    /// No search for now: the running one stops.
-    Stop { seq: u64 },
-    /// The panel closed: the search stops, and the worker forgets the files (ADR 0038).
-    Close { seq: u64 },
 }
 
 /// Where the paste key puts the clipboard.
@@ -185,7 +213,12 @@ pub enum Why {
     Peek(version::Other, Ticket),
     /// A click on the file of a step in the transcript: the file opens at its line (INTER-9).
     /// The output that the step kept goes with it (INTER-15); only the latest click counts (S81-74).
-    Step { place: String, line: Option<u32>, output: Option<StepOutput>, ticket: Ticket },
+    Step {
+        place: String,
+        line: Option<u32>,
+        output: Option<StepOutput>,
+        ticket: Ticket,
+    },
     /// A tab of the note pane shows this file: the runtime tells whether it is there (TABS-4).
     Tab(PathBuf),
 }
@@ -193,15 +226,27 @@ pub enum Why {
 /// An operation on a file of the repository, from the file tree or the notes list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileOp {
-    Delete { path: PathBuf },
+    Delete {
+        path: PathBuf,
+    },
     /// Rename or move: the runtime makes the folder of `target`, and refuses a target that is
     /// there. `done` is the word for the message, "renamed" or "moved"; none for a move that the
     /// model made by itself and shows already.
-    Move { old: PathBuf, target: PathBuf, done: Option<&'static str> },
+    Move {
+        old: PathBuf,
+        target: PathBuf,
+        done: Option<&'static str>,
+    },
     /// A new file: a markdown note gets `title` in the text of `template`, or alone; a file with
     /// no title is empty. The runtime refuses a path that is there.
-    Make { path: PathBuf, title: Option<String>, template: Option<PathBuf> },
-    MakeFolder { path: PathBuf },
+    Make {
+        path: PathBuf,
+        title: Option<String>,
+        template: Option<PathBuf>,
+    },
+    MakeFolder {
+        path: PathBuf,
+    },
 }
 
 /// Why the runtime did not do a file operation.
@@ -223,7 +268,10 @@ pub enum Own {
 
 /// The saved state changed: the runtime writes it.
 pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
-    cmds.push(Cmd::Write { file: Own::State, text: app.state.text().into() });
+    cmds.push(Cmd::Write {
+        file: Own::State,
+        text: app.state.text().into(),
+    });
 }
 
 #[path = "own_text.rs"]

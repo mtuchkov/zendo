@@ -201,18 +201,14 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
             && told(&dropped),
         "{dropped:?}"
     );
-    let more = [
-        failed(Cmd::HashFiles {
-            ticket: crate::core::app::Latest::<()>::default().start().0,
-            root: "/r".into(),
-            known: Vec::new(),
-        }),
-        failed(Cmd::FindMeta { paths: Vec::new() }),
-    ];
+    let marks = failed(Cmd::HashFiles {
+        ticket: crate::core::app::Latest::<()>::default().start().0,
+        root: "/r".into(),
+        known: Vec::new(),
+    });
     assert!(
-        matches!(&more[0][..], [Msg::FilesMarked { .. }, _])
-            && matches!(&more[1][..], [Msg::FindMeta(_), _]),
-        "{more:?}"
+        matches!(&marks[..], [Msg::FilesMarked { .. }, _]),
+        "{marks:?}"
     );
     let structure = failed(Cmd::LoadStructure { root: "/r".into() });
     assert!(
@@ -386,6 +382,41 @@ fn the_commands_of_the_editor_keep_their_names() {
             }
         ))),
         "Annotation"
+    );
+}
+
+// COMMAND-2, FAIL-1, COMP-6, TICKET-1: the commands of the find panel keep the names that they had
+// before the docs group: `Find` for its worker, `FindMeta` for the titles of files and
+// `FindPreview` for the file of its preview, whose failure answers its ticket with no file.
+#[test]
+fn the_commands_of_the_find_panel_keep_their_names() {
+    use crate::core::find::{Cmd as FindCmd, News, WorkerCmd};
+    let find = |ask| Cmd::Docs(crate::core::docs::Cmd::Find(ask));
+    assert_eq!(
+        name_of(&find(FindCmd::Worker(WorkerCmd::Stop { seq: 1 }))),
+        "Find"
+    );
+    assert_eq!(
+        name_of(&find(FindCmd::Titles { paths: Vec::new() })),
+        "FindMeta"
+    );
+    // The titles that a failure leaves unread: none, and the failure beside them.
+    let titles = failed(find(FindCmd::Titles { paths: Vec::new() }));
+    assert!(
+        matches!(&titles[..], [Msg::Docs(crate::core::docs::News::Find(News::Titles(read))), Msg::Status(_)] if read.is_empty()),
+        "{titles:?}"
+    );
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let preview = failed(find(FindCmd::Preview {
+        ticket,
+        path: "/r/a.md".into(),
+        line: 0,
+        width: 80,
+        height: 20,
+    }));
+    assert!(
+        matches!(&preview[..], [Msg::Docs(crate::core::docs::News::Find(News::Preview { ticket: t, note: None, kept: None })), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if *t == ticket && command == "FindPreview"),
+        "{preview:?}"
     );
 }
 

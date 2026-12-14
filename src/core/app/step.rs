@@ -175,7 +175,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
             news @ crate::core::docs::News::Tabs(_) => crate::core::app::note_tabs::colors::whose_found(app, cmds, news),
             news @ crate::core::docs::News::Writes(_) => crate::core::app::files::writes_news(app, cmds, news),
-            news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
+            news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_) | crate::core::docs::News::Find(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
         },
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });
@@ -199,9 +199,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
 /// the scanner of the processes, the check for a newer zendo.
 fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
-        Msg::Found(out) => crate::core::app::find::find_list::found(app, cmds, out),
-        Msg::FindMeta(metas) => crate::core::app::find::find_list::find_meta_read(app, cmds, metas),
-        Msg::FindPreview { ticket, note, kept } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::core::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note), kept })),
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::Version(msg) => crate::core::app::upgrade::version_msg(app, cmds, msg),
         Msg::SyncLabel(label) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Sync(label))),

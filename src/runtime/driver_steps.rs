@@ -8,13 +8,21 @@ impl Driver {
     pub fn now(&self) -> At {
         let at = self.frozen.unwrap_or_else(clock::now);
         let instant = (at.instant + self.passed).max(self.last.unwrap_or(at.instant));
-        At { instant, local: at.local + chrono::Duration::from_std(instant - at.instant).unwrap_or_default() }
+        At {
+            instant,
+            local: at.local + chrono::Duration::from_std(instant - at.instant).unwrap_or_default(),
+        }
     }
 
     /// A message of the test goes at `at`: never before the last one, so the time of the model
     /// only moves forward (S81-84).
     pub(in crate::runtime) fn went_to(&mut self, at: At) {
-        debug_assert!(self.last.is_none_or(|last| at.instant >= last), "a message of the test goes before the last one: {:?} earlier", self.last.map(|last| last.saturating_duration_since(at.instant)));
+        debug_assert!(
+            self.last.is_none_or(|last| at.instant >= last),
+            "a message of the test goes before the last one: {:?} earlier",
+            self.last
+                .map(|last| last.saturating_duration_since(at.instant))
+        );
         self.last = Some(self.last.map_or(at.instant, |last| last.max(at.instant)));
     }
 
@@ -45,7 +53,10 @@ impl Driver {
 
     /// A step that a test takes with no message: `change` changes the state with the commands
     /// of a step, and each command that it asks for is done, as after a message.
-    pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R) -> R {
+    pub fn step<R>(
+        &mut self,
+        change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R,
+    ) -> R {
         let mut cmds = crate::core::app::Commands::default();
         let out = change(&mut self.app, &mut cmds);
         self.finish_at(cmds, self.now());
@@ -54,7 +65,10 @@ impl Driver {
 
     /// A step of the core alone: its commands wait until the next step of the driver, as while
     /// the executor of the program still works on them.
-    pub fn alone<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R) -> R {
+    pub fn alone<R>(
+        &mut self,
+        change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R,
+    ) -> R {
         let (out, commands) = crate::core::app::step::run(&mut self.app, change);
         self.waiting.extend(commands);
         self.touched = true;
@@ -92,8 +106,11 @@ impl Driver {
     pub fn settle_find(&mut self) {
         self.settle();
         let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while crate::core::app::find::find_list::finding(&self.app) {
-            assert!(std::time::Instant::now() < end, "not within 30 s: the end of the walk and the search of the find panel");
+        while crate::core::app::find::finding(&self.app) {
+            assert!(
+                std::time::Instant::now() < end,
+                "not within 30 s: the end of the walk and the search of the find panel"
+            );
             if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
                 self.send(msg);
             }
@@ -139,7 +156,9 @@ impl Driver {
 
     /// Each terminal stops, as at the quit (SESSIONS-6).
     pub fn stop_all(&mut self) {
-        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
+        self.agent_msg(crate::core::agent::Msg::TermIo(
+            crate::core::terms_io::Msg::StopAll,
+        ));
     }
 
     /// The agent process stops, as when it ends by itself: its exit comes through the inbox,
@@ -151,18 +170,34 @@ impl Driver {
 
     /// Bytes for the program of slot `n`.
     pub fn term_write(&mut self, n: usize, bytes: &[u8]) {
-        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: bytes.to_vec() }));
+        self.agent_msg(crate::core::agent::Msg::TermIo(
+            crate::core::terms_io::Msg::Write {
+                n,
+                bytes: bytes.to_vec(),
+            },
+        ));
     }
 
     /// Start the shell of terminal `i` in `root`, if it does not run (TERM-12).
     pub fn open_shell(&mut self, i: usize, root: &std::path::Path) {
-        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i, root: root.to_path_buf() }));
+        self.agent_msg(crate::core::agent::Msg::TermIo(
+            crate::core::terms_io::Msg::OpenShell {
+                i,
+                root: root.to_path_buf(),
+            },
+        ));
     }
 
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
     pub fn term_put(&mut self, i: usize, command: &str, run: bool) {
-        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::PutInto { i, command: command.to_string(), run }));
+        self.agent_msg(crate::core::agent::Msg::Terms(
+            crate::core::terms_io::choice::Msg::PutInto {
+                i,
+                command: command.to_string(),
+                run,
+            },
+        ));
     }
 
     /// The log of the actions of a test.
@@ -192,7 +227,12 @@ impl Driver {
         let path = crate::runtime::writer::write_path(command)?;
         let done = self.ended.entry(path.clone()).or_default();
         *done += 1;
-        Some(Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { path: path.clone(), done: *done })))
+        Some(Msg::Docs(crate::core::docs::News::Writes(
+            crate::core::writes::News::Ended {
+                path: path.clone(),
+                done: *done,
+            },
+        )))
     }
 }
 
@@ -247,7 +287,11 @@ impl Terminal {
                 self.copied = Some(text);
                 Ok(None)
             }
-            Cmd::Pointer(ask) => Ok(Some(crate::runtime::pointer::screen_text(self.frame.as_ref(), &self.mouse, ask))),
+            Cmd::Pointer(ask) => Ok(Some(crate::runtime::pointer::screen_text(
+                self.frame.as_ref(),
+                &self.mouse,
+                ask,
+            ))),
             other => Err(Box::new(other)),
         }
     }

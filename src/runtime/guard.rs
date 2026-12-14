@@ -83,7 +83,7 @@ impl Asked {
             Cmd::LoadNotes { ticket, .. } => Asked::Notes(*ticket),
             Cmd::Read { why, .. } => Asked::Read(why.clone()),
             Cmd::OpenDocument { ticket, path, .. } => Asked::Open(*ticket, path.clone()),
-            Cmd::FindPreview { ticket, .. } => Asked::Preview(*ticket),
+            Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Preview { ticket, .. })) => Asked::Preview(*ticket),
             Cmd::Fonts(crate::core::fonts::Cmd::Set { family, name, .. }) => Asked::Font(family.clone(), name.clone()),
             Cmd::File(op) => Asked::File(op.clone()),
             Cmd::SetConfig { setting, .. } => Asked::Config(setting.clone()),
@@ -102,7 +102,7 @@ impl Asked {
             Cmd::FindApi { .. } => Asked::Apis,
             Cmd::CheckApi(_) => Asked::ApiCheck,
             Cmd::DroppedFiles { text } => Asked::Dropped(text.clone()),
-            Cmd::FindMeta { .. } => Asked::Titles,
+            Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Titles { .. })) => Asked::Titles,
             Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
             Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Diff(ask))) => Asked::Diff(ask.key),
             Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel, ticket, .. })) => Asked::Head(rel.clone(), *ticket),
@@ -159,7 +159,7 @@ impl Asked {
         Some(match self {
             Asked::Read(why) => Msg::WasRead { why, text: None },
             Asked::Open(ticket, path) => Msg::DocumentOpened { ticket, path, read: None, kept: None, refused: None },
-            Asked::Preview(ticket) => Msg::FindPreview { ticket, note: None, kept: None },
+            Asked::Preview(ticket) => Msg::Docs(crate::core::docs::News::Find(crate::core::find::News::Preview { ticket, note: None, kept: None })),
             Asked::Clipboard(into) => Msg::Clipboard { into, image: None, text: None, files: None },
             // A state that does not read is the state of a first start, as `State::load` gives it.
             Asked::State => Msg::StateLoaded(crate::core::app::Saved { state: Box::new(crate::setup::state::State::unread()), logs: Box::default() }),
@@ -170,7 +170,7 @@ impl Asked {
             Asked::Apis => Msg::ApiFound { names: None, hints: None },
             Asked::ApiCheck => Msg::ApiChecked(None),
             Asked::Dropped(text) => Msg::Dropped { text, files: None },
-            Asked::Titles => Msg::FindMeta(Vec::new()),
+            Asked::Titles => Msg::Docs(crate::core::docs::News::Find(crate::core::find::News::Titles(Vec::new()))),
             // The pane keeps the diff that it shows and asks again for the next input.
             Asked::Diff(key) => Msg::Docs(crate::core::docs::News::Work(crate::core::work::News::DiffFailed(key))),
             // The action that waits for the question waits no more; the failure shows beside it.
@@ -220,6 +220,13 @@ fn name_of(command: &Cmd) -> String {
         // The commands of the editor keep the names that they had before the docs group: `Spare`
         // and `Annotation`.
         Cmd::Docs(crate::core::docs::Cmd::Editor(inner)) => write!(name, "{inner:?}"),
+        // The commands of the find panel keep the names that they had before the docs group:
+        // `Find` for the worker, `FindMeta` for the titles and `FindPreview` for the preview.
+        Cmd::Docs(crate::core::docs::Cmd::Find(inner)) => name.write_str(match inner {
+            crate::core::find::Cmd::Worker(_) => "Find",
+            crate::core::find::Cmd::Titles { .. } => "FindMeta",
+            crate::core::find::Cmd::Preview { .. } => "FindPreview",
+        }),
         command => write!(name, "{command:?}"),
     };
     name.0

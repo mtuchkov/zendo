@@ -1,22 +1,31 @@
-//! The model of the find panel (find.md): the panel is a component (`find_msg.rs`), and the root
-//! makes its lists and opens its hits (`find.rs`, `find_list.rs`).
-use super::FindMode;
-use crate::core::app::*;
+//! The find panel as a component of the docs group (COMP-1, COMP-4; find.md, find-modes.md,
+//! find-regex.md): it opens and closes, steps through its modes and rows, asks the worker for the
+//! query (ADR 0017), reads the titles of the files and the file of its preview, and makes its lists
+//! from the library that the root gives it; the root gives back the screen that the panel stood
+//! over (COMP-7).
+use crate::core::shared::Latest;
 use crate::docs::grep::{self, Hit};
+use crate::docs::notes::Note;
+use std::path::{Path, PathBuf};
 
-#[path = "find_msg.rs"]
-pub(crate) mod find_msg;
-#[path = "find_symbols.rs"]
-pub(crate) mod find_symbols;
-#[path = "find_pages.rs"]
-mod find_pages;
-#[path = "find_rank.rs"]
-mod find_rank;
-#[path = "find_moves.rs"]
-mod find_moves;
+mod cmd;
+mod list;
+mod mode;
+mod moves;
+mod msg;
+mod pages;
+mod query;
+mod rank;
+mod symbols;
+mod view;
 
-/// The most recent files that zendo keeps for a repository.
-pub(crate) const RECENT: usize = 50;
+pub use cmd::{Cmd, WorkerCmd};
+pub use mode::FindMode;
+pub use msg::{FromCode, Msg, News, Out};
+#[cfg(test)]
+use query::default_ids;
+pub use symbols::Symbols;
+pub use view::{Match, Preview, Row, Tab, View};
 
 /// One row of the find panel.
 #[derive(Clone, Debug)]
@@ -24,7 +33,7 @@ pub struct FindItem {
     pub path: PathBuf,
     pub title: String,
     /// When the user opened it, for a recent file.
-    pub at: Option<chrono::DateTime<Local>>,
+    pub at: Option<chrono::DateTime<chrono::Local>>,
     /// The lines with a match in the text: the first one is where `enter` opens the file.
     pub snippets: Vec<grep::Snippet>,
     /// The byte ranges of the match in the path that the row shows, in dir (FIND-68).
@@ -84,9 +93,9 @@ pub struct Find {
     /// The roots of the walk of this open and the notes folders (FIND-18, FIND-56).
     roots: (Vec<PathBuf>, Vec<PathBuf>),
     /// The query that the list shows: the last valid one (FIND-46).
-    searched: find_rank::Searched,
+    searched: rank::Searched,
     /// The matches of rank of that query (FIND-61).
-    ranked: find_rank::Ranked,
+    ranked: rank::Ranked,
     /// The rules of `[find]`: of the start, then of the walk of the last open (FIND-51 to FIND-57).
     rules: crate::docs::find_rules::FindRules,
     /// The number of this open of the panel: the answers of the walk of another open do not count.
@@ -104,7 +113,9 @@ pub struct Find {
     /// The files of the list whose title the model asked for.
     asked: std::collections::BTreeSet<PathBuf>,
     /// The Symbols tab, while the panel that code opened is open (NAV-29, NAV-30).
-    symbols: Option<find_symbols::Symbols>,
+    symbols: Option<Symbols>,
+    /// The panel is open: the answers of the worker and the titles change the list only then.
+    open: bool,
 }
 
 impl Find {
@@ -198,16 +209,12 @@ impl Find {
 
     /// The blocks of the preview, and the source line that they were rendered around.
     pub fn preview_rows(&self) -> Option<(&crate::text::markdown::Kept, usize)> {
-        self.rows.as_deref().zip(self.previewed.as_ref().map(|(_, line)| *line))
-    }
-
-    /// The size of the preview on the screen that the panel knows.
-    pub(crate) fn preview_size(&self) -> Option<(usize, usize)> {
-        self.size
-    }
-
-    /// The walk of the files of an open panel has not ended.
-    pub(crate) fn walking(&self, open: bool) -> bool {
-        open && self.files.is_none()
+        self.rows
+            .as_deref()
+            .zip(self.previewed.as_ref().map(|(_, line)| *line))
     }
 }
+
+#[cfg(test)]
+#[path = "find_tests.rs"]
+mod tests;

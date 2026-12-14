@@ -94,9 +94,7 @@ pub use crate::core::chat_input::{ComposerMsg, ComposerOut};
 pub use crate::core::shared::BaseHash;
 pub use files_state::files_msg::Msg as FilesMsg;
 pub use files_state::tree_msg::{Msg as TreeMsg, Out as TreeOut};
-pub(crate) use files_state::{
-    field as files_field, find_part as files_find, tree_msg as files_tree,
-};
+pub(crate) use files_state::{field as files_field, tree_msg as files_tree};
 pub mod version;
 pub(crate) mod write_large;
 pub use crate::core::attention::Attention;
@@ -126,7 +124,7 @@ pub use chat_pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
 pub use chat_view::frozen::{Refreeze, Rows};
 pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
-pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, Visible, Why, Wrap};
+pub use cmd::{Cmd, FileOp, Own, PasteInto, Refusal, Setting, Visible, Why, Wrap};
 pub use commands::Commands;
 pub use composer::chip_view::{ChipMove, ChipView, context_lines};
 pub use composer::chips;
@@ -137,7 +135,6 @@ pub use files_state::file_prompt::FilePrompt;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
 pub use files_state::{Files, Place, StepOutput};
-pub use find::{Find, FindItem, FindMode, FindMsg, FindOut, SymbolsAsk, SymbolsTab};
 pub use jobs::*;
 pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};
 pub use msg::Msg;
@@ -160,7 +157,6 @@ use crate::core::ui::theme::{self, THEMES, Theme};
 use crate::docs::notes::{self, Note, Store};
 use crate::setup::state::{self, State};
 use crate::text::select::{Region, Selection};
-use chrono::Local;
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };

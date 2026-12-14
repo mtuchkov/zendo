@@ -5,7 +5,8 @@ use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use zendo::core::app::{FindMode, Focus};
+use zendo::core::app::Focus;
+use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
 /// A syntax plugin for the files `*.proto` and `*.pb.txt`.
@@ -16,12 +17,17 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs.files().find().items().iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
+    a.docs
+        .find_view()
+        .rows
+        .iter()
+        .map(|i| i.path.strip_prefix(root).unwrap().display().to_string())
+        .collect()
 }
 
 /// Replace the query with `q` and wait for the search.
 fn query(a: &mut App, q: &str) {
-    while !a.docs.files().find().query().is_empty() {
+    while !a.docs.find_view().query.is_empty() {
         key(a, KeyCode::Backspace);
     }
     typ(a, q);
@@ -34,7 +40,18 @@ fn query(a: &mut App, q: &str) {
 #[tokio::test]
 async fn code_mode_finds_the_text_of_a_plugin_syntax() {
     let text = "zebra and REQ-1 here\n";
-    let root = repo("find-code-plugin", &[("src/a.proto", text), ("src/b.pb.txt", text), ("src/c.txt", text), ("src/d.rs", text), ("src/Makefile", text), ("docs/x.md", "# X\n"), ("syntaxes/proto.sublime-syntax", PROTO_SYNTAX)]);
+    let root = repo(
+        "find-code-plugin",
+        &[
+            ("src/a.proto", text),
+            ("src/b.pb.txt", text),
+            ("src/c.txt", text),
+            ("src/d.rs", text),
+            ("src/Makefile", text),
+            ("docs/x.md", "# X\n"),
+            ("syntaxes/proto.sublime-syntax", PROTO_SYNTAX),
+        ],
+    );
     let mut a = app(&root);
     for f in ["docs/x.md", "src/d.rs", "src/c.txt"] {
         a.focus_on(Focus::Note);
@@ -42,32 +59,68 @@ async fn code_mode_finds_the_text_of_a_plugin_syntax() {
         a.tick();
     }
     alt(&mut a, '/');
-    while a.docs.files().find().mode() != FindMode::Code {
+    while a.docs.find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     a.settle_find();
-    assert_eq!(listed(&a, &root), ["src/d.rs"], "the recent code files for an empty query, not x.md, not the open c.txt");
+    assert_eq!(
+        listed(&a, &root),
+        ["src/d.rs"],
+        "the recent code files for an empty query, not x.md, not the open c.txt"
+    );
     query(&mut a, "zebra");
-    assert_eq!(listed(&a, &root), ["src/Makefile", "src/a.proto", "src/b.pb.txt", "src/d.rs"], "the code files by text, not c.txt");
+    assert_eq!(
+        listed(&a, &root),
+        ["src/Makefile", "src/a.proto", "src/b.pb.txt", "src/d.rs"],
+        "the code files by text, not c.txt"
+    );
     query(&mut a, "c.txt");
-    assert_eq!(listed(&a, &root), ["src/c.txt"], "a text file that is not code by path");
+    assert_eq!(
+        listed(&a, &root),
+        ["src/c.txt"],
+        "a text file that is not code by path"
+    );
     query(&mut a, "#REQ-1");
-    assert_eq!(listed(&a, &root), ["src/Makefile", "src/a.proto", "src/b.pb.txt", "src/c.txt", "src/d.rs"], "an ID in every text file of Code");
+    assert_eq!(
+        listed(&a, &root),
+        [
+            "src/Makefile",
+            "src/a.proto",
+            "src/b.pb.txt",
+            "src/c.txt",
+            "src/d.rs"
+        ],
+        "an ID in every text file of Code"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 // FIND-20, FIND-53: a query with `⏎` finds the lines one after another in a code file too.
 #[tokio::test]
 async fn a_query_across_lines_finds_code() {
-    let root = repo("find-code-lines", &[("src/a.rs", "fn alpha() {}\nfn beta() {}\n"), ("src/b.rs", "fn alpha() {}\nfn other() {}\nfn beta() {}\n")]);
+    let root = repo(
+        "find-code-lines",
+        &[
+            ("src/a.rs", "fn alpha() {}\nfn beta() {}\n"),
+            ("src/b.rs", "fn alpha() {}\nfn other() {}\nfn beta() {}\n"),
+        ],
+    );
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.files().find().mode() != FindMode::Code {
+    while a.docs.find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "fn alpha() {}⏎fn beta() {}");
-    assert_eq!(listed(&a, &root), ["src/a.rs"], "the lines one after another, not in b.rs");
-    assert_eq!(a.docs.files().find().items()[0].snippets.first().map(|s| s.line), Some(0), "the first line, counted from 0");
+    assert_eq!(
+        listed(&a, &root),
+        ["src/a.rs"],
+        "the lines one after another, not in b.rs"
+    );
+    assert_eq!(
+        a.docs.find_view().rows[0].snippets.first().map(|s| s.line),
+        Some(0),
+        "the first line, counted from 0"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -75,11 +128,21 @@ async fn a_query_across_lines_finds_code() {
 // lines, as dir does.
 #[tokio::test]
 async fn a_query_across_lines_that_starts_with_a_question_mark_is_text() {
-    let root = repo("find-code-lines-question", &[("docs/q.md", "# Q\n\n?zebra\nx\n"), ("docs/r.md", "# R\n\n?zebra\ny\n")]);
+    let root = repo(
+        "find-code-lines-question",
+        &[
+            ("docs/q.md", "# Q\n\n?zebra\nx\n"),
+            ("docs/r.md", "# R\n\n?zebra\ny\n"),
+        ],
+    );
     let mut a = app(&root);
     alt(&mut a, '/');
     query(&mut a, "?zebra⏎x");
-    assert_eq!(listed(&a, &root), ["docs/q.md"], "the lines one after another, not a question to the agent");
+    assert_eq!(
+        listed(&a, &root),
+        ["docs/q.md"],
+        "the lines one after another, not a question to the agent"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -90,7 +153,7 @@ async fn a_new_plugin_counts_at_the_next_open() {
     let root = repo("find-code-new-plugin", &[("src/a.proto", "zebra\n")]);
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.files().find().mode() != FindMode::Code {
+    while a.docs.find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "zebra");
@@ -99,11 +162,15 @@ async fn a_new_plugin_counts_at_the_next_open() {
     std::fs::create_dir_all(root.join("syntaxes")).unwrap();
     std::fs::write(root.join("syntaxes/proto.sublime-syntax"), PROTO_SYNTAX).unwrap();
     alt(&mut a, '/');
-    while a.docs.files().find().mode() != FindMode::Code {
+    while a.docs.find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "zebra");
-    assert_eq!(listed(&a, &root), ["src/a.proto"], "the plugin counts at the next open");
+    assert_eq!(
+        listed(&a, &root),
+        ["src/a.proto"],
+        "the plugin counts at the next open"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -111,17 +178,42 @@ async fn a_new_plugin_counts_at_the_next_open() {
 // code in the notes folder is code.
 #[tokio::test]
 async fn a_line_of_code_shows_as_it_is() {
-    let root = repo("find-code-lines-as-is", &[("src/a.py", "# zebra here\n"), ("src/b.rs", "#[derive(Zebra)]\n"), ("docs/notes/run.sh", "echo zebra\n")]);
+    let root = repo(
+        "find-code-lines-as-is",
+        &[
+            ("src/a.py", "# zebra here\n"),
+            ("src/b.rs", "#[derive(Zebra)]\n"),
+            ("docs/notes/run.sh", "echo zebra\n"),
+        ],
+    );
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.files().find().mode() != FindMode::Code {
+    while a.docs.find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "zebra");
-    let rows: Vec<(String, Vec<String>)> = a.docs.files().find().items().iter().map(|i| (i.path.strip_prefix(&root).unwrap().display().to_string(), i.snippets.iter().map(|s| s.text.clone()).collect())).collect();
+    let rows: Vec<(String, Vec<String>)> = a
+        .docs
+        .find_view()
+        .rows
+        .iter()
+        .map(|i| {
+            (
+                i.path.strip_prefix(&root).unwrap().display().to_string(),
+                i.snippets.iter().map(|s| s.text.to_string()).collect(),
+            )
+        })
+        .collect();
     assert_eq!(
         rows,
-        [("docs/notes/run.sh".to_string(), vec!["echo zebra".to_string()]), ("src/a.py".into(), vec!["# zebra here".into()]), ("src/b.rs".into(), vec!["#[derive(Zebra)]".into()])]
+        [
+            (
+                "docs/notes/run.sh".to_string(),
+                vec!["echo zebra".to_string()]
+            ),
+            ("src/a.py".into(), vec!["# zebra here".into()]),
+            ("src/b.rs".into(), vec!["#[derive(Zebra)]".into()])
+        ]
     );
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -130,17 +222,28 @@ async fn a_line_of_code_shows_as_it_is() {
 // query has.
 #[tokio::test]
 async fn a_query_across_lines_finds_aligned_code() {
-    let root = repo("find-code-aligned", &[("src/a.rs", "let x  = 1;\nlet y = 2;\n")]);
+    let root = repo(
+        "find-code-aligned",
+        &[("src/a.rs", "let x  = 1;\nlet y = 2;\n")],
+    );
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.files().find().mode() != FindMode::Code {
+    while a.docs.find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "let x = 1;⏎let y = 2;");
     assert_eq!(listed(&a, &root), ["src/a.rs"]);
-    let snippet = a.docs.files().find().items()[0].snippets[0].clone();
-    assert_eq!((snippet.text.as_str(), snippet.hits.as_slice()), ("let x  = 1;", &[(0, 11)][..]), "the aligned line is marked");
+    let snippet = a.docs.find_view().rows[0].snippets[0];
+    assert_eq!(
+        (snippet.text, snippet.hits),
+        ("let x  = 1;", &[(0, 11)][..]),
+        "the aligned line is marked"
+    );
     query(&mut a, "10. let x = 1;⏎let y = 2;");
-    assert_eq!(listed(&a, &root), ["src/a.rs"], "the number of a list item is no word of the line");
+    assert_eq!(
+        listed(&a, &root),
+        ["src/a.rs"],
+        "the number of a list item is no word of the line"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
