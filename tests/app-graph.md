@@ -17,7 +17,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_flat_messages` | 106 |
 | `tea_components_without_alone_test` | 5 |
 | `tea_runtime_past_update` | 41 |
-| `governance_exceptions` | 113 |
+| `governance_exceptions` | 111 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -4364,7 +4364,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `own_writes.src/setup/doctor/upgrade.rs` (by design 2026-11-18)
 - `own_writes.src/setup/fonts/install.rs` (by design 2026-11-18)
 - `own_writes.src/setup/fonts/mod.rs` (by design 2026-11-18)
-- `own_writes.src/setup/logs.rs` (by design 2026-11-18)
 - `own_writes.src/setup/state.rs` (by design 2026-11-18)
 - `own_writes.src/setup/sync/lock.rs` (issue 237)
 - `own_writes.src/setup/sync/mirror.rs` (issue 237)
@@ -4384,7 +4383,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `rename_writes.src/setup/answers.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/doctor/fix.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/fonts/install.rs` (by design 2026-11-29)
-- `rename_writes.src/setup/logs.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/sync/` (issue 237)
 - `system_calls.src/bin/zendo-mock-panic/main.rs` (issue 237)
 - `system_calls.src/board/mod.rs` (issue 237)

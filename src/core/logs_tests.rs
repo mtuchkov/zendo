@@ -35,8 +35,8 @@ fn a_save_keeps_the_loglet_and_the_file_is_written() {
     assert_eq!(logs.view().len(), 1, "the file shows the loglet");
 }
 
-// UNDO-4, NOTE-35: the history of a deleted document goes, so that its name is free; a document
-// with no history changes nothing.
+// UNDO-4: the history of a deleted document goes, so that a later document with its name gets no
+// history of it; a document with no history changes nothing.
 #[test]
 fn the_history_of_a_deleted_document_goes() {
     let mut logs = with("docs/a.md");

@@ -78,8 +78,8 @@ the change. When the next undo takes back an external operation, zendo asks firs
 
 Tests that verify detailed requirements: the tests of `src/text/loglet_tests.rs`,
 `src/text/editor/history_tests.rs`, `src/text/loglets_tests.rs`, `src/core/logs_tests.rs` and
-`src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11,
-UNDO-13, UNDO-14, UNDO-16), and in `tests/editor/undo.rs`: `undo_and_redo_in_write_mode` (UNDO-17),
+`src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11, UNDO-13, UNDO-14, UNDO-16), and in
+`tests/editor/undo.rs`: `undo_and_redo_in_write_mode` (UNDO-17),
 `an_external_change_merges_with_unsaved_text` (UNDO-13), `a_change_while_the_note_was_closed` and
 `the_focus_brings_the_external_change` (UNDO-15).
 

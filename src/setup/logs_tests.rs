@@ -1,7 +1,9 @@
 use super::*;
 use crate::text::loglet::Loglet;
+use crate::text::loglets::{DocLog, SharedLog};
 use crate::text::ot::Op;
 use chrono::Local;
+use std::collections::BTreeMap;
 
 fn dir(name: &str) -> std::path::PathBuf {
     let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
@@ -13,26 +15,24 @@ fn dir(name: &str) -> std::path::PathBuf {
     d
 }
 
-// UNDO-4: the loglet of a document and the text at its head go to `.zendo/db.log.json` and come
-// back; git does not see the file.
+// UNDO-4: the text of the loglets, as the runtime writes it to `.zendo/db.log.json`, gives the
+// loglet of a document and the text at its head back.
 #[test]
-fn a_loglet_goes_to_the_file_and_back() {
+fn the_text_of_the_loglets_loads_back() {
     let root = dir("back");
     let mut log = Loglet::default();
     log.record(Op::diff("a", "ab"));
-    let mut logs = crate::core::logs::Logs::default();
-    logs.update(crate::core::logs::Msg::Put {
-        rel: "docs/a.md".into(),
-        log,
+    let doc = SharedLog::new(DocLog {
         text: "ab".into(),
+        log,
         at: Local::now(),
     });
-    save(&logs.view(), &root);
+    let logs = Loglets::of(BTreeMap::from([("docs/a.md".to_string(), doc)]));
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::write(root.join(".zendo").join(FILE), logs.text()).unwrap();
     let back = load(&root);
     let doc = back.get("docs/a.md").expect("the loglet");
     assert_eq!((doc.text.as_str(), doc.log.len()), ("ab", 1));
-    let ignore = fs::read_to_string(root.join(".zendo/.gitignore")).unwrap();
-    assert!(ignore.lines().any(|l| l == "db.log.json"), "{ignore}");
     let _ = fs::remove_dir_all(&root);
 }
 

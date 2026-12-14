@@ -26,11 +26,13 @@ impl std::fmt::Debug for Logs {
 /// A message of the undo history of the documents.
 #[derive(Debug)]
 pub enum Msg {
-    /// Keep the history `log` of `rel` with its text; `at`: the time of the save (MSG-3).
+    /// Keep the history `log` of `rel` with its text.
     Put {
         rel: String,
         log: Loglet,
         text: Shared,
+        /// The time of the save, which the root brought (MSG-3): the history keeps it as
+        /// `DocLog::at`, and the document saved first goes first.
         at: chrono::DateTime<chrono::Local>,
     },
     /// The history of `rel` goes; the history of `old` is the history of `new` now.
@@ -89,7 +91,7 @@ impl Logs {
         self.docs
             .insert(rel, SharedLog::new(DocLog { text, log, at }));
         while self.docs.len() > MAX_DOCS {
-            let oldest = self.docs.iter().min_by_key(|(_, d)| d.at());
+            let oldest = self.docs.iter().min_by_key(|(_, d)| d.at);
             let oldest = oldest.map(|(rel, _)| rel.clone());
             oldest.map(|rel| self.docs.remove(&rel));
         }

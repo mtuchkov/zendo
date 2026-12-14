@@ -31,11 +31,6 @@ impl SharedLog {
     pub fn new(doc: DocLog) -> Self {
         Self(Arc::new(doc))
     }
-
-    /// The last save of the document.
-    pub fn at(&self) -> DateTime<Local> {
-        self.0.at
-    }
 }
 
 impl std::ops::Deref for SharedLog {
