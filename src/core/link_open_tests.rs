@@ -14,7 +14,72 @@ fn ask(text: &str, col: usize, doc: Option<&str>, or: NoLink) -> Msg {
         checkout: "/repo".into(),
         notes: "/notes".into(),
         or,
+        code: None,
     }
+}
+
+/// The line 3 of the code file `/repo/src/a.rs`, with the ask for the highlight of its run.
+fn line_3() -> CodeLine {
+    CodeLine {
+        lang: "rs".into(),
+        every: true,
+        line: 3,
+        hashes: vec![7],
+    }
+}
+
+/// The ask of the link at the char `col` of `text`, the line 3 of the code file `/repo/src/a.rs`,
+/// whose highlight the parent gives (LINK-5).
+fn ask_in_code(text: &str, col: usize, or: NoLink) -> Msg {
+    Msg::Ask {
+        texts: vec![(text.to_string(), col)],
+        doc: Some("/repo/src/a.rs".into()),
+        checkout: "/repo".into(),
+        notes: "/notes".into(),
+        or,
+        code: Some(line_3()),
+    }
+}
+
+/// The user on the code file `/repo/src/a.rs`.
+fn in_code() -> Here {
+    here(Some("/repo/src/a.rs"))
+}
+
+/// The ticket of the ask for the comments of the line that an ask started.
+fn comments_asked(out: &[Out]) -> Ticket {
+    let [Out::Asked, Out::Do(Cmd::Comments { ticket, code })] = out else {
+        panic!("an ask for the comments of the line: {out:?}")
+    };
+    assert_eq!(*code, line_3());
+    *ticket
+}
+
+/// The answer of the runtime with the chars of the comments of the line, each from and to, while
+/// the user is `there`.
+fn comments(
+    link: &mut LinkOpen,
+    ticket: Ticket,
+    spans: &[(usize, usize)],
+    there: Here,
+) -> Vec<Out> {
+    let news = News::Comments {
+        ticket,
+        spans: spans.iter().map(|&(from, to)| from..to).collect(),
+    };
+    link.update(Msg::News(news), there)
+}
+
+/// The targets of the candidates of a search of a link.
+fn targets(out: &[Out]) -> Vec<Target> {
+    let [Out::Do(Cmd::Find { ask, .. })] = out else {
+        panic!("a search of the link: {out:?}")
+    };
+    ask.found
+        .iter()
+        .flatten()
+        .map(|f| f.target.clone())
+        .collect()
 }
 
 /// The ticket of the search that an ask started.
@@ -69,23 +134,149 @@ fn an_ask_without_a_candidate_asks_nothing() {
     );
 }
 
-// LINK-5: a note link counts in markdown and in the transcript, not in a file of code, where
-// `[[bin]]` is TOML.
+// LINK-5: a note link counts in markdown and in the transcript, with no ask for comments, also
+// where the parent gives a highlight.
 #[test]
-fn a_note_link_counts_in_markdown_and_not_in_code() {
+fn a_note_link_counts_in_markdown_and_in_the_transcript() {
+    let mut link = LinkOpen::default();
+    let note = Some("/notes/a.md");
+    let out = link.update(ask("[[bin]]", 3, note, NoLink::Nothing), here(note));
+    assert!(
+        matches!(&out[..], [Out::Asked, Out::Do(Cmd::Find { .. })]),
+        "{out:?}"
+    );
+    let out = link.update(ask("[[bin]]", 3, None, NoLink::Nothing), here(None));
+    assert!(
+        matches!(
+            &out[..],
+            [Out::Cancel(_), Out::Asked, Out::Do(Cmd::Find { .. })]
+        ),
+        "{out:?}"
+    );
+    let mut link = LinkOpen::default();
+    let Msg::Ask {
+        texts,
+        checkout,
+        notes,
+        or,
+        code,
+        ..
+    } = ask_in_code("[[bin]]", 3, NoLink::Nothing)
+    else {
+        unreachable!()
+    };
+    let doc = note.map(PathBuf::from);
+    let msg = Msg::Ask {
+        texts,
+        doc,
+        checkout,
+        notes,
+        or,
+        code,
+    };
+    let out = link.update(msg, here(note));
+    assert_eq!(targets(&out[1..]), [Target::Note("bin".into())]);
+}
+
+// LINK-5: in a code file, a note link in a comment counts: the search asks for the comments of
+// the line, and then for the target of the note link.
+#[test]
+fn a_note_link_in_a_comment_of_code_counts() {
+    let mut link = LinkOpen::default();
+    let text = "let x = 1; // see [[other]]";
+    let ticket = comments_asked(&link.update(ask_in_code(text, 21, NoLink::Write), in_code()));
+    let out = comments(&mut link, ticket, &[(11, 27)], in_code());
+    assert_eq!(targets(&out), [Target::Note("other".into())]);
+    let [Out::Do(Cmd::Find { or, .. })] = &out[..] else {
+        unreachable!()
+    };
+    assert_eq!(*or, NoLink::Write);
+}
+
+// LINK-5: in a code file, a note link in a string or in code is no link: the key does what it did
+// before.
+#[test]
+fn a_note_link_outside_a_comment_of_code_is_no_link() {
+    let mut link = LinkOpen::default();
+    let text = "let s = \"[[other]]\"; // x";
+    let ticket = comments_asked(&link.update(ask_in_code(text, 12, NoLink::Write), in_code()));
+    let out = comments(&mut link, ticket, &[(21, 25)], in_code());
+    assert_eq!(out, [Out::NoLink(NoLink::Write)]);
+    let half = "[[other]] // x";
+    let ticket = comments_asked(&link.update(ask_in_code(half, 3, NoLink::Nothing), in_code()));
+    assert_eq!(
+        comments(&mut link, ticket, &[(5, 14)], in_code()),
+        [Out::NoLink(NoLink::Nothing)]
+    );
+}
+
+// LINK-5: without the highlight of the line, no note link of code counts, as before: where the
+// parent has no highlight, and where the cache of the runtime has no kinds of the line yet.
+// `[[bin]]` of TOML is no note link.
+#[test]
+fn a_note_link_in_code_without_its_highlight_is_no_link() {
     let mut link = LinkOpen::default();
     let code = Some("/repo/Cargo.toml");
     assert_eq!(
         link.update(ask("[[bin]]", 3, code, NoLink::Nothing), here(code)),
         []
     );
-    let note = Some("/notes/a.md");
-    let out = link.update(ask("[[bin]]", 3, note, NoLink::Nothing), here(note));
-    assert!(matches!(&out[..], [Out::Asked, Out::Do(_)]), "{out:?}");
-    let out = link.update(ask("[[bin]]", 3, None, NoLink::Nothing), here(None));
+    let ticket =
+        comments_asked(&link.update(ask_in_code("// [[bin]]", 5, NoLink::Write), in_code()));
+    assert_eq!(
+        comments(&mut link, ticket, &[], in_code()),
+        [Out::NoLink(NoLink::Write)]
+    );
+}
+
+// LINK-5: a path and a web address in code count as before, with no ask for comments; a path in
+// the brackets of a note link outside a comment stays a link.
+#[test]
+fn a_path_and_a_web_address_in_code_need_no_comments() {
+    let mut link = LinkOpen::default();
+    let out = link.update(
+        ask_in_code("see src/a.rs:3 here", 6, NoLink::Write),
+        in_code(),
+    );
     assert!(
-        matches!(&out[..], [Out::Cancel(_), Out::Asked, Out::Do(_)]),
+        matches!(&out[..], [Out::Asked, Out::Do(Cmd::Find { .. })]),
         "{out:?}"
+    );
+    let out = link.update(
+        ask_in_code("// https://example.com/x", 8, NoLink::Write),
+        in_code(),
+    );
+    assert_eq!(
+        targets(&out[2..]),
+        [Target::Url("https://example.com/x".into())]
+    );
+    let text = "let s = \"[[src/a.rs]]\";";
+    let ticket = comments_asked(&link.update(ask_in_code(text, 13, NoLink::Write), in_code())[1..]);
+    let found = targets(&comments(&mut link, ticket, &[], in_code()));
+    assert!(
+        !found.is_empty() && found.iter().all(|t| matches!(t, Target::Path { .. })),
+        "{found:?}"
+    );
+}
+
+// LINK-5, TICKET-1: the comments of an older ask, or ones that come when the user went elsewhere,
+// ask for nothing.
+#[test]
+fn late_comments_ask_for_nothing() {
+    let mut link = LinkOpen::default();
+    let text = "// see [[other]]";
+    let first = comments_asked(&link.update(ask_in_code(text, 10, NoLink::Nothing), in_code()));
+    let second =
+        comments_asked(&link.update(ask_in_code(text, 10, NoLink::Nothing), in_code())[1..]);
+    assert_eq!(comments(&mut link, first, &[(0, 16)], in_code()), []);
+    assert_eq!(
+        comments(&mut link, second, &[(0, 16)], here(Some("/repo/b.rs"))),
+        []
+    );
+    assert_eq!(
+        comments(&mut link, second, &[(0, 16)], in_code()),
+        [],
+        "once"
     );
 }
 

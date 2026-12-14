@@ -117,7 +117,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
-        Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context.opener),
+        Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
         Cmd::OpenChip { session, ticket, label, path, image } => {
             let opened = disk::open_chip(&path, image, context.opener);
             vec![Msg::ChipOpened { session, ticket, label, opened }]

@@ -1,13 +1,13 @@
 ---
 status: "implemented"
 approved: "2026-12-03"
-revision: "1"
-date: "2026-12-03"
+revision: "2"
+date: "2026-12-14"
 parent: "panes.md"
 prev: "tab-colors.md"
 next: "jumps.md"
 level: "links in the note pane and in the transcript: what counts as a link, how the user opens it, where it opens"
-note: "From the request of the user on 2026-12-03 in chat: a ctrl-click on a link opens the document or the note in a tab, at its line when the link has one; a plain click keeps placing the cursor; enter opens the link under the cursor in read mode, ctrl-enter in write mode; external URLs open in the program of the system (approved by the user); the most common forms of line references count, a path only when its file is found. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
+note: "From the request of the user on 2026-12-03 in chat: a ctrl-click on a link opens the document or the note in a tab, at its line when the link has one; a plain click keeps placing the cursor; enter opens the link under the cursor in read mode, ctrl-enter in write mode; external URLs open in the program of the system (approved by the user); the most common forms of line references count, a path only when its file is found. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2: LINK-5 was reworded by the decision of the user on 2026-12-13 (issue #266): a note link counts in markdown, in the transcript and in each comment of a code file, and in no other text of code; the text of LINK-5 was approved by the user on 2026-12-13."
 ---
 
 # Links
@@ -19,7 +19,8 @@ Parent: [Panes and layouts](panes.md). Before: [Tab colors](tab-colors.md). Next
 when the user opens it:
 
 - a markdown link `[text](target)`, or `<target>` with a `/`, a `.` or a `:`;
-- a note link `[[name]]` in markdown and in the transcript ([Notes list](../notes-list.md), NOTE-11);
+- a note link `[[name]]` in markdown, in the transcript, and in a comment of a code file as its
+  highlight shows it ([Notes list](../notes-list.md), NOTE-11);
 - a web address that starts with `http://` or `https://`;
 - a path, absolute, from `~/`, or relative, with or without a line reference.
 
@@ -83,7 +84,7 @@ The tests are in `tests/ui_panes/links.rs`, and the unit tests in
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| LINK-5  | Ubiquitous | The system shall find markdown links, note links, web addresses that start with `http://` or `https://`, and paths, absolute, from `~/` or relative. | User, 2026-12-03 |
+| LINK-5  | Ubiquitous | The system shall find markdown links, note links, web addresses that start with `http://` or `https://`, and paths, absolute, from `~/` or relative; in a code file, the system shall find note links only in its comments. | User, 2026-12-03; User, 2026-12-13 |
 | LINK-6  | Ubiquitous | The system shall read a line reference in the forms `path:12`, `path:12:5`, `path:12-20`, `path#L12`, `path#L12-L20`, `path#L12C5`, `path(12)`, `path(12,5)` and `"path", line 12`, where 12 is the line, 5 the column and 20 the last line. | User, 2026-12-03 |
 | LINK-7  | Ubiquitous | The system shall look for a relative path in the folder of the document, then in the checkout of the active session; for the transcript, in the checkout of the session. | Design |
 | LINK-8  | Event      | When the user presses `enter` in read mode or in the transcript, or `ctrl-enter` in write mode, on a link, the system shall open the link. | User, 2026-12-03 |
