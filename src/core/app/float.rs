@@ -29,7 +29,7 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files::save(app, cmds);
     let made = app.docs.writer().path().cloned();
     if let Some(p) = &made {
-        crate::core::work::title_on_close(app, cmds, p.clone());
+        crate::core::app::work::title_on_close(app, cmds, p.clone());
     }
     if app.docs.writer().float().is_none() {
         return;

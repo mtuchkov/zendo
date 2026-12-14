@@ -9,21 +9,21 @@ pub(crate) mod large;
 fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
     crate::core::app::fit::reach(app, cmds, by);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveRows { by }));
-    crate::core::work::interact(app, cmds, 1);
+    crate::core::app::work::interact(app, cmds, 1);
 }
 
 /// A turn of the wheel over the read view of the note pane.
 pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
     if !large::wheel(app, cmds, up, n) {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Wheel { up, n }));
-        crate::core::work::interact(app, cmds, 1);
+        crate::core::app::work::interact(app, cmds, 1);
     }
 }
 
 /// Move the read cursor by chars, across rows.
 pub(crate) fn move_col(app: &mut App, cmds: &mut Commands, by: isize) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveCol { right: by > 0 }));
-    crate::core::work::interact(app, cmds, 1);
+    crate::core::app::work::interact(app, cmds, 1);
 }
 
 pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>) {
@@ -57,7 +57,7 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
 pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
     let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveWord { right }));
     let steps = outs.iter().map(|out| if let crate::core::docs::Out::Reader(crate::core::editor::read::Out::Steps(n)) = out { *n } else { 0 }).sum();
-    crate::core::work::interact(app, cmds, steps);
+    crate::core::app::work::interact(app, cmds, steps);
 }
 
 fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
@@ -68,7 +68,7 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
             crate::core::app::steps::drop_step_read(app, cmds);
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide));
         }
-        ReadAct::Back if app.docs.work().delta_open() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Close)),
+        ReadAct::Back if app.docs.work_view().open => crate::core::app::delta::close(app, cmds),
         ReadAct::Quit => crate::core::app::conflict::quit(app, cmds),
         ReadAct::Write => crate::core::app::files::start_write(app, cmds, false),
         // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
@@ -82,13 +82,13 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         ReadAct::Chat => crate::core::app::chat::toggle_chat(app, cmds),
         ReadAct::Theme => crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Open),
         ReadAct::Help => crate::core::app::input::open_help(app, crate::keys::Pane::Read),
-        ReadAct::Delta => crate::core::work::toggle_delta(app, cmds),
+        ReadAct::Delta => crate::core::app::work::toggle_delta(app, cmds),
         ReadAct::Tree => crate::core::app::tree::toggle_tree(app, cmds),
         ReadAct::Upgrade => crate::core::app::upgrade::version_msg(app, cmds, crate::core::version::Msg::Upgrade),
-        ReadAct::Recap => crate::core::work::recap::recap_now(app, cmds),
+        ReadAct::Recap => crate::core::app::work::recap::recap_now(app, cmds),
         ReadAct::PeekMain => crate::core::app::version::peek_at(app, cmds, version::Other::Main),
         ReadAct::PeekDisk => crate::core::app::version::peek_at(app, cmds, version::Other::Disk),
-        ReadAct::Review => crate::core::work::review::review_key(app, cmds),
+        ReadAct::Review => crate::core::app::work::review::review_key(app, cmds),
         ReadAct::RecapToggle => {
             app.state.show_recap = !app.state.show_recap;
             crate::core::app::cmd::save_state(app, cmds);

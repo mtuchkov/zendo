@@ -264,7 +264,7 @@ impl Docs {
         if editors {
             self.follow_writes(old.clone(), new.clone());
         }
-        let said = self.work.update(crate::core::app::WorkMsg::VisitMoved { old, new });
+        let said = self.work.update(crate::core::work::Msg::VisitMoved { old, new });
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 

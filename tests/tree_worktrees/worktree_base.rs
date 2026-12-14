@@ -7,7 +7,8 @@ use common::rekey::{click, find, frame, screen};
 use common::{app, key, tick_until_told, typ, wait_for};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{Base, Focus};
+use zendo::core::app::Focus;
+use zendo::core::work::Base;
 use zendo::docs::tree::View;
 use zendo::runtime::Driver as App;
 
@@ -169,7 +170,7 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
 /// Tick until the delta has a text of its base, at most `WITHIN`.
 fn delta_text(a: &mut App) -> (String, String) {
     wait_for("the text of the base of the delta", || {
-        let (label, text, _) = zendo::core::work::delta_base_of(a);
+        let (label, text, _) = zendo::core::app::work::delta_base_of(a);
         let found = text.map(|text| (label.clone(), text.to_string()));
         found.ok_or_else(|| {
             a.tick();
@@ -189,15 +190,15 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(zendo::core::work::toggle_delta);
+    a.step(zendo::core::app::work::toggle_delta);
     assert_eq!(delta_text(&mut a), ("vs worktree base main".into(), "# b\n".into()));
     drop(a);
     let mut a = changed_view(&root);
     a.focus_on(Focus::Note);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(zendo::core::work::toggle_delta);
-    assert_eq!(a.docs.work().base(), Base::Worktree);
+    a.step(zendo::core::app::work::toggle_delta);
+    assert_eq!(a.docs.work_view().base, Base::Worktree);
     assert_eq!(delta_text(&mut a), ("vs worktree base main".into(), "# b\n".into()));
 
     open_window(&mut a);
@@ -212,8 +213,8 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     assert_eq!(a_at_topic, "# a\n\nby the agent\n", "a.md changed before topic");
 
     for (base, label) in [(Base::LastVisit, "vs git HEAD (no visit saved yet)"), (Base::GitHead, "vs git HEAD"), (Base::Main, "vs main"), (Base::OriginMain, "vs origin/main")] {
-        a.step(zendo::core::app::modes::switch_base);
-        assert_eq!(a.docs.work().base(), base);
+        a.step(zendo::core::app::delta::switch_base);
+        assert_eq!(a.docs.work_view().base, base);
         let (got, text) = delta_text(&mut a);
         assert_eq!(got, label);
         let want = if matches!(base, Base::Main | Base::OriginMain) { "# a\n" } else { "# a\n\nby the agent\n" };
@@ -233,7 +234,7 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join("a.md"));
     a.tick();
-    a.step(zendo::core::work::toggle_delta);
+    a.step(zendo::core::app::work::toggle_delta);
     assert_eq!(delta_text(&mut a), ("vs worktree base origin/main".into(), "# a\n".into()));
     drop(a);
     git(&root, &["branch", "-m", "main", "trunk"]);
@@ -241,7 +242,7 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(zendo::core::work::toggle_delta);
+    a.step(zendo::core::app::work::toggle_delta);
     let (label, text) = delta_text(&mut a);
     assert!(label.starts_with("vs git HEAD (no worktree base: ") && label.contains("main"), "{label}");
     assert_eq!(text, "# b\n\nby the agent\n", "the text of HEAD");

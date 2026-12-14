@@ -90,7 +90,7 @@ pub(crate) fn released(app: &mut App, cmds: &mut Commands, sel: Selection, rows:
         }
     }
     if region != Region::Panel {
-        crate::core::work::interact(app, cmds, 2);
+        crate::core::app::work::interact(app, cmds, 2);
     }
 }
 

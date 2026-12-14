@@ -454,7 +454,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         ("picker", |_| {}, |a| a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open))),
         ("notes", |_| {}, |a| a.step(zendo::core::app::modes::open_notes)),
         ("tree", |_| {}, |a| a.step(zendo::core::app::tree::toggle_tree)),
-        ("delta", |_| {}, |a| a.step(zendo::core::work::toggle_delta)),
+        ("delta", |_| {}, |a| a.step(zendo::core::app::work::toggle_delta)),
         ("float", |_| {}, |a| a.step(zendo::core::app::float::open_float)),
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).

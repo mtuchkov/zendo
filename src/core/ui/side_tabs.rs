@@ -14,7 +14,7 @@ pub(crate) fn shows(app: &App) -> bool {
 /// with a spinner while its agent works and `!` while its agent asks (ASIDE-9, ASIDE-10,
 /// ASIDE-20). The key of each tab; none: the thread.
 pub(crate) fn tabs(app: &App, n: usize, now: crate::core::app::At) -> Vec<(String, Option<String>)> {
-    let name = crate::core::work::names::session_name(app, n).filter(|s| !s.is_empty()).unwrap_or_else(|| "thread".into());
+    let name = crate::core::app::work::names::session_name(app, n).filter(|s| !s.is_empty()).unwrap_or_else(|| "thread".into());
     let sides = app.agent.sides().of(n).iter().map(|s| {
         let t = app.agent.threads().get(s.key());
         let busy = t.and_then(|t| t.busy).map(|b| format!(" {}", SPIN[(now.since(b).as_millis() / 300) as usize % 4])).unwrap_or_default();

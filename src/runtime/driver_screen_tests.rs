@@ -35,7 +35,7 @@ fn the_view_calls_no_renderer() {
     // The delta pane of the note: the diff with git HEAD (WORK-17), where the note is new, comes with a
     // command into the cache of the view, and the draw shows its rows.
     a.open_file(note);
-    a.step(crate::core::work::toggle_delta);
+    a.step(crate::core::app::work::toggle_delta);
     a.send(crate::core::app::Msg::Frame);
     a.send(crate::core::app::Msg::Frame);
     let shown = drawn(&a, "the delta pane");

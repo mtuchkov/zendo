@@ -37,7 +37,7 @@ impl Cmd {
             Cmd::HashFiles { ticket, .. } => Some((Task::Marks, *ticket)),
             Cmd::FindPreview { ticket, .. } => Some((Task::Preview, *ticket)),
             Cmd::Read { why: Why::Peek(_, ticket), .. } => Some((Task::Peek, *ticket)),
-            Cmd::Read { why: Why::DeltaHead(_, ticket), .. } => Some((Task::Head, *ticket)),
+            Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { ticket, .. })) => Some((Task::Head, *ticket)),
             Cmd::Read { why: Why::Step { ticket, .. }, .. } => Some((Task::Step, *ticket)),
             Cmd::LinkOpen(crate::core::link_open::Cmd::Find { ticket, .. }) => Some((Task::Link, *ticket)),
             Cmd::OpenChip { session, ticket, .. } => Some((Task::Chip(*session), *ticket)),

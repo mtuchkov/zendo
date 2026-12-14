@@ -47,7 +47,7 @@ pub fn zendo_ids(app: &App) -> Vec<usize> {
 /// The name of zendo session `id`: of its agent session, or the first words of a fork.
 pub fn zendo_name(app: &App, id: usize) -> Option<String> {
     if id < SESSIONS {
-        return crate::core::work::names::session_name(app, id);
+        return crate::core::app::work::names::session_name(app, id);
     }
     app.agent.sides().forks().find(|(_, x)| x.fork() == Some(id)).and_then(|(_, x)| x.name().map(str::to_string))
 }

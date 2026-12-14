@@ -27,12 +27,12 @@ fn write_action(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool>
     match a {
         WriteAct::Done => crate::core::app::files::finish_write(app, cmds),
         WriteAct::Delta => {
-            crate::core::work::toggle_delta(app, cmds);
+            crate::core::app::work::toggle_delta(app, cmds);
             app.focus = Focus::Note;
         }
         WriteAct::ToggleTree => crate::core::app::tree::toggle_tree(app, cmds),
         WriteAct::Say => crate::core::app::say::start_say(app, cmds),
-        WriteAct::Review => crate::core::work::review::review_key(app, cmds),
+        WriteAct::Review => crate::core::app::work::review::review_key(app, cmds),
         WriteAct::Chat => {
             crate::core::app::files::save(app, cmds);
             crate::core::app::chat::toggle_chat(app, cmds);

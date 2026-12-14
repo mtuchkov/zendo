@@ -1,290 +1,372 @@
-//! The work on a document: the delta and its base, and the visit that counts (ADR 0008). The
-//! jobs of the agent are `crate::core::jobs`. The work does not see the app.
-use super::{ENGAGED, Latest, Ticket, Visit};
-use std::path::PathBuf;
+//! The root side of the work on a document, the component `core::work` under the docs group
+//! (COMP-3, COMP-7): the root names the messages of the work here and in `app::delta`, the root
+//! side of the delta pane. It gives the work the visits and the recaps of the heads, asks it for
+//! the base, and does what the work tells: the focus, the commands, a visit that counted in the
+//! state, and the changes of the note in the chat. The jobs of the agent that write recaps,
+//! titles, names, metadata and reviews are its submodules.
 
-#[path = "work_base.rs"]
-mod base;
-pub use base::Base;
-use base::Of;
+#[path = "work_image_names.rs"]
+mod image_names;
+#[path = "work_meta.rs"]
+mod meta;
+#[path = "work_names.rs"]
+pub mod names;
+#[path = "work_recap.rs"]
+pub mod recap;
+#[path = "work_review.rs"]
+pub mod review;
+#[path = "work_title.rs"]
+mod title;
 
-#[derive(smart_default::SmartDefault)]
-pub struct Work {
-    delta_open: bool,
-    delta_base: Base,
-    delta_scroll: usize,
-    visit: Option<Visit>,
-    /// The file of the delta pane in a commit, git HEAD or `main`: the commit, its path, and its
-    /// text there; none: a new file.
-    head: Latest<Option<(Of, String, crate::docs::tree::base::AtBase)>>,
-    /// The commit and the path whose text the model asked for last.
-    head_asked: Option<(Of, String)>,
-    /// The commit of the last ask, whose ticket is the one that waits.
-    head_commit: Of,
-    /// The choices of the base of a worktree so far (WORK-16).
-    base_moves: u64,
-    /// The texts of git HEAD that came: the identity of the last one in the key of the diff.
-    head_reads: u64,
-    /// The key of the input of the diff that the runtime makes now: one at a time (ASYNC-4).
-    diff_asked: Option<u64>,
-    /// The last diffs that came into the cache of the view and that it keeps, the newest last: the
-    /// pane shows the newest of its document until the next one comes (VIEW-7).
-    diffs: Vec<Diffed>,
-    /// The key of the input whose diff failed: it is not asked for again (FAIL-1).
-    diff_failed: Option<u64>,
-    /// The rows of the recaps of notes with no theme, under the key of their text and width, the
-    /// newest last: the head of a note takes them, and the view renders none (VIEW-4, S81-121).
-    recaps: Vec<(u64, Vec<crate::text::ink::Row>)>,
-    /// The recaps that the model laid so far: a test sees that a key lays none (BUDGET-1).
-    recaps_laid: usize,
+pub(crate) use image_names::{name_image, on_image_event};
+pub(crate) use meta::ask_for_meta;
+pub(crate) use meta::meta_said;
+pub(crate) use names::{name_at, names_said};
+pub(crate) use recap::{job_ended, recap_at, recap_done, recap_input, recap_tick, recaps_said};
+pub(crate) use review::reviews_said;
+pub use review::*;
+pub(crate) use title::{title_on_close, titles_said};
+
+use crate::agent::Cmd;
+use crate::core::app::{App, Commands, Focus, Mode, RecapJob};
+use crate::docs::delta;
+use crate::docs::disk::RecapInput;
+use crate::setup::state::{self, Recap, Snapshot};
+use chrono::Local;
+use std::time::Instant;
+
+pub const RECAP_PREFIX: &str = "(recap) ";
+
+/// The text of the note on screen, with unsaved edits.
+pub fn note_text(app: &App, pass: crate::core::app::Pass) -> Option<String> {
+    if app.docs.writer().seen(pass).mode() == Mode::Write
+        && app.docs.writer().seen(pass).path() == app.docs.files().current()
+    {
+        return Some(format!(
+            "{}\n",
+            app.docs.writer().seen(pass).editor().text().trim_end()
+        ));
+    }
+    crate::core::app::info::note(app).map(|n| n.body().to_string())
 }
 
-/// The recaps whose rows the model keeps: the note that shows, at its widths, and the preview.
-const RECAPS: usize = 8;
+// ----- visits ------------------------------------------------------------
 
-/// The key of the rows of the recap `text` at `width`.
-fn recap_key(text: &str, width: usize) -> u64 {
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    std::hash::Hash::hash(&(text, width), &mut h);
-    std::hash::Hasher::finish(&h)
+/// Count scrolls and clicks on the note on screen.
+pub fn interact(app: &mut App, cmds: &mut Commands, n: u32) {
+    sync_visit(app, cmds);
+    work_msg(app, cmds, crate::core::work::Msg::Interact(n));
 }
 
-/// The diffs that the model names: the last one of the document that shows, and of the one before.
-const DIFFS: usize = 2;
-
-/// A diff of the delta pane that the cache of the view has: the key of its input, its document,
-/// and its rows; none: no change.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Diffed {
-    pub key: u64,
-    pub path: PathBuf,
-    pub rows: Option<usize>,
+pub fn mark_edited(app: &mut App, cmds: &mut Commands) {
+    sync_visit(app, cmds);
+    work_msg(app, cmds, crate::core::work::Msg::Edited);
 }
 
-impl Work {
-    /// The rows of the recap `text` at `width`, when the model laid them.
-    pub fn recap_rows(&self, text: &str, width: usize) -> Option<&[crate::text::ink::Row]> {
-        let key = recap_key(text, width);
-        self.recaps.iter().find(|(k, _)| *k == key).map(|(_, rows)| rows.as_slice())
-    }
+pub fn visit_counts(app: &App) -> bool {
+    app.docs.work().visit_counts()
+}
 
-    /// Lay the rows of the recap `text` at `width`, with the two columns of its bar taken, when the
-    /// model has none (S81-121).
-    fn lay_recap(&mut self, text: &str, width: usize) {
-        if self.recap_rows(text, width).is_some() {
-            return;
+/// Start a visit for the note on screen; end the visit of the note we left.
+pub fn sync_visit(app: &mut App, cmds: &mut Commands) {
+    // The find panel stands over the note: no visit counts while it is open, unless a float
+    // stands over it.
+    use crate::core::app::overlays::Overlay;
+    let hidden =
+        app.overlays.has(Overlay::Find) && !app.overlays.over(Overlay::Float, Overlay::Find);
+    let here = crate::core::app::info::active_doc(app, crate::core::app::Pass::Front)
+        .cloned()
+        .filter(|_| !hidden);
+    if app.docs.work().visit_path() == here.as_deref() {
+        return;
+    }
+    end_visit(app, cmds);
+    work_msg(app, cmds, crate::core::work::Msg::StartVisit(here));
+}
+
+/// A visit that counted moves the delta base to the text you just worked on.
+pub fn end_visit(app: &mut App, cmds: &mut Commands) {
+    work_msg(app, cmds, crate::core::work::Msg::EndVisit);
+}
+
+/// Δ marks for the tree: files whose text differs from the last visit that counted.
+pub fn mark_tree(app: &mut App, cmds: &mut Commands) {
+    let known: Vec<(String, String)> = app
+        .state
+        .files
+        .iter()
+        .filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel.clone(), s.hash.clone())))
+        .collect();
+    let mark = crate::core::app::FilesMsg::Mark {
+        root: app.cfg.root.clone(),
+        known,
+    };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(mark));
+}
+
+// ----- delta -------------------------------------------------------------
+
+/// The text the delta starts from, and a label for it.
+pub fn delta_base(app: &App, pass: crate::core::app::Pass) -> (String, String) {
+    let (label, text, _) = delta_base_of(app);
+    // The runtime reads git, and the text comes with a later message: until then the delta is
+    // empty, not the whole document.
+    let text = text.map_or_else(|| note_text(app, pass).unwrap_or_default(), str::to_string);
+    (label, text)
+}
+
+/// What the delta compares with: a label, the text, and the identity of the text, which is no hash
+/// of it (BUDGET-1). No text: the text of the note, while the runtime reads git HEAD.
+pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
+    let Some(path) = app.docs.files().current() else {
+        return ("no note".into(), Some(""), 0);
+    };
+    let rel = crate::core::app::info::rel(app, path);
+    let visit = || {
+        let seen = app.state.files.get(&rel).and_then(|f| f.seen.as_ref())?;
+        Some((
+            format!(
+                "since your last visit · {}",
+                seen.at.format("%a %-d %b %H:%M")
+            ),
+            Some(seen.text.as_str()),
+            crate::core::ui::stamp(&seen.hash),
+        ))
+    };
+    app.docs
+        .work()
+        .base_of(&rel, visit, || worktree_base(app, &rel))
+}
+
+/// The checkout of the file `rel`, from the root: its worktree, or the main checkout (empty).
+fn checkout_of(rel: &str) -> std::path::PathBuf {
+    crate::docs::tree::worktree::split(rel)
+        .map_or_else(std::path::PathBuf::new, |(wt, _)| wt.into())
+}
+
+/// The name of the base of the worktree changed view of the checkout of `rel`: the chosen one, or
+/// the one that git counted from last; with neither, `main` for a worktree (FILES-96, FILES-97).
+fn worktree_base(app: &App, rel: &str) -> Option<String> {
+    let dir = checkout_of(rel);
+    let worktree = (!dir.as_os_str().is_empty()).then_some("main");
+    app.docs
+        .files()
+        .tree()
+        .base_name(&dir)
+        .or(worktree)
+        .map(str::to_string)
+}
+
+/// While the delta pane shows, the model asks for the open document in git HEAD: once for a
+/// document, and again after each look at the disk.
+pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
+    if !app.docs.work_view().open {
+        return;
+    }
+    let Some(rel) = app
+        .docs
+        .files()
+        .current()
+        .map(|p| crate::core::app::info::rel(app, p))
+    else {
+        return;
+    };
+    ask_head_of(app, cmds, rel);
+}
+
+/// The work asks for the text of `rel` at the base of the delta, when it did not ask yet, in the
+/// repository of zendo with the base of the worktree that the user chose for the checkout of the
+/// file (WORK-14).
+pub(crate) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
+    let chosen = app
+        .docs
+        .files()
+        .tree()
+        .base_of(&checkout_of(&rel))
+        .map(str::to_string);
+    work_msg(
+        app,
+        cmds,
+        crate::core::work::Msg::AskHead {
+            rel,
+            root: app.cfg.root.clone(),
+            chosen,
+        },
+    );
+}
+
+pub fn toggle_delta(app: &mut App, cmds: &mut Commands) {
+    work_msg(app, cmds, crate::core::work::Msg::Toggle);
+}
+
+/// Open the chat with the delta attached to the next question.
+pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
+    let Some(new) = note_text(app, crate::core::app::Pass::Front) else {
+        return;
+    };
+    let (label, old) = delta_base(app, crate::core::app::Pass::Front);
+    let rel = app
+        .docs
+        .files()
+        .current()
+        .map(|p| crate::core::app::info::rel(app, p))
+        .unwrap_or_default();
+    // The diff is a command (ASYNC-4): the chat gets the changes with its answer.
+    let ask = Box::new(crate::text::decor::DeltaText {
+        label,
+        rel,
+        old,
+        new,
+    });
+    work_msg(app, cmds, crate::core::work::Msg::AskChanges(ask));
+}
+
+/// The text `d` of the changes of the note, against `label`, came: the chat opens with them and
+/// the default question about them (WORK-8).
+fn delta_told(app: &mut App, cmds: &mut Commands, label: &str, d: &str) {
+    crate::core::app::events::agent_msg(
+        app,
+        cmds,
+        crate::core::agent::Msg::Input {
+            session: crate::core::app::side_info::input_slot(app),
+            msg: crate::core::app::ComposerMsg::Context(format!(
+                "Changes in this note ({label}):\n{d}"
+            )),
+        },
+    );
+    crate::core::app::events::agent_msg(
+        app,
+        cmds,
+        crate::core::agent::Msg::Input {
+            session: crate::core::app::side_info::input_slot(app),
+            msg: crate::core::app::ComposerMsg::Default {
+                question: crate::core::app::DELTA_QUESTION.into(),
+                about: "the changes",
+            },
+        },
+    );
+    crate::core::app::chat::open_panel(app, cmds);
+}
+
+/// A look at the disk may have changed the file of the delta in git: the next step asks for its
+/// base again.
+pub(crate) fn head_again(app: &mut App, cmds: &mut Commands) {
+    work_msg(app, cmds, crate::core::work::Msg::HeadAgain);
+}
+
+/// The user chose another base of a worktree: the delta reads its base again (WORK-16).
+pub(crate) fn base_moved(app: &mut App, cmds: &mut Commands) {
+    work_msg(app, cmds, crate::core::work::Msg::BaseMoved);
+}
+
+/// The model lays the rows of each recap that a head of a note shows, before the fit lays the
+/// heads: the note on the screen, in read mode and in write mode, and the note of the preview of
+/// find, each at its width. The view takes the rows and renders none (VIEW-4, S81-121).
+pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
+    use crate::core::editor::Pass;
+    if !app.state.show_recap {
+        return;
+    }
+    let mut wanted: Vec<(std::path::PathBuf, usize)> = Vec::new();
+    if let Some(note) = crate::core::app::info::note(app) {
+        for pass in [Pass::Screen, Pass::Front] {
+            let lay = crate::core::ui::layout(app, pass);
+            let read =
+                crate::core::ui::read_area(app, lay.note_area().unwrap_or_else(|| lay.main()))
+                    .1
+                    .width;
+            let written = crate::core::app::fit::written_column(app, pass).width;
+            wanted.extend([read, written].map(|width| (note.path.clone(), usize::from(width))));
         }
-        // No highlight in `update`: the code of a recap shows plain (ASYNC-4).
-        let rows = crate::text::markdown::inked_light(&crate::text::markdown::plain(text), width.saturating_sub(2)).lines;
-        self.recaps.push((recap_key(text, width), rows));
-        self.recaps_laid += 1;
-        if self.recaps.len() > RECAPS {
-            self.recaps.remove(0);
-        }
     }
-
-    /// The recaps that the model laid so far.
-    pub fn recaps_laid(&self) -> usize {
-        self.recaps_laid
-    }
-
-    pub fn delta_open(&self) -> bool {
-        self.delta_open
-    }
-
-    /// Open or close the delta, at its top. True when it is open.
-    fn toggle_delta(&mut self) -> bool {
-        self.delta_open = !self.delta_open;
-        self.delta_scroll = 0;
-        self.delta_open
-    }
-
-    fn close_delta(&mut self) {
-        self.delta_open = false;
-    }
-
-    /// What the delta compares the note with.
-    /// The text of `rel` in git HEAD, when the runtime told it: none inside for a new file.
-    pub fn head_of(&self, rel: &str) -> Option<&Option<String>> {
-        self.head_read_of(rel).map(|read| &read.text)
-    }
-
-    /// What the runtime told about the base of `rel` with its text: its name, or why it is missing
-    /// (WORK-15, WORK-17).
-    pub fn head_said(&self, rel: &str) -> Option<&crate::docs::tree::base::BaseSaid> {
-        self.head_read_of(rel).map(|read| &read.said)
-    }
-
-    fn head_read_of(&self, rel: &str) -> Option<&crate::docs::tree::base::AtBase> {
-        let commit = self.of();
-        self.head.value().as_ref().filter(|(c, of, _)| *c == commit && of == rel).map(|(_, _, read)| read)
-    }
-
-    /// The commit of the base now; for the base of the worktree, with the choice that it counts
-    /// from (WORK-16).
-    fn of(&self) -> Of {
-        let commit = self.delta_base.commit();
-        (commit, if commit == Base::Worktree { self.base_moves } else { 0 })
-    }
-
-    /// The user chose another base of a worktree: the delta reads it again (WORK-16).
-    fn base_moved(&mut self) {
-        self.base_moves += 1;
-    }
-
-    /// A ticket to ask for the text of `rel` in the commit of the base, git HEAD or `main`, when
-    /// the model did not ask for it yet.
-    /// The ask that it replaces, whose ticket comes too, is cancelled (TICKET-6).
-    fn ask_head(&mut self, rel: &str) -> Option<(Ticket, Option<Ticket>)> {
-        let asked = (self.of(), rel.to_string());
-        if self.head_asked.as_ref() == Some(&asked) {
-            return None;
-        }
-        self.head_commit = asked.0;
-        self.head_asked = Some(asked);
-        Some(self.head.start())
-    }
-
-
-    /// The pane closed: the read of the text in git HEAD that waits ends, and the pane asks
-    /// again when it opens; the ticket of the read, which is cancelled (TICKET-7).
-    fn end_head(&mut self) -> Option<Ticket> {
-        let ended = self.head.cancel();
-        if ended.is_some() {
-            self.head_asked = None;
-        }
-        ended
-    }
-
-    /// The next step of the model asks for the head again: the file or git can be different.
-    fn head_again(&mut self) {
-        self.head_asked = None;
-    }
-
-    fn head_read(&mut self, ticket: Ticket, rel: String, read: crate::docs::tree::base::AtBase) {
-        if self.head.resolve(ticket, Some((self.head_commit, rel, read))) {
-            self.head_reads += 1;
-        }
-    }
-
-    /// The identity of the text of git HEAD that the model has (BUDGET-1: no hash of the text).
-    pub fn head_reads(&self) -> u64 {
-        self.head_reads
-    }
-
-    /// Whether the diff of the input with the key `key` needs no ask: an ask runs, or the diff
-    /// of that input failed.
-    pub fn diff_waits(&self, key: u64) -> bool {
-        self.diff_asked.is_some() || self.diff_failed == Some(key)
-    }
-
-    /// The last diff of the document `path` that came.
-    pub fn diffed(&self, path: &std::path::Path) -> Option<&Diffed> {
-        self.diffs.iter().rev().find(|d| d.path == path)
-    }
-
-    /// The diff with the key `key` was asked for, and is the last one asked.
-    fn diff_ask(&mut self, key: u64) {
-        self.diff_asked = Some(key);
-    }
-
-    /// A diff came, and the cache keeps the diffs with the keys `kept`: the pane shows it, and the
-    /// next one can be asked for.
-    fn diff_came(&mut self, diffed: Diffed, kept: &[u64]) {
-        (self.diff_asked, self.diff_failed) = (None, None);
-        self.diffs.retain(|d| d.key != diffed.key && kept.contains(&d.key));
-        self.diffs.push(diffed);
-        let over = self.diffs.len().saturating_sub(DIFFS);
-        self.diffs.drain(..over);
-    }
-
-    /// The diff of the input with the key `key` failed: the pane keeps what it shows.
-    fn diff_failed(&mut self, key: u64) {
-        (self.diff_asked, self.diff_failed) = (None, Some(key));
-    }
-
-    /// The choices of the base of a worktree so far (WORK-16).
-    #[cfg(test)]
-    pub fn base_moves(&self) -> u64 {
-        self.base_moves
-    }
-
-    pub fn base(&self) -> Base {
-        self.delta_base
-    }
-
-    /// The other base, from the top of the delta.
-    fn switch_base(&mut self) {
-        self.delta_base = self.delta_base.next();
-        self.delta_scroll = 0;
-    }
-
-    pub fn delta_scroll(&self) -> usize {
-        self.delta_scroll
-    }
-
-    fn delta_top(&mut self) {
-        self.delta_scroll = 0;
-    }
-
-    /// The end of the delta: the draw fits it to the text.
-    fn delta_bottom(&mut self) {
-        self.delta_scroll = usize::MAX / 2;
-    }
-
-    fn scroll_delta(&mut self, up: bool, n: usize) {
-        self.delta_scroll = if up { self.delta_scroll.saturating_sub(n) } else { self.delta_scroll + n };
-    }
-
-    /// The draw of the delta: the scroll stays in the text; `max` is its last first row.
-    fn fit_delta(&mut self, max: usize) -> usize {
-        self.delta_scroll = self.delta_scroll.min(max);
-        self.delta_scroll
-    }
-
-    pub fn visit(&self) -> Option<&Visit> {
-        self.visit.as_ref()
-    }
-
-    /// Scrolls and clicks on the note on screen.
-    fn interact(&mut self, n: u32) {
-        if let Some(v) = self.visit.as_mut() {
-            v.interactions += n;
-        }
-    }
-
-    fn mark_edited(&mut self) {
-        if let Some(v) = self.visit.as_mut() {
-            v.edited = true;
-        }
-    }
-
-    /// The visit counts as work: an edit, or enough scrolls and clicks.
-    pub fn visit_counts(&self) -> bool {
-        self.visit.as_ref().is_some_and(|v| v.edited || v.interactions >= ENGAGED)
-    }
-
-    /// The visit that ends, for the app to keep when it counted.
-    /// The document of the visit has a new path: the visit goes on under it.
-    fn visit_moved(&mut self, old: &std::path::Path, new: &std::path::Path) {
-        if let Some(visit) = self.visit.as_mut().filter(|visit| visit.path == old) {
-            visit.path = new.to_path_buf();
-        }
-    }
-
-    fn take_visit(&mut self) -> Option<Visit> {
-        self.visit.take()
-    }
-
-    /// A new visit of the document on the screen, or none.
-    fn start_visit(&mut self, path: Option<PathBuf>) {
-        self.visit = path.map(|path| Visit { path, interactions: 0, edited: false });
+    let find = app.docs.files().find();
+    wanted.extend(
+        find.preview()
+            .zip(find.preview_rows())
+            .map(|(note, (kept, _))| (note.path.clone(), kept.width())),
+    );
+    let texts: Vec<(String, usize)> = wanted
+        .into_iter()
+        .filter_map(|(path, width)| {
+            app.state
+                .files
+                .get(&crate::core::app::info::rel(app, &path))
+                .and_then(|f| f.recap.as_ref())
+                .map(|r| (r.text.clone(), width))
+        })
+        .filter(|(text, width)| app.docs.work().recap_rows(text, *width).is_none())
+        .collect();
+    for (text, width) in texts {
+        work_msg(app, cmds, crate::core::work::Msg::LayRecap { text, width });
     }
 }
 
-#[path = "work_msg.rs"]
-pub(crate) mod work_msg;
+/// A message of the work, through the docs group.
+pub(crate) fn work_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::work::Msg) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(msg));
+}
+
+/// What the delta and the visit tell the root: the focus follows the pane, a command of the work
+/// goes to the runtime in the order of the step, a visit that counted is kept, and the changes of
+/// the note go to the chat (COMP-3).
+pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: crate::core::work::Out) {
+    use crate::core::work::Out;
+    match out {
+        Out::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
+        Out::Do(ask) => cmds.push(crate::core::app::Cmd::Docs(crate::core::docs::Cmd::Work(
+            ask,
+        ))),
+        Out::Ended {
+            path,
+            interactions,
+            edited,
+        } => visit_ended(app, cmds, &path, (interactions, edited)),
+        Out::Cancel(ticket) => cmds.push(crate::core::app::Cmd::Cancel(
+            crate::core::app::Task::Head,
+            ticket,
+        )),
+        Out::Changes { label, diff } => delta_told(app, cmds, &label, &diff),
+        Out::NoChanges => crate::core::app::info::flash(app, "no changes to ask about"),
+    }
+}
+
+/// A visit of `path` that counted, with its scrolls and clicks and whether it edited, moves the
+/// delta base to the text you just worked on (WORK-4).
+fn visit_ended(
+    app: &mut App,
+    cmds: &mut Commands,
+    path: &std::path::Path,
+    (interactions, edited): (u32, bool),
+) {
+    let rel = crate::core::app::info::rel(app, path);
+    // The text of the document as the model has it: the file has it, or gets it with a
+    // write that waits. A document that is gone, as after a delete, keeps no visit.
+    let Some(text) = app.docs.files().body_of(path).map(str::to_string) else {
+        return;
+    };
+    let f = app.state.file(&rel);
+    f.visits += 1;
+    f.interactions += interactions;
+    if edited {
+        f.edits += 1;
+    }
+    f.worked_at = Some(app.now.local);
+    f.seen = Some(Snapshot {
+        hash: state::hash(&text),
+        text,
+        at: app.now.local,
+    });
+    crate::core::app::cmd::save_state(app, cmds);
+    mark_tree(app, cmds);
+    crate::core::app::events::agent_msg(
+        app,
+        cmds,
+        crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(
+            crate::core::recaps::Msg::Stir,
+        )),
+    );
+}
 
 #[cfg(test)]
-#[path = "work_tests.rs"]
-mod tests;
+#[path = "work_said_tests.rs"]
+mod said_tests;

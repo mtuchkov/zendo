@@ -66,7 +66,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<
     if !matches!(edit, Edit::Left | Edit::Right | Edit::Home | Edit::End) {
         app.wakes.large_edited = Some(app.now.instant);
     }
-    crate::core::work::interact(app, cmds, 1);
+    crate::core::app::work::interact(app, cmds, 1);
     true
 }
 
@@ -100,7 +100,7 @@ fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
     crate::core::app::read::large::by_hand(app, cmds);
     let height = crate::core::app::read::large::height(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(large::Msg::Move { by: Move::Lines(by), height }));
-    crate::core::work::interact(app, cmds, 1);
+    crate::core::app::work::interact(app, cmds, 1);
     true
 }
 

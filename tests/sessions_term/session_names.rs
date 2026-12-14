@@ -29,8 +29,8 @@ async fn ask(a: &mut App, n: usize, q: &str) {
 /// One question in agent session `n`, and the name that comes after its answer.
 async fn named(a: &mut App, n: usize) -> String {
     ask(a, n, "first question").await;
-    until(a, "the name of the session", |a| zendo::core::work::names::session_name(a, n).is_some()).await;
-    zendo::core::work::names::session_name(a, n).unwrap()
+    until(a, "the name of the session", |a| zendo::core::app::work::names::session_name(a, n).is_some()).await;
+    zendo::core::app::work::names::session_name(a, n).unwrap()
 }
 
 /// The rows of the buttons of the agent sessions on the screen: from the row of `F6` to the header
@@ -61,8 +61,8 @@ async fn the_first_agent_message_names_the_session() {
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
     typ(&mut a, "a slow question");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the name of the session", |a| zendo::core::work::names::session_name(a, 0).is_some()).await;
-    assert_eq!(zendo::core::work::names::session_name(&a, 0).as_deref(), Some("mock"));
+    until(&mut a, "the name of the session", |a| zendo::core::app::work::names::session_name(a, 0).is_some()).await;
+    assert_eq!(zendo::core::app::work::names::session_name(&a, 0).as_deref(), Some("mock"));
     let t = &a.agent.threads()[&session_key(0)];
     assert!(t.busy.is_some(), "the turn still runs");
     assert!(t.items.iter().any(|i| matches!(i, Item::Agent(_))), "after the first agent message");
@@ -92,7 +92,7 @@ async fn a_named_session_keeps_its_name() {
     a.tick();
     a.pass(zendo::core::names::STEP_TIME);
     assert_eq!(a.agent.names().asked(&id).map(|c| c.size), first, "no more questions for a name");
-    assert_eq!(zendo::core::work::names::session_name(&a, 0).as_deref(), Some("mock"));
+    assert_eq!(zendo::core::app::work::names::session_name(&a, 0).as_deref(), Some("mock"));
     assert!(buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
 }
@@ -117,7 +117,7 @@ async fn the_name_stays_after_a_restart() {
     named(&mut a, 0).await;
     drop(a);
     let mut b = app(&root);
-    assert_eq!(zendo::core::work::names::session_name(&b, 0).as_deref(), Some("mock"));
+    assert_eq!(zendo::core::app::work::names::session_name(&b, 0).as_deref(), Some("mock"));
     b.open_panel();
     assert!(buttons(&mut b, 220).contains("F6 mock"));
     done(&root, &mut b);
@@ -131,7 +131,7 @@ async fn a_new_thread_clears_the_name() {
     named(&mut a, 0).await;
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'n');
-    assert_eq!(zendo::core::work::names::session_name(&a, 0), None);
+    assert_eq!(zendo::core::app::work::names::session_name(&a, 0), None);
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
 }
@@ -170,7 +170,7 @@ async fn clears_the_name(run: usize) -> Result<(), String> {
     // ctrl-l: the mock command line reports the start of a session after `/clear`.
     let from = Instant::now();
     a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
-    tick_until(&mut a, "the name goes away", |a| zendo::core::work::names::session_name(a, 0).is_none());
+    tick_until(&mut a, "the name goes away", |a| zendo::core::app::work::names::session_name(a, 0).is_none());
     let took = from.elapsed();
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
@@ -185,7 +185,7 @@ async fn the_bottom_line_shows_the_name() {
     let (root, mut a) = named_in_claude_code("names-bottom").await;
     // The mock wrote the start of the resumed session before its first tick: zendo took it.
     looked_again(&mut a, &root, 0);
-    assert_eq!(zendo::core::work::names::session_name(&a, 0).as_deref(), Some("mock"));
+    assert_eq!(zendo::core::app::work::names::session_name(&a, 0).as_deref(), Some("mock"));
     let screen = draw(&mut a, 160, 30);
     assert!(screen[29].contains("F6 mock"), "{}", screen[29]);
     done(&root, &mut a);
@@ -361,7 +361,7 @@ async fn an_error_of_the_light_model_shows_once() {
     a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
     ask(&mut a, 0, "first question").await;
     until(&mut a, "the error of the light model", |a| a.status.view().said.is_some_and(|f| f.contains("claude: Not logged in"))).await;
-    assert_eq!(zendo::core::work::names::session_name(&a, 0), None);
+    assert_eq!(zendo::core::app::work::names::session_name(&a, 0), None);
     // An hour passes: the message of the status bar is over.
     a.pass(std::time::Duration::from_secs(3600));
     assert!(a.status.view().said.is_none(), "the flash is over, and no other waits");

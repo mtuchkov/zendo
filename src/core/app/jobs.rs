@@ -1,16 +1,5 @@
-//! Visits that count as work, and the jobs of the agent in the background: recaps, titles, reviews.
-use super::*;
+//! The jobs of the agent in the background: recaps, titles, reviews.
 
-/// One stay on a note. It counts as work after an edit or enough scrolls and clicks.
-#[derive(Clone, Debug)]
-pub struct Visit {
-    pub path: PathBuf,
-    pub interactions: u32,
-    pub edited: bool,
-}
-
-/// Scrolls and clicks that make a visit count, when there is no edit.
-pub const ENGAGED: u32 = 12;
 pub use crate::core::recaps::{AUTO_PER_HOUR, AUTO_REST, IDLE};
 
 #[derive(Clone, Debug, Default)]

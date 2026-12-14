@@ -3,7 +3,7 @@
 //! the float, the writes that wait for the runtime, the undo history of the documents, and the
 //! delta with the visit that counts. They send each other out-messages, so they have one parent
 //! below the root.
-use crate::core::app::{Files, Work, Writer};
+use crate::core::app::{Files, Writer};
 
 /// The models of the docs group.
 #[derive(Default)]
@@ -20,7 +20,7 @@ pub struct Docs {
     /// The backups `name~~` that wait for the choice of the user (WRITE-23).
     conflicts: crate::core::conflicts::Conflicts,
     /// The delta and the visit that counts.
-    work: Work,
+    work: crate::core::work::Work,
     /// For each write that the runtime has not answered, the load that waited when the model
     /// asked for it (WRITE-31, S75-4, S75-9).
     load_before: loads::Loads,
@@ -41,7 +41,7 @@ pub enum Msg {
     Reader(crate::core::editor::read::Msg),
     Find(crate::core::app::FindMsg),
     Tree(crate::core::app::TreeMsg),
-    Work(crate::core::app::WorkMsg),
+    Work(crate::core::work::Msg),
     Writes(crate::core::writes::Msg),
     Logs(crate::core::logs::Msg),
     /// A message of the tabs of the agent sessions.
@@ -84,6 +84,9 @@ pub enum News {
     /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
     /// or the file changed outside, which merges into the text that waits (WRITE-12, S76-21).
     Writes(crate::core::writes::News),
+    /// What the runtime tells the work: a diff of the delta pane, the text of its changes, or the
+    /// text of its base (WORK-8, WORK-14).
+    Work(crate::core::work::News),
 }
 
 /// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
@@ -95,6 +98,9 @@ pub enum Cmd {
     Tabs { session: usize, ask: crate::core::tabs::Cmd },
     /// A write of a document (WRITE-13).
     Writes(crate::core::writes::Cmd),
+    /// A command of the work: a diff of the delta pane, the text of its changes, the text of its
+    /// base (WORK-8, WORK-14).
+    Work(crate::core::work::Cmd),
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -108,7 +114,7 @@ pub enum Out {
     Reader(crate::core::editor::read::Out),
     Find(crate::core::app::FindOut),
     Tree(crate::core::app::TreeOut),
-    Work(crate::core::app::WorkOut),
+    Work(crate::core::work::Out),
     Writes(crate::core::writes::Out),
     Tabs(crate::core::tabs::Out),
     /// The undo history changed: the history file is written again.
@@ -222,8 +228,13 @@ impl Docs {
     }
 
     /// The delta and the visit that counts.
-    pub fn work(&self) -> &Work {
+    pub fn work(&self) -> &crate::core::work::Work {
         &self.work
+    }
+
+    /// What the screen shows of the delta pane: the view of the work.
+    pub fn work_view(&self) -> crate::core::work::View {
+        self.work.view()
     }
 
     /// The tabs of the note pane of agent session `session`, when it has some.
@@ -316,6 +327,7 @@ impl Docs {
             Msg::News(News::Backup { path, found }, at) => self.update(Msg::Conflicts(crate::core::conflicts::Msg::Found { path, found }, at)),
             Msg::News(News::Tabs(news), _) => self.update(Msg::Tabs(crate::core::tabs::Msg::News(news))),
             Msg::News(News::Writes(news), at) => loads::writes_news(self, news, at),
+            Msg::News(News::Work(news), _) => self.update(Msg::Work(crate::core::work::Msg::News(news))),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]

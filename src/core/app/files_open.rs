@@ -115,7 +115,7 @@ pub(crate) fn after_open(app: &mut App, cmds: &mut Commands) {
     // FILES-58: the tree shows the file, also when it was open before.
     crate::core::app::tree::follow_open_file(app, cmds);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToTop));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Top));
+    crate::core::app::delta::top(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
     place_when_open(app, cmds);
 }

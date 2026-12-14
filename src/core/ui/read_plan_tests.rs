@@ -17,7 +17,7 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
     app.state.show_recap = true;
     let rel = crate::core::app::info::rel(&app, &open.path);
     // The model lays the rows of each recap before a fit takes the head (S81-121).
-    let lay = |app: &mut App, text: &str| drop(app.docs.update(crate::core::docs::Msg::Work(crate::core::app::WorkMsg::LayRecap { text: text.into(), width: 60 })));
+    let lay = |app: &mut App, text: &str| drop(app.docs.update(crate::core::docs::Msg::Work(crate::core::work::Msg::LayRecap { text: text.into(), width: 60 })));
     app.state.file(&rel).recap = Some(recap("- Decides: the hall."));
     lay(&mut app, "- Decides: the hall.");
     let first = key(&app, &open);

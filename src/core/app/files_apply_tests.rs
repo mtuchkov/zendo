@@ -104,13 +104,13 @@ fn a_refused_move_goes_back() {
     crate::core::app::files::reload(&mut app, &mut cmds);
     let ticket = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
     crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[], Vec::new());
-    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::StartVisit(Some(old.clone()))));
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::core::work::Msg::StartVisit(Some(old.clone()))));
     crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert!(app.docs.files().notes().iter().any(|n| n.path == new), "the model has the new name at once");
     super::file_done(&mut app, &mut cmds, FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Failed("disk full".into())));
     assert!(app.docs.files().notes().iter().any(|n| n.path == old) && !app.docs.files().notes().iter().any(|n| n.path == new));
-    assert_eq!(app.docs.work().visit().map(|v| &v.path), Some(&old), "the visit has the old name");
+    assert_eq!(app.docs.work().visit_path(), Some(old.as_path()), "the visit has the old name");
     assert!(app.docs.writes().waits(&old) && !app.docs.writes().waits(&new), "the write that waits keeps the old name");
     let flash = app.status.view().said.unwrap_or_default();
     assert!(flash.contains("disk full"), "{flash}");

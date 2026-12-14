@@ -77,7 +77,7 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
         Side::Chat => app.agent.view().shown(),
-        Side::Delta => app.docs.work().delta_open() && app.docs.files().current().is_some() && app.agent.view().pinned().is_none(),
+        Side::Delta => app.docs.work_view().open && app.docs.files().current().is_some() && app.agent.view().pinned().is_none(),
         Side::Theme => app.picker.view().list.is_some(),
     };
     let all = [Side::Tree, Side::Chat, Side::Delta, Side::Theme];

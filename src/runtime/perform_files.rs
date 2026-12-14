@@ -175,17 +175,32 @@ pub(super) fn highlight(context: &Context, highlight: crate::text::decor::Highli
 /// The diff of the delta pane into the cache of the view, away from the loop (ASYNC-4, VIEW-4): the
 /// message tells the model its rows and the diffs that the cache keeps, and asks for a draw
 /// (VIEW-7). A diff that the cache has comes again with no work.
-pub(super) fn diff(context: &Context, ask: crate::text::decor::DiffAsk) -> Vec<Msg> {
+fn diff(context: &Context, ask: crate::text::decor::DiffAsk) -> crate::core::work::News {
+    use crate::core::work::News;
     let lock = || context.decor.lock().unwrap_or_else(|e| e.into_inner());
-    let diffed = |rows| crate::core::app::Diffed { key: ask.key, path: ask.path.clone(), rows };
+    let diffed = |rows| crate::core::work::Diffed { key: ask.key, path: ask.path.clone(), rows };
     if let Some((rows, kept)) = lock().reuse_diff(ask.key) {
-        return vec![Msg::Diffed(Box::new(diffed(rows)), kept)];
+        return News::Diffed(Box::new(diffed(rows)), kept);
     }
     let d = crate::docs::delta::compute(&ask.old, &ask.new, 2);
     let rows = (!d.is_empty()).then(|| crate::docs::delta::rows(&d, ask.width));
     let answer = diffed(rows.as_ref().map(Vec::len));
     let kept = lock().keep_diff(ask.key, crate::text::decor::Diff { label: ask.label, added: d.added, removed: d.removed, rows });
-    vec![Msg::Diffed(Box::new(answer), kept)]
+    News::Diffed(Box::new(answer), kept)
+}
+
+/// A command of the work, done: the diff of the delta pane, the text of the changes of the note
+/// for the chat (WORK-8), or the text of a base of the delta with what the base was (WORK-15,
+/// WORK-17). The answer goes to the work through the docs group (COMP-6).
+pub(super) fn work(context: &Context, command: crate::core::work::Cmd) -> Msg {
+    use crate::core::work::{Cmd, News};
+    let news = match command {
+        Cmd::Diff(ask) => diff(context, *ask),
+        Cmd::DeltaText(ask) => News::Told { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label },
+        Cmd::Read { rel, ticket, root, rev: Some(rev) } => News::Read { read: Box::new(super::tree_git_read::at_base(&root, &rel, &rev)), rel, ticket },
+        Cmd::Read { rel, ticket, root, rev: None } => News::Read { read: Box::new(super::tree_git_read::at_head(&root, &rel)), rel, ticket },
+    };
+    Msg::Docs(crate::core::docs::News::Work(news))
 }
 
 /// The notes of `dir` and the files `extra` that can be read, the newest first; the files of
@@ -264,14 +279,10 @@ impl Placed {
     }
 }
 
-/// The text of a read: the text of a base of the delta comes with what the base was (WORK-15,
-/// WORK-17).
+/// The text of a read.
 pub(super) fn was_read(context: &Context, why: crate::core::app::Why, source: crate::docs::disk::Source) -> Msg {
-    use crate::core::app::Why;
     use crate::docs::disk::Source;
     match (why, source) {
-        (Why::DeltaHead(rel, ticket), Source::At { root, rel: file, rev }) => Msg::BaseRead { rel, ticket, read: Box::new(super::tree_git_read::at_base(&root, &file, &rev)) },
-        (Why::DeltaHead(rel, ticket), Source::Head { root, rel: file }) => Msg::BaseRead { rel, ticket, read: Box::new(super::tree_git_read::at_head(&root, &file)) },
         (why, Source::At { root, rel, rev }) => Msg::WasRead { why, text: super::tree_git_read::at_base(&root, &rel, &rev).text },
         (why, source) => Msg::WasRead { why, text: crate::docs::disk::read(&context.locks, &source) },
     }

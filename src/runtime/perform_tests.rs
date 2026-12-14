@@ -480,12 +480,18 @@ fn the_head_of_the_delta_is_read_as_a_base() {
     git(&["add", "-A"]);
     git(&["commit", "-q", "-m", "a"]);
     let read = |rel: &str| {
-        let why = crate::core::app::Why::DeltaHead(rel.into(), crate::core::app::Latest::<()>::default().start().0);
-        one(&dir, Cmd::Read { why, source: crate::docs::disk::Source::Head { root: dir.clone(), rel: rel.into() } })
+        let ticket = crate::core::app::Latest::<()>::default().start().0;
+        let ask = crate::core::work::Cmd::Read { rel: rel.into(), ticket, root: dir.clone(), rev: None };
+        match one(&dir, Cmd::Docs(crate::core::docs::Cmd::Work(ask))) {
+            Msg::Docs(crate::core::docs::News::Work(crate::core::work::News::Read { read, .. })) => *read,
+            other => panic!("not the text of a base: {other:?}"),
+        }
     };
-    assert!(matches!(read("a.md"), Msg::BaseRead { read, .. } if read.text.as_deref() == Some("# a\n")));
-    assert!(matches!(read("new.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_none()));
-    assert!(matches!(read(".worktrees/9/a.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_some()), "a worktree that is gone");
+    assert!(read("a.md").text.as_deref() == Some("# a\n"));
+    let new = read("new.md");
+    assert!(new.text.is_none() && new.said.unread.is_none());
+    let gone = read(".worktrees/9/a.md");
+    assert!(gone.text.is_none() && gone.said.unread.is_some(), "a worktree that is gone");
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }
 

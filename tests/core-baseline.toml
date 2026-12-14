@@ -12,7 +12,7 @@
 # pass that it draws (`Pass`), the screen behind a float or what is in front.
 view_takes_mut_app = 0
 
-# Lines of src/core/app and src/core/work that name the frame of the view, its places or the
+# Lines of the root, src/core/app, that name the frame of the view, its places or the
 # cache of a draw (MOUSE-2). Stage 4 took the frame out of the model; the three that are left are
 # the wrapper of the view, `fit::draw`, which gives the places of the frame to the runtime. Left by
 # design: the core draws the frame and names its places; the runtime only writes it.
@@ -36,7 +36,7 @@ test_arrange = 2
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
 # `update`, and fields of a model that are not private (MODEL-3). The models of the root
-# (`src/core/app`, `src/core/work`: each type with a function of its own that takes `&mut self`)
+# (`src/core/app`: each type with a function of its own that takes `&mut self`)
 # count too, since S13b (R2B-3); the true number was 196 then. Only the name `update` exempts a
 # function (S13B-2), and the file of a model of the root holds no function that takes `&mut App`
 # (S13B-3, `a_file_of_a_model_of_the_root_holds_no_root_function`). The six functions of `Laid`

@@ -107,8 +107,6 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect())],
         Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(context, ticket, &path, line, (width, height))],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
-        Cmd::Diff(ask) => files::diff(context, *ask),
-        Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
         Cmd::Tips { ask, layers } => tips(ask, &layers, context),
         Cmd::WorktreeDiff { root, wt, base, name } => {
             let diff = super::tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
@@ -193,6 +191,7 @@ fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
         crate::core::docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
         crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
         crate::core::docs::Cmd::Writes(write) => files::write_note(context, write),
+        crate::core::docs::Cmd::Work(ask) => vec![files::work(context, ask)],
     }
 }
 

@@ -81,7 +81,7 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
         Pane::Tools
     } else if app.agent.view().shown() && app.focus == Focus::Claude {
         Pane::Chat
-    } else if app.docs.work().delta_open() && app.focus == Focus::Delta {
+    } else if app.docs.work_view().open && app.focus == Focus::Delta {
         Pane::Delta
     } else if app.state.tree && app.focus == Focus::Tree {
         Pane::Tree
@@ -186,7 +186,7 @@ fn dispatch(app: &mut App, cmds: &mut Commands, pane: crate::keys::Pane, k: KeyE
         Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, name.and_then(crate::keys::ChatAct::of)),
         Pane::Tools => crate::core::app::chip_keys::tools::key_tools(app, cmds, name.and_then(crate::keys::ToolsAct::of)),
         Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, name.and_then(crate::keys::TranscriptAct::of)),
-        Pane::Delta => crate::core::app::modes::key_delta(app, cmds, name.and_then(crate::keys::DeltaAct::of)),
+        Pane::Delta => crate::core::app::delta::key(app, cmds, name.and_then(crate::keys::DeltaAct::of)),
         Pane::Tree => crate::core::app::tree::key_tree(app, cmds, name.and_then(crate::keys::TreeAct::of)),
         Pane::Write => crate::core::app::write::key_write(app, cmds, k, name.and_then(crate::keys::WriteAct::of)),
         _ => crate::core::app::read::key_read(app, cmds, name.and_then(crate::keys::ReadAct::of)),

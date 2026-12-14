@@ -105,7 +105,7 @@ type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
     let pass = fr.pass;
     use crate::keys::Pane;
-    let delta = app.docs.work().delta_open() && app.focus == Focus::Delta && app.picker.view().list.is_none();
+    let delta = app.docs.work_view().open && app.focus == Focus::Delta && app.picker.view().list.is_none();
     let tree = app.state.tree && app.focus == Focus::Tree && app.picker.view().list.is_none();
     let hints = |p: Pane, list: &[(&'static str, &str)]| hints(app, p, list);
     let one = |p: Pane, a: &'static str, text: &str| one(app, p, a, text);

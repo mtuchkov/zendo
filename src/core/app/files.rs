@@ -95,7 +95,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
         crate::core::app::chip_keys::tools::first_save(app, cmds, new, &path);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Saved { path, body, at: app.now.local }));
     }
-    crate::core::work::mark_edited(app, cmds);
+    crate::core::app::work::mark_edited(app, cmds);
 }
 
 /// Ask for the write of `body` to the document `path`. The list of the documents has the
@@ -148,7 +148,7 @@ fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String,
 
 pub fn finish_write(app: &mut App, cmds: &mut Commands) {
     save(app, cmds);
-    crate::core::work::ask_for_meta(app, cmds);
+    crate::core::app::work::ask_for_meta(app, cmds);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     // The read cursor on the char of the write cursor, at the same height on the screen.
     crate::core::app::cursor_map::cursor_to_read(app, cmds);
@@ -211,7 +211,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
     }
     // The file of the delta pane in git HEAD can be different now.
     if changed.git || changed.notes {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::HeadAgain));
+        crate::core::app::work::head_again(app, cmds);
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
     }
     if changed.worktree || changed.follow {
@@ -237,7 +237,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
     if changed.notes {
         crate::core::app::read::large::touched(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ReloadSoon));
-        crate::core::work::mark_tree(app, cmds);
+        crate::core::app::work::mark_tree(app, cmds);
     }
 }
 
@@ -255,13 +255,13 @@ pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     crate::core::app::version::peek_tick(app, cmds);
     if app.state.tree && app.docs.files().tree_stale() {
         crate::core::app::info::scan_tree(app, cmds);
-        crate::core::work::mark_tree(app, cmds);
+        crate::core::app::work::mark_tree(app, cmds);
     }
-    crate::core::work::sync_visit(app, cmds);
+    crate::core::app::work::sync_visit(app, cmds);
     crate::core::app::find::track_recent(app, cmds);
     crate::core::app::worktree::worktree_recap_tick(app, cmds);
-    crate::core::work::names::api_tick(app, cmds);
-    crate::core::work::recap_tick(app, cmds);
+    crate::core::app::work::names::api_tick(app, cmds);
+    crate::core::app::work::recap_tick(app, cmds);
     crate::core::app::board::board_tick(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(app.now.instant)));
     crate::core::app::attention::attention_tick(app, cmds);

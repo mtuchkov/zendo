@@ -384,3 +384,17 @@ fn the_news_of_the_writes_go_to_the_writes() {
     d.update(Msg::News(News::Writes(Told::Ended { path, done: 3 }), at));
     assert_eq!(d.writes.unsaved().map(|(_, text, _)| text.to_string()).collect::<Vec<_>>(), ["theirs\na\nb\n"]);
 }
+
+// COMP-6, WORK-8, ASYNC-4: what the runtime tells the work comes to the docs group as its news, and
+// the group gives it to the work: the changes of the note go up to the root, and a diff that came
+// is the one that the delta pane shows.
+#[test]
+fn the_news_of_the_work_go_to_the_work() {
+    use crate::core::work::{Diffed, News, Out as WorkOut};
+    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let told = d.update(Msg::News(super::News::Work(News::Told { label: "vs git HEAD".into(), diff: "+a\n".into() }), at));
+    assert!(matches!(&told[..], [Out::Work(WorkOut::Changes { label, .. })] if label == "vs git HEAD"), "{told:?}");
+    let diffed = Diffed { key: 3, path: "/r/a.md".into(), rows: None };
+    assert!(d.update(Msg::News(super::News::Work(News::Diffed(Box::new(diffed.clone()), vec![3])), at)).is_empty());
+    assert_eq!(d.work().diffed(Path::new("/r/a.md")), Some(&diffed));
+}

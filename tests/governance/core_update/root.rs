@@ -1,6 +1,6 @@
-//! The models of the root (MODEL-3, COMP-11): `src/core/app` and `src/core/work` hold models that
-//! are no component with a file of their own in `src/core` (the chat view, the transcript, the
-//! files, the delta, the pointer, the overlays). The root functions around them are code outside
+//! The models of the root (MODEL-3, COMP-11): `src/core/app` holds models that are no component
+//! with a file of their own in `src/core` (the chat view, the transcript, the files, the pointer,
+//! the overlays). The root functions around them are code outside
 //! them: a function of such a model that a root function can call, other than its `update`,
 //! changes the model past its message.
 
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 
 /// The folders of the root.
-const ROOT: [&str; 2] = ["src/core/app", "src/core/work"];
+const ROOT: [&str; 1] = ["src/core/app"];
 
 /// Types of the root with a `&mut self` function that are no model: `App` is the root itself (its
 /// functions are the free functions of the root, COMP-1), and `Commands` holds the commands of

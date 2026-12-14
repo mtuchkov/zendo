@@ -9,6 +9,8 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use zendo::core::app::{Cmd, Focus, Msg};
+use zendo::core::docs::{Cmd::Work as WorkAsk, News::Work as WorkNews};
+use zendo::core::work::{Cmd as WorkCmd, News};
 use zendo::docs::delta;
 use zendo::runtime::Driver as App;
 
@@ -16,7 +18,7 @@ const NOTE: &str = "docs/notes/2026-11-20-delta.md";
 
 /// WORK-6: the delta compares with the last visit, the base after the base of the worktree.
 fn since_last_visit(a: &mut App) {
-    a.step(zendo::core::app::modes::switch_base);
+    a.step(zendo::core::app::delta::switch_base);
 }
 const W: u16 = 150;
 const H: u16 = 50;
@@ -96,7 +98,7 @@ fn a_key_in_write_mode_diffs_nothing_on_the_loop() {
         let frame = a.commands_of(Msg::Frame, now);
         let _ = cells(&a);
         assert_eq!(delta::computed(), computed, "{code:?}: the loop diffs nothing");
-        let asks = frame.iter().filter(|c| matches!(c, Cmd::Diff(_))).count();
+        let asks = frame.iter().filter(|c| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::Diff(_))))).count();
         assert_eq!(asks, usize::from(code != KeyCode::Down), "{code:?}: the frame asks for the diff of a new text only");
         cmds.extend(frame);
         a.perform_now(cmds);
@@ -134,7 +136,7 @@ fn the_old_diff_stays_until_the_new_one_comes() {
     let now = zendo::runtime::clock::now();
     let mut cmds = a.commands_of(press(KeyCode::Char('Z')), now);
     cmds.extend(a.commands_of(Msg::Frame, now));
-    assert!(cmds.iter().any(|c| matches!(c, Cmd::Diff(_))), "the key asks for the new diff");
+    assert!(cmds.iter().any(|c| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::Diff(_))))), "the key asks for the new diff");
     let waiting = cells(&a);
     assert_eq!(part(&waiting, pane(&a)), part(&before, pane(&a)), "the old diff until the new one comes");
     a.perform_now(cmds);
@@ -159,17 +161,17 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), body.x + 2, body.y + 1));
     a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), body.x + 20, body.y + 4));
     draw(&mut a, W, H);
-    let (scroll, sel, shown) = (a.docs.work().delta_scroll(), a.pointer.view(Default::default()).sel, text(&cells(&a), body));
+    let (scroll, sel, shown) = (a.docs.work_view().scroll, a.pointer.view(Default::default()).sel, text(&cells(&a), body));
     assert!(scroll > 0 && sel.is_some(), "the pane scrolled and has a selection");
     std::fs::write(root.join(NOTE), format!("{}The last line, new.\n", changed(300))).unwrap();
     a.look();
     let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
-    assert!(frame.iter().any(|c| matches!(c, Cmd::Diff(_))), "the new text asks for its diff");
-    assert_eq!((a.docs.work().delta_scroll(), a.pointer.view(Default::default()).sel), (scroll, sel), "before the answer");
+    assert!(frame.iter().any(|c| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::Diff(_))))), "the new text asks for its diff");
+    assert_eq!((a.docs.work_view().scroll, a.pointer.view(Default::default()).sel), (scroll, sel), "before the answer");
     assert_eq!(text(&cells(&a), body), shown, "the old diff at its scroll before the answer");
     a.perform_now(frame);
     draw(&mut a, W, H);
-    assert_eq!((a.docs.work().delta_scroll(), a.pointer.view(Default::default()).sel), (scroll, sel), "after the answer");
+    assert_eq!((a.docs.work_view().scroll, a.pointer.view(Default::default()).sel), (scroll, sel), "after the answer");
     assert_eq!(text(&cells(&a), body), shown, "the same rows of the diff after the answer");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -185,14 +187,14 @@ fn one_diff_is_asked_for_at_a_time() {
     let now = zendo::runtime::clock::now();
     let mut first = a.commands_of(press(KeyCode::Char('P')), now);
     first.extend(a.commands_of(Msg::Frame, now));
-    assert!(first.iter().any(|c| matches!(c, Cmd::Diff(_))), "the first key asks");
+    assert!(first.iter().any(|c| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::Diff(_))))), "the first key asks");
     let mut second = a.commands_of(press(KeyCode::Char('Q')), now);
     second.extend(a.commands_of(Msg::Frame, now));
-    assert!(!second.iter().any(|c| matches!(c, Cmd::Diff(_))), "no second ask while the first runs");
+    assert!(!second.iter().any(|c| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::Diff(_))))), "no second ask while the first runs");
     a.perform_now(first);
     a.perform_now(second);
     let next = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
-    let ask = next.iter().find_map(|c| if let Cmd::Diff(ask) = c { Some(ask) } else { None }).expect("the newest text is asked for after the answer");
+    let ask = next.iter().find_map(|c| if let Cmd::Docs(WorkAsk(WorkCmd::Diff(ask))) = c { Some(ask) } else { None }).expect("the newest text is asked for after the answer");
     assert!(ask.new.contains("PQ"), "the ask has both keys");
     a.perform_now(next);
     let _ = std::fs::remove_dir_all(&root);
@@ -200,7 +202,7 @@ fn one_diff_is_asked_for_at_a_time() {
 
 /// The asks for the diff of the delta pane among the commands `cmds`.
 fn diff_asks(cmds: &[Cmd]) -> Vec<&zendo::text::decor::DiffAsk> {
-    cmds.iter().filter_map(|c| if let Cmd::Diff(ask) = c { Some(&**ask) } else { None }).collect()
+    cmds.iter().filter_map(|c| if let Cmd::Docs(WorkAsk(WorkCmd::Diff(ask))) = c { Some(&**ask) } else { None }).collect()
 }
 
 /// The commands of a key and of the frame after it.
@@ -222,7 +224,7 @@ fn a_diff_that_fails_lets_the_next_change_ask_again() {
     let shown = text(&cells(&a), pane(&a));
     let cmds = key_and_frame(&mut a, KeyCode::Char('P'));
     let asked = diff_asks(&cmds).first().map(|ask| ask.key).expect("the key asks for its diff");
-    a.send(Msg::DiffFailed(asked));
+    a.send(Msg::Docs(WorkNews(News::DiffFailed(asked))));
     assert_eq!(text(&cells(&a), pane(&a)), shown, "the old diff stays");
     assert!(diff_asks(&a.commands_of(Msg::Frame, zendo::runtime::clock::now())).is_empty(), "the same text is not asked again");
     let cmds = key_and_frame(&mut a, KeyCode::Char('Q'));
@@ -243,18 +245,17 @@ fn the_text_of_git_head_asks_a_new_diff() {
     a.tick();
     a.focus_on(Focus::Note);
     // The runtime of the test reads no git: the read of HEAD is kept, and answered below.
-    let head = |c: &Cmd| matches!(c, Cmd::Read { why: zendo::core::app::Why::DeltaHead(..), .. });
+    let head = |c: &Cmd| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::Read { .. })));
     since_last_visit(&mut a);
     let mut cmds = key_and_frame(&mut a, KeyCode::Char('d'));
-    let why = cmds.iter().find_map(|c| if let Cmd::Read { why, .. } = c { head(c).then(|| why.clone()) } else { None }).expect("the read of git HEAD");
+    let (rel, ticket) = cmds.iter().find_map(|c| if let Cmd::Docs(WorkAsk(WorkCmd::Read { rel, ticket, .. })) = c { Some((rel.clone(), *ticket)) } else { None }).expect("the read of git HEAD");
     cmds.retain(|c| !head(c));
     assert_eq!(diff_asks(&cmds).len(), 1, "the note against itself while HEAD is read");
     a.perform_now(cmds);
     let before = text(&cells(&a), pane(&a));
     assert!(before.iter().any(|row| row.contains("No changes vs git HEAD")), "{before:#?}");
     // The answer that the runtime sends for the read of the delta (WORK-17).
-    let zendo::core::app::Why::DeltaHead(rel, ticket) = why else { panic!("the read of the delta") };
-    a.send(Msg::BaseRead { rel, ticket, read: Box::new(zendo::docs::tree::base::AtBase { text: Some(base(40)), said: Default::default() }) });
+    a.send(Msg::Docs(WorkNews(News::Read { rel, ticket, read: Box::new(zendo::docs::tree::base::AtBase { text: Some(base(40)), said: Default::default() }) })));
     let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
     assert_eq!(diff_asks(&frame).len(), 1, "the text of HEAD asks for its diff");
     a.perform_now(frame);
@@ -338,7 +339,7 @@ async fn the_ask_about_the_changes_diffs_in_a_command() {
     let (root, mut a) = opened("delta-ask", &base(40), &changed(40));
     a.focus_on(Focus::Delta);
     let cmds = a.commands_of(press(KeyCode::Char('a')), zendo::runtime::clock::now());
-    assert!(cmds.iter().any(|c| matches!(c, Cmd::DeltaText(_))), "the key asks for the text of the changes: {cmds:?}");
+    assert!(cmds.iter().any(|c| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::DeltaText(_))))), "the key asks for the text of the changes: {cmds:?}");
     assert!(!a.agent.view().shown(), "the chat waits for the answer");
     a.perform_now(cmds);
     assert!(a.agent.view().shown(), "the chat opens with the changes");
@@ -380,10 +381,10 @@ fn a_diff_that_the_cache_dropped_is_asked_for_again() {
     a.tick();
     let mut frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
     let ask = diff_asks(&frame).first().map(|ask| (*ask).clone()).expect("the other document asks for its diff");
-    frame.retain(|c| !matches!(c, Cmd::Diff(_)));
+    frame.retain(|c| !matches!(c, Cmd::Docs(WorkAsk(WorkCmd::Diff(_)))));
     a.perform_now(frame);
     // The answer of a cache whose bound dropped each diff but the new one.
-    a.send(Msg::Diffed(Box::new(zendo::core::app::Diffed { key: ask.key, path: ask.path.clone(), rows: None }), vec![ask.key]));
+    a.send(Msg::Docs(WorkNews(News::Diffed(Box::new(zendo::core::work::Diffed { key: ask.key, path: ask.path.clone(), rows: None }), vec![ask.key]))));
     a.open_file(root.join(NOTE));
     a.tick();
     let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());

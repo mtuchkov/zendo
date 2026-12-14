@@ -29,7 +29,8 @@ fn cancels(cmds: crate::core::app::Commands) -> Vec<(Task, Ticket)> {
 // the delta and the held key of the other version.
 #[test]
 fn the_root_gives_each_cancel_with_its_field() {
-    use crate::core::app::{Commands, FilesMsg, WorkMsg};
+    use crate::core::app::{Commands, FilesMsg};
+    use crate::core::work::Msg as WorkMsg;
     let mut app = crate::core::app::new::tests::app();
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     // The preview of find.
@@ -50,8 +51,8 @@ fn the_root_gives_each_cancel_with_its_field() {
     let mut cmds = Commands::default();
     let work = |app: &mut crate::core::app::App, cmds: &mut Commands, msg| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(msg));
     work(&mut app, &mut cmds, WorkMsg::Toggle);
-    work(&mut app, &mut cmds, WorkMsg::AskHead("a.md".into()));
-    let asked = cmds.into_vec().into_iter().find_map(|c| if let Cmd::Read { why: Why::DeltaHead(_, ticket), .. } = c { Some(ticket) } else { None }).expect("the head is asked");
+    crate::core::app::work::ask_head_of(&mut app, &mut cmds, "a.md".into());
+    let asked = cmds.into_vec().into_iter().find_map(|c| if let Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { ticket, .. })) = c { Some(ticket) } else { None }).expect("the head is asked");
     let mut cmds = Commands::default();
     work(&mut app, &mut cmds, WorkMsg::Toggle);
     assert_eq!(cancels(cmds), [(Task::Head, asked)]);

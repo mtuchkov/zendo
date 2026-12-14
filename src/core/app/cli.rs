@@ -218,7 +218,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
             if clear {
                 crate::core::app::side_chat::close_children_of(app, cmds, n);
             }
-            crate::core::work::names::claude_session_started(app, cmds, n, id, clear);
+            crate::core::app::work::names::claude_session_started(app, cmds, n, id, clear);
         }
         Out::Message(n, crate::session::Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
         Out::Message(n, message) => {
@@ -239,7 +239,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
 /// exit waited for its write (S76-9). The runtime does these writes before the program ends
 /// (WRITE-7).
 fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
-    crate::core::work::end_visit(app, cmds);
+    crate::core::app::work::end_visit(app, cmds);
     crate::core::app::find::track_recent(app, cmds);
     crate::core::app::chat::save_drafts(app, cmds);
     crate::core::app::count::end_actions(app, cmds);

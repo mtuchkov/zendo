@@ -163,13 +163,25 @@ fn the_choice_of_the_user_goes_again_after_a_board_command_that_panics() {
     assert!(sent(&mut b).is_some_and(|command| matches!(&command.asks[..], [BoardAsk::Poll])), "the link asks on");
 }
 
-// COMMAND-2, FAIL-1, VIEW-7 (D26-1): a diff of the delta pane that panics answers that it failed,
-// with the key of its input: the model can ask again and keeps the diff it shows.
+// COMMAND-2, FAIL-1, VIEW-7 (D26-1), COMP-6: a diff of the delta pane that panics answers through
+// the docs group that it failed, with the key of its input: the model can ask again and keeps the
+// diff it shows. The failure keeps the name `Diff` that the command had before the docs group.
 #[test]
 fn a_diff_that_panics_answers_that_it_failed() {
+    use crate::core::work::{Cmd as WorkCmd, News};
     let ask = crate::text::decor::DiffAsk { key: 7, path: "/r/a.md".into(), label: String::new(), old: String::new(), new: String::new(), width: 40 };
-    let answers = failed(Cmd::Diff(Box::new(ask)));
-    assert!(matches!(&answers[..], [Msg::DiffFailed(7), Msg::Status(crate::core::status::Msg::CommandFailed { .. })]), "{answers:?}");
+    let answers = failed(Cmd::Docs(crate::core::docs::Cmd::Work(WorkCmd::Diff(Box::new(ask)))));
+    let failed_diff = |command: &str| command == "Diff";
+    assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Work(News::DiffFailed(7))), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if failed_diff(command)), "{answers:?}");
+}
+
+// COMMAND-2, FAIL-1, WORK-8, COMP-6: the text of the changes of the note keeps the name
+// `DeltaText` of the command before the docs group: a failure of it shows that name.
+#[test]
+fn the_text_of_the_changes_keeps_its_name() {
+    let ask = crate::text::decor::DeltaText { label: String::new(), rel: "a.md".into(), old: String::new(), new: String::new() };
+    let answers = failed(Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::DeltaText(Box::new(ask)))));
+    assert!(matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "DeltaText"), "{answers:?}");
 }
 
 // COMMAND-2, FAIL-1, WRITE-23, COMP-6: a command of a backup that panics answers through the docs
@@ -200,9 +212,13 @@ fn a_question_of_the_tabs_that_panics_keeps_its_name() {
 // base and the failure, so that the delta says why and shows no new file.
 #[test]
 fn a_read_of_the_delta_base_that_panics_says_why() {
-    let why = crate::core::app::Why::DeltaHead("a.md".into(), crate::core::app::Latest::<()>::default().start().0);
-    let read = failed(Cmd::Read { why, source: crate::docs::disk::Source::Head { root: "/r".into(), rel: "a.md".into() } });
-    assert!(matches!(&read[..], [Msg::BaseRead { rel, read, .. }, ..] if rel == "a.md" && read.text.is_none() && read.said.unread.as_deref().is_some_and(|m| m.contains("a defect"))), "{read:?}");
+    use crate::core::work::{Cmd as WorkCmd, News};
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let ask = Cmd::Docs(crate::core::docs::Cmd::Work(WorkCmd::Read { rel: "a.md".into(), ticket, root: "/r".into(), rev: None }));
+    assert_eq!(name_of(&ask), "Read", "the name of the read before the docs group");
+    let read = failed(ask);
+    let why = |read: &crate::docs::tree::base::AtBase| read.text.is_none() && read.said.unread.as_deref().is_some_and(|m| m.contains("a defect"));
+    assert!(matches!(&read[..], [Msg::Docs(crate::core::docs::News::Work(News::Read { rel, read, .. })), ..] if rel == "a.md" && why(read)), "{read:?}");
 }
 
 // COMMAND-2, FAIL-1 (issue #186): the loop writes the escapes, the bell and the read of the screen
