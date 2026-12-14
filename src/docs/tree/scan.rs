@@ -2,7 +2,7 @@
 //! walks the disk or asks git away from the UI loop, and the tree takes the answer only if it
 //! still waits for it (ADR 0009, ADR 0028, FILES-79).
 use super::worktree::Change;
-use super::*;
+use super::{Instant, Kind, Made, Path, PathBuf, Row, Tree, View};
 
 /// What the tree needs from the disk for its view.
 #[derive(Clone, Debug, PartialEq, Eq)]

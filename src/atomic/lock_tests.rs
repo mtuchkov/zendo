@@ -1,6 +1,6 @@
 //! The lock of zendo on real files, each test with its files and its lock files in a folder of
 //! its own.
-use super::*;
+use super::{Duration, File, LOCK_TRIES, Path, PathBuf, ReadStep, fs, hold, io, lock, lock_file, open_lock, pauses, read, read_with, read_within, try_lock, up_to};
 use crate::atomic::in_place;
 use std::time::Instant;
 

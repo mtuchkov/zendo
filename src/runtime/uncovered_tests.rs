@@ -1,4 +1,4 @@
-use super::*;
+use super::uncovered_with;
 
 // SYNTAX-1, SYNTAX-12: the list has the extensions of the text files that no syntax covers; a known language,
 // a binary file, a file of data, a hidden file, a file that git ignores and a declined extension

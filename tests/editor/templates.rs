@@ -2,7 +2,7 @@
 //! `ctrl-t` in the chat adds a template for the agent.
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::Focus;
 

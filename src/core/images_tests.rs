@@ -1,4 +1,4 @@
-use super::*;
+use super::{IMAGE_PREFIX, ImageNames, Msg, Out, PathBuf, image_name};
 
 // CLAUDE-37: the name is the last line with letters, in lowercase words, not longer than 24 chars.
 #[test]

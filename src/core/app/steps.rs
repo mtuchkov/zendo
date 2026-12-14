@@ -1,6 +1,9 @@
 //! The steps of a turn in the transcript: open a step, open its file, add its result to the
 //! question (docs/zendo/interactivity.md: INTER-2, INTER-9, INTER-10, INTER-15).
-use super::*;
+use super::{
+    App, CHAT_MARK, Cmd, Commands, Focus, Item, Mode, Place, Refreeze, StepOutput, Ticket, ToolUse,
+    Why, chips,
+};
 
 #[path = "steps_model.rs"]
 mod model;

@@ -1,5 +1,5 @@
 //! The editor of the note pane and the float without an app (COMP-4).
-use super::*;
+use super::{Cmd, DateFormat, Mode, Msg, News, Out, Writer, update};
 
 fn writer(text: &str) -> Writer {
     let mut w = Writer::default();

@@ -1,6 +1,10 @@
 //! What the servers show on the tab row, and their wakes (NAV-4, LSP-15, LSP-16).
-use super::super::tests::*;
-use super::*;
+use super::super::tests::{active, at, checkout, event, failed, follow, key, lsp, reading, ready, seen};
+use crate::core::lsp::msgs::Msg;
+use crate::core::lsp::msgs::News;
+use crate::lsp::client::Answer;
+use crate::lsp::client::Kind;
+use super::{Duration, IDLE, Lsp, MEASURE_EVERY, Shows};
 use crate::lsp::client::Event;
 
 // NAV-4, VIEW-1: while the server of the active checkout reads the code, the view gives the tab

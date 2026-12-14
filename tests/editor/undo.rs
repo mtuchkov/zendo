@@ -2,7 +2,7 @@
 //! (UNDO-1 to UNDO-15).
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Mode};
 use zendo::keys::{Keymap, Pane};

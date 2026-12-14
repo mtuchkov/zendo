@@ -4,7 +4,7 @@
 //! each change of the query or of `[deps]` asks again, and the request that waits is cancelled,
 //! so a late answer shows nothing (TICKET-6, NAV-37). `enter` opens a place as a move of the
 //! history (NAV-36), and the place of a call keeps its function for the next level (NAV-33).
-use super::*;
+use super::{App, Commands, Focus, Overlay};
 use crate::core::lsp::{Other, Want};
 use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
 

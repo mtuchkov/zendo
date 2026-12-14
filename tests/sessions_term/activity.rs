@@ -2,7 +2,7 @@
 //! that runs, the time since the last news, and the failed steps.
 
 use crate::common;
-use common::*;
+use common::{app, ask_slow, config, draw, key, repo, typ, until};
 use std::time::Duration;
 use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app::{Focus, session_key};

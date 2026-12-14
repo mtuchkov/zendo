@@ -1,7 +1,7 @@
 //! The view strip of the file tree and the Notes view (docs/zendo/files/files-view-column.md).
 
 use crate::common;
-use common::*;
+use common::{app, key, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

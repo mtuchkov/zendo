@@ -2,7 +2,7 @@
 //! it where the room below is too small; at most as wide as the text column and half as high as the
 //! note pane; its rows, which the model lays with no theme, in the colors of the theme (NAV-11,
 //! NAV-13, NAV-17). Its text is a region of the mouse: a drag selects in it.
-use super::*;
+use super::{App, Block, Cache, Clear, Focus, Frame, Paragraph, Rect, Region, Style, Theme};
 use ratatui::widgets::Padding;
 
 /// The cells of the border and of the padding of the hover, on each axis.

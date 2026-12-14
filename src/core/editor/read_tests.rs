@@ -1,5 +1,5 @@
 //! The read view without an app (COMP-4).
-use super::*;
+use super::{Msg, Out, Writer, update};
 
 /// A writer whose model has the rows of `lines` (DOC-2).
 fn writer_of(lines: &[&str]) -> Writer {

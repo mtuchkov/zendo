@@ -1,4 +1,4 @@
-use super::*;
+use super::{Op, bytes_scanned};
 
 fn ins(at: usize, s: &str, len: usize) -> Op {
     Op::diff(&"x".repeat(len), &format!("{}{s}{}", "x".repeat(at), "x".repeat(len - at)))

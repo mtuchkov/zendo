@@ -2,7 +2,7 @@
 //! counted in the rows of the blocks, so that each map of rows, the moves, the fit and the view
 //! count them. They shift with their lines on an edit, and go with the lines that it takes away. A
 //! document of write mode hides them.
-use super::*;
+use super::{Change, Kept, Mark, Remade, Row};
 use std::ops::Range;
 
 /// An annotation: rows with no source above the source line `line`, with no theme (DOC-19), and

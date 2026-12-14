@@ -1,6 +1,6 @@
 //! The read cursor as a place in the text (DOC-4): the fit puts the cursor and the selection back
 //! on their places when the rows of the document are new.
-use super::*;
+use super::{App, Commands, Pass};
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
 /// width or text, put the cursor and the selection back on their places; a message of the reader

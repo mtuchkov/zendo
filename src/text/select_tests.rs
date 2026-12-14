@@ -1,4 +1,4 @@
-use super::*;
+use super::{Buffer, Color, Rect, Region, Selection, base64, char_at, col_at, dropped_files};
 use ratatui::text::Line;
 use ratatui::crossterm::event::KeyModifiers;
 use ratatui::widgets::{Paragraph, Widget};

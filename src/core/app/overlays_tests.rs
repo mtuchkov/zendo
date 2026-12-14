@@ -1,5 +1,5 @@
 //! The stack of the overlays alone, and the model with two overlays open.
-use super::*;
+use super::{App, Overlay, Overlays};
 use crate::core::app::{At, Msg};
 use crossterm_event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::crossterm::event as crossterm_event;

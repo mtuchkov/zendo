@@ -1,5 +1,5 @@
 //! The recap of a worktree (FILES-28, FILES-100).
-use super::*;
+use super::{App, Commands, Instant, recap_prompt, worktree_diff};
 
 // FILES-100, FILES-97: the prompt of the recap names the base that the changes count from.
 #[test]

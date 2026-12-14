@@ -3,7 +3,7 @@
 
 use crate::common;
 use common::rekey::{find, frame, screen};
-use common::*;
+use common::{draw, key, repo};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };

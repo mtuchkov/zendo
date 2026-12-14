@@ -1,4 +1,4 @@
-use super::*;
+use super::{LineIndex, SCAN_BUFFER, index_file};
 use crate::test_folder;
 
 // A6b draft (windows): one streaming scan of a file gives the index of its text, also when a

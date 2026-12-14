@@ -2,7 +2,7 @@
 //! clipboard, and a paste into the chat asks whether the text names dropped files; the keys
 //! that come before the answer must act after the paste, as when the read was in the step of
 //! the key. The model keeps them and plays them when the answer came (TEXT-18).
-use super::*;
+use super::{App, Commands};
 
 #[path = "held_model.rs"]
 mod model;

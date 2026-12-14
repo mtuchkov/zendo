@@ -1,4 +1,4 @@
-use super::*;
+use super::{Command, matches, with_own};
 
 fn cmd(name: &str) -> Command {
     Command { name: name.into(), description: format!("about {name}"), hint: None }

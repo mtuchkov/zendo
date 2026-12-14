@@ -2,7 +2,7 @@
 //! loop of the UI into the cache of the view, and the pane shows the old diff until the new one
 //! comes (VIEW-7). docs/zendo/work.md (WORK-5, WORK-7).
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, saved};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

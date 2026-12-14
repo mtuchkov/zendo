@@ -1,5 +1,5 @@
 //! `zendo setup`: install the agent adapter, check the login, set the notes repo.
-use super::*;
+use super::{BTreeMap, Duration, Out, Path, PathBuf, Paths, SYSTEM_CA, UserConfig, apply, checks, config, fonts, is_tls_error, lsp, move_notes, npm_errors, run, tls_hints, user_changes, user_files, with_system_ca};
 
 pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option<String>) -> bool {
     let mut o = Out::new();

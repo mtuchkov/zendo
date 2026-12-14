@@ -1,5 +1,5 @@
 //! Code blocks and front matter: their highlighted pieces.
-use super::*;
+use super::{Fence, HashMap, Inked, Kind, Logical, Mark};
 use crate::text::highlight::Rows;
 use super::split::Parse;
 use std::sync::Arc;

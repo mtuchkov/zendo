@@ -1,6 +1,6 @@
 use super::super::tests::fresh;
-use super::super::*;
-use super::*;
+use super::super::{Event, How, Kind, Line, Msg, Post, State, now_ms};
+use super::keep;
 
 const H: u64 = 3600 * 1000;
 const NOW: u64 = 1_000 * 24 * H;

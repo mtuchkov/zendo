@@ -2,7 +2,7 @@
 //! chain of the chunks of the run that the cache has, and parses the chunks that it does not have,
 //! or whose kinds it dropped, from the nearest checkpoint before them (DOC-3, TICKET-9). Before
 //! each parse it asks whether a window still wants the run, and stops when none does (TICKET-10).
-use super::*;
+use super::{Arc, Ask, Carry, ChunkKinds, Decor, key, start_in, weight};
 use crate::text::highlight;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

@@ -1,6 +1,9 @@
 //! The backups that wait, alone (COMP-4).
 use super::view::{Window, last_scroll};
-use super::*;
+use super::{
+    BTreeMap, BaseHash, Cmd, Conflicts, Found, Light, Lost, Msg, Out, PathBuf, Row, Side, Stamp,
+    Version, Versions, View, lost, window,
+};
 use std::time::{Duration, SystemTime};
 
 fn path() -> PathBuf {

@@ -1,6 +1,6 @@
 //! What the library of documents tells the root (COMP-3, ADR 0008): one router for each of its
 //! out-messages.
-use super::*;
+use super::{App, Cmd, Commands};
 use crate::core::library::Out;
 
 /// What the library tells the root: a flash, a file op, and what a file that went, moved or came

@@ -1,7 +1,7 @@
 //! The notes of the notes repo in the tree (FILES-25): a `notes` folder at the top of the structure
 //! view, or of the docs view when the repository has no main materials. Its rows hold absolute
 //! paths, so `root.join(rel)` opens the file in the notes repo.
-use super::*;
+use super::{Kind, Node, Row, Tree, View};
 
 impl Tree {
     /// The `notes` folder and, when it is open, its files; empty in the other views.

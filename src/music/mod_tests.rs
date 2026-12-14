@@ -1,4 +1,4 @@
-use super::*;
+use super::{Arc, Cmd, Control, Music, Output, Player, State, follow, synth};
 use crate::setup::config::UserConfig;
 
 // LOFI-11: without the setting the music is on and zendo has not asked yet; `music = false` keeps

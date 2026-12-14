@@ -1,7 +1,7 @@
 //! A file that the user opens from the file tree works like a note: read, write, and Claude.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::Path;
 use std::time::{Duration, Instant};

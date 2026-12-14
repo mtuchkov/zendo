@@ -1,6 +1,12 @@
 //! The pointer in the app: the root gives it its messages and does what it tells (COMP-3,
 //! COMP-5, COMP-6).
-use super::*;
+use super::{App, Cmd, Commands, Msg, PointerMsg, paste_text, pointer_msg};
+use crate::core::pointer::Context as PointerContext;
+use crate::text::select::Region;
+use crate::text::select::Selection;
+use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::KeyEvent;
+use ratatui::crossterm::event::KeyModifiers;
 use ratatui::layout::Rect;
 
 /// The app with a final selection of the note.

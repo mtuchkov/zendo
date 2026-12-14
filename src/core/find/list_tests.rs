@@ -1,7 +1,8 @@
 //! The lists of the find panel from values (COMP-4, CORE-4): the answers of the worker, the titles
 //! and the library come as messages, and the test checks the message `Listed` that the panel makes
 //! of them, with no other component, no file, no thread and no wait.
-use super::*;
+use super::{DateTime, Find, Library, Local, Msg, PathBuf, listed};
+use crate::core::find::msg::News;
 use crate::docs::find_rules::FindRules;
 use crate::docs::grep::{Hit, Out, Snippet};
 

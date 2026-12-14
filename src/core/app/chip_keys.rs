@@ -1,6 +1,6 @@
 //! The chip window of the chat input at the root: its messages with the commands of the runtime,
 //! and its keys (CLAUDE-48 to CLAUDE-65). The chat tools under the input are in `tools`.
-use super::*;
+use super::{ALL_KEY, App, Cmd, Commands, KeyCode, KeyEvent, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
 
 /// A message of the chip window of the chat input of session `session`: the runtime opens
 /// the file of a chip, and a line goes to the status bar (COMP-3).

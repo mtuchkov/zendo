@@ -2,8 +2,8 @@
 //! name, or `K`, shows the type and the documentation that the mock language server gives, over the
 //! code; a move off the name, a key or the wheel over the code hides it.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{MAIN, Mock, click_on, mock, read_cursor, ready, rust};
+use common::{draw, key, until, until_mut};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use serde_json::{Value, json};
 use std::time::Duration;

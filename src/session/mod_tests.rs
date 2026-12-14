@@ -1,5 +1,5 @@
 //! The terminals as a service: what wakes the loop.
-use super::*;
+use super::{Change, Cli, Duration, News, Sessions, shell, stops};
 
 /// A clean folder of the test `name`.
 fn folder(name: &str) -> std::path::PathBuf {

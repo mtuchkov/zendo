@@ -1,6 +1,6 @@
 //! The mouse over a terminal or a Claude Code session, in the chat pane or on the full screen
 //! (docs/zendo/terminal/terminal-mouse.md).
-use super::*;
+use super::{App, Commands, Focus, MouseButton, MouseEvent, MouseEventKind, Pointed, PointerMsg, Rect, Region, Selection, Under};
 use crate::session::{keys, mouse};
 
 /// Give the event to the program of the session under the pointer: a program that reports the

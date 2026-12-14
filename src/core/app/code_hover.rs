@@ -9,7 +9,11 @@
 //! pointer on the hover keeps it: the wheel scrolls it, and a drag selects its text, which the
 //! release copies as each mouse selection (NAV-13). A move while the window has no focus counts
 //! for nothing.
-use super::*;
+use super::{
+    Answer, App, Commands, Focus, Instant, KeyCode, KeyEvent, Kind, NavMsg, NavOut, Pane, Pass,
+    Pointed, PointerMsg, Region, Spot, Target, Want, reader_at, served, spot, text, write_place,
+    writes_code,
+};
 use crate::core::app::write_rows::cursor_span;
 use crate::core::nav::hover::{Here, Msg, Name, Out, Shown};
 #[path = "code_hover_lay.rs"]

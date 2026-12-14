@@ -1,5 +1,7 @@
 //! The board alone (COMP-4).
-use super::*;
+use super::{
+    Again, BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session,
+};
 
 /// The commands among the outs of a step of the board.
 fn commands(out: &[Out]) -> Vec<&Cmd> {

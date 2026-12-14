@@ -1,7 +1,7 @@
 //! The back button of the navigation history: left of the line where the last move landed, while
 //! that place is the current one, in read mode, in the margin of the note pane
 //! (docs/zendo/panes/jumps.md: JUMP-1, JUMP-2; docs/zendo/panes/history.md).
-use super::*;
+use super::{App, Cache, Focus, Frame, Mode, Paragraph, Rect, Style, Theme, read_geometry};
 use crate::text::select::Region;
 
 /// The forms of the button, widest first: the mark, its width, and the gap before the text.

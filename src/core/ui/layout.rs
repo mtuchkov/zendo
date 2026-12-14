@@ -1,5 +1,5 @@
 //! The layout: which side panels show, their widths, the top bar.
-use super::*;
+use super::{ALL_KEY, App, Cache, Focus, Frame, Line, Mode, Modifier, Note, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled};
 use crate::core::side::Side;
 
 /// The width of a pane: the one you dragged, else a default.

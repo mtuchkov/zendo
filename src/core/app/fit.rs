@@ -1,7 +1,7 @@
 //! The corrections that follow the geometry of the screen. They run at the end of each `update`,
 //! with the same `layout` that the view draws into, so the model is correct before the draw
 //! (LAYOUT-3).
-use super::*;
+use super::{App, At, Commands, Focus, Mode, Pass, Rect, Target, ViewMsg, overlays, rekey};
 
 /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
 /// with the cache of the view `decor`, which the runtime fills (DOC-3).

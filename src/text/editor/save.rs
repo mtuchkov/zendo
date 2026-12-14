@@ -3,7 +3,7 @@
 //! knows the lines that changed since the last save, the lines before them and after them come
 //! from the text of that save in one copy each, with no walk over each line, and the diff of the
 //! loglet scans only the bytes between them.
-use super::*;
+use super::{Editor, History, Op, Shared};
 
 /// The lines that changed since the text of the last save, which was the text of the editor: the
 /// lines of that text, and the lines at the start and at the end that each change since kept

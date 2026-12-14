@@ -1,6 +1,9 @@
 //! The change of a key alone (COMP-4): each test gives the model and a message, and checks the
 //! model and the out-messages.
-use super::*;
+use super::{
+    Api, Choice, Cmd, FloatButton, Instant, Key, KeyFloat, KeySeq, KeyTarget, Keymap, KeysNow,
+    Look, Msg, Names, Out, Pane, Rekey, Shown, hints, view,
+};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

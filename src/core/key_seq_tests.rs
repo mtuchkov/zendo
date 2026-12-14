@@ -1,5 +1,5 @@
 //! The sequences of keys as a component (COMP-4): a model and its messages, and what each key is.
-use super::*;
+use super::{Key, KeyCode, KeyEvent, KeySeq, Keymap, Msg, Pane, Seq};
 use ratatui::crossterm::event::KeyModifiers;
 
 fn press(c: char) -> KeyEvent {

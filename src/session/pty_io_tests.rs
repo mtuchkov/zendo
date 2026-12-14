@@ -1,5 +1,5 @@
 //! The output of a program on its screen.
-use super::*;
+use super::{Mutex, Shared, shown};
 use crate::session::pty::Replies;
 use std::num::NonZeroU16;
 

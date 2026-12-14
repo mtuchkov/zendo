@@ -1,4 +1,4 @@
-use super::*;
+use super::{SAY_DIFFERENTLY, SAY_HERE, cursor_place, default_question, paragraph, paragraph_after, paragraph_before, say_context, with_the_idea};
 
 const DOC: &str = "# T\n\nOne a.\nOne b.\n\nTwo.\n\n\nThree a.\nThree b.";
 

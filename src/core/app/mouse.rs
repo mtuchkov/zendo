@@ -1,5 +1,5 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
-use super::*;
+use super::{App, Commands, Focus, Mode, MouseButton, MouseEventKind, Overlay, Pass, Pointed, PointerMsg, Rect, Region, SESSIONS, Selection, TabMsg, Target, overlays};
 
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and
 /// the sequence of keys that waits drops (NAV-19).

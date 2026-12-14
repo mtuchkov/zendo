@@ -1,6 +1,6 @@
 //! A key of the keymap: one key, or a sequence of two keys written with a space, as `g d`
 //! (docs/zendo/panes/code-keys.md, NAV-19).
-use super::*;
+use super::{ACTIONS, Action, Key, KeyCode, KeyEvent, Keymap, Pane};
 
 /// What stands between the keys of one action where they are listed: a space stands inside a
 /// sequence, as `g d` (NAV-19).

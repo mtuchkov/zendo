@@ -1,4 +1,4 @@
-use super::*;
+use super::{Build, PathBuf, build, live};
 
 /// A folder of its own for a test; an earlier run of the test leaves nothing.
 fn dir(name: &str) -> PathBuf {

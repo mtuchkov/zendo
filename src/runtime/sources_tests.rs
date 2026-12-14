@@ -1,5 +1,8 @@
 //! The sources with real threads and a real folder.
-use super::*;
+use super::{
+    Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Seen, Sources, Sub,
+    ToldTree, Watched,
+};
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::within_three_runs_now;
 use std::sync::atomic::{AtomicUsize, Ordering};

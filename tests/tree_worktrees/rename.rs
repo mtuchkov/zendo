@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use common::*;
+use common::{app, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;

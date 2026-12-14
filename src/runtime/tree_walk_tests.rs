@@ -1,5 +1,5 @@
-use super::*;
-use proptest::prelude::*;
+use super::{BTreeMap, BTreeSet, Path, PathBuf, Scan, SystemTime, Walk, Walked, Want};
+use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 
 /// A folder of its own for a test, empty: what an interrupted run left goes first.
 fn folder(name: &str) -> PathBuf {

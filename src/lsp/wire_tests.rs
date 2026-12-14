@@ -1,7 +1,7 @@
 //! The frames of the protocol on the pipes of a language server (part of LSP-1, LSP-4: a broken
 //! message does not end the client).
 
-use super::*;
+use super::{Frames, Item, MAX_HEADER, frame, pump};
 use serde_json::json;
 
 fn all(frames: &mut Frames) -> Vec<Item> {

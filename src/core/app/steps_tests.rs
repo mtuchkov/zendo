@@ -1,5 +1,5 @@
 //! The view of a click on the file of a step.
-use super::*;
+use super::{App, Commands, Mode, view_of};
 
 /// A change of one part of the model.
 type Part = fn(&mut App, &mut Commands);

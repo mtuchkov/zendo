@@ -1,6 +1,6 @@
 //! The names of pasted images, joined with the app: a pasted image and the events of its
 //! throwaway session become messages of the agent group (CLAUDE-37 to CLAUDE-39).
-use super::*;
+use super::{App, Cmd};
 use crate::agent::Event;
 use crate::core::app::LinkMsg;
 use crate::core::images::Msg as ImagesMsg;

@@ -1,4 +1,4 @@
-use super::*;
+use super::{io, meet_halfway, update};
 use std::path::PathBuf;
 
 /// A clean folder of the test `name`, with its lock folder: what an interrupted run left goes first.

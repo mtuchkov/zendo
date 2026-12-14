@@ -1,5 +1,5 @@
 //! The helpers of the tests of the language servers in the core, and the tests of the types.
-use super::*;
+use super::{Duration, Instant, Key, Kind, Language, Looked, Lsp, LspCmd, Msg, News, Out, PathBuf, Run, Seen, State, Want, client, server_name};
 use crate::lsp::client::{End, Event, Progress};
 
 /// The time of the start of the tests.

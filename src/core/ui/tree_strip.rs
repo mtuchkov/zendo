@@ -1,6 +1,8 @@
 //! The strip of view letters on the left edge of the tree, and its hint after `v`
 //! (files-view-column.md: FILES-68, FILES-70 to FILES-74).
-use super::*;
+use super::{
+    App, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr,
+};
 use crate::docs::tree::View;
 
 /// The width of the strip: one column of letters and one empty column.

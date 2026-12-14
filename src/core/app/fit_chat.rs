@@ -3,7 +3,7 @@
 //! pane lays the items of its window and of a screen around it, keeps its cursor on its text and
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
-use super::*;
+use super::{App, Focus, Pass, ViewMsg};
 use crate::core::transcript::Msg as TranscriptMsg;
 
 /// What the chat of the screen shows: the transcript in the chat pane, `width` by `height`, or the

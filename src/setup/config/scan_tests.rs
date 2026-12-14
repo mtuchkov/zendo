@@ -1,4 +1,4 @@
-use super::*;
+use super::headers;
 use crate::setup::config::read::read_text;
 
 fn heads(text: &str) -> Vec<usize> {

@@ -1,6 +1,6 @@
 //! The music component in the app (docs/zendo/lofi.md): the parent gives it its messages and
 //! does what it tells (COMP-3, COMP-5).
-use super::*;
+use super::{App, Cmd, Commands, KeyCode, KeyEvent, Pointed, Setting, Target};
 use crate::core::music::{Msg as MusicMsg, Out as MusicOut};
 
 /// A message of the music: its out-messages go to the status bar and to the config.

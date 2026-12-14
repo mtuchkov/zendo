@@ -1,6 +1,6 @@
 //! The view of the chat pane without an app (ADR 0008).
 use super::settle::parent::send;
-use super::*;
+use super::{ChatView, Msg, Out, Threads};
 use crate::text::ink::{Ink, Row, piece};
 
 /// The fit of the rows `rows` of a thread with no items, in a view of `h` rows.

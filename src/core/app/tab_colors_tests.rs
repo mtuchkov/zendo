@@ -1,5 +1,7 @@
 //! The colors of the tabs without the runtime.
-use super::*;
+use super::{App, Cmd, Commands, PathBuf, follow_whose};
+use crate::core::app::app_config::Config;
+use std::path::Path;
 
 // TABS-6, TABS-21, TABS-22: the key of a tab names its file with no `.` and no `name/..`: a path
 // that goes out of the repository through `..` is outside, one that stays in it is a path of it.

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Ask, Msg, Path, PathBuf, Told, perform, resolved, uncommitted};
 
 /// A folder of its own for each test, empty at its start.
 fn dir(name: &str) -> PathBuf {

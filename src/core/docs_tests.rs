@@ -1,5 +1,5 @@
 //! The docs group without the root (COMP-4, COMP-7).
-use super::*;
+use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
 use crate::core::app::Cmd;
 use crate::core::library::{Msg as FilesMsg, Out as Effect};
 use crate::core::shared::BaseHash;

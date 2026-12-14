@@ -1,4 +1,4 @@
-use super::*;
+use super::{DEFAULT_TIMEOUT, TIMEOUT, args, entries, hash_of, hooks};
 
 // CODEXCLI-6: zendo computes the hash of a hook as Codex 0.176 does. The pairs are from the tests of
 // Codex: codex-rs/core/tests/suite/hooks.rs at rust-v0.176.0, lines 5189-5192 and 5241-5258; a

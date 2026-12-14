@@ -1,5 +1,5 @@
 //! The changes of a worktree as git tells them (FILES-83, FILES-87).
-use super::*;
+use super::{Change, ChangeKind, Link, Path, changes, diff, parse, with_new};
 
 fn kinds(changes: &[Change]) -> Vec<(String, ChangeKind)> {
     changes.iter().map(|c| (c.rel.display().to_string(), c.kind.clone())).collect()

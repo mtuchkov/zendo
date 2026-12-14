@@ -2,7 +2,7 @@
 //! its file, add its result to the question; and the output of a command (docs/zendo/activity.md).
 
 use crate::common;
-use common::*;
+use common::{app, ask_slow, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};

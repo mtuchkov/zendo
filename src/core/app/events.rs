@@ -1,5 +1,5 @@
 //! Events from the agent.
-use super::*;
+use super::{App, CONTINUE, Cmd, Commands, Event, Item, RECAP_PREFIX, SESSIONS, ToolUse, agent};
 use crate::core::agent::Out as AgentOut;
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
 

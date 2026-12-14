@@ -3,7 +3,7 @@
 
 use crate::common;
 use common::claude::{MockClaude, mock_claude};
-use common::*;
+use common::{app, config, ctrl, draw, key, on_branch, open_step, repo, saved, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;

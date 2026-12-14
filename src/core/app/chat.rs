@@ -1,5 +1,5 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
-use super::*;
+use super::{ALL_KEY, App, Attachment, ChatMsg, Cmd, Commands, Focus, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held, state};
 
 pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
     if app.agent.link().running() || app.cfg.offline {

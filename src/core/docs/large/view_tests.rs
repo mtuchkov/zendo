@@ -1,4 +1,4 @@
-use super::*;
+use super::{Move, View};
 
 fn view(height: usize) -> View {
     View::new(1, "/docs/big.log".into(), height)

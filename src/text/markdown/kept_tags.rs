@@ -2,7 +2,7 @@
 //! a start outside a code fence and inside one, so that a key scans only the lines that it
 //! changed; the tags of the document are put together again only when a block with tags or with a
 //! fence comes or goes.
-use super::*;
+use super::{Block, Kept, Mark};
 use crate::docs::notes::{add_tag, line_tags};
 
 /// The tags of the lines of a block, as `tags_in` finds them.

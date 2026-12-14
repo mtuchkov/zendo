@@ -1,6 +1,6 @@
 //! The transcript in the rows of the items of a thread: the cursor, the selection and the keys
 //! cross the items.
-use super::*;
+use super::{Shown, Transcript};
 use crate::core::app::shown::tests::{W, block, laid, numbered};
 use crate::core::app::Item;
 use crate::core::transcript::{Frozen, FrozenMsg};

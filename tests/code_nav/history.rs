@@ -2,8 +2,8 @@
 //! navigation and opens are moves; `read.jump_back` and `read.jump_forward` walk them through
 //! documents, notes and code, and each agent session has its own history.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{Mock, click_on, ctrl_click, current, location, mock, read_cursor, rust, shows};
+use common::{after_a_pause, config, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::json;
 use std::path::Path;

@@ -1,6 +1,6 @@
 //! The keys of every one-line text field: find, search, the tree filter, a file name. The field
 //! does the text; the app does the clipboard (TEXT-1, TEXT-2, TEXT-3).
-use super::*;
+use super::{App, Cmd, Commands, KeyEvent, Mode, Overlay, PasteInto, PathBuf, held};
 use crate::text::field::Typed;
 
 /// The field that a key goes to.

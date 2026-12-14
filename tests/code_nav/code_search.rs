@@ -3,8 +3,8 @@
 //! and the symbols of the project in the Symbols tab of the find panel, and the backgrounds of the
 //! occurrences of the name under the cursor.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{Mock, click_on, location, mock, read_cursor, ready, rust, uri};
+use common::{draw, key, typ, until, until_mut};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serde_json::{Value, json};
 use std::path::Path;

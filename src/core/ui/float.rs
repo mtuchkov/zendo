@@ -1,6 +1,6 @@
 //! The new note in a float: the screen behind in dim colors, without key hints, and the float over
 //! the note pane (FLOAT-2, FLOAT-6 to FLOAT-9).
-use super::*;
+use super::{App, Block, Cache, Clear, Focus, Frame, Line, Paragraph, Pass, Rect, ScreenLayout, Span, Style, Theme, UnicodeWidthStr, draw_selection, draw_write};
 use ratatui::layout::Margin;
 
 /// The margin of the float on each side of the text column (FLOAT-8).

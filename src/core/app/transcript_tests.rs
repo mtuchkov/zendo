@@ -1,4 +1,4 @@
-use super::*;
+use super::{Instant, Shown, Transcript};
 use crate::text::ink::{Ink, Row, piece};
 
 /// The rows of a transcript with no items: the lines `rows`.

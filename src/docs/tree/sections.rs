@@ -1,7 +1,7 @@
 //! The structure view: the main materials of `project-structure.toml`, in its order. A material
 //! with one folder shows the folder as a tree; a material with more locations shows the files of
 //! all of them as one flat list.
-use super::*;
+use super::{Kind, Path, PathBuf, Row, Structure, Tree};
 use crate::docs::structure::{Entry, path_covers};
 
 /// The row of a main material: its first location.

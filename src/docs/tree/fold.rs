@@ -1,6 +1,6 @@
 //! Folding: one folder or main material, all of them, and the folders above a file. Every folder
 //! and main material starts closed (FILES-56).
-use super::*;
+use super::{BTreeSet, Path, PathBuf, Tree, section_id};
 
 impl Tree {
     /// Open every folder on the way to `rel` and select it.

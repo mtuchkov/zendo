@@ -1,4 +1,4 @@
-use super::*;
+use super::{BLOCK, LineIndex};
 
 /// The index of `text` with blocks of `block` bytes, fed in chunks of `size` bytes.
 fn index_in_chunks(text: &str, block: u64, size: usize) -> LineIndex {

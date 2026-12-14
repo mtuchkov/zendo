@@ -2,7 +2,7 @@
 //! and a restart; a chip whose file is gone is red and goes without its file.
 
 use crate::common;
-use common::*;
+use common::{app, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

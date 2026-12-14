@@ -2,7 +2,7 @@
 //! the state of its Claude Code session, and what the link to the agent tells. The fit lays them
 //! and the model of the chat view holds them; the view colors them and fills their places at the
 //! draw (VIEW-1, VIEW-8, KEYMAP-11).
-use super::*;
+use super::{ALL_KEY, App, Pass, SESSIONS, info};
 use crate::core::transcript::lay::after;
 use crate::text::ink::Row;
 

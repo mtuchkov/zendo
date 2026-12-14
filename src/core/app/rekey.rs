@@ -2,7 +2,7 @@
 //! keys go to the component `core::rekey` as its messages, and the root does what it tells: the
 //! commands for the runtime, the keymap that a write left, and the float in the stack of the
 //! overlays (COMP-3, COMP-7).
-use super::*;
+use super::{App, Cmd, Commands, Focus, KeyEvent, Mode, Overlay, Pointed, Target, overlays};
 use crate::core::rekey::Msg as RekeyMsg;
 use crate::core::rekey::Out as RekeyOut;
 

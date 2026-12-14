@@ -2,7 +2,7 @@
 //! note pane holds the document in read mode too, and the read view shows that text.
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, open_step, read_view_is, repo, saved, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{Focus, Msg};
 use zendo::core::editor::Msg as EditorMsg;

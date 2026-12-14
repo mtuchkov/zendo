@@ -1,4 +1,4 @@
-use super::*;
+use super::{Duration, Instant, PathBuf, SyncLock, holder, stale_index_lock};
 
 fn fresh(name: &str) -> PathBuf {
     let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-lock-{name}-{}", crate::runtime::test_folder::tag())));

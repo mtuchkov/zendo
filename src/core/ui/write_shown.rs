@@ -3,7 +3,7 @@
 //! DOC-10, BUDGET-1); before the model holds the text of the editor, a draw that comes before the
 //! first fit, the view shows the head over an empty text, a placeholder (VIEW-7).
 use super::write_window::{Window, WindowOf, window};
-use super::*;
+use super::{App, Line, Pass, Rect, Style, Theme, code, float_date, markdown, note_head, title_rows, write_key};
 use crate::core::app::write_rows::{self, RowSpan};
 
 /// Write mode of the document of the editor at a width: its rows, and the spans of the source

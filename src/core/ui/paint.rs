@@ -1,5 +1,5 @@
 //! Backgrounds: the cursor line, the selection, and the area past the word limit.
-use super::*;
+use super::{App, Block, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, delta, markdown};
 
 /// From the row of the word after the limit down, the whole pane is slightly red; the left margin
 /// says why, and how to split the document.

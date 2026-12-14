@@ -1,5 +1,5 @@
 //! The find panel without an app (COMP-4).
-use super::*;
+use super::{Cmd, Find, FindItem, FindMode, Msg, News, Out, PathBuf, WorkerCmd, default_ids, grep};
 use crate::docs::grep::Ask;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

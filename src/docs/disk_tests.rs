@@ -1,5 +1,5 @@
 //! The reads of the disk and of git for the core, with real files.
-use super::*;
+use super::{Opened, Path, PathBuf, Source, changed_files, open_chip, read, recap_input, repo_files};
 
 /// A repository of its own for a test, without what an earlier run left.
 fn repo(name: &str) -> PathBuf {

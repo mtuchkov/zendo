@@ -1,4 +1,4 @@
-use super::*;
+use super::{DEFAULT_PROMPT, State};
 
 // CLAUDE-9: the default prompt does not tell the agent to write into the note of the user; the
 // agent edits a note only when the user asks for it.

@@ -1,6 +1,6 @@
 //! The model of the read of the file of a step click that waits for its answer (INTER-9,
 //! TICKET-1): the root asks and opens with it (`steps.rs`).
-use crate::core::app::*;
+use crate::core::app::{Latest, Ticket};
 
 /// The read of the file of the latest click on a step, and the view of that click. The file opens
 /// only in the view of its click: an answer that comes after the user changed the view, by any

@@ -1,4 +1,4 @@
-use super::*;
+use super::{change_file, left_backups, left_of};
 use std::path::PathBuf;
 
 /// A clean folder of the test `name` with a config file `text`, and its lock folder.

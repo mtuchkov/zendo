@@ -1,5 +1,5 @@
 //! The theme picker and the keys help.
-use super::*;
+use super::{App, Block, Cache, Clear, Constraint, Frame, Layout, Line, Modifier, Paragraph, Rect, ScreenLayout, Span, Style, THEMES, Theme, UnicodeWidthStr, draw_chip_view, draw_find, markdown};
 use crate::core::help::KeyHelp;
 
 pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {

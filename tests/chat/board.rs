@@ -2,7 +2,8 @@
 //! board-watch.md): the MCP server of one session writes, the zendo app delivers to another.
 
 use crate::common;
-use common::*;
+use common::waits::WITHIN;
+use common::{ctrl, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};

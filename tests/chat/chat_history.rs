@@ -2,7 +2,7 @@
 //! and `up` and `down` in the chat input (docs/zendo/chat-history.md).
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, key, repo, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;

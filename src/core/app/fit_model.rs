@@ -1,6 +1,6 @@
 //! The rows of the note pane in the model, in read mode and in write mode: up to the screen and
 //! the margin (DOC-10), and the blocks of the window rendered before the view draws them (DOC-25).
-use super::*;
+use super::{App, Commands, FITS, Pass, Rect, margin, written_column};
 use std::ops::Range;
 
 /// The rows of the read view in the note pane, which the model keeps: they follow the text of the

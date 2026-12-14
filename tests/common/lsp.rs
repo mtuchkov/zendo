@@ -1,6 +1,9 @@
 //! A repository of a test with the mock language server (ADR 0037): the mock, named
 //! `rust-analyzer` by a link, its script and its log, and the config that names it in `[lsp.rust]`.
-use super::*;
+use super::{
+    App, Config, KeyModifiers, Path, PathBuf, Terminal, TestBackend, config, draw, make_repo, until,
+};
+use crate::common::waits::wait_for_async;
 use serde_json::{Value, json};
 use zendo::core::lsp::State;
 

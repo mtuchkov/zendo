@@ -1,4 +1,7 @@
-use super::*;
+use super::{AgentMsg, App, Question, Then, close_fork, ids, io, open_tab, session_key, sides_msg};
+use crate::core::app::ALL_KEY;
+use crate::core::app::cmd::Cmd;
+use crate::core::app::msg::Msg;
 use crate::core::side_chats::{Cmd as ForkCmd, Msg as SidesMsg, Told};
 
 /// The ticket of the question for the number of a fork of agent session 0 among `cmds`.

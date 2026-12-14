@@ -1,7 +1,7 @@
 //! The last kinds of the lines of a document (VIEW-7): while the new kinds of an edited chunk are on
 //! their way, the view shows the last kinds of each line, under its text, so that a line that moved
 //! keeps its own; and the line that an edit changed has the last kinds of its place.
-use super::*;
+use super::{Ask, CHUNK, ChunkKinds, Decor, Kinds};
 
 impl Decor {
     /// The last kinds of the line `line` of the document `doc` in `lang`: what the view shows on

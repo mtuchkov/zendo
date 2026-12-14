@@ -1,7 +1,7 @@
 //! The side chats of the app: open one, fork its thread at its first question, show and close it
 //! (ASIDE-1 to ASIDE-24, ADR 0032). The side chats component keeps the tabs; the root asks the
 //! agent for the forks and moves the questions between the inputs and the threads.
-use super::*;
+use super::{App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, composer, session_key};
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::side_chats::{Msg as SidesMsg, Out as SidesOut, fork_id, is_side};
@@ -207,4 +207,4 @@ pub(crate) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
 
 #[path = "side_chat_keys.rs"]
 mod keys;
-pub(crate) use keys::*;
+pub(crate) use keys::{click_side_tab, close_children_of, may_start_thread, side_refuses, step_tab};

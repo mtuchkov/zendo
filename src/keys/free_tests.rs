@@ -1,4 +1,5 @@
-use super::*;
+use super::{Clash, KeyCode, KeySeq, Keymap, Pane, begins, checked, clash, frequent, related, suggest};
+use crate::keys::KeyConfig;
 
 fn key(s: &str) -> KeySeq {
     KeySeq::parse(s).expect("a key")

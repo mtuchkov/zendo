@@ -2,7 +2,7 @@
 //! `enter` opens the link under the cursor in a tab, at its line; a web address goes to the program
 //! of the system.
 use crate::common;
-use common::*;
+use common::{app, draw, follow_out, key, repo, status_bar};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

@@ -1,5 +1,6 @@
 //! The lines of the base window (FILES-92, FILES-95).
-use super::*;
+use super::{INNER, ROWS, body};
+use unicode_width::UnicodeWidthStr;
 use crate::core::base_pick::{Answer, BasePick, Cmd, Label, Msg, Out};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

@@ -1,4 +1,4 @@
-use super::*;
+use super::ChatPane;
 use crate::agent::Attachment;
 use crate::core::app::{Outgoing, session_key};
 use std::path::PathBuf;

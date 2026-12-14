@@ -1,6 +1,6 @@
 //! AGENTS.md, Tests: a test removes its folder at its end and the leftovers of an interrupted
 //! earlier run at its start.
-use super::*;
+use super::{PathBuf, TAKEN, lock_of, locks, own, real_parent, tag, temp, waits_for};
 
 // The name of a folder is the same in each run, so the start of a test finds what an earlier
 // run left; the end of the test, here the end of its thread, removes the folder, also after a

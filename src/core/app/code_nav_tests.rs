@@ -1,5 +1,6 @@
 //! Code navigation without a server: the keys of the layer `code` and the words of the flash line.
-use super::*;
+use super::{Commands, KeyCode, KeyEvent, Kind, Pane, applies, ask, code_key, layer_takes, no_place, writes_code};
+use ratatui::crossterm::event::KeyModifiers;
 
 fn ev(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
     KeyEvent::new(code, modifiers)

@@ -5,7 +5,7 @@
 //! A document records only what zendo saved: each save is one operation (UNDO-16), and the text
 //! that is not saved yet stays out of the loglet. A change of the file by another writer is
 //! appended as one external operation (UNDO-6).
-use super::*;
+use super::Editor;
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
 use crate::text::shared::Shared;

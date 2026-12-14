@@ -1,5 +1,5 @@
 //! Versions and upgrades: from GitHub or from a local clone.
-use super::*;
+use super::{BTreeMap, Build, HTTPS_REPO, Out, Path, PathBuf, SSH_REPO, UPDATE_EVERY, after_upgrade, config, run};
 
 /// The commit this binary was built from: put in by build.rs, else the one
 /// `cargo install --git` recorded.

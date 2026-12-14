@@ -1,5 +1,5 @@
 use super::super::tests::{fresh, other};
-use super::*;
+use super::{Ctx, Event, Out, Value, call};
 use crate::board::How;
 use serde_json::json;
 

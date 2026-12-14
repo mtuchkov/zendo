@@ -4,7 +4,8 @@
 
 use crate::common;
 use common::claude::{mock_claude, mock_claude_with};
-use common::*;
+use common::{app, ctrl, draw, key, repo, typ, until};
+use common::waits::{looked_again, over, tick_until, within_three_runs_async};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Msg, Tools};
 
 fn doc(id: &str) -> String {
     id.to_string()

@@ -1,4 +1,4 @@
-use super::*;
+use super::{History, LastDoc, MAX_PLACES, Saved, Visit, Went};
 
 /// A place in `path` with the cursor on the source line `line`, from 0.
 fn at(path: &str, line: usize) -> LastDoc {

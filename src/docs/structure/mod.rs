@@ -53,7 +53,7 @@ pub struct Entry {
 }
 
 mod check;
-pub use check::*;
+pub use check::{FIX_PROMPT, FORMAT, Issue, Report, check, folder_list, quick_fix};
 
 /// `path = "docs"` or `path = ["docs/adr", "svc/*/docs/adr"]`.
 fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {

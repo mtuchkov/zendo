@@ -3,7 +3,8 @@
 //! the inputs of the "prompt sent" and "stop" hooks to the file of the session.
 
 use crate::common;
-use common::*;
+use common::{ctrl, draw, key, repo, typ};
+use common::waits::{looked_again, tick_until_told};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;

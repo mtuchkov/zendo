@@ -2,7 +2,8 @@
 //! its Codex mode in the place of `codex`, and a Codex home of each test.
 
 use crate::common;
-use common::*;
+use common::{config, ctrl, repo, typ};
+use common::waits::tick_until_told;
 use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::{Focus, session_key};

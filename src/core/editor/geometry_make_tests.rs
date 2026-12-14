@@ -1,7 +1,7 @@
 //! The geometry of a change is the geometry of the whole document (DOC-2, DOC-7, BUDGET-1).
 use super::super::{Change, Document};
-use super::*;
-use proptest::prelude::*;
+use super::{Kept, Rc, geometry, whole};
+use proptest::prelude::{BoxedStrategy, Just, ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert_eq, prop_oneof, proptest};
 
 /// The lines that a document is made of: each kind that markdown reads in its own way.
 fn line() -> BoxedStrategy<String> {

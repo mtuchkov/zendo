@@ -1,5 +1,5 @@
 //! The messages of the docs group whose outs the caller reads: the library and the writes.
-use super::*;
+use super::{App, Commands};
 
 /// A message of the docs group: the commands that it asks for go to the runtime, those of the
 /// library after the commands of the root but the ones that go with them; its other outs come back

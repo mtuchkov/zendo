@@ -1,7 +1,7 @@
 //! Jumps inside a document (docs/zendo/panes/jumps.md): a link to a place of the open document
 //! moves the cursor there, and a back button at that line, or `alt-left`, leads back.
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };

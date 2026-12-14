@@ -1,7 +1,7 @@
 //! The chat tools under the chat input (docs/zendo/chat-tools.md).
 
 use crate::common;
-use common::*;
+use common::{app, key, repo, select_open_document, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

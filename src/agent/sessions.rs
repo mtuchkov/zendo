@@ -1,6 +1,6 @@
 //! The sessions of the agent: open one for a key (a new one, or an earlier one that it loads), and
 //! close one that zendo no longer uses.
-use super::*;
+use super::{Agent, Arc, CloseSessionRequest, Event, LoadSessionRequest, NewSessionRequest, SessionConfigOption, SessionId, SetSessionConfigOptionRequest, Shared};
 
 pub(super) async fn open_session(
     cx: &agent_client_protocol::v1::ConnectionTo<Agent>,

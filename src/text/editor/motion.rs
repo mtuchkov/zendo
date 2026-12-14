@@ -1,5 +1,5 @@
 //! Cursor moves.
-use super::*;
+use super::{Editor, char_width};
 
 impl Editor {
     pub fn left(&mut self) {

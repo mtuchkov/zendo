@@ -1,5 +1,5 @@
 //! The failure of a command that panics, for each kind of answer.
-use super::*;
+use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
 
 fn panics(_: Cmd, _: &Context) -> Vec<Msg> {
     panic!("a defect in a command");

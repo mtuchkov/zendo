@@ -1,4 +1,4 @@
-use super::*;
+use super::{Proc, alive, group_exists, groups, may_stop};
 
 /// The processes of a fixture, one a line as `ps -o pid=,ppid=,pgid=,stat=,etime=,args=` prints
 /// them. A zombie runs no more: it does not count.

@@ -1,5 +1,5 @@
 //! The changes that a terminal tells by itself, with the times of the test (ASYNC-1, ASYNC-7).
-use super::*;
+use super::{Change, Duration, Instant, Look, Seen, State, Watch};
 
 fn at(start: Instant, ms: u64) -> Instant {
     start + Duration::from_millis(ms)

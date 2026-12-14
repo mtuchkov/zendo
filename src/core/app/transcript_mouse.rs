@@ -1,7 +1,7 @@
 //! The mouse in the chat transcript: a click places its cursor, the wheel scrolls it, also during
 //! a drag that selects its rows (PANES-50, ADR 0026). The pointer tells the rows of a drag and the
 //! drag at the edge of the pane (`core::pointer`, PANES-52).
-use super::*;
+use super::{App, Commands, PointerMsg};
 
 /// A click in the transcript: the keys go there, with the cursor under the pointer; a drag
 /// from here selects its rows (PANES-46, PANES-50).

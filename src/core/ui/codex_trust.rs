@@ -1,6 +1,6 @@
 //! The popup that asks whether Codex may trust the hooks of zendo (CODEXCLI-6, CODEXCLI-8): three
 //! answers, each with its key of the keymap (KEYMAP-11) and a click.
-use super::*;
+use super::{App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
 use crate::core::codex_trust::Answer;
 
 /// The text of the popup.

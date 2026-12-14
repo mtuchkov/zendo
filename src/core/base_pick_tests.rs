@@ -1,5 +1,5 @@
 //! The model of the base window of the worktree changed view (FILES-91 to FILES-99).
-use super::*;
+use super::{Answer, BasePick, Cmd, Found, Label, ListAct, Msg, Out, PathBuf, QuestionAct, Stage};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// A key with the actions of the default keymap.

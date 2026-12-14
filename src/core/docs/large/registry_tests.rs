@@ -1,4 +1,4 @@
-use super::*;
+use super::{LargeDocs, Msg, News, Out, Shape, Step};
 use crate::core::docs::large::{LargeCmd, Part, Scan};
 use crate::text::windows::LineIndex;
 

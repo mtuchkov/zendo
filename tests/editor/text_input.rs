@@ -2,7 +2,7 @@
 //! lists and code blocks; every one-line field has the keys of a text box (TEXT-1 to TEXT-11).
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Mode};
 use zendo::keys::{Keymap, Pane};

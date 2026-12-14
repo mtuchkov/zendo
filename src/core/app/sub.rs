@@ -2,7 +2,7 @@
 //! function of the model. The runtime starts the source of a new subscription, stops the one
 //! of a subscription that is gone, and the sources push their events as messages: the core
 //! does not poll (SUB-1, SUB-2, SUB-3).
-use super::*;
+use super::{App, BoardWatch, PathBuf};
 
 /// One source of events. Its kind is its identity (SUB-4); what it holds tells the source what
 /// to watch, and can change while the source runs.

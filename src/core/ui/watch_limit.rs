@@ -1,6 +1,6 @@
 //! The question of the limit of the watches of the tree (FILES-105): its words and its three
 //! answers over the screen, each with its key of the keymap (KEYMAP-11). Each answer takes a click.
-use super::*;
+use super::{App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
 use crate::core::watch_limit::Answer;
 
 /// The widest the question gets: the three answers fit in one row.

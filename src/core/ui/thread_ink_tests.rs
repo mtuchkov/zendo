@@ -1,10 +1,16 @@
 //! The layout of the items of the chat reads no theme (MODEL-7): the rows of an item with no
 //! theme, in the colors of each theme, are its render in that theme.
-use super::*;
+use super::{Item, Line, MessageChips, PLAY, Theme, agent_inked, user_inked};
+use unicode_width::UnicodeWidthStr;
+use crate::core::ui::theme::THEMES;
+use crate::text::markdown;
+use ratatui::style::Modifier;
+use ratatui::style::Style;
+use ratatui::text::Span;
 use crate::core::app::{Ask, ToolUse};
 use crate::core::transcript::lay::item_inked;
 use crate::core::ui::ink::tests::assert_cells;
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use std::time::Duration;
 
 const LINES: [&str; 24] = [

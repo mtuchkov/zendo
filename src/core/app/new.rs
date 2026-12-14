@@ -1,6 +1,6 @@
 //! Start: the first model and the first commands from the config, with no IO (CORE-6); the
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
-use super::*;
+use super::{AgentLink, App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::agent::api::Api;
 use crate::setup::config::UserConfig;
 

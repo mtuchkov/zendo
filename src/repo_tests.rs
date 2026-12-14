@@ -1,4 +1,4 @@
-use super::*;
+use super::{Limits, Path, PathBuf, git_dir, is_repo, root_within};
 use std::ffi::OsStr;
 
 /// A folder of the test `name`, empty: what an interrupted earlier run left is removed.

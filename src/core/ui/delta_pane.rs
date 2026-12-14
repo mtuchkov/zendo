@@ -1,5 +1,5 @@
 //! The delta pane.
-use super::*;
+use super::{App, Cache, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Region, Style, Theme, UnicodeWidthStr};
 
 /// Where the parts of the delta pane are in its area, and the diff that it shows: the same for
 /// `update`, which keeps the scroll in the rows, and for the draw (LAYOUT-2). The diff is the last

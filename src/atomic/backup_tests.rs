@@ -1,7 +1,7 @@
 //! The backup that waits on real files, each test in a folder of its own, with its lock files in a
 //! folder of their own beside it. A stop of zendo at a step is a panic in the disk of the test: no
 //! code of the step after it runs.
-use super::*;
+use super::{Disk, Locked, Step, disk, fs, io};
 use crate::atomic::{lock, try_lock};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};

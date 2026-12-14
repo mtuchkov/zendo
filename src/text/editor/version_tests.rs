@@ -1,7 +1,7 @@
 //! The version of the text: each change of the lines makes it greater (DOC-1), so that a cache of
 //! the view keyed by the editor and its version never holds the rows of another text.
-use super::*;
-use proptest::prelude::*;
+use super::{DateFormat, DateKey, Editor, SPARE_FROM, Since};
+use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 
 /// One action of a user or of the app on the editor: its kind and a number that picks its detail.
 type Action = (u8, usize);

@@ -1,4 +1,4 @@
-use super::*;
+use super::{AgentEnv, Command, Owner, Path, PathBuf, Terminal, Trust, UserConfig, run_env, untrusted};
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {

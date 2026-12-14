@@ -5,7 +5,7 @@
 //! that the cache of the view has, else none (DOC-3, DOC-6). A block that is not current shows its
 //! rows of the model as plain text. The words come from the sums of the blocks. In a code file a
 //! block is a line (DOC-8).
-use super::*;
+use super::{Line, Style, Theme};
 use crate::text::decor::Lit;
 use crate::text::markdown::{BlockState, BlockView, Kept};
 use std::ops::Range;

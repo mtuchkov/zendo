@@ -2,7 +2,7 @@
 //! code of the fences of a note, with their language. The blocks hold no highlight: the view takes
 //! it from its cache.
 use super::change::Change;
-use super::*;
+use super::{Kept, Mark, Parse, fence_info};
 use crate::text::decor::{CHUNK, Chunks, Run, Text, hashes};
 use std::ops::Range;
 

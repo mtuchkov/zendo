@@ -1,7 +1,7 @@
 //! The cursor of the journal of the board on a journal in a folder of each test (ADR 0021).
 use std::path::{Path, PathBuf};
 
-use super::*;
+use super::{Ask, BoardAsk, Cursor, Journal, Link, Msg};
 use crate::board::{Event, How, Kind, Line};
 
 /// A clean folder for the journal of the test `name`.

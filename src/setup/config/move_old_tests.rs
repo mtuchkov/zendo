@@ -1,4 +1,4 @@
-use super::*;
+use super::{Moved, Path, move_profiles, profile_file};
 use crate::setup::config::layers::load;
 
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.

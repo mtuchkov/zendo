@@ -1,4 +1,4 @@
-use super::*;
+use super::{FILE, Out, PathBuf, Paths, SECTION_MARKS, apply, project_changes, structure_from_template, user_changes, with_section};
 
 fn repo(name: &str, dirs: &[&str], files: &[&str]) -> PathBuf {
     let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-doctor-project-{name}-{}", crate::runtime::test_folder::tag())));

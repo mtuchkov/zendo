@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, prop, prop_assert, prop_assert_eq, proptest};
 
-use super::*;
+use super::{Edits, Line, Range, Windows};
 use crate::text::windows::{Kind, LineIndex, Read, Shape};
 
 /// The windows of `text` with the whole text in the head.

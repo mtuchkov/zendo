@@ -3,7 +3,7 @@
 //! the elements under the pointer, with the position inside each one. The core gets no
 //! coordinate of the screen (MOUSE-1, MOUSE-7).
 use crate::core::rekey::{FloatButton, KeyTarget};
-use super::*;
+use super::{Focus, KeyModifiers, MouseEventKind, PathBuf, Region};
 
 /// An element of the screen that the mouse can use.
 #[derive(Clone, Debug, PartialEq)]

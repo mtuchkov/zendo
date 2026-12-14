@@ -1,7 +1,7 @@
 //! The root side of the library of documents (COMP-3, COMP-7; ADR 0008): only this module and
 //! `library_said` name the messages of the library. Each function gives one message to the library
 //! through the docs group; the ones whose answer the caller reads give it back.
-use super::*;
+use super::{App, Commands, FileOp, KeyEvent, PathBuf, Place, Refusal, Ticket, Visible, Wrap};
 use crate::core::library::{Msg, Out};
 
 /// A message of the library, through the docs group; what it tells goes to the root.

@@ -4,7 +4,7 @@
 //! CODEXCLI-8). An answer counts until the state that it was about changes (CMD-32). After the
 //! upgrade of the top bar, the questions that it skipped come in popups (CMD-31). The component
 //! `codex_trust` decides; the root gives it its messages and does what it tells (COMP-3, COMP-5).
-use super::*;
+use super::{App, Cmd, Commands, PathBuf};
 use crate::core::codex_trust::{Msg as TrustMsg, Out as TrustOut};
 
 /// Codex of slot `n` waits for the answer whether its config trusts the hooks of zendo; each start

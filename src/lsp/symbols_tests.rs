@@ -1,7 +1,7 @@
 //! The answers about symbols as zendo types: the occurrences of a name (part of NAV-28), the calls
 //! of a function (part of NAV-29, NAV-33) and the symbols of the project (part of NAV-29, NAV-37).
 
-use super::*;
+use super::{Access, CallItem, Encoding, Occurrence, PathBuf, Value, files, json, letter, occurrences, raws, symbol_params, symbols};
 use std::path::Path;
 
 fn range(line: u32, from: u32, to: u32) -> Value {

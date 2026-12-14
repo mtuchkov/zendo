@@ -1,5 +1,5 @@
 //! Read mode: the cursor line and its keys.
-use super::*;
+use super::{App, Commands, Pass, PointerMsg, version};
 use crate::keys::ReadAct;
 
 #[path = "read_large.rs"]

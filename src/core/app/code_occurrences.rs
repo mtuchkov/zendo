@@ -5,7 +5,10 @@
 //! text (NAV-28). The core keeps the time of the rest (`core::nav::occ`), from the time of the
 //! messages. Nothing shows while the server reads the code, the cursor is on no name, or the
 //! document, its text or the tab changed (NAV-31).
-use super::*;
+use super::{
+    Answer, App, Commands, Focus, Instant, Kind, Mode, NavMsg, NavOut, Pass, Want, reader_at,
+    served, text,
+};
 use crate::core::nav::occ::{At, Msg, Out, Seen};
 
 /// The occurrences apply: the note pane has the focus and shows a file whose server runs, with no

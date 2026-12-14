@@ -1,5 +1,5 @@
 //! The version component in the app: a newer zendo and the upgrade at the quit (CMD-11).
-use super::*;
+use super::{App, Commands};
 
 /// A message of the version: its line goes to the status bar; for the upgrade the text is
 /// saved and zendo quits (COMP-3).

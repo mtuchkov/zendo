@@ -1,15 +1,15 @@
 //! The window of write mode from the blocks of the model is write mode of the whole text for the
 //! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
 use super::super::write_shown::spans_of;
-use super::super::read_window::tests::over_limit;
-use super::*;
+use crate::core::ui::read_window::tests::over_limit;
+use super::{BlockState, Kept};
 use crate::core::ui::ink::tests::styled_chars as cells;
-use super::super::*;
+use super::super::{Line, Theme};
 use super::{WindowOf, window};
 use crate::core::app::write_rows::{self, RowSpan};
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown::{Mark, render_block, render_live_blocks};
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest};
 
 /// The lines that a note is made of: each kind that markdown reads in its own way.
 fn line() -> impl Strategy<Value = String> {

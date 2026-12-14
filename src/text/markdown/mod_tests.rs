@@ -1,4 +1,5 @@
-use super::*;
+use super::{Ink, Mark, Rendered, TABLE_STRIPE, diff_lines, inline, plain, render, render_live};
+use unicode_width::UnicodeWidthStr;
 use crate::core::ui::theme::THEMES;
 use ratatui::style::Modifier;
 use ratatui::text::Line;

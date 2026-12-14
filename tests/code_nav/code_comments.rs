@@ -2,8 +2,8 @@
 //! read mode, the comments that the mock language server marks as documentation render as markdown
 //! in the code; with the server off every comment stays as it is.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{Mock, location, read_cursor, ready, shows};
+use common::{key, rekey, typ, until};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::style::Modifier;

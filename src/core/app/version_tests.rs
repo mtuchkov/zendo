@@ -1,5 +1,6 @@
 //! The document of the session without the runtime.
-use super::*;
+use super::{Cmd, Commands, LastDoc, Path, PathBuf, follow_session, holds, rename_session_docs};
+use crate::docs::notes::Note;
 
 /// The ticket of the open that `cmds` ask for.
 fn open_in(cmds: &Commands) -> u64 {

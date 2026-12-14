@@ -1,5 +1,5 @@
 //! Wrapping styled text to a width. The wrap reads no style: it carries the style of each piece.
-use super::*;
+use super::{Ink, Piece, Row, UnicodeWidthChar, UnicodeWidthStr, piece, width_of};
 
 /// Word-wrap pieces of text, each with a style, to `width` columns: the pieces of each row. The
 /// first row starts with `first`, the others with `rest`, in the default style. A token wider than

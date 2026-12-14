@@ -1,7 +1,7 @@
 //! The background line above the chat input: the background processes draw it, with a `×` to stop
 //! each, and under `⏷` the list of all of them (VIEW-1; docs/zendo/background.md: BG-1, BG-3,
 //! BG-8, BG-11, BG-12).
-use super::*;
+use super::{App, Cache, Frame, Rect, Style, Theme};
 
 /// The rows of the background area: the line, and the list while it is open.
 pub(crate) fn height(app: &App) -> u16 {

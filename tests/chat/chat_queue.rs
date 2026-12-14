@@ -1,7 +1,7 @@
 //! The queue of the chat: a question while the agent answers waits, and goes when the turn ends.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{CHAT_KEY, Focus, Item};
 use zendo::runtime::Driver as App;

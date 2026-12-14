@@ -4,7 +4,7 @@
 //! hashes, the diffs and the saves see the work of a save on the loop.
 
 mod common;
-use common::*;
+use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;

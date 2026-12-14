@@ -1,6 +1,6 @@
 //! The renders in the colors of a theme: the rows of the layout, which reads no theme (MODEL-7),
 //! styled by the theme.
-use super::*;
+use super::{Inked, Mark, Parse, Rendered, inked, inked_blocks, inked_live, raw_inked, split, wrap_with};
 use crate::core::ui::theme::Theme;
 use ratatui::text::{Line, Span};
 

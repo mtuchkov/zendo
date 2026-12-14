@@ -1,5 +1,6 @@
 //! A new base for the tree, the delta and the recap (FILES-100, WORK-16).
-use super::*;
+use super::{App, Cmd, Commands, Label, Msg, PathBuf, base_msg, set_base};
+use std::time::Instant;
 
 fn work_moves(app: &App) -> u64 {
     app.docs.work().base_moves()

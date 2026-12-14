@@ -1,6 +1,6 @@
 //! The keys of the date selector in the note in write mode, the float and the chat input: they come
 //! before every other key while the selector is on (TEXT-15, TEXT-16, TEXT-17).
-use super::*;
+use super::{App, Commands, KeyCode, KeyEvent};
 use crate::text::editor::DateKey;
 
 /// A key while the date selector is on. True when the selector took it.

@@ -3,7 +3,7 @@
 //! A document records only what zendo saves: its loglet goes to `.zendo/db.log.json` with each
 //! save, and comes back when the document opens in write mode. The undo of a change of another
 //! writer asks first.
-use super::*;
+use super::{App, Commands, KeyCode, KeyEvent, Path, Pointed, Target};
 use crate::core::shared::AfterWrite;
 
 /// The question before the undo of an external change (UNDO-12); it names the key of `no` from

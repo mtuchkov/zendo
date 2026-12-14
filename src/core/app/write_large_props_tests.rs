@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use proptest::prelude::*;
+use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 
 use crate::core::app::{App, Cmd, Commands, Focus, Msg};
 use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};

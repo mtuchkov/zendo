@@ -1,4 +1,4 @@
-use super::*;
+use super::{Config, DEFAULT_LANGUAGES, Engine, PathBuf, SyntaxDefinition, Syntaxes, build_from, generation};
 
 const EARS: &str = "%YAML 1.2\n---\nname: EARS\nfile_extensions: [ears]\nscope: source.ears\ncontexts:\n  main:\n    - match: '\\b(WHEN|SHALL)\\b'\n      scope: keyword.control.ears\n";
 

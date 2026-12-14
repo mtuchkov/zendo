@@ -1,6 +1,6 @@
 //! The rows after the items with no theme, and what fills their places at the draw (MODEL-7,
 //! VIEW-8, KEYMAP-11).
-use super::*;
+use super::{Duration, Instant, Place, Thread, fill, queue, session, status};
 use crate::core::shared::Outgoing;
 
 fn at(t0: Instant, ms: u64) -> Option<Instant> {

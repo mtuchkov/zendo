@@ -2,14 +2,14 @@
 //! that is current, and for the live block of the cursor line: in each theme, their cells are the
 //! cells of the old path, which rendered each block of the window again in the view (MODEL-7,
 //! DOC-1, DOC-7, VIEW-4, VIEW-6).
-use super::*;
-use super::super::*;
+use super::{BlockView, Kept};
+use super::super::{Line, Style, Theme, markdown};
 use super::{WindowOf, window};
 use crate::core::ui::ink;
 use crate::core::ui::read_window::{self, ReadOf};
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown::{BlockState, Mark};
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert_eq, prop_oneof, proptest};
 
 /// The lines of a note: each kind of block, inline styles, links, tags and wide chars.
 fn line() -> impl Strategy<Value = String> {

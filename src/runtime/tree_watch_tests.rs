@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BTreeSet, Backend, Duration, FULL, Gate, HOLDS, Instant, Known, Msg, Path, PathBuf, Scan,
+    ToldTree, Want, full, hold, interval, watch_tree,
+};
 use crate::core::watch_limit::Msg as LimitMsg;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::tree_watching::{Watching, Woke};

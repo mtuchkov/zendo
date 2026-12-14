@@ -1,4 +1,4 @@
-use super::*;
+use super::{KeySeq, KeySpec, Pane, Path, PathBuf, UserConfig, write_keys};
 use crate::keys::KeyConfig;
 
 /// A clean folder of the test: what an interrupted run left goes first.

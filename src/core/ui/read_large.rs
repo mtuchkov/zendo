@@ -4,7 +4,7 @@
 //! A line that no window holds yet shows as loading; after a failure, the words of the failure.
 //! In write mode (DOC-32) the rows are the lines of the edited text, and the line of the cursor
 //! shows the cursor, its start scrolled so that the cursor fits; no row has a line number.
-use super::*;
+use super::{App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint};
 
 /// The text of a row that waits for its read.
 const LOADING: &str = "loading…";

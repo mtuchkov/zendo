@@ -1,4 +1,4 @@
-use super::*;
+use super::Ring;
 
 // DOC-30 (A6b windows): the oldest window gives its room to a new one, the newer stay.
 #[test]

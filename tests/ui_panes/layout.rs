@@ -3,7 +3,7 @@
 
 use crate::common;
 
-use common::*;
+use common::{app, app_with_keys, draw, key, open_step, read_view_is, repo, saved, typ};
 use zendo::core::app::{Focus, Msg};
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::ui::{Base, Body, layout, read_plan};

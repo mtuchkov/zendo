@@ -7,7 +7,7 @@
 //! in, so a line that starts a row shows its number (FILES-121).
 use super::fence::{Fence, is_fence};
 use super::split::{Parse, render_logicals};
-use super::*;
+use super::{FILE_FENCE, Hue, Ink, Inked, Logical, Mark, Renderer, Row, code_pieces, join, piece};
 use md::{Md, markdown};
 use std::sync::Arc;
 

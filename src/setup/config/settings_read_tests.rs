@@ -1,4 +1,4 @@
-use super::*;
+use super::{BRIEF, held_notices};
 use std::path::PathBuf;
 
 /// A clean folder of the test `name` with a config file `text`, and its lock folder.

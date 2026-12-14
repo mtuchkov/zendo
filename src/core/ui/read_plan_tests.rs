@@ -1,5 +1,5 @@
 //! The key of the rows of the read view in the model (DOC-2).
-use super::*;
+use super::{App, Note, read_key};
 
 fn note(body: &str) -> Note {
     Note::new(

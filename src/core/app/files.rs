@@ -1,5 +1,9 @@
 //! Files: open, reload, write mode, save, and changes on disk.
-use super::*;
+use super::{App, Commands, Focus, Mode, Overlay, Pass, PathBuf, Place, SESSIONS, notes};
+#[cfg(test)]
+use crate::core::shared::Ticket;
+#[cfg(test)]
+use crate::docs::notes::Note;
 
 /// Read the documents again: also after the agent may have written a note. The file of the
 /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).

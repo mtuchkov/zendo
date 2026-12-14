@@ -3,7 +3,8 @@
 
 use crate::common;
 
-use common::*;
+use common::{config, ctrl, draw, key, repo, select_open_document, typ};
+use common::waits::WITHIN;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serde_json::Value;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};

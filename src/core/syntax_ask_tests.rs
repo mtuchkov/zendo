@@ -1,4 +1,6 @@
-use super::*;
+use super::{
+    Cmd, Duration, Instant, Msg, Out, Path, PathBuf, QUIET, Shown, SyntaxAsk, instructions,
+};
 
 /// The message of a start that asks for the search; the config of the user is `config`.
 fn start(config: &str) -> Msg {

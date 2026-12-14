@@ -1,7 +1,7 @@
 //! The laid rows of the threads through the messages of the transcript (MODEL-7, VIEW-1, BUDGET-1;
 //! review W52X): an event of the agent lays nothing and costs the same in a long thread and in a
 //! long message; the cycle of the thread that the pane shows lays the items of its window.
-use super::super::*;
+use super::super::{COUNT_BYTES, Work, around, settles};
 use crate::core::shared::{Item, Outgoing, ToolUse};
 use crate::core::transcript::lay::item_inked;
 use crate::core::transcript::{Msg, Threads, update};

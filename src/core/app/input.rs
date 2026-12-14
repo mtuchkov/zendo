@@ -1,5 +1,5 @@
 //! Key input: the dispatch to the pane in focus.
-use super::*;
+use super::{App, Commands, Focus, KeyEvent, KeyModifiers, Mode, Overlay, Pass, PointerMsg, TabMsg, overlays};
 use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::keys::GlobalAct;
 

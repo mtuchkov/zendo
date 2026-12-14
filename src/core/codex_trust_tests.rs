@@ -1,5 +1,5 @@
 //! The questions of the machine alone (COMP-4).
-use super::*;
+use super::{Answer, Cmd, CodexTrust, Msg, Out, Question, Told};
 
 /// A model with the Codex config `/codex/config.toml`; with `kept`, the file of the answers
 /// `/data/answers.json`.

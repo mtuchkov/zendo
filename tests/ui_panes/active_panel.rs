@@ -1,7 +1,7 @@
 //! The active panel and its mode (docs/zendo/internals/active-panel-and-overlays.md).
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Mode};
 

@@ -1,5 +1,5 @@
-use super::*;
-use proptest::prelude::*;
+use super::{Offsets, add};
+use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 
 /// One change of the sums: a splice, a cut, sums at the end, a shift from an entry, rows added.
 #[derive(Clone, Debug)]

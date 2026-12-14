@@ -1,6 +1,6 @@
 //! The keys of the chat transcript that need more than the transcript: `y` copies, and `a` adds
 //! the text to the chat input as a chip of its own color.
-use super::*;
+use super::{App, CHAT_MARK, Commands, Refreeze, chips};
 use crate::keys::TranscriptAct;
 
 /// The keys of the transcript.

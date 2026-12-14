@@ -1,4 +1,4 @@
-use super::*;
+use super::{CallItem, Focused, Kind, Landed, Msg, Nav, Out, PathBuf, Spot, hover, occ};
 
 fn here(doc: &str) -> Spot {
     Spot { session: 0, doc: Some(PathBuf::from(doc)), writes: false, float: false, find: false, focus: Focused::Note, version: None }

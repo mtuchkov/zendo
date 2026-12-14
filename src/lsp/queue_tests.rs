@@ -1,6 +1,6 @@
 //! The queue of the input of a server (ADR 0037; part of LSP-17).
 
-use super::*;
+use super::{Queue, What};
 use std::path::Path;
 
 fn texts(queue: &Queue) -> Vec<String> {

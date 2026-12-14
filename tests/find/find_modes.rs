@@ -2,7 +2,7 @@
 //! row; the global `/`.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

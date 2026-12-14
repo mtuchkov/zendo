@@ -1,4 +1,4 @@
-use super::*;
+use super::{Config, Loader, Mutex, Path, PathBuf, SyntaxDefinition, Syntaxes, build, build_from};
 use crate::text::highlight::{Kind, generation, pieces};
 
 // NOTE-21: a plugin file turns its language on, and the config turns on other languages by name.

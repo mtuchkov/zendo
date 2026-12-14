@@ -1,5 +1,7 @@
 //! The task of note to spec (docs/zendo/note-to-spec.md).
-use super::*;
+use super::{Pass, free_session, session_key, spec_question, spec_task};
+use crate::core::app::cmd::Cmd;
+use crate::core::shared::Item;
 
 // SPEC-2, SPEC-4: the task names the note and the project structure, asks to update or to write a
 // specification for each topic, asks for the plan before the edits, and keeps the note unchanged.

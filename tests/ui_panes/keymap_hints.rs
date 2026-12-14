@@ -2,7 +2,7 @@
 //! PANES-29): with other keys in the config, no hint shows a default key.
 
 use crate::common;
-use common::*;
+use common::{ask_slow, draw, key, repo, typ};
 use zendo::core::app::Focus;
 use zendo::docs::tree::View;
 use zendo::keys::{KeyConfig, Keymap, Pane};

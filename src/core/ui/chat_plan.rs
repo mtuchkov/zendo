@@ -1,6 +1,6 @@
 //! The places of the chat pane as data: the same for `update`, which gives the terminal of the
 //! pane its size, and for the draw (LAYOUT-2).
-use super::*;
+use super::{App, BUTTON_W, Constraint, Focus, Layout, Rect, agent_row};
 
 /// Where the parts of the chat pane are in its area.
 pub struct ChatPlaces {

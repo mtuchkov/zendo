@@ -4,8 +4,9 @@
 //! `rust-analyzer` by a link, in a repository of their own; the config names the mock and its
 //! script in `[lsp.rust]`.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{Mock, checkout_files, ctrl_click, current, location, read_cursor, rust, server, tab_row, uri};
+use common::{draw, key, typ, until};
+use common::waits::{over, wait_for_async, within_three_runs_async};
 use ratatui::crossterm::event::KeyCode;
 use serde_json::json;
 use std::time::Duration;

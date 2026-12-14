@@ -1,4 +1,4 @@
-use super::*;
+use super::{Classes, Facts, Files, Msg, Nested, Path, PathBuf, Ticket, Whose, whose};
 
 fn files(checkout: &str, tabs: &[&str]) -> Files {
     Files {

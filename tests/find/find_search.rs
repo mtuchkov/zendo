@@ -2,7 +2,8 @@
 //! UI thread (find-background.md), and the regex button (find-regex.md).
 
 use crate::common;
-use common::*;
+use common::waits::{over, within_three_runs};
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };

@@ -1,7 +1,7 @@
 //! `/new <text>`, a command of zendo: a new thread in the zendo session, then the text as a
 //! question with the context of the chat input (HISTORY-8 to HISTORY-10, ADR 0027). `ctrl-n` starts
 //! the same new thread.
-use super::*;
+use super::{App, Commands, Outgoing, SESSIONS, agent, session_key};
 
 /// The text after `/new` when a question is the command `/new`.
 pub fn strip_new(q: &str) -> Option<&str> {

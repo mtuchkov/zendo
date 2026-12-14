@@ -1,5 +1,5 @@
 //! The reads of the files of the hooks by the thread of a terminal.
-use super::*;
+use super::{Arc, Duration, Hooks, Instant, Ordering, OwnedFd, READ_ANYWAY, Shared, State, Tell, Teller};
 
 // ATTN-1, ASYNC-1 (S81-54): a hook that writes a word of the same size within one tick of the
 // clock of the file system leaves the size and the time of the file as they were: the thread reads

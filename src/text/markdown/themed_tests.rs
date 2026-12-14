@@ -1,9 +1,9 @@
 //! The layout of markdown reads no theme (MODEL-7): its rows with no theme, in the colors of each
 //! theme, are the render in that theme.
-use super::*;
+use super::{Inked, Mark, Rendered, inked, inked_blocks, inked_live, raw_inked, raw_rows, render, render_blocks, render_live};
 use crate::core::ui::ink::tests::assert_cells;
 use crate::core::ui::theme::THEMES;
-use proptest::prelude::*;
+use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
 
 /// The lines of a text: each kind that markdown reads in its own way, with the inline marks, wide
 /// chars, long words, tables with code in a cell, fences with a language and with none.

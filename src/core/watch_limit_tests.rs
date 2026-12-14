@@ -1,4 +1,4 @@
-use super::*;
+use super::{Answer, Ask, GRACE, Instant, Msg, Out, Shown, WatchLimit, new_limit};
 
 /// The time of the messages of a test: the question opened at `T0`, and the answers come after
 /// its grace.

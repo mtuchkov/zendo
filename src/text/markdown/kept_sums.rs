@@ -2,7 +2,7 @@
 //! before each block. An update or a render of a window makes them again only from the first block
 //! that it changed; the blocks after a walk that stopped at a block that is the same as before keep
 //! their sums, shifted by the change.
-use super::*;
+use super::{Block, Kept, work};
 
 /// The sums before a block, and the ones after the last block.
 pub(super) type Sums = (usize, usize, usize);

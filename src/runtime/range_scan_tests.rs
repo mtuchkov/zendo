@@ -1,4 +1,5 @@
-use super::*;
+use super::{Failure, File, LineIndex, Path, Scan, SeekFrom, Sum, scan, scan_open, stamp};
+use std::io::Seek;
 use crate::test_folder;
 use crate::text::windows::BLOCK;
 

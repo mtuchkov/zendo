@@ -3,7 +3,7 @@
 
 use super::UserConfig;
 use super::read::read_text;
-use proptest::prelude::*;
+use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_assume, prop_oneof, proptest};
 
 /// A setting or a table of a generated file: its lines, without the line end of its last line.
 type Item = String;

@@ -4,10 +4,10 @@
 //! blocks, the steps and the chips, and the same count of rows. The draw changes nothing.
 use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
-use super::*;
+use super::{App, Focus, Item, Rect, Theme, thread_after};
 use crate::core::app::{At, Rows, Shown, Thread};
 use crate::core::transcript::{Msg, update};
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, proptest};
 use std::ops::Range;
 
 /// The rows `rows` of the items of `th` from its model, in the colors of `t`, with the places

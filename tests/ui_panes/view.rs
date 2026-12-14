@@ -3,7 +3,7 @@
 
 use crate::common;
 
-use common::*;
+use common::{app, key, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;

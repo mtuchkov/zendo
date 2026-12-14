@@ -1,6 +1,6 @@
 use super::SessionMsg as Msg;
 use super::saved::Saved;
-use super::*;
+use super::{LastDoc, Out, Tabs, View};
 
 /// The message changed the tabs.
 fn did(t: &mut Tabs, msg: Msg) -> bool {

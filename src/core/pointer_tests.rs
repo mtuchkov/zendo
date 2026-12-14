@@ -1,6 +1,8 @@
 //! The pointer without an app (ADR 0008, COMP-4): each test gives the model and a message and
 //! checks the model and the out-messages.
-use super::*;
+use super::{
+    Cmd, Context, Duration, Focus, Instant, KeyModifiers, Msg, Out, Pointer, Region, Selection,
+};
 use ratatui::layout::Rect;
 
 /// The context of a release with no selection in the transcript, outside the text of the note.

@@ -1,5 +1,5 @@
 //! The two passes of a reader of the writer.
-use super::*;
+use super::{Mode, Pass, PathBuf, Writer};
 use crate::core::editor::{Msg, update};
 
 // FLOAT-8, VIEW-1: with a float open, the screen sees the note pane as its editor, with its

@@ -2,7 +2,7 @@
 //! (docs/zendo/panes/transcript-follow.md).
 
 use crate::common;
-use common::*;
+use common::{app, draw, follow_out, repo};
 use std::time::Duration;
 use zendo::core::app::wake::{next_wake, timers};
 use zendo::core::app::{Focus, Item, Msg};

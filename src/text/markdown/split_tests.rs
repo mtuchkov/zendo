@@ -1,7 +1,11 @@
 //! The blocks of a document render as the whole document (DOC-7, DOC-15, DOC-16).
-use super::*;
+use super::{Mark, Parse, Rendered, blocks, count_rows, render_from, render_live_blocks};
+use crate::text::markdown::plain;
+use crate::text::markdown::themed::render_block;
+use crate::text::markdown::themed::render_blocks;
+use crate::text::markdown::themed::render_text;
 use crate::core::ui::theme::THEMES;
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
 
 fn text(r: &Rendered) -> Vec<String> {
     r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect()
@@ -292,8 +296,8 @@ proptest! {
     #[test]
     fn the_count_of_the_rows_is_the_count_of_the_render(lines in prop::collection::vec(chat_line(), 0..60), width in 4usize..120, theme in 0usize..2) {
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), super::render_chat(&src, width, &THEMES[theme]).lines.len());
-        prop_assert_eq!(count_rows(&src, width), super::inked_light(&src, width).lines.len(), "the rows that the chat lays");
+        prop_assert_eq!(count_rows(&src, width), crate::text::markdown::render_chat(&src, width, &THEMES[theme]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), crate::text::markdown::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }
 
@@ -326,7 +330,7 @@ proptest! {
             lines.extend(["---".to_string(), "Text after.".to_string()]);
         }
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), super::render_chat(&src, width, &THEMES[0]).lines.len());
-        prop_assert_eq!(count_rows(&src, width), super::inked_light(&src, width).lines.len(), "the rows that the chat lays");
+        prop_assert_eq!(count_rows(&src, width), crate::text::markdown::render_chat(&src, width, &THEMES[0]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), crate::text::markdown::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }

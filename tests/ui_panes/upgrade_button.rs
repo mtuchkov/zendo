@@ -2,7 +2,7 @@
 //! upgrade button in the top line, not as a key.
 
 use crate::common;
-use common::*;
+use common::{app, config, draw, key, repo};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver as App;
 

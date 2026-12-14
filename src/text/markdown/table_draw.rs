@@ -3,7 +3,7 @@
 //! NOTE-46).
 use super::table::block_rows;
 use super::table_find::{Cell, Model, Part};
-use super::*;
+use super::{Hue, Ink, Piece, Row, UnicodeWidthStr, hard_wrap, inline, piece, width_of, wrap_rows, wrap_with};
 
 /// A table laid out at a width: the widths of its columns, the rows of each cell, the height of
 /// each of its rows, and the cell at each row and column.

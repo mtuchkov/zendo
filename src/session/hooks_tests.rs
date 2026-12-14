@@ -1,4 +1,4 @@
-use super::*;
+use super::settings;
 
 /// The command of the message hook of `event` in the settings.
 fn message_hook(event: &str) -> Option<String> {

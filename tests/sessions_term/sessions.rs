@@ -2,7 +2,8 @@
 //! line `zendo-mock-cli` in the place of `claude`.
 
 use crate::common;
-use common::*;
+use common::{ctrl, draw, key, repo, typ};
+use common::waits::{over, tick_until_told, within_three_runs};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
 use zendo::core::app::{Focus, session_key};

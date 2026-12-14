@@ -1,6 +1,8 @@
 //! The write in place on real files, each test in a folder of its own, with its lock files in a
 //! folder of their own beside it.
-use super::*;
+use super::{Path, PathBuf, Permissions, Step, backup_of, disk, fs, in_place, io, is_backup};
+use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::PermissionsExt;
 use crate::atomic::lock;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};

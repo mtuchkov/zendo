@@ -1,5 +1,5 @@
 //! The text that a program printed, with the lines that scrolled off its screen.
-use super::*;
+use super::printed;
 
 // AGENTS.md, Tests, "A test shall not depend on time": a wait of a test does not race the scroll
 // of a terminal. The first line of a program, longer than a row, scrolled off a screen of three

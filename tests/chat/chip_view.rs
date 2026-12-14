@@ -1,7 +1,7 @@
 //! The chips of the chat input before a question goes (docs/zendo/chat-chips.md).
 
 use crate::common;
-use common::*;
+use common::{app, key, repo, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

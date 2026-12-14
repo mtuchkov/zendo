@@ -2,7 +2,7 @@
 //! geometry of a document does not need it, a command makes it away from the loop of the UI
 //! (ASYNC-4), and the view shows plain code until it comes.
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

@@ -2,7 +2,7 @@
 //! in place under the lock of its writer (ADR 0029, WRITE-17, FAIL-2), so that no git writes a
 //! note that a write of zendo changes. A note that changed here since the last commit is a
 //! conflict: it keeps the text of this machine, and the sync stops (NOTESREP-3).
-use super::*;
+use super::{Duration, OsStr, Path, fed, run};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};

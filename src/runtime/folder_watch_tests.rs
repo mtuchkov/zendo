@@ -1,5 +1,5 @@
 //! The watch of the folders of the documents, on real folders, each test in a folder of its own.
-use super::*;
+use super::{CAP, Ended, FolderWatch, GAP, Heard, Path, PathBuf, QUIET, Told, changes, channel, refuse, wake};
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
 use std::time::{Duration, Instant};

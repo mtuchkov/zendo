@@ -1,7 +1,7 @@
 //! Write mode: each row on the screen as a span of the source. A row of a joined paragraph can hold
 //! the end of one source line and the start of the next; the row with the cursor shows its span as
 //! source, so the wrap of the paragraph stays as in read mode.
-use super::*;
+use super::{App, Commands, Pass};
 
 /// One row on the screen and the source chars on it. The end of a source line inside the row is a
 /// space at the position after its last char.

@@ -1,6 +1,6 @@
 //! The places of the chips come from the laying of the chips, not from their look (MODEL-7,
 //! CLAUDE-63).
-use super::*;
+use super::{MessageChips, Row, chip_inks, chip_places, piece};
 
 /// The texts of the chips at the places, in order.
 fn texts(places: &MessageChips) -> Vec<&str> {

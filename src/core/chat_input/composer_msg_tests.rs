@@ -1,5 +1,5 @@
 //! The chat input without an app (COMP-4).
-use super::*;
+use super::{Composer, Msg, Out};
 
 // COMP-4, HANDOFF-11: a chip gets its label; the context goes with the next
 // question, once; the queue goes back before the text; the text leaves the input.

@@ -24,7 +24,10 @@ pub(crate) use meta::meta_said;
 pub(crate) use names::{name_at, names_said};
 pub(crate) use recap::{job_ended, recap_at, recap_done, recap_input, recap_tick, recaps_said};
 pub(crate) use review::reviews_said;
-pub use review::*;
+pub use review::{
+    REVIEW_CHORD, REVIEW_LINES, Review, Reviews, drop_old_review, parse_review, review_key,
+    review_of,
+};
 pub(crate) use title::{title_on_close, titles_said};
 
 use crate::agent::Cmd;

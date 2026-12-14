@@ -1,5 +1,5 @@
 //! Keys of the chat input.
-use super::*;
+use super::{App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESSIONS, agent, fresh, held};
 use crate::keys::ChatAct;
 
 pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Option<ChatAct>) {

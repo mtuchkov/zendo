@@ -3,7 +3,7 @@
 //! key goes to the keymap file.
 
 use crate::common;
-use common::rekey::*;
+use common::rekey::{app_with, click, find, frame, mods, open_float, press, screen, status_row};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{KeySeq, Pane};
 

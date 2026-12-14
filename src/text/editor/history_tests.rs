@@ -1,4 +1,4 @@
-use super::*;
+use super::Editor;
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
 

@@ -1,7 +1,7 @@
 //! The blocks of a document as a view reads them: the place of each block in the source, in the
 //! rows and in the words, and the blocks of a window of rows, found by binary search (DOC-10,
 //! DOC-17).
-use super::*;
+use super::{Annotation, Kept, Mark, Parse, Remade, Row};
 use std::ops::Range;
 
 /// Whether the rows of a block are the ones of a new parse (DOC-17).

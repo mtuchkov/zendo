@@ -3,7 +3,7 @@
 //! PANES-48).
 
 use crate::common;
-use common::*;
+use common::repo;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::Mode;
 use zendo::runtime::Driver as App;

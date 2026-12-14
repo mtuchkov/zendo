@@ -4,7 +4,7 @@
 //! Symbols tab has its tests in `tests/code_nav/code_navigation.rs`.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };

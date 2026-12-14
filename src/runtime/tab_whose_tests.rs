@@ -1,4 +1,4 @@
-use super::*;
+use super::{Facts, Nested, Path, PathBuf, facts, perform, rules};
 
 /// The facts of a file of the checkout that the disk tells nothing more of.
 const PLAIN: Facts = Facts { inside: true, in_git: false, nested: None, ignored: false };

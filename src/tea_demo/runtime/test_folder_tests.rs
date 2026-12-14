@@ -1,5 +1,5 @@
 //! AGENTS.md, Tests (D27-6): a second run of a test waits for the first.
-use super::*;
+use super::{Path, PathBuf, WAITING, WITHIN, checkout, folder, lock_of, wait_until};
 
 // AGENTS.md, Tests (D27-6): a second run of the same test, as in another process, waits for the
 // first one to end before it cleans the folder; a second call in the same test does not wait.

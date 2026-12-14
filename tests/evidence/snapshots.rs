@@ -5,7 +5,8 @@
 use crate::common;
 use crate::evidence;
 
-use common::*;
+use common::{config, key, repo, saved};
+use common::waits::WITHIN;
 use evidence::snapshot::Frame;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;

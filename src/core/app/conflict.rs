@@ -1,7 +1,7 @@
 //! The root side of the backups that wait (WRITE-23): the answers of the runtime and the looks of
 //! the disk go to the docs group, and the question of a backup takes the keys of `[question]`
 //! while it shows.
-use super::*;
+use super::{App, Cmd, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::conflicts::{Found, Msg as ConflictsMsg, Side};
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {

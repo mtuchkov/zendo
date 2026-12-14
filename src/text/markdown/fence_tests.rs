@@ -1,5 +1,5 @@
 //! The cache of the pieces of code (DOC-26, BUDGET-1).
-use super::*;
+use super::{Arc, CACHE_BYTES, Fence, HashMap, put};
 
 // DOC-26 (D20-4): the cache of the pieces stays within its limit of bytes: pieces of code, each
 // with a state of the highlight, past the limit start it again; the fences of a piece share the

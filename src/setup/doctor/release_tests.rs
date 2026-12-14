@@ -1,4 +1,4 @@
-use super::*;
+use super::{Build, INSTALL_LINE, Out, instead_of_upgrade};
 
 // CMD-35: `zendo upgrade` of a release build gives the line of install.sh, and does not upgrade.
 #[test]

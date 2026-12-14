@@ -1,4 +1,4 @@
-use super::*;
+use super::{AgentEnv, Path, PathBuf, UserConfig, build, checkout_within, init_env, main_checkout, profile_of, select_profile};
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {

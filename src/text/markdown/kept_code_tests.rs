@@ -1,9 +1,11 @@
 //! The lines of a code file that the model keeps with no highlight (DOC-3, DOC-8, DOC-15, DOC-16):
 //! they render as the whole file, an edit renders again only the lines whose text changed, and
 //! with the highlight of the cache of the view they have the colors of the whole file.
-use super::*;
+use super::{BlockState, Kept, Mark};
+use crate::text::markdown::Rendered;
+use crate::text::markdown::plain;
 use crate::core::ui::theme::THEMES;
-use proptest::prelude::*;
+use proptest::prelude::{BoxedStrategy, ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 use ratatui::text::Line;
 
 fn src(lines: &[String]) -> Vec<(String, Mark)> {

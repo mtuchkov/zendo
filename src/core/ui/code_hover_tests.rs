@@ -1,6 +1,6 @@
 //! The hover on the screen: where it stands, how large it is, and its code in the colors of the
 //! language of the file.
-use super::*;
+use super::{Rect, place};
 
 // NAV-11: the hover stands under its name; where the room below is too small and the room over the
 // name is larger, over it.

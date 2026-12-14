@@ -1,6 +1,6 @@
-use super::*;
+use super::{Layered, Path, Problem, Sources, UserConfig, file_for_in, layer, load, off_messages, profile_file, profile_is_there, save_into, settings_file};
 use super::super::parts::Origin;
-use proptest::prelude::*;
+use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 
 /// A setting in a file: there with a value, there with some keys of its table, not there, with a
 /// value of a wrong type, or with a line that does not read.

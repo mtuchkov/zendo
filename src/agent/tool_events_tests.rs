@@ -1,4 +1,6 @@
-use super::*;
+use super::{ContentBlock, Event, ToolCall, ToolCallContent, ToolCallLocation, ToolCallStatus, ToolCallUpdate, ToolInfo, ToolState, call, update};
+use agent_client_protocol::v1::schema::TextContent;
+use agent_client_protocol::v1::schema::ToolKind;
 use agent_client_protocol::v1::schema::{Content, Diff, ToolCallUpdateFields};
 
 fn text(s: &str) -> ToolCallContent {

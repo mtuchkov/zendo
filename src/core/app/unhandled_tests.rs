@@ -1,5 +1,5 @@
 //! The fallback of the core for a message without a handler.
-use super::*;
+use super::{Cmd, Commands, Msg, unhandled, unhandled_kind};
 
 // The temporary behavior of docs/milestones/structural-refactor.md: if a message has no handler,
 // then the core shows a warning in the status bar and returns one command that writes a line to

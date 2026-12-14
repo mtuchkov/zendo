@@ -1,7 +1,7 @@
 //! The keys of the overlays: the top overlay takes every key, and a few global keys work over it
 //! (OVERLAY-2, KEYMAP-3).
 use super::{global_key, global_of, help_pane_now, open_help, quit};
-use super::*;
+use super::{App, Commands, KeyEvent, KeyModifiers, Overlay, overlays};
 use crate::keys::GlobalAct;
 
 /// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the

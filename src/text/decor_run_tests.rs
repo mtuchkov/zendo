@@ -1,7 +1,11 @@
 //! One parse for each run at a time while the loop of the UI sends frames (TICKET-10, DOC-3,
 //! BUDGET-1): the orders of the windows and of the frames in which the asks with the lines of a run
 //! once livelocked (D25-8, D26-10, D26-12) each get their colors in one run of each window.
-use super::*;
+use super::{Ask, Decor, Filled, Highlight, Mutex, fill_while, run_with};
+use crate::text::decor::CHUNK;
+use crate::text::decor::text::Text;
+use crate::text::markdown::Kept;
+use std::sync::Arc;
 use crate::text::decor::tests::{ask_at, kept, rust};
 use std::cell::Cell;
 

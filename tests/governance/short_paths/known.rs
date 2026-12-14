@@ -245,7 +245,8 @@ pub fn module_of(rel: &str, loaded: &BTreeMap<String, (String, String)>) -> Vec<
         | ["src", "bin", _]
         | ["tests", _, "main"] => &[],
         ["tests", "common", ..] => &parts[1..],
-        ["src", "bin", _, ..] | ["tests", ..] => &parts[2..],
+        ["src", "bin", _, ..] => &parts[3..],
+        ["tests", ..] => &parts[2..],
         _ => &parts[1..],
     };
     std::iter::once("crate".to_string())

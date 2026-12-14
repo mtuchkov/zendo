@@ -1,5 +1,5 @@
 //! The tip menu over the screen (docs/zendo/tips.md, TIPS-1 to TIPS-5).
-use super::*;
+use super::{App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
 
 const OK: &str = "[ OK ]";
 

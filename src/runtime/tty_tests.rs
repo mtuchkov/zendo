@@ -1,5 +1,6 @@
 //! The terminal of the writer of the frames on a pipe that nobody reads.
-use super::*;
+use super::{Arc, Duration, File, Given, Instant, Tty};
+use std::io::Write;
 use std::io::Read;
 
 /// A pipe whose ends do not block, as the terminal of a `Tty` that holds `given`, and its other

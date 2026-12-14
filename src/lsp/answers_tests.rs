@@ -1,7 +1,7 @@
 //! The answers of a server as zendo types: places with char columns (part of NAV-2) and the
 //! markdown of a hover (part of NAV-11, NAV-17).
 
-use super::*;
+use super::{Encoding, Place, files, hover_text, places};
 use serde_json::json;
 use std::path::Path;
 

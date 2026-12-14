@@ -1,5 +1,5 @@
 //! The diffs of the delta pane in the cache of the view (VIEW-7, D26-3, D26-6).
-use super::*;
+use super::{Decor, Diff, Row, weight};
 
 /// A diff of `rows` rows of `width` chars.
 fn diff(rows: usize, width: usize) -> Diff {

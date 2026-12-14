@@ -1,6 +1,6 @@
 //! The base of the worktree changed view that the tree keeps (FILES-93, FILES-96, FILES-97). Git
 //! for the base is tested in `runtime::tree_git_base`.
-use super::*;
+use super::{Path, Tree};
 use std::path::PathBuf;
 
 // FILES-93, FILES-96, FILES-97: the tree keeps the chosen base of each checkout; without one, the

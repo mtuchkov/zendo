@@ -4,7 +4,8 @@
 
 use crate::common;
 use common::rekey::{click, find, frame, screen};
-use common::{app, key, tick_until_told, typ, wait_for};
+use common::waits::{tick_until_told, wait_for};
+use common::{app, key, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use zendo::core::app::Focus;

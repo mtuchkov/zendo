@@ -1,4 +1,4 @@
-use super::*;
+use super::{BTreeMap, DocLog, Local, Loglet, Loglets, Shared, SharedLog};
 use crate::text::ot::Op;
 
 fn doc(text: &str) -> SharedLog {

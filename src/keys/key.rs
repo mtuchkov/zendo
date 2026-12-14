@@ -1,5 +1,5 @@
 //! One key: from a terminal event, from the config text, and as a label.
-use super::*;
+use super::{KeyCode, KeyEvent, KeyModifiers};
 
 /// One key with its modifiers. For a character, the character carries Shift (`J`, `+`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

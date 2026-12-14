@@ -2,7 +2,8 @@
 //! shows when the limit stops the watch, and an answer types its command in the F5 terminal.
 
 use crate::common;
-use common::*;
+use common::repo;
+use common::waits::tick_until_told;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

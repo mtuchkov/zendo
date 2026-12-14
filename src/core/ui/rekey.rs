@@ -1,6 +1,6 @@
 //! The key float over the screen, and the keys that a click can change: in the status bar and in
 //! the help (docs/zendo/panes/key-change.md, REKEY-1, REKEY-26).
-use super::*;
+use super::{App, Cache, Frame, Rect, Span, Style, Theme, UnicodeWidthStr};
 use crate::core::rekey::{KeyTarget, Look};
 use crate::keys::{KeySeq, Pane};
 use ratatui::crossterm::event::KeyCode;

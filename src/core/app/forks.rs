@@ -2,7 +2,7 @@
 //! knows and talks to (FORK, ADR 0033). The side chats component keeps their tabs and asks the
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
-use super::*;
+use super::{App, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
 use crate::board::ids;
 use crate::core::agent::Msg as AgentMsg;
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};

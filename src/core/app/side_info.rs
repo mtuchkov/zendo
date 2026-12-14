@@ -1,7 +1,7 @@
 //! The reads of the tabs of the second row for the root: the thread of the agent session behind a
 //! tab, the slot of the chat input that shows, and the zendo sessions with their forks (ASIDE-12,
 //! FORK-3, FORK-18, FORK-20).
-use super::*;
+use super::{App, SESSIONS, session_key};
 use crate::core::side_chats::fork_key;
 
 /// The thread of the active agent session, also while one of its tabs shows.

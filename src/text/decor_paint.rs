@@ -2,7 +2,7 @@
 //! a row of code whose line the cache has gets the kinds of its chars. A line whose chunk changed
 //! keeps the last kinds of its place until the new ones come, on its chars as they are now
 //! (VIEW-7); a line that the cache never had stays plain. The rows keep their text and their wrap.
-use super::*;
+use super::{BTreeMap, CHUNK, Decor, Kept, Kind, Kinds, Mark, Range};
 use crate::text::editor::TAB_WIDTH;
 use crate::text::ink::Row;
 

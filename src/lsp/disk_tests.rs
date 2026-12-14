@@ -1,7 +1,7 @@
 //! The reads of the files of an answer from disk (ADR 0037; part of NAV-2: the columns of a place):
 //! each file gives its text as it ends, and a read that hangs costs one thread, not one per answer.
 
-use super::*;
+use super::{Arc, Disk, Duration, Path, PathBuf};
 use crate::testing::waits::{Signal, WITHIN};
 use std::time::Instant;
 

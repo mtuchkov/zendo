@@ -1,7 +1,7 @@
 //! The title and front matter that the agent adds when a file has none, joined with the app: the
 //! parent of the metadata component (`crate::core::meta`) reads the file, asks the agent and
 //! writes the text (COMP-7).
-use super::*;
+use super::{App, Cmd, RECAP_PREFIX, RecapJob, state};
 use crate::core::meta::{Meta, Msg as MetaMsg, Out as MetaOut, needs, prompt};
 
 /// What the metadata tell the root: ask the agent, or write the text (COMP-3). True when it took

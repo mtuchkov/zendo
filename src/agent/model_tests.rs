@@ -1,4 +1,4 @@
-use super::*;
+use super::{SessionConfigOption, choose};
 use agent_client_protocol::v1::schema::{SessionConfigOptionCategory, SessionConfigSelectOption};
 
 fn models(values: &[(&str, &str)]) -> Vec<SessionConfigOption> {

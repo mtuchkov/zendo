@@ -1,4 +1,4 @@
-use super::*;
+use super::{Recorder, plain};
 
 fn marks(r: &mut Recorder, chunks: &[&[u8]]) {
     chunks.iter().for_each(|c| r.feed(c));

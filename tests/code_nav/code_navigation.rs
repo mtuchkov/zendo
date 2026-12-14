@@ -3,8 +3,8 @@
 //! places in the Symbols tab of the find panel, or the way back; the tab row shows the progress of
 //! the server.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{MAIN, Mock, click_on, ctrl_click, current, location, mock, read_cursor, ready, rust, shows, tab_row};
+use common::{draw, key, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::time::Duration;

@@ -2,7 +2,7 @@
 //! (docs/zendo/panes/side-panels.md).
 
 use crate::common;
-use common::*;
+use common::{app, draw, repo, saved};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use zendo::core::app::{Focus, Msg};

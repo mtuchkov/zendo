@@ -1,4 +1,4 @@
-use super::*;
+use super::{Entry, FIX_PROMPT, FORMAT, Path, Structure, check, quick_fix};
 
 const EXAMPLE: &str = r#"
 [meta]

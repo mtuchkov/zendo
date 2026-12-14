@@ -1,5 +1,5 @@
 //! The jobs of the agent without an app (COMP-4, ADR 0008).
-use super::*;
+use super::{Jobs, Msg, Out, RecapJob, meta, recaps, reviews};
 use std::time::Instant;
 
 fn job(rel: &str) -> RecapJob {

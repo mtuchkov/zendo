@@ -1,5 +1,5 @@
 //! The document of the read view in the model (DOC-2, DOC-7).
-use super::*;
+use super::{Change, Document};
 
 fn change(path: &str, text: &str, width: usize) -> Change {
     Change { key: 0, path: path.into(), src: crate::text::markdown::plain(text), body: None, width, head: vec!["A".into(), String::new()], limit: None, live: None }

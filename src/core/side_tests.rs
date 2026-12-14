@@ -1,5 +1,5 @@
 //! The side panels alone (COMP-4).
-use super::*;
+use super::{Msg, Side, SidePanels};
 
 const ALL: [Side; 4] = [Side::Tree, Side::Chat, Side::Delta, Side::Theme];
 

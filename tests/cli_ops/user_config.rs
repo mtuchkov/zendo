@@ -2,7 +2,7 @@
 //! the `~/.zendo/config.toml` of the user who runs the tests (AGENTS.md, Tests).
 
 use crate::common;
-use common::*;
+use common::{config, repo};
 use zendo::core::app::Config;
 use zendo::runtime::Driver as App;
 

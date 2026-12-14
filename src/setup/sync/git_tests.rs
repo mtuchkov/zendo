@@ -1,6 +1,9 @@
 //! The commit of the sync beside the writes of zendo, each test with its notes repo and its lock
 //! files in a folder of its own.
-use super::*;
+use super::{Command, Duration, OsStr, Path, Stdio, git, run, with_env};
+use crate::setup::sync::stage::commit_in;
+use std::path::PathBuf;
+use std::sync::Arc;
 use crate::atomic::{Step, disk};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};

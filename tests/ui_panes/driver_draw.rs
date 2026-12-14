@@ -5,7 +5,7 @@
 //! draw, and each frame of the two is the same screen.
 
 use crate::common;
-use common::*;
+use common::{app, rekey, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -191,7 +191,7 @@ const STREAM: &str = "streamed text with many words that wrap over the rows of t
 // MSG-8, LAYOUT-3: write mode with keys between the events of the agent.
 #[test]
 fn write_mode_under_a_stream() {
-    use zendo::agent::ToolState::*;
+    use zendo::agent::ToolState::{Done, Running};
     let mut s = vec![Do::Act(Pane::Read, "bottom"), Do::Text(STREAM), Do::Act(Pane::Read, "write")];
     for c in "hello world ".chars() {
         s.extend([Do::Char(c), Do::Text(STREAM)]);
@@ -237,7 +237,7 @@ fn the_float_under_a_stream() {
 // MSG-8, LAYOUT-3: the keys of the transcript with a tool that runs.
 #[test]
 fn the_transcript_keys_under_a_stream() {
-    use zendo::agent::ToolState::*;
+    use zendo::agent::ToolState::{Done, Running};
     let mut s = vec![Do::Act(Pane::Global, "next_pane"), Do::Text(STREAM), Do::Code(KeyCode::Tab), Do::Text(STREAM)];
     for _ in 0..6 {
         s.extend([Do::Act(Pane::Transcript, "page_up"), Do::Text(STREAM), Do::Frame, Do::Tool("t2", Running), Do::Frame]);

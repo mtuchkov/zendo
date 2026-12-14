@@ -1,5 +1,6 @@
-use super::*;
+use super::Cmd;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
+use crate::core::shared::Latest;
 
 /// A command of the change of a key, with no layers.
 fn rekey(ask: RekeyCmd) -> Cmd {

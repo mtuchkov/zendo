@@ -1,5 +1,13 @@
 //! The hover in the app without a server: what closes it, and what a key does then.
-use super::*;
+use super::{App, Commands, Focus, KeyCode, KeyEvent, Msg, Name, Pointed, PointerMsg, Region, Target, due_at, focus, follow, here, key, lay, moved, name_of, pressed, shown, update, wheel, word_at};
+use crate::core::app::overlays;
+use crate::core::app::overlays::Overlay;
+use crate::core::app::target::Under;
+use crate::text::select::Selection;
+use ratatui::crossterm::event::KeyModifiers;
+use ratatui::crossterm::event::MouseButton;
+use ratatui::crossterm::event::MouseEventKind;
+use ratatui::layout::Rect;
 use ratatui::crossterm::event::KeyEventKind;
 
 fn ev(code: KeyCode) -> KeyEvent {

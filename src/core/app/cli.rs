@@ -1,6 +1,6 @@
 //! The Claude Code sessions of the agent sessions (docs/zendo/sessions.md): open them, the input of
 //! the session view, the end of a session, and the question on quit.
-use super::*;
+use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
 use crate::keys::Pane;
 use crate::session::{QUIT_AGAIN, keys};
 
@@ -253,7 +253,7 @@ pub(crate) mod codex_hooks;
 pub(crate) mod codex_keys;
 #[path = "cli_forks.rs"]
 mod forks;
-pub(crate) use forks::*;
+pub(crate) use forks::{cli_ended, fork_cli_started, fork_slot, key_of_slot};
 
 #[cfg(test)]
 #[path = "cli_tests.rs"]

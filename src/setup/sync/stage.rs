@@ -4,7 +4,7 @@
 //! meets a write in place of a note halfway (ADR 0029, WRITE-17), and no lock of the writer is held
 //! while git runs the hooks of the user (B4B-1, B4B-10). The stage shares the index and the commits
 //! of the notes repo, so the git of the user sees the notes as committed.
-use super::*;
+use super::{Duration, OsStr, Path, PathBuf, State, git, run};
 use std::ffi::OsString;
 
 /// The time limit of a git command of the commit.

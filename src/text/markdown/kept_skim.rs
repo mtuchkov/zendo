@@ -3,7 +3,7 @@
 //! wrap kept and no style, so that only the rows that must be current render, from the state of a
 //! new parse (DOC-9, DOC-17, DOC-25). A later scroll renders the skimmed blocks from their states.
 use super::split::skim_from;
-use super::*;
+use super::{Block, BlockState, Change, Kept, Mark, Parse};
 
 impl Block {
     /// Whether the states at its start and at its end are the ones of a parse: rendered or skimmed.

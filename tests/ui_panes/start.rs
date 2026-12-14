@@ -3,7 +3,7 @@
 
 use crate::common;
 
-use common::*;
+use common::{app, draw, repo};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-19-b.md";

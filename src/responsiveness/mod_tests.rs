@@ -1,4 +1,4 @@
-use super::*;
+use super::{Duration, Instant, Responsiveness, Stamp, Trigger, Utc, Work};
 
 /// The time `instant` with the wall clock of now.
 fn stamp(instant: Instant) -> Stamp {

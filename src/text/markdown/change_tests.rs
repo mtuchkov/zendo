@@ -1,5 +1,5 @@
 //! The lines that an annotation follows through a change (DOC-19).
-use super::*;
+use super::{Mark, follow_all, increasing};
 
 fn lines(texts: &[&str]) -> Vec<(String, Mark)> {
     texts.iter().map(|t| (t.to_string(), Mark::None)).collect()

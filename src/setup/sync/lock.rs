@@ -3,7 +3,7 @@
 //! The lock is `flock` on `~/.zendo/notes-sync.lock`. The system lets it go when its process ends,
 //! also after a kill, so a lock never stays behind. The file holds the pid and the folder of the
 //! holder only for people to read: `zendo doctor` shows it.
-use super::*;
+use super::{Duration, Instant, Path, PathBuf};
 use std::fs::{File, TryLockError};
 use std::io::Write;
 

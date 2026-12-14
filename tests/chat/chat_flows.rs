@@ -2,7 +2,7 @@
 //! commands, and the keys of the chat input.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{CHAT_KEY, Focus, Item};
 use zendo::runtime::Driver as App;

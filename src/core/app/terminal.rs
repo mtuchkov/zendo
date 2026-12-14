@@ -1,7 +1,7 @@
 //! The terminals of zendo (docs/zendo/terminal/shell-blocks.md): `F5` puts the shell block under the cursor of
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
-use super::*;
+use super::{App, Cmd, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
 use crate::session::shell;
 
 /// The slots of the sessions and the terminals, without the forks after them.

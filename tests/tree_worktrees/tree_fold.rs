@@ -2,7 +2,7 @@
 //! document that the tree follows.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;

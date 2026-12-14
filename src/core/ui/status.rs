@@ -1,5 +1,5 @@
 //! The status bar.
-use super::*;
+use super::{App, Cache, Color, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, Span, Style, THEMES, Theme, UnicodeWidthStr, selection};
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {

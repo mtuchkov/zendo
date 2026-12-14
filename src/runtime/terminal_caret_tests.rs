@@ -1,4 +1,4 @@
-use super::*;
+use super::{Caret, seq};
 use crate::core::ui::theme::CARET;
 
 // FLOAT-16: the block of the float in the caret color; out of the float, the color of the

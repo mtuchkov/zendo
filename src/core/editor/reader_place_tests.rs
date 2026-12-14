@@ -1,5 +1,5 @@
 //! The line of a place through a change of the text (DOC-4).
-use super::*;
+use super::map_line;
 
 fn lines(text: &str) -> Vec<String> {
     text.split('\n').map(str::to_string).collect()

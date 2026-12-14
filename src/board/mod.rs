@@ -17,7 +17,7 @@ pub mod watch;
 pub use beats::{Beat, SessionInfo};
 pub use compact::MSG_RETAIN_MS;
 pub use deliver::{label, tagged};
-pub use events::*;
+pub use events::{Event, How, Kind, Line, Msg, Post, Status, inbox, inbox_of, owner_of};
 pub use journal::COMPACT_BYTES;
 pub use journal::{Journal, Place};
 pub use state::State;

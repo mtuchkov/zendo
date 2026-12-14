@@ -1,6 +1,8 @@
 //! The worktree views of the file tree in the app: a popup before a file action while the agent of the
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
-use super::*;
+use super::{
+    App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, RecapJob, agent, session_key, state,
+};
 
 const PROMPT: &str = "Recap the changes of the worktree below, for me to read at a glance.\n\
     Rules: at most 5 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\

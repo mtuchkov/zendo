@@ -1,4 +1,4 @@
-use super::*;
+use super::{Loglet, MAX_OPS};
 use crate::text::ot::Op;
 
 /// A loglet and its text, changed by a list of texts one after the other.

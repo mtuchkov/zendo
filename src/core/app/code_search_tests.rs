@@ -1,6 +1,6 @@
 //! The searches of code without a server: what the query line of the Symbols tab names, and the
 //! rows of the places that the server gives with no symbol.
-use super::*;
+use super::{Found, Kind, title, use_of};
 
 // NAV-29: the query line names what code asked, about which name.
 #[test]

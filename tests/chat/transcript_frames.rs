@@ -2,7 +2,7 @@
 //! reads of the transcript, so a click after a frame takes the row that the frame showed
 //! (PANES-46), also while the counts of the rows of a long thread are guesses.
 use crate::common;
-use common::*;
+use common::{app, draw, rekey, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

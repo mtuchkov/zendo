@@ -1,6 +1,6 @@
 //! `zendo setup fonts` (docs/zendo/fonts.md), and what `zendo setup` says about the fonts at its
 //! end (docs/zendo/fonts-tip.md).
-use super::*;
+use super::{BTreeMap, Out, Path, PathBuf, UserConfig, agent_var, checks, config};
 use crate::setup::fonts::{self, Outcome, recipe};
 
 /// Download and install the recommended fonts in the font folder of the user (FONT-7); then, in a

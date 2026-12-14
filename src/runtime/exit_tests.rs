@@ -1,5 +1,5 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
-use super::*;
+use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
 use crate::core::app::{App, Cmd, Msg};
 use crate::runtime::perform::Context;
 use crate::testing::waits::{WITHIN, never_answers, wait_until};

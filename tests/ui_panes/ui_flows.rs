@@ -1,7 +1,7 @@
 //! Flows of the file tree, the chat and the note pane, through keys and a test terminal.
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::agent::Event;
 use zendo::core::app::{Focus, Mode};

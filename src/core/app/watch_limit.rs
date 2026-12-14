@@ -1,7 +1,7 @@
 //! The question of the limit of the watches of the tree in the app (docs/zendo/files/files-watch.md):
 //! the parent gives it its messages, its keys and its clicks, and types its command in the F5
 //! terminal (COMP-3, COMP-5, FILES-106, FILES-107).
-use super::*;
+use super::{App, Commands, KeyCode, KeyEvent, Pointed, Target};
 use crate::core::watch_limit::{Answer, Msg as LimitMsg, Out as LimitOut};
 
 /// The words of the question of the limit that shows, from its view, for the screen and the

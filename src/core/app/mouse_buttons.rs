@@ -1,6 +1,6 @@
 //! The buttons that a click on the screen hits: of the top line, of the find panel, of the note,
 //! and of the chat panel.
-use super::*;
+use super::{App, Commands, Pointed, SESSIONS, Target};
 
 /// A button of the top line, of the find panel or of the note. True when the click hit one.
 pub(super) fn click_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {

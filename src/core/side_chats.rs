@@ -25,7 +25,9 @@ mod forks;
 mod names;
 mod tabs;
 pub use forks::{Cmd, ForkEdit, Told};
-pub use names::*;
+pub use names::{
+    BOUNDARY, fork_boundary, fork_id, fork_key, is_side, is_tab, side_key, strip_fork, strip_side,
+};
 
 /// One tab of the second row: a side chat or a fork.
 #[derive(Clone, Debug, Default)]

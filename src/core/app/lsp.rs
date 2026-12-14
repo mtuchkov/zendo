@@ -5,7 +5,7 @@
 //! Navigation (`code_nav.rs`) takes each answer of its kind: a request that ends because its
 //! server stopped or failed comes as `Answer::Failed`. When the user left the document of the
 //! request, navigation drops that answer quietly, with no word in the flash line.
-use super::*;
+use super::{App, Cmd, Commands, Instant, Path, PathBuf, Sub};
 use crate::core::lsp::{Held, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
 use crate::lsp::client::Kind;
 

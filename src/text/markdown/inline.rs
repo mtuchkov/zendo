@@ -1,5 +1,5 @@
 //! Inline markdown: emphasis, code, links, chips of EARS keywords.
-use super::*;
+use super::{EARS, Hue, Ink, Piece, piece};
 
 /// Inline styling: `code`, **bold**, [[link]], [text](url), #tag, EARS words; over the ink `base`.
 pub fn inline(s: &str, base: Ink) -> Vec<Piece> {

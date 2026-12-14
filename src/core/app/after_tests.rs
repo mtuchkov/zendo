@@ -1,6 +1,7 @@
 //! The rows after the items of the thread of the chat with no theme: the places of the spinners
 //! and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
-use super::*;
+use super::{App, Pass, Row, thread_after, transcript_after};
+use crate::core::app::link::Msg as LinkMsg;
 use crate::session::State;
 use crate::text::ink::Place;
 

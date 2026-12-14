@@ -1,7 +1,7 @@
 //! The questions of the agent in the chat: the user picks a choice with the arrows, `space` and
 //! `enter`, or types an own answer; `esc` stops the turn and cancels the question
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11).
-use super::*;
+use super::{App, Ask, Commands, Item, KeyEvent, SESSIONS, Thread, session_key};
 use crate::agent::Question;
 
 /// The agent asks: the question goes into its thread, and the user who does not see the

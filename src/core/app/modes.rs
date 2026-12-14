@@ -1,5 +1,5 @@
 //! The modes of the screen: the notes list, search and the theme picker.
-use super::*;
+use super::{App, Commands, Focus, KeyCode, KeyEvent, THEMES};
 
 /// The tree pane opens with the saved view, a new scan and the open document, and takes the focus;
 /// or it closes.

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Attention, Cmd, Instant, Msg, Out, PathBuf};
 
 /// The slots of a run in these tests: five sessions and five terminals.
 const SLOTS: usize = 10;

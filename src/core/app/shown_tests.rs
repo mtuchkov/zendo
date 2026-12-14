@@ -1,5 +1,5 @@
 //! The rows of the transcript from the laid rows of the model (MODEL-7, VIEW-1, VIEW-4).
-use super::*;
+use super::{Item, Items, Laid, Line, Row, Rows, Shown};
 use crate::core::shared::ToolUse;
 use crate::core::transcript::Frozen;
 use std::time::{Duration, Instant};

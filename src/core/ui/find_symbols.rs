@@ -1,7 +1,7 @@
 //! The Symbols tab of the find panel (NAV-29, NAV-35, NAV-37): the query line that names what code
 //! asked or takes the query, the button `[deps]`, and the rows of the symbols: the letter of the
 //! kind, the name, the container or the calling function, and the place.
-use super::*;
+use super::{App, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr};
 
 /// The panel shows its Symbols tab.
 pub(super) fn shows(app: &App) -> bool {

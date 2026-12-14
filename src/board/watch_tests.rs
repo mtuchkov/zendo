@@ -1,6 +1,6 @@
 use super::super::tests::{beat, fresh, other, stopped};
 use super::super::tools::{Ctx, call};
-use super::*;
+use super::{Duration, How, Value, Watch, parse};
 use crate::testing::waits::{Stepped, WITHIN, stepped};
 use serde_json::json;
 

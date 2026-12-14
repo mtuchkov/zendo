@@ -1,5 +1,5 @@
 //! The held key of the other version without an app.
-use super::*;
+use super::{Duration, FIRST_REPEAT, Instant, Msg, NEXT_REPEAT, Other, Peek};
 
 // TICKET-6, TICKET-7 (B4A-2): the read of the other version that a new hold replaces is cancelled,
 // and so is the read that waits when the key goes up.

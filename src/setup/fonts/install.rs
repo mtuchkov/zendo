@@ -1,6 +1,6 @@
 //! `zendo setup fonts`: download the files of each font, check them, and write them in the font
 //! folder of the user (FONT-1 to FONT-4, FONT-7 to FONT-11).
-use super::*;
+use super::{Font, Net, Origin, Part, Path, PathBuf, Zip, names_in, on_machine};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 

@@ -1,6 +1,6 @@
 //! The app side of the file actions: what an out-message of the library changes in the chat, the
 //! sessions, the tree and the focus (ADR 0008).
-use super::*;
+use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, Path, PathBuf, Refusal};
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
 pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg) {

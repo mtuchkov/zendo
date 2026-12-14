@@ -1,7 +1,7 @@
 //! The trust of the hooks of zendo in the Codex config, in `zendo doctor` (CODEXCLI-9 to
 //! CODEXCLI-11): doctor reports it; `--fix` asks in a terminal and records it, and skips it when no
 //! one can answer, as in an upgrade or a piped installer.
-use super::*;
+use super::{BTreeMap, Out, Path, PathBuf, agent_var};
 use crate::setup::answers::{Answers, CODEX_TRUST};
 
 /// What `--fix` may do: nothing (no `--fix`), ask the user with `Ask`, or nothing as no one can

@@ -3,7 +3,8 @@
 
 use crate::common;
 
-use common::*;
+use common::{app, config, ctrl, key, repo, saved, typ, until};
+use common::waits::{looked_again, tick_until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};

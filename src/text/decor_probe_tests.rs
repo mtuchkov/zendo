@@ -4,7 +4,10 @@
 //! checks that each case gets its colors with no livelock, in at most two parses, and that no
 //! `begin` on the loop takes more than a bound with slack for a loaded machine; it prints the
 //! times. Run it in a release build: `cargo test --release --lib decor_probe -- --ignored --nocapture`.
-use super::*;
+use super::{Ask, Decor, Highlight, fill, run};
+use crate::text::decor::asks;
+use crate::text::markdown::Kept;
+use std::sync::Arc;
 use crate::text::decor::tests::rust;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};

@@ -127,7 +127,7 @@ pub use composer::chip_view::{ChipMove, ChipView, context_lines};
 pub use composer::chips;
 pub use composer::{Composer, Question};
 pub(crate) use composer::{at, slash};
-pub use jobs::*;
+pub use jobs::{AUTO_PER_HOUR, AUTO_REST, IDLE, RecapJob};
 pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};
 pub use msg::Msg;
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;

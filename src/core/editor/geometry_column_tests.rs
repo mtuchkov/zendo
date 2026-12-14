@@ -1,5 +1,5 @@
-use super::*;
-use proptest::prelude::*;
+use super::Column;
+use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, proptest};
 
 thread_local! {
     /// The rows that the splits of chunks on this thread moved: a test counts the work of a split.

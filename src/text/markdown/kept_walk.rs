@@ -1,7 +1,7 @@
 //! The walk of an edit over the blocks of a document: from the block that the edit changed to the
 //! first block that is the same as before (DOC-15, DOC-16, DOC-18), or to the limit of rows, after
 //! which the blocks are not current (DOC-10, DOC-17).
-use super::*;
+use super::{Block, BlockTags, Change, Kept, Lines, Mark, Parse};
 use crate::text::markdown::split::Splits;
 use std::ops::Range;
 

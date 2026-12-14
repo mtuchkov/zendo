@@ -2,7 +2,7 @@
 //! init asks for the choice of each language of the repository that has none (LSP-6, LSP-7),
 //! doctor reports the choices and the servers (LSP-9, LSP-10), and `--fix` installs a missing
 //! server only where the choice is on (LSP-11). Only the install uses the network (LSP-13).
-use super::*;
+use super::{Out, Path, PathBuf, Paths, config};
 use crate::lsp::{Choice, Language, Programs, Server};
 
 /// Where the choice of a repository is read and written: the checkout, the config, the files of the

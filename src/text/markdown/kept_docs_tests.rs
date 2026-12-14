@@ -1,7 +1,9 @@
 //! The comments of documentation in the blocks of a code file (FILES-119, FILES-120, FILES-121,
 //! FILES-23).
-use super::*;
-use proptest::prelude::*;
+use super::{Kept, Mark, Range};
+use crate::text::ink::Row;
+use crate::text::markdown::kept::view::BlockState;
+use proptest::prelude::Strategy;
 
 const STORE: [&str; 10] = [
     "/// The store of the notes.",

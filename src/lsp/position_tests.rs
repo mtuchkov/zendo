@@ -1,7 +1,7 @@
 //! A column of zendo, in chars, and a column of the server, in the units of its encoding (ADR
 //! 0037; part of NAV-2: the place of a name).
 
-use super::*;
+use super::{Encoding, from_server, path_of, to_server, uri};
 
 /// A line with chars of one to four bytes, and of one and two UTF-16 units.
 const LINE: &str = "aé漢😀b";

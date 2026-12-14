@@ -2,7 +2,7 @@
 //! (docs/zendo/panes/tabs.md, links.md, jumps.md): the session key and its look, the write that a
 //! tab change waits for, the search of a link and its limit, and the commands that they ask for.
 use crate::common;
-use common::*;
+use common::{after_a_pause, app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };

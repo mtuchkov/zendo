@@ -1,7 +1,7 @@
 //! The find panel: the query field, the list, and the preview of the selected file beside the list,
 //! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13); the Symbols tab has its own
 //! query line and rows (`find_symbols.rs`); the query line of the other modes is `find_query.rs`.
-use super::*;
+use super::{App, Block, Cache, Frame, Line, Local, Modifier, Paragraph, Pass, ReadOf, Rect, Span, Style, Theme, UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows};
 use crate::core::find::Row;
 pub(crate) use super::find_query::draw_regex_button;
 

@@ -1,5 +1,5 @@
 //! The tasks of the requests with a ticket.
-use super::*;
+use super::{Cmd, Task, Ticket, Why};
 
 // TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
 // equal.
@@ -29,7 +29,7 @@ fn cancels(cmds: crate::core::app::Commands) -> Vec<(Task, Ticket)> {
 // the delta and the held key of the other version.
 #[test]
 fn the_root_gives_each_cancel_with_its_field() {
-    use crate::core::app::{Commands};
+    use crate::core::app::Commands;
     use crate::core::work::Msg as WorkMsg;
     let mut app = crate::core::app::new::tests::app();
     let ticket = crate::core::app::Latest::<()>::default().start().0;

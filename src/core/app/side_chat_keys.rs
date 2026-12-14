@@ -1,7 +1,7 @@
 //! The actions of the tabs of the second row: choose, close, the new thread and the terminal that
 //! a tab does not have, and the side chats that end with their thread (ASIDE-4, ASIDE-11,
 //! ASIDE-15, ASIDE-24, HISTORY-12).
-use super::*;
+use super::{App, Commands, Focus, Question, SidesMsg, close_side_key, close_tab, is_side, keep_typed, side_session, sides_msg};
 
 /// `/new` and `/clear` start a new thread: not in a side chat or a fork, and only after a second
 /// press while the checkout or a fork has changes; the side chats and the forks of the old thread

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Modifier, cut, server_text, tab_style, window};
 
 #[test]
 fn all_tabs_show_while_they_fit() {

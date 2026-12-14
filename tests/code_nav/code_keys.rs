@@ -2,8 +2,8 @@
 //! the keys of the pane `code` come first in read mode, as `g d` for the definition; the status bar
 //! shows the keys that can follow the first key of a sequence.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{click_on, location, mock, read_cursor, ready, shows};
+use common::{app, draw, key, repo, status_bar};
 use ratatui::crossterm::event::KeyCode;
 
 // NAV-18, NAV-19, HIST-5: the acceptance test of code-keys.md. In `src/main.rs`, whose server is on,

@@ -1,7 +1,7 @@
 //! The connection without a process: what it writes into its queue, and the events of the answers
 //! (part of NAV-2, NAV-7, LSP-17).
 
-use super::*;
+use super::{Cmd, Conn, Encoding, Event, Item, Kind, Path, PathBuf, Value, json};
 use crate::lsp::client::Answer;
 use crate::lsp::client::Place;
 use crate::lsp::disk::MAX_TEXT;

@@ -1,6 +1,10 @@
 //! The attention in the app: the root gives it its messages and does what it tells (COMP-5,
 //! COMP-6).
-use super::*;
+use super::{
+    App, AttentionMsg, Cmd, Commands, attention_tick, blinks, button_since, sees, sees_fork,
+    tab_since, turn_ended,
+};
+use crate::core::app::msg::Msg;
 use crate::core::side_chats::Msg as SidesMsg;
 
 // COMP-5, COMP-6, ATTN-1, LOFI-13: an end that the user does not see calls the user; the music

@@ -1,7 +1,9 @@
 //! The base window of the worktree changed view for the root (FILES-91 to FILES-95): the clicks,
 //! the keys, the paste and the answers of git go to its model; a new base goes to the tree, which
 //! lists the changes again, and to the delta, which reads its base again (WORK-16).
-use super::*;
+use super::{
+    App, Cmd, Commands, Focus, KeyEvent, Overlay, PasteInto, PathBuf, Pointed, Target, held,
+};
 use crate::core::base_pick::{Label, Msg, Out};
 
 /// The name of the worktree changed view in the head of the tree, while the view shows.

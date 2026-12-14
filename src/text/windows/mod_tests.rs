@@ -1,4 +1,4 @@
-use super::*;
+use super::{Kind, Line, LineIndex, Range, Read, Refused, Shape, Windows};
 
 /// The windows of `text` with index blocks of `block` bytes, none held yet.
 fn windows_of(text: &str, budget: u64, margin: usize, block: u64) -> Windows {

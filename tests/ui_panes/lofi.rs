@@ -2,7 +2,7 @@
 //! first start, the pause without focus, and the chime of a turn. A test output plays nothing.
 
 use crate::common;
-use common::*;
+use common::{on_branch, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

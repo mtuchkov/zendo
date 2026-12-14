@@ -1,5 +1,5 @@
 //! The t-digest of the writes of frames.
-use super::*;
+use super::{CENTROIDS, Digest, Duration, Minutes};
 
 /// The value at rank `q` that the centroids give: between the centers of two centroids, the
 /// value goes on a line.

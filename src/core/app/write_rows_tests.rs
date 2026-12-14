@@ -1,4 +1,4 @@
-use super::*;
+use super::{cursor_span, spans};
 
 fn lines(s: &str) -> Vec<String> {
     s.lines().map(String::from).collect()

@@ -3,7 +3,8 @@
 //! checkout (SESSIONS-23).
 
 use crate::common;
-use common::{app, ask_slow_in, draw, key, select_open_document, tick_until, until};
+use common::waits::tick_until;
+use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

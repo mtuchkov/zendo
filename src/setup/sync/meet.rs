@@ -3,7 +3,7 @@
 //! or when this pull wrote it before it stopped (the edit is on top of the pulled text); else the
 //! sync stops (`conflict.rs`, NOTESREP-3).
 use super::land::{Change, Landed, diff, holding};
-use super::*;
+use super::{Duration, Path, State, empty_tree, git};
 use std::collections::HashSet;
 use std::ffi::OsString;
 

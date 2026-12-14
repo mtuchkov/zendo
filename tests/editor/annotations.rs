@@ -3,7 +3,7 @@
 //! yet: the fake source of these tests answers the ask of the core with a message.
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
 use zendo::core::docs::{Cmd as DocsCmd, News as DocsNews};

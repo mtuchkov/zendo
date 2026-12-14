@@ -1,5 +1,8 @@
 //! A move of a file and the answers that are on their way.
-use super::*;
+use super::{App, Cmd, Commands, FileOp, Path, PathBuf, Refusal, docs_msg};
+use crate::core::app::msg::Msg;
+use crate::core::shared::Ticket;
+use crate::docs::notes::Note;
 
 /// The runtime tells the writes `news`: the root gives it to the docs group, as `step` does.
 fn told(app: &mut App, cmds: &mut Commands, news: crate::core::writes::News) {

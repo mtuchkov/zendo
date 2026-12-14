@@ -2,7 +2,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
-use super::*;
+use super::{Cursor, JournalWorker, Msg};
 use crate::board::{Event, Journal, Kind, Line};
 use crate::core::board_link::{Again, BoardAsk, Cmd as Ask, Msg as Link};
 use crate::testing::waits::WITHIN;

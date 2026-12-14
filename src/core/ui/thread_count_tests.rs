@@ -2,8 +2,9 @@
 //! plan W4.5): no cycle counts or lays the whole thread, the screen stays on its text while the
 //! counts arrive, and the rows are those of a render of each item once they are counted.
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
+use crate::core::ui::chat_plan::transcript_holds;
 use super::tests::{press, reference};
-use super::*;
+use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
 use crate::core::app::{At, Msg, ViewMsg};
 use ratatui::crossterm::event::KeyCode;
 

@@ -1,6 +1,6 @@
 //! The row of tabs over the note pane, in the row under the top line (docs/zendo/panes/tabs.md:
 //! TABS-5, TABS-6, TABS-12; ADR 0031), with the colors of docs/zendo/panes/tab-colors.md.
-use super::*;
+use super::{App, Cache, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr};
 use crate::core::tabs::whose::Whose;
 
 /// The close button of a tab, after its name (TABS-20).

@@ -3,7 +3,7 @@
 //! runtime for the highlight of the fences of the messages near the screen, and the view paints
 //! their rows from the cache. A message that grows keeps the chunks of its fences that did not
 //! change, so the runtime parses only the chunk that a new line changed.
-use super::*;
+use super::{Arc, Ask, BTreeMap, CHUNK, Chunks, Decor, Lit, Mark, Range, Text};
 use crate::text::ink::Row;
 use crate::text::markdown::{Inked, fence_info};
 

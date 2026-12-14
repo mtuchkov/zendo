@@ -1,5 +1,5 @@
 //! The three-way merge by lines, alone.
-use super::*;
+use super::{meet, merge3, merge3_edits};
 
 const BASE: &str = "l0\nl1\nl2\nl3\nl4\n";
 

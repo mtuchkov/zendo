@@ -2,7 +2,7 @@
 //! turn a note into specifications; the agent chooses to update them or to write new ones. The task
 //! goes to the free agent session with the lowest id, else into the chat input of the active one
 //! with `/new` (SPEC-1, SPEC-9, SPEC-10). In the float, the button closes the float first (SPEC-6).
-use super::*;
+use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, session_key};
 
 pub const SPEC_PROMPT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),

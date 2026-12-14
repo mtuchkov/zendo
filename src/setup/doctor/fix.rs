@@ -1,5 +1,5 @@
 //! Fixes by the agent: the project structure file.
-use super::*;
+use super::{Cmd, Duration, Event, Instant, Out, Path, Paths, UserConfig, agent, agent_vars, config};
 
 pub enum Problem {
     /// No structure file, but project-structure.md is there.

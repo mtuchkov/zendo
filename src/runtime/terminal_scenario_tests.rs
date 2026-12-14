@@ -7,7 +7,7 @@ use super::tests::{
     plays_nothing, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step,
     waits_settled, waits_so_far, waits_with_no_timer,
 };
-use super::*;
+use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
 use crate::core::app::Cmd;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;

@@ -1,5 +1,5 @@
 //! The files without an app (ADR 0008).
-use super::*;
+use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Store, Ticket};
 use crate::core::library::TreeAct;
 use crate::core::shared::{Changed, FileOp};
 use crate::docs::disk::{Seen, StructureNow};

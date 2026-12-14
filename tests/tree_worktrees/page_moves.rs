@@ -3,7 +3,7 @@
 //! on the line of the whole render.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, open_step, read_view_is, repo, typ};
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{Focus, Msg};
 use zendo::core::editor::Msg as EditorMsg;

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Path, config_of, home, is_trusted, record, state, state_with, trusts, with_trust};
 use std::path::PathBuf;
 
 /// A folder of its own for a test, with a folder of locks; an earlier run leaves nothing.

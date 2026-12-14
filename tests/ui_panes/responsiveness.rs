@@ -3,7 +3,7 @@
 //! (TELEM-1), and the code of an action holds no measurement code.
 
 use crate::common;
-use common::*;
+use common::{ahead, draw, key, measured_app, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

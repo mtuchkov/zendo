@@ -1,5 +1,5 @@
 //! Which commands keep their order among the commands of their kind.
-use super::*;
+use super::Cmd;
 
 impl Cmd {
     /// Whether the order of this command among the commands of its kind counts: two writes of

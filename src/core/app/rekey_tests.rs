@@ -1,6 +1,9 @@
 //! The change of a key in the root: what the root adds to the commands of the component.
-use super::*;
+use super::{App, Cmd, KeyEvent, RekeyMsg};
+use crate::core::app::msg::Msg;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
+use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::KeyModifiers;
 
 fn key(code: KeyCode, mods: KeyModifiers) -> Msg {
     Msg::Key(KeyEvent::new(code, mods))

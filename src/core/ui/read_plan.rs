@@ -1,5 +1,8 @@
 //! The read view as data: its rows from the blocks of the model, and where they are on the screen.
-use super::*;
+use super::{
+    App, Note, Pass, ReadOf, ReadShown, Rect, code_column, column, memo, note_head, shows_code,
+    title_rows, window,
+};
 
 /// Where the read view of the open document is in `area`, and what it shows: the same for
 /// `update`, which keeps the cursor in it, and for the draw (LAYOUT-2).

@@ -1,11 +1,13 @@
 //! The window of read mode from the blocks of the model is read mode of the whole note for the rows
 //! that it has (DOC-2, DOC-10, DOC-17, BUDGET-1).
-use super::*;
+use super::{Kept, Line, ReadOf, ReadShown, Style, plain_of, say_row, window};
+use crate::core::ui::review::confusing_in;
+use crate::text::markdown;
 use crate::core::app::cursor_map::source_to_shown_in;
 use crate::core::ui::ink::tests::styled_chars as cells;
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown::Mark;
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 /// Read mode of a whole note at a width: its rows, the oracle of the window.
 #[derive(Default)]

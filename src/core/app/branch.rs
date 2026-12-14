@@ -2,7 +2,7 @@
 //! the checkout of the active agent session, of the open document while the note pane has the focus,
 //! and of the view while the file tree has the focus; the float names the branch of its note.
 use super::version::Other;
-use super::*;
+use super::{App, Focus, Mode, Pass, Path, PathBuf, SESSIONS};
 use crate::docs::tree::worktree;
 
 /// The branch in the top line (FILES-59, FILES-60, FILES-61).

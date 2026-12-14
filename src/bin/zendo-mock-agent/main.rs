@@ -8,8 +8,8 @@ mod forks;
 mod tasks;
 mod turn;
 
-use tasks::*;
-use turn::*;
+use tasks::{fix_structure, move_notes};
+use turn::turn;
 use agent_client_protocol::v1::schema::{
     AgentCapabilities, AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate, UnstructuredCommandInput, PromptCapabilities, ContentBlock, ContentChunk, Diff, Implementation, InitializeRequest,
     InitializeResponse, LoadSessionRequest, LoadSessionResponse, NewSessionRequest,

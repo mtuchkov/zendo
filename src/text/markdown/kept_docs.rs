@@ -6,7 +6,7 @@
 //! The lines whose blocks change render again as after an edit, up to the limit of rows (DOC-10,
 //! DOC-16).
 use super::change::Change;
-use super::*;
+use super::{Block, Kept, Mark, Parse};
 use std::ops::Range;
 
 /// The lines of the comments of documentation, sorted, with no line in two of them, whether they

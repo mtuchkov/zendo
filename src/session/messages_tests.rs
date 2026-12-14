@@ -1,4 +1,4 @@
-use super::*;
+use super::{Inbox, Message, Stamp, plain};
 use std::io::Write;
 
 fn inbox(name: &str) -> (std::path::PathBuf, Inbox) {

@@ -1,5 +1,5 @@
 //! `zendo notes`: move notes into the notes repo, and consolidate them by origin.
-use super::*;
+use super::{CONSOLIDATE_PROMPT, Duration, MOVE_PROMPT, Out, Path, PathBuf, Paths, UserConfig, claude_task, config, same_file};
 
 /// `zendo notes move` and `zendo notes consolidate`.
 pub async fn notes(paths: &Paths, agent_flag: Option<String>, action: &str) -> bool {

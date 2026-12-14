@@ -1,6 +1,6 @@
 //! The pointer in the app: the root gives it its messages and does what it tells (COMP-3,
 //! COMP-5, COMP-6).
-use super::*;
+use super::{App, Cmd, Commands, Msg, PointerMsg, PointerOut, ViewMsg};
 
 /// A message of the pointer: the root does what it tells, and gives back the answers that the
 /// caller asked for (`Lines`, `Paste`, `Dragging`).

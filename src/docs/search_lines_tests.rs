@@ -1,4 +1,4 @@
-use super::*;
+use super::Note;
 use chrono::Local;
 use std::path::PathBuf;
 

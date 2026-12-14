@@ -1,5 +1,5 @@
 //! The ACP connection: one background task that talks to the agent process.
-use super::*;
+use super::{AcpAgent, Agent, Answer, Arc, AtomicU64, AvailableCommandInput, AvailableCommandsUpdate, BTreeMap, CancelNotification, Choice, Client, Cmd, Command, ContentBlock, DiffView, Event, FromStr, HashMap, InitializeRequest, Mutex, Ordering, PathBuf, PermissionOptionKind, PromptRequest, ProtocolVersion, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionId, SessionNotification, SessionUpdate, ToolCallContent, ToolKind, UnboundedReceiver, UnboundedSender, Write, blocks, close_session, model_session, open_session};
 
 pub(super) struct Shared {
     pub(super) events: UnboundedSender<Event>,

@@ -1,5 +1,5 @@
 //! The backups of the docs group: the reloads after a choice.
-use super::*;
+use super::{Docs, Out, PathBuf};
 use crate::core::docs::Msg;
 
 // WRITE-7 (S76-22): every load of the docs group looks at the files of failed writes: also the

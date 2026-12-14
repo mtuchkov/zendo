@@ -13,8 +13,8 @@ mod questions;
 mod tool_events;
 pub use questions::{Pick, Question};
 
-use acp::*;
-use sessions::*;
+use acp::{Shared, kind_name, run};
+use sessions::{close_session, model_session, open_session};
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{

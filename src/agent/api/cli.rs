@@ -1,7 +1,7 @@
 //! The `claude` CLI as the way to Claude for a user who signed in with a subscription, as Anthropic
 //! allows for local use: `claude -p` with no tools, no settings, no MCP servers and a system prompt
 //! of its own, so a question costs little more than one request (NAMES-21, ADR 0010).
-use super::*;
+use super::{Api, Command, Image, Path, Value, content, json};
 use std::io::{Read, Write};
 use std::process::Stdio;
 use std::time::{Duration, Instant};

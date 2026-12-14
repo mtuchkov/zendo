@@ -1,4 +1,4 @@
-use super::*;
+use super::Editor;
 
 fn at(text: &str, row: usize, col: usize) -> Editor {
     let mut e = Editor::new(text);

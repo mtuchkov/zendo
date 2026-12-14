@@ -1,6 +1,6 @@
 //! The layers of the layout: one for each overlay, in the order of the stack, over panels that do
 //! not move (LAYOUT-5, LAYOUT-6).
-use super::*;
+use super::{App, ScreenLayout, layout};
 use crate::core::app::overlays::Overlay;
 use crate::core::app::Msg;
 

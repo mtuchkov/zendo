@@ -1,7 +1,9 @@
 //! The one input of the core (chapter 2 of the zendo book): each event from outside is a message,
 //! a value that says what occurred, and each message goes into `update` (MSG-1, MSG-2, MSG-5).
 //! The runtime brings the time with the message; the core reads no clock (MSG-3).
-use super::*;
+use super::{
+    Event, FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Ticket, Why,
+};
 
 /// What can change the state. A message holds data only (MSG-6).
 #[derive(Debug)]

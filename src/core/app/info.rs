@@ -1,5 +1,8 @@
 //! Small getters of the app state.
-use super::*;
+use super::{
+    ALL_KEY, App, Commands, Composer, DEFAULT_WORDS, Duration, Instant, Mode, NEW_KEY, Note, Pass,
+    Path, PathBuf, SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
+};
 
 /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
 pub fn scan_tree(app: &mut App, cmds: &mut Commands) {

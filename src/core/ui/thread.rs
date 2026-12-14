@@ -1,5 +1,7 @@
 //! The lines of a chat thread: messages, tool uses, proposals.
-use super::*;
+use super::{App, Cache, Focus, Frame, Line, Paragraph, Rect, Theme, cursor_line, delta, paint, tint_keep};
+#[cfg(test)]
+use crate::core::editor::Pass;
 #[cfg(test)]
 use super::thread_ink::{agent_inked, question_of, user_inked};
 #[cfg(test)]

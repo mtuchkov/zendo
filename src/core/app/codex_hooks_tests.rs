@@ -1,5 +1,7 @@
-use super::*;
+use super::{App, Cmd, Commands, PathBuf, ask_at_start, trust_msg, waits};
+use crate::core::app::app_config::Config;
 use crate::core::codex_trust::{Answer, CodexTrust, Msg as TrustMsg, Told};
+use crate::core::transcript::session_key;
 
 /// An app whose Codex config is not trusted, with a thread in agent sessions 0 to 2.
 fn app() -> App {

@@ -1,6 +1,6 @@
 //! The cursor stays on the same char when the mode changes: the read cursor is a row and a char of
 //! the formatted text, the write cursor a line and a char of the source.
-use super::*;
+use super::{App, Commands, Pass};
 use crate::text::align::{align, joined_source, joined_view, split, to_shown, to_source};
 
 use crate::core::editor::{Flags, LineRows, Texts};

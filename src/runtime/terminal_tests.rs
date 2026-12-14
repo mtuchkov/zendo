@@ -1,7 +1,10 @@
 //! The loop of the program on test terminals, with a fake disk: the exit and the way out of an
 //! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
 //! the tests are serial with the test that reads it.
-use super::*;
+use super::{
+    App, Begin, Duration, EXIT_LIMIT, Event, Executor, Input, Instant, Msg, Restore, Result, Start,
+    executor_run, mpsc, run_on,
+};
 use crate::core::app::Cmd;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;

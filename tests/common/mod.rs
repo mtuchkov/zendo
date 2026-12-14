@@ -6,7 +6,7 @@ pub mod lsp;
 pub mod rekey;
 pub mod waits;
 
-pub use waits::*;
+use waits::WITHIN;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;

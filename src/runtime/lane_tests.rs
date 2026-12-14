@@ -1,5 +1,5 @@
 //! The lane alone, with commands that the test holds.
-use super::*;
+use super::{Arc, Cmd, Duration, Instant, Lane};
 use crate::core::app::Own;
 use crate::testing::waits::{Signal, WITHIN};
 use crate::testing::{over, within_three_runs_now};

@@ -1,4 +1,4 @@
-use super::*;
+use super::{CHANGING, Check, Failure, Kind, Large, LargeCmd, LineIndex, News, Out, Part, RETRIES, Read, Row, Scan, Stamp, Ticket};
 use crate::core::shared::Latest;
 use crate::text::windows::Shape;
 use std::ops::Range;

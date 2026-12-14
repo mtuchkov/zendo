@@ -1,6 +1,6 @@
 //! The layers of a run with the repository file and the overrides files (docs/zendo/repo-config.md,
 //! docs/zendo/repo-consent.md).
-use super::*;
+use super::{Layered, Origin, Path, PathBuf, Use, load_in};
 use super::super::repo_file::hash;
 use super::super::trust::{Command, Owner, run_env};
 use super::super::{AgentEnv, UserConfig};

@@ -2,7 +2,7 @@
 //! all modes and for one mode. The search in the text runs on a worker: `settle_find` waits for it.
 
 use crate::common;
-use common::*;
+use common::{app, config, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 use zendo::core::app::Focus;

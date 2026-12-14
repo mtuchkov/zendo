@@ -2,7 +2,7 @@
 //! chunks of `CHUNK` lines, which the model keeps for a code file and each ask carries. The runtime
 //! has no other text: a parse takes the lines of each chunk from the snapshot of its ask, and puts
 //! its kinds under the hash of the same chunk of the same snapshot.
-use super::*;
+use super::{Arc, CHUNK, Mark, Range};
 
 /// The text of a run as chunks of `CHUNK` lines, a snapshot that the model and its asks share
 /// (DOC-3, ASYNC-4): the hash of the lines of each chunk, and the lines themselves, each chunk in one

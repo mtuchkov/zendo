@@ -24,20 +24,23 @@ pub(crate) use table_line::table_line;
 mod themed;
 mod wrap;
 
-use blocks::*;
+use blocks::{Logical, bullet, heading, is_rule, join, only_tags, starts_block};
 pub use change::lines_read;
 pub use kept::{Annotation, BlockState, BlockView, Kept, Live, Remade};
 pub use split::{Parse, blocks, count_rows, inked_blocks, render_live_blocks};
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
-use code::*;
-use fence::*;
+use code::{Pieces, code_lines, code_pieces};
+use fence::{Cuts, Fence};
 pub use code::FILE_FENCE;
 pub(crate) use fence::fence_info;
-pub use inline::*;
-use table::*;
+pub use inline::inline;
+use table::{is_separator, lines_of, table_at};
 pub use table::TABLE_STRIPE;
-pub use themed::*;
-pub use wrap::*;
+pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
+#[cfg(test)]
+pub(crate) use themed::render_chat;
+pub use wrap::{wrap_filled, wrap_rows, wrap_with};
+use wrap::{hard_wrap, pad};
 
 use crate::text::highlight::Kind;
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};

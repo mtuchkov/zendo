@@ -1,6 +1,6 @@
 //! The strict settings with an error in `zendo doctor` and in the commands that start an agent
 //! (docs/zendo/profile-errors.md).
-use super::*;
+use super::{IsTerminal, Out, Path, Paths, config};
 use crate::setup::config::trust::Terminal;
 
 /// The fix of a strict setting with an error.

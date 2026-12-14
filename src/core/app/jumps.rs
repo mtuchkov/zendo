@@ -3,7 +3,7 @@
 //! from the file tree, find or the notes list are moves of the history; back and forward walk it,
 //! and a back button at the line where the last move landed leads back.
 use super::note_tabs::{tabs, tabs_msg};
-use super::*;
+use super::{App, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target};
 use crate::core::tabs::{Out as TabsOut, SessionMsg as TabsMsg};
 use crate::setup::state::LastDoc;
 

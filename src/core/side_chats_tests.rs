@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, Instant, MOST, Msg, Out, Outgoing, SESSIONS, Side,
+    SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
+};
 use std::time::Duration;
 
 /// Open a side chat of session `s`: its key.

@@ -3,7 +3,7 @@
 //! its commands to the runtime, and opens what it tells: a file in a tab of the note pane, a key
 //! that does what it did before (COMP-3, COMP-6).
 use super::note_tabs::TabChange;
-use super::*;
+use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, ViewMsg, cursor_map};
 use crate::core::link_open::{CodeLine, Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut};
 
 /// The agent session and the document on the screen now.

@@ -1,7 +1,7 @@
 //! "Here is what I want to say": `ctrl-shift-s` marks a place in the note with an arrow, and the chat asks
 //! the agent to turn the idea of the user into text that connects with the paragraphs around it.
 //! With a selection, the agent writes the selection again.
-use super::*;
+use super::{App, Commands, Focus, Mode, Pass, Say, cursor_map};
 
 /// The question when the user sends the chip of say here alone.
 pub const SAY_HERE: &str = "Write here what fits between the paragraph above and the paragraph below.";

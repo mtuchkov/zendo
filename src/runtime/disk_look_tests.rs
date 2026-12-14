@@ -1,5 +1,5 @@
 //! The look at the disk, with real files.
-use super::*;
+use super::{Look, Path, PathBuf, look};
 
 /// A repository of its own for a test, without what an earlier run left.
 fn repo(name: &str) -> PathBuf {

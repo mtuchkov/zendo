@@ -1,5 +1,5 @@
 //! The names of the agent in the texts of the UI (CODEXCLI-4).
-use super::*;
+use super::App;
 
 fn flash_of(app: &App) -> String {
     app.status.view().said.unwrap_or_default()

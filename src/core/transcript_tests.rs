@@ -1,5 +1,5 @@
 //! The transcript without an app (COMP-4).
-use super::*;
+use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
 use std::time::Duration;
 
 fn tool(id: &str, title: &str, state: ToolState) -> ToolUse {

@@ -1,7 +1,7 @@
 //! The layers of the overlays: the area of each open overlay, from the model alone, in the order
 //! of the stack (LAYOUT-5). A layer changes no geometry under it (LAYOUT-6): the panels keep their
 //! areas, and the view draws the layers over them.
-use super::*;
+use super::{App, Body, Focus, Pass, Rect, Rows};
 use crate::core::app::overlays::Overlay;
 
 /// One overlay and its area on the screen.

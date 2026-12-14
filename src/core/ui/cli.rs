@@ -1,6 +1,6 @@
 //! The session view: the screen of a Claude Code session, and the bottom line of zendo with the five
 //! agent sessions and their states (docs/zendo/sessions.md).
-use super::*;
+use super::{App, Block, Cache, Color, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Region, Span, Style, Theme, theme};
 use ratatui::buffer::Buffer;
 
 fn color(c: vt100::Color) -> Color {

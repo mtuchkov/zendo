@@ -1,6 +1,6 @@
 //! The steps that a test takes without a key: a function of the state, with the commands that it
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
-use super::*;
+use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 
 impl Driver {
     /// The time of now on the clock of the driver: the clock of the machine and the time that the

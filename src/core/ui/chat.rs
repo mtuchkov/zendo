@@ -1,5 +1,5 @@
 //! The chat pane: the thread and the input.
-use super::*;
+use super::{ALL_KEY, App, Block, Cache, Clear, Focus, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme, UnicodeWidthStr, agent_bg, agent_label, button_label, chat_places, chip_rects, chip_spans_at, chip_styles, draw_doc_line, draw_pane_terminal, pulse_bg, transcript_chip_rects, transcript_holds};
 
 pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;

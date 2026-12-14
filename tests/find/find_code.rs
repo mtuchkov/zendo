@@ -2,7 +2,7 @@
 //! files. The search in the text runs on a worker: `settle_find` waits for it.
 
 use crate::common;
-use common::*;
+use common::{app, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 use zendo::core::app::Focus;

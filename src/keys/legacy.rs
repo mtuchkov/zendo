@@ -1,5 +1,5 @@
 //! Without the kitty keyboard protocol, a terminal sends ctrl-shift-k as ctrl-k.
-use super::*;
+use super::{Key, KeyCode, Keymap, Pane};
 
 impl Keymap {
     /// Without the kitty keyboard protocol, ctrl-shift-k comes as ctrl-k: when ctrl-k has no action,

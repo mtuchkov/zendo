@@ -1,5 +1,5 @@
 //! The copy of the notes into the stage, each test with its folders in a folder of its own.
-use super::*;
+use super::{Duration, Path, PathBuf, SystemTime, fs, mirror};
 use std::os::unix::fs::{PermissionsExt, symlink};
 
 /// The folder of the notes, the stage and the lock files of the test `name`; an earlier run

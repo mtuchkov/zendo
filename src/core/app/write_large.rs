@@ -7,7 +7,7 @@
 //! texts. Esc twice drops such edits; the quit leaves without them the second time (A6W-102,
 //! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
 //! (WRITE-26, A6W-110).
-use super::*;
+use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, PathBuf, Task};
 use crate::core::docs::large::{self, Edit, Move, News, Saved, Step, Waiting};
 use crate::keys::WriteAct;
 

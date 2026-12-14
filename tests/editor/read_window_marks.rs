@@ -3,7 +3,7 @@
 //! selection in a table and a plain selection over many rows land on the rows of their lines.
 
 use crate::common;
-use common::*;
+use common::{app, key, repo, until};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{Focus, Msg};

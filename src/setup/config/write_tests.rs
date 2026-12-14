@@ -1,4 +1,4 @@
-use super::*;
+use super::{UserConfig, changes, copy, edit_bytes, same};
 use crate::setup::config::read::read_text;
 
 /// The file `text` after `change` of its settings.

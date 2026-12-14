@@ -1,4 +1,4 @@
-use super::*;
+use super::Synth;
 
 /// A low rate keeps the tests fast in a debug build; the synth works at any rate.
 const RATE: u32 = 8000;

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Entry, Path, PathBuf, UserConfig, with_choice, write_choice};
 use super::super::layers::Sources;
 
 /// A clean folder of the test `name` with a config file `config` (none: no file) and the profile

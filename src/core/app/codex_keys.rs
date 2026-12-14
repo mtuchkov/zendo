@@ -1,6 +1,6 @@
 //! The keys and the clicks of the popups of the machine: the trust of the hooks of zendo in Codex
 //! (CODEXCLI-6), the font recipe (CMD-31) and the syntaxes (SYNTAX-2).
-use super::*;
+use super::{App, Commands, KeyCode, KeyEvent};
 use crate::core::codex_trust::{Answer, Msg as TrustMsg};
 
 /// A key of the popup `top` of the machine.

@@ -1,5 +1,5 @@
 //! The annotations of a document are rows of its blocks (DOC-19, DOC-21).
-use super::*;
+use super::{Annotation, Kept, Mark, Row};
 use crate::text::ink::Ink;
 
 /// A code file of `n` lines, each a block (DOC-8), at a width where no line wraps.
@@ -328,7 +328,7 @@ enum Edit {
 const KINDS: [&str; 6] = ["", "", "a", "b", "fn main() {}", "- an item"];
 
 fn edit() -> impl proptest::strategy::Strategy<Value = Edit> {
-    use proptest::prelude::*;
+    use proptest::prelude::{Strategy, any, prop_oneof};
     prop_oneof![
         (any::<usize>(), 1usize..4).prop_map(|(i, n)| Edit::Delete(i, n)),
         (any::<usize>(), 1usize..4, 0..KINDS.len()).prop_map(|(i, n, l)| Edit::Insert(i, n, l)),
@@ -447,7 +447,7 @@ enum Place {
 }
 
 fn place() -> impl proptest::strategy::Strategy<Value = Place> {
-    use proptest::prelude::*;
+    use proptest::prelude::{Strategy, any, prop_oneof};
     prop_oneof![
         (any::<usize>(), 0usize..3, 0usize..3).prop_map(|(at, gone, new)| Place::Splice { at, gone, new }),
         (any::<usize>(), 1usize..4, any::<usize>()).prop_map(|(at, len, to)| Place::Move { at, len, to }),

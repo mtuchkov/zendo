@@ -1,6 +1,6 @@
 //! The life of a thread of the transcript: it goes, starts again, opens, ends a late turn; its
 //! queue; and the first question of a tab that leaves its thread.
-use super::*;
+use super::{Item, Msg, Out, Threads, ask};
 
 /// The life of a thread: it goes, starts again, opens, ends a late turn; its queue.
 pub(super) fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {

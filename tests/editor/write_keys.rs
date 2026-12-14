@@ -1,7 +1,7 @@
 //! Write mode saves by itself, and the alt keys that work in every terminal.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
 use zendo::core::app::{Focus, Mode};

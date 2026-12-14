@@ -5,7 +5,7 @@ use super::Pane;
 
 #[path = "resolve.rs"]
 mod resolve;
-pub use resolve::*;
+pub use resolve::{Input, may_type, plain, typed, types_text};
 
 /// One enum of actions of a pane: its variants, the name of each in the keymap files, and the
 /// list of all.

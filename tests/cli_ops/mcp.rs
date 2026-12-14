@@ -2,7 +2,8 @@
 //! and the terminal of a Claude Code session that zendo starts with it.
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, key, repo, typ, until};
+use common::waits::wait_for;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command as Process, Stdio};

@@ -1,6 +1,6 @@
 //! The terminals of zendo (docs/zendo/terminal/terminal.md): the `F5` terminal and up to four `[>]`
 //! terminals, each a shell in a terminal that zendo owns.
-use super::*;
+use super::{Cli, Path, SESSIONS, Sessions, keys};
 use portable_pty::CommandBuilder;
 
 /// The terminals: `F5` and four `[>]` (TERM-3).

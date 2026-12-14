@@ -1,5 +1,5 @@
 //! The writer without an app (ADR 0008).
-use super::*;
+use super::{Duration, Float, Instant, NEW_NOTE, Path, PathBuf, Say, Writer};
 
 // ADR 0008, FLOAT-17: a new note starts with an empty title line, the cursor on the first line of
 // the body, and has no file; the save gives it one.

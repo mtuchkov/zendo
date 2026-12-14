@@ -2,7 +2,7 @@
 //! committed (FORK-19, FORK-21, HISTORY-12): the side chats ask the runtime, and the action waits
 //! by the ticket of the question (`pending`, TICKET-1). The runtime looks at the disk and at git;
 //! the core decides.
-use super::*;
+use super::{App, Commands, Path, PathBuf, Question};
 use super::pending::{WaitMsg, WaitOut, Waiting};
 
 /// What waits for the answer whether a checkout has changes that are not committed: the action,

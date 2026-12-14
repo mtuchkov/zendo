@@ -1,5 +1,5 @@
 //! The commands of a step, and their order for the runtime.
-use super::*;
+use super::{Cmd, Commands};
 use crate::core::app::{Msg, Own};
 
 fn write(text: &str) -> Cmd {

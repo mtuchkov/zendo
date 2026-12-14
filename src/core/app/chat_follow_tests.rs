@@ -1,6 +1,6 @@
 //! The scroll of the view of the chat transcript to the end (PANES-60 to PANES-68).
 use super::super::settle::parent::send;
-use super::super::*;
+use super::super::{ChatView, Msg, Threads};
 use super::Follow;
 use crate::text::ink::{Ink, Row, piece};
 use std::time::{Duration, Instant};

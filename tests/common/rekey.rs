@@ -1,6 +1,7 @@
 //! The key float in a test: an app with its config and keymap file in the repository, frames,
 //! clicks and keys (docs/zendo/panes/key-change.md).
-use super::*;
+use super::{PathBuf, Terminal, TestBackend, repo};
+use crate::common::waits::wait_until;
 pub use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 pub use zendo::runtime::Driver as App;

@@ -1,6 +1,6 @@
 //! The messages that zendo sends to a server (ADR 0037).
 
-use super::*;
+use super::{Incoming, initialize, kind_of, notification, reply, request};
 use serde_json::json;
 use std::path::Path;
 

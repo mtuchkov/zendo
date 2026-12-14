@@ -1,5 +1,5 @@
 //! The messages of Claude Code and the ends of its sessions, in the order of one tick.
-use super::*;
+use super::{App, Cmd, Item, agent, session_key};
 use crate::session::Message;
 
 /// An app with the Claude session `id` kept for agent session 0, and its thread with a question.

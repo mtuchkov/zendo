@@ -1,4 +1,4 @@
-use super::*;
+use super::{Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark};
 
 fn dir(name: &str) -> PathBuf {
     let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-answers-{name}-{}", crate::runtime::test_folder::tag())));

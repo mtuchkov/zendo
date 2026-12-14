@@ -1,4 +1,4 @@
-use super::*;
+use super::{Duration, Msg, PathBuf, Watched, stamp, watch_from};
 
 // SYNTAX-5: the stamp of the plugin folder changes when a syntax comes, and when it changes.
 #[test]

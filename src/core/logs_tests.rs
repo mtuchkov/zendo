@@ -1,5 +1,5 @@
 //! The undo history of the documents alone (COMP-4; docs/zendo/panes/text-input/undo-documents.md).
-use super::*;
+use super::{Logs, MAX_DOCS, Msg, Out};
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
 

@@ -1,7 +1,7 @@
 //! What `zendo init` and `zendo doctor --fix` set up in a repository: `project-structure.toml` from the zendo template,
 //! the zendo section in the instructions for agents, of the project and of the user, and the zendo
 //! lines in `.gitignore`. Each zendo part sits between its marks, so that doctor can replace it safely.
-use super::*;
+use super::{BTreeMap, IsTerminal, Out, Path, PathBuf, Paths, UserConfig, agent_var, config, lsp};
 use crate::docs::structure::FILE;
 
 /// The project structure of zendo, as a template for other repositories.

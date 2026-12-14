@@ -1,7 +1,7 @@
 //! Git for the base of the worktree changed view and of the delta, in real git repositories (FILES-91 to FILES-97, WORK-14).
-use super::*;
-use super::super::tree_git_read::*;
-use crate::docs::tree::base::*;
+use super::{Found, Path, branches, check, fetch};
+use super::super::tree_git_read::{file_at, file_in, read_at, read_head};
+use crate::docs::tree::base::{AtBase, BaseSaid, Rev};
 use std::path::PathBuf;
 
 fn git(dir: &Path, args: &[&str]) {

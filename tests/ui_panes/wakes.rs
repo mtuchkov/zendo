@@ -4,7 +4,7 @@
 //! and its test fails.
 
 use crate::common;
-use common::*;
+use common::{app, ask_slow, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
 use zendo::core::app::wake::{next_wake, timers};

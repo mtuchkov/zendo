@@ -1,4 +1,4 @@
-use super::*;
+use super::{Asked, Item, Items, MESSAGES, MESSAGE_CHARS, Msg, Names, Out, STEP_TIME, content, conversation, due, pick, told};
 use std::time::{Duration, Instant};
 
 fn taken(names: &[&str]) -> Vec<String> {

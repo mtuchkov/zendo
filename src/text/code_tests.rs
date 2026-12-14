@@ -1,4 +1,4 @@
-use super::*;
+use super::{Path, gutter, is_code, lang_of, render};
 use crate::text::markdown::Rendered;
 
 fn text(r: &Rendered) -> Vec<String> {

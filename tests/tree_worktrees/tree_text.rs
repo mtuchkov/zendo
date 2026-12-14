@@ -1,7 +1,7 @@
 //! The text view of the file tree, and a code file in the note pane.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;

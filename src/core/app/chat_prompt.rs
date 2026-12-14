@@ -1,6 +1,6 @@
 //! The text of a question with its context: the rules of the file, its path, the line of the
 //! cursor, the context of the chat input and the posts of the board.
-use super::*;
+use super::{ALL_KEY, App, Commands, Mode, NEW_KEY, Pass, Path, PathBuf, Thread, input};
 
 /// The text of a question with its context, and the file to attach: the file on screen when
 /// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).

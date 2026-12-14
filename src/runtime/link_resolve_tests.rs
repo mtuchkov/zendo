@@ -1,4 +1,4 @@
-use super::*;
+use super::{Bases, Opening, Path, PathBuf, find_file, resolve};
 use crate::text::link_ref::links_at;
 
 /// A folder of this test, without what an earlier run left.

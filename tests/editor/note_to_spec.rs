@@ -2,7 +2,7 @@
 //! a note into specifications.
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::crossterm::event::KeyEvent;
 use std::path::{Path, PathBuf};

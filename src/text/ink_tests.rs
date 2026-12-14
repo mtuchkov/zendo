@@ -1,5 +1,5 @@
 //! Rows with no theme: their pieces, their ranges, and the place of a clock (MODEL-7).
-use super::*;
+use super::{Hue, Ink, Kind, Piece, Row, Tone, piece};
 
 fn code(text: &str, kind: Kind) -> Piece {
     (text.to_string(), Tone { ink: Ink::of(Hue::Fg), kind })

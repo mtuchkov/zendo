@@ -1,6 +1,8 @@
 //! The query line of the find panel in the modes that search the text: the field, its hint, `[.*]`
 //! and the order button at its end (FIND-13, FIND-44, FIND-59).
-use super::*;
+use super::{
+    App, Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
+};
 
 /// The columns of the order button and the space before it.
 const ORDER: u16 = 7;

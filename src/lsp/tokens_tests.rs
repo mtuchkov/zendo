@@ -1,7 +1,7 @@
 //! The semantic tokens of a server, decoded with its legend, and the lines of the comments of
 //! documentation (part of FILES-119, FILES-120: the server says where they are).
 
-use super::*;
+use super::{Encoding, Legend, Token, comment_lines, decode};
 use serde_json::json;
 
 fn legend() -> Legend {

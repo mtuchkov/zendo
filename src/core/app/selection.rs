@@ -1,5 +1,5 @@
 //! The selection in read mode, and what it gives the chat.
-use super::*;
+use super::{App, Cmd, Commands, Focus, KeyEvent, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region, Selection, ViewMsg, chips};
 use crate::docs::search::NEW_LINE;
 
 /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).

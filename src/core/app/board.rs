@@ -1,6 +1,6 @@
 //! The board component in the app (BOARD, ADR 0021): the parent tells it the sessions as they
 //! are, delivers what it won, and writes into the chats what it tells (COMP-3, COMP-7).
-use super::*;
+use super::{App, BoardWatch, Cmd, Commands, SESSIONS, Sub};
 use crate::board::SessionInfo;
 use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
 

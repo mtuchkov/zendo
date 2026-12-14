@@ -1,5 +1,5 @@
 //! The services of the runtime, with the real find worker.
-use super::*;
+use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
 use crate::docs::grep::{Ask, Out};
 
 /// A command of the worker of the find panel, as the docs group sends it.

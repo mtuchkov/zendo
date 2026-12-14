@@ -1,6 +1,6 @@
 //! Write mode: where each rendered row starts in the source, so that the row with the cursor can
 //! show the source of its own words and keep the wrap of read mode.
-use super::*;
+use super::{Mark, Renderer, raw_inked};
 use crate::text::align::{ToSource, align, joined_source, joined_view, split};
 
 /// The starts of the rows `from..` of `out`: the render of the source lines `first..first + n`.

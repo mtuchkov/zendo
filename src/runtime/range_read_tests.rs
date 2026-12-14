@@ -1,9 +1,13 @@
-use super::*;
+use super::{
+    Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, large, perform, read_range, scan,
+    stamp,
+};
 use crate::core::app::{Cmd, Latest, Msg};
 use crate::core::docs::News as Docs;
 use crate::core::docs::large::{Part, Scan};
 use crate::test_folder;
 use crate::text::windows::{Kind, Read};
+use std::io::Seek;
 
 /// A folder of the test with the file `doc.md` that holds `text`.
 fn file_with(name: &str, text: &str) -> std::path::PathBuf {

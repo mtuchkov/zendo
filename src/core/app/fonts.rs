@@ -1,7 +1,7 @@
 //! The font list of the theme picker under the root (docs/zendo/fonts-tip.md): the root gives it
 //! its messages, passes its commands to the runtime, and shows its lines in the flash line
 //! (COMP-3, COMP-6).
-use super::*;
+use super::{App, Cmd, Commands, KeyCode, KeyEvent, Pointed, Target};
 use crate::core::fonts::{Key, Msg as FontsMsg, Out as FontsOut};
 
 /// A message of the font list. False when the list is closed and leaves the key or the click to

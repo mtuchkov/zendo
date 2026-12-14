@@ -2,7 +2,8 @@
 //! `F5` and `[>]` terminals, with `/bin/sh` as the shell.
 
 use crate::common;
-use common::*;
+use common::{ctrl, draw, key, repo, status_bar, typ};
+use common::waits::tick_until_told;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::Duration;
 use zendo::core::app::{Focus, Item, SESSIONS, session_key};

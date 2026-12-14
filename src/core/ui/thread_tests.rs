@@ -2,10 +2,14 @@
 //! rows as a render of each item, the time of a run at the read, the rows that the cursor and the
 //! session view read.
 use super::probe::{agent_text, chat_app, long_app};
-use super::*;
+use crate::text::markdown;
+use ratatui::style::Modifier;
+use ratatui::style::Style;
+use ratatui::text::Span;
+use super::{App, Item, Line, Theme, agent_blocks, panel_tail, question_of, thread_after, user_lines_chips};
 use crate::core::app::{At, Rows, Shown, ToolUse};
 use crate::core::transcript::{Choice, Msg};
-use proptest::prelude::*;
+use proptest::prelude::{Just, Strategy, any, prop_oneof};
 
 /// The rows of a thread as a full render of each item makes them: each item rendered,
 /// with the places in it moved to its first row.
@@ -42,7 +46,7 @@ pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usiz
             Item::Blocked(s) => out.lines.extend(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
             Item::Info(s) => out.lines.push(Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))),
             Item::Error(s) => out.lines.extend(markdown::wrap(vec![Span::styled(s.clone(), Style::new().fg(t.del))], w, "", "")),
-            Item::Question(a) => out.lines.extend(crate::core::ui::ink::lines(&super::questions::rows(a, w), t)),
+            Item::Question(a) => out.lines.extend(crate::core::ui::ink::lines(&crate::core::ui::questions::rows(a, w), t)),
         }
         out.lines.push(Line::raw(""));
     }

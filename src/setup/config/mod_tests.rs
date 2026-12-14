@@ -1,4 +1,5 @@
-use super::*;
+use super::{CLAUDE, CODEX, Kind, UserConfig};
+use crate::setup::config::paths::json_config_to_toml;
 
 // CODEXCLI-1, CODEXCLI-2: the profile builds the command line of the hand-off; only Claude Code
 // gets the options of Claude Code.

@@ -1,7 +1,9 @@
 //! The second row of tabs under the buttons of the agent sessions: the thread, then each side chat
 //! and each fork of the active agent session (ASIDE-5, ASIDE-9 to ASIDE-11, ASIDE-20, ASIDE-23),
 //! and the blink of the tab of a fork (ATTN-13).
-use super::*;
+use super::{
+    App, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr, theme,
+};
 
 /// The spinner of a tab whose agent works (ASIDE-10).
 const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];

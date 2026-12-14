@@ -2,11 +2,11 @@
 //! reviews W52X-2 and W52X-4): the entries are those of the items, the rows held are the layout
 //! of their items and their count is right, each item that waits for its count is in the ranges
 //! of the cycles, and the rows held are within the limit and the rows of the last cycles.
-use super::super::*;
+use super::super::{COUNT_BYTES, Laid};
 use super::{W, block};
 use crate::core::shared::{Item, Items};
 use crate::core::transcript::lay::item_inked;
-use proptest::prelude::*;
+use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert_eq, prop_oneof, proptest};
 
 #[derive(Clone, Debug)]
 enum Op {

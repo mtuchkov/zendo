@@ -1,6 +1,6 @@
 //! The chips of the chat input on the screen, the chat tools under the input, and the chip window
 //! (CLAUDE-48 to CLAUDE-53, TOOLS-1, TOOLS-10).
-use super::*;
+use super::{App, Block, Cache, Clear, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme, UnicodeWidthStr, chip_styles, delta};
 use crate::core::app::ChipView;
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
 use ratatui::widgets::Padding;

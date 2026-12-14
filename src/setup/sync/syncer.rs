@@ -1,5 +1,5 @@
 //! The background sync of the notes repo.
-use super::*;
+use super::{Arc, AtomicBool, Duration, Instant, Mutex, Ordering, PathBuf, State, SyncLock, ahead, commit_step, holder, lock_path, open_conflict, pull_push_in};
 
 /// An index.lock of another git fails this many intervals in a row before the status shows it.
 const QUIET_INDEX_FAILS: u32 = 2;

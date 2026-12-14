@@ -1,4 +1,4 @@
-use super::*;
+use super::{Field, Typed};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn key(f: &mut Field, act: Option<&str>, code: KeyCode) -> Typed {

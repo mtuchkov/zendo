@@ -1,7 +1,7 @@
 //! The question at start about the extensions that no syntax covers: yes opens a new chat of the
 //! agent with the instructions of zendo, no adds them to `[highlight] declined` (SYNTAX-2 to
 //! SYNTAX-4). `esc` gives no answer: the question comes again at the next start.
-use super::*;
+use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Pass, PathBuf, Setting};
 use crate::core::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for

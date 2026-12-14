@@ -2,7 +2,7 @@
 //! keys (docs/zendo/panes/transcript-selection.md, ADR 0026).
 
 use crate::common;
-use common::*;
+use common::{app, draw, follow_out, key, repo, status_bar, typ, until};
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use std::time::Duration;

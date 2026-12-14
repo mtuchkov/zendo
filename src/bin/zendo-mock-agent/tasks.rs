@@ -1,5 +1,5 @@
 //! Scripted answers to the tasks of zendo: an edit, a fixed structure file, moved notes.
-use super::*;
+use super::{Cx, Diff, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest, Result, StopReason, ToolCallContent, ToolCallUpdate, ToolCallUpdateFields, ToolKind, stream};
 
 /// Ask to edit a file; true when the client allows it.
 pub(super) async fn ask_edit(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, path: &std::path::Path, old: Option<String>, new: &str) -> Result<bool> {

@@ -1,5 +1,5 @@
 //! The messages of the board link (BOARD, ADR 0021).
-use super::*;
+use super::{Again, Cmd};
 
 /// A message of the board.
 #[derive(Debug)]

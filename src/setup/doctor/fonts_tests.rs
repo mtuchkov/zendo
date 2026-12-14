@@ -1,4 +1,4 @@
-use super::*;
+use super::{BTreeMap, Out, Path, PathBuf, Session, Step, agent_program, config, find_program, recipe_doctor, recipe_step};
 use std::os::unix::fs::PermissionsExt;
 
 fn folder(name: &str) -> PathBuf {

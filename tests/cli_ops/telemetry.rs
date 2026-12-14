@@ -2,7 +2,7 @@
 //! in the data folder, and nothing sends the log out of the machine.
 
 use crate::common;
-use common::*;
+use common::{ahead, draw, measured_app, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 use std::time::Duration;

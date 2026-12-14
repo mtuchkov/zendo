@@ -1,5 +1,5 @@
 //! The link without an app and without an agent process (ADR 0008).
-use super::*;
+use super::{AgentLink, Api, Cmd, Instant, Msg, Out, Question};
 
 /// The commands for the runtime among the outs of the link.
 fn asks(outs: Vec<Out>) -> Vec<crate::core::app::Cmd> {

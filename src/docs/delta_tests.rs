@@ -1,4 +1,4 @@
-use super::*;
+use super::{Hue, Ink, Tag, compute, rows};
 
 #[test]
 fn counts_and_numbers() {

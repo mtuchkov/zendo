@@ -1,7 +1,11 @@
 //! The blocks that the model keeps, and the ones that an edit renders again (DOC-7, DOC-15,
 //! DOC-16).
-use super::*;
-use proptest::prelude::*;
+use super::{BlockState, Kept, Lines, Mark, Parse, count_words};
+use crate::text::markdown::blocks;
+use crate::text::markdown::plain;
+use crate::text::markdown::themed::render_live;
+use crate::text::markdown::themed::render_text;
+use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest};
 
 fn src(text: &str) -> Vec<(String, Mark)> {
     plain(text)

@@ -1,12 +1,12 @@
 //! Every action of every pane, by group, in the order of the help. The keys are in resources/keymap-linux.toml and keymap-mac.toml.
-use super::*;
+use super::{Action, Group, Pane};
 
 pub(super) const fn a(pane: Pane, group: Group, name: &'static str, help: &'static str) -> Action {
     Action { pane, group, name, help }
 }
 
-use Group::*;
-use Pane::*;
+use Group::{App, Editing, Features, Navigation, Selection, Sessions, View};
+use Pane::{Chat, Global, Read, Write};
 
 /// The actions of the panes that the help shows after the chat.
 #[path = "actions_later.rs"]

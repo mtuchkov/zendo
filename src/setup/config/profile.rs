@@ -1,5 +1,5 @@
 //! Agent profiles: Claude and Codex, and how to tell which one a command is.
-use super::*;
+use super::{PROFILES, PathBuf, Source, data_dir, quote};
 
 /// The kind of an agent. What zendo can do with it depends on the kind and on the ACP capabilities
 /// that the agent reports; a feature that an agent cannot do turns off only its keys.

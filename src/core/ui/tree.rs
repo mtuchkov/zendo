@@ -1,5 +1,5 @@
 //! The file tree pane.
-use super::*;
+use super::{App, Block, Cache, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown, theme};
 use crate::docs::tree::{Kind, Row, View};
 use std::path::PathBuf;
 

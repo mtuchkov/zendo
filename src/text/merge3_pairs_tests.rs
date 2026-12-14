@@ -1,5 +1,5 @@
 //! The check of the pairs against every longest common run of small texts.
-use super::*;
+use super::Runs;
 
 /// The lines of a longest common run of `a` and `b`.
 fn common(a: &[&str], b: &[&str]) -> usize {

@@ -1,7 +1,8 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
 
-use common::*;
+use common::{app, draw, key, repo, typ};
+use common::waits::wait_for;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

@@ -6,7 +6,8 @@
 //! tests run one at a time (`#[serial]`).
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo, typ, until};
+use common::waits::wait_until;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;
 use zendo::core::app::{Focus, session_key};

@@ -1,4 +1,4 @@
-use super::*;
+use super::{CLOSE, Composer, OPEN, PASTE_CHIP_CHARS, Path, chip_ranges, escape, file_label, label_of, paste_is_chip, text_label, unescape};
 
 // CLAUDE-20, CLAUDE-41: a text chip says the first 15 chars of the text and, always, its lines.
 #[test]

@@ -2,7 +2,7 @@
 //! panel that stands over the screen closes it, as `esc` does (PANES-47).
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };

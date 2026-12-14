@@ -1,7 +1,7 @@
 //! The blocks of a window of rows made current before a view draws them or a move counts them
 //! (DOC-25): the blocks of another width wrap again from the state at their start, and the walk
 //! goes on from the first block whose state is not current.
-use super::*;
+use super::{Block, BlockState, Change, Kept, Mark};
 use std::ops::Range;
 
 impl Kept {

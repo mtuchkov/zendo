@@ -1,6 +1,6 @@
 //! The blocks of a document (DOC-15, DOC-16): the parts that render alone, so that an edit renders
 //! again only the blocks that it changed (DOC-7).
-use super::*;
+use super::{Cuts, Fence, HashMap, Inked, Logical, Mark, Pieces, Rendered, Renderer, bullet, code_lines, code_pieces, count_words, heading, is_rule, join, lines_of, starts, table_at};
 use std::ops::Range;
 use std::sync::Arc;
 

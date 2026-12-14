@@ -1,5 +1,5 @@
 //! The composer without an app (ADR 0008).
-use super::*;
+use super::{AtKey, Attachment, Composer, PathBuf};
 use crate::agent::Command;
 use crate::setup::history::{SavedChip, Sent};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

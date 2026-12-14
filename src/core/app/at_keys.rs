@@ -1,5 +1,5 @@
 //! The file suggestions of the chat input, joined with the files and the chat of the app.
-use super::*;
+use super::{App, AtKey, Attachment, Commands, KeyEvent, Path, PathBuf, chips};
 
 /// After a key in the chat input: open, update or close the file suggestions.
 pub(crate) fn update_at(app: &mut App, cmds: &mut Commands) {

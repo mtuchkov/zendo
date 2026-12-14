@@ -1,7 +1,7 @@
 //! The root side of the file tree, a component of the docs group (`core::tree`): its keys, the
 //! files that it opens, the view that the state keeps, and the questions of the other modules of
 //! the root, which name no message of the tree.
-use super::*;
+use super::{App, Commands, Focus, Instant, KeyEvent, Path, PathBuf};
 use crate::core::tree::{Msg as TreeMsg, Out as TreeOut};
 use crate::keys::TreeAct as TreeKey;
 

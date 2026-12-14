@@ -1,5 +1,5 @@
 //! The file tree alone, with no other component (COMP-4).
-use super::*;
+use super::{Cmd, FileTree, FilterKey, Msg, News, Note, Open, Out, PathBuf, Picked};
 use crate::docs::tree::View;
 use std::path::Path;
 use std::time::Instant;

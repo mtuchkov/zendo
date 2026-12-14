@@ -1,4 +1,4 @@
-use super::*;
+use super::{Out, write_quick_fix};
 
 // WRITE-17, CMD-15, FAIL-6, A3R-11: a second zendo changes the structure file between the read of
 // doctor and its quick fix. The fix refuses the text that it did not read: the file keeps the

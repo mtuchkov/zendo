@@ -1,4 +1,9 @@
-use super::*;
+use super::{AFTER_UPGRADE, BTreeMap, Build, Duration, INSTALL_LINE, Out, Path, PathBuf, Paths, SYSTEM_CA, UPDATE_EVERY, UserConfig, after_upgrade, agent_vars, checks, config, handoff_key, has_api_key, is_claude_agent, is_tls_error, is_zendo_repo, npm_errors, setup, upgrade, version_line, with_system_ca};
+use crate::setup::doctor::upgrade::cached_head;
+use crate::setup::doctor::upgrade::help_version_for;
+use crate::setup::doctor::upgrade::same_commit;
+use crate::setup::doctor::upgrade::version_line_in;
+use crate::setup::doctor::agent_checks::codex_note;
 
 #[test]
 fn npm_errors_keep_the_reason_and_the_log() {

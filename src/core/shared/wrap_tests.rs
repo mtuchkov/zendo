@@ -1,5 +1,5 @@
 //! The width of the text of a wrap.
-use super::*;
+use super::Wrap;
 
 // DOC-8, DOC-9: the width of the code of an open is the width of the code column that the read
 // view draws: the column of the pane with the gutter of the number of the lines, without it.

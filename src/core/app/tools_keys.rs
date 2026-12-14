@@ -5,7 +5,7 @@
 //! goes: a float over it does not change it, and the draw, the keys and the send take the same one
 //! (TOOLS-16). Its id is its path in the repository without the worktree, so a checkout of its own
 //! for the session does not change it (TOOLS-5).
-use super::*;
+use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
 use crate::core::chat_input::tools::Msg;
 
 /// The number of the chat tools that show: the tool `open document`, or none (TOOLS-1).

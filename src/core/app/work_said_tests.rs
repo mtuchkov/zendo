@@ -1,5 +1,5 @@
 //! What the names and the titles tell the root, without a runtime.
-use super::*;
+use super::{App, ask_head_of, mark_tree, meta_said, names_said, reviews_said, titles_said};
 
 // NAMES-10, FLOAT-18, FLOAT-23: a question for a name or a title that goes counts as asked, so
 // the tick asks one at a time; a name that comes, or a question that only waits, does not.

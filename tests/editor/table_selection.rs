@@ -2,7 +2,7 @@
 //! read mode and the mouse.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind, KeyModifiers};
 
 const NOTE: &str = "docs/notes/2026-11-13-table.md";

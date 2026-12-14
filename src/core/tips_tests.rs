@@ -1,5 +1,5 @@
 //! The tips component alone (COMP-4).
-use super::*;
+use super::{Cmd, Msg, Out, Tips};
 
 // COMP-4, TIPS-1, TIPS-4, TIPS-7: the start asks the runtime with the command of the tips, the
 // menu waits for the music question, opens after it, and `[OK]` with the option on saves

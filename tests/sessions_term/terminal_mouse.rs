@@ -2,7 +2,8 @@
 //! pane and on the full screen, with `/bin/sh` as the shell.
 
 use crate::common;
-use common::*;
+use common::{ctrl, draw, repo};
+use common::waits::{tick_until_told, wait_for};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::Duration;
 use zendo::core::app::Focus;

@@ -1,5 +1,5 @@
 //! Checks of the structure file: what zendo does not understand, and quick fixes.
-use super::*;
+use super::{Path, Structure, is_glob};
 
 // ----- checks and quick fixes --------------------------------------------------
 

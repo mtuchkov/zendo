@@ -1,5 +1,8 @@
 //! Recaps: when they run, and what they keep.
-use super::*;
+use super::{
+    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, state,
+    title,
+};
 use crate::core::recaps::{Msg as RecapsMsg, Out as RecapsOut};
 
 const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow morning.\n\

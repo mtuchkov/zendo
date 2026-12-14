@@ -2,7 +2,7 @@
 //! panel, a component of the docs group (`core::find`): its keys, its open and close, and what it
 //! tells, and the library that its lists are made of; the worker searches off the UI thread
 //! (ADR 0017).
-use super::*;
+use super::{ALL_KEY, App, Cmd, Commands, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf, Place, overlays};
 use crate::core::find::{Msg as FindMsg, Out as FindOut};
 
 /// The most recent files that zendo keeps for a repository.

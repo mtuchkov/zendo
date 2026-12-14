@@ -1,5 +1,5 @@
 //! The look for the languages of a checkout (LSP-2, LSP-3, LSP-8).
-use super::*;
+use super::{Looked, Path, PathBuf, look};
 
 fn rust(on: &[&Path], off: &[&Path]) -> crate::lsp::Language {
     let list = |l: &[&Path]| l.iter().map(|p| p.display().to_string()).collect();

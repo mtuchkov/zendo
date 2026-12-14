@@ -2,7 +2,7 @@
 //! document keeps only their count; a block keeps a copy of its own while it is out of the
 //! document, in the store of the blocks of earlier texts (DOC-26), and while an edit replaces the
 //! lines around it, which the walk of the edit compares.
-use super::*;
+use super::{Block, Change, Kept, Mark};
 use std::ops::Range;
 
 /// The source lines of a block.

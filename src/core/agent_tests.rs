@@ -1,6 +1,6 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::*;
+use super::{Agent, Msg, Out};
 use crate::agent::Attachment;
 use crate::core::{hold, images, transcript};
 use std::time::Instant;

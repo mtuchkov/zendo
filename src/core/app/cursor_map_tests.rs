@@ -1,4 +1,4 @@
-use super::*;
+use super::{shown_to_source, shown_to_source_in, source_to_shown};
 
 // NOTE-28: a joined paragraph and a list item map char by char, both ways.
 #[test]

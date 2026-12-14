@@ -2,7 +2,7 @@
 //! cuts (PANES-37, PANES-38, PANES-39).
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Mode};
 use zendo::keys::{KeyConfig, Keymap, Pane};

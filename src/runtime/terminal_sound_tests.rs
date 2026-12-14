@@ -1,4 +1,4 @@
-use super::*;
+use super::{play, player};
 
 // ATTN-12: on a Mac, and not over SSH, zendo plays the sound itself; elsewhere the terminal bell rings.
 #[test]

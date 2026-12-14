@@ -4,7 +4,7 @@
 
 use crate::common;
 
-use common::*;
+use common::{app, draw, key, repo, status_bar, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use zendo::core::app::{Focus, Mode};

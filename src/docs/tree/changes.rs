@@ -1,7 +1,7 @@
 //! The worktree changed view shows what git tells: the files that differ from the base, or the
 //! error of git (ADR 0009). The scan itself runs away from the UI loop (see `scan.rs`).
 use super::worktree::{Change, ChangeKind};
-use super::*;
+use super::{Path, PathBuf, Scan, Tree, Want};
 use std::collections::BTreeMap;
 
 /// The moves that zendo keeps, the last ones: enough for the moves of a session.

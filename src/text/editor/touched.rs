@@ -1,7 +1,7 @@
 //! The lines that each change of the text touched, for its last versions: a reader that keeps the
 //! text of an earlier version takes only the lines that changed since, with no compare of the rest
 //! (DOC-7, BUDGET-1).
-use super::*;
+use super::Editor;
 use std::collections::VecDeque;
 use std::ops::Range;
 

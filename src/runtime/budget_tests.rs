@@ -1,5 +1,5 @@
 //! The budget of the core with the times that a test gives.
-use super::*;
+use super::{Budget, Duration, Edge, Instant, TRIES, end, measured, next, stall_free, stalled, start, wait_of, without, without_stalls};
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)

@@ -23,10 +23,13 @@ mod stage;
 mod syncer;
 
 use conflict::open_conflict;
-pub use git::*;
-pub use lock::*;
-pub use stage::*;
-pub use syncer::*;
+pub use git::{State, git, is_work_tree, pull_push, pull_push_in};
+pub(crate) use git::with_env;
+use git::{ahead, fed, run};
+pub use lock::{SyncLock, holder, lock_path, stale_index_lock};
+pub use stage::{commit, commit_in};
+use stage::{Stage, commit_step, empty_tree, head};
+pub use syncer::{Syncer, Tell, Worker};
 
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;

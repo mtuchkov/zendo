@@ -1,6 +1,6 @@
 //! The waiting view in the app (docs/zendo/handoff.md): the parent maps its keys, stops the turn
 //! with the agent, marks a turn that did not stop, and starts Claude Code (COMP-3, COMP-7).
-use super::*;
+use super::{App, Commands, KeyEvent, count};
 use crate::core::hold::Msg as HoldMsg;
 use crate::keys::Pane;
 

@@ -1,7 +1,7 @@
 //! `tab`: the next pane. The chat input and its transcript are a pair (CLAUDE-36): the first `tab`
 //! of a run goes to the other pane of the pair. More `tab`s go around the panes, and come back into
 //! the chat at the pane where the run started. Another key, a click, or a pause starts a new run.
-use super::*;
+use super::{App, Commands, Focus};
 use crate::keys::Pane;
 
 #[path = "tab_model.rs"]

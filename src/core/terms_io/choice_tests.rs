@@ -1,5 +1,5 @@
 //! The choice of a terminal alone (COMP-4).
-use super::*;
+use super::{Msg, Out, Terms, ring_step};
 
 // COMP-4, TERM-11, TERM-21, TERM-54: with no terminal open, `F5` shows the `F5` terminal, a new
 // one is the first `[>]`, and a command goes to the `F5` terminal and then into it.

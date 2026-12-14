@@ -1,5 +1,5 @@
-use super::*;
-use proptest::prelude::*;
+use super::{CHANGES, Instant, Item, Items, told_size};
+use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 use std::time::Duration;
 
 fn agent(s: &str) -> Item {

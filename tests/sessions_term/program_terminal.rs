@@ -118,7 +118,7 @@ fn read(program: &Program, on: bool) {
 
 /// Wait at most `WITHIN` until `done` holds; the timeout shows the screen.
 fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + common::WITHIN;
+    let end = Instant::now() + common::waits::WITHIN;
     while !done() {
         assert!(Instant::now() < end, "timeout: {what}\n{}", screen.lock().unwrap().screen().contents());
         std::thread::sleep(Duration::from_millis(50));
@@ -173,7 +173,7 @@ fn the_program_saves_after_a_pause_with_no_key() {
 // the test runs at most three times, and the first run within the bound counts (AGENTS.md, Tests).
 #[test]
 fn keys_change_the_screen_while_a_terminal_floods() {
-    common::within_three_runs(|| common::over("the key waited behind the output", key_while_a_terminal_floods(), Duration::from_secs(3)));
+    common::waits::within_three_runs(|| common::waits::over("the key waited behind the output", key_while_a_terminal_floods(), Duration::from_secs(3)));
 }
 
 /// One run of `keys_change_the_screen_while_a_terminal_floods`: the time from the key that leaves
@@ -230,7 +230,7 @@ fn slow_claude(dir: &Path) -> String {
 // the program ends within 3 s.
 #[test]
 fn the_quit_does_not_wait_for_a_slow_command() {
-    common::within_three_runs(|| common::over("the quit took", quit_while_a_command_runs(), Duration::from_secs(3)));
+    common::waits::within_three_runs(|| common::waits::over("the quit took", quit_while_a_command_runs(), Duration::from_secs(3)));
 }
 
 /// One run of `the_quit_does_not_wait_for_a_slow_command`: the time from the quit to the end.

@@ -1,5 +1,5 @@
 //! Git for the notes repo: no prompts, a time limit, pull and push.
-use super::*;
+use super::{Command, Duration, Instant, OsStr, Path, Stdio};
 
 pub fn is_work_tree(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--is-inside-work-tree"], Duration::from_secs(5)).is_ok_and(|o| o == "true")

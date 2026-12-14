@@ -1,6 +1,6 @@
 //! The annotations of the document of the read view (DOC-19, DOC-20).
 use super::super::{Change, Document};
-use super::*;
+use super::Annotation;
 use crate::text::ink::{Ink, Row};
 
 fn read(text: &str, key: u64) -> Change {

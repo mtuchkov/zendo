@@ -1,4 +1,4 @@
-use super::*;
+use super::{Op, Scan, Told, Writing, Written};
 use crate::core::docs::large::Stamp;
 use crate::text::windows::LineIndex;
 

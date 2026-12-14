@@ -1,6 +1,6 @@
 //! A fork of a session (ADR 0032): `session/fork` of the agent, and the read-only mode of a side
 //! chat (ASIDE-1, ASIDE-2, ASIDE-6, ASIDE-17).
-use super::*;
+use super::{Agent, Arc, Cmd, Event, HashMap, SessionId, Shared, close_session};
 use agent_client_protocol::v1::schema::{ForkSessionRequest, SessionModeState, SetSessionModeRequest};
 
 /// What `Cmd::Fork` asks for.

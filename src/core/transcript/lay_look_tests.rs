@@ -1,7 +1,7 @@
 //! The look of today, written out: the inks of a fixed markdown text and of one item of each kind
 //! of the transcript, with no theme (MODEL-7). A step that must change no screen keeps this text;
 //! the property tests of the layout compare it with itself and do not see a wrong hue.
-use super::*;
+use super::{Blocks, Hue, Ink, Item, Row, after, agent_laid, item_inked, markdown};
 use crate::agent::{Question, ToolInfo, ToolState};
 use crate::core::shared::{Ask, Outgoing, ToolUse};
 use crate::core::transcript::Thread;

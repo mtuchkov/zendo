@@ -1,6 +1,6 @@
 //! Hard wrap in write mode: a line that gets longer than the text column breaks at a word, with the
 //! indent of a list item or the `>` of a quote, so read mode joins it again.
-use super::*;
+use super::{Editor, UnicodeWidthChar};
 
 /// What a wrapped line goes on with: the indent, the `>` of a quote, or spaces under a list marker.
 fn continuation(line: &str) -> String {

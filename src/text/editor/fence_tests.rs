@@ -1,4 +1,4 @@
-use super::*;
+use super::{Editor, Since};
 
 fn at_end(text: &str) -> Editor {
     let mut e = Editor::new(text);

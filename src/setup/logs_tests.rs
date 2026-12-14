@@ -1,4 +1,4 @@
-use super::*;
+use super::{FILE, Loglets, fs, load};
 use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, SharedLog};
 use crate::text::ot::Op;

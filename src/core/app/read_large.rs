@@ -94,7 +94,11 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize)
 
 /// The actions of read mode that need the whole text of the document, or a cursor in its rows.
 fn needs_text(act: ReadAct) -> bool {
-    use ReadAct::*;
+    use ReadAct::{
+        AddToChat, Ask, Copy, Delta, Left, PeekDisk, PeekMain, Recap, Review, Right, Say, Select,
+        SelectDown, SelectLeft, SelectRight, SelectUp, SelectWordLeft, SelectWordRight, Split,
+        ToSpec,
+    };
     matches!(
         act,
         Left | Right

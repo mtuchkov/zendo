@@ -1,7 +1,7 @@
 //! Time in the core (VIEW-11, KEYMAP-9): the model tells the time of its next timed change, and
 //! the runtime sends one timer message then. No message comes while nothing changes (SUB-3):
 //! the core has no interval and does not poll.
-use super::*;
+use super::{App, ChatMsg, Commands, Duration, Instant, Mode, PointerMsg, ViewMsg, held};
 
 /// While messages come, the steps that follow the state run at most this often; a timer runs
 /// them after the last message of a burst.

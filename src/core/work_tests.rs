@@ -1,5 +1,5 @@
 //! The work on a document without an app or another component (COMP-4, ADR 0008).
-use super::*;
+use super::{Base, Cmd, Diffed, ENGAGED, Msg, News, Out, View, Work};
 use crate::docs::tree::base::Rev;
 
 /// The ask for the text of `rel` at the base, in the repository `/r` with no chosen base.

@@ -1,5 +1,5 @@
 //! Where zendo keeps its files, and the move from the old folders.
-use super::*;
+use super::{ADAPTER, Path, PathBuf, UserConfig};
 
 pub(super) fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))

@@ -1,6 +1,6 @@
 //! The model of the input that waits for an answer of the runtime (TEXT-18): the root plays it
 //! (`held.rs`).
-use crate::core::app::*;
+use crate::core::app::{At, Duration, Instant, Msg};
 
 /// The longest wait for the answer: after it, the keys go on without it.
 const LIMIT: Duration = Duration::from_secs(2);

@@ -1,7 +1,7 @@
 //! Tables with solid borders that fit the width, the body rows striped (NOTE-2, NOTE-34): each form
 //! of table, read into one model (`table_find.rs`), is drawn here the same way (NOTE-46).
 use super::table_find::{Model, Part, find};
-use super::*;
+use super::{HashMap, Logical, Mark, Row, count_words, join, raw_inked, split};
 use std::ops::Range;
 
 pub(super) use super::table_find::is_separator;

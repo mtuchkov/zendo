@@ -1,7 +1,7 @@
 //! The live block of write mode (DOC-7, MODEL-7): the block of the cursor line, rendered by the
 //! model with that line as source, as rows with inks and no theme; in a block that is not rendered,
 //! the cursor line alone. The view colors its rows as the rows of the other blocks.
-use super::*;
+use super::{BlockState, Inked, Kept, render_from};
 
 /// The block of the cursor line with that line as source, and its place in the blocks.
 #[derive(Clone)]

@@ -6,7 +6,7 @@
 //! offline interval or a restart (B4B-111). It names each note with commands that show its two
 //! texts by their ids, which a shell runs whatever the name is (B4B-101, FAIL-6).
 use super::land::{Change, here};
-use super::*;
+use super::{Duration, Path, PathBuf, Stage, State, fed, git, with_env};
 use std::ffi::OsString;
 
 const LIMIT: Duration = Duration::from_secs(30);

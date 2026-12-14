@@ -1,5 +1,7 @@
 //! The start: the first model from the config.
-use super::*;
+use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, UserConfig, init};
+use crate::core::app::msg::Msg;
+use std::path::Path;
 
 /// The model of a unit test: the start of a run with the default config, now.
 pub(crate) fn app() -> App {

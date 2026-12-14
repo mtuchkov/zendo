@@ -1,5 +1,5 @@
 //! The background processes alone (COMP-4).
-use super::*;
+use super::{Background, Bg, Cmd, Duration, FORCE_AFTER, Group, Instant, Msg, Out, Proc};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;

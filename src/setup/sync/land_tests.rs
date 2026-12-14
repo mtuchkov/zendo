@@ -1,6 +1,15 @@
 //! The pull lands in the notes through zendo, each test with its repos and its lock files in a
 //! folder of its own.
-use super::*;
+use super::{Duration, Landed, OsStr, OsString, Path, batch, changes, diff, land};
+use crate::setup::sync::git;
+use crate::setup::sync::git::State;
+use crate::setup::sync::git::pull_push_in;
+use crate::setup::sync::stage::commit_in;
+use crate::setup::sync::syncer::Syncer;
+use crate::setup::sync::syncer::Worker;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::Mutex;
 use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 
@@ -455,7 +464,7 @@ fn a_save_of_the_same_size_in_the_same_second_is_committed() {
         let took = time.elapsed().unwrap_or_default();
         let got = git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap();
         if got != format!("# again {n:02}") {
-            crate::testing::over("the commits after the first save", took, super::mirror::RECENT)?;
+            crate::testing::over("the commits after the first save", took, crate::setup::sync::mirror::RECENT)?;
             panic!("the save of the same size and time is not in the commit: {got}");
         }
         Ok(())

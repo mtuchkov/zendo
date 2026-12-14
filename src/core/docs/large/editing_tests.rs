@@ -1,4 +1,4 @@
-use super::*;
+use super::{Edits, file_span};
 
 // DOC-28, DOC-32: the reads of a view of the edited document are the lines of the file that it
 // shows: from the first to the last line of the file in it, or the line after the edits before it.

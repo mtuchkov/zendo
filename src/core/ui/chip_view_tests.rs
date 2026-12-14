@@ -1,6 +1,7 @@
 //! The chip window on the screen: the work of a frame follows the size of the window, not the size
 //! of its text (BUDGET-1, CLAUDE-49, CLAUDE-50).
-use super::*;
+use super::{fit_label, wrapped_rows};
+use unicode_width::UnicodeWidthStr;
 use crate::core::app::ChipView;
 
 fn view(lines: Vec<String>) -> ChipView {

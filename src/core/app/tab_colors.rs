@@ -2,7 +2,7 @@
 //! shows. A file outside the repository is decided here, with no look at the disk: outside, or a
 //! note of a notes folder outside the repository (TABS-6, FILES-49). For a file of the repository
 //! the tabs ask the runtime and keep its answer; the tab row only reads it (TABS-21, TABS-22).
-use super::*;
+use super::{App, Cmd, Commands, Pass, PathBuf};
 use crate::core::tabs::whose::{Files, Msg as WhoseMsg, Whose};
 
 /// Whose file the tab `path` of the active session shows (TABS-6, TABS-21, TABS-22). A tab whose

@@ -1,4 +1,4 @@
-use super::*;
+use super::{FONTS, Origin, PathBuf, note, tip};
 
 fn folder(name: &str) -> PathBuf {
     let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-fonts-mod-{name}-{}", crate::runtime::test_folder::tag())));

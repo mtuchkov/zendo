@@ -3,7 +3,7 @@
 //! documents that show. The runtime puts it into the cache of the view, away from the loop, and
 //! the view draws plain code until it is there (DOC-6). An ask of what the cache has costs the
 //! runtime no work.
-use super::*;
+use super::{App, Cmd, Commands, Focus, Mode};
 use crate::core::editor::Pass;
 use crate::text::decor::asks;
 

@@ -1,5 +1,5 @@
 //! The forms of a table that the reader finds (NOTE-47 to NOTE-50).
-use super::*;
+use super::{Finder, Model, Part, find};
 
 fn model(text: &str) -> Option<Model> {
     let lines: Vec<&str> = text.lines().collect();

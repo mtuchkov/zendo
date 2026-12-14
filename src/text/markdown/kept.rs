@@ -7,7 +7,7 @@
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
-use super::*;
+use super::{Inked, Mark, change, count_words, doc_comment, fence_info, split, table_dash, table_find};
 use crate::text::ink::Row;
 use lines::Lines;
 pub use sums::Remade;

@@ -2,7 +2,8 @@
 //! file (FILES-83 to FILES-87), in a real git repository with a worktree for agent session 1.
 
 use crate::common;
-use common::{app, draw, tick_until};
+use common::waits::tick_until;
+use common::{app, draw};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use zendo::core::app::Target;

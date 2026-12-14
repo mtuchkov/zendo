@@ -1,5 +1,5 @@
 //! The waiting view alone (COMP-4).
-use super::*;
+use super::{Duration, HOLD_AGAIN, Instant, Msg, Out, update};
 
 // COMP-4, HANDOFF-3 to HANDOFF-6: a second `ctrl-o` within 5 s stops the turn; its end starts
 // Claude Code with the prompt to continue; a turn that does not stop in time starts it anyway.

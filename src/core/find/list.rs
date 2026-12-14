@@ -2,7 +2,7 @@
 //! and All as the merge of the other three (FIND-2, FIND-9, FIND-28 to FIND-31, FIND-42). The
 //! panel makes them from its matches and from the library that the root gives it with
 //! `Msg::List`.
-use super::*;
+use super::{Find, FindItem, FindMode, Msg, Out, Path, PathBuf, grep};
 use crate::docs::find_member::{self, is_md};
 use crate::docs::find_rules::Order;
 use chrono::{DateTime, Local};

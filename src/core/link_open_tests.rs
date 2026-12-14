@@ -1,5 +1,7 @@
 //! The search of a link alone (COMP-4; docs/zendo/panes/links.md).
-use super::*;
+use super::{
+    Cmd, CodeLine, Here, LinkOpen, Msg, News, NoLink, Opening, Out, Path, PathBuf, Target, Ticket,
+};
 
 /// The agent session 0 with the document `doc` on the screen.
 fn here(doc: Option<&str>) -> Here {

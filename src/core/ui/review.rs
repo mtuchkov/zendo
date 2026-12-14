@@ -1,5 +1,5 @@
 //! The review on screen: its summary in the head of the file, and the confusing lines marked.
-use super::*;
+use super::{App, Color, Line, Modifier, Note, Span, Style, Theme, delta, markdown};
 
 /// The review block under the recap: the summary, and each confusing line with why.
 pub(crate) fn review_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'static>> {

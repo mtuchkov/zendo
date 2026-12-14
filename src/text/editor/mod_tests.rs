@@ -1,4 +1,4 @@
-use super::*;
+use super::{Editor, wrap_line};
 
 #[test]
 fn type_and_split() {

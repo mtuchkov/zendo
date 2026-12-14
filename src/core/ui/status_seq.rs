@@ -1,6 +1,6 @@
 //! The status bar while the first key of a sequence waits (docs/zendo/panes/code-keys.md, NAV-19):
 //! the key, and each key that can follow with its action.
-use super::*;
+use super::{App, Color, Theme};
 
 /// The hints of the status bar: the key, the text, and the actions of the key.
 type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;

@@ -2,7 +2,7 @@
 //! them: `/model` and `/effort` (AGENTSET-1, ADR 0030), and `/models`, the IDs and names of the
 //! models (AGENTSET-6). The Codex adapter offers them only as session
 //! config options; Claude Code lists `/model` of its own, which wins (AGENTSET-2).
-use super::*;
+use super::{Agent, Arc, Command, Event, SessionConfigOption, SessionId, SetSessionConfigOptionRequest, Shared};
 use agent_client_protocol::v1::schema::{SessionConfigKind, SessionConfigOptionCategory};
 
 /// The commands of zendo for the settings, and the name of each setting in the text of the thread.

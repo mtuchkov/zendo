@@ -1,5 +1,5 @@
 //! Write mode keys.
-use super::*;
+use super::{App, Cmd, Commands, Focus, KeyEvent, PasteInto, held};
 use crate::keys::WriteAct;
 
 pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Option<WriteAct>) {

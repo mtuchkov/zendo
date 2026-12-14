@@ -1,7 +1,7 @@
 //! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031): a link opens its document in a
 //! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
-use super::*;
+use super::{App, Cmd, Commands, Focus, Mode, Pass, Path, PathBuf, Place, Pointed, Target, Why};
 use crate::core::tabs::{Out as TabsOut, SessionMsg as TabsMsg, Tabs};
 use crate::setup::state::LastDoc;
 

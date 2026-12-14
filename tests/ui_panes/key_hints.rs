@@ -3,8 +3,8 @@
 
 use crate::common;
 use common::claude::{mock_claude, mock_claude_thinking};
-use common::WITHIN;
-use common::rekey::*;
+use common::waits::WITHIN;
+use common::rekey::{App, app_with, open_float, press, take_until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::Instant;
 use zendo::core::app::{Cmd, Msg};

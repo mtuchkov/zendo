@@ -1,4 +1,4 @@
-use super::*;
+use super::{Note, Path, PathBuf, Store, bytes_read, fs, hash_text, slug, strip_date, tags_in, title_of};
 
 #[test]
 fn a_missing_notes_folder_is_not_created_on_load() {

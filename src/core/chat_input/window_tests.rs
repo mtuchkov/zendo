@@ -1,5 +1,5 @@
 //! The chip window alone (COMP-4).
-use super::*;
+use super::{Composer, Instant, Msg, Opened, Out, chips};
 
 // COMP-4, CLAUDE-49, CLAUDE-51, CLAUDE-65: a double-click on a chip of a message that brought a
 // text opens the window with it; one with only a label says that zendo does not know; `esc`

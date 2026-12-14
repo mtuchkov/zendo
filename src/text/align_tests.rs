@@ -1,4 +1,4 @@
-use super::*;
+use super::{LOOK, ToSource, align, first_at_or_after, to_shown, to_source};
 
 fn chars(s: &str) -> Vec<char> {
     s.chars().collect()

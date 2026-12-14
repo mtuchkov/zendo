@@ -1,7 +1,7 @@
 //! The new note in a float (FLOAT-1 to FLOAT-15): a second editor in write mode, with a draft and
 //! a view of its own, that the writer makes active while the float is open, so every key of write
 //! mode works as in the note pane (ACTIVE-2). The screen behind keeps its own state.
-use super::*;
+use super::{App, Commands, KeyEvent, Mode};
 use crate::keys::Pane;
 
 /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved

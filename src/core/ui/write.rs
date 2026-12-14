@@ -1,5 +1,5 @@
 //! Write mode: the note looks as in read mode; the line with the cursor shows its source.
-use super::*;
+use super::{App, Cache, Focus, Frame, HEAD_ROWS, Line, Mark, Paragraph, Pass, Rect, Style, Theme, chars_of_cells, code, code_column, column, confusing, confusing_rows, cursor_line, delta, draw_gutter, draw_over_limit, draw_spec_button, float_date, float_date_label, markdown, note_head, paint, paint_marks, say_arrow, spec_button_on, stamp, tint, title_rows};
 use crate::core::app::write_rows::RowSpan;
 pub use write_shown::WriteRows;
 use write_shown::write_shown;

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Beat, How, Journal, Kind, Msg, PathBuf, dir_of, journal, label, proc_alive, proc_start, repo_of, tagged, tools};
 
 /// A journal and a context of session `s` in a folder of the test; repository `/r`.
 pub(crate) fn ctx(name: &str, s: usize) -> tools::Ctx {

@@ -1,7 +1,7 @@
 //! The base window of the worktree changed view (FILES-91 to FILES-95, FILES-99): a field, the
 //! local branches that match it, and the question of a fetch or what went wrong, wrapped to the
 //! width of the window.
-use super::*;
+use super::{App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, markdown};
 use crate::core::base_pick::{Stage, Window};
 
 /// The rows of branches that the window shows at most.

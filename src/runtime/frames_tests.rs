@@ -1,5 +1,5 @@
 //! The frame writer with test terminals, one that blocks its writes.
-use super::*;
+use super::{Arc, Backend, Buffer, Condvar, Duration, Frame, Given, Hold, Instant, Mutex, Position, Slot, Terminal, Write, Writer};
 use ratatui::backend::{ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::layout::{Rect, Size};

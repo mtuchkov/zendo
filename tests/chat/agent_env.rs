@@ -3,7 +3,8 @@
 //! worktree whose `.envrc` git ignores.
 
 use crate::common;
-use common::*;
+use common::{ask_slow, ctrl, make_repo, rekey, repo};
+use common::waits::{tick_until_told, wait_until};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::agent::api::Api;

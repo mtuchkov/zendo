@@ -3,7 +3,7 @@
 //! model of cells that `table.rs` draws; a caption right before or after a table (NOTE-49).
 use super::table_dash::dashed;
 use super::table_grid::grid;
-use super::*;
+use super::{Mark, UnicodeWidthChar, starts_block};
 
 /// The lines of a text by their index, as a table reads them.
 pub(super) trait Source {

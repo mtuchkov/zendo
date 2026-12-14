@@ -1,6 +1,6 @@
 //! What the end of a draw tells the core.
 use super::super::tests::{Flushes, Odd, WITHIN, held};
-use super::*;
+use super::{Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown, written};
 
 // RESP-1, FRAME-7, VIEW-10 (S81-2): a write tells the core the newest frame after messages that it
 // shows, once; a write of a frame of an animation that shows nothing newer calls no `update`.

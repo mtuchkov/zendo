@@ -1,4 +1,4 @@
-use super::*;
+use super::{Path, PathBuf, xdg_dir};
 use std::ffi::OsString;
 
 // CMD-21: an empty or relative XDG folder counts as not set: it would name a folder in the current

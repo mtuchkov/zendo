@@ -7,7 +7,7 @@
 //! the telemetry folder, and removes that folder at its end: the folder of the given file and the
 //! file stay as they are (A6W-181).
 use super::start::begin_with;
-use super::*;
+use super::{App, Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
 use ratatui::backend::{ClearType, TestBackend, WindowSize};

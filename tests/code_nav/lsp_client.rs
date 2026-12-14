@@ -3,7 +3,7 @@
 //! cancel, the failures and the stop. Each test has a folder of its own with its script.
 
 use crate::common;
-use common::{wait_for_async, wait_until};
+use common::waits::{wait_for_async, wait_until};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;

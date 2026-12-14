@@ -1,5 +1,5 @@
 //! The music component alone: a model and a message, and its model and its out-messages (COMP-4).
-use super::*;
+use super::{Cmd, Msg, Music, Out, Output};
 
 /// What the music tells, without what it asks of the player.
 fn told(outs: Vec<Out>) -> Vec<Out> {

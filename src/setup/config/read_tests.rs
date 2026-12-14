@@ -1,4 +1,4 @@
-use super::*;
+use super::{Problem, headers, read_raw, read_text};
 
 fn lines_of(problems: &[Problem]) -> Vec<usize> {
     problems.iter().filter_map(|p| p.line).collect()

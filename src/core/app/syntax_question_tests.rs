@@ -1,4 +1,7 @@
-use super::*;
+use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Setting, at_start, shown_question};
+use crate::core::app::app_config::Config;
+use crate::core::app::msg::Msg;
+use crate::core::transcript::session_key;
 use crate::core::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg, QUIET};
 use ratatui::crossterm::event::KeyModifiers;
 

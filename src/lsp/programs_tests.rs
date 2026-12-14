@@ -1,4 +1,4 @@
-use super::*;
+use super::{Server, judge, version_command};
 use std::io::ErrorKind;
 
 // LSP-13, CMD-14: the check of a server asks rustup to install no toolchain, which would use the

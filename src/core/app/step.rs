@@ -2,7 +2,7 @@
 //! commands that the state asks for go back to the runtime (MSG-2, COMMAND-6). The messages are
 //! in three groups: the input and the clock, the answers of the disk, the answers of the
 //! services.
-use super::*;
+use super::{App, At, Cmd, Commands, Msg, Own, Pass, Setting, Why, held, overlays};
 
 /// The only way into the state: the message changes it, and the commands that it asks for go
 /// back to the runtime (MSG-2, COMMAND-6). The commands of the step wait in `cmds`, not in the

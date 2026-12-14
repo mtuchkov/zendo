@@ -1,4 +1,4 @@
-use super::*;
+use super::{Instant, Kind, Made, Path, PathBuf, Rc, Row, Scan, Structure, Tree, View, Want, worktree};
 use crate::runtime::tree_git::{answer, perform};
 
 fn repo(name: &str) -> PathBuf {

@@ -1,7 +1,8 @@
 //! The rows that the model keeps for each block, written out: their text and the inks of their
 //! pieces, with no theme (MODEL-7, DOC-1, VIEW-4). A step that must change no screen keeps this
 //! text; the property tests of the windows compare the rows with the old path, not with a hue.
-use super::*;
+use super::Kept;
+use crate::text::markdown::plain;
 use crate::core::transcript::lay::look_tests::{assert_look, looks};
 use crate::text::ink::Row;
 

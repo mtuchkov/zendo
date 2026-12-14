@@ -1,5 +1,5 @@
 //! The rows of the chip window and its scroll (CLAUDE-48, CLAUDE-50, BUDGET-1).
-use super::*;
+use super::{ChipMove, ChipView, ascii_row_end, marks_row_end, mixed_row_end, simple_row_end};
 use unicode_width::UnicodeWidthStr;
 
 fn view(lines: &[&str]) -> ChipView {

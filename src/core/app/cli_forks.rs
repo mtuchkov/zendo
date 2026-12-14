@@ -1,6 +1,6 @@
 //! The terminals of the forks (FORK-20): a fork goes on in Claude Code or Codex in a slot of its
 //! own, after the slots of the terminals, with the MCP server `zendo` of the fork.
-use super::*;
+use super::{App, Commands, SESSIONS, agent, session_key};
 
 /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
 pub(crate) fn key_of_slot(app: &App, n: usize) -> String {

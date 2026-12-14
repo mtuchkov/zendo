@@ -14,7 +14,7 @@ use super::meet::{conflicted, meet, verdict};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStrExt;
-use super::*;
+use super::{Duration, OsStr, Path, Stage, State, git, head, run, with_env};
 
 const LIMIT: Duration = Duration::from_secs(30);
 

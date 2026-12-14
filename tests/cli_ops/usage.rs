@@ -3,7 +3,7 @@
 //! log.
 
 use crate::common;
-use common::*;
+use common::{draw, key, measured_app, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};

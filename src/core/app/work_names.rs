@@ -1,7 +1,7 @@
 //! The names of the agent sessions, joined with the app: the parent of the names component
 //! (`crate::core::names`) asks the agent or its API, and keeps the names in the state of the
 //! repository (COMP-7, NAMES-3).
-use super::*;
+use super::{App, Cmd, Instant, RECAP_PREFIX, RecapJob, title};
 use crate::agent::api::Question;
 use crate::core::app::{SESSIONS, session_key};
 use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};

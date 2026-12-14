@@ -1,5 +1,5 @@
 //! The reader without an app (ADR 0008).
-use super::*;
+use super::Reader;
 
 fn text() -> Vec<String> {
     ["one two  three", "", "a long second paragraph", "its end", "", "last"].map(String::from).to_vec()

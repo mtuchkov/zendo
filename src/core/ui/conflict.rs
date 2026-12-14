@@ -5,7 +5,7 @@
 //! rest, the explanation and the button a row each, the list its first change, and the explanation
 //! and the rest of the list the rows that are left (S74-9). The button shows only where a click
 //! leaves the explanation its row (A7R-30).
-use super::*;
+use super::{App, Block, Clear, Color, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
 use crate::core::conflicts::Row;
 
 /// The widest the question gets.

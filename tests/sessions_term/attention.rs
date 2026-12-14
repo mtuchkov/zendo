@@ -2,7 +2,8 @@
 //! of an agent session or the command of a terminal ends, and the sound button.
 
 use crate::common;
-use common::*;
+use common::{ask_slow, config, ctrl, key, on_branch, repo, typ};
+use common::waits::tick_until;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;

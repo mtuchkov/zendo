@@ -1,5 +1,5 @@
 //! The terminals of the model without a process (MODEL-2, MODEL-5).
-use super::*;
+use super::{Command, FORK_SLOTS, Fact, Message, News, Path, SESSIONS, SLOTS, Snap, State, TERMINALS, TermCmd, Terminals, shell};
 
 fn fact(state: State, busy: bool) -> Fact {
     Fact { state, pid: Some(7), busy, pending: None, result: None }

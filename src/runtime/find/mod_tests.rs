@@ -1,4 +1,4 @@
-use super::*;
+use super::{Ask, CodeKinds, Hit, Path, PathBuf, TextFiles, Worker, pages, read, search, walk};
 use crate::docs::grep::{DEFAULT_ID, DirAsk, Out, shown_of};
 
 /// A folder of its own for each test, with the given files.

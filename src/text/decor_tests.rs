@@ -1,6 +1,6 @@
 //! The cache of the highlight of code (DOC-3, TICKET-9): its keys, its checkpoints, and the kinds
 //! that the view puts on the rows.
-use super::*;
+use super::{Arc, Ask, CHUNK, Chunks, Decor, Filled, Highlight, Kept, Lit, Mark, Running, ask, asks, fill, filled, painted, run};
 use crate::text::markdown::plain;
 use std::ops::Range;
 use std::sync::Mutex;
@@ -163,7 +163,7 @@ fn a_panic_in_a_parse_frees_its_run() {
 
 /// The lines of rust that an edit puts in: comments and strings that open and close.
 fn rust_line() -> impl proptest::strategy::Strategy<Value = String> {
-    use proptest::prelude::*;
+    use proptest::prelude::{Strategy, prop};
     prop::sample::select(vec!["/*", "*/", "/* x */", "let s = \"a", "b\";", "fn f() {", "}", "    let x = 1; // n", "", "let r = r#\"raw", "\"#;", "\tlet t = 2;"]).prop_map(str::to_string)
 }
 

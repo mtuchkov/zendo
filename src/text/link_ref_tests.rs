@@ -1,4 +1,4 @@
-use super::*;
+use super::{Target, links_at, name_at, slug};
 
 fn path(p: &str, line: Option<u32>, col: Option<u32>) -> Target {
     Target::Path { path: p.into(), line, col }

@@ -1,5 +1,5 @@
 //! The tabs of each agent session, alone (COMP-4).
-use super::*;
+use super::{Msg, News, Out, SessionMsg, Sessions};
 use crate::core::tabs::saved::Saved;
 use crate::core::tabs::whose::{Facts, Files};
 use std::path::PathBuf;

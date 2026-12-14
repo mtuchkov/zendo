@@ -1,5 +1,6 @@
 //! The cache of the view alone.
-use super::*;
+use super::{GENERATION, WEIGHT, bytes_hashed, memo, stamp, stamp_text};
+use crate::core::ui::memo::MEMO;
 
 #[test]
 fn a_result_is_made_one_time_for_one_input() {

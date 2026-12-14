@@ -1,7 +1,18 @@
 //! The life of the servers in the core: when a server runs, its states, its new starts after a
 //! failure, the idle stop and the limit (LSP-3, LSP-4, LSP-15, LSP-16, LSP-19, LSP-20, LSP-21).
-use super::super::tests::*;
-use super::*;
+use super::super::tests::{active, at, checkout, event, failed, follow, found, key, lang, lsp, reading, ready, run, seen, sent};
+use crate::core::lsp::LIMITS;
+use crate::core::lsp::SETTLE;
+use crate::core::lsp::Want;
+use crate::core::lsp::Wanted;
+use crate::core::lsp::msgs::Msg;
+use crate::core::lsp::msgs::News;
+use crate::core::lsp::shows::Shows;
+use crate::lsp::Language;
+use crate::lsp::client::Kind;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use super::{Answer, Key, Lsp, LspCmd, MEASURE_EVERY, Out, Run, Seen, State, client};
 use crate::lsp::client::{End, Event, Progress};
 
 fn running_keys(l: &Lsp) -> Vec<Key> {

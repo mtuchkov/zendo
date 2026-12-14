@@ -1,7 +1,7 @@
 //! The questions to the light model. The runtime asks each one away from the UI loop, and the
 //! answer comes as a message, so the UI never waits for `claude -p` (ADR 0009, ADR 0010,
 //! ADR 0028).
-use super::*;
+use super::{Api, Image, Path, PathBuf, cli, media_type};
 use chrono::{DateTime, Local};
 
 /// What a question asks for.

@@ -1,5 +1,5 @@
 //! `zendo doctor`: the agent checks, from Node to a real ACP handshake.
-use super::*;
+use super::{BTreeMap, CODEX_LOGIN, Cmd, Duration, Event, Instant, Out, Paths, SYSTEM_CA, Source, agent, codex_logged_in, config, explain_log, first_line, has_api_key, is_tls_error, npm_errors, run, short};
 
 pub(super) async fn check_node(cmd: &str, source: Source, env: &BTreeMap<String, String>, o: &mut Out) {
     // Node.

@@ -3,7 +3,7 @@
 //! servers. A test binary of its own: `end_all` ends every server of its process.
 
 mod common;
-use common::{WITHIN, wait_for_async, wait_until};
+use common::waits::{WITHIN, wait_for_async, wait_until};
 use serde_json::{Value, json};
 use std::path::Path;
 use zendo::core::lsp::LIMITS;

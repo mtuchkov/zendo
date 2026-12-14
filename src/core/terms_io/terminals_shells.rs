@@ -1,5 +1,5 @@
 //! The shells of the terminals, as the model knows them (docs/zendo/terminal/terminal.md).
-use super::*;
+use super::{SESSIONS, TERMINALS, TermCmd, Terminals, agent, shell};
 use crate::session::output::Output;
 
 impl Terminals {

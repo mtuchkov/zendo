@@ -1,6 +1,6 @@
 //! A click on the box of a task checks it, or opens it again, in read mode and in write mode
 //! (TEXT-14).
-use super::*;
+use super::{App, Commands, Mode, Pass};
 use crate::text::markdown::{task_box, toggle_task};
 
 /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Out, Paths, agents_off, check_layer_files, check_off, config};
 use crate::setup::config::trust::Terminal;
 
 fn env_off(keys: &[&str]) -> config::AgentEnv {

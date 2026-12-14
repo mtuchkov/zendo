@@ -1,7 +1,8 @@
 //! The blocks of the window that a scroll reaches render before a draw (DOC-25), a resize keeps the
 //! blocks after the limit with their rows (DOC-17), and the words of the blocks that are not
 //! current follow the state before them (DOC-17).
-use super::*;
+use super::{BlockState, Kept, Mark};
+use crate::text::markdown::plain;
 
 fn src(text: &str) -> Vec<(String, Mark)> {
     plain(text)

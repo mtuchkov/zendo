@@ -1,5 +1,5 @@
 //! Read mode: the note formatted for the pane, with its recap and the cursor line.
-use super::*;
+use super::{App, Cache, Focus, Frame, Line, Mark, Modifier, Note, Paragraph, Pass, ReadShown, Rect, Span, Style, Theme, UnicodeWidthStr, code, confusing, confusing_rows, cursor_line, date_label, delta, draw_gutter, draw_over_limit, held_editor, markdown, memo, model_text, paint, paint_marks, read_plan_lit, review_lines, say_row, tint};
 
 /// The lines of the read view for a note, and the row of each source line.
 /// The title of a note, bold, wrapped to the width.
