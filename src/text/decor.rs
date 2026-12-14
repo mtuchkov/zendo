@@ -31,6 +31,8 @@ mod text;
 mod last;
 #[path = "decor_chat.rs"]
 mod chat;
+#[path = "decor_comments.rs"]
+mod comments;
 pub use delta::{DeltaText, Diff, DiffAsk};
 pub use fill::{Filled, fill};
 pub use paint::{BlockRows, Lit};

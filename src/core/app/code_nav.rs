@@ -273,7 +273,7 @@ pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> 
     let row = crate::core::app::fit::shown(app, Pass::Front).text.get(app.docs.writer().view().scroll() + usize::from(y)).cloned().unwrap_or_default();
     let on = crate::text::select::char_at(&row, usize::from(x)).and_then(|i| row.chars().nth(i)).is_some_and(|c| !c.is_whitespace());
     let or = if on { NoLink::Code { line, column } } else { NoLink::Nothing };
-    ask_link(app, cmds, &[(text, column)], Some(&path), or) || on && ask(app, cmds, Kind::Definition, line, column)
+    ask_link(app, cmds, &[(text, column)], Some((&path, line)), or) || on && ask(app, cmds, Kind::Definition, line, column)
 }
 
 /// A ctrl-click in write mode on the cell `(x, y)` of the text, in a file whose server runs, on a
@@ -284,7 +284,7 @@ pub(crate) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) ->
     let Some((line, column)) = at else { return false };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col: column }));
     let (text, path) = (app.docs.writer().editor().lines.get(line).cloned().unwrap_or_default(), app.docs.writer().path().cloned());
-    ask_link(app, cmds, &[(text, column)], path.as_deref(), NoLink::Code { line, column }) || ask(app, cmds, Kind::Definition, line, column)
+    ask_link(app, cmds, &[(text, column)], path.as_deref().map(|p| (p, line)), NoLink::Code { line, column }) || ask(app, cmds, Kind::Definition, line, column)
 }
 
 /// The source line and char, from 0, of the char that is no space under the cell `(x, y)` of the

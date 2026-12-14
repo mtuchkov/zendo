@@ -235,9 +235,9 @@ async fn a_ctrl_click_off_the_text_opens_nothing() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// LINK-5, NOTE-11: `[[bin]]` in a file that is no markdown is no note link: `enter` writes.
+// LINK-5, NOTE-11: `[[bin]]` in a code file is no note link outside a comment: `enter` writes.
 #[tokio::test]
-async fn a_note_link_counts_only_in_markdown() {
+async fn a_toml_table_is_no_note_link() {
     let root = scratch("toml", "# N\n");
     std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\n").unwrap();
     let mut a = app(&root);
@@ -251,6 +251,34 @@ async fn a_note_link_counts_only_in_markdown() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+
+// LINK-5, NOTE-11, LINK-8: in a code file, a ctrl-click on a note link in a comment opens the
+// note, and so does `ctrl-enter` in write mode; a note link in a string opens nothing.
+#[tokio::test]
+async fn a_note_link_of_code_opens_only_in_a_comment() {
+    let root = scratch("code-comment", "# N\n");
+    let code = "fn main() {\n    // see [[other]] here\n    let s = \"[[other]]\";\n}\n";
+    std::fs::write(root.join("src/c.rs"), code).unwrap();
+    let mut a = app(&root);
+    for (text, at, opens) in [("\"[[other]]\"", 4, "src/c.rs"), ("see [[other]]", 7, "2026-12-01-other.md")] {
+        a.open_file(root.join("src/c.rs"));
+        a.focus_on(Focus::Note);
+        a.tick();
+        draw(&mut a, 160, 40);
+        let at = spot(&mut a, text, at);
+        click(&mut a, at, KeyModifiers::CONTROL);
+        assert!(current(&a).ends_with(opens), "{text}: {} {}", current(&a), flash(&a));
+    }
+    a.open_file(root.join("src/c.rs"));
+    draw(&mut a, 160, 40);
+    let at = spot(&mut a, "see [[other]]", 7);
+    click(&mut a, at, KeyModifiers::NONE);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 160, 40);
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+    assert!(current(&a).ends_with("2026-12-01-other.md"), "ctrl-enter in write mode: {}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
 
 /// A transcript with the text `look at src/a.rs:30 please`, and the screen place of its link.
 fn transcript_link(root: &Path) -> (App, (u16, u16)) {

@@ -1,11 +1,13 @@
 //! The search of a link of the note or of the transcript as a component (COMP-1, COMP-4;
-//! docs/zendo/panes/links.md, ADR 0031): the parser gives the candidates at the cursor, the
-//! runtime tells the first whose target exists, and the component tells its parent what opens: a
-//! file in a tab of the note pane, or a web address, which it asks the runtime to give to the
-//! program of the system. The root wraps its messages and commands (COMP-5, COMP-6), and gives
-//! beside each message where the user is now.
+//! docs/zendo/panes/links.md, ADR 0031): the parser gives the candidates at the cursor; in a code
+//! file the runtime first tells the comments of the line from its highlight, where alone a note
+//! link counts (LINK-5); the runtime tells the first candidate whose target exists, and the
+//! component tells its parent what opens: a file in a tab of the note pane, or a web address,
+//! which it asks the runtime to give to the program of the system. The root wraps its messages
+//! and commands (COMP-5, COMP-6), and gives beside each message where the user is now.
 use crate::core::shared::{Latest, Ticket};
 use crate::text::link_ref::{Found, Target, links_at};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 /// What goes on where no target of a link is found: `enter` does what it did before (LINK-8).
@@ -36,6 +38,17 @@ pub struct LinkAsk {
     pub doc: Option<PathBuf>,
 }
 
+/// The line of the texts of an ask in a code file, as the runtime keeps the highlight of its run:
+/// the language of the run and whether every language is on, the line in the run, from 0, and the
+/// hash of each chunk of the run up to the one of the line (LINK-5).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CodeLine {
+    pub lang: String,
+    pub every: bool,
+    pub line: usize,
+    pub hashes: Vec<u64>,
+}
+
 /// What a link opens, as the runtime found it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Opening {
@@ -53,7 +66,15 @@ pub type Here = (usize, Option<PathBuf>);
 /// and only while the user is where the search was asked (LINK-8, TICKET-1).
 #[derive(Debug, Default)]
 pub struct LinkOpen {
-    latest: Latest<Option<Here>>,
+    latest: Latest<Option<Wait>>,
+}
+
+/// A search that waits: where the user asked it, and, while it waits for the comments of the line
+/// of a code file, its candidates and what the key does where no link is (LINK-5).
+#[derive(Clone, Debug, PartialEq)]
+struct Wait {
+    here: Here,
+    held: Option<(NoLink, Box<LinkAsk>)>,
 }
 
 /// A message of the search of a link.
@@ -68,6 +89,8 @@ pub enum Msg {
         checkout: PathBuf,
         notes: PathBuf,
         or: NoLink,
+        /// The highlight of the line of the texts in a code file, where the parent has it.
+        code: Option<CodeLine>,
     },
     /// An answer of the runtime.
     News(News),
@@ -82,6 +105,12 @@ pub enum News {
         ticket: Ticket,
         or: NoLink,
         opening: Option<Opening>,
+    },
+    /// The chars of the comments of the line of a search, from 0, end exclusive: none while the
+    /// highlight has no kinds of the line (LINK-5).
+    Comments {
+        ticket: Ticket,
+        spans: Vec<Range<usize>>,
     },
     /// The program of the system took `target`, or failed (LINK-4, LINK-12).
     Opened {
@@ -100,6 +129,9 @@ pub enum Cmd {
         or: NoLink,
         ask: Box<LinkAsk>,
     },
+    /// Tell the comments of the line of a code file, from the highlight that the runtime has
+    /// (LINK-5). `ticket` goes back with the answer.
+    Comments { ticket: Ticket, code: CodeLine },
     /// Give a web address to the program of the system that opens it (LINK-4).
     Open(String),
 }
@@ -131,30 +163,44 @@ impl LinkOpen {
                 checkout,
                 notes,
                 or,
+                code,
             } => {
-                let found = candidates(&texts, doc.as_deref());
-                if found.is_empty() {
-                    return Vec::new();
-                }
+                let markdown = doc
+                    .as_deref()
+                    .is_none_or(|d| d.extension().is_some_and(|e| e == "md"));
                 let parent = doc.as_deref().and_then(Path::parent).map(Path::to_path_buf);
                 let dirs = parent.into_iter().chain([checkout]).collect();
+                let found = candidates(&texts);
                 let ask = Box::new(LinkAsk {
                     found,
                     dirs,
                     notes,
                     doc,
                 });
-                self.ask(here, or, ask)
+                // In a code file a note link counts only in a comment, which the highlight of its
+                // line tells; without it, in no place (LINK-5).
+                match code.filter(|_| !markdown && ask.has_note()) {
+                    Some(code) => {
+                        let wait = Wait {
+                            here,
+                            held: Some((or, ask)),
+                        };
+                        self.start(wait, true, |ticket| Cmd::Comments { ticket, code })
+                    }
+                    None if markdown => self.find(here, or, ask, true),
+                    None => self.find(here, or, ask.notes_in(&[]), true),
+                }
             }
             Msg::News(News::Found {
                 ticket,
                 or,
                 opening,
             }) => {
-                let asked = self.latest.value().clone();
+                let asked = self.latest.value().as_ref().map(|wait| wait.here.clone());
                 let counts = self.latest.resolve(ticket, None) && asked == Some(here);
                 counts.then(|| opened(opening, or)).into_iter().collect()
             }
+            Msg::News(News::Comments { ticket, spans }) => self.commented(ticket, &spans, here),
             Msg::News(News::Opened { target, failure }) => failure
                 .map(|error| Out::Flash(format!("could not open {target}: {error}")))
                 .into_iter()
@@ -162,30 +208,75 @@ impl LinkOpen {
         }
     }
 
-    /// A new search, here: the one that waits is cancelled.
-    fn ask(&mut self, here: Here, or: NoLink, ask: Box<LinkAsk>) -> Vec<Out> {
+    /// The comments of the line came: the search goes on with the note links in them, while it
+    /// waits for them and the user is where it was asked (LINK-5, TICKET-1).
+    fn commented(&mut self, ticket: Ticket, spans: &[Range<usize>], here: Here) -> Vec<Out> {
+        if self.latest.waiting() != Some(ticket) {
+            return Vec::new();
+        }
+        let wait = self.latest.edit().take();
+        self.latest.resolve(ticket, None);
+        match wait {
+            Some(Wait {
+                here: asked,
+                held: Some((or, ask)),
+            }) if asked == here => self.find(here, or, ask.notes_in(spans), false),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Ask for the target of the candidates of `ask`. With none, nothing is asked on the ask of
+    /// the parent, and after the comments the key does what it did before (LINK-8).
+    fn find(&mut self, here: Here, or: NoLink, ask: Box<LinkAsk>, asked: bool) -> Vec<Out> {
+        match ask.found.is_empty() {
+            true if asked => Vec::new(),
+            true => vec![Out::NoLink(or)],
+            false => self.start(Wait { here, held: None }, asked, |ticket| Cmd::Find {
+                ticket,
+                or,
+                ask,
+            }),
+        }
+    }
+
+    /// A new request of the search, here: the one that waits is cancelled. `asked`: a search of
+    /// a link starts, which the parent hears.
+    fn start(&mut self, wait: Wait, asked: bool, cmd: impl FnOnce(Ticket) -> Cmd) -> Vec<Out> {
         let (ticket, replaced) = self.latest.start();
-        *self.latest.edit() = Some(here);
-        let find = Out::Do(Cmd::Find { ticket, or, ask });
-        replaced
-            .map(Out::Cancel)
+        *self.latest.edit() = Some(wait);
+        let asked = asked.then_some(Out::Asked);
+        let cancel = replaced.map(Out::Cancel);
+        cancel
             .into_iter()
-            .chain([Out::Asked, find])
+            .chain(asked)
+            .chain([Out::Do(cmd(ticket))])
             .collect()
     }
 }
 
+impl LinkAsk {
+    /// Whether a candidate is a note link.
+    fn has_note(&self) -> bool {
+        self.found
+            .iter()
+            .flatten()
+            .any(|f| matches!(f.target, Target::Note(_)))
+    }
+
+    /// The ask with no note link but those in one of the comments `spans`, and with no text that
+    /// has no candidate left (LINK-5).
+    fn notes_in(mut self: Box<Self>, spans: &[Range<usize>]) -> Box<Self> {
+        let inside = |f: &Found| spans.iter().any(|s| s.start <= f.start && f.end <= s.end);
+        let counts = |f: &Found| !matches!(f.target, Target::Note(_)) || inside(f);
+        self.found.iter_mut().for_each(|found| found.retain(counts));
+        self.found.retain(|found| !found.is_empty());
+        self
+    }
+}
+
 /// The candidates of the link at the char of each text that has one, in the order of the texts.
-/// A note link counts in markdown and in the transcript, not in code: `[[bin]]` of TOML.
-fn candidates(texts: &[(String, usize)], doc: Option<&Path>) -> Vec<Vec<Found>> {
-    let notes_ok = doc.is_none_or(|d| d.extension().is_some_and(|e| e == "md"));
-    let ok = |f: &Found| notes_ok || !matches!(f.target, Target::Note(_));
-    let at = |(text, col): &(String, usize)| {
-        links_at(text, *col)
-            .into_iter()
-            .filter(ok)
-            .collect::<Vec<_>>()
-    };
+fn candidates(texts: &[(String, usize)]) -> Vec<Vec<Found>> {
+    let at = |(text, col): &(String, usize)| links_at(text, *col);
     texts
         .iter()
         .map(at)

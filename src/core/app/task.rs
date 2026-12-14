@@ -36,16 +36,33 @@ impl Cmd {
             Cmd::LoadNotes { ticket, .. } => Some((Task::Notes, *ticket)),
             Cmd::HashFiles { ticket, .. } => Some((Task::Marks, *ticket)),
             Cmd::FindPreview { ticket, .. } => Some((Task::Preview, *ticket)),
-            Cmd::Read { why: Why::Peek(_, ticket), .. } => Some((Task::Peek, *ticket)),
-            Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { ticket, .. })) => Some((Task::Head, *ticket)),
-            Cmd::Read { why: Why::Step { ticket, .. }, .. } => Some((Task::Step, *ticket)),
-            Cmd::LinkOpen(crate::core::link_open::Cmd::Find { ticket, .. }) => Some((Task::Link, *ticket)),
-            Cmd::OpenChip { session, ticket, .. } => Some((Task::Chip(*session), *ticket)),
+            Cmd::Read {
+                why: Why::Peek(_, ticket),
+                ..
+            } => Some((Task::Peek, *ticket)),
+            Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read {
+                ticket,
+                ..
+            })) => Some((Task::Head, *ticket)),
+            Cmd::Read {
+                why: Why::Step { ticket, .. },
+                ..
+            } => Some((Task::Step, *ticket)),
+            Cmd::LinkOpen(
+                crate::core::link_open::Cmd::Find { ticket, .. }
+                | crate::core::link_open::Cmd::Comments { ticket, .. },
+            ) => Some((Task::Link, *ticket)),
+            Cmd::OpenChip {
+                session, ticket, ..
+            } => Some((Task::Chip(*session), *ticket)),
             Cmd::Large(command) => {
                 let (doc, part, ticket) = command.cancel_key();
                 Some((Task::Large(doc, part), ticket))
             }
-            Cmd::Docs(crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, .. } }) => Some((Task::TabsWhose(*session), *ticket)),
+            Cmd::Docs(crate::core::docs::Cmd::Tabs {
+                session,
+                ask: crate::core::tabs::Cmd::Whose { ticket, .. },
+            }) => Some((Task::TabsWhose(*session), *ticket)),
             _ => None,
         }
     }

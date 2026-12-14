@@ -80,7 +80,6 @@ src/core/app/cli.rs
 src/core/app/cli_forks.rs
 src/core/app/cli_tests.rs
 src/core/app/cmd.rs
-src/core/app/cmd_order.rs
 src/core/app/cmd_setting.rs
 src/core/app/cmd_wrap.rs
 src/core/app/code_comments.rs
@@ -153,7 +152,6 @@ src/core/app/info_tests.rs
 src/core/app/input.rs
 src/core/app/jumps.rs
 src/core/app/link.rs
-src/core/app/link_open.rs
 src/core/app/link_tests.rs
 src/core/app/lsp.rs
 src/core/app/mod.rs
@@ -196,7 +194,6 @@ src/core/app/tab_colors.rs
 src/core/app/tab_colors_tests.rs
 src/core/app/tab_model.rs
 src/core/app/target.rs
-src/core/app/task.rs
 src/core/app/task_tests.rs
 src/core/app/tasks.rs
 src/core/app/terminal.rs
@@ -900,7 +897,6 @@ src/text/markdown/fence.rs
 src/text/markdown/fence_tests.rs
 src/text/markdown/inline.rs
 src/text/markdown/kept.rs
-src/text/markdown/kept_code.rs
 src/text/markdown/kept_code_tests.rs
 src/text/markdown/kept_docs.rs
 src/text/markdown/kept_docs_tests.rs
