@@ -61,7 +61,7 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::Wrote { file, failure }]
         }
         Cmd::WriteNote { path, body, base, new, .. } => files::write_note(context, path, body, base, new),
-        Cmd::Docs(command) => super::perform_backup::docs(context, command),
+        Cmd::Docs(command) => docs_group(command, context),
         Cmd::NoteFollowed { asked } => {
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked);
             Vec::new()
@@ -179,13 +179,21 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
-        Cmd::TabsWhose { session, ticket, files } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &question, &prompt, image.as_deref());
             vec![Msg::ApiAnswer { question, result }]
         }
         other => return Err(Box::new(other)),
     })
+}
+
+/// A command of a child of the docs group, for the one function of its owner (COMP-6): a command
+/// of a backup that waits, or the question of the tabs of a session whose files they show.
+fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
+    match command {
+        crate::core::docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
+        crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
+    }
 }
 
 /// A command of a child of the agent group, for the one function of its owner, which answers with

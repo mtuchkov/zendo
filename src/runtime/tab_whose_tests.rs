@@ -113,15 +113,16 @@ fn a_file_that_is_not_there_tells_nothing() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// TABS-21, TABS-22, TICKET-4: the answer names the session, the ticket and the files of the
-// question, with the facts of each file in their order.
+// TABS-21, TABS-22, TICKET-4, COMP-6: the answer names the session, the ticket and the files of
+// the question, with the facts of each file in their order; it goes to the tabs through the docs
+// group.
 #[test]
 fn the_answer_returns_the_question() {
     let d = checkout("answer");
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let files = crate::core::tabs::whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs")), ("target/debug/build/x/out/gen.rs".into(), d.join("target/debug/build/x/out/gen.rs"))], ..Default::default() };
     let msg = perform(2, ticket, files.clone(), false);
-    let crate::core::app::Msg::TabsWhose { session, ticket: told, files: named, facts, rules } = msg else { panic!("{msg:?}") };
+    let crate::core::app::Msg::Docs(crate::core::docs::News::Tabs(crate::core::tabs::News::Whose { session, ticket: told, files: named, facts, rules })) = msg else { panic!("{msg:?}") };
     assert!(rules.contains(&d.join(".gitignore")) && rules.contains(&d.join("src/.gitignore")), "the rule files: {rules:?}");
     assert_eq!((session, told, named, facts), (2, ticket, files, vec![PLAIN, IGNORED]));
     let _ = std::fs::remove_dir_all(&d);
@@ -208,7 +209,23 @@ fn the_exclude_file_of_a_worktree_is_the_one_of_its_repository() {
 fn an_answer_without_the_global_gitignore_does_not_list_it() {
     let d = checkout("no-global");
     let files = crate::core::tabs::whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))], ..Default::default() };
-    let crate::core::app::Msg::TabsWhose { rules, .. } = perform(0, crate::core::app::Latest::<()>::default().start().0, files.clone(), false) else { panic!() };
+    let crate::core::app::Msg::Docs(crate::core::docs::News::Tabs(crate::core::tabs::News::Whose { rules, .. })) = perform(0, crate::core::app::Latest::<()>::default().start().0, files.clone(), false) else { panic!() };
     assert_eq!(rules, [d.join(".git/info/exclude"), d.join(".gitignore"), d.join(".gitmodules"), d.join("src/.gitignore")]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-21, TABS-22, COMP-6: `perform` gives the question of the tabs, a command of the docs group,
+// to the look of this module with the global gitignore of the context, and the look answers
+// through the docs group.
+#[test]
+fn perform_gives_the_question_of_the_tabs_to_the_look() {
+    let d = checkout("perform");
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let files = crate::core::tabs::whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))], ..Default::default() };
+    let ask = crate::core::app::Cmd::Docs(crate::core::docs::Cmd::Tabs { session: 1, ask: crate::core::tabs::Cmd::Whose { ticket, files: files.clone() } });
+    let context = crate::runtime::perform::Context { global_ignore: false, ..Default::default() };
+    let answers = crate::runtime::perform::perform(ask, &context);
+    let whose = crate::core::tabs::News::Whose { session: 1, ticket, files, facts: vec![PLAIN], rules: rules(&d, [d.join("src/main.rs")].iter(), false) };
+    assert!(matches!(&answers[..], [crate::core::app::Msg::Docs(crate::core::docs::News::Tabs(news))] if *news == whose), "{answers:?}");
     let _ = std::fs::remove_dir_all(&d);
 }

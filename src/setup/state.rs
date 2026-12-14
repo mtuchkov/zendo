@@ -63,7 +63,7 @@ pub struct State {
     /// The tabs of the note pane of each agent session; the active tab is its last document
     /// (TABS-3, TABS-13).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub session_tabs: BTreeMap<usize, super::doc_tabs::Tabs>,
+    pub session_tabs: BTreeMap<usize, crate::core::tabs::saved::Saved>,
     /// The name of each Claude session that has one, keyed by its session ID (NAMES-3).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub names: BTreeMap<String, String>,

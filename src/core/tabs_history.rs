@@ -2,8 +2,8 @@
 //! user went to through documents, notes and code, in order, and the current one. A move adds the
 //! place that the user leaves and the place where the user lands; back and forward walk the list.
 //! The tabs of the session hold it, and the state file keeps it with them (HIST-6).
-use super::renamed;
-use crate::setup::doc_tabs::{History as Saved, Visit};
+use super::saved::{History as Saved, Visit};
+use crate::core::shared::renamed;
 use crate::setup::state::LastDoc;
 
 /// The most places of a history (HIST-6).
@@ -31,7 +31,10 @@ impl From<&Saved> for History {
         // go, and the current place stays the same place.
         let drained = places.len().saturating_sub(MAX_PLACES);
         places.drain(..drained);
-        let at = saved.at.saturating_sub(drained).min(places.len().saturating_sub(1));
+        let at = saved
+            .at
+            .saturating_sub(drained)
+            .min(places.len().saturating_sub(1));
         History { places, at }
     }
 }
@@ -39,7 +42,10 @@ impl From<&Saved> for History {
 impl History {
     /// The history as the state file keeps it (HIST-6).
     pub fn saved(&self) -> Saved {
-        Saved { places: self.places.clone(), at: self.at }
+        Saved {
+            places: self.places.clone(),
+            at: self.at,
+        }
     }
 
     /// The places, the first first, and the index of the current one.
@@ -56,11 +62,15 @@ impl History {
         if let Some(from) = from {
             match self.places.last_mut() {
                 Some(v) if v.place.path == from.path => v.place = from,
-                _ => self.places.push(Visit { place: from, landed: None }),
+                _ => self.places.push(Visit {
+                    place: from,
+                    landed: None,
+                }),
             }
         }
         self.places.push(Visit { place: to, landed });
-        self.places.drain(..self.places.len().saturating_sub(MAX_PLACES));
+        self.places
+            .drain(..self.places.len().saturating_sub(MAX_PLACES));
         self.at = self.places.len() - 1;
     }
 
@@ -68,14 +78,26 @@ impl History {
     /// place keeps `here` where it is in the same document, so that forward comes back to it
     /// (HIST-3). The places of a document that `gone` names go, and the step goes on past them
     /// (HIST-7).
-    pub(super) fn step(&mut self, forward: bool, here: Option<&LastDoc>, gone: impl Fn(&str) -> bool) -> Went {
+    pub(super) fn step(
+        &mut self,
+        forward: bool,
+        here: Option<&LastDoc>,
+        gone: impl Fn(&str) -> bool,
+    ) -> Went {
         if let (Some(here), Some(v)) = (here, self.places.get_mut(self.at))
             && v.place.path == here.path
         {
             v.place = here.clone();
         }
-        let order: Vec<usize> = if forward { (self.at + 1..self.places.len()).collect() } else { (0..self.at).rev().collect() };
-        let target = order.iter().copied().find(|i| !gone(&self.places[*i].place.path));
+        let order: Vec<usize> = if forward {
+            (self.at + 1..self.places.len()).collect()
+        } else {
+            (0..self.at).rev().collect()
+        };
+        let target = order
+            .iter()
+            .copied()
+            .find(|i| !gone(&self.places[*i].place.path));
         let mut went = Went::default();
         for i in order.into_iter().take_while(|i| Some(*i) != target) {
             let path = &self.places[i].place.path;
@@ -85,8 +107,17 @@ impl History {
         }
         // The place that stays current: the target, else the current place, else the place that
         // comes after it.
-        let kept = target.or(Some(self.at).filter(|i| self.places.get(*i).is_some_and(|v| !went.gone.contains(&v.place.path))));
-        let before = |end: usize| self.places[..end].iter().filter(|v| !went.gone.contains(&v.place.path)).count();
+        let kept = target.or(Some(self.at).filter(|i| {
+            self.places
+                .get(*i)
+                .is_some_and(|v| !went.gone.contains(&v.place.path))
+        }));
+        let before = |end: usize| {
+            self.places[..end]
+                .iter()
+                .filter(|v| !went.gone.contains(&v.place.path))
+                .count()
+        };
         let at = kept.map_or_else(|| before(self.at.min(self.places.len())), before);
         self.places.retain(|v| !went.gone.contains(&v.place.path));
         self.at = at.min(self.places.len().saturating_sub(1));
@@ -100,12 +131,17 @@ impl History {
     /// The line, from 1, where the last move into the document `path` landed, while that place is
     /// the current one and a place is before it: the back button stands there (JUMP-1, JUMP-4).
     pub fn landing(&self, path: &str) -> Option<u32> {
-        self.places.get(self.at).filter(|v| self.at > 0 && v.place.path == path).and_then(|v| v.landed)
+        self.places
+            .get(self.at)
+            .filter(|v| self.at > 0 && v.place.path == path)
+            .and_then(|v| v.landed)
     }
 
     /// A rename or a move in zendo, of a file or of a folder that holds it (HIST-8).
     pub(super) fn rename(&mut self, old: &str, new: &str) {
-        self.places.iter_mut().for_each(|v| v.place.path = renamed(&v.place.path, old, new));
+        self.places
+            .iter_mut()
+            .for_each(|v| v.place.path = renamed(&v.place.path, old, new));
     }
 }
 

@@ -62,7 +62,9 @@ pub fn whose(facts: &Facts) -> Whose {
         (false, ..) => Whose::Outside,
         (true, true, ..) => Whose::Foreign,
         (true, false, Some(Nested::Worktree | Nested::Unlisted), _) => Whose::Outside,
-        (true, false, Some(Nested::GitFile | Nested::Listed), _) | (true, false, None, true) => Whose::Foreign,
+        (true, false, Some(Nested::GitFile | Nested::Listed), _) | (true, false, None, true) => {
+            Whose::Foreign
+        }
         (true, false, None, false) => Whose::Ours,
     }
 }
@@ -103,7 +105,12 @@ pub enum Msg {
     Follow(Files),
     /// The answer of the runtime to the question `ticket`: the facts of the disk of each of
     /// `files`, and the files of the rules of git that they depend on, there or not.
-    Found { ticket: Ticket, files: Files, facts: Vec<Facts>, rules: Vec<PathBuf> },
+    Found {
+        ticket: Ticket,
+        files: Files,
+        facts: Vec<Facts>,
+        rules: Vec<PathBuf>,
+    },
 }
 
 impl Classes {
@@ -119,9 +126,15 @@ impl Classes {
             Msg::Follow(_) => None,
             // Only the answer to the latest question counts (TICKET-1, TICKET-5), and only for its
             // files: tabs made again start their tickets again (TICKET-7).
-            Msg::Found { ticket, files, facts, rules } => {
+            Msg::Found {
+                ticket,
+                files,
+                facts,
+                rules,
+            } => {
                 if files == self.asked {
-                    self.known.resolve(ticket, (files, facts.iter().map(whose).collect(), rules));
+                    self.known
+                        .resolve(ticket, (files, facts.iter().map(whose).collect(), rules));
                 }
                 None
             }
@@ -143,7 +156,11 @@ impl Classes {
     /// named that tab with that file.
     pub fn of(&self, checkout: &Path, path: &str, file: &Path) -> Option<Whose> {
         let (files, whose, _) = self.known.value();
-        let i = files.tabs.iter().position(|(p, f)| p == path && f == file).filter(|_| files.checkout == checkout)?;
+        let i = files
+            .tabs
+            .iter()
+            .position(|(p, f)| p == path && f == file)
+            .filter(|_| files.checkout == checkout)?;
         whose.get(i).copied()
     }
 }

@@ -84,7 +84,6 @@ impl Msg {
             Msg::Rekey(_) => "Rekey",
             Msg::Docs(_) => "Docs",
             Msg::Lsp(_) => Self::LSP_KIND,
-            Msg::TabsWhose { .. } => "TabsWhose",
             // The messages that `kind` names itself.
             Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
             Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Highlighted | Msg::Diffed(..) | Msg::DiffFailed(_) | Msg::DeltaTold { .. } | Msg::Drawn { .. } | Msg::Frame => self.kind(),

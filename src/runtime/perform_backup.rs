@@ -8,13 +8,6 @@ use crate::atomic::Locked;
 use crate::core::conflicts::{Cmd, Found, Side, Version, Versions};
 use crate::core::app::{BaseHash, Msg};
 
-/// A command of a child of the docs group: the commands of the backups are its only ones.
-pub(super) fn docs(context: &Context, command: crate::core::docs::Cmd) -> Vec<Msg> {
-    match command {
-        crate::core::docs::Cmd::Conflicts(r) => reconcile(context, r),
-    }
-}
-
 pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
     let path = context.real(r.path().clone());
     let failed = |error: std::io::Error| Found::Failed(error.to_string());

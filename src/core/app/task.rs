@@ -45,7 +45,7 @@ impl Cmd {
                 let (doc, part, ticket) = command.cancel_key();
                 Some((Task::Large(doc, part), ticket))
             }
-            Cmd::TabsWhose { session, ticket, .. } => Some((Task::TabsWhose(*session), *ticket)),
+            Cmd::Docs(crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, .. } }) => Some((Task::TabsWhose(*session), *ticket)),
             _ => None,
         }
     }

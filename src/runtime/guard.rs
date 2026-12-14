@@ -208,6 +208,8 @@ fn name_of(command: &Cmd) -> String {
         // The command of a backup keeps the name `Reconcile`, for a status failure in case its
         // answer ever stops holding the failure; today the answer carries it.
         Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => write!(name, "Reconcile"),
+        // The question of the tabs keeps the name of the command that it was before the docs group.
+        Cmd::Docs(crate::core::docs::Cmd::Tabs { .. }) => write!(name, "TabsWhose"),
         command => write!(name, "{command:?}"),
     };
     name.0

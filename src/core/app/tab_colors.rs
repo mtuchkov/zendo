@@ -3,7 +3,6 @@
 //! note of a notes folder outside the repository (TABS-6, FILES-49). For a file of the repository
 //! the tabs ask the runtime and keep its answer; the tab row only reads it (TABS-21, TABS-22).
 use super::*;
-use crate::core::tabs::Out as TabsOut;
 use crate::core::tabs::whose::{Files, Msg as WhoseMsg, Whose};
 
 /// Whose file the tab `path` of the active session shows (TABS-6, TABS-21, TABS-22). A tab whose
@@ -69,17 +68,26 @@ pub(crate) fn follow_whose(app: &mut App, cmds: &mut Commands) {
         return;
     }
     let (session, files) = (app.state.session, question(app));
-    for out in whose_msg(app, cmds, session, WhoseMsg::Follow(files)) {
-        if let TabsOut::Ask { ticket, replaced, files } = out {
-            Cmd::cancel(crate::core::app::Task::TabsWhose(session), replaced).into_iter().for_each(|cancel| cmds.push(cancel));
-            cmds.push(Cmd::TabsWhose { session, ticket, files });
-        }
-    }
+    let outs = whose_msg(app, cmds, session, WhoseMsg::Follow(files));
+    whose_said(app, cmds, outs);
 }
 
-/// The runtime told whose files a question of the tabs of agent session `session` named.
-pub(crate) fn whose_found(app: &mut App, cmds: &mut Commands, session: usize, msg: WhoseMsg) {
-    whose_msg(app, cmds, session, msg);
+/// The runtime told whose files a question of the tabs named (`news`, the answer of the tabs).
+pub(crate) fn whose_found(app: &mut App, cmds: &mut Commands, news: crate::core::docs::News) {
+    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::News(news, app.now.local));
+    whose_said(app, cmds, outs);
+}
+
+/// What the docs group tells of a question of the colors or of its answer: the question goes to
+/// the runtime with the commands of the root, after the cancel of the question that it makes old
+/// (TICKET-6); the rest goes to the router of the group.
+fn whose_said(app: &mut App, cmds: &mut Commands, outs: Vec<crate::core::docs::Out>) {
+    for out in outs {
+        match out {
+            crate::core::docs::Out::Do(ask) => cmds.push(Cmd::Docs(ask)),
+            out => crate::core::app::files_apply::docs_said(app, cmds, out),
+        }
+    }
 }
 
 /// The tabs of each session go, as the tabs of the saved state replace them: their questions that
@@ -91,12 +99,11 @@ pub(crate) fn tabs_go(app: &App, cmds: &mut Commands) {
 
 /// A message of whose files the tabs of agent session `session` show, while it has tabs; the
 /// state keeps nothing of it.
-fn whose_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: WhoseMsg) -> Vec<TabsOut> {
+fn whose_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: WhoseMsg) -> Vec<crate::core::docs::Out> {
     if app.docs.tabs(session).is_none() {
         return Vec::new();
     }
-    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs { session, msg: crate::core::tabs::Msg::Whose(msg) });
-    outs.into_iter().filter_map(|out| if let crate::core::docs::Out::Tabs(out) = out { Some(out) } else { None }).collect()
+    crate::core::app::note_tabs::session_msg(app, cmds, session, crate::core::tabs::SessionMsg::Whose(msg))
 }
 
 #[cfg(test)]

@@ -341,3 +341,20 @@ fn the_backups_ask_and_hear_through_the_group() {
     let explain = d.update(Msg::Conflicts(BackupMsg::Explain { light: Light::Ready, agent: "claude".into() }, at));
     assert!(matches!(&explain[..], [Out::Explain { ticket: 1, prompt }] if prompt.contains("zendo")), "{explain:?}");
 }
+
+// TABS-21, TABS-22, TICKET-6, COMP-6: a question of the tabs of a session goes up as a command of
+// the group, after the cancel of the question that it makes old.
+#[test]
+fn the_tabs_ask_through_the_group() {
+    use crate::core::tabs::{Cmd as TabsCmd, Msg as TabsMsg, SessionMsg, whose};
+    let mut d = Docs::default();
+    let files = |name: &str| whose::Files { checkout: PathBuf::from("/r"), tabs: vec![(name.into(), Path::new("/r").join(name))], ..Default::default() };
+    let follow = |name| Msg::Tabs(TabsMsg::Of { session: 2, msg: SessionMsg::Whose(whose::Msg::Follow(files(name))) });
+    let first = match &d.update(follow("a.md"))[..] {
+        [Out::Do(super::Cmd::Tabs { session: 2, ask: TabsCmd::Whose { ticket, .. } })] => *ticket,
+        outs => panic!("{outs:?}"),
+    };
+    let outs = d.update(follow("b.md"));
+    let asked = |named: &whose::Files| *named == files("b.md");
+    assert!(matches!(&outs[..], [Out::TabsCancel { session: 2, ticket }, Out::Do(super::Cmd::Tabs { session: 2, ask: TabsCmd::Whose { files, .. } })] if *ticket == first && asked(files)), "{outs:?}");
+}

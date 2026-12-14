@@ -185,6 +185,17 @@ fn a_command_of_a_backup_that_panics_answers_its_failure() {
     assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Backup { path, found })] if path.ends_with("a.md") && failure(found)), "{answers:?}");
 }
 
+// COMMAND-2, FAIL-1, TABS-21, COMP-6: a question whose files the tabs show that panics shows its
+// failure by the name `TabsWhose`, as before it went through the docs group.
+#[test]
+fn a_question_of_the_tabs_that_panics_keeps_its_name() {
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let ask = Cmd::Docs(crate::core::docs::Cmd::Tabs { session: 0, ask: crate::core::tabs::Cmd::Whose { ticket, files: Default::default() } });
+    assert_eq!(name_of(&ask), "TabsWhose");
+    let answers = failed(ask);
+    assert!(matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "TabsWhose"), "{answers:?}");
+}
+
 // WORK-17, FAIL-1: a read of the base of the delta that panics answers its ticket with a missing
 // base and the failure, so that the delta says why and shows no new file.
 #[test]

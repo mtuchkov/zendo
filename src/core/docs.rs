@@ -25,7 +25,7 @@ pub struct Docs {
     /// asked for it (WRITE-31, S75-4, S75-9).
     load_before: loads::Loads,
     /// The tabs of the note pane of each agent session (TABS-3).
-    tabs: std::collections::BTreeMap<usize, crate::core::tabs::Tabs>,
+    tabs: crate::core::tabs::sessions::Sessions,
     /// The moves that the core asked for and the runtime has not answered: the library has the
     /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
     moving: moves::Moves,
@@ -44,10 +44,8 @@ pub enum Msg {
     Work(crate::core::app::WorkMsg),
     Writes(crate::core::app::WritesMsg),
     Logs(crate::core::logs::Msg),
-    /// A message of the tabs of agent session `session`.
-    Tabs { session: usize, msg: crate::core::tabs::Msg },
-    /// The tabs of the saved state came, at the start (TABS-13).
-    TabsLoaded(std::collections::BTreeMap<usize, crate::setup::doc_tabs::Tabs>),
+    /// A message of the tabs of the agent sessions.
+    Tabs(crate::core::tabs::Msg),
     /// The disk refused a move during a quit, with these words: the words after the exit name it
     /// (FAIL-6, B4B-90).
     MoveRefused(String),
@@ -58,9 +56,6 @@ pub enum Msg {
     /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
     /// (B4B-221, B4B-222).
     TreeMove { old: std::path::PathBuf, target: std::path::PathBuf, asked: bool },
-    /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds
-    /// the file, follow it (TABS-14).
-    TabsRenamed { old: String, new: String, sessions: Vec<usize> },
     /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
     Field { at: FieldAt, msg: FieldMsg },
     /// Write `body` to the document `path` at `at`: the library has the text at once, and the
@@ -87,6 +82,8 @@ pub enum News {
     Large(large::News),
     /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
     Backup { path: std::path::PathBuf, found: crate::core::conflicts::Found },
+    /// What the runtime tells the tabs (TABS-21, TABS-22).
+    Tabs(crate::core::tabs::News),
 }
 
 /// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
@@ -94,6 +91,8 @@ pub enum News {
 pub enum Cmd {
     /// A command of the backups that wait (WRITE-23).
     Conflicts(crate::core::conflicts::Cmd),
+    /// A command of the tabs of agent session `session` (TABS-21, TABS-22).
+    Tabs { session: usize, ask: crate::core::tabs::Cmd },
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -124,11 +123,25 @@ pub enum Out {
     /// What the large documents tell: a command, a cancel or words, which the root turns into its
     /// own (COMP-3).
     Large(large::Out),
-    /// A command of a child, which goes to the runtime after the commands of the root.
+    /// A command of a child, which goes to the runtime after the commands of the root; the root
+    /// may send one with its own commands, as `colors::whose_said` sends the question of the tabs
+    /// right after the cancel of the old one.
     Do(Cmd),
+    /// Cancel the question `ticket` of the tabs of agent session `session`, which a newer one
+    /// makes old (TICKET-6).
+    TabsCancel { session: usize, ticket: crate::core::shared::Ticket },
     /// Ask the light model `prompt`, the question with `ticket` about the lost changes of a backup:
     /// the root has the model (WRITE-20).
     Explain { ticket: u64, prompt: String },
+}
+
+/// What the tabs of agent session `session` tell: a question goes on as a command of the group,
+/// after the cancel of the question that it makes old (TABS-21, TICKET-6).
+fn tabs_said(session: usize, out: crate::core::tabs::Out) -> Vec<Out> {
+    match out {
+        crate::core::tabs::Out::Ask { ask, replaced } => replaced.map(|ticket| Out::TabsCancel { session, ticket }).into_iter().chain([Out::Do(Cmd::Tabs { session, ask })]).collect(),
+        out => vec![Out::Tabs(out)],
+    }
 }
 
 /// What the tree tells: a scan goes on as a command.
@@ -214,12 +227,12 @@ impl Docs {
 
     /// The tabs of the note pane of agent session `session`, when it has some.
     pub fn tabs(&self, session: usize) -> Option<&crate::core::tabs::Tabs> {
-        self.tabs.get(&session)
+        self.tabs.of(session)
     }
 
     /// The tabs of each agent session.
     pub fn all_tabs(&self) -> impl Iterator<Item = (usize, &crate::core::tabs::Tabs)> {
-        self.tabs.iter().map(|(session, tabs)| (*session, tabs))
+        self.tabs.all()
     }
 
     /// The large documents, and the read view of the one that the note pane shows (A6b draft).
@@ -299,6 +312,7 @@ impl Docs {
             Msg::News(News::Large(news), _) => self.update(Msg::Large(large::Msg::News(news))),
             Msg::News(News::Spare(room), _) => self.update(Msg::Editor(crate::core::editor::Msg::Spare(room))),
             Msg::News(News::Backup { path, found }, at) => self.update(Msg::Conflicts(crate::core::conflicts::Msg::Found { path, found }, at)),
+            Msg::News(News::Tabs(news), _) => self.update(Msg::Tabs(crate::core::tabs::Msg::News(news))),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -312,16 +326,7 @@ impl Docs {
                 let effects = self.files.update(msg);
                 effects.into_iter().flat_map(|e| moves::files_said(self, e)).collect()
             }
-            Msg::Tabs { session, msg } => vec![Out::Tabs(self.tabs.entry(session).or_default().update(msg))],
-            Msg::TabsLoaded(saved) => {
-                self.tabs = saved.iter().map(|(session, tabs)| (*session, tabs.into())).collect();
-                vec![]
-            }
-            Msg::TabsRenamed { old, new, sessions } => {
-                let rename = |tabs: &mut crate::core::tabs::Tabs| drop(tabs.update(crate::core::tabs::Msg::Rename { old: old.clone(), new: new.clone() }));
-                self.tabs.iter_mut().filter(|(session, _)| sessions.contains(session)).for_each(|(_, tabs)| rename(tabs));
-                vec![]
-            }
+            Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
             Msg::Writes(crate::core::app::WritesMsg::Ended { path, done }) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),
