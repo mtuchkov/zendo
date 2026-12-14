@@ -7,7 +7,7 @@
 pub enum OwnText {
     Made(String),
     /// The loglets as the model has them: their file is their JSON.
-    Logs(Box<crate::setup::logs::Logs>),
+    Logs(Box<crate::text::loglets::Loglets>),
 }
 
 impl OwnText {

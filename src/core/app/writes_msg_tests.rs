@@ -1,4 +1,4 @@
-//! The writes and the undo history without an app (COMP-4).
+//! The writes without an app (COMP-4).
 use super::*;
 
 // COMP-4: a write starts with the text that the model knew; a step waits for

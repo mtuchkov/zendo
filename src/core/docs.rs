@@ -16,7 +16,7 @@ pub struct Docs {
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
     writes: crate::core::app::Writes,
     /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
-    logs: crate::setup::logs::Logs,
+    logs: crate::core::logs::Logs,
     /// The backups `name~~` that wait for the choice of the user (WRITE-23).
     conflicts: crate::core::app::conflicts::Conflicts,
     /// The delta and the visit that counts.
@@ -43,7 +43,7 @@ pub enum Msg {
     Tree(crate::core::app::TreeMsg),
     Work(crate::core::app::WorkMsg),
     Writes(crate::core::app::WritesMsg),
-    Logs(crate::core::app::LogsMsg),
+    Logs(crate::core::logs::Msg),
     /// A message of the tabs of agent session `session`.
     Tabs { session: usize, msg: crate::core::tabs::Msg },
     /// The tabs of the saved state came, at the start (TABS-13).
@@ -182,7 +182,7 @@ impl Docs {
     }
 
     /// The loglets of the documents (UNDO-4).
-    pub fn logs(&self) -> &crate::setup::logs::Logs {
+    pub fn logs(&self) -> &crate::core::logs::Logs {
         &self.logs
     }
 
@@ -241,8 +241,7 @@ impl Docs {
         let Some((log, text)) = outs.into_iter().find_map(|o| if let crate::core::editor::Out::History { log, text } = o { Some((log, text)) } else { None }) else {
             return vec![];
         };
-        crate::core::app::logs_update(&mut self.logs, crate::core::app::LogsMsg::Put { rel, log, text, at });
-        vec![Out::Logs]
+        self.update(Msg::Logs(crate::core::logs::Msg::Put { rel, log, text, at }))
     }
 
 
@@ -303,7 +302,7 @@ impl Docs {
             }
             Msg::Writes(crate::core::app::WritesMsg::Ended { path, done }) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
-            Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
+            Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),
             Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => crate::core::app::files_tree::update(&mut self.files, msg).into_iter().map(tree_said).collect(),

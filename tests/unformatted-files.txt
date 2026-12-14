@@ -242,7 +242,6 @@ src/core/app/write_rows.rs
 src/core/app/write_rows_tests.rs
 src/core/app/writes.rs
 src/core/app/writes_ends.rs
-src/core/app/writes_msg.rs
 src/core/app/writes_msg_tests.rs
 src/core/app/writes_tests.rs
 src/core/board_link.rs
@@ -786,8 +785,6 @@ src/setup/fonts/remote_tests.rs
 src/setup/fonts/test_zip.rs
 src/setup/history.rs
 src/setup/history_tests.rs
-src/setup/logs.rs
-src/setup/logs_tests.rs
 src/setup/state.rs
 src/setup/state_tests.rs
 src/setup/sync/conflict.rs

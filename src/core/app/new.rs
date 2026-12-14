@@ -7,7 +7,7 @@ use crate::setup::config::UserConfig;
 /// The saved state of zendo and the undo history, as the runtime read them.
 pub struct Saved {
     pub state: Box<State>,
-    pub logs: Box<crate::setup::logs::Logs>,
+    pub logs: Box<crate::text::loglets::Loglets>,
 }
 
 impl std::fmt::Debug for Saved {
@@ -204,7 +204,7 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).
     crate::core::app::note_tabs::colors::tabs_go(app, cmds);
     app.docs.update(crate::core::docs::Msg::TabsLoaded(app.state.session_tabs.clone()));
-    app.docs.update(crate::core::docs::Msg::Logs(LogsMsg::Loaded(crate::core::app::writes::writes_msg::SavedLogs(logs))));
+    app.docs.update(crate::core::docs::Msg::Logs(crate::core::logs::Msg::Loaded(logs)));
     let drafts = app.state.drafts.clone();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Load(drafts)));
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);

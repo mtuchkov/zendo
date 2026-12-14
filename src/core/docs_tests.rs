@@ -308,3 +308,19 @@ fn the_group_passes_up_what_the_large_documents_tell() {
     let closed = d.update(Msg::Large(large::Msg::Close(*doc)));
     assert!(closed.iter().all(|out| matches!(out, Out::Large(large::Out::Cancel { doc: at, .. }) if at == doc)) && !closed.is_empty(), "{closed:?}");
 }
+
+// COMP-3, COMP-5, UNDO-4: the group gives each message of the undo history to it, and says in
+// its own out-message when the history file is to be written again.
+#[test]
+fn the_group_says_when_the_undo_history_changes() {
+    use crate::core::logs;
+    let mut d = Docs::default();
+    let gone = |rel: &str| Msg::Logs(logs::Msg::Remove(rel.into()));
+    assert!(d.update(gone("docs/a.md")).is_empty(), "no history to go");
+    let mut log = crate::text::loglet::Loglet::default();
+    log.record(crate::text::ot::Op::diff("a", "ab"));
+    let put = d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), log, text: "ab".into(), at: chrono::Local::now() }));
+    assert!(matches!(&put[..], [Out::Logs]), "{put:?}");
+    assert!(d.logs().get("docs/a.md").is_some(), "the history of the document");
+    assert!(matches!(&d.update(gone("docs/a.md"))[..], [Out::Logs]));
+}

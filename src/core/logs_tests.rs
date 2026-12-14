@@ -1,0 +1,108 @@
+//! The undo history of the documents alone (COMP-4; docs/zendo/panes/text-input/undo-documents.md).
+use super::*;
+use crate::text::loglet::Loglet;
+use crate::text::ot::Op;
+
+fn loglet(a: &str, b: &str) -> Loglet {
+    let mut log = Loglet::default();
+    log.record(Op::diff(a, b));
+    log
+}
+
+fn put(rel: &str) -> Msg {
+    Msg::Put {
+        rel: rel.into(),
+        log: loglet("a", "ab"),
+        text: "ab".into(),
+        at: chrono::Local::now(),
+    }
+}
+
+/// The history with the loglet of `rel`.
+fn with(rel: &str) -> Logs {
+    let mut logs = Logs::default();
+    assert_eq!(logs.update(put(rel)), [Out::Changed]);
+    logs
+}
+
+// UNDO-4, COMP-4: a save keeps the loglet of the document and its text, and the history file is
+// written again.
+#[test]
+fn a_save_keeps_the_loglet_and_the_file_is_written() {
+    let logs = with("docs/a.md");
+    let doc = logs.get("docs/a.md").expect("the loglet");
+    assert_eq!((doc.text.as_str(), doc.log.len()), ("ab", 1));
+    assert_eq!(logs.view().len(), 1, "the file shows the loglet");
+}
+
+// UNDO-4, NOTE-35: the history of a deleted document goes, so that its name is free; a document
+// with no history changes nothing.
+#[test]
+fn the_history_of_a_deleted_document_goes() {
+    let mut logs = with("docs/a.md");
+    assert_eq!(logs.update(Msg::Remove("docs/b.md".into())), []);
+    assert_eq!(logs.update(Msg::Remove("docs/a.md".into())), [Out::Changed]);
+    assert!(logs.get("docs/a.md").is_none());
+}
+
+// UNDO-4: the history of a renamed document follows its new name; a document with no history
+// changes nothing.
+#[test]
+fn the_history_follows_a_new_name() {
+    let mut logs = with("docs/a.md");
+    let rename = |old: &str, new: &str| Msg::Rename {
+        old: old.into(),
+        new: new.into(),
+    };
+    assert_eq!(logs.update(rename("docs/b.md", "docs/c.md")), []);
+    assert_eq!(
+        logs.update(rename("docs/a.md", "docs/d.md")),
+        [Out::Changed]
+    );
+    assert!(logs.get("docs/a.md").is_none() && logs.get("docs/d.md").is_some());
+}
+
+// UNDO-4: the histories of the saved state replace the history at the start; the file has them
+// already, so it is not written.
+#[test]
+fn the_saved_histories_come_at_the_start() {
+    let mut logs = with("docs/a.md");
+    let saved = with("docs/b.md").view();
+    assert_eq!(logs.update(Msg::Loaded(Box::new(saved))), []);
+    assert!(logs.get("docs/a.md").is_none() && logs.get("docs/b.md").is_some());
+}
+
+// UNDO-4: the history keeps a limited number of documents; the oldest go first.
+#[test]
+fn the_oldest_documents_go() {
+    let mut logs = Logs::default();
+    let start = chrono::Local::now();
+    for i in 0..MAX_DOCS + 3 {
+        let at = start + chrono::Duration::seconds(i as i64);
+        let msg = Msg::Put {
+            rel: format!("docs/{i}.md"),
+            log: loglet("", "x"),
+            text: "x".into(),
+            at,
+        };
+        assert_eq!(logs.update(msg), [Out::Changed]);
+    }
+    assert_eq!(logs.view().len(), MAX_DOCS);
+    assert!(
+        logs.get("docs/0.md").is_none() && logs.get(&format!("docs/{}.md", MAX_DOCS + 2)).is_some()
+    );
+}
+
+// UNDO-4: an empty loglet takes the document out of the history, and the file is written again.
+#[test]
+fn an_empty_loglet_goes() {
+    let mut logs = with("docs/a.md");
+    let empty = Msg::Put {
+        rel: "docs/a.md".into(),
+        log: Loglet::default(),
+        text: "ab".into(),
+        at: chrono::Local::now(),
+    };
+    assert_eq!(logs.update(empty), [Out::Changed]);
+    assert!(logs.get("docs/a.md").is_none());
+}

@@ -921,9 +921,6 @@ digraph app {
     label="core::app::writes::writes_msg";
     "core::app::writes::writes_msg::Msg" [label="Msg"];
     "core::app::writes::writes_msg::Out" [label="Out"];
-    "core::app::writes::writes_msg::LogsMsg" [label="LogsMsg"];
-    "core::app::writes::writes_msg::SavedLogs" [label="SavedLogs"];
-    "core::app::writes::writes_msg::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::attention" {
     label="core::attention";
@@ -1274,6 +1271,13 @@ digraph app {
     "core::link_open::Cmd" [label="Cmd"];
     "core::link_open::Out" [label="Out"];
     "core::link_open::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::logs" {
+    label="core::logs";
+    "core::logs::fn" [label="fn", shape=note];
+    "core::logs::Logs" [label="Logs"];
+    "core::logs::Msg" [label="Msg"];
+    "core::logs::Out" [label="Out"];
   }
   subgraph "cluster_core::lsp" {
     label="core::lsp";
@@ -3004,12 +3008,6 @@ digraph app {
   subgraph "cluster_setup::logs" {
     label="setup::logs";
     "setup::logs::fn" [label="fn", shape=note];
-    "setup::logs::Logs" [label="Logs"];
-    "setup::logs::DocLog" [label="DocLog"];
-  }
-  subgraph "cluster_setup::logs::shared_docs" {
-    label="setup::logs::shared_docs";
-    "setup::logs::shared_docs::fn" [label="fn", shape=note];
   }
   subgraph "cluster_setup::state" {
     label="setup::state";
@@ -3482,6 +3480,12 @@ digraph app {
     "text::loglet::fn" [label="fn", shape=note];
     "text::loglet::Entry" [label="Entry"];
     "text::loglet::Loglet" [label="Loglet"];
+  }
+  subgraph "cluster_text::loglets" {
+    label="text::loglets";
+    "text::loglets::DocLog" [label="DocLog"];
+    "text::loglets::SharedLog" [label="SharedLog"];
+    "text::loglets::Loglets" [label="Loglets"];
   }
   subgraph "cluster_text::markdown" {
     label="text::markdown";
@@ -5134,12 +5138,12 @@ digraph app {
   "core::app::files_apply::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::writes::base::BaseHash" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::writes::writes_msg::Msg" [label="uses"];
-  "core::app::files_apply::fn" -> "core::app::writes::writes_msg::LogsMsg" [label="uses"];
   "core::app::files_apply::fn" -> "core::docs::moves::Follow" [label="uses"];
   "core::app::files_apply::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::files_apply::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::files_apply::fn" -> "core::docs::Out" [label="uses"];
   "core::app::files_apply::fn" -> "core::editor::Out" [label="uses"];
+  "core::app::files_apply::fn" -> "core::logs::Msg" [label="uses"];
   "core::app::files_apply::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::files_apply::fn" -> "core::shared::At" [label="reads"];
   "core::app::files_apply::fn" -> "core::titles::Msg" [label="uses"];
@@ -6140,8 +6144,8 @@ digraph app {
   "core::app::music::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::music::fn" -> "music::Music" [label="reads"];
   "core::app::music::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
-  "core::app::new::Saved" -> "setup::logs::Logs" [label="has"];
   "core::app::new::Saved" -> "setup::state::State" [label="has"];
+  "core::app::new::Saved" -> "text::loglets::Loglets" [label="has"];
   "core::app::new::fn" -> "agent::api::Api" [label="uses"];
   "core::app::new::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::new::fn" -> "core::agent::Agent" [label="uses"];
@@ -6179,8 +6183,6 @@ digraph app {
   "core::app::new::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
-  "core::app::new::fn" -> "core::app::writes::writes_msg::LogsMsg" [label="uses"];
-  "core::app::new::fn" -> "core::app::writes::writes_msg::SavedLogs" [label="uses"];
   "core::app::new::fn" -> "core::attention::Attention" [label="uses"];
   "core::app::new::fn" -> "core::background::Background" [label="uses"];
   "core::app::new::fn" -> "core::board_link::msg::Msg" [label="uses"];
@@ -6192,6 +6194,7 @@ digraph app {
   "core::app::new::fn" -> "core::help::KeyHelp" [label="uses"];
   "core::app::new::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::new::fn" -> "core::key_seq::KeySeq" [label="uses"];
+  "core::app::new::fn" -> "core::logs::Msg" [label="uses"];
   "core::app::new::fn" -> "core::picker::ThemePicker" [label="uses"];
   "core::app::new::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::new::fn" -> "core::recaps::Msg" [label="uses"];
@@ -6297,7 +6300,7 @@ digraph app {
   "core::app::overlays::Overlays" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::overlays::Overlays" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::overlays::Msg" -> "core::app::overlays::Overlay" [label="has"];
-  "core::app::cmd::own_text::OwnText" -> "setup::logs::Logs" [label="has"];
+  "core::app::cmd::own_text::OwnText" -> "text::loglets::Loglets" [label="has"];
   "core::app::peek::Peek" -> "core::app::peek::fn" [label="uses"];
   "core::app::peek::Peek" -> "core::app::peek::Other" [label="has"];
   "core::app::peek::Peek" -> "core::app::peek::Other" [label="uses"];
@@ -7297,12 +7300,6 @@ digraph app {
   "core::app::writes::writes_msg::Out" -> "core::app::writes::AfterWrite" [label="has"];
   "core::app::writes::writes_msg::Out" -> "core::app::writes::base::Base" [label="has"];
   "core::app::writes::writes_msg::Out" -> "text::shared::Shared" [label="has"];
-  "core::app::writes::writes_msg::LogsMsg" -> "core::app::writes::writes_msg::SavedLogs" [label="has"];
-  "core::app::writes::writes_msg::LogsMsg" -> "text::loglet::Loglet" [label="has"];
-  "core::app::writes::writes_msg::LogsMsg" -> "text::shared::Shared" [label="has"];
-  "core::app::writes::writes_msg::SavedLogs" -> "setup::logs::Logs" [label="has"];
-  "core::app::writes::writes_msg::fn" -> "core::app::writes::writes_msg::LogsMsg" [label="uses"];
-  "core::app::writes::writes_msg::fn" -> "setup::logs::Logs" [label="uses"];
   "core::attention::Attention" -> "core::attention::Msg" [label="uses"];
   "core::attention::Attention" -> "core::attention::Cmd" [label="uses"];
   "core::attention::Attention" -> "core::attention::Out" [label="uses"];
@@ -7674,8 +7671,6 @@ digraph app {
   "core::docs::Docs" -> "core::app::writes::base::BaseHash" [label="uses"];
   "core::docs::Docs" -> "core::app::writes::writes_msg::Msg" [label="uses"];
   "core::docs::Docs" -> "core::app::writes::writes_msg::Out" [label="uses"];
-  "core::docs::Docs" -> "core::app::writes::writes_msg::LogsMsg" [label="uses"];
-  "core::docs::Docs" -> "core::app::writes::writes_msg::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::backups::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::large::registry::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::large::registry::LargeDocs" [label="has"];
@@ -7700,11 +7695,13 @@ digraph app {
   "core::docs::Docs" -> "core::editor::Msg" [label="uses"];
   "core::docs::Docs" -> "core::editor::Out" [label="uses"];
   "core::docs::Docs" -> "core::editor::fn" [label="uses"];
+  "core::docs::Docs" -> "core::logs::Logs" [label="has"];
+  "core::docs::Docs" -> "core::logs::Logs" [label="uses"];
+  "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
+  "core::docs::Docs" -> "core::logs::Out" [label="uses"];
   "core::docs::Docs" -> "core::tabs::Tabs" [label="has"];
   "core::docs::Docs" -> "core::tabs::Tabs" [label="uses"];
   "core::docs::Docs" -> "core::tabs::Msg" [label="uses"];
-  "core::docs::Docs" -> "setup::logs::Logs" [label="has"];
-  "core::docs::Docs" -> "setup::logs::Logs" [label="uses"];
   "core::docs::Docs" -> "text::merge3::fn" [label="uses"];
   "core::docs::Docs" -> "text::shared::Shared" [label="uses"];
   "core::docs::Msg" -> "core::app::conflicts::Msg" [label="has"];
@@ -7713,12 +7710,12 @@ digraph app {
   "core::docs::Msg" -> "core::app::files_state::tree_msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::app::work::work_msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::app::writes::writes_msg::Msg" [label="has"];
-  "core::docs::Msg" -> "core::app::writes::writes_msg::LogsMsg" [label="has"];
   "core::docs::Msg" -> "core::docs::large::registry::Msg" [label="has"];
   "core::docs::Msg" -> "core::docs::moves::Follow" [label="has"];
   "core::docs::Msg" -> "core::docs::News" [label="has"];
   "core::docs::Msg" -> "core::editor::read::Msg" [label="has"];
   "core::docs::Msg" -> "core::editor::Msg" [label="has"];
+  "core::docs::Msg" -> "core::logs::Msg" [label="has"];
   "core::docs::Msg" -> "core::tabs::Msg" [label="has"];
   "core::docs::Msg" -> "setup::doc_tabs::Tabs" [label="has"];
   "core::docs::Msg" -> "text::shared::Shared" [label="has"];
@@ -7955,6 +7952,18 @@ digraph app {
   "core::link_open::fn" -> "text::link_ref::Target" [label="uses"];
   "core::link_open::fn" -> "text::link_ref::Found" [label="uses"];
   "core::link_open::fn" -> "text::link_ref::fn" [label="uses"];
+  "core::logs::Logs" -> "core::logs::fn" [label="uses"];
+  "core::logs::Logs" -> "core::logs::Msg" [label="uses"];
+  "core::logs::Logs" -> "core::logs::Out" [label="uses"];
+  "core::logs::Logs" -> "text::loglet::Loglet" [label="uses"];
+  "core::logs::Logs" -> "text::loglets::DocLog" [label="uses"];
+  "core::logs::Logs" -> "text::loglets::SharedLog" [label="has"];
+  "core::logs::Logs" -> "text::loglets::SharedLog" [label="uses"];
+  "core::logs::Logs" -> "text::loglets::Loglets" [label="uses"];
+  "core::logs::Logs" -> "text::shared::Shared" [label="uses"];
+  "core::logs::Msg" -> "text::loglet::Loglet" [label="has"];
+  "core::logs::Msg" -> "text::loglets::Loglets" [label="has"];
+  "core::logs::Msg" -> "text::shared::Shared" [label="has"];
   "core::lsp::life::fn" -> "core::lsp::life::Why" [label="uses"];
   "core::lsp::msgs::LspCmd" -> "core::lsp::Run" [label="has"];
   "core::lsp::msgs::LspCmd" -> "lsp::entry::Language" [label="has"];
@@ -10530,7 +10539,6 @@ digraph app {
   "runtime::perform::fn" -> "setup::config::repo_file::Sources" [label="reads"];
   "runtime::perform::fn" -> "setup::config::repo_file::Sources" [label="uses"];
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
-  "runtime::perform::fn" -> "setup::logs::Logs" [label="uses"];
   "runtime::perform::fn" -> "setup::state::State" [label="uses"];
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
   "runtime::perform::fn" -> "text::clipboard::fn" [label="uses"];
@@ -11613,15 +11621,8 @@ digraph app {
   "setup::history::History" -> "setup::history::Thread" [label="has"];
   "setup::history::History" -> "setup::history::Thread" [label="uses"];
   "setup::history::Thread" -> "setup::history::Sent" [label="has"];
-  "setup::logs::Logs" -> "setup::logs::fn" [label="uses"];
-  "setup::logs::Logs" -> "setup::logs::DocLog" [label="has"];
-  "setup::logs::Logs" -> "setup::logs::DocLog" [label="uses"];
-  "setup::logs::Logs" -> "setup::state::fn" [label="uses"];
-  "setup::logs::Logs" -> "text::loglet::Loglet" [label="uses"];
-  "setup::logs::Logs" -> "text::shared::Shared" [label="uses"];
-  "setup::logs::shared_docs::fn" -> "setup::logs::DocLog" [label="uses"];
-  "setup::logs::DocLog" -> "text::loglet::Loglet" [label="has"];
-  "setup::logs::DocLog" -> "text::shared::Shared" [label="has"];
+  "setup::logs::fn" -> "setup::state::fn" [label="uses"];
+  "setup::logs::fn" -> "text::loglets::Loglets" [label="uses"];
   "setup::state::State" -> "setup::doc_tabs::Tabs" [label="has"];
   "setup::state::State" -> "setup::history::History" [label="has"];
   "setup::state::State" -> "setup::state::InputDraft" [label="has"];
@@ -12298,6 +12299,14 @@ digraph app {
   "text::loglet::Loglet" -> "text::loglet::Entry" [label="uses"];
   "text::loglet::Loglet" -> "text::ot::Op" [label="reads"];
   "text::loglet::Loglet" -> "text::ot::Op" [label="uses"];
+  "text::loglets::DocLog" -> "text::loglet::Loglet" [label="has"];
+  "text::loglets::DocLog" -> "text::shared::Shared" [label="has"];
+  "text::loglets::SharedLog" -> "text::loglets::DocLog" [label="has"];
+  "text::loglets::SharedLog" -> "text::loglets::DocLog" [label="reads"];
+  "text::loglets::SharedLog" -> "text::loglets::DocLog" [label="uses"];
+  "text::loglets::Loglets" -> "text::loglets::DocLog" [label="uses"];
+  "text::loglets::Loglets" -> "text::loglets::SharedLog" [label="has"];
+  "text::loglets::Loglets" -> "text::loglets::SharedLog" [label="uses"];
   "text::markdown::blocks::Logical" -> "text::markdown::Mark" [label="has"];
   "text::markdown::blocks::fn" -> "text::markdown::blocks::Logical" [label="uses"];
   "text::markdown::blocks::fn" -> "text::markdown::Mark" [label="uses"];

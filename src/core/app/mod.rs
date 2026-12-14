@@ -93,7 +93,7 @@ mod docs_calls;
 pub mod lsp;
 pub mod code_nav;
 pub use crate::core::chat_input::{ComposerMsg, ComposerOut};
-pub use writes::writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
+pub use writes::writes_msg::{Msg as WritesMsg, Out as WritesOut};
 pub use work::work_msg::{Msg as WorkMsg, Out as WorkOut};
 pub use files_state::tree_msg::{Msg as TreeMsg, Out as TreeOut};
 pub use files_state::files_msg::Msg as FilesMsg;
