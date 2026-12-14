@@ -18,6 +18,7 @@ pub mod base_pick;
 pub mod board_link;
 pub mod docs;
 pub mod conflicts;
+pub mod writes;
 pub mod logs;
 pub mod editor;
 pub mod fonts;

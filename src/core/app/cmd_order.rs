@@ -9,7 +9,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::LinkOpen(crate::core::link_open::Cmd::Find { .. }) => true,
-            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
+            Cmd::Write { .. } | Cmd::Docs(crate::core::docs::Cmd::Writes(_) | crate::core::docs::Cmd::Conflicts(_)) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::HashNote { .. } | Cmd::Spare { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) | Cmd::Docs(crate::core::docs::Cmd::Tabs { .. }) => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::Syntax { .. } | Cmd::ListFolders { .. } | Cmd::AgentGroup(crate::core::agent::Cmd::Forks(_)) | Cmd::Base(_) => false,

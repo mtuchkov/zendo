@@ -5,7 +5,8 @@
 use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;
-use crate::core::app::{Effect, FilesMsg, WritesMsg, WritesOut};
+use crate::core::app::{Effect, FilesMsg};
+use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
 use crate::core::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
 use chrono::{DateTime, Local};
 use std::path::PathBuf;

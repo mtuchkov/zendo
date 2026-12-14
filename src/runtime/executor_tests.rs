@@ -393,13 +393,13 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
 /// A write of a document that answers with its body, and waits while the test holds its path;
 /// each other command as `slow`.
 fn slow_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::WriteNote { path, body, .. } = command else { return slow(command, context) };
+    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, .. })) = command else { return slow(command, context) };
     held_here(&path.to_string_lossy());
-    vec![Msg::NoteWritten { path, result: Ok(body) }]
+    vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(body) }))]
 }
 
 fn write_note(name: &str, body: &str) -> Cmd {
-    Cmd::WriteNote { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: body.into(), base: None, queued: false, new: false }
+    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: body.into(), base: None, queued: false, new: false }))
 }
 
 /// A write of the note `name` that waits until the test lets `/notes/<name>.md` go.
@@ -411,9 +411,9 @@ fn held_write_note(name: &str, body: &str) -> Cmd {
 /// The answers that are there now: the body of a write of a document, the text of another write.
 fn answers_now(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<String> {
     std::iter::from_fn(|| answers.try_recv().ok())
-        .filter(|msg| !matches!(msg, Msg::WritesEnded { .. }))
+        .filter(|msg| !matches!(msg, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { .. }))))
         .map(|msg| match msg {
-            Msg::NoteWritten { path, result: Ok(body) } => format!("{}:{body}", path.file_stem().unwrap_or_default().to_string_lossy()),
+            Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(body) })) => format!("{}:{body}", path.file_stem().unwrap_or_default().to_string_lossy()),
             other => text(Some(other)),
         })
         .collect()
@@ -519,13 +519,13 @@ fn was_started(key: &str) -> bool {
 
 /// A write of a document that waits while its path is held, and fails when its body is "fails".
 fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::WriteNote { path, body, .. } = command else { return slow(command, context) };
+    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, .. })) = command else { return slow(command, context) };
     held_here(&path.to_string_lossy());
     if body == "outside" {
-        return vec![Msg::NoteOutside { path, disk: "theirs".into() }];
+        return vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { path, disk: "theirs".into() }))];
     }
     let result = if body == "fails" { Err(format!("{}: no room", path.file_name().unwrap().to_string_lossy())) } else { Ok(body) };
-    vec![Msg::NoteWritten { path, result }]
+    vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result }))]
 }
 
 fn note_path(name: &str) -> std::path::PathBuf {
@@ -535,7 +535,7 @@ fn note_path(name: &str) -> std::path::PathBuf {
 /// A write of the note `name` that waits until the test lets it go.
 fn held_note(name: &str, body: &str) -> Cmd {
     hold(&note_path(name).to_string_lossy());
-    Cmd::WriteNote { path: note_path(name), body: body.into(), base: None, queued: false, new: false }
+    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: note_path(name), body: body.into(), base: None, queued: false, new: false }))
 }
 
 /// Lets the write of the note `name` go.

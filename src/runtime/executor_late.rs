@@ -24,19 +24,19 @@ impl Executor {
             if Instant::now() >= until {
                 return std::iter::once(command).chain(commands).collect();
             }
-            match command {
-                Cmd::WriteNote { ref path, .. } => {
-                    let _number = self.writer.expect(path);
+            match crate::runtime::writer::write_path(&command).cloned() {
+                Some(path) => {
+                    let _number = self.writer.expect(&path);
                     self.writer.push(command);
                 }
-                other => {
+                None => {
                     if !self.writer.settle(Some(until)) {
-                        return std::iter::once(other).chain(commands).collect();
+                        return std::iter::once(command).chain(commands).collect();
                     }
                     let (perform, context, results) = (self.perform, Arc::clone(&self.context), self.results.clone());
                     let (ended, end) = std::sync::mpsc::channel();
                     std::thread::spawn(move || {
-                        send(&results, guarded(perform, other, &context));
+                        send(&results, guarded(perform, command, &context));
                         let _ = ended.send(());
                     });
                     if end.recv_timeout(until.saturating_duration_since(Instant::now())).is_err() {

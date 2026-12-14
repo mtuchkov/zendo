@@ -334,7 +334,7 @@ fn stale<'a>(list: &'a [String], writers: &[String]) -> Vec<&'a str> {
 fn user_data_goes_through_the_atomic_write() {
     let files = source_texts();
     let (writers, direct) = (writers(&files, &may_write), unlisted(&files));
-    assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (Cmd::WriteNote, atomic::Locked::write), other user data through zendo::atomic, or add the file to [own_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{direct:#?}");
+    assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (the command `writes::Cmd::Write`, atomic::Locked::write), other user data through zendo::atomic, or add the file to [own_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{direct:#?}");
     let own = own();
     let stale = stale(&own, &writers);
     assert!(stale.is_empty(), "these entries of [own_writes] of tests/lists-baseline.toml write no file any more; remove them:\n{stale:#?}");

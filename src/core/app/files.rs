@@ -1,6 +1,6 @@
 //! Files: open, reload, write mode, save, and changes on disk.
 use super::*;
-use super::docs_calls::{files, look_number, writes};
+use super::docs_calls::{files, look_number};
 
 /// Read the documents again: also after the agent may have written a note. The file of the
 /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
@@ -56,7 +56,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
 }
 
 /// Save the editor. The runtime does not write over a change of the file from outside: it
-/// answers with that change, and `note_outside` merges it (UNDO-6, WRITE-10).
+/// answers with that change, and the docs group merges it (UNDO-6, WRITE-10).
 pub fn save(app: &mut App, cmds: &mut Commands) {
     write_note(app, cmds);
 }
@@ -111,49 +111,39 @@ pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body
     write_doc(app, cmds, path, body);
 }
 
-/// The runtime wrote the document, or could not.
-pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, result: Result<crate::text::shared::Shared, String>) {
-    match result {
-        Ok(disk) => {
-            // WRITE-31: a load that waited when the write was asked may have read the file before
-            // it: it is old, and the documents are read again. A load asked later reads after the
-            // write in the ordered lane (S75-4).
-            if app.docs.load_from_before(&path, &disk) {
-                reload(app, cmds);
-            }
-            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
-            let steps = writes(app, cmds, crate::core::app::WritesMsg::Written { path, disk });
-            for out in steps {
-                if let crate::core::app::WritesOut::Go(steps) = out {
-                    steps.into_iter().for_each(|step| crate::core::app::undo::after_write(app, cmds, step));
-                }
-            }
-        }
-        Err(error) => {
-            // WRITE-7, FAIL-1: a write that fails during the exit keeps zendo open, once for its
-            // text (S76-3).
-            let stop = app.quit && !app.docs.writes().stopped_for(&path);
-            if stop {
-                writes(app, cmds, crate::core::app::WritesMsg::ExitStopped(path.clone()));
-            }
-            writes(app, cmds, crate::core::app::WritesMsg::Failed(path.clone()));
-            crate::core::app::info::flash(app, format!("not saved: {error}"));
-            // WRITE-3: the text stays in the editor, marked as not saved.
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
-            if stop {
-                app.quit = false;
-                crate::core::app::info::flash(app, format!("not saved: {error} · zendo stays open: copy the text, or quit again to leave without it"));
-            }
+/// What the runtime tells the writes goes to the docs group (COMP-6). A write that the runtime
+/// did lets the steps that waited for it go on; a failed one is told once, and keeps its text in
+/// the editor, marked as not saved (WRITE-3, FAIL-1).
+pub(crate) fn writes_news(app: &mut App, cmds: &mut Commands, news: crate::core::docs::News) {
+    for out in app.docs.update(crate::core::docs::Msg::News(news, app.now.local)) {
+        match out {
+            crate::core::docs::Out::Writes(crate::core::writes::Out::Go(steps)) => written(app, cmds, steps),
+            crate::core::docs::Out::Writes(crate::core::writes::Out::Failed { path, error, stopped }) => not_written(app, cmds, path, error, stopped),
+            out => crate::core::app::files_apply::docs_said(app, cmds, out),
         }
     }
 }
 
-/// The file changed outside zendo since the model knew it: the change is merged into the
-/// last text that the model asked to write, and that text is written over the file as it is
-/// now. In write mode the editor takes the change as one external operation of its loglet,
-/// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
-pub(crate) fn note_outside(app: &mut App, cmds: &mut Commands, path: PathBuf, disk: String) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Outside { path, disk, at: app.now.local });
+/// The runtime wrote a document: the steps that waited for its writes go on.
+fn written(app: &mut App, cmds: &mut Commands, steps: Vec<crate::core::shared::AfterWrite>) {
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
+    steps.into_iter().for_each(|step| crate::core::app::undo::after_write(app, cmds, step));
+}
+
+/// The runtime could not write the document `path`: the user sees why once. `stopped`: an exit
+/// stopped for its text already.
+fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String, stopped: bool) {
+    // WRITE-7, FAIL-1: a write that fails during the exit keeps zendo open, once for its text
+    // (S76-3).
+    let stop = app.quit && !stopped;
+    if stop {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::writes::Msg::ExitStopped(path)));
+    }
+    crate::core::app::info::flash(app, format!("not saved: {error}"));
+    if stop {
+        app.quit = false;
+        crate::core::app::info::flash(app, format!("not saved: {error} · zendo stays open: copy the text, or quit again to leave without it"));
+    }
 }
 
 pub fn finish_write(app: &mut App, cmds: &mut Commands) {

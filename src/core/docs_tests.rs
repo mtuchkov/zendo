@@ -1,6 +1,7 @@
 //! The docs group without the root (COMP-4, COMP-7).
 use super::*;
 use crate::core::app::{Cmd, Effect, FilesMsg};
+use crate::core::shared::BaseHash;
 use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 
@@ -23,7 +24,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     let first = load(&mut d);
     let out = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![note("/r/docs/notes/a.md", "mine")], gone: vec![], waiting: vec![], busy: vec![] }));
     assert!(matches!(&out[..], [Out::Files(Effect::Loaded)]));
-    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine".into(), known: None });
+    d.writes.update(crate::core::writes::Msg::Ask { path: path.clone(), text: "mine".into(), known: None });
     let second = load(&mut d);
     let old = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
     assert!(old.is_empty(), "an older load");
@@ -52,8 +53,8 @@ fn a_change_outside_reaches_the_editor() {
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
-    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
-    assert!(matches!(&out[..], [Out::Write { .. }]), "{out:?}");
+    let out = d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "theirs\n\none\n".into() }), chrono::Local::now()));
+    assert!(matches!(&out[..], [Out::Write(_)]), "{out:?}");
     assert!(d.writer.editor().text().contains("theirs"), "{}", d.writer.editor().text());
 }
 
@@ -75,9 +76,9 @@ fn a_write_holds_the_whole_text_of_its_file() {
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "a\n\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     let first = d.update(Msg::Write { path: path.clone(), body: "a b\n".into(), at: chrono::Local::now(), new: false });
-    assert!(matches!(&first[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "a\n\n"), "{first:?}");
+    assert!(matches!(&first[..], [Out::Write(super::Cmd::Writes(crate::core::writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("a\n\n")), "{first:?}");
     let second = d.update(Msg::Write { path: path.clone(), body: "a b c\n".into(), at: chrono::Local::now(), new: false });
-    assert!(matches!(&second[..], [Out::Write { base: Some(base), queued: true, .. }] if base == "a b\n"), "{second:?}");
+    assert!(matches!(&second[..], [Out::Write(super::Cmd::Writes(crate::core::writes::Cmd::Write { base: Some(base), queued: true, .. }))] if *base == BaseHash::of("a b\n")), "{second:?}");
 }
 
 // WRITE-2, WRITE-10 (S71-13, S71-22, c10): the merge of a change from outside is built on the
@@ -92,9 +93,9 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
     let waits = d.update(Msg::Write { path: path.clone(), body: "one\nmine two\n".into(), at: chrono::Local::now(), new: false });
-    assert!(matches!(&waits[..], [Out::Write { queued: true, .. }]), "{waits:?}");
-    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
-    assert!(matches!(&out[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "theirs\n\none\n"), "{out:?}");
+    assert!(matches!(&waits[..], [Out::Write(super::Cmd::Writes(crate::core::writes::Cmd::Write { queued: true, .. }))]), "{waits:?}");
+    let out = d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "theirs\n\none\n".into() }), chrono::Local::now()));
+    assert!(matches!(&out[..], [Out::Write(super::Cmd::Writes(crate::core::writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")), "{out:?}");
 }
 
 // WRITE-24 (S73-6, S73-11 L12): a load that meets an own write that waits gives no busy read: the
@@ -128,11 +129,11 @@ fn the_loads_of_the_writes_go_with_the_writes() {
         d.update(Msg::Write { path: a.clone(), body: text.into(), at: chrono::Local::now(), new: false });
     }
     d.update(Msg::Write { path: b.clone(), body: "b\n".into(), at: chrono::Local::now(), new: false });
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: "one\n".into() }));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: a.clone(), result: Ok("one\n".into()) })));
     assert!(!d.load_before.is_empty(), "a write of a.md still waits");
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a, disk: "two\n".into() }));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(b.clone())));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: b, done: 1 }));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: a, result: Ok("two\n".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: b.clone(), result: Err("no room".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path: b, done: 1 })));
     assert!(d.load_before.is_empty());
 }
 
@@ -142,9 +143,9 @@ fn the_loads_of_the_writes_go_with_the_writes() {
 fn a_busy_file_of_a_failed_write_is_not_gone() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    d.writes.update(crate::core::writes::Msg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: path.clone(), result: Err("no room".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path: path.clone(), done: 1 })));
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![path.clone()] }));
     assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
@@ -162,9 +163,9 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
 fn a_new_note_of_a_failed_write_is_not_gone() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/fresh.md");
-    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "# Fresh\n".into(), known: None });
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path, done: 1 }));
+    d.writes.update(crate::core::writes::Msg::Ask { path: path.clone(), text: "# Fresh\n".into(), known: None });
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: path.clone(), result: Err("no room".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path, done: 1 })));
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
     assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
@@ -172,7 +173,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
 
 /// The writes that the outs ask the runtime for.
 fn writes_in(outs: &[Out]) -> usize {
-    outs.iter().filter(|out| matches!(out, Out::Write { .. })).count()
+    outs.iter().filter(|out| matches!(out, Out::Write(_))).count()
 }
 
 // WRITE-2, WRITE-7 (S76-25): each write that the docs group asks for is a request that the writes
@@ -184,10 +185,10 @@ fn each_write_that_starts_is_counted() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let mut asked = 0;
     asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a\nb\nc\n".into(), at: chrono::Local::now(), new: false }));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: path.clone(), disk: "a\nb\nc\n".into() }));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: path.clone(), result: Ok("a\nb\nc\n".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path: path.clone(), done: 1 })));
     asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a mine\nb\nc\n".into(), at: chrono::Local::now(), new: false }));
-    asked += writes_in(&d.update(Msg::Outside { path: path.clone(), disk: "a\nb\nc theirs\n".into(), at: chrono::Local::now() }));
+    asked += writes_in(&d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "a\nb\nc theirs\n".into() }), chrono::Local::now())));
     assert_eq!(asked, 3, "a save, a save, and the merge");
     assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");
 }
@@ -198,7 +199,7 @@ fn each_write_that_starts_is_counted() {
 fn each_write_is_built_in_one_place() {
     let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
     let files = ["docs.rs", "docs/backups.rs", "docs/loads.rs"];
-    let built: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Out::Write {").count())).collect();
+    let built: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Out::Write(").count())).collect();
     assert_eq!(built, [("docs.rs", 0), ("docs/backups.rs", 0), ("docs/loads.rs", 1)]);
     // S76-22: each load too, so that each looks at the files of failed writes.
     let loads: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Cmd::LoadNotes {").count())).collect();
@@ -211,9 +212,9 @@ fn each_write_is_built_in_one_place() {
 fn a_load_looks_at_the_files_of_failed_writes() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 0 }));
+    d.writes.update(crate::core::writes::Msg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: path.clone(), result: Err("no room".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path: path.clone(), done: 0 })));
     let outs = d.update(Msg::Files(FilesMsg::Reload));
     let extra = outs.into_iter().find_map(|o| if let Out::Cmd(Cmd::LoadNotes { extra, .. }) = o { Some(extra) } else { None }).expect("a load");
     assert_eq!(extra, [path]);
@@ -225,9 +226,9 @@ fn a_load_looks_at_the_files_of_failed_writes() {
 fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/other/c.md");
-    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    d.writes.update(crate::core::writes::Msg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: path.clone(), result: Err("no room".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path: path.clone(), done: 1 })));
     let gone = |d: &Docs| d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>();
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
@@ -256,7 +257,7 @@ fn a_written_text_ends_the_writes_asked_before_it() {
     for n in 0..500 {
         d.update(Msg::Write { path: a.clone(), body: text(n).into(), at: chrono::Local::now(), new: false });
     }
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: text(498).into() }));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: a.clone(), result: Ok(text(498).into()) })));
     assert_eq!(d.load_before.len(&a), 2, "the written text and the one after it stay");
 }
 
@@ -267,9 +268,9 @@ fn a_written_text_ends_the_writes_asked_before_it() {
 fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    d.writes.update(crate::core::writes::Msg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: path.clone(), result: Err("no room".into()) })));
+    d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path: path.clone(), done: 1 })));
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
     assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "the file is gone");
@@ -357,4 +358,29 @@ fn the_tabs_ask_through_the_group() {
     let outs = d.update(follow("b.md"));
     let asked = |named: &whose::Files| *named == files("b.md");
     assert!(matches!(&outs[..], [Out::TabsCancel { session: 2, ticket }, Out::Do(super::Cmd::Tabs { session: 2, ask: TabsCmd::Whose { files, .. } })] if *ticket == first && asked(files)), "{outs:?}");
+}
+
+// COMP-6, WRITE-13, WRITE-3, WRITE-12: the root gives each answer of the runtime about a write to
+// the docs group as its news, and the group gives it to the writes: a write that the runtime did
+// lets its path go, a failed one keeps its text for one more try once its requests end, and a
+// change from outside merges into the text that waits and is written.
+#[test]
+fn the_news_of_the_writes_go_to_the_writes() {
+    use crate::core::writes::News as Told;
+    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "a".into(), path: path.clone() });
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
+    d.update(Msg::Write { path: path.clone(), body: "a\n".into(), at, new: false });
+    d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Ok("a\n".into()) }), at));
+    d.update(Msg::News(News::Writes(Told::Ended { path: path.clone(), done: 1 }), at));
+    assert!(!d.writes.waits(&path), "the write ended");
+    d.update(Msg::Write { path: path.clone(), body: "a\nb\n".into(), at, new: false });
+    let merged = d.update(Msg::News(News::Writes(Told::Outside { path: path.clone(), disk: "theirs\na\n".into() }), at));
+    assert_eq!(writes_in(&merged), 1, "the merge is written: {merged:?}");
+    assert!(!d.writer.editor().dirty, "the editor took the merge");
+    d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Err("a.md: no room".into()) }), at));
+    assert!(d.writer.editor().dirty, "the editor keeps the text that failed as not saved");
+    d.update(Msg::News(News::Writes(Told::Ended { path, done: 3 }), at));
+    assert_eq!(d.writes.unsaved().map(|(_, text, _)| text.to_string()).collect::<Vec<_>>(), ["theirs\na\nb\n"]);
 }

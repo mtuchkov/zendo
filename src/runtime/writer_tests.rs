@@ -32,7 +32,7 @@ struct Disk {
 impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
         let (path, body, base, new) = match command {
-            Cmd::WriteNote { path, body, base, new, .. } => (path, body.to_string(), base, new),
+            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, base, new, .. })) => (path, body.to_string(), base, new),
             Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => (r.path().clone(), "reconcile".to_string(), None, false),
             command => panic!("not a write of a document: {command:?}"),
         };
@@ -49,7 +49,7 @@ impl Disk {
         }
         self.running.lock().unwrap().retain(|p| *p != path);
         let result = if body.starts_with("fail") { Err(format!("{body}: no room")) } else { Ok(body.into()) };
-        vec![Msg::NoteWritten { path, result }]
+        vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result }))]
     }
 
     fn let_go(&self) {
@@ -75,20 +75,20 @@ fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
 
 /// A write that the core built on the file with the text `base`.
 fn write(path: &Path, body: &str, base: Option<&str>) -> Cmd {
-    Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: base.map(BaseHash::of), queued: false, new: false }
+    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.to_path_buf(), body: body.into(), base: base.map(BaseHash::of), queued: false, new: false }))
 }
 
 /// A write that the core built on the body `before` of the write before it, which waits or runs.
 fn after(path: &Path, body: &str, before: &str) -> Cmd {
-    Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: Some(BaseHash::of(before)), queued: true, new: false }
+    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.to_path_buf(), body: body.into(), base: Some(BaseHash::of(before)), queued: true, new: false }))
 }
 
 /// The bodies of the answers that are there now; the counts of the ended requests aside.
 fn answered(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
     std::iter::from_fn(|| answers.try_recv().ok())
-        .filter(|msg| !matches!(msg, Msg::WritesEnded { .. }))
+        .filter(|msg| !matches!(msg, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { .. }))))
         .map(|msg| match msg {
-            Msg::NoteWritten { result: Ok(body), .. } => body.to_string(),
+            Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(body), .. })) => body.to_string(),
             other => panic!("not the answer of a write: {other:?}"),
         })
         .collect()
@@ -180,7 +180,7 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
     let note = Path::new("/notes/a.md");
     writer.push(write(note, "held A", None));
     disk.started(1);
-    writer.push(Cmd::WriteNote { path: note.to_path_buf(), body: "B".into(), base: None, queued: false, new: true });
+    writer.push(Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: note.to_path_buf(), body: "B".into(), base: None, queued: false, new: true })));
     assert_eq!(writer.waiting(note), 1, "B waits for A");
     writer.push(after(note, "C", "B"));
     assert_eq!(writer.waiting(note), 1, "C waits for A, in the place of B");
@@ -268,7 +268,7 @@ fn the_writer_counts_the_requests_that_ended() {
     writer.push(after(note, "C", "B"));
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
-    let ends: Vec<u64> = std::iter::from_fn(|| answers.try_recv().ok()).filter_map(|msg| if let Msg::WritesEnded { done, .. } = msg { Some(done) } else { None }).collect();
+    let ends: Vec<u64> = std::iter::from_fn(|| answers.try_recv().ok()).filter_map(|msg| if let Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { done, .. })) = msg { Some(done) } else { None }).collect();
     assert_eq!(ends, [1, 3], "two writes for three requests");
 }
 

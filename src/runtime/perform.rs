@@ -60,7 +60,6 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let failure = write_own(&context.root, file, &text.made()).err().map(|error| error.to_string());
             vec![Msg::Wrote { file, failure }]
         }
-        Cmd::WriteNote { path, body, base, new, .. } => files::write_note(context, path, body, base, new),
         Cmd::Docs(command) => docs_group(command, context),
         Cmd::NoteFollowed { asked } => {
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked);
@@ -193,6 +192,7 @@ fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
     match command {
         crate::core::docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
         crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
+        crate::core::docs::Cmd::Writes(write) => files::write_note(context, write),
     }
 }
 

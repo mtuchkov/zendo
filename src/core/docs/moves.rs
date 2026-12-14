@@ -163,7 +163,7 @@ pub(super) fn files_said(docs: &mut Docs, effect: crate::core::app::Effect) -> V
 /// A held write whose move went back goes under the name where its file is: its writes follow it
 /// from the name `was` that they had (B4B-90).
 pub(super) fn send_back(docs: &mut Docs, was: PathBuf, write: HeldWrite) -> Out {
-    let said = docs.writes_update(crate::core::app::WritesMsg::Renamed { old: was, new: write.0.clone() });
+    let said = docs.writes_update(crate::core::writes::Msg::Renamed { old: was, new: write.0.clone() });
     debug_assert!(said.is_empty(), "a rename tells nothing: {said:?}");
     docs.send_held(write)
 }
@@ -231,7 +231,7 @@ impl Docs {
     /// of the library, after the moves of the same step.
     fn send_held(&mut self, (path, body, base): HeldWrite) -> Out {
         match loads::write(self, path, body, base) {
-            Out::Write { path, body, base, queued, new } => Out::Cmd(crate::core::app::Cmd::WriteNote { path, body, base: base.map(crate::core::shared::BaseHash::shared), queued, new }),
+            Out::Write(write) => Out::Cmd(crate::core::app::Cmd::Docs(write)),
             other => other,
         }
     }
@@ -271,7 +271,7 @@ impl Docs {
     /// The editors and the writes that wait follow a moved file. They tell nothing for a move.
     fn follow_writes(&mut self, old: std::path::PathBuf, new: std::path::PathBuf) {
         let mut said: Vec<Out> = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(Out::Editor).collect();
-        said.extend(self.writes_update(crate::core::app::WritesMsg::Renamed { old, new }).into_iter().map(Out::Writes));
+        said.extend(self.writes_update(crate::core::writes::Msg::Renamed { old, new }).into_iter().map(Out::Writes));
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 }

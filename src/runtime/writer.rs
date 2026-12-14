@@ -86,9 +86,9 @@ impl Writer {
         let mut paths = self.shared.lock();
         let queue = paths.entry(path.clone()).or_default();
         if queue.busy {
-            let stands = u64::from(matches!(command, Cmd::WriteNote { .. }));
+            let stands = u64::from(write_path(&command).is_some());
             match queue.waiting.pop_back() {
-                Some((old @ Cmd::WriteNote { .. }, before)) if stands == 1 => queue.waiting.push_back((replace(old, command), before + 1)),
+                Some((old, before)) if stands == 1 && write_path(&old).is_some() => queue.waiting.push_back((replace(old, command), before + 1)),
                 last => queue.waiting.extend(last.into_iter().chain([(command, stands)])),
             }
             return;
@@ -144,10 +144,10 @@ impl Shared {
     /// before the write counts as ended, so that a caller of `settle` or `wait_for` finds them.
     fn run(&self, first: Cmd) {
         let Some(path) = path_of(&first).cloned() else { return };
-        let stands = u64::from(matches!(first, Cmd::WriteNote { .. }));
+        let stands = u64::from(write_path(&first).is_some());
         let mut next = Some((first, stands));
         while let Some((command, stands)) = next {
-            let write = matches!(command, Cmd::WriteNote { .. });
+            let write = write_path(&command).is_some();
             let answers = (self.does)(command);
             let failed = failure(&path, &answers).filter(|_| write);
             self.answer(answers);
@@ -169,7 +169,7 @@ impl Shared {
         // The core counts the requests that the runtime ended, also the ones that a later request
         // took the place of (WRITE-2, S76-21); before a wait for the writes ends.
         if write {
-            self.answer(vec![Msg::WritesEnded { path: path.to_path_buf(), done: queue.done }]);
+            self.answer(vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { path: path.to_path_buf(), done: queue.done }))]);
         }
         let next = queue.waiting.pop_front();
         queue.busy = next.is_some();
@@ -182,8 +182,15 @@ impl Shared {
 /// of its backup.
 fn path_of(command: &Cmd) -> Option<&PathBuf> {
     match command {
-        Cmd::WriteNote { path, .. } => Some(path),
         Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => Some(r.path()),
+        command => write_path(command),
+    }
+}
+
+/// The path of the write of a document that `command` is; none for any other command.
+pub(super) fn write_path(command: &Cmd) -> Option<&PathBuf> {
+    match command {
+        Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, .. })) => Some(path),
         _ => None,
     }
 }
@@ -191,7 +198,7 @@ fn path_of(command: &Cmd) -> Option<&PathBuf> {
 /// Why the write of `path` with the answers `answers` did not write the file; none when it did.
 fn failure(path: &std::path::Path, answers: &[Msg]) -> Option<String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    match answers.iter().find_map(|msg| if let Msg::NoteWritten { result, .. } = msg { Some(result) } else { None }) {
+    match answers.iter().find_map(|msg| if let Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result, .. })) = msg { Some(result) } else { None }) {
         Some(Ok(_)) => None,
         Some(Err(why)) => Some(why.clone()),
         None if answers.iter().any(|msg| matches!(msg, Msg::Docs(crate::core::docs::News::Backup { .. }))) => Some(format!("{name}: {name}~~ waits for a choice")),
@@ -205,13 +212,15 @@ fn failure(path: &std::path::Path, answers: &[Msg]) -> Option<String> {
 /// an answer told, a change from outside with `old` merged in, and its own base names that file
 /// (WRITE-10). The core says which, as no hash can tell it (S71-13).
 fn replace(old: Cmd, new: Cmd) -> Cmd {
-    let (Cmd::WriteNote { base: under, queued: was_queued, new: fresh, .. }, Cmd::WriteNote { path, body, base, queued, new }) = (old, new) else {
+    use crate::core::writes::Cmd::Write;
+    let (Cmd::Docs(crate::core::docs::Cmd::Writes(Write { base: under, queued: was_queued, new: fresh, .. })), Cmd::Docs(crate::core::docs::Cmd::Writes(Write { path, body, base, queued, new }))) = (old, new) else {
         unreachable!("the queue of a path holds writes of documents")
     };
-    match queued {
-        true => Cmd::WriteNote { path, body, base: under, queued: was_queued, new: fresh || new },
-        false => Cmd::WriteNote { path, body, base, queued, new },
-    }
+    let write = match queued {
+        true => Write { path, body, base: under, queued: was_queued, new: fresh || new },
+        false => Write { path, body, base, queued, new },
+    };
+    Cmd::Docs(crate::core::docs::Cmd::Writes(write))
 }
 
 #[cfg(test)]

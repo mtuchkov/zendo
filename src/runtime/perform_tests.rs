@@ -40,20 +40,20 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     let dir = folder("write-new");
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     let context = context(&dir);
-    let write = |body: &str, base: Option<&str>, new| perform(Cmd::WriteNote { path: asked.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new }, &context);
-    assert!(matches!(&write("mine\n", None, true)[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == asked), "no file is there: the name of the core");
+    let write = |body: &str, base: Option<&str>, new| perform(Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: asked.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new })), &context);
+    assert!(matches!(&write("mine\n", None, true)[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *path == asked), "no file is there: the name of the core");
     std::fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
-    assert!(matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::NoteWritten { path, result: Ok(_) }] if *a == asked && *at == free && *path == free), "{answers:?}");
+    assert!(matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free), "{answers:?}");
     assert_eq!((std::fs::read_to_string(&asked).unwrap(), std::fs::read_to_string(&free).unwrap()), ("theirs\n".to_string(), "mine\n".to_string()));
     // A write that waited in the queue with the first name goes to the file of the note.
     let answers = write("mine two\n", Some("mine\n"), false);
-    assert!(matches!(&answers[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == free), "{answers:?}");
+    assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *path == free), "{answers:?}");
     assert_eq!(std::fs::read_to_string(&asked).unwrap(), "theirs\n");
     // The core follows the file: the first name is the file of the other program again.
     assert!(perform(Cmd::NoteFollowed { asked: asked.clone() }, &context).is_empty());
     let answers = write("theirs two\n", Some("theirs\n"), false);
-    assert!(matches!(&answers[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == asked), "{answers:?}");
+    assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *path == asked), "{answers:?}");
     assert_eq!(std::fs::read_to_string(&free).unwrap(), "mine two\n");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -65,15 +65,15 @@ fn a_write_over_a_changed_file_does_not_happen() {
     // conflict message comes with it.
     let dir = folder("write-base");
     let path = dir.join("a.md");
-    let write = |body: &str, base: Option<&str>| one(&dir, Cmd::WriteNote { path: path.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new: false });
-    assert!(matches!(write("one\n", None), Msg::NoteWritten { result: Ok(text), .. } if text == "one\n"), "a new file");
-    assert!(matches!(write("two\n", Some("one\n")), Msg::NoteWritten { result: Ok(text), .. } if text == "two\n"));
+    let write = |body: &str, base: Option<&str>| one(&dir, Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new: false })));
+    assert!(matches!(write("one\n", None), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(text), .. })) if text == "one\n"), "a new file");
+    assert!(matches!(write("two\n", Some("one\n")), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(text), .. })) if text == "two\n"));
     std::fs::write(&path, "outside\n").unwrap();
-    assert!(matches!(write("three\n", Some("two\n")), Msg::NoteOutside { disk, .. } if disk == "outside\n"));
-    assert!(matches!(write("mine\n", None), Msg::NoteOutside { disk, .. } if disk == "outside\n"), "a file that the core does not know");
+    assert!(matches!(write("three\n", Some("two\n")), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { disk, .. })) if disk == "outside\n"));
+    assert!(matches!(write("mine\n", None), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { disk, .. })) if disk == "outside\n"), "a file that the core does not know");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "outside\n", "a refused write changes nothing");
     std::fs::remove_file(&path).unwrap();
-    assert!(matches!(write("back\n", Some("outside")), Msg::NoteWritten { result: Ok(_), .. }), "a file that is gone takes the write");
+    assert!(matches!(write("back\n", Some("outside")), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(_), .. }))), "a file that is gone takes the write");
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -88,9 +88,9 @@ fn a_failed_write_of_a_document_keeps_the_file() {
     let path = dir.join("a.md");
     std::fs::write(&path, "one\n").unwrap();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
-    let answer = one(&dir, Cmd::WriteNote { path: path.clone(), body: "two\n".into(), base: Some(crate::core::app::BaseHash::of("one\n")), queued: false, new: false });
+    let answer = one(&dir, Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.clone(), body: "two\n".into(), base: Some(crate::core::app::BaseHash::of("one\n")), queued: false, new: false })));
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(matches!(&answer, Msg::NoteWritten { result: Err(error), .. } if error.starts_with("a.md: ")), "{answer:?}");
+    assert!(matches!(&answer, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Err(error), .. })) if error.starts_with("a.md: ")), "{answer:?}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\n");
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no backup stays");
     std::fs::remove_dir_all(dir).unwrap();
@@ -226,7 +226,7 @@ fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
 
 /// A write of `body` over `path` with the base of the text `base`.
 fn write_over(path: &std::path::Path, body: &str, base: Option<&str>) -> Msg {
-    one(path.parent().unwrap(), Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new: false })
+    one(path.parent().unwrap(), Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.to_path_buf(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new: false })))
 }
 
 #[test]
@@ -237,9 +237,9 @@ fn file_that_is_not_utf8_is_not_written_over() {
     let path = dir.join("a.md");
     std::fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let first = write_over(&path, "typed\n", None);
-    assert!(matches!(&first, Msg::NoteWritten { result: Err(error), .. } if error.contains("UTF-8")), "{first:?}");
+    assert!(matches!(&first, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Err(error), .. })) if error.contains("UTF-8")), "{first:?}");
     let second = write_over(&path, "caf\u{FFFD} latin1\ntyped\n", Some("caf\u{FFFD} latin1\n"));
-    assert!(matches!(&second, Msg::NoteWritten { result: Err(_), .. }), "{second:?}");
+    assert!(matches!(&second, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Err(_), .. }))), "{second:?}");
     assert_eq!(std::fs::read(&path).unwrap(), b"caf\xE9 latin1\n");
 }
 
@@ -265,7 +265,7 @@ fn change_of_the_new_lines_at_the_end_is_a_change() {
     let path = dir.join("a.md");
     std::fs::write(&path, "a").unwrap();
     let answer = write_over(&path, "a b\n", Some("a\n\n\n"));
-    assert!(matches!(&answer, Msg::NoteOutside { disk, .. } if disk == "a"), "{answer:?}");
+    assert!(matches!(&answer, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { disk, .. })) if disk == "a"), "{answer:?}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "a");
 }
 
@@ -276,7 +276,7 @@ fn file_that_holds_the_body_takes_the_write() {
     let path = dir.join("a.md");
     std::fs::write(&path, "same\n").unwrap();
     let answer = write_over(&path, "same\n", Some("other\n"));
-    assert!(matches!(&answer, Msg::NoteWritten { result: Ok(_), .. }), "{answer:?}");
+    assert!(matches!(&answer, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(_), .. }))), "{answer:?}");
 }
 
 /// The open of the file `path`: the answer of the runtime.
@@ -332,8 +332,8 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
     let dir = folder("new-over-latin1");
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     std::fs::write(&asked, b"caf\xE9\n").unwrap();
-    let answers = perform(Cmd::WriteNote { path: asked.clone(), body: "mine\n".into(), base: None, queued: false, new: true }, &context(&dir));
-    assert!(matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::NoteWritten { path, result: Ok(_) }] if *at == free && *path == free), "{answers:?}");
+    let answers = perform(Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: asked.clone(), body: "mine\n".into(), base: None, queued: false, new: true })), &context(&dir));
+    assert!(matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free), "{answers:?}");
     assert_eq!(std::fs::read(&asked).unwrap(), b"caf\xE9\n");
 }
 
@@ -390,8 +390,8 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
     let moved = |old: &std::path::Path, target: &std::path::Path, done| perform(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done }), &context);
     drop(moved(&note, &title, None));
     drop(moved(&c, &note, Some("renamed")));
-    let saved = perform(Cmd::WriteNote { path: c.clone(), body: "# C mine\n".into(), base: Some(crate::core::app::BaseHash::of("# C\n")), queued: false, new: false }, &context);
-    assert!(matches!(&saved[..], [Msg::NoteWritten { result: Ok(_), .. }]), "{saved:?}");
+    let saved = perform(Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: c.clone(), body: "# C mine\n".into(), base: Some(crate::core::app::BaseHash::of("# C\n")), queued: false, new: false })), &context);
+    assert!(matches!(&saved[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(_), .. }))]), "{saved:?}");
     assert_eq!((std::fs::read_to_string(&note).unwrap(), std::fs::read_to_string(&title).unwrap()), ("# C mine\n".to_string(), "# A\n".to_string()));
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -65,7 +65,7 @@ impl Executor {
         // command when the writes asked before it are done: a move, a read or a look for a link
         // sees the file as the writes left it (WRITE-1, FILES-13, JUMP-3).
         let lane = Lane::start(move |command| match command {
-            note @ (Cmd::WriteNote { .. } | Cmd::Docs(crate::core::docs::Cmd::Conflicts(_))) => to_writer.push(note),
+            note @ Cmd::Docs(crate::core::docs::Cmd::Writes(_) | crate::core::docs::Cmd::Conflicts(_)) => to_writer.push(note),
             other => {
                 to_writer.settle(None);
                 send(&out, super::abort::unless_aborted(&lane_aborts, other, |command| does(command)));
@@ -116,7 +116,7 @@ impl Executor {
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
         match &command {
-            Cmd::WriteNote { path, .. } => drop(self.writer.expect(path)),
+            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, .. })) => drop(self.writer.expect(path)),
             Cmd::Agent(_) => {
                 let releases = self.gate.borrow_mut().hold(command, &self.writer, self.wake());
                 self.apply(releases);

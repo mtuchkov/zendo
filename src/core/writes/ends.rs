@@ -70,27 +70,45 @@ impl Writes {
 
     /// The runtime ended the requests of the path `path` up to its request `done` (S76-21): each
     /// text whose requests went under that path settles.
-    pub(super) fn ended(&mut self, path: &Path, done: u64) -> Vec<super::writes_msg::Out> {
+    pub(super) fn ended(&mut self, path: &Path, done: u64) -> Vec<super::Out> {
         self.ends.end(path, done);
-        let texts: Vec<PathBuf> = self.waiting.iter().filter(|(key, waiting)| *key == path || waiting.via.iter().any(|via| via == path)).map(|(key, _)| key.clone()).collect();
-        texts.into_iter().filter_map(|key| self.settle(&key)).collect()
+        let texts: Vec<PathBuf> = self
+            .waiting
+            .iter()
+            .filter(|(key, waiting)| *key == path || waiting.via.iter().any(|via| via == path))
+            .map(|(key, _)| key.clone())
+            .collect();
+        texts
+            .into_iter()
+            .filter_map(|key| self.settle(&key))
+            .collect()
     }
 
     /// When no request of the text of `path` is out, under any of its paths: a last answer that
     /// failed makes the path failed, and the text that waits goes on the file that an answer told
     /// (S76-19, S76-21, S76-25).
-    fn settle(&mut self, path: &Path) -> Option<super::writes_msg::Out> {
+    fn settle(&mut self, path: &Path) -> Option<super::Out> {
         let held = self.held.contains(path);
         let ends = &self.ends;
-        let waiting = self.waiting.get_mut(path).filter(|waiting| waiting.via.iter().all(|via| ends.none_out(via)))?;
+        let waiting = self
+            .waiting
+            .get_mut(path)
+            .filter(|waiting| waiting.via.iter().all(|via| ends.none_out(via)))?;
         if std::mem::take(&mut waiting.last_failed) {
             (waiting.failed, waiting.after, waiting.known) = (true, Vec::new(), false);
             return None;
         }
-        if !std::mem::take(&mut waiting.known) || held || waiting.disk.as_ref() == Some(&waiting.latest) {
+        if !std::mem::take(&mut waiting.known)
+            || held
+            || waiting.disk.as_ref() == Some(&waiting.latest)
+        {
             return None;
         }
-        Some(super::writes_msg::Out::Resend { path: path.to_path_buf(), body: waiting.latest.clone(), base: waiting.disk.clone() })
+        Some(super::Out::Resend {
+            path: path.to_path_buf(),
+            body: waiting.latest.clone(),
+            base: waiting.disk.clone(),
+        })
     }
 
     /// The document `path` was deleted in zendo: a text whose write failed goes with it (S76-16),
@@ -105,19 +123,28 @@ impl Writes {
     /// The last write of `path` failed and found no file: the next one is of a new note, which
     /// a file that came meanwhile does not take (NOTE-35, S76-18).
     pub fn new_again(&self, path: &Path) -> bool {
-        self.waiting.get(path).is_some_and(|waiting| waiting.failed && waiting.disk.is_none())
+        self.waiting
+            .get(path)
+            .is_some_and(|waiting| waiting.failed && waiting.disk.is_none())
     }
 
     /// The texts whose last write failed, by path, and whether the last load found their file
     /// gone (WRITE-7, S76-12, S76-17).
     pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &crate::text::shared::Shared, bool)> {
-        self.waiting.iter().filter(|(_, waiting)| waiting.failed).map(|(path, waiting)| (path, &waiting.latest, waiting.gone))
+        self.waiting
+            .iter()
+            .filter(|(_, waiting)| waiting.failed)
+            .map(|(path, waiting)| (path, &waiting.latest, waiting.gone))
     }
 
     /// A load found the file of `path` (`there`), or did not (S76-17).
     pub(super) fn seen(&mut self, path: &Path, there: bool) {
         // A new note never had a file: nothing deleted it (S76-22).
-        if let Some(waiting) = self.waiting.get_mut(path).filter(|waiting| waiting.failed && waiting.disk.is_some()) {
+        if let Some(waiting) = self
+            .waiting
+            .get_mut(path)
+            .filter(|waiting| waiting.failed && waiting.disk.is_some())
+        {
             waiting.gone = !there;
         }
     }

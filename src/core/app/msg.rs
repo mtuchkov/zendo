@@ -49,18 +49,11 @@ pub enum Msg {
     /// runtime tells with it a failure that the user sees there, a command that ended by a defect
     /// of zendo and a watch that did not start (COMMAND-2, FAIL-1).
     Status(crate::core::status::Msg),
-    /// The write of a document ended: the text that the file holds now, or the failure.
-    NoteWritten { path: PathBuf, result: Result<crate::text::shared::Shared, String> },
     /// The hash of a text of the library, which the runtime made (BUDGET-1).
     NoteHashed { body: crate::text::shared::Shared, hash: String },
-    /// The writer of the runtime ended the writes of `path` up to its request `done`, counted from
-    /// the start, with the requests that a later one took the place of (WRITE-2, S76-21).
-    WritesEnded { path: PathBuf, done: u64 },
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     QuestionNotSent { key: String, why: String },
-    /// A document was not written: its file holds `disk`, a change from outside zendo.
-    NoteOutside { path: PathBuf, disk: String },
     /// A message of the question of the limit of the watches, which the root passes on to the
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
