@@ -63,8 +63,8 @@ pub enum Msg {
     /// The core asks a source for the annotations of the document of the note pane, with the
     /// places of the structure, a source line and its rows, reserved at once (DOC-20).
     AskAnnotations(Vec<(usize, usize)>),
-    /// The answer of a source of annotations (DOC-19, DOC-24).
-    Annotated(Box<Annotated>),
+    /// What the runtime tells the editor, which the parent gives on (COMP-6).
+    News(News),
     /// The comments of documentation of the code file of the note pane, from its language server
     /// (FILES-119, FILES-120).
     Comments(Box<Comments>),
@@ -77,10 +77,12 @@ pub enum Msg {
     Hold { path: std::path::PathBuf, text: String },
     /// Read mode: zendo wrote `text` to `path`; the note pane that holds it takes it.
     Rebase { path: std::path::PathBuf, text: crate::text::shared::Shared },
-    /// A new note, or the document `path` with `text`, in the editor of the note pane.
+    /// A new note, or the document `path` with `text`, in the editor of the note pane; a large
+    /// document asks for the room of its first save (BUDGET-1).
     StartNew,
     StartOn { text: String, path: std::path::PathBuf },
-    /// Write mode on the text that the note pane holds, in its editor (DOC-1, BUDGET-1).
+    /// Write mode on the text that the note pane holds, in its editor (DOC-1, BUDGET-1); a large
+    /// document asks for the room of its first save.
     StartHeld,
     /// The text is on disk in `path` since `at`.
     Saved { path: std::path::PathBuf, at: chrono::DateTime<chrono::Local> },
@@ -121,8 +123,6 @@ pub enum Msg {
     History,
     /// A save: the editor makes the text that goes to disk, and gives it (BUDGET-1).
     SaveText,
-    /// Room for the text of the next save, which the runtime made (BUDGET-1).
-    Spare(String),
     /// The write of `path` failed: the text stays, marked as not saved (WRITE-3).
     NotWritten(std::path::PathBuf),
     /// Write mode starts on a document: no save yet in this run of the editor.
@@ -131,6 +131,25 @@ pub enum Msg {
     Selected { cut: bool },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
     Date(crate::text::editor::DateKey),
+}
+
+/// What the runtime tells the editor: the parent gives it on in `Msg::News` (COMP-6).
+#[derive(Clone, Debug)]
+pub enum News {
+    /// Room for the text of the next save, which the runtime made (BUDGET-1).
+    Spare(String),
+    /// The answer of a source of annotations (DOC-19, DOC-24).
+    Annotated(Box<Annotated>),
+}
+
+/// A command of the editor, which the parent gives to the runtime (COMP-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    /// Make room for the text of a save of `bytes` bytes, with its pages, off the loop (BUDGET-1).
+    Spare { bytes: usize },
+    /// The user clicked an annotation of the document `path`: its source takes the message of the
+    /// annotation (DOC-23). No source of annotations runs yet.
+    Annotation { path: std::path::PathBuf, click: u64 },
 }
 
 /// What the editor tells its parent.
@@ -146,12 +165,19 @@ pub enum Out {
     History { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
     /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
     SaveText((crate::text::shared::Shared, bool)),
+    /// A command for the runtime: the room of a first save, the message of an annotation.
+    Do(Cmd),
+    /// The read cursor moved over this many words or chars: they count as work.
+    Steps(u32),
+    /// A click of the read view was on an annotation: the cursor does not go into it (DOC-22).
+    OnAnnotation,
 }
 
 /// The active editor of the writer after the message.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     let msg = match msg {
         Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg)),
+        Msg::StartOn { .. } | Msg::StartHeld => return start(writer, msg),
         msg => msg,
     };
     let msg = match shared(writer.editor_mut(), msg) {
@@ -238,6 +264,13 @@ fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
     })
 }
 
+/// Write mode starts: a large document asks for the room of its first save, which the runtime
+/// makes off the loop (BUDGET-1).
+fn start(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+    life(writer, msg);
+    writer.editor().spare_wanted().map(|bytes| Out::Do(Cmd::Spare { bytes })).into_iter().collect()
+}
+
 /// The life of the editors of the writer: the mode, the document, the float, the saves.
 fn life(writer: &mut Writer, msg: Msg) {
     match msg {
@@ -248,7 +281,8 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::Live(at) => writer.live_document(at),
         Msg::NoDocument => writer.drop_document(),
         Msg::AskAnnotations(reserve) => writer.ask_annotations(&reserve),
-        Msg::Annotated(answer) => writer.annotated(*answer),
+        Msg::News(News::Annotated(answer)) => writer.annotated(*answer),
+        Msg::News(News::Spare(room)) => writer.editor_mut().take_spare(room),
         Msg::Comments(comments) => writer.commented(*comments),
         Msg::Blocks { path, kept } => writer.take_blocks(path, *kept),
         Msg::Hold { path, text } => writer.hold(&text, path),
@@ -274,7 +308,6 @@ fn life(writer: &mut Writer, msg: Msg) {
             e.col = col.min(e.lines[e.row].chars().count());
         }
         Msg::Line { row, text } => drop(writer.editor_mut().set_line(row, text)),
-        Msg::Spare(room) => writer.editor_mut().take_spare(room),
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
         Msg::Resume { log, text } => writer.editor_mut().resume(log, text),
         Msg::NotWritten(path) => writer.not_written(&path),

@@ -39,3 +39,33 @@ fn a_selection_starts_at_the_place_of_the_cursor() {
     update(&mut w, Msg::ToggleSelect);
     assert_eq!(w.view().at().and_then(|at| at.anchor), None, "no other end");
 }
+
+/// A writer on the code file `/r/a.rs` of three lines, with the author row of the annotation of
+/// line 1 from a source and an empty place of one row reserved above line 2 (DOC-19, DOC-20).
+fn annotated() -> Writer {
+    use crate::core::editor::{Annotated, Annotation, News};
+    let mut w = Writer::default();
+    let src = ["fn one() {}", "fn two() {}", "fn three() {}"].iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
+    let change = crate::core::editor::DocumentChange { key: 1, path: "/r/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    crate::core::editor::update(&mut w, crate::core::editor::Msg::Document(Box::new(change)));
+    crate::core::editor::update(&mut w, crate::core::editor::Msg::AskAnnotations(vec![(2, 1)]));
+    let (ticket, version) = w.annotations_asked().expect("the ask");
+    let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
+    let answer = Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![Annotation::new(1, row, 7)] };
+    crate::core::editor::update(&mut w, crate::core::editor::Msg::News(News::Annotated(Box::new(answer))));
+    w
+}
+
+// DOC-22, DOC-23, COMP-6: a click on an annotation asks its source to take the message of the
+// annotation, and tells that it was on an annotation, so that the cursor does not go into it; a
+// reserved place with no content yet gives no message, and a click on text tells nothing.
+#[test]
+fn a_click_on_an_annotation_asks_for_its_message() {
+    let mut w = annotated();
+    let rows = w.document().expect("a document").geometry().rows.clone();
+    let annotation = Out::Do(crate::core::editor::Cmd::Annotation { path: "/r/a.rs".into(), click: 7 });
+    assert_eq!(update(&mut w, Msg::Click(rows[1] - 1)), [annotation, Out::OnAnnotation], "the author row of line 1");
+    assert_eq!(update(&mut w, Msg::Click(rows[2] - 1)), [Out::OnAnnotation], "the reserved place");
+    assert_eq!(update(&mut w, Msg::Click(rows[1])), [], "the text of line 1");
+    assert_eq!(update(&mut Writer::default(), Msg::Click(0)), [], "no document");
+}

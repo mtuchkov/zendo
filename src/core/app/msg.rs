@@ -71,8 +71,6 @@ pub enum Msg {
     /// The answer of the open `ticket` of `path`, a file longer than `budget`: it opens from the
     /// windows of a large document, with that budget, and is not read whole (A6b draft).
     LargeOpened { ticket: u64, path: PathBuf, budget: u64 },
-    /// The answer of a source of annotations of a document (DOC-19, DOC-24).
-    Annotated(Box<crate::core::editor::Annotated>),
     /// The saved state of zendo and the undo history.
     StateLoaded(Saved),
     /// The light models on the machine: the one of the names, the one of the key hints.

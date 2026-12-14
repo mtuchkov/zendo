@@ -41,7 +41,6 @@ impl Msg {
             Msg::LinkOpen(_) => "LinkOpen",
             Msg::DocumentOpened { .. } => "DocumentOpened",
             Msg::LargeOpened { .. } => "LargeOpened",
-            Msg::Annotated(_) => "Annotated",
             Msg::StateLoaded(_) => "StateLoaded",
             Msg::ApiFound { .. } => "ApiFound",
             Msg::AgentGroup(_) => "AgentGroup",

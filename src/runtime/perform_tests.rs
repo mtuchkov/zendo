@@ -723,7 +723,11 @@ fn a_command_of_the_board_answers_in_the_message_of_the_agent_group() {
 #[test]
 fn the_room_for_a_save_answers_through_the_docs_group() {
     // BUDGET-1, COMP-6: the room for the text of the next save comes back in the news of the docs
-    // group, which gives it to the editor; the runtime does not know where the editor is.
-    let answer = perform(Cmd::Spare { bytes: 64 }, &Context::default());
-    assert!(matches!(&answer[..], [Msg::Docs(crate::core::docs::News::Spare(room))] if room.capacity() >= 64), "{answer:?}");
+    // group for the editor, which the group gives to it; the runtime does not know where the
+    // editor is. The message of an annotation has no source yet, and no answer (DOC-23).
+    use crate::core::editor::{Cmd as EditorCmd, News};
+    let answer = perform(Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Spare { bytes: 64 })), &Context::default());
+    assert!(matches!(&answer[..], [Msg::Docs(crate::core::docs::News::Editor(News::Spare(room)))] if room.capacity() >= 64), "{answer:?}");
+    let click = perform(Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Annotation { path: "/r/a.rs".into(), click: 7 })), &Context::default());
+    assert!(click.is_empty(), "{click:?}");
 }

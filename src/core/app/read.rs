@@ -56,7 +56,7 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
 /// The cursor to the start of the next word, or of this or the previous word.
 pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
     let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveWord { right }));
-    let steps = outs.iter().map(|out| if let crate::core::docs::Out::Reader(crate::core::editor::read::Out::Steps(n)) = out { *n } else { 0 }).sum();
+    let steps = outs.iter().map(|out| if let crate::core::docs::Out::Editor(crate::core::editor::Out::Steps(n)) = out { *n } else { 0 }).sum();
     crate::core::app::work::interact(app, cmds, steps);
 }
 
@@ -116,15 +116,21 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
     }
 }
 
-/// A click on the row `row` of the read view: on an annotation, the core takes the message of the
-/// annotation, which goes to its source, and the cursor does not go into it (DOC-22, DOC-23).
+/// A click on the row `row` of the read view: on an annotation, the read view asks its source to
+/// take the message of the annotation, and the cursor does not go into it (DOC-22, DOC-23). The
+/// rows of the head are no rows of the document.
 pub(crate) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -> bool {
     let shown = crate::core::app::fit::shown(app, Pass::Front);
-    let Some(d) = app.docs.writer().document().filter(|_| shown.note.get(row) == Some(&true)) else { return false };
-    let Some(click) = d.kept().annotation_at(row - shown.head).map(|a| a.click) else { return false };
-    // A reserved place whose content did not come yet gives no message (DOC-23).
-    if let Some(click) = click {
-        cmds.push(Cmd::Annotation { path: d.path().to_path_buf(), click });
+    if shown.note.get(row) != Some(&true) {
+        return false;
+    }
+    let click = crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Click(row - shown.head));
+    let outs = crate::core::app::docs_calls::docs_update(app, cmds, click);
+    let on = |o: &crate::core::docs::Out| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::OnAnnotation));
+    let (on, said): (Vec<_>, Vec<_>) = outs.into_iter().partition(on);
+    said.into_iter().for_each(|out| crate::core::app::files_apply::docs_said(app, cmds, out));
+    if on.is_empty() {
+        return false;
     }
     crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     true

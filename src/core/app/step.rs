@@ -159,7 +159,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             Some(why) => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),
         },
         Msg::LargeOpened { ticket, path, budget } => crate::core::app::read::large::opened(app, cmds, ticket, path, budget),
-        Msg::Annotated(answer) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Annotated(answer))),
         Msg::LinkOpen(news) => {
             crate::core::app::link_open::link_open_msg(app, cmds, crate::core::link_open::Msg::News(news));
         }
@@ -177,11 +176,10 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
         Msg::Docs(news) => match news {
             crate::core::docs::News::Large(news) => crate::core::app::write_large::answer(app, cmds, news),
-            crate::core::docs::News::Spare(room) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Spare(room), app.now.local)),
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
             news @ crate::core::docs::News::Tabs(_) => crate::core::app::note_tabs::colors::whose_found(app, cmds, news),
             news @ crate::core::docs::News::Writes(_) => crate::core::app::files::writes_news(app, cmds, news),
-            news @ crate::core::docs::News::Work(_) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
+            news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
         },
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });

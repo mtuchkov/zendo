@@ -185,3 +185,36 @@ fn a_hold_of_the_same_text_hashes_nothing() {
     assert_eq!(w.editor().version(), version, "the version stays");
     assert_eq!(w.held_hash(), None, "the text is keyed by its version");
 }
+
+/// A text of `SPARE_FROM` bytes or more: the first save of its document wants room.
+fn large() -> String {
+    "a line of the note\n".repeat(crate::text::editor::SPARE_FROM / 19 + 1)
+}
+
+/// The room that the editor asks for in `outs`.
+fn room_asked(outs: &[Out]) -> Option<usize> {
+    outs.iter().find_map(|o| if let Out::Do(Cmd::Spare { bytes }) = o { Some(*bytes) } else { None })
+}
+
+// BUDGET-1 (A6R-42), COMP-6: write mode that starts on a large document asks for the room of its
+// first save, which the runtime makes off the loop; the editor takes the room that comes back. A
+// small document asks for none.
+#[test]
+fn write_mode_on_a_large_document_asks_for_room() {
+    let mut w = Writer::default();
+    assert_eq!(room_asked(&update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() })), None, "a small document");
+    let text = large();
+    let bytes = room_asked(&update(&mut w, Msg::StartOn { text: text.clone(), path: "/r/b.md".into() })).expect("room for the first save");
+    assert!(bytes > text.len(), "room for {bytes} bytes");
+    assert_eq!(update(&mut w, Msg::News(News::Spare(crate::text::shared::spare(bytes)))), []);
+    assert_eq!(w.editor().spare_wanted(), None, "the editor keeps the room");
+}
+
+// BUDGET-1 (A6R-42), DOC-1: write mode on the large text that the note pane holds asks for the room
+// of its first save too.
+#[test]
+fn write_mode_on_the_held_text_asks_for_room() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: large() });
+    assert!(room_asked(&update(&mut w, Msg::StartHeld)).is_some(), "room for the first save");
+}

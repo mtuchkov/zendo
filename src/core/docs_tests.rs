@@ -398,3 +398,29 @@ fn the_news_of_the_work_go_to_the_work() {
     assert!(d.update(Msg::News(super::News::Work(News::Diffed(Box::new(diffed.clone()), vec![3])), at)).is_empty());
     assert_eq!(d.work().diffed(Path::new("/r/a.md")), Some(&diffed));
 }
+
+// COMP-6, BUDGET-1, DOC-23: what the editor asks the runtime for goes up as a command of the
+// group, the room of a first save and the message of an annotation alike, and what the runtime
+// tells the editor comes to the group as its news, which the group gives to the editor.
+#[test]
+fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
+    use crate::core::editor::{Cmd as EditorCmd, Msg as EditorMsg, News as EditorNews};
+    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let text = "a line of the note\n".repeat(crate::text::editor::SPARE_FROM / 19 + 1);
+    let asked = d.update(Msg::Editor(EditorMsg::StartOn { text, path: "/r/a.md".into() }));
+    let Some(bytes) = asked.iter().find_map(|o| if let Out::Do(super::Cmd::Editor(EditorCmd::Spare { bytes })) = o { Some(*bytes) } else { None }) else { panic!("the room goes up: {asked:?}") };
+    assert!(d.update(Msg::News(News::Editor(EditorNews::Spare(crate::text::shared::spare(bytes))), at)).is_empty());
+    assert_eq!(d.writer().editor().spare_wanted(), None, "the editor took the room");
+    let src = ["fn one() {}", "fn two() {}"].iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
+    let change = crate::core::editor::DocumentChange { key: 1, path: "/r/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    d.update(Msg::Editor(EditorMsg::Document(Box::new(change))));
+    d.update(Msg::Editor(EditorMsg::AskAnnotations(Vec::new())));
+    let (ticket, version) = d.writer().annotations_asked().expect("the ask");
+    let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
+    let answer = crate::core::editor::Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![crate::core::editor::Annotation::new(1, row, 7)] };
+    assert!(d.update(Msg::News(News::Editor(EditorNews::Annotated(Box::new(answer))), at)).is_empty());
+    let author = d.writer().document().expect("a document").geometry().rows[1] - 1;
+    let clicked = d.update(Msg::Reader(crate::core::editor::read::Msg::Click(author)));
+    let on = crate::core::editor::Out::OnAnnotation;
+    assert!(matches!(&clicked[..], [Out::Do(super::Cmd::Editor(EditorCmd::Annotation { click: 7, .. })), Out::Editor(out)] if *out == on), "{clicked:?}");
+}

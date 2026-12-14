@@ -73,8 +73,9 @@ pub enum Msg {
 /// What the runtime tells the docs group: the root gives it on in `Msg::News` (COMP-6).
 #[derive(Debug)]
 pub enum News {
-    /// Room for the text of the next save, which the runtime made (BUDGET-1).
-    Spare(String),
+    /// What the runtime tells the editor: the room for the text of the next save, the answer of a
+    /// source of annotations (BUDGET-1, DOC-24).
+    Editor(crate::core::editor::News),
     /// The answer of a scan, a read or a save of a large document (A6b draft).
     Large(large::News),
     /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
@@ -101,6 +102,9 @@ pub enum Cmd {
     /// A command of the work: a diff of the delta pane, the text of its changes, the text of its
     /// base (WORK-8, WORK-14).
     Work(crate::core::work::Cmd),
+    /// A command of the editor: the room of a first save, the message of an annotation (BUDGET-1,
+    /// DOC-23).
+    Editor(crate::core::editor::Cmd),
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -110,8 +114,8 @@ pub use crate::core::app::files_field::{FieldAt, FieldMsg};
 pub enum Out {
     /// What the library asks the root for: a flash, a file op, a file that went or moved.
     Files(crate::core::app::Effect),
+    /// What the editor and its read view tell (COMP-3).
     Editor(crate::core::editor::Out),
-    Reader(crate::core::editor::read::Out),
     Find(crate::core::app::FindOut),
     Tree(crate::core::app::TreeOut),
     Work(crate::core::work::Out),
@@ -148,6 +152,14 @@ fn tabs_said(session: usize, out: crate::core::tabs::Out) -> Vec<Out> {
     match out {
         crate::core::tabs::Out::Ask { ask, replaced } => replaced.map(|ticket| Out::TabsCancel { session, ticket }).into_iter().chain([Out::Do(Cmd::Tabs { session, ask })]).collect(),
         out => vec![Out::Tabs(out)],
+    }
+}
+
+/// What the editor or its read view tells: a command goes on as a command of the group.
+fn editor_said(out: crate::core::editor::Out) -> Out {
+    match out {
+        crate::core::editor::Out::Do(ask) => Out::Do(Cmd::Editor(ask)),
+        out => Out::Editor(out),
     }
 }
 
@@ -323,7 +335,7 @@ impl Docs {
             }
             Msg::Large(msg) => self.large.update(msg).into_iter().map(Out::Large).collect(),
             Msg::News(News::Large(news), _) => self.update(Msg::Large(large::Msg::News(news))),
-            Msg::News(News::Spare(room), _) => self.update(Msg::Editor(crate::core::editor::Msg::Spare(room))),
+            Msg::News(News::Editor(news), _) => self.update(Msg::Editor(crate::core::editor::Msg::News(news))),
             Msg::News(News::Backup { path, found }, at) => self.update(Msg::Conflicts(crate::core::conflicts::Msg::Found { path, found }, at)),
             Msg::News(News::Tabs(news), _) => self.update(Msg::Tabs(crate::core::tabs::Msg::News(news))),
             Msg::News(News::Writes(news), at) => loads::writes_news(self, news, at),
@@ -349,8 +361,8 @@ impl Docs {
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => crate::core::app::files_tree::update(&mut self.files, msg).into_iter().map(tree_said).collect(),
             Msg::Find(msg) => crate::core::app::files_find::update(&mut self.files, msg).into_iter().map(Out::Find).collect(),
-            Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(Out::Reader).collect(),
-            Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(Out::Editor).collect(),
+            Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),
+            Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),
         }
     }
 }

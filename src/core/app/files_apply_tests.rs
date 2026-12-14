@@ -957,3 +957,18 @@ fn the_file_of_a_question_follows_a_move() {
     let folder = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'm'), (Some("docs/notes/h"), 0), ("docs/notes/h", "docs/notes/k"));
     assert_eq!(field_of(&folder).map(|(text, _)| text).as_deref(), Some("docs/notes/k"));
 }
+
+// BUDGET-1, DOC-23, COMP-6: a command of the editor goes with the commands of the root, in the
+// order of the step in which the editor asked for it; another command of a child of the docs group
+// goes after them, in the part of the library.
+#[test]
+fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let text = "a line of the note\n".repeat(crate::text::editor::SPARE_FROM / 19 + 1);
+    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text, path: "/r/a.md".into() }));
+    let read = crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel: "a.md".into(), ticket: crate::core::app::Latest::<()>::default().start().0, root: "/r".into(), rev: None });
+    outs.into_iter().chain([crate::core::docs::Out::Do(read.clone())]).for_each(|out| super::docs_said(&mut app, &mut cmds, out));
+    assert!(matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Editor(_))]), "the room of the first save: {:?}", cmds.root);
+    assert!(matches!(&cmds.files[..], [Cmd::Docs(c)] if *c == read), "{:?}", cmds.files);
+}
