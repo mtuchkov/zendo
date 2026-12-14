@@ -377,14 +377,14 @@ Rules:
 - The agent shall check each message with `.githooks/commit-msg` before it commits. In a clone, turn
   the check on with `git config core.hooksPath .githooks`; CI checks every commit of a push and of a
   pull request, and the title of a pull request.
-- Each commit shall increase the package version in `Cargo.toml`. The agent shall choose the new
-  version with the rules of [VERSION.md](VERSION.md).
-- Before the agent merges a pull request, the agent shall fetch `main` and run
-  `.githooks/version-bump.sh above <head> origin/main`. Git merges two equal version lines without a
-  conflict, so only this check shows that `main` got the same version in the meantime.
+- zendo has a version for each release tag, not for each commit (ADR 0041). The agent shall change
+  the package version in `Cargo.toml` and `Cargo.lock` only in the commit of a release that the
+  user asks for, with the rules of [VERSION.md](VERSION.md).
+- Before the agent merges a pull request, the agent shall fetch `main`.
 - IF `main` changed since the last checks of the pull request, THEN the agent shall merge `main`
-  into the branch, set a version above `main`, and merge the pull request only after its checks
-  pass again.
+  into the branch and merge the pull request only after its checks pass again. The ruleset of
+  `main` shall require the checks of each pull request, run on a branch that holds the head of
+  `main` (ADR 0041).
 - WHEN a pull request closes an issue of the type Feature or Task, its description shall have a
   section `## Requirement changes` with an item for each changed requirement: its ID, a summary of
   the change, and the specification file that holds the diff. `.githooks/pr-requirements.sh`
