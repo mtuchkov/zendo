@@ -165,6 +165,7 @@ digraph app {
     "board::journal::fn" [label="fn", shape=note];
     "board::journal::Journal" [label="Journal"];
     "board::journal::Clock" [label="Clock"];
+    "board::journal::Place" [label="Place"];
   }
   subgraph "cluster_board::schema" {
     label="board::schema";
@@ -3940,9 +3941,11 @@ digraph app {
   "board::journal::Journal" -> "board::journal::Clock" [label="has"];
   "board::journal::Journal" -> "board::journal::Clock" [label="reads"];
   "board::journal::Journal" -> "board::journal::Clock" [label="uses"];
+  "board::journal::Journal" -> "board::journal::Place" [label="uses"];
   "board::journal::Journal" -> "board::fn" [label="uses"];
   "board::journal::Journal" -> "board::state::State" [label="uses"];
   "board::journal::Clock" -> "board::fn" [label="uses"];
+  "board::journal::Place" -> "board::journal::fn" [label="uses"];
   "board::fn" -> "procs::fn" [label="uses"];
   "board::state::State" -> "board::events::Kind" [label="reads"];
   "board::state::State" -> "board::events::Msg" [label="has"];

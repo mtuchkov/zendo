@@ -41,8 +41,6 @@ src/board/compact.rs
 src/board/compact_tests.rs
 src/board/deliver.rs
 src/board/events.rs
-src/board/journal.rs
-src/board/mod.rs
 src/board/mod_tests.rs
 src/board/schema.rs
 src/board/state.rs

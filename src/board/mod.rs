@@ -15,12 +15,12 @@ mod tools_posts;
 pub mod watch;
 
 pub use beats::{Beat, SessionInfo};
+pub use compact::MSG_RETAIN_MS;
 pub use deliver::{label, tagged};
 pub use events::*;
-pub use journal::Journal;
-pub use state::State;
-pub use compact::MSG_RETAIN_MS;
 pub use journal::COMPACT_BYTES;
+pub use journal::{Journal, Place};
+pub use state::State;
 pub use state_posts::{End, HISTORY_MS, Lease, PostState};
 pub use tools_posts::post_json;
 
@@ -34,20 +34,30 @@ pub const FUSE: usize = 10;
 
 /// The time now, in milliseconds since the Unix epoch.
 pub fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 /// A new id with the prefix `p`: the time and the process, so two writers never collide.
 pub fn new_id(p: &str) -> String {
     use std::sync::atomic::{AtomicU32, Ordering};
     static N: AtomicU32 = AtomicU32::new(0);
-    format!("{p}{:x}{:x}{:x}", now_ms(), std::process::id(), N.fetch_add(1, Ordering::Relaxed))
+    format!(
+        "{p}{:x}{:x}{:x}",
+        now_ms(),
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 /// The folder of the board of the user: `$ZENDO_BOARD_DIR`, else `~/.zendo/board`. None without
 /// a full path: the board would be in the current folder (TRUST-11).
 pub fn default_dir() -> Option<PathBuf> {
-    dir_of(std::env::var_os("ZENDO_BOARD_DIR"), std::env::var_os("HOME"))
+    dir_of(
+        std::env::var_os("ZENDO_BOARD_DIR"),
+        std::env::var_os("HOME"),
+    )
 }
 
 /// The folder of the board for the values `board` of `ZENDO_BOARD_DIR` and `home` of `HOME`.
@@ -64,10 +74,18 @@ pub fn repo_of(dir: &Path) -> String {
         .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
         .current_dir(dir)
         .output();
-    let common = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
-    let main = common.map(PathBuf::from).and_then(|c| c.parent().map(Path::to_path_buf));
+    let common = out
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+    let main = common
+        .map(PathBuf::from)
+        .and_then(|c| c.parent().map(Path::to_path_buf));
     let path = main.unwrap_or_else(|| dir.to_path_buf());
-    std::fs::canonicalize(&path).unwrap_or(path).display().to_string()
+    std::fs::canonicalize(&path)
+        .unwrap_or(path)
+        .display()
+        .to_string()
 }
 
 /// The start time of the process `pid`, so that another process with the same id does not count
@@ -78,7 +96,9 @@ pub fn proc_start(pid: u32) -> Option<u64> {
 
 /// The process `pid` runs, and started at `start` when that is known.
 pub fn proc_alive(pid: u32, start: Option<u64>) -> bool {
-    let Some(p) = rustix::process::Pid::from_raw(pid as i32) else { return false };
+    let Some(p) = rustix::process::Pid::from_raw(pid as i32) else {
+        return false;
+    };
     let alive = rustix::process::test_kill_process(p).is_ok();
     alive && (start.is_none() || proc_start(pid) == start)
 }

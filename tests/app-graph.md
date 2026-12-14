@@ -283,7 +283,7 @@ The 20 types with the largest fan-out.
 | `setup` | 0.86 | 438 | 510 | agent: Cmd, Event; atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn; core/tabs: Saved; core/version: core::version::fn; docs: FindConfig, Issue, Structure, docs::delta::fn, docs::find_rules::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Choice, Entry, Entry.off, Entry.on, Language, Language.command, Language.install, Language.name, Programs, Server, System, lsp::choice::fn, lsp::detect::fn, lsp::entry::fn; music: music::fn; repo: Limits, repo::fn; runtime: runtime::syntax_load::fn; session: Command, session::codex_hooks::fn; text: Config, Loglets |
 | `atomic` | 0.91 | 10 | 11 | setup: setup::config::paths::fn |
 | `music` | 0.92 | 83 | 90 | core/music: Cmd, Msg, Out, Output; setup: UserConfig, UserConfig.music |
-| `board` | 0.94 | 75 | 80 | atomic: atomic::fn; core/shared: core::shared::fn; procs: procs::fn |
+| `board` | 0.94 | 77 | 82 | atomic: atomic::fn; core/shared: core::shared::fn; procs: procs::fn |
 | `session` | 0.95 | 86 | 91 | core/shared: core::shared::fn; mcp: mcp::fn; setup: setup::exe::fn; text: text::shell::fn |
 | `agent` | 0.95 | 72 | 76 | mcp: mcp::fn; setup: Kind; text: text::clipboard::fn |
 | `text` | 0.96 | 457 | 478 | core/root: Fast, Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, core::ui::ink::fn, core::ui::memo::fn, core::ui::theme::fn; docs: docs::delta::fn, docs::notes::fn; setup: setup::config::paths::fn |
@@ -702,7 +702,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `setup::fonts::install` | 0.14 | 1 | 7 | setup: Font, Font.parts, Net, Origin, Part, Part.file, Part.origin, Part.sha256, Zip, setup::fonts::fn |
 | `text::decor::run` | 0.14 | 1 | 7 | text: Ask, Ask.doc, Ask.hashes, Ask.want, Decor, Filled |
 | `text::markdown::table_grid` | 0.14 | 1 | 7 | text: Cell, Model, Part, Source, text::markdown::blocks::fn, text::markdown::table_find::fn |
-| `board::journal` | 0.15 | 2 | 13 | atomic: atomic::fn; board: Beat, Beat.pid, Event, How, Line, State, board::compact::fn, board::events::fn, board::fn |
 | `setup::config::stack` | 0.15 | 2 | 13 | setup: Layered, Layered.env, Layered.off, Layered.problems, Off, Origin, Problem, Problem.error, Raw, Raw.all, Raw.at, Raw.torn, setup::config::parts::fn |
 | `tea_demo::runtime` | 0.15 | 2 | 13 | tea_demo: Config, FolderWatch, Msg, SafeFile, Services, Telemetry, Writer, tea_demo::core::app::fn, tea_demo::runtime::input::fn, tea_demo::runtime::keys::fn, tea_demo::runtime::run_loop::fn |
 | `runtime::sources` | 0.16 | 6 | 38 | board: Beat, Journal, board::fn; core/agent: Msg; core/background: Msg; core/board_link: BoardWatch, BoardWatch.dir, BoardWatch.posts, BoardWatch.repo, BoardWatch.sessions, Msg; core/root: Cmd, Msg, Sub; core/status: Msg; docs: Look, Scan, Scanned, Seen; procs: procs::fn; runtime: Backend, FolderWatch, runtime::disk_look::fn, runtime::folder_watch::fn, runtime::guard::fn, runtime::syntax_watch::fn, runtime::tree_git::fn, runtime::tree_watch::fn |
@@ -775,6 +774,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::rekey` | 0.26 | 7 | 27 | agent: Api; core/rekey: Cmd, KeysNow, Look, Look.acc2, Look.panel, Msg, Out, Shown, core::rekey::hints::fn, core::rekey::view::fn; keys: Clash, Key, KeySeq, Keymap, Keymap.legacy, Pane, keys::free::fn; setup: Names |
 | `core::editor` | 0.26 | 6 | 23 | core/editor: Annotated, Change, Comments, Float, Mode, Say, Writer, core::editor::edits::fn; text: DateFormat, DateKey, Editor, Kept, Loglet, Shared, text::edit::fn |
 | `text::decor` | 0.26 | 5 | 19 | core/root: core::ui::memo::fn; text: Carry, Chunks, Chunks.hashes, Chunks.lines, Diff, Highlight, Kept, Lru, Lru.contains, Lru.get, Lru.is_empty, Lru.put, Lru.touch, Mark, Runner, text::decor::comments::fn, text::decor::delta::fn, text::decor::last::fn, text::decor::text::fn |
+| `board::journal` | 0.27 | 4 | 15 | atomic: atomic::fn; board: Beat, Beat.pid, Event, How, Line, State, board::compact::fn, board::events::fn, board::fn |
 | `core::nav` | 0.27 | 7 | 26 | core/nav: Comments, Hover, Hover.shown, Mark, Msg, Occ, Occ.marks, Out, Shown, Spot; lsp: CallItem, Kind |
 | `core::logs` | 0.27 | 3 | 11 | text: DocLog, Loglet, Loglets, Shared, SharedLog |
 | `core::transcript::laid` | 0.27 | 3 | 11 | core/shared: Items; core/transcript: ItemInks, Memory, Memory.emptied, Memory.gone, Memory.held, Memory.live, Memory.recent, Memory.spare, Memory.tick, Use, core::transcript::laid::follow::fn, core::transcript::laid::memory::fn, core::transcript::lay::fn |
@@ -2950,7 +2950,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `agent::acp::Shared` (LCOM4 2: {agent_commands, emit, emit_commands, forget, intercept, options, settings_of} {key_of})
 - `atomic::in_place::Locked` (LCOM4 2: {back_up, choose_backup, choose_backup_with, choose_file, choose_file_with, drop_backup, half_written, keep_beside, keep_beside_with, name_backup, read, shown, versions, write, write_with} {drop})
 - `bin::zendo-mock-lsp::script::Script` (LCOM4 2: {capabilities} {result})
-- `board::journal::Journal` (LCOM4 3: {alive, append, append_lines, beat, beat_path, beats, claim, compact, compact_locked, dir, land, last_beat, lock, now, path, read, read_from, stamp, state, transact, transact_lines, unbeat, write_locked} {with_clock} {with_limit})
+- `board::journal::Journal` (LCOM4 3: {alive, append, append_lines, beat, beat_path, beats, claim, compact, compact_locked, dir, land, last_beat, lock, now, path, read, read_from, read_since, stamp, state, transact, transact_lines, unbeat, write_locked} {with_clock} {with_limit})
 - `core::app::commands::Commands` (LCOM4 3: {copy} {into_vec} {push})
 - `core::app::files_state::disk::Watch` (LCOM4 2: {again, take_again} {busy, seen})
 - `core::app::find::model::find_symbols::Symbols` (LCOM4 2: {deps, from, rows, title, update, waits} {session})
