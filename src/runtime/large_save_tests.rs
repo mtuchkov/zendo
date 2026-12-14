@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::atomic::{backup_of, disk};
-use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::app::{Cmd, Msg};
+use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::docs::large::Scan;
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::range_scan::scan;
@@ -34,7 +34,11 @@ fn scanned(path: &Path) -> Scan {
 
 /// The names of the files in `folder`.
 fn names(folder: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(folder).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     names
 }
@@ -44,7 +48,11 @@ fn names(folder: &Path) -> Vec<String> {
 fn some_edits(scan: &Scan) -> (Draft, Vec<String>) {
     let (mut draft, lines) = (Draft::new(scan), scan.index.lines());
     let mut list: Vec<String> = (0..lines).map(|n| format!("line {n}")).collect();
-    for (range, with) in [(1..2, vec!["changed".to_string()]), (20_000..20_001, Vec::new()), (lines - 1..lines - 1, vec!["new".to_string()])] {
+    for (range, with) in [
+        (1..2, vec!["changed".to_string()]),
+        (20_000..20_001, Vec::new()),
+        (lines - 1..lines - 1, vec!["new".to_string()]),
+    ] {
         assert!(draft.edits_mut().replace(range.clone(), with.clone()));
         list.splice(range, with);
     }
@@ -69,10 +77,19 @@ fn a_save_writes_the_edited_text_in_place() {
     assert!(scan.sums.len() > 3, "the file has several blocks");
     let inode = fs::metadata(&path).unwrap().ino();
     let (draft, list) = some_edits(&scan);
-    let Saved::Written(wrote) = save(&locks, &path, &draft).unwrap() else { panic!("not written") };
-    assert!(wrote.is_of(&scanned(&path)), "the answer names the bytes that the save wrote (A6W-132)");
+    let Saved::Written(wrote) = save(&locks, &path, &draft).unwrap() else {
+        panic!("not written")
+    };
+    assert!(
+        wrote.is_of(&scanned(&path)),
+        "the answer names the bytes that the save wrote (A6W-132)"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), list.join("\n") + "\n");
-    assert_eq!(fs::metadata(&path).unwrap().ino(), inode, "the file keeps its identity");
+    assert_eq!(
+        fs::metadata(&path).unwrap().ino(),
+        inode,
+        "the file keeps its identity"
+    );
     assert_eq!(names(&folder), ["big.md"], "no backup stays");
 }
 
@@ -89,12 +106,22 @@ fn a_file_changed_on_disk_is_a_conflict() {
     let grown = text.clone() + "more\n";
     for changed in [other, grown] {
         fs::write(&path, &changed).unwrap();
-        assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed));
-        assert_eq!(fs::read_to_string(&path).unwrap(), changed, "the file stays as it is");
+        assert!(matches!(
+            save(&locks, &path, &draft).unwrap(),
+            Saved::Changed
+        ));
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            changed,
+            "the file stays as it is"
+        );
         assert_eq!(names(&folder), ["big.md"]);
     }
     fs::remove_file(&path).unwrap();
-    assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed));
+    assert!(matches!(
+        save(&locks, &path, &draft).unwrap(),
+        Saved::Changed
+    ));
     assert!(names(&folder).is_empty(), "no file comes");
 }
 
@@ -110,13 +137,23 @@ fn edits_over_an_older_scan_are_a_conflict() {
     let outside = text.replacen("line 1\nline 2\n", "line 2\nline 1\n", 1);
     fs::write(&path, &outside).unwrap();
     let now = scanned(&path);
-    assert_eq!((now.index.lines(), now.stamp.len), (50_000, text.len() as u64), "as many lines and bytes");
+    assert_eq!(
+        (now.index.lines(), now.stamp.len),
+        (50_000, text.len() as u64),
+        "as many lines and bytes"
+    );
     assert!(!draft.is_over(&now), "the edits are over the scan before");
-    assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed));
+    assert!(matches!(
+        save(&locks, &path, &draft).unwrap(),
+        Saved::Changed
+    ));
     assert_eq!(fs::read_to_string(&path).unwrap(), outside);
     let (fresh, _) = some_edits(&now);
     assert!(fresh.is_over(&now));
-    assert!(matches!(save(&locks, &path, &fresh).unwrap(), Saved::Written(_)));
+    assert!(matches!(
+        save(&locks, &path, &fresh).unwrap(),
+        Saved::Written(_)
+    ));
 }
 
 // A6W-101, WRITE-10: a base whose sums do not cover the whole file, or cover more, is not the base
@@ -126,9 +163,23 @@ fn a_base_that_does_not_cover_the_file_is_refused() {
     let text = long_text(50_000);
     let (_, locks, path) = big_file("cut-base", &text);
     let scan = scanned(&path);
-    let cut = |sums: Vec<u64>| some_edits(&Scan { sums, ..scan.clone() }).0;
-    for draft in [cut(scan.sums[..1].to_vec()), cut(Vec::new()), cut([scan.sums.clone(), vec![0]].concat())] {
-        assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed), "{:?} sums", draft.base().sums().len());
+    let cut = |sums: Vec<u64>| {
+        some_edits(&Scan {
+            sums,
+            ..scan.clone()
+        })
+        .0
+    };
+    for draft in [
+        cut(scan.sums[..1].to_vec()),
+        cut(Vec::new()),
+        cut([scan.sums.clone(), vec![0]].concat()),
+    ] {
+        assert!(
+            matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed),
+            "{:?} sums",
+            draft.base().sums().len()
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 }
@@ -156,20 +207,51 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
     let (folder, locks, path) = big_file("waits", &text);
     let (draft, _) = some_edits(&scanned(&path));
     fs::write(backup_of(&path), "theirs\n").unwrap();
-    let Saved::Waits(waiting) = save(&locks, &path, &draft).unwrap() else { panic!("a backup waits") };
-    assert_eq!((fs::read_to_string(&path).unwrap(), fs::read_to_string(backup_of(&path)).unwrap()), (text.clone(), "theirs\n".to_string()));
-    assert_eq!((waiting.path.clone(), waiting.backup.clone()), (path.clone(), backup_of(&path)));
+    let Saved::Waits(waiting) = save(&locks, &path, &draft).unwrap() else {
+        panic!("a backup waits")
+    };
+    assert_eq!(
+        (
+            fs::read_to_string(&path).unwrap(),
+            fs::read_to_string(backup_of(&path)).unwrap()
+        ),
+        (text.clone(), "theirs\n".to_string())
+    );
+    assert_eq!(
+        (waiting.path.clone(), waiting.backup.clone()),
+        (path.clone(), backup_of(&path))
+    );
     let file = waiting.file.clone().expect("the file is there");
     let kept = waiting.kept.clone().expect("the backup is there");
-    assert_eq!((file.len, file.hash.clone()), (text.len() as u64, BaseHash::of(&text)));
+    assert_eq!(
+        (file.len, file.hash.clone()),
+        (text.len() as u64, BaseHash::of(&text))
+    );
     assert_eq!((kept.len, kept.hash.clone()), (7, BaseHash::of("theirs\n")));
     let shown = format!("{waiting:?}");
-    assert!(!shown.contains("line 1") && !shown.contains("theirs\n"), "no text: {shown}");
+    assert!(
+        !shown.contains("line 1") && !shown.contains("theirs\n"),
+        "no text: {shown}"
+    );
     let mut context = Context::new(folder);
     context.locks = locks;
-    let choose = BackupCmd::Choose { path: path.clone(), keep: Side::Backup, file: Some(file.hash), backup: Some(kept.hash) };
-    match &perform(Cmd::Docs(crate::core::docs::Cmd::Conflicts(choose)), &context)[..] {
-        [Msg::Docs(crate::core::docs::News::Backup { found: Found::Chosen(Side::Backup), .. })] => {}
+    let choose = BackupCmd::Choose {
+        path: path.clone(),
+        keep: Side::Backup,
+        file: Some(file.hash),
+        backup: Some(kept.hash),
+    };
+    match &perform(
+        Cmd::Docs(crate::core::docs::Cmd::Conflicts(choose)),
+        &context,
+    )[..]
+    {
+        [
+            Msg::Docs(crate::core::docs::News::Backup {
+                found: Found::Chosen(Side::Backup),
+                ..
+            }),
+        ] => {}
         other => panic!("the choice is not on the disk: {other:?}"),
     }
     assert_eq!(fs::read_to_string(&path).unwrap(), "theirs\n");
@@ -195,11 +277,21 @@ fn a_save_stopped_halfway_leaves_the_file_or_its_backup_whole() {
     let (folder, locks, path) = big_file("halfway", &text);
     let (draft, _) = some_edits(&scanned(&path));
     assert!(save_with(&locks, &path, &draft, &stops_halfway(1)).is_err());
-    assert_eq!(fs::read_to_string(&path).unwrap(), text, "the old text is in place");
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        text,
+        "the old text is in place"
+    );
     assert_eq!(names(&folder), ["big.md"], "no backup stays");
-    let error = save_with(&locks, &path, &draft, &stops_halfway(2)).unwrap_err().to_string();
+    let error = save_with(&locks, &path, &draft, &stops_halfway(2))
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("half written"), "{error}");
-    assert_eq!(fs::read_to_string(backup_of(&path)).unwrap(), text, "the backup holds the old text");
+    assert_eq!(
+        fs::read_to_string(backup_of(&path)).unwrap(),
+        text,
+        "the backup holds the old text"
+    );
 }
 
 /// Does the commands of the large document of `app` and its open with `context`, and the
@@ -208,10 +300,18 @@ fn drive(app: &mut crate::core::app::App, context: &Context, cmds: Vec<Cmd>) {
     let mut queue: std::collections::VecDeque<Cmd> = cmds.into();
     while let Some(cmd) = queue.pop_front() {
         match cmd {
-            Cmd::Cancel(task, ticket) => queue.retain(|cmd| !matches!(cmd, Cmd::Large(_)) || cmd.task() != Some((task, ticket))),
-            cmd @ (Cmd::Large(_) | Cmd::OpenDocument { .. }) => {
+            Cmd::Cancel(task, ticket) => queue
+                .retain(|cmd| !matches!(cmd, Cmd::Large(_)) || cmd.task() != Some((task, ticket))),
+            cmd @ (Cmd::Large(_)
+            | Cmd::Docs(crate::core::docs::Cmd::Library(
+                crate::core::library::Cmd::OpenDocument { .. },
+            ))) => {
                 for msg in perform(cmd, context) {
-                    queue.extend(crate::core::app::step::update(app, msg, crate::testing::now()));
+                    queue.extend(crate::core::app::step::update(
+                        app,
+                        msg,
+                        crate::testing::now(),
+                    ));
                 }
             }
             _ => {}
@@ -219,8 +319,17 @@ fn drive(app: &mut crate::core::app::App, context: &Context, cmds: Vec<Cmd>) {
     }
 }
 
-fn press(app: &mut crate::core::app::App, context: &Context, code: ratatui::crossterm::event::KeyCode, modifiers: ratatui::crossterm::event::KeyModifiers) {
-    let cmds = crate::core::app::step::update(app, Msg::Key(ratatui::crossterm::event::KeyEvent::new(code, modifiers)), crate::testing::now());
+fn press(
+    app: &mut crate::core::app::App,
+    context: &Context,
+    code: ratatui::crossterm::event::KeyCode,
+    modifiers: ratatui::crossterm::event::KeyModifiers,
+) {
+    let cmds = crate::core::app::step::update(
+        app,
+        Msg::Key(ratatui::crossterm::event::KeyEvent::new(code, modifiers)),
+        crate::testing::now(),
+    );
     drive(app, context, cmds);
 }
 
@@ -236,7 +345,14 @@ fn a_large_document_saves_its_edits_from_the_file() {
     let mut context = Context::new(path.parent().unwrap().to_path_buf());
     (context.locks, context.large) = (locks, 64 << 10);
     let mut app = crate::core::app::new::tests::app();
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 100, height: 30 }, crate::testing::now());
+    crate::core::app::step::update(
+        &mut app,
+        Msg::Resize {
+            width: 100,
+            height: 30,
+        },
+        crate::testing::now(),
+    );
     let mut cmds = crate::core::app::Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, path.clone());
     let cmds = crate::core::app::step::finish(&mut app, cmds);
@@ -244,17 +360,39 @@ fn a_large_document_saves_its_edits_from_the_file() {
     app.focus = crate::core::app::Focus::Note;
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
     let row = app.docs.large_view().unwrap().row();
-    assert!((20_000..30_000).contains(&row), "the middle of the file: {row}");
+    assert!(
+        (20_000..30_000).contains(&row),
+        "the middle of the file: {row}"
+    );
     press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
-    "edited ".chars().for_each(|c| press(&mut app, &context, KeyCode::Char(c), KeyModifiers::NONE));
+    "edited "
+        .chars()
+        .for_each(|c| press(&mut app, &context, KeyCode::Char(c), KeyModifiers::NONE));
     press(&mut app, &context, KeyCode::Esc, KeyModifiers::NONE);
-    let expected = text.replacen(&format!("\r\nline {row}\r\n"), &format!("\r\nedited line {row}\r\n"), 1);
-    assert_eq!(fs::read(&path).unwrap(), expected.as_bytes(), "the edited line, each other byte as it was");
+    let expected = text.replacen(
+        &format!("\r\nline {row}\r\n"),
+        &format!("\r\nedited line {row}\r\n"),
+        1,
+    );
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        expected.as_bytes(),
+        "the edited line, each other byte as it was"
+    );
     assert!(!app.docs.large().saving() && !app.docs.large().writing().unwrap().unsaved());
     press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
-    press(&mut app, &context, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    press(
+        &mut app,
+        &context,
+        KeyCode::Char('z'),
+        KeyModifiers::CONTROL,
+    );
     press(&mut app, &context, KeyCode::Esc, KeyModifiers::NONE);
-    assert_eq!(fs::read(&path).unwrap(), text.as_bytes(), "undo after the save takes the edit back");
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        text.as_bytes(),
+        "undo after the save takes the edit back"
+    );
 }
 
 /// Takes one of the times left, unless none is left.

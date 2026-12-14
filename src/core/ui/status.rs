@@ -19,7 +19,7 @@ fn bar_keys(app: &App, fr: &Cache, t: &Theme) -> (&'static str, Color, Hints) {
 
 /// The status bar, one line: the question of a file takes its place while it is open (PANES-49).
 pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.docs.files().prompt().is_some() {
+    if app.docs.library_view().prompt.is_some() {
         draw_file_prompt(f, app, t, area);
     } else {
         draw_status(f, app, fr, t, area);
@@ -85,7 +85,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
 
 /// The name of the document that loads for `SHIMMER_AFTER` or longer at `now`, and how long.
 fn loading(app: &App, now: crate::core::app::At) -> Option<(String, std::time::Duration)> {
-    let (path, since) = app.docs.files().loading()?;
+    let (path, since) = app.docs.library_view().loading?;
     let long = now.instant.saturating_duration_since(since);
     (long >= crate::core::app::wake::SHIMMER_AFTER).then(|| (crate::core::app::info::rel(app, path), long))
 }
@@ -247,8 +247,8 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
 /// The line of the status bar while a question about a file is open: `delete a.md? y / n`, or a
 /// field for a name or a folder, with the folder that `tab` completes to.
 fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    use crate::core::app::FilePrompt;
-    let Some(p) = &app.docs.files().prompt() else { return };
+    use crate::core::library::prompt::FilePrompt;
+    let Some(p) = &app.docs.library_view().prompt else { return };
     let name = |rel: &std::path::Path| rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let (badge, ask) = match p {
         FilePrompt::Delete(rel) => ("DELETE", format!("delete {}? ", name(rel))),

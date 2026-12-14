@@ -27,7 +27,7 @@ pub(crate) fn writes(app: &App) -> bool {
 
 /// `i` or enter: write mode on the large document of the note pane, if it shows one; true then.
 pub(crate) fn start(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.docs.large_view().is_none() || app.docs.files().peek().on().is_some() {
+    if app.docs.large_view().is_none() || app.docs.library_view().peek.is_some() {
         return false;
     }
     send(app, cmds, Step::Start);
@@ -96,7 +96,12 @@ fn edit_of(act: WriteAct) -> Option<Edit> {
 /// An action that needs the whole text, a selection or the editor of notes says why it does not
 /// run.
 fn refuse(app: &mut App, act: WriteAct) -> bool {
-    let why = app.docs.files().refused().unwrap_or_default().to_string();
+    let why = app
+        .docs
+        .library_view()
+        .refused
+        .unwrap_or_default()
+        .to_string();
     crate::core::app::info::flash(
         app,
         format!("{} does not work here: {why}", act.name().replace('_', " ")),

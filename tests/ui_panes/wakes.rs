@@ -152,7 +152,7 @@ async fn a_new_width_while_a_document_loads_wakes_for_its_wrap() {
     let due = timer(&a, "rewrap").expect("the new width waits");
     assert!(due > resized.instant && due < resized.instant + Duration::from_secs(1), "{:?}", due.saturating_duration_since(resized.instant));
     let (commands, _) = run_out(&mut a, "rewrap");
-    assert!(commands.iter().any(|c| matches!(c, Cmd::OpenDocument { .. })), "the wake asks for the wrap: {commands:?}");
+    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { .. })))), "the wake asks for the wrap: {commands:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

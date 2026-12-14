@@ -430,7 +430,7 @@ fn answers_of_the_runtime() -> Vec<String> {
     let variants: Vec<String> = parse(Path::new("src/core/app/msg.rs")).items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter().map(|v| v.ident.to_string())).collect();
     let mut files = Vec::new();
     sources(Path::new("src/runtime"), &mut files);
-    // `FilesMsg::` is no `Msg::`: the char before the name ends a word.
+    // `zendo::core::library::Msg::` is no `Msg::`: the char before the name ends a word.
     let named = |text: &str| -> Vec<String> {
         text.match_indices("Msg::").filter(|(at, _)| !text[..*at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')).filter_map(|(at, _)| text[at + 5..].split(|c: char| !c.is_ascii_alphanumeric()).next().map(str::to_string)).collect()
     };
@@ -614,7 +614,7 @@ fn a_ticket_inside_the_type_of_a_field_counts() {
     // and of the file of a step in `Why`; the read of a tab carries none. A variant with a field named `ticket` has a ticket.
     let parts = parts_without_a_ticket();
     assert_eq!(parts["WasRead"], ["WasRead(Why::Tab)"]);
-    assert!(parts["DocumentOpened"].is_empty() && parts["FilesMarked"].is_empty(), "{parts:?}");
+    assert!(parts["ChipOpened"].is_empty(), "{parts:?}");
     assert_eq!(parts["Tick"], ["Tick"]);
 }
 
@@ -628,9 +628,8 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let change = "the end of a change that the core asked for: each is applied once";
     let once = "asked once, at the start or by one key: no second request overtakes it";
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
-    let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 50] = [
+    let named: [(&str, &str); 45] = [
         ("Agent", event),
         ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the journal worker sends the lines of the journal in their order and the answer of each ask with its ticket, which the board link takes only while it waits for it (TICKET-1); and the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1)"),
         ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
@@ -640,24 +639,23 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Clipboard", once),
         ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)"),
         ("ConfigSet", change),
-        ("DiskSeen", ordered),
-        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answer of a source of annotations, with the ticket of its ask and the version of the text, which the editor takes only while it waits for it (TICKET-1, DOC-24); the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names; the answers of the work: a diff of the delta pane or its failure, matched by the key of the input that it names, the text of the changes of the note, the answer of one press of the key, which adds its own text to the question once, and the text of a base, with the ticket of its read, which the work takes only while it waits for it (TICKET-1); the answers of the find panel: the file of its preview, with the ticket of its read, which the panel takes only while it waits for it (TICKET-1); the titles of files, which add to a cache with the path as its key, where the panel asks for a path once while it is open (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier; and what its worker found, an exception to TICKET-2 that waits for the user (S81-74): the panel takes the matches by the `seq` of its search and the files by the number of its open (TICKET-1), in fields that are not a `Latest`; the answers of the file tree: `project-structure.toml`, a whole state that the next one replaces, in the order of the lane, and the answer of a scan, an exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
+        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answer of a source of annotations, with the ticket of its ask and the version of the text, which the editor takes only while it waits for it (TICKET-1, DOC-24); the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names; the answers of the work: a diff of the delta pane or its failure, matched by the key of the input that it names, the text of the changes of the note, the answer of one press of the key, which adds its own text to the question once, and the text of a base, with the ticket of its read, which the work takes only while it waits for it (TICKET-1); the answers of the find panel: the file of its preview, with the ticket of its read, which the panel takes only while it waits for it (TICKET-1); the titles of files, which add to a cache with the path as its key, where the panel asks for a path once while it is open (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier; and what its worker found, an exception to TICKET-2 that waits for the user (S81-74): the panel takes the matches by the `seq` of its search and the files by the number of its open (TICKET-1), in fields that are not a `Latest`; the answers of the file tree: `project-structure.toml`, a whole state that the next one replaces, in the order of the lane, and the answer of a scan, an exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`; the answers of the library: the documents of a load, the end of a load that failed, an open and the marks of the tree, each with the ticket of its request, which the library takes only while it waits for it (TICKET-1); what a look found, a whole state that the next one replaces, in the order of the lane, with the number of its look; the hash of a text, matched by the text that it names: a note of another text does not take the hash; the folders of a question and the changes of a worktree, matched by the folder and the worktree that they name; and the label of the sync of the notes, the news of a service"),
         ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
-        ("Focus", input), ("FoldersListed", keyed),
+        ("Focus", input),
         ("Fonts", "the answer of a look at the fonts, which one open of the theme picker asks for: a late older look read the same machine; and the end of a set of a font by the recipe, applied once"),
         ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("LinkOpen(News::Opened)", change),
         ("Lsp", "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks"),
         ("Mouse", "the short timer of a drag at the edge of the transcript, an input of the loop, and the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
-        ("Music", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NotePlaced", change), ("Paste", input), ("Pointer", input),
+        ("Music", event), ("NotePlaced", change), ("Paste", input), ("Pointer", input),
         ("QuestionNotSent", change), ("RecapInput", keyed), ("Rekey", "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)"), ("Resize", input),
         ("Screens", event), ("StateLoaded", once),
-        ("Status", "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once"), ("SyncLabel", event),
+        ("Status", "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once"),
         ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1); the news of the source of the plugin folder, which asks for a load (SYNTAX-5); and the end of a load, which changes nothing in the model"),
         ("TermFailed", change), ("Terms", event), ("Tick", input), ("Tips", once),
         ("Version", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
         ("WatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the question asks once in a run (FILES-104)"),
-        ("WorktreeDiff", keyed), ("Wrote", change),
+        ("Wrote", change),
     ];
     let parts = parts_without_a_ticket();
     let without: Vec<String> = answers_of_the_runtime().iter().flat_map(|name| parts.get(name).cloned().unwrap_or_else(|| vec![name.clone()])).collect();

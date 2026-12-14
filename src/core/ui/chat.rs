@@ -95,7 +95,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
     let top = vrow.saturating_sub(in_h as usize - 1);
     let chip = chip_styles(t);
     let hot = crate::core::app::info::composer(app).chip_in_focus();
-    let gone = crate::core::app::info::composer(app).gone(app.docs.files().absent());
+    let gone = crate::core::app::info::composer(app).gone(app.docs.library_view().absent);
     let lines: Vec<Line> = segs
         .iter()
         .skip(top)

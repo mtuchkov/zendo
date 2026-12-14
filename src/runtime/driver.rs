@@ -255,7 +255,7 @@ impl Driver {
         self.settle();
         let look = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Disk(look) = sub { Some(look) } else { None });
         if let Some(look) = look {
-            self.send(Msg::DiskSeen(Box::new(super::disk_look::look(&look))));
+            self.send(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(Box::new(super::disk_look::look(&look))))));
         }
     }
 

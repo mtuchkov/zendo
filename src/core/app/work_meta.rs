@@ -32,8 +32,8 @@ pub(crate) fn meta_said(
 fn meta_needs(app: &App, path: &std::path::Path) -> Option<Meta> {
     let md = path.extension().is_some_and(|e| e == "md");
     needs(
-        app.docs.files().body_of(path).filter(|_| md)?,
-        path.starts_with(&app.docs.files().store().dir),
+        app.docs.body_of(path).filter(|_| md)?,
+        path.starts_with(app.docs.library_view().notes_dir),
     )
 }
 
@@ -41,8 +41,8 @@ fn meta_needs(app: &App, path: &std::path::Path) -> Option<Meta> {
 pub(crate) fn ask_for_meta(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let Some(path) = app
         .docs
-        .files()
-        .current()
+        .library_view()
+        .current
         .cloned()
         .or_else(|| app.docs.writer().path().cloned())
     else {
@@ -65,7 +65,7 @@ fn ask_meta(app: &mut App, cmds: &mut crate::core::app::Commands, rel: String) {
     let Some(meta) = meta_needs(app, &path) else {
         return;
     };
-    let Some(text) = app.docs.files().body_of(&path).map(str::to_string) else {
+    let Some(text) = app.docs.body_of(&path).map(str::to_string) else {
         return;
     };
     let parts = [
@@ -118,7 +118,6 @@ pub(super) fn meta_done(app: &mut App, cmds: &mut crate::core::app::Commands, jo
     let Some(meta) = job.meta else { return };
     let Some(now) = app
         .docs
-        .files()
         .body_of(&app.cfg.root.join(&job.rel))
         .map(str::to_string)
     else {

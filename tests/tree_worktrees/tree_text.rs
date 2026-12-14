@@ -31,11 +31,11 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     key(&mut a, KeyCode::Enter);
     assert!(
         a.docs
-            .files()
-            .current()
+            .library_view()
+            .current
             .is_some_and(|p| p.ends_with("src/main.rs")),
         "{:?}",
-        a.docs.files().current()
+        a.docs.library_view().current
     );
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();

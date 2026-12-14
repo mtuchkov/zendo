@@ -19,7 +19,11 @@ impl Mock {
         make_repo(&root);
         checkout_files(&root);
         std::fs::create_dir_all(dir.join("bin")).unwrap();
-        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_zendo-mock-lsp"), dir.join("bin/rust-analyzer")).unwrap();
+        std::os::unix::fs::symlink(
+            env!("CARGO_BIN_EXE_zendo-mock-lsp"),
+            dir.join("bin/rust-analyzer"),
+        )
+        .unwrap();
         let mut script = script;
         script["log"] = json!(dir.join("log"));
         std::fs::write(dir.join("script.json"), script.to_string()).unwrap();
@@ -28,13 +32,20 @@ impl Mock {
 
     /// The command of the mock with its script.
     pub fn command(&self) -> Value {
-        json!([self.dir.join("bin/rust-analyzer"), self.dir.join("script.json")])
+        json!([
+            self.dir.join("bin/rust-analyzer"),
+            self.dir.join("script.json")
+        ])
     }
 
     /// The config of the run: `[lsp.rust]` with the mock, and the repository in `choice` (`on` or
     /// `off`).
     pub fn config(&self, choice: &str) -> Config {
-        self.config_with(&format!("[lsp.rust]\ncommand = {}\n{choice} = [{}]\n", self.command(), json!(self.root)))
+        self.config_with(&format!(
+            "[lsp.rust]\ncommand = {}\n{choice} = [{}]\n",
+            self.command(),
+            json!(self.root)
+        ))
     }
 
     /// The config of the run with the text `text` after `music = false`.
@@ -50,13 +61,21 @@ impl Mock {
 
     pub fn log(&self) -> Vec<Value> {
         let text = std::fs::read_to_string(self.dir.join("log")).unwrap_or_default();
-        text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+        text.lines()
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .collect()
     }
 
     /// Waits until the log of the mock has a line that `found` takes, at most `WITHIN`; the failure
     /// names `what` and shows the log.
     pub async fn logged(&self, what: &str, found: impl Fn(&Value) -> bool) -> Value {
-        wait_for_async(&format!("the log of the mock has {what}"), || self.log().into_iter().find(&found).ok_or_else(|| format!("{:?}", self.log()))).await
+        wait_for_async(&format!("the log of the mock has {what}"), || {
+            self.log()
+                .into_iter()
+                .find(&found)
+                .ok_or_else(|| format!("{:?}", self.log()))
+        })
+        .await
     }
 
     /// The starts of the mock: one line with its pid each.
@@ -103,10 +122,21 @@ pub fn tab_row(a: &mut App, at: zendo::core::app::At) -> String {
 pub fn click_on(a: &mut App, text: &str, at: usize, modifiers: KeyModifiers) {
     use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
     let rows = draw(a, 120, 30);
-    let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    let y = rows
+        .iter()
+        .position(|r| r.contains(text))
+        .unwrap_or_else(|| panic!("{text}: {rows:#?}"));
     let x = rows[y][..rows[y].find(text).unwrap()].chars().count() + at;
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers });
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x as u16,
+            row: y as u16,
+            modifiers,
+        });
     }
     a.tick();
 }
@@ -118,7 +148,11 @@ pub fn ctrl_click(a: &mut App, text: &str, at: usize) {
 
 /// The document of the note pane, from the root of the repository.
 pub fn current(a: &App, root: &Path) -> String {
-    a.docs.files().current().map(|p| p.strip_prefix(root).unwrap_or(p).display().to_string()).unwrap_or_default()
+    a.docs
+        .library_view()
+        .current
+        .map(|p| p.strip_prefix(root).unwrap_or(p).display().to_string())
+        .unwrap_or_default()
 }
 
 /// The source line and char, from 0, of the read cursor.
@@ -128,10 +162,17 @@ pub fn read_cursor(a: &mut App) -> (usize, usize) {
     let note = zendo::core::app::info::note(a).expect("a document shows");
     let src = zendo::core::ui::doc_lines(a, pass, note);
     let shown = zendo::core::app::fit::shown(a, pass);
-    zendo::core::app::cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], a.docs.writer().view().cursor())
+    zendo::core::app::cursor_map::shown_to_source_in(
+        &shown.text,
+        &shown.rows,
+        (&shown.code, &shown.note),
+        &src[..],
+        a.docs.writer().view().cursor(),
+    )
 }
 
-pub const MAIN: &str = "mod store;\nuse store::Store;\n\nfn main() {\n    let _ = Store::new();\n}\n";
+pub const MAIN: &str =
+    "mod store;\nuse store::Store;\n\nfn main() {\n    let _ = Store::new();\n}\n";
 pub const STORE: &str = "//! The store.\n\n/// The notes.\n///\n/// One store.\n#[derive(Default)]\npub struct Store;\n\nimpl Store {\n    pub fn new() -> Store {\n        Store\n    }\n}\n";
 
 /// The line 4 of `src/main.rs`, from 0, holds the name `Store` from the char 12.
@@ -152,9 +193,16 @@ pub fn mock(name: &str, answers: impl Fn(&Path) -> Vec<(&'static str, Value)>) -
 /// zendo with the config `extra` after `[lsp.rust]`, its server ready, and `src/main.rs` in the
 /// note pane in read mode.
 pub async fn ready(p: &Mock, extra: &str) -> App {
-    let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n\n{extra}", p.command(), json!(p.root));
+    let lsp = format!(
+        "[lsp.rust]\ncommand = {}\non = [{}]\n\n{extra}",
+        p.command(),
+        json!(p.root)
+    );
     let mut a = App::new(p.config_with(&lsp)).unwrap();
-    until(&mut a, "the server is ready", |a| rust(a, &a.cfg.root) == State::Ready).await;
+    until(&mut a, "the server is ready", |a| {
+        rust(a, &a.cfg.root) == State::Ready
+    })
+    .await;
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(zendo::core::app::Focus::Note);
     a.tick();
@@ -164,6 +212,9 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
 /// Wait until the note pane shows `doc`.
 pub async fn shows(a: &mut App, root: &Path, doc: &str) {
     let path = root.join(doc);
-    until(a, &format!("the note pane shows {doc}"), |a| a.docs.files().current() == Some(&path) && a.docs.files().opening().is_none()).await;
+    until(a, &format!("the note pane shows {doc}"), |a| {
+        a.docs.library_view().current == Some(&path) && a.docs.library_view().opening.is_none()
+    })
+    .await;
     draw(a, 120, 30);
 }

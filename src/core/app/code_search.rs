@@ -11,7 +11,7 @@ use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
 /// The places of an answer of the kind `kind` about the name `name` show in the Symbols tab of the
 /// find panel (NAV-6, NAV-29).
 pub(crate) fn show(app: &mut App, cmds: &mut Commands, kind: Kind, name: &str, rows: Vec<Symbol>) {
-    let Some(from) = app.docs.files().current().cloned() else {
+    let Some(from) = app.docs.library_view().current.cloned() else {
         return;
     };
     crate::core::app::find::open_find_with(
@@ -49,7 +49,7 @@ pub(crate) fn use_of(name: &str, place: Found) -> Symbol {
 
 /// `code.symbols`: the find panel in its Symbols tab, whose query line takes the query (NAV-29).
 pub(crate) fn open_query(app: &mut App, cmds: &mut Commands) {
-    let Some(from) = app.docs.files().current().cloned() else {
+    let Some(from) = app.docs.library_view().current.cloned() else {
         return;
     };
     crate::core::app::find::open_find_with(

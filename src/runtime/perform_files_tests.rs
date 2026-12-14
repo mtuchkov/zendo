@@ -5,12 +5,28 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 /// The screen of `a`, 100 by 30, as one string.
 fn screen(a: &Driver) -> String {
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-    term.draw(|f| drop(crate::core::app::fit::draw(a, f, crate::runtime::clock::now(), &a.decor().lock().unwrap()))).unwrap();
-    term.backend().buffer().content().iter().map(ratatui::buffer::Cell::symbol).collect()
+    term.draw(|f| {
+        drop(crate::core::app::fit::draw(
+            a,
+            f,
+            crate::runtime::clock::now(),
+            &a.decor().lock().unwrap(),
+        ))
+    })
+    .unwrap();
+    term.backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(ratatui::buffer::Cell::symbol)
+        .collect()
 }
 
 fn key(a: &mut Driver, code: KeyCode) {
-    a.send(crate::core::app::Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)));
+    a.send(crate::core::app::Msg::Key(KeyEvent::new(
+        code,
+        KeyModifiers::NONE,
+    )));
 }
 
 // A6b draft (stage 3a): a file longer than the budget of its windows (lowered to 1 MiB) opens
@@ -25,24 +41,52 @@ fn a_large_file_opens_from_its_windows() {
     let path = root.join("big.log");
     let text: String = (0..300_000).map(|n| format!("log line {n:06}\n")).collect();
     std::fs::write(&path, &text).unwrap();
-    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
+    let config = crate::core::app::Config {
+        root: root.clone(),
+        notes_dir: root.join("docs/notes"),
+        agent: "true".into(),
+        agent_env: Default::default(),
+        offline: true,
+        notes_repo: None,
+        notes_off: None,
+        user_config: root.join("zendo-config.toml"),
+        programs: Default::default(),
+    };
     let mut a = Driver::new(config).unwrap();
     a.context.large = 1 << 20;
-    a.send(crate::core::app::Msg::Resize { width: 100, height: 30 });
+    a.send(crate::core::app::Msg::Resize {
+        width: 100,
+        height: 30,
+    });
     a.open_file(path.clone());
     a.arrange(|app| app.focus = crate::core::app::Focus::Note);
-    assert!(crate::core::app::info::note(&a).is_none() && a.docs.files().body_of(&path).is_none(), "no note holds the text");
+    assert!(
+        crate::core::app::info::note(&a).is_none() && a.docs.body_of(&path).is_none(),
+        "no note holds the text"
+    );
     assert!(screen(&a).contains("log line 000000"), "the head shows");
     key(&mut a, KeyCode::End);
     let end = screen(&a);
-    assert!(end.contains("log line 299999") && !end.contains("loading"), "the tail shows");
+    assert!(
+        end.contains("log line 299999") && !end.contains("loading"),
+        "the tail shows"
+    );
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::Char('i'));
-    assert!(crate::core::app::write_large::writes(&a), "write mode is on (DOC-32)");
+    assert!(
+        crate::core::app::write_large::writes(&a),
+        "write mode is on (DOC-32)"
+    );
     key(&mut a, KeyCode::Char('x'));
-    assert!(std::fs::read_to_string(&path).unwrap() == text, "the file stays as it is until the save");
+    assert!(
+        std::fs::read_to_string(&path).unwrap() == text,
+        "the file stays as it is until the save"
+    );
     key(&mut a, KeyCode::Esc);
-    assert!(std::fs::read_to_string(&path).unwrap() == format!("x{text}"), "the save writes the edit");
+    assert!(
+        std::fs::read_to_string(&path).unwrap() == format!("x{text}"),
+        "the save writes the edit"
+    );
     assert!(screen(&a).contains("xlog line 000000") && !a.docs.large().saving());
 }
 
@@ -59,24 +103,50 @@ fn a_note_that_grows_past_the_budget_stays_open() {
     let grow = notes.join("grow.md");
     std::fs::write(notes.join("other.md"), "# Other\n\nsecond\n").unwrap();
     std::fs::write(&grow, "# Grow\n\nfirst\n").unwrap();
-    let config = crate::core::app::Config { root: root.clone(), notes_dir: notes.clone(), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
+    let config = crate::core::app::Config {
+        root: root.clone(),
+        notes_dir: notes.clone(),
+        agent: "true".into(),
+        agent_env: Default::default(),
+        offline: true,
+        notes_repo: None,
+        notes_off: None,
+        user_config: root.join("zendo-config.toml"),
+        programs: Default::default(),
+    };
     let mut a = Driver::new(config).unwrap();
     a.context.large = 64 << 10;
-    a.send(crate::core::app::Msg::Resize { width: 100, height: 30 });
+    a.send(crate::core::app::Msg::Resize {
+        width: 100,
+        height: 30,
+    });
     a.open_file(grow.clone());
     a.arrange(|app| app.focus = crate::core::app::Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
-    let grown: String = "# Grow\n\nfirst\n".to_string() + &(0..10_000).map(|n| format!("log line {n:06}\n")).collect::<String>();
+    let grown: String = "# Grow\n\nfirst\n".to_string()
+        + &(0..10_000)
+            .map(|n| format!("log line {n:06}\n"))
+            .collect::<String>();
     std::fs::write(&grow, &grown).unwrap();
     a.look();
-    assert_eq!(a.docs.files().current(), Some(&grow), "the screen stays on the note");
-    assert!(a.docs.files().notes().iter().any(|note| note.path == grow), "the note stays in the notes");
+    assert_eq!(
+        a.docs.library_view().current,
+        Some(&grow),
+        "the screen stays on the note"
+    );
+    assert!(
+        a.docs.files().notes().iter().any(|note| note.path == grow),
+        "the note stays in the notes"
+    );
     assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
     key(&mut a, KeyCode::Char('Z'));
     a.save();
     let text = std::fs::read_to_string(&grow).unwrap();
-    assert!(text.contains('Z') && text.contains("log line 009999"), "the key is saved over the text from outside");
+    assert!(
+        text.contains('Z') && text.contains("log line 009999"),
+        "the key is saved over the text from outside"
+    );
     assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
 }
 
@@ -92,30 +162,66 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
     std::fs::create_dir_all(&notes).unwrap();
     let grow = notes.join("grow.md");
     std::fs::write(&grow, "# Grow\n\nfirst **bold** words\n").unwrap();
-    let config = crate::core::app::Config { root: root.clone(), notes_dir: notes.clone(), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
+    let config = crate::core::app::Config {
+        root: root.clone(),
+        notes_dir: notes.clone(),
+        agent: "true".into(),
+        agent_env: Default::default(),
+        offline: true,
+        notes_repo: None,
+        notes_off: None,
+        user_config: root.join("zendo-config.toml"),
+        programs: Default::default(),
+    };
     let mut a = Driver::new(config).unwrap();
     a.context.large = 64 << 10;
     a.arrange(|app| app.machine.plain_past = Some(64 << 10));
-    a.send(crate::core::app::Msg::Resize { width: 100, height: 30 });
+    a.send(crate::core::app::Msg::Resize {
+        width: 100,
+        height: 30,
+    });
     a.open_file(grow.clone());
     a.arrange(|app| app.focus = crate::core::app::Focus::Note);
-    assert!(!screen(&a).contains("**bold**"), "a note within the budget shows its markdown");
-    let grown: String = "# Grow\n\nfirst **bold** words\n".to_string() + &(0..10_000).map(|n| format!("log line {n:06}\n")).collect::<String>();
+    assert!(
+        !screen(&a).contains("**bold**"),
+        "a note within the budget shows its markdown"
+    );
+    let grown: String = "# Grow\n\nfirst **bold** words\n".to_string()
+        + &(0..10_000)
+            .map(|n| format!("log line {n:06}\n"))
+            .collect::<String>();
     std::fs::write(&grow, &grown).unwrap();
     a.look();
     let shown = screen(&a);
-    assert!(shown.contains("**bold**") && shown.contains("# Grow"), "plain rows past the budget");
-    assert_eq!(a.docs.files().current(), Some(&grow), "the screen stays on the note");
+    assert!(
+        shown.contains("**bold**") && shown.contains("# Grow"),
+        "plain rows past the budget"
+    );
+    assert_eq!(
+        a.docs.library_view().current,
+        Some(&grow),
+        "the screen stays on the note"
+    );
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
     // Write mode shows plain rows too (DOC-35, A6W-220): the line under the heading, which the
     // cursor is not on, keeps its marks.
-    assert_eq!(a.docs.writer().editor().row, 0, "the cursor is on the heading");
-    assert!(screen(&a).contains("first **bold** words"), "plain rows in write mode");
+    assert_eq!(
+        a.docs.writer().editor().row,
+        0,
+        "the cursor is on the heading"
+    );
+    assert!(
+        screen(&a).contains("first **bold** words"),
+        "plain rows in write mode"
+    );
     key(&mut a, KeyCode::Char('Z'));
     a.save();
     let text = std::fs::read_to_string(&grow).unwrap();
-    assert!(text.contains('Z') && text.contains("log line 009999"), "the key is saved");
+    assert!(
+        text.contains('Z') && text.contains("log line 009999"),
+        "the key is saved"
+    );
     assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -192,7 +192,10 @@ async fn an_empty_query_lists_the_recent_files() {
     assert_eq!(a.docs.find_view().sel, 0);
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.files().current().cloned()),
+        (
+            a.docs.writer().mode(),
+            a.docs.library_view().current.cloned()
+        ),
         (Mode::Read, Some(root.join(B))),
         "alt-/ enter goes back to the file before"
     );
@@ -333,8 +336,9 @@ async fn a_rename_keeps_the_recent_place() {
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     open(&mut a, &root, C);
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some(PathBuf::from(A)), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some(PathBuf::from(A)),
+        what: 'r',
         works: false,
         at: String::new(),
     });
@@ -406,7 +410,10 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.files().current().cloned()),
+        (
+            a.docs.writer().mode(),
+            a.docs.library_view().current.cloned()
+        ),
         (Mode::Read, Some(root.join("docs/design.md")))
     );
     draw(&mut a, 140, 40);
@@ -438,7 +445,7 @@ async fn esc_changes_nothing() {
         (
             a.docs.writer().mode(),
             a.focus,
-            a.docs.files().current().cloned(),
+            a.docs.library_view().current.cloned(),
             (a.docs.writer().editor().row, a.docs.writer().editor().col)
         ),
         (Mode::Write, Focus::Note, Some(root.join(B)), cursor)
@@ -687,19 +694,21 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let mut a = under_a_terminal(&root);
     a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("src/large.rs")));
     let asked = a.waiting().iter().find_map(|c| match c {
-        Cmd::OpenDocument {
+        Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument {
             ticket,
             path,
             text,
             wrap,
             visible,
-        } => Some(Cmd::OpenDocument {
-            ticket: *ticket,
-            path: path.clone(),
-            text: text.clone(),
-            wrap: *wrap,
-            visible: *visible,
-        }),
+        })) => Some(Cmd::Docs(zendo::core::docs::Cmd::Library(
+            zendo::core::library::Cmd::OpenDocument {
+                ticket: *ticket,
+                path: path.clone(),
+                text: text.clone(),
+                wrap: *wrap,
+                visible: *visible,
+            },
+        ))),
         _ => None,
     });
     let answers = zendo::runtime::perform::perform(
@@ -708,7 +717,14 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     );
     let answer = answers
         .into_iter()
-        .find(|m| matches!(m, Msg::DocumentOpened { .. }))
+        .find(|m| {
+            matches!(
+                m,
+                Msg::Docs(zendo::core::docs::News::Library(
+                    zendo::core::library::News::Opened { .. }
+                ))
+            )
+        })
         .expect("the answer of the open");
     a.commands_of(answer, zendo::runtime::clock::now());
     let in_update = a.docs.writer().renders();

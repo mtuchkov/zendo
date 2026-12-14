@@ -21,7 +21,7 @@ pub(crate) fn update_into(app: &mut App, mut cmds: Commands, msg: Msg, at: At) -
 
 fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     app.now = at;
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Today(at.today())));
+    crate::core::app::library::today(app, cmds);
     // A key that comes while the model waits for the clipboard plays after the paste.
     let held::Told::Back(msg) = app.held.update(held::Ask::Input(Box::new(msg), at)) else { return };
     let msg = *msg;
@@ -82,7 +82,7 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::core::app::files::look_for_new_paths(app, &mut cmds);
     crate::core::app::at_keys::ask_folders(app, &mut cmds);
     crate::core::app::work::ask_delta_head(app, &mut cmds);
-    crate::core::app::files_apply::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskHashes));
+    crate::core::app::library::ask_hashes(app, &mut cmds);
     settle_tree(app, &mut cmds);
     crate::core::app::lsp::follow(app, &mut cmds);
     crate::core::app::note_tabs::colors::follow_whose(app, &mut cmds);
@@ -144,36 +144,25 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
-        Msg::NoteHashed { body, hash } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Hashed { body, hash })),
         Msg::WatchLimit(msg) => crate::core::app::watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
-        Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
-        Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
-        Msg::DocumentOpened { ticket, path, read, kept, refused } => match refused {
-            None => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
-            Some(why) => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),
-        },
-        Msg::LargeOpened { ticket, path, budget } => crate::core::app::read::large::opened(app, cmds, ticket, path, budget),
         Msg::LinkOpen(news) => {
             crate::core::app::link_open::link_open_msg(app, cmds, crate::core::link_open::Msg::News(news));
         }
-        Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::Syntax(msg) => crate::core::app::syntax_question::syntax_msg(app, cmds, msg),
         Msg::Base(msg) => crate::core::app::base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => crate::core::app::cli::codex_hooks::trust_msg(app, cmds, msg),
-        Msg::FoldersListed { parent, names } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => crate::core::app::chip_keys::chip_msg(app, cmds, session, crate::core::chat_input::window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::core::app::work::recap_input(app, cmds, auto, input.map(|input| *input)),
-        Msg::DiskSeen(seen) => crate::core::app::files::disk_seen(app, cmds, *seen),
-        Msg::FilesMarked { ticket, marks } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked { ticket, marks })),
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
         Msg::Docs(news) => match news {
             crate::core::docs::News::Large(news) => crate::core::app::write_large::answer(app, cmds, news),
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
             news @ crate::core::docs::News::Tabs(_) => crate::core::app::note_tabs::colors::whose_found(app, cmds, news),
             news @ crate::core::docs::News::Writes(_) => crate::core::app::files::writes_news(app, cmds, news),
+            crate::core::docs::News::Library(news) => crate::core::app::files::library_news(app, cmds, news),
             news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_) | crate::core::docs::News::Find(_) | crate::core::docs::News::Tree(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news)),
         },
         Msg::FileDone { op, result } => crate::core::app::files_apply::file_done(app, cmds, op, result),
@@ -197,7 +186,6 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::Version(msg) => crate::core::app::upgrade::version_msg(app, cmds, msg),
-        Msg::SyncLabel(label) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Sync(label))),
         Msg::Music(msg) => crate::core::app::music::music_msg(app, cmds, msg),
         Msg::Background(msg) => {
             crate::core::app::background::background_msg(app, cmds, msg);

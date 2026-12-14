@@ -16,13 +16,6 @@ pub enum Cmd {
     Docs(crate::core::docs::Cmd),
     /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6, TICKET-7).
     Cancel(Task, Ticket),
-    /// Read the notes of the folder `dir`, the files `extra` from outside it, and `open` (A6W-91).
-    LoadNotes {
-        ticket: Ticket,
-        dir: PathBuf,
-        extra: Vec<PathBuf>,
-        open: Option<PathBuf>,
-    },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read {
         why: Why,
@@ -32,16 +25,6 @@ pub enum Cmd {
     /// link whose target is there (LINK-3, LINK-7), or give a web address to the program of the
     /// system that opens it (LINK-4).
     LinkOpen(crate::core::link_open::Cmd),
-    /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse
-    /// and wrap as `wrap` says the part of its body that `visible` names, in one command, for a
-    /// document of each size.
-    OpenDocument {
-        ticket: u64,
-        path: PathBuf,
-        text: Option<String>,
-        wrap: Wrap,
-        visible: Visible,
-    },
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
     /// Find the light models on the machine: the one that names sessions and images, and the
@@ -110,15 +93,6 @@ pub enum Cmd {
         prompt: String,
         image: Option<PathBuf>,
     },
-    /// The changes of the worktree `wt` against the merge base with its base, for its recap: the
-    /// chosen one, or none for the default, and the name of the base for the prompt (FILES-93,
-    /// FILES-97).
-    WorktreeDiff {
-        root: PathBuf,
-        wt: PathBuf,
-        base: Option<String>,
-        name: String,
-    },
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
     /// A question of the syntaxes: the search for the extensions that no syntax covers (SYNTAX-1),
@@ -131,8 +105,6 @@ pub enum Cmd {
     /// A question of the machine: the trust of the hooks of zendo in the Codex config
     /// (CODEXCLI-6), or the font recipe (CMD-31).
     Codex(crate::core::codex_trust::Cmd),
-    /// List the folders in the folder `parent` of the repository, for the completion of a path.
-    ListFolders { root: PathBuf, parent: String },
     /// Git for the base window of the worktree changed view (FILES-91 to FILES-95).
     Base(crate::core::base_pick::Cmd),
     /// Highlight the code of a window of a document into the cache of the view, away from the
@@ -162,19 +134,8 @@ pub enum Cmd {
         candidates: Vec<(String, Option<String>)>,
         auto: bool,
     },
-    /// Look at the disk beside the documents: the notes folder, the checkouts, the structure file.
-    LookAtDisk(crate::docs::disk::Look),
     /// A scan or a read of a byte range of a large document, off the loop (A6b draft).
     Large(crate::core::docs::large::LargeCmd),
-    /// Tell which files of `known` (path from `root`, hash of the text) have a different text now;
-    /// the answer returns `ticket` (TICKET-4).
-    HashFiles {
-        ticket: Ticket,
-        root: PathBuf,
-        known: Vec<(String, String)>,
-    },
-    /// Make the hash of a text of the library, off the loop (BUDGET-1).
-    HashNote { body: crate::text::shared::Shared },
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
@@ -219,40 +180,6 @@ pub enum Why {
     Tab(PathBuf),
 }
 
-/// An operation on a file of the repository, from the file tree or the notes list.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FileOp {
-    Delete {
-        path: PathBuf,
-    },
-    /// Rename or move: the runtime makes the folder of `target`, and refuses a target that is
-    /// there. `done` is the word for the message, "renamed" or "moved"; none for a move that the
-    /// model made by itself and shows already.
-    Move {
-        old: PathBuf,
-        target: PathBuf,
-        done: Option<&'static str>,
-    },
-    /// A new file: a markdown note gets `title` in the text of `template`, or alone; a file with
-    /// no title is empty. The runtime refuses a path that is there.
-    Make {
-        path: PathBuf,
-        title: Option<String>,
-        template: Option<PathBuf>,
-    },
-    MakeFolder {
-        path: PathBuf,
-    },
-}
-
-/// Why the runtime did not do a file operation.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Refusal {
-    /// A file with the name of the target is there.
-    Exists,
-    Failed(String),
-}
-
 /// A file of zendo itself in `.zendo`, whole in one write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Own {
@@ -275,10 +202,6 @@ pub(crate) mod own_text;
 
 #[path = "cmd_order.rs"]
 mod order;
-
-#[path = "cmd_wrap.rs"]
-mod wrap;
-pub use wrap::{Visible, Wrap};
 
 #[path = "cmd_setting.rs"]
 mod setting;

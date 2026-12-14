@@ -27,7 +27,7 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
     let width = area.width.saturating_sub(4).min(110);
     let inner = Rect { x: area.x + (area.width - width) / 2, y: area.y, width, height: area.height };
     let [head, sub, _, body] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Length(1), Constraint::Min(1)]).areas(inner);
-    let path = app.docs.files().current().map_or(std::path::Path::new(""), |p| p.as_path());
+    let path = app.docs.library_view().current.map_or(std::path::Path::new(""), |p| p.as_path());
     let diffed = app.docs.work().diffed(path);
     DeltaPlan { inner, head, sub, body, key: diffed.map(|d| d.key), rows: diffed.and_then(|d| d.rows) }
 }
@@ -44,7 +44,7 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let dim = Style::new().fg(t.dim);
     let focused = app.focus == Focus::Delta;
 
-    let name = app.docs.files().current().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = app.docs.library_view().current.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     f.render_widget(Paragraph::new(Line::styled(name, Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), head);
     let ask = format!("{} ask", app.keys.first(crate::keys::Pane::Delta, "ask"));
     f.render_widget(Paragraph::new(Line::styled(ask.clone(), Style::new().fg(if focused { t.acc } else { t.dim }))), Rect { x: head.right().saturating_sub(ask.width() as u16), width: ask.width() as u16, ..head });

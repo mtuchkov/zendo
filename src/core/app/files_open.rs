@@ -7,20 +7,18 @@ use super::*;
 pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>) {
     crate::core::app::read::large::opens(app, cmds, &path);
     let (wrap, visible) = (wrap_of(app, &path), visible_of(app));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Asked { ticket, wrap }));
-    cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap, visible });
+    // The library asks for the open with its command, after the commands of the root (DOC-9).
+    crate::core::app::library::ask_open(app, cmds, (ticket, path, text), (wrap, visible));
 }
 
 /// The reader goes to `place` when the document that opens comes: its open renders the screen
 /// there, also when it was asked for already (DOC-9).
-pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: crate::core::app::Place) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WhenOpen(place)));
-    let (now, opening) = (visible_of(app), app.docs.files().opening().cloned());
+pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: crate::core::shared::Place) {
+    crate::core::app::library::when_open(app, cmds, place);
+    let (now, opening) = (visible_of(app), app.docs.library_view().opening.cloned());
     for cmd in &mut cmds.files {
-        if let Cmd::OpenDocument { path, visible, .. } = cmd
-            && Some(&*path) == opening.as_ref()
-        {
-            *visible = now;
+        if let (Cmd::Docs(cmd), Some(opening)) = (cmd, &opening) {
+            cmd.see_from(opening, now);
         }
     }
 }
@@ -29,12 +27,12 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: crate::core::
 /// text of a place, else its row, which stands for a line of a document that opens; with the rows
 /// of the screen above it, as the place puts the view.
 fn visible_of(app: &App) -> crate::core::app::Visible {
-    use crate::core::app::Place;
+    use crate::core::shared::Place;
     let lay = crate::core::ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     let height = usize::from(crate::core::ui::read_area(app, area).1.height);
     let lead = crate::core::editor::JUMP_LEAD;
-    let (line, lead) = match app.docs.files().place() {
+    let (line, lead) = match app.docs.library_view().place {
         Some(Place::Line(line) | Place::LinkLine(line) | Place::Row(line) | Place::Step { line, .. } | Place::Name { line, .. }) => (*line, lead),
         Some(Place::At { scroll, row, text, .. }) => (text.map_or(*row, |(line, _)| line), row.saturating_sub(*scroll)),
         None => (0, 0),
@@ -45,9 +43,9 @@ fn visible_of(app: &App) -> crate::core::app::Visible {
 /// The width of the read view changed while a document opens: its open goes again at the new
 /// width (DOC-14).
 pub(crate) fn rewrap(app: &mut App, cmds: &mut Commands) {
-    if let Some(path) = app.docs.files().opening().cloned() {
-        let (wrap, at) = (wrap_of(app, &path), app.now.instant);
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WrapOpen { wrap, at }));
+    if let Some(path) = app.docs.library_view().opening.cloned() {
+        let wrap = wrap_of(app, &path);
+        crate::core::app::library::wrap_open(app, cmds, wrap);
     }
 }
 
@@ -65,20 +63,10 @@ fn wrap_of(app: &App, path: &Path) -> crate::core::app::Wrap {
     }
 }
 
-/// The answer of the open `ticket`: when it is of the open of now, `path` is the current
-/// document, its blocks are in the model, and the view goes to the place of the open.
-pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, read: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>>) {
-    if app.docs.files().opening() != Some(&path) {
-        return;
-    }
-    let write = app.docs.files().writes_when_open();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Opened { ticket, path: path.clone(), read }));
-    if app.docs.files().current() != Some(&path) || app.docs.files().opening().is_some() {
-        return;
-    }
-    if let Some(kept) = kept {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept }));
-    }
+/// The answer of the open of now came, as the library tells it: its document is the current one,
+/// the editor has its blocks, and the view goes to the place of the open; with `write`, write mode
+/// starts on a new file (DOC-9, FILES-19).
+pub(crate) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     // The rows of the model come from the blocks before the place of the open needs them, at the
     // top of the view and with no render of a window: the screen at the place of the open is the
     // one that the open rendered, and the loop of the UI renders no block (DOC-9).
@@ -91,22 +79,6 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     if write {
         crate::core::app::files::start_write(app, cmds, false);
     }
-}
-
-/// The open of `path` could not read its file, for the reason `why`: the file shows with no
-/// text, the reason shows, and `i` starts no new note over it (FAIL-6, S71-21).
-pub(crate) fn open_refused(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, why: String) {
-    if app.docs.files().opening() != Some(&path) {
-        return;
-    }
-    document_opened(app, cmds, ticket, path.clone(), None, None);
-    // A refusal of an earlier ticket of the open is old: the open of now still waits (B4B-284).
-    if app.docs.files().opening().is_some() || app.docs.files().current() != Some(&path) {
-        return;
-    }
-    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Refused { path, why: why.clone() }));
-    crate::core::app::info::flash(app, format!("{name}: {why}"));
 }
 
 /// The document of the open shows: the tree follows it, the view and the work go to its top, the
@@ -140,12 +112,13 @@ pub(crate) fn unsay_no_line(app: &mut App, line: usize) {
 /// The place of the open applies, when the document shows.
 pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // The place is in the open document: it waits while the float has the view, and while the
-    // document opens (DOC-12); in a large document, until its scan counted its lines (A6W-92).
+    // document opens (the library keeps it, DOC-12); in a large document, until its scan counted
+    // its lines (A6W-92).
     let large = crate::core::app::read::large::lines(app);
-    if (crate::core::app::info::note(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() || app.docs.files().opening().is_some() {
+    if (crate::core::app::info::note(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() {
         return;
     }
-    let place = crate::core::app::docs_calls::files(app, cmds, crate::core::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
+    let place = crate::core::app::library::take_place(app, cmds);
     match place {
         None => {}
         // A row of a large document is its line.

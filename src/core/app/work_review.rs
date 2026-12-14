@@ -64,8 +64,9 @@ pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
 pub fn drop_old_review(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let here = app
         .docs
-        .files()
-        .current_path()
+        .library_view()
+        .current
+        .map(std::path::PathBuf::as_path)
         .map(|p| crate::core::app::info::rel(app, p));
     crate::core::app::events::agent_msg(
         app,
@@ -112,7 +113,6 @@ fn start_review(app: &mut App, cmds: &mut crate::core::app::Commands, rel: Strin
     // The text of the model: the review is of a document that was open in this run.
     let Some(text) = app
         .docs
-        .files()
         .body_of(&app.cfg.root.join(&rel))
         .map(str::to_string)
     else {

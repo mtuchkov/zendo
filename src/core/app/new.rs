@@ -98,7 +98,7 @@ fn log_trust(app: &App, cmds: &mut Commands) {
 /// one that the runtime gives this app (`runtime::app_identity`). The first frame draws from this model and waits for none of them
 /// (CORE-6, CORE-7, ZENDO-2).
 pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
-    let files = Files::blank(Store::new(cfg.root.clone(), cfg.notes_dir.clone()), at);
+    let docs = crate::core::docs::Docs::of(cfg.root.clone(), cfg.notes_dir.clone(), at);
     let (keys, key_problems) = user.keymap_in(&machine.locks);
     let kind = crate::setup::config::kind_of(&cfg.agent);
     let naming_off = light_off(&cfg, "name_models");
@@ -114,7 +114,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         identity,
         now: at,
         cfg,
-        docs: crate::core::docs::Docs::of(files),
+        docs,
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap.clone()),
         width_default: user.width.unwrap_or(crate::core::ui::COLUMN).clamp(30, 300),
@@ -207,7 +207,7 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     app.docs.update(crate::core::docs::Msg::Logs(crate::core::logs::Msg::Loaded(logs)), app.now);
     let drafts = app.state.drafts.clone();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Load(drafts)));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::FollowAtLook));
+    crate::core::app::library::follow_at_look(app, cmds);
     let moves = app.state.moves.iter().map(|(old, new)| (PathBuf::from(old), PathBuf::from(new))).collect();
     super::tree::own_moves(app, cmds, moves);
     crate::core::app::files::look_now(app, cmds);
@@ -268,11 +268,11 @@ fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
     if app.start_waits != 0 {
         return;
     }
-    let seen = app.docs.files().current().cloned();
+    let seen = app.docs.library_view().current.cloned();
     crate::core::app::find::started(app, cmds, seen);
     if app.state.tree {
         crate::core::app::info::scan_tree(app, cmds);
-        if app.docs.files().current().is_none() {
+        if app.docs.library_view().current.is_none() {
             app.focus = Focus::Tree;
         }
     }

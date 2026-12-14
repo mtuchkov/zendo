@@ -23,6 +23,17 @@ pub mod latest;
 pub use latest::{Latest, Ticket};
 pub mod renamed;
 pub use renamed::renamed;
+pub mod changed;
+pub use changed::Changed;
+pub mod file_op;
+pub use file_op::{FileOp, Refusal};
+pub mod other;
+pub use other::Other;
+pub mod place;
+pub mod rank;
+pub use place::{Place, StepOutput};
+pub mod wrap;
+pub use wrap::{Visible, Wrap};
 
 /// A step of the undo history of the document that waits for its writes: the root takes it,
 /// and the writes hold it until no write of the path waits (UNDO-12).
@@ -81,7 +92,11 @@ pub struct ToolUse {
 pub enum Item {
     User(String),
     Agent(String),
-    Tools { uses: Vec<ToolUse>, started: Instant, took: Option<Duration> },
+    Tools {
+        uses: Vec<ToolUse>,
+        started: Instant,
+        took: Option<Duration>,
+    },
     Blocked(String),
     Info(String),
     Error(String),
@@ -136,7 +151,12 @@ pub struct Ask {
 impl Ask {
     pub fn new(request: u64, questions: Vec<Question>) -> Self {
         let picks = vec![Pick::default(); questions.len()];
-        Ask { request, questions, picks, ..Default::default() }
+        Ask {
+            request,
+            questions,
+            picks,
+            ..Default::default()
+        }
     }
 
     /// The question that waits for the user.

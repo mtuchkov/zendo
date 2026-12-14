@@ -316,7 +316,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
     assert!(today < t && t < older && older < o, "{text}");
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.files().current().cloned(),
+        a.docs.library_view().current.cloned(),
         Some(root.join("docs/notes/2026-11-18-today.md"))
     );
     let _ = std::fs::remove_dir_all(&root);

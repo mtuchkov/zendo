@@ -17,8 +17,8 @@ pub fn top_branch(app: &App, pass: Pass) -> Option<String> {
 /// The branch of the checkout of the active agent session: its worktree, or the main checkout
 /// while it has none (FILES-59).
 fn session_branch(app: &App) -> Option<String> {
-    match app.docs.files().worktree_of(app.state.session) {
-        Some(wt) => app.docs.files().branch_at(&app.cfg.root.join(wt)),
+    match app.docs.worktree_of(app.state.session) {
+        Some(wt) => app.docs.branch_at(&app.cfg.root.join(wt)),
         None => main_branch(app),
     }
 }
@@ -28,13 +28,17 @@ fn session_branch(app: &App) -> Option<String> {
 /// the session (FILES-49, FILES-62).
 pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
     let path = match (
-        app.docs.files().peek().on(),
+        app.docs.library_view().peek,
         app.docs.writer().seen(pass).mode(),
     ) {
         (Some(Other::Main), _) => return Some("main".into()),
         (Some(Other::Disk), _) => return main_branch(app),
         (None, Mode::Write) => app.docs.writer().seen(pass).path().map(PathBuf::as_path),
-        (None, _) => app.docs.files().current_path(),
+        (None, _) => app
+            .docs
+            .library_view()
+            .current
+            .map(std::path::PathBuf::as_path),
     };
     path.map_or_else(|| session_branch(app), |p| branch_at(app, p))
 }
@@ -50,12 +54,12 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
         .map(|a| a.path().to_path_buf());
     let recent = app.state.recent.iter().map(|o| root.join(&o.path));
     let docs = app.state.session_docs.iter().map(|(n, last)| {
-        root.join(app.docs.files().worktree_of(*n).unwrap_or_default())
+        root.join(app.docs.worktree_of(*n).unwrap_or_default())
             .join(&last.path)
     });
     // The documents of the tabs, in the checkout of their session (TABS-19).
     let tab = |n: usize, d: &crate::setup::state::LastDoc| {
-        root.join(app.docs.files().worktree_of(n).unwrap_or_default())
+        root.join(app.docs.worktree_of(n).unwrap_or_default())
             .join(&d.path)
     };
     let tabs = app
@@ -89,7 +93,7 @@ pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
     let view = app.docs.tree_view().worktree.map(|wt| root.join(wt));
     let docs = [
         app.docs.writer().path().cloned(),
-        app.docs.files().current().cloned(),
+        app.docs.library_view().current.cloned(),
     ];
     let outside = |p: &PathBuf| {
         p.strip_prefix(root).map_or(true, |rel| {
@@ -110,7 +114,7 @@ fn view_branch(app: &App) -> Option<String> {
     match tree.view.is_worktree() {
         true => tree
             .worktree
-            .and_then(|wt| app.docs.files().branch_at(&app.cfg.root.join(wt))),
+            .and_then(|wt| app.docs.branch_at(&app.cfg.root.join(wt))),
         false => main_branch(app),
     }
 }
@@ -123,11 +127,11 @@ fn branch_at(app: &App, p: &Path) -> Option<String> {
         .map(|r| r.to_string_lossy().into_owned());
     match rel {
         Some(r) if worktree::split(&r).is_none() => main_branch(app),
-        _ => app.docs.files().branch_at(p),
+        _ => app.docs.branch_at(p),
     }
 }
 
 /// The branch of the main checkout, as the last look at the disk found it (FILES-65).
 fn main_branch(app: &App) -> Option<String> {
-    app.docs.files().branch_at(&app.cfg.root)
+    app.docs.branch_at(&app.cfg.root)
 }

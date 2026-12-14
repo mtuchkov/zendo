@@ -2,7 +2,7 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::app::{App, ComposerMsg, ComposerOut, FilesMsg};
+use crate::core::app::{App, ComposerMsg, ComposerOut};
 use crate::core::docs::Msg as DocsMsg;
 
 impl Driver {
@@ -29,8 +29,8 @@ impl Driver {
     }
 
     /// A message of the library.
-    pub fn files(&mut self, msg: FilesMsg) {
-        self.docs_msg(DocsMsg::Files(msg));
+    pub fn files(&mut self, msg: crate::core::library::Msg) {
+        self.docs_msg(DocsMsg::Library(msg));
     }
 
     /// A message of the chat input of the active agent session; its outs come back.

@@ -438,7 +438,10 @@ fn one_note(old: &Path) -> (crate::core::app::App, crate::core::app::Commands) {
     let ticket = loads
         .iter()
         .find_map(|command| {
-            if let Cmd::LoadNotes { ticket, .. } = command {
+            if let Cmd::Docs(crate::core::docs::Cmd::Library(
+                crate::core::library::Cmd::LoadNotes { ticket, .. },
+            )) = command
+            {
                 Some(*ticket)
             } else {
                 None
@@ -462,7 +465,14 @@ async fn pump(
     let run = |commands: Vec<Cmd>| {
         commands
             .into_iter()
-            .filter(|command| !matches!(command, Cmd::LoadNotes { .. }))
+            .filter(|command| {
+                !matches!(
+                    command,
+                    Cmd::Docs(crate::core::docs::Cmd::Library(
+                        crate::core::library::Cmd::LoadNotes { .. }
+                    ))
+                )
+            })
             .for_each(|command| executor.run(command))
     };
     run(commands);

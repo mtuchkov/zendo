@@ -9,7 +9,7 @@ use std::ops::Range;
 pub(super) fn fit_document(app: &mut App, cmds: &mut Commands, pass: Pass, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let Some(note) = crate::core::app::info::note(app) else {
         // A peek that waits for its version keeps the blocks: a key that ends it fits first.
-        if app.docs.writer().seen(pass).document().is_some() && app.docs.files().peek().on().is_none() {
+        if app.docs.writer().seen(pass).document().is_some() && app.docs.library_view().peek.is_none() {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NoDocument));
         }
         return None;
@@ -219,11 +219,11 @@ fn window_of(app: &App, pass: Pass, height: usize) -> Range<usize> {
 /// document reaches the held text as a change of the library (`Docs::loaded`).
 pub(crate) fn hold_document(app: &mut App, cmds: &mut Commands) {
     // The document of the library, not the version that the user peeks at (FILES-45).
-    let Some(path) = app.docs.files().current().cloned() else { return };
+    let Some(path) = app.docs.library_view().current.cloned() else { return };
     if app.docs.writer().held().is_some_and(|(held, _)| held == path) {
         return;
     }
-    let Some(text) = app.docs.files().text_of(&path) else { return };
+    let Some(text) = app.docs.text_of(&path) else { return };
     let text = text.trim_end_matches('\n').to_string();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Hold { path, text }));
 }

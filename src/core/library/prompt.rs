@@ -22,7 +22,10 @@ impl FilePrompt {
     pub fn field(&self) -> Option<&Field> {
         match self {
             FilePrompt::Delete(_) => None,
-            FilePrompt::Rename(_, t) | FilePrompt::Move(_, t) | FilePrompt::NewFile(t) | FilePrompt::NewFolder(t) => Some(t),
+            FilePrompt::Rename(_, t)
+            | FilePrompt::Move(_, t)
+            | FilePrompt::NewFile(t)
+            | FilePrompt::NewFolder(t) => Some(t),
         }
     }
 
@@ -32,16 +35,27 @@ impl FilePrompt {
     /// place that the move frees; each cursor stays at its place, and `undo` takes the follow back
     /// (B4B-281, B4B-310, B4B-311, B4B-321, B4B-322).
     pub(super) fn moved(&mut self, old: &Path, new: &Path) {
-        let follow = |path: &Path| path.strip_prefix(old).ok().map(|rest| if rest.as_os_str().is_empty() { new.to_path_buf() } else { new.join(rest) });
+        let follow = |path: &Path| {
+            path.strip_prefix(old).ok().map(|rest| {
+                if rest.as_os_str().is_empty() {
+                    new.to_path_buf()
+                } else {
+                    new.join(rest)
+                }
+            })
+        };
         if let FilePrompt::Rename(rel, name) = self
             && rel == old
-            && rel.file_name().is_some_and(|n| n.to_string_lossy() == name.text())
+            && rel
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy() == name.text())
         {
             // The name keeps the column of its cursor (B4B-321).
             let at = name.cursor();
             name.replace_at(&new.file_name().unwrap_or_default().to_string_lossy(), at);
         }
-        if let FilePrompt::Delete(rel) | FilePrompt::Rename(rel, _) | FilePrompt::Move(rel, _) = self
+        if let FilePrompt::Delete(rel) | FilePrompt::Rename(rel, _) | FilePrompt::Move(rel, _) =
+            self
             && let Some(to) = follow(rel)
         {
             *rel = to;
@@ -50,7 +64,9 @@ impl FilePrompt {
         match self {
             // The folder that the file goes to is there: it follows also as a whole.
             FilePrompt::Move(_, text) => follow_text(text, (&old, &new), true),
-            FilePrompt::NewFile(text) | FilePrompt::NewFolder(text) => follow_text(text, (&old, &new), false),
+            FilePrompt::NewFile(text) | FilePrompt::NewFolder(text) => {
+                follow_text(text, (&old, &new), false)
+            }
             FilePrompt::Delete(_) | FilePrompt::Rename(..) => {}
         }
     }
@@ -58,7 +74,10 @@ impl FilePrompt {
     pub(super) fn field_mut(&mut self) -> Option<&mut Field> {
         match self {
             FilePrompt::Delete(_) => None,
-            FilePrompt::Rename(_, t) | FilePrompt::Move(_, t) | FilePrompt::NewFile(t) | FilePrompt::NewFolder(t) => Some(t),
+            FilePrompt::Rename(_, t)
+            | FilePrompt::Move(_, t)
+            | FilePrompt::NewFile(t)
+            | FilePrompt::NewFolder(t) => Some(t),
         }
     }
 }
@@ -67,12 +86,18 @@ impl FilePrompt {
 /// whole path with `whole`, else only a path inside it. The cursor keeps its place after the moved
 /// part, or its column inside it, at most the end of the new part (B4B-311).
 fn follow_text(text: &mut Field, (old, new): (&str, &str), whole: bool) {
-    let Some(rest) = text.text().strip_prefix(old) else { return };
+    let Some(rest) = text.text().strip_prefix(old) else {
+        return;
+    };
     if !(rest.starts_with('/') || whole && rest.is_empty()) {
         return;
     }
     let (moved, cursor) = (old.chars().count(), text.cursor());
-    let at = if cursor >= moved { cursor + new.chars().count() - moved } else { cursor.min(new.chars().count()) };
+    let at = if cursor >= moved {
+        cursor + new.chars().count() - moved
+    } else {
+        cursor.min(new.chars().count())
+    };
     // The follow is one change of the field, which `undo` takes back (UNDO-1, B4B-322).
     text.replace_at(&format!("{new}{rest}"), at);
 }

@@ -4,8 +4,25 @@ use crate::keys::WriteAct;
 
 pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Option<WriteAct>) {
     // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
-    let edits = |a: &WriteAct| matches!(a, WriteAct::Left | WriteAct::Right | WriteAct::Up | WriteAct::Down | WriteAct::PageUp | WriteAct::PageDown | WriteAct::Newline | WriteAct::Backspace | WriteAct::Delete);
-    let plain = || app.keys.get::<WriteAct>(&crate::keys::plain(&k)).filter(edits);
+    let edits = |a: &WriteAct| {
+        matches!(
+            a,
+            WriteAct::Left
+                | WriteAct::Right
+                | WriteAct::Up
+                | WriteAct::Down
+                | WriteAct::PageUp
+                | WriteAct::PageDown
+                | WriteAct::Newline
+                | WriteAct::Backspace
+                | WriteAct::Delete
+        )
+    };
+    let plain = || {
+        app.keys
+            .get::<WriteAct>(&crate::keys::plain(&k))
+            .filter(edits)
+    };
     let act = act.or_else(|| crate::keys::typed(&k).is_none().then(plain).flatten());
     if crate::core::app::write_large::key(app, cmds, &k, act) {
         return;
@@ -18,7 +35,11 @@ pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         None => write_key(app, cmds, k),
     };
     if edited {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+        crate::core::app::files_apply::docs_msg(
+            app,
+            cmds,
+            crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)),
+        );
     }
 }
 
@@ -48,14 +69,23 @@ fn write_action(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool>
 fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
     use crate::core::editor::Msg as Edit;
     let page = crate::core::app::fit::view_height(app) as isize - 2;
-    let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
+    let rows = [
+        (WriteAct::Up, -1),
+        (WriteAct::Down, 1),
+        (WriteAct::PageUp, -page),
+        (WriteAct::PageDown, page),
+    ];
     if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
         edit(app, cmds, Edit::Unselect);
         crate::core::app::fit::reach(app, cmds, *delta);
         crate::core::app::write_rows::write_vertical(app, cmds, *delta);
         return Some(false);
     }
-    let prose = !app.docs.writer().file().is_some_and(crate::text::code::is_code);
+    let prose = !app
+        .docs
+        .writer()
+        .file()
+        .is_some_and(crate::text::code::is_code);
     let msg = match a {
         // Prose goes on with the list and closes a fence; code keeps the indent of the line.
         WriteAct::Newline => Edit::Newline { prose },
@@ -66,7 +96,9 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         WriteAct::Paste => {
             // The text goes into the editor when the runtime has read the clipboard.
             app.held.update(held::Ask::Hold(app.now.instant));
-            cmds.push(Cmd::ReadClipboard { into: PasteInto::Editor });
+            cmds.push(Cmd::ReadClipboard {
+                into: PasteInto::Editor,
+            });
             return None;
         }
         WriteAct::Indent => Edit::Indent,
@@ -88,11 +120,27 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
 
 /// A key with no action: the char that it types. True when the text changed.
 fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
-    let Some(c) = crate::keys::typed(&k) else { return false };
+    let Some(c) = crate::keys::typed(&k) else {
+        return false;
+    };
     let width = crate::core::app::fit::text_width(app);
-    let prose = !app.docs.writer().file().is_some_and(crate::text::code::is_code);
+    let prose = !app
+        .docs
+        .writer()
+        .file()
+        .is_some_and(crate::text::code::is_code);
     let (today, dates) = (app.now.today(), app.machine.dates);
-    edit(app, cmds, crate::core::editor::Msg::Type { c, prose, width, today, dates });
+    edit(
+        app,
+        cmds,
+        crate::core::editor::Msg::Type {
+            c,
+            prose,
+            width,
+            today,
+            dates,
+        },
+    );
     true
 }
 
@@ -101,17 +149,38 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
 fn edit(app: &mut App, cmds: &mut Commands, msg: crate::core::editor::Msg) -> Option<bool> {
     use crate::core::editor::Out;
     let mut edited = false;
-    for out in crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(msg)) {
+    for out in
+        crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(msg))
+    {
         match out {
             crate::core::docs::Out::Editor(Out::Edited) => edited = true,
             crate::core::docs::Out::Editor(Out::Copy(text)) => cmds.copy(text),
             crate::core::docs::Out::Editor(Out::Unused) => return None,
             // A command of the editor goes with the commands of the root, and the other outs of
             // the editor go where `docs_said` names their readers.
-            out @ (crate::core::docs::Out::Do(_) | crate::core::docs::Out::Editor(Out::Do(_) | Out::History { .. } | Out::SaveText(_) | Out::Steps(_) | Out::OnAnnotation)) => crate::core::app::files_apply::docs_said(app, cmds, out),
+            out @ (crate::core::docs::Out::Do(_)
+            | crate::core::docs::Out::Editor(
+                Out::Do(_)
+                | Out::History { .. }
+                | Out::SaveText(_)
+                | Out::Steps(_)
+                | Out::OnAnnotation,
+            )) => crate::core::app::files_apply::docs_said(app, cmds, out),
             // The docs group gives a message of the editor to the editor alone, so no other child
             // tells anything here; what one would tell, the root does as for any message.
-            out @ (crate::core::docs::Out::Files(_) | crate::core::docs::Out::Find(_) | crate::core::docs::Out::Tree(_) | crate::core::docs::Out::Work(_) | crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Tabs(_) | crate::core::docs::Out::Logs | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Write(_) | crate::core::docs::Out::Cmd(_) | crate::core::docs::Out::Large(_) | crate::core::docs::Out::TabsCancel { .. } | crate::core::docs::Out::Explain { .. }) => {
+            out @ (crate::core::docs::Out::Library(_)
+            | crate::core::docs::Out::Find(_)
+            | crate::core::docs::Out::Tree(_)
+            | crate::core::docs::Out::Work(_)
+            | crate::core::docs::Out::Writes(_)
+            | crate::core::docs::Out::Tabs(_)
+            | crate::core::docs::Out::Logs
+            | crate::core::docs::Out::Typed(_)
+            | crate::core::docs::Out::Write(_)
+            | crate::core::docs::Out::Cmd(_)
+            | crate::core::docs::Out::Large(_)
+            | crate::core::docs::Out::TabsCancel { .. }
+            | crate::core::docs::Out::Explain { .. }) => {
                 crate::core::app::files_apply::docs_said(app, cmds, out)
             }
         }

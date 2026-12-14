@@ -1,10 +1,10 @@
 //! `f3` a new file and `f4` a new folder, from the file tree. The field starts with the folder of the
 //! selection; `tab` completes a folder name.
-use super::{Effect, FilePrompt, Files};
-use crate::core::app::FileOp;
+use super::{FilePrompt, Library, Out};
+use crate::core::shared::FileOp;
 use std::path::{Path, PathBuf};
 
-impl Files {
+impl Library {
     /// `f3` or `f4` in the tree.
     /// `at`: the folder of the selection of the tree, with a `/` at the end; empty at the root.
     pub(super) fn ask_new(&mut self, folder: bool, at: String) {
@@ -16,13 +16,13 @@ impl Files {
     }
 
     /// A new file; a name without an extension is a markdown note with its title.
-    pub(super) fn make_file(&mut self, root: &Path, text: &str) -> Option<Effect> {
+    pub(super) fn make_file(&mut self, root: &Path, text: &str) -> Option<Out> {
         let path = match inside(root, text) {
             Ok(p) if text.ends_with('/') => {
-                return Effect::flash(format!("give a file name after {}", p.display()));
+                return Out::flash(format!("give a file name after {}", p.display()));
             }
             Ok(p) => p,
-            Err(e) => return Effect::flash(e),
+            Err(e) => return Out::flash(e),
         };
         let path = if path.extension().is_none() {
             path.with_extension("md")
@@ -40,7 +40,7 @@ impl Files {
             .and_then(|st| st.template_for(rel))
             .map(|t| root.join(t));
         let title = markdown.then(|| title_of_name(&path));
-        Some(Effect::Do(FileOp::Make {
+        Some(Out::File(FileOp::Make {
             path,
             title,
             template,
@@ -54,12 +54,12 @@ impl Files {
     }
 
     /// A new folder. The text view shows it, also while it is empty (FILES-17).
-    pub(super) fn make_folder(&mut self, root: &Path, text: &str) -> Option<Effect> {
+    pub(super) fn make_folder(&mut self, root: &Path, text: &str) -> Option<Out> {
         let path = match inside(root, text) {
             Ok(p) => p,
-            Err(e) => return Effect::flash(e),
+            Err(e) => return Out::flash(e),
         };
-        Some(Effect::Do(FileOp::MakeFolder { path }))
+        Some(Out::File(FileOp::MakeFolder { path }))
     }
 }
 

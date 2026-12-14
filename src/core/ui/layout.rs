@@ -77,7 +77,7 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
         Side::Chat => app.agent.view().shown(),
-        Side::Delta => app.docs.work_view().open && app.docs.files().current().is_some() && app.agent.view().pinned().is_none(),
+        Side::Delta => app.docs.work_view().open && app.docs.library_view().current.is_some() && app.agent.view().pinned().is_none(),
         Side::Theme => app.picker.view().list.is_some(),
     };
     let all = [Side::Tree, Side::Chat, Side::Delta, Side::Theme];
@@ -130,9 +130,9 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
         _ => match app.agent.view().pinned() {
             Some(ALL_KEY) => format!("{} · all notes", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
-            _ if app.docs.files().peek().on().is_some() => {
-                let doc = app.docs.files().current().and_then(|p| crate::core::app::version::doc_rel(app, p)).unwrap_or_default();
-                format!("{} · {doc}", app.docs.files().peek().on().map_or("", |o| o.name()))
+            _ if app.docs.library_view().peek.is_some() => {
+                let doc = app.docs.library_view().current.and_then(|p| crate::core::app::version::doc_rel(app, p)).unwrap_or_default();
+                format!("{} · {doc}", app.docs.library_view().peek.map_or("", |o| o.name()))
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
             _ => crate::core::app::info::note(app).map(|n| crate::docs::tree::worktree::in_worktree(&crate::core::app::info::rel(app, &n.path))).unwrap_or_else(|| crate::core::app::info::rel(app, &app.cfg.notes_dir)),

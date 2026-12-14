@@ -140,7 +140,7 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
     crate::core::app::note_tabs::sync_active_tab(app, cmds);
     let shows = !app.picker.open() && app.docs.writer().float().is_none() && app.focus != Focus::Tree && app.agent.cli().view().is_none();
-    let Some(path) = app.docs.files().current().cloned().filter(|_| shows) else { return };
+    let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else { return };
     crate::core::app::version::track_session_doc(app, cmds, &path);
     find_msg(app, cmds, FindMsg::Seen(path));
 }
@@ -220,8 +220,8 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
 /// The forms of a requirement ID: the `tag_patterns` of `project-structure.toml` that compile;
 /// the panel takes the default when none is left (FIND-34, FIND-35).
 fn id_patterns(app: &App) -> Vec<regex::Regex> {
-    let set = app.docs.files().structure().and_then(|s| s.project.tag_patterns.clone());
-    set.into_iter().flatten().filter_map(|p| regex::Regex::new(&p).ok()).collect()
+    let set = app.docs.tag_patterns();
+    set.into_iter().filter_map(|p| regex::Regex::new(&p).ok()).collect()
 }
 
 /// A message of the find panel, which the docs group gives to it.
@@ -260,15 +260,14 @@ fn notes_dirs(app: &App) -> Vec<PathBuf> {
 /// files of the state with whether each is there, the documents with their titles, and the open
 /// document (FIND-2, FIND-4, FIND-7).
 fn make_find_list(app: &mut App, cmds: &mut Commands) {
-    let files = app.docs.files();
     let recent = app.state.recent.iter().map(|o| {
         let path = app.cfg.root.join(&o.path);
-        let there = files.is_there(&path);
+        let there = app.docs.is_there(&path);
         (path, o.at, there)
     });
     let recent = recent.collect();
-    let notes = files.notes().iter().map(|n| (n.path.clone(), n.title.clone())).collect();
-    let open = files.current().cloned();
+    let notes = app.docs.titles();
+    let open = app.docs.library_view().current.cloned();
     // The recent files past the places that zendo keeps sort after the others, by their place (FIND-61).
     find_msg(app, cmds, FindMsg::List { recent, notes, open, places: RECENT });
 }

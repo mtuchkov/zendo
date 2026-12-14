@@ -3,7 +3,7 @@
 //! asked later reads after the write in the ordered lane (S75-4); each write keeps its own load
 //! (S75-9), until no write of its path waits (S75-12).
 use super::Docs;
-use crate::core::app::Ticket;
+use crate::core::shared::Ticket;
 use crate::core::writes::{Msg as WritesMsg, News, Out as WritesOut};
 use crate::text::shared::Shared;
 use std::collections::{HashMap, VecDeque};
@@ -99,7 +99,7 @@ pub(super) fn seen_failed(
     ticket: Ticket,
     (notes, gone, busy): (&[crate::docs::notes::Note], &[PathBuf], &[PathBuf]),
 ) {
-    if docs.files.waiting_load() != Some(ticket) {
+    if docs.library.waiting_load() != Some(ticket) {
         return;
     }
     let failed: Vec<PathBuf> = docs
@@ -120,14 +120,28 @@ pub(super) fn seen_failed(
         .for_each(|(path, there)| drop(docs.writes_update(WritesMsg::Seen { path, there })));
 }
 
+/// The task of the root that a request `asked` of the library is: a cancel and the task of a
+/// command name it the same way (TICKET-6, TICKET-7).
+pub(super) fn task_of(asked: crate::core::library::Asked) -> crate::core::app::Task {
+    use crate::core::app::Task;
+    use crate::core::library::Asked;
+    match asked {
+        Asked::Notes => Task::Notes,
+        Asked::Marks => Task::Marks,
+        Asked::Peek => Task::Peek,
+    }
+}
+
 /// What the library said goes on; a load goes on as a command, built here for each load of the
 /// docs group: it also looks whether the files of failed writes are there, so that its answer
 /// names the ones that are gone (S76-22). The load that a new one replaces is cancelled, and so
-/// is each request that the library ends (TICKET-6, TICKET-7).
-pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> Vec<super::Out> {
-    use crate::core::app::{Cmd, Effect, Task};
-    match effect {
-        Effect::Load {
+/// is each request that the library ends (TICKET-6, TICKET-7). A command of the library goes up as
+/// a command of the group, and what a key did in its field as the words of a field.
+pub(super) fn said(docs: &Docs, out: crate::core::library::Out) -> Vec<super::Out> {
+    use crate::core::app::{Cmd, Task};
+    use crate::core::library::{Cmd as LibraryCmd, Out};
+    match out {
+        Out::Load {
             ticket,
             replaces,
             dir,
@@ -142,28 +156,44 @@ pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> Vec<super::
             );
             // The open note keeps its mode while it is open: the load reads it whatever its size,
             // so that it does not leave the library when it grows past the budget (A6W-91).
-            let open = docs
-                .files
-                .current()
-                .filter(|path| docs.files.notes().iter().any(|note| &note.path == *path))
-                .cloned();
-            Cmd::cancel(Task::Notes, replaces)
-                .into_iter()
-                .chain([Cmd::LoadNotes {
-                    ticket,
-                    dir,
-                    extra,
-                    open,
-                }])
-                .map(super::Out::Cmd)
-                .collect()
+            let open = docs.library.open_note();
+            let load = LibraryCmd::LoadNotes {
+                ticket,
+                dir,
+                extra,
+                open,
+            };
+            let cancel = Cmd::cancel(Task::Notes, replaces).map(super::Out::Cmd);
+            let load = super::Out::Do(super::Cmd::Library(load));
+            cancel.into_iter().chain([load]).collect()
         }
-        Effect::Cancel(task, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task, ticket))],
-        Effect::HashNotes(texts) => texts
-            .into_iter()
-            .map(|body| super::Out::Cmd(Cmd::HashNote { body }))
-            .collect(),
-        effect => vec![super::Out::Files(effect)],
+        Out::Cancel(asked, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task_of(asked), ticket))],
+        Out::Do(cmd) => vec![super::Out::Do(super::Cmd::Library(cmd))],
+        Out::Typed(typed) => vec![super::Out::Typed(typed)],
+        out @ (Out::Flash(_)
+        | Out::Deleted(_)
+        | Out::Moved { .. }
+        | Out::MadeFile(_)
+        | Out::Open { .. }
+        | Out::Shown { .. }
+        | Out::Unreadable { .. }
+        | Out::Large { .. }
+        | Out::Stepped
+        | Out::Again
+        | Out::WriteNow
+        | Out::Unwritable(_)
+        | Out::MadeFolder(_)
+        | Out::File(_)
+        | Out::Followed { .. }
+        | Out::Refused { .. }
+        | Out::Loaded
+        | Out::Watched
+        | Out::Seen(_)
+        | Out::Unknown(_)
+        | Out::Peek(_)
+        | Out::PeekEnded
+        | Out::Place(_)
+        | Out::WorktreeDiff { .. }) => vec![super::Out::Library(out)],
     }
 }
 
@@ -186,7 +216,7 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 pub(super) fn save(
     docs: &mut Docs,
     (path, body, new): (PathBuf, Shared, bool),
-    at: chrono::DateTime<chrono::Local>,
+    at: crate::core::shared::At,
 ) -> Vec<super::Out> {
     // The name that the save goes under. While a held move takes the note to its last name, each
     // save of any of its names waits under that name, behind the saves before it (B4B-172). Else,
@@ -216,7 +246,7 @@ pub(super) fn save(
     ]
     .iter()
     .flatten()
-    .find_map(|name| docs.files.shared_body_of(name))
+    .find_map(|name| docs.library.shared_body_of(name))
     .cloned();
     // A new note whose write failed is still new: its write goes to a free name (S76-18).
     let new = new || docs.writes.new_again(&path);
@@ -236,11 +266,11 @@ pub(super) fn save(
             }
         })
         .expect("a write gives its base");
-    docs.files.update(crate::core::app::FilesMsg::HasText {
+    let has = crate::core::library::Msg::HasText {
         path: named,
         body: body.clone(),
-        at,
-    });
+    };
+    docs.library.update(has, at);
     // The note pane in read mode that holds the document shows the new text (DOC-1).
     crate::core::editor::update(
         &mut docs.writer,
@@ -262,7 +292,7 @@ pub(super) fn save(
         );
     }
     docs.load_before
-        .asked(&path, &body, docs.files.waiting_load());
+        .asked(&path, &body, docs.library.waiting_load());
     // A held move goes to this name: the write waits for it, so that the move finds no file there
     // and the note stays one file (B4B-82).
     if let Some(after) = docs.moving.held_over(&path) {
@@ -311,7 +341,7 @@ pub(super) fn writes_news(
     at: crate::core::shared::At,
 ) -> Vec<super::Out> {
     let reload =
-        |docs: &mut Docs| docs.update(super::Msg::Files(crate::core::app::FilesMsg::Reload), at);
+        |docs: &mut Docs| docs.update(super::Msg::Library(crate::core::library::Msg::Reload), at);
     match news {
         // A load asked later reads after the write in the ordered lane (S75-4).
         News::Written {
@@ -340,6 +370,6 @@ pub(super) fn writes_news(
                 .collect()
         }
         News::Ended { path, done } => ended(docs, path, done),
-        News::Outside { path, disk } => docs.outside(path, disk, at.local).unwrap_or_default(),
+        News::Outside { path, disk } => docs.outside(path, disk, at).unwrap_or_default(),
     }
 }

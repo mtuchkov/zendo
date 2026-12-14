@@ -50,7 +50,9 @@ pub enum Panel {
 
 /// The active panel of `app` (ACTIVE-1, OVERLAY-2).
 pub fn active(app: &App) -> Panel {
-    app.overlays.top().map_or(Panel::Pane(app.focus), Panel::Overlay)
+    app.overlays
+        .top()
+        .map_or(Panel::Pane(app.focus), Panel::Overlay)
 }
 
 /// The open overlays, the one opened last at the end.
@@ -82,7 +84,11 @@ impl Overlays {
     fn follow(&mut self, open: &[(Overlay, bool)]) {
         let kept = |overlay: &Overlay| open.iter().all(|(each, on)| each != overlay || *on);
         self.0.retain(kept);
-        let new: Vec<Overlay> = open.iter().filter(|(each, on)| *on && !self.0.contains(each)).map(|(each, _)| *each).collect();
+        let new: Vec<Overlay> = open
+            .iter()
+            .filter(|(each, on)| *on && !self.0.contains(each))
+            .map(|(each, _)| *each)
+            .collect();
         self.0.extend(new);
     }
 
@@ -122,9 +128,15 @@ impl Overlays {
 /// order. The key float opens and closes the stack with its messages (`rekey::Out`).
 pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 13] {
     [
-        (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
-        (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
-        (Overlay::FilePrompt, app.docs.files().prompt().is_some()),
+        (
+            Overlay::ChipView,
+            crate::core::app::info::composer(app).view().is_some(),
+        ),
+        (Overlay::WorktreeConfirm, app.docs.library_view().confirm),
+        (
+            Overlay::FilePrompt,
+            app.docs.library_view().prompt.is_some(),
+        ),
         (Overlay::BasePick, app.base_pick.window().is_some()),
         (Overlay::Float, app.docs.writer().float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
@@ -141,7 +153,12 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 13] {
 /// Which side panels are open in `app` now; the side panels keep their order (SIDE-6).
 pub(crate) fn sides_now(app: &App) -> [(crate::core::side::Side, bool); 4] {
     use crate::core::side::Side;
-    [(Side::Tree, app.state.tree), (Side::Chat, app.agent.view().shown()), (Side::Delta, app.docs.work_view().open), (Side::Theme, app.picker.open())]
+    [
+        (Side::Tree, app.state.tree),
+        (Side::Chat, app.agent.view().shown()),
+        (Side::Delta, app.docs.work_view().open),
+        (Side::Theme, app.picker.open()),
+    ]
 }
 
 #[cfg(test)]

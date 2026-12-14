@@ -197,8 +197,8 @@ impl Moves {
 
 /// What the library said goes on, in the docs group (S76-35). The parent calls these functions
 /// of its own module; no code outside it reaches the children this way (COMP-11).
-pub(super) fn files_said(docs: &mut Docs, effect: crate::core::app::Effect) -> Vec<Out> {
-    docs.files_said(effect)
+pub(super) fn library_said(docs: &mut Docs, effect: crate::core::library::Out) -> Vec<Out> {
+    docs.library_said(effect)
 }
 
 /// A held write whose move went back goes under the name where its file is: its writes follow it
@@ -265,15 +265,15 @@ impl Docs {
 
     /// What the library said goes on; a move that is done sends the moves that waited for it
     /// (S76-35).
-    fn files_said(&mut self, effect: crate::core::app::Effect) -> Vec<Out> {
+    fn library_said(&mut self, effect: crate::core::library::Out) -> Vec<Out> {
         let held = match &effect {
-            crate::core::app::Effect::Followed { target, .. } => self.moving.release(target),
+            crate::core::library::Out::Followed { target, .. } => self.moving.release(target),
             _ => Vec::new(),
         };
         // The writes that waited for the move that is done go now, on the file that it moved
         // (B4B-82, B4B-93).
         let done = match &effect {
-            crate::core::app::Effect::Followed { old, target } => {
+            crate::core::library::Out::Followed { old, target } => {
                 self.moving.writes_after(old, target)
             }
             _ => Vec::new(),
@@ -311,17 +311,17 @@ impl Docs {
     /// A file that moved: an editor that holds the document follows it, so its next save goes
     /// there; a write that waits and the visit follow it too. A save that the model asked for
     /// before this answer the runtime gave to the file under its new name already (FILES-13).
-    fn moved(&mut self, effect: crate::core::app::Effect) -> crate::core::app::Effect {
+    fn moved(&mut self, effect: crate::core::library::Out) -> crate::core::library::Out {
         match &effect {
             // The waiting moves asked before the answer take the file or the folder where it is now
             // (B4B-190).
-            crate::core::app::Effect::Moved { old, target, .. } => {
+            crate::core::library::Out::Moved { old, target, .. } => {
                 self.moving.rebase(old, target);
                 self.follow(old.clone(), target.clone(), true);
             }
             // The visit followed at the ask; the editors and the writes follow now (S76-26). The
             // waiting moves have the names of this move since its ask (B4B-220).
-            crate::core::app::Effect::Followed { old, target } => {
+            crate::core::library::Out::Followed { old, target } => {
                 self.moving.answered(old, target);
                 self.follow_writes(old.clone(), target.clone());
             }

@@ -113,6 +113,6 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
         (zendo::core::editor::Mode::Write, Some(&new)),
         "write mode on the new file"
     );
-    assert_eq!(a.docs.files().current(), Some(&new));
+    assert_eq!(a.docs.library_view().current, Some(&new));
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -68,13 +68,20 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     (sources.look, sources.disk_every) = (counted::<0>, Duration::from_millis(100));
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
     assert!(
-        matches!(next(&mut inbox, WITHIN), Some(Msg::DiskSeen(_))),
+        matches!(
+            next(&mut inbox, WITHIN),
+            Some(Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::Seen(_)
+            )))
+        ),
         "the first look tells what is there"
     );
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::DiskSeen(seen)) = next(&mut inbox, WITHIN) else {
+    let Some(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(seen)))) =
+        next(&mut inbox, WITHIN)
+    else {
         panic!("a new note is a change")
     };
     assert_eq!(seen.notes.0, 1);
@@ -109,11 +116,18 @@ fn the_watch_of_the_folder_tells_a_change_at_once() {
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
     // The source watches the folder before its first look.
     assert!(
-        matches!(next(&mut inbox, WITHIN), Some(Msg::DiskSeen(_))),
+        matches!(
+            next(&mut inbox, WITHIN),
+            Some(Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::Seen(_)
+            )))
+        ),
         "the first look tells what is there"
     );
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::DiskSeen(seen)) = next(&mut inbox, WITHIN) else {
+    let Some(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(seen)))) =
+        next(&mut inbox, WITHIN)
+    else {
         panic!("the watch tells the new note")
     };
     assert_eq!(seen.notes.0, 1);
@@ -316,7 +330,12 @@ fn a_busy_folder_gives_few_looks() {
         let mut sources = Sources::new(sink);
         sources.disk_every = Duration::from_secs(60);
         sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
-        assert!(matches!(next(&mut inbox, WITHIN), Some(Msg::DiskSeen(_))));
+        assert!(matches!(
+            next(&mut inbox, WITHIN),
+            Some(Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::Seen(_)
+            )))
+        ));
         let dir = root.join("docs");
         // The writes pace a busy folder: a write each 20 ms for 2 s, longer on a busy machine.
         let started = std::time::Instant::now();
@@ -335,13 +354,20 @@ fn a_busy_folder_gives_few_looks() {
         wait_until("the look of the last write", || {
             seen.extend(all(&mut inbox));
             seen.iter()
-                .any(|m| matches!(m, Msg::DiskSeen(seen) if seen.notes.0 == 100))
+                .any(|m| matches!(m, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(seen))) if seen.notes.0 == 100))
         });
         sources.sync(&[], &mut Record::default());
         let _ = std::fs::remove_dir_all(&root);
         let looks = seen
             .iter()
-            .filter(|m| matches!(m, Msg::DiskSeen(_)))
+            .filter(|m| {
+                matches!(
+                    m,
+                    Msg::Docs(crate::core::docs::News::Library(
+                        crate::core::library::News::Seen(_)
+                    ))
+                )
+            })
             .count();
         (1..=bound)
             .contains(&looks)
@@ -378,10 +404,20 @@ fn the_folder_of_the_open_document_is_watched() {
         };
         sources.sync(&[Sub::Disk(look)], &mut Record::default());
         // The source watches the folders before its first look.
-        assert!(matches!(next(&mut inbox, WITHIN), Some(Msg::DiskSeen(_))));
+        assert!(matches!(
+            next(&mut inbox, WITHIN),
+            Some(Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::Seen(_)
+            )))
+        ));
         std::fs::write(root.join(changed), "# Changed and longer\n").unwrap();
         assert!(
-            matches!(next(&mut inbox, WITHIN), Some(Msg::DiskSeen(_))),
+            matches!(
+                next(&mut inbox, WITHIN),
+                Some(Msg::Docs(crate::core::docs::News::Library(
+                    crate::core::library::News::Seen(_)
+                )))
+            ),
             "{open}: the change comes long before the interval of a minute"
         );
         sources.sync(&[], &mut Record::default());

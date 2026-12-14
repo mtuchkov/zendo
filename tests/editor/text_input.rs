@@ -209,8 +209,8 @@ async fn the_find_field_is_a_text_box() {
 fn a_file_name_takes_a_paste_in_one_line() {
     let root = repo("text-prompt", &files());
     let mut a = app(&root);
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::New { folder: false },
+    a.files(zendo::core::library::Msg::NewFile {
+        folder: false,
         works: false,
         at: String::new(),
     });
@@ -220,8 +220,8 @@ fn a_file_name_takes_a_paste_in_one_line() {
     typ(&mut a, "x");
     assert_eq!(
         a.docs
-            .files()
-            .prompt()
+            .library_view()
+            .prompt
             .and_then(|p| p.field())
             .map(|f| f.text().to_string()),
         Some("docs/idea xnotes".into())

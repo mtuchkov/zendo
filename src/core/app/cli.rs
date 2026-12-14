@@ -123,7 +123,7 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     let n = active(app);
     let message = super::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeMessage).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None });
     let Some((q, chips)) = message else { return };
-    let (root, absent) = (app.cfg.root.clone(), app.docs.files().absent().clone());
+    let (root, absent) = (app.cfg.root.clone(), app.docs.library_view().absent.clone());
     let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
         (Some(ctx), _) => format!("{}{ctx}{}", chips::OPEN, chips::CLOSE),
         (None, Some(a)) if !absent.contains(a.path()) => format!("@{}", a.path().strip_prefix(&root).unwrap_or(a.path()).display()),

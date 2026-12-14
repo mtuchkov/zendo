@@ -5,9 +5,9 @@
 //! renders them as markdown, if its text is still the one that the server read (FILES-119,
 //! FILES-120). While the server does not run, every comment shows as it is. The screen holds to the
 //! text of its top row when the places come (FILES-124).
-use crate::core::nav::comments::{Msg, Out, Seen};
 use super::*;
 use crate::core::editor::Comments;
+use crate::core::nav::comments::{Msg, Out, Seen};
 use std::ops::Range;
 
 /// A message of the comments, through navigation, which holds them.
@@ -22,16 +22,34 @@ fn update(app: &mut App, msg: Msg) -> Out {
 /// document has, with no float, no version of another session and no plain rows of a large file
 /// over it: the places that come apply to that document.
 fn seen(app: &App) -> Seen {
-    let (files, writer) = (app.docs.files(), app.docs.writer());
-    let plain = writer.float().is_none() && files.opening().is_none() && files.peek().on().is_none() && crate::core::app::read::large::lines(app).is_none();
-    let Some((path, editor)) = writer.held().filter(|(p, _)| plain && writer.mode() == Mode::Read && files.current().is_some_and(|c| c == p) && crate::text::code::is_code(p)) else {
+    let (files, writer) = (app.docs.library_view(), app.docs.writer());
+    let plain = writer.float().is_none()
+        && files.opening.is_none()
+        && files.peek.is_none()
+        && crate::core::app::read::large::lines(app).is_none();
+    let Some((path, editor)) = writer.held().filter(|(p, _)| {
+        plain
+            && writer.mode() == Mode::Read
+            && files.current.is_some_and(|c| c == p)
+            && crate::text::code::is_code(p)
+    }) else {
         return Seen::default();
     };
-    let Some((lines, has)) = writer.document().filter(|d| d.path() == path && d.version() == Some(editor.version())).map(|d| d.kept().comments()) else {
+    let Some((lines, has)) = writer
+        .document()
+        .filter(|d| d.path() == path && d.version() == Some(editor.version()))
+        .map(|d| d.kept().comments())
+    else {
         return Seen::default();
     };
     let served = app.lsp.serves(path);
-    Seen { doc: Some((path.to_path_buf(), editor.version())), served, ready: served && app.lsp.ready(path), has, shows: !lines.is_empty() }
+    Seen {
+        doc: Some((path.to_path_buf(), editor.version())),
+        served,
+        ready: served && app.lsp.ready(path),
+        has,
+        shows: !lines.is_empty(),
+    }
 }
 
 /// The end of each step: a text whose places the document lacks is asked for, once, while its
@@ -45,12 +63,37 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 fn route(app: &mut App, cmds: &mut Commands, out: Out) {
     match out {
         Out::Ask(text) => {
-            if crate::core::app::lsp::other(app, cmds, text.0.clone(), crate::core::lsp::Other::Tokens).is_some() {
+            if crate::core::app::lsp::other(
+                app,
+                cmds,
+                text.0.clone(),
+                crate::core::lsp::Other::Tokens,
+            )
+            .is_some()
+            {
                 update(app, Msg::Asked(text));
             }
         }
-        Out::Clear(path) => give(app, cmds, Comments { path, version: None, lines: Vec::new(), rows: window(app) }),
-        Out::Give((path, version), lines) => give(app, cmds, Comments { path, version: Some(version), lines, rows: window(app) }),
+        Out::Clear(path) => give(
+            app,
+            cmds,
+            Comments {
+                path,
+                version: None,
+                lines: Vec::new(),
+                rows: window(app),
+            },
+        ),
+        Out::Give((path, version), lines) => give(
+            app,
+            cmds,
+            Comments {
+                path,
+                version: Some(version),
+                lines,
+                rows: window(app),
+            },
+        ),
         Out::Done => {}
     }
 }
@@ -64,7 +107,11 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
         Answer::Comments(lines) => Some(lines),
         _ => None,
     };
-    let held = app.docs.writer().held().map(|(p, editor)| (p.to_path_buf(), editor.version()));
+    let held = app
+        .docs
+        .writer()
+        .held()
+        .map(|(p, editor)| (p.to_path_buf(), editor.version()));
     let out = update(app, Msg::Answer { lines, held });
     route(app, cmds, out);
 }
@@ -87,21 +134,48 @@ pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Optio
 /// with its marks, so that a paste into code stays valid, and a line of code from or to the end of
 /// the selection (FILES-123). With `a` at `b`, the line under the cursor.
 pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Option<String> {
-    let (note, d) = (crate::core::app::info::note(app)?, app.docs.writer().document()?);
-    let (src, shown, kept) = (crate::core::ui::doc_lines(app, Pass::Front, note), crate::core::app::fit::shown(app, Pass::Front), d.kept());
+    let (note, d) = (
+        crate::core::app::info::note(app)?,
+        app.docs.writer().document()?,
+    );
+    let (src, shown, kept) = (
+        crate::core::ui::doc_lines(app, Pass::Front, note),
+        crate::core::app::fit::shown(app, Pass::Front),
+        d.kept(),
+    );
     if shown.rows.len() != src.len() {
         return None;
     }
-    let to_source = |p| crate::core::app::cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], p);
+    let to_source = |p| {
+        crate::core::app::cursor_map::shown_to_source_in(
+            &shown.text,
+            &shown.rows,
+            (&shown.code, &shown.note),
+            &src[..],
+            p,
+        )
+    };
     let ((l1, c1), (l2, c2)) = (to_source(a.min(b)), to_source(a.max(b)));
     if !(l1..=l2).any(|l| kept.shows_comment(l)) {
         return None;
     }
     let from = if kept.shows_comment(l1) { 0 } else { c1 };
-    let to = if kept.shows_comment(l2) { usize::MAX } else { c2 + 1 };
+    let to = if kept.shows_comment(l2) {
+        usize::MAX
+    } else {
+        c2 + 1
+    };
     let part = |l: usize| {
-        let (start, end) = (if l == l1 { from } else { 0 }, if l == l2 { to } else { usize::MAX });
-        src.get(l).map_or(String::new(), |line| line.chars().skip(start).take(end.saturating_sub(start)).collect())
+        let (start, end) = (
+            if l == l1 { from } else { 0 },
+            if l == l2 { to } else { usize::MAX },
+        );
+        src.get(l).map_or(String::new(), |line| {
+            line.chars()
+                .skip(start)
+                .take(end.saturating_sub(start))
+                .collect()
+        })
     };
     Some((l1..=l2).map(part).collect::<Vec<_>>().join("\n"))
 }
@@ -119,12 +193,23 @@ pub(crate) struct ScreenCells {
 
 /// The source text of a mouse selection in read mode, as `source_of` (FILES-123).
 pub(crate) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
-    let ScreenCells { note, origin, anchor, head } = cells;
+    let ScreenCells {
+        note,
+        origin,
+        anchor,
+        head,
+    } = cells;
     let reads = note && crate::core::app::info::reads(app, Pass::Front);
     let shown = crate::core::app::fit::shown(app, Pass::Front);
     let at = |(x, y): (u16, u16)| {
         let row = app.docs.writer().view().scroll() + usize::from(y.saturating_sub(origin.1));
-        (row, crate::text::select::col_at(shown.text.get(row).map_or("", String::as_str), usize::from(x.saturating_sub(origin.0))))
+        (
+            row,
+            crate::text::select::col_at(
+                shown.text.get(row).map_or("", String::as_str),
+                usize::from(x.saturating_sub(origin.0)),
+            ),
+        )
     };
     let (a, b) = (at(anchor), at(head));
     source_of(app, a.min(b), a.max(b)).filter(|_| reads)

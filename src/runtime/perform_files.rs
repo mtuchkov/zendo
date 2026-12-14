@@ -91,7 +91,7 @@ pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refus
         FileOp::Move { old, target, .. } => folder_of(target).and_then(|()| std::fs::rename(old, target)).map(|()| None).map_err(failed),
         FileOp::Make { path, title, template } => {
             let template = template.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
-            let body = title.as_ref().map(|title| crate::core::app::new_text(title, template.as_deref())).unwrap_or_default();
+            let body = title.as_ref().map(|title| crate::core::library::new_text(title, template.as_deref())).unwrap_or_default();
             folder_of(path).and_then(|()| crate::atomic::in_place(locks, path, &body)).map(|()| Some(body)).map_err(failed)
         }
         FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
@@ -103,12 +103,12 @@ pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refus
 /// the margin at the place of the open render; in a code file each line gets its state too, so
 /// that a jump renders only its window. Nothing is highlighted: the view asks for the highlight of
 /// its window (DOC-3, R2C-11).
-pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::app::Wrap, crate::core::app::Visible)) -> Msg {
+pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::shared::Wrap, crate::core::shared::Visible)) -> crate::core::library::News {
     // A file that is there and that zendo cannot read opens with its reason, not as an empty
     // note (FAIL-6, S71-21); a file that is not there is a new note.
     // A file longer than the windows of a large document hold opens from them (A6b draft).
     if text.is_none() && notes::larger_than(&path, context.large) {
-        return Msg::LargeOpened { ticket, path, budget: context.large };
+        return crate::core::library::News::LargeOpened { ticket, path, budget: context.large };
     }
     let loaded = text.is_none().then(|| notes::load_in(&context.locks, &path));
     let refused = loaded.as_ref().and_then(|l| l.as_ref().err()).filter(|_| path.exists()).map(unreadable);
@@ -121,7 +121,7 @@ pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text:
         kept.open(&crate::text::markdown::plain(body), wrap.width(body), visible.line, (height + lead, below));
         Box::new(kept)
     });
-    Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept, refused }
+    crate::core::library::News::Opened { ticket, path, read: read.map(Box::new), kept, refused }
 }
 
 /// Why a file does not open, without its name, which the core puts in front (S71-28): the words of

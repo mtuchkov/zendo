@@ -36,7 +36,7 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     crate::core::app::steps::drop_step_read(app, cmds);
     // The checkout of the session and its last document can be new or gone: the look tells,
     // and the screen follows the session with its answer (`disk_seen`).
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::FollowAtLook));
+    crate::core::app::library::follow_at_look(app, cmds);
     crate::core::app::files::look_now(app, cmds);
     save_drafts(app, cmds);
     // The tree lists the checkout of the session at once, as the model knows it (FILES-32).
@@ -214,7 +214,7 @@ pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
 
 /// Send the chat input: the chips in it bring their text as context.
 pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
-    let absent = app.docs.files().absent().clone();
+    let absent = app.docs.library_view().absent.clone();
     // The choice of the open document in this input goes with the question, also to a side chat or
     // a fork (TOOLS-3).
     let with_doc = crate::core::app::chip_keys::tools::chosen(app);

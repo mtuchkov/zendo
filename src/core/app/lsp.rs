@@ -16,7 +16,9 @@ pub(crate) fn of_config(user: &crate::setup::config::UserConfig) -> crate::core:
 
 /// The checkout of agent session `n`: its worktree, or the main checkout while it has none.
 pub(crate) fn checkout_of(app: &App, n: usize) -> PathBuf {
-    app.docs.files().worktree_of(n).map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt))
+    app.docs
+        .worktree_of(n)
+        .map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt))
 }
 
 /// The end of each step: the servers follow the active checkout, the document and the text of the
@@ -26,7 +28,10 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = seen(app);
     let outs = app.lsp.update(LspMsg::Follow(seen));
     let asked = apply(app, cmds, outs);
-    debug_assert!(asked.is_none(), "a step sends no request: no function waits for an answer of the servers here");
+    debug_assert!(
+        asked.is_none(),
+        "a step sends no request: no function waits for an answer of the servers here"
+    );
     crate::core::app::code_nav::hover::follow(app, cmds);
     crate::core::app::code_nav::occurrences::follow(app, cmds);
     crate::core::app::code_nav::comments::follow(app, cmds);
@@ -38,14 +43,28 @@ fn seen(app: &App) -> Seen {
     let env = &app.cfg.agent_env;
     let allowed = env.untrusted.is_none() && !env.off.contains_key("lsp");
     // The start knows the agent session and its worktree after the state and the first look.
-    let active = crate::core::app::new::knows_session(app).then(|| checkout_of(app, app.state.session));
+    let active =
+        crate::core::app::new::knows_session(app).then(|| checkout_of(app, app.state.session));
     let held = app.docs.writer().held().map(|(path, editor)| {
         let version = editor.version();
         // The text as a save writes it: with a new line at its end.
-        let text = app.lsp.wants_text(path, version).then(|| editor.text() + "\n");
-        Held { path: path.to_path_buf(), version, text }
+        let text = app
+            .lsp
+            .wants_text(path, version)
+            .then(|| editor.text() + "\n");
+        Held {
+            path: path.to_path_buf(),
+            version,
+            text,
+        }
     });
-    Seen { now: app.now.instant, allowed, root: app.cfg.root.clone(), active, held }
+    Seen {
+        now: app.now.instant,
+        allowed,
+        root: app.cfg.root.clone(),
+        active,
+        held,
+    }
 }
 
 /// News of the runtime about the servers. No news makes a request go, so no `Asked` comes back;
@@ -68,7 +87,9 @@ fn apply(app: &mut App, cmds: &mut Commands, outs: Vec<LspOut>) -> Option<Asked>
             LspOut::Do(command) => cmds.push(Cmd::Lsp(command)),
             LspOut::Say(text) => crate::core::app::info::flash(app, text),
             LspOut::Asked { indexing } => asked = Some(Asked { indexing }),
-            LspOut::Answered(want, answer) => crate::core::app::code_nav::answered(app, cmds, want, answer),
+            LspOut::Answered(want, answer) => {
+                crate::core::app::code_nav::answered(app, cmds, want, answer)
+            }
         }
     }
     asked
@@ -89,35 +110,76 @@ fn request(app: &mut App, cmds: &mut Commands, msg: LspMsg) -> Option<Asked> {
 /// Ask the server of the open document about the name at the char `column` of the line `line`,
 /// both from 0 (NAV-1, NAV-2). The server has the text of the note pane first (LSP-17). Some when
 /// the request went: the server of its language runs and answered its handshake.
-pub(crate) fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> Option<Asked> {
+pub(crate) fn ask(
+    app: &mut App,
+    cmds: &mut Commands,
+    kind: Kind,
+    line: usize,
+    column: usize,
+) -> Option<Asked> {
     follow(app, cmds);
     send(app, cmds, kind, line, column)
 }
 
 /// `ask` with the servers as they follow the app already: the end of a step asks the hover of a
 /// pause of the pointer (NAV-11).
-pub(crate) fn send(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> Option<Asked> {
-    let path = app.docs.files().current().cloned()?;
-    request(app, cmds, LspMsg::Ask { kind, path, line, column, at: app.now.instant })
+pub(crate) fn send(
+    app: &mut App,
+    cmds: &mut Commands,
+    kind: Kind,
+    line: usize,
+    column: usize,
+) -> Option<Asked> {
+    let path = app.docs.library_view().current.cloned()?;
+    request(
+        app,
+        cmds,
+        LspMsg::Ask {
+            kind,
+            path,
+            line,
+            column,
+            at: app.now.instant,
+        },
+    )
 }
 
 /// A request at no place of a file, to the server of `path`: the calls of a call item, or the
 /// symbols of the project (NAV-29, NAV-33). Some when the request went.
-pub(crate) fn other(app: &mut App, cmds: &mut Commands, path: PathBuf, other: Other) -> Option<Asked> {
-    request(app, cmds, LspMsg::Other { path, other, at: app.now.instant })
+pub(crate) fn other(
+    app: &mut App,
+    cmds: &mut Commands,
+    path: PathBuf,
+    other: Other,
+) -> Option<Asked> {
+    request(
+        app,
+        cmds,
+        LspMsg::Other {
+            path,
+            other,
+            at: app.now.instant,
+        },
+    )
 }
 
 /// The request of the kind `want` that waits is not wanted any more (NAV-7).
 pub(crate) fn cancel(app: &mut App, cmds: &mut Commands, want: Want) {
     let outs = app.lsp.update(LspMsg::Cancel(want));
     let asked = apply(app, cmds, outs);
-    debug_assert!(asked.is_none(), "a cancel sends no request: no function waits for an answer of the servers here");
+    debug_assert!(
+        asked.is_none(),
+        "a cancel sends no request: no function waits for an answer of the servers here"
+    );
 }
 
 /// The server of the document of the note pane is ready: it is not in its first indexing (NAV-15,
 /// NAV-40).
 pub(crate) fn ready(app: &App) -> bool {
-    app.docs.files().current().is_some_and(|p| app.lsp.ready(p))
+    app.docs
+        .library_view()
+        .current
+        .is_some_and(|p| app.lsp.ready(p))
 }
 
 /// The name of the server of the file `file` while it is in its first indexing, without a file a
@@ -133,7 +195,10 @@ pub fn subs(app: &App) -> impl Iterator<Item = Sub> {
 
 /// The state of the server of the language `language` in `checkout`.
 pub fn state<'a>(app: &'a App, checkout: &Path, language: &str) -> &'a crate::core::lsp::State {
-    app.lsp.state(&crate::core::lsp::Key { checkout: checkout.to_path_buf(), language: language.into() })
+    app.lsp.state(&crate::core::lsp::Key {
+        checkout: checkout.to_path_buf(),
+        language: language.into(),
+    })
 }
 
 /// What the right end of the tab row shows (NAV-4, LSP-16).

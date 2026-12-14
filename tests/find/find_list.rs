@@ -127,7 +127,7 @@ async fn the_mouse_works_in_every_mode() {
             "{mode:?}: the click opened the row"
         );
         assert_eq!(
-            a.docs.files().current(),
+            a.docs.library_view().current,
             Some(&root.join(&second)),
             "{mode:?}"
         );

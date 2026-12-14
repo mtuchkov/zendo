@@ -31,9 +31,9 @@ pub fn applies(app: &App) -> bool {
 
 /// The document of the note pane is a file whose server runs: Ready or Reading (LSP-3, LSP-4).
 fn served(app: &App) -> bool {
-    let files = app.docs.files();
-    let plain = app.docs.writer().float().is_none() && files.opening().is_none() && crate::core::app::read::large::lines(app).is_none() && !crate::core::app::write_large::writes(app);
-    plain && files.current().is_some_and(|p| app.lsp.serves(p))
+    let files = app.docs.library_view();
+    let plain = app.docs.writer().float().is_none() && files.opening.is_none() && crate::core::app::read::large::lines(app).is_none() && !crate::core::app::write_large::writes(app);
+    plain && files.current.is_some_and(|p| app.lsp.serves(p))
 }
 
 /// Write mode in a file whose server runs: a ctrl-click there opens a definition (NAV-1).
@@ -43,7 +43,7 @@ pub(crate) fn writes_code(app: &App) -> bool {
 
 /// The document of the note pane and the version of its text, for the view of navigation (NAV-28).
 fn text(app: &App) -> Option<(&std::path::Path, u64)> {
-    app.docs.files().current().map(|doc| (doc.as_path(), app.docs.writer().editor().version()))
+    app.docs.library_view().current.map(|doc| (doc.as_path(), app.docs.writer().editor().version()))
 }
 
 /// The kind of the request that waits for its answer (NAV-7).
@@ -64,7 +64,7 @@ pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: 
 /// The calls of the function where a call opened: the next level (NAV-33).
 fn ask_calls(app: &mut App, cmds: &mut Commands, kind: Kind, landed: Landed) -> bool {
     cancel(app, cmds);
-    let Some(path) = app.docs.files().current().cloned() else { return false };
+    let Some(path) = app.docs.library_view().current.cloned() else { return false };
     let other = Other::Calls { item: landed.item, outgoing: kind == Kind::Callees };
     crate::core::app::lsp::other(app, cmds, path, other).is_some_and(|went| asked(app, kind, landed.name, went))
 }
@@ -131,7 +131,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
         crate::core::app::lsp::cancel(app, cmds, Want::Places);
     }
     // The place where a call opened holds while its text stays (NAV-33).
-    let text = app.docs.files().current().filter(|_| app.docs.files().opening().is_none()).map(|p| (p.clone(), app.docs.writer().editor().version()));
+    let text = app.docs.library_view().current.filter(|_| app.docs.library_view().opening.is_none()).map(|p| (p.clone(), app.docs.writer().editor().version()));
     app.nav.update(NavMsg::Text(text));
 }
 
@@ -239,7 +239,7 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) 
     let at = if pane == Pane::Write { Some((app.docs.writer().editor().row, app.docs.writer().editor().col)) } else { reader_at(app).map(|(_, _, line, col)| (line, col)) };
     // The next level of the calls: the name of the call where it opened, in the text that it
     // opened in (NAV-33).
-    let path = app.docs.files().current().cloned().unwrap_or_default();
+    let path = app.docs.library_view().current.cloned().unwrap_or_default();
     let on = at.and_then(|(line, column)| name_range(app, line, column).map(|(_, range)| (line, range)));
     let landed = on.filter(|_| matches!(kind, Kind::Callers | Kind::Callees)).map(|(line, range)| app.nav.update(NavMsg::Call(path, line, range)));
     match (at, landed) {

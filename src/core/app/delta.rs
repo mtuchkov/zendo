@@ -69,7 +69,7 @@ pub(crate) fn fit(app: &mut App, max: usize) {
 /// and its identity, the version of the text, and the width.
 fn diff_key(app: &App, pass: crate::core::app::Pass, width: usize) -> u64 {
     let (label, _, base) = crate::core::app::work::delta_base_of(app);
-    let path = app.docs.files().current();
+    let path = app.docs.library_view().current;
     let seen = app.docs.writer().seen(pass);
     // The text of write mode has a version; the text of a note a hash made once for each text.
     let written = seen.mode() == Mode::Write && seen.path() == path;
@@ -98,7 +98,7 @@ pub(crate) fn ask_diff(app: &mut App, cmds: &mut Commands) {
     };
     let width = usize::from(crate::core::ui::delta_plan(app, area).inner.width);
     let key = diff_key(app, pass, width);
-    let path = app.docs.files().current().cloned().unwrap_or_default();
+    let path = app.docs.library_view().current.cloned().unwrap_or_default();
     let work = app.docs.work();
     if work.diff_waits(key) || work.diffed(&path).is_some_and(|d| d.key == key) {
         return;

@@ -40,7 +40,7 @@ pub const RECAP_PREFIX: &str = "(recap) ";
 /// The text of the note on screen, with unsaved edits.
 pub fn note_text(app: &App, pass: crate::core::app::Pass) -> Option<String> {
     if app.docs.writer().seen(pass).mode() == Mode::Write
-        && app.docs.writer().seen(pass).path() == app.docs.files().current()
+        && app.docs.writer().seen(pass).path() == app.docs.library_view().current
     {
         return Some(format!(
             "{}\n",
@@ -97,11 +97,8 @@ pub fn mark_tree(app: &mut App, cmds: &mut Commands) {
         .iter()
         .filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel.clone(), s.hash.clone())))
         .collect();
-    let mark = crate::core::app::FilesMsg::Mark {
-        root: app.cfg.root.clone(),
-        known,
-    };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(mark));
+    let root = app.cfg.root.clone();
+    crate::core::app::library::mark(app, cmds, root, known);
 }
 
 // ----- delta -------------------------------------------------------------
@@ -118,7 +115,7 @@ pub fn delta_base(app: &App, pass: crate::core::app::Pass) -> (String, String) {
 /// What the delta compares with: a label, the text, and the identity of the text, which is no hash
 /// of it (BUDGET-1). No text: the text of the note, while the runtime reads git HEAD.
 pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
-    let Some(path) = app.docs.files().current() else {
+    let Some(path) = app.docs.library_view().current else {
         return ("no note".into(), Some(""), 0);
     };
     let rel = crate::core::app::info::rel(app, path);
@@ -165,8 +162,8 @@ pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
     }
     let Some(rel) = app
         .docs
-        .files()
-        .current()
+        .library_view()
+        .current
         .map(|p| crate::core::app::info::rel(app, p))
     else {
         return;
@@ -202,8 +199,8 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
     let (label, old) = delta_base(app, crate::core::app::Pass::Front);
     let rel = app
         .docs
-        .files()
-        .current()
+        .library_view()
+        .current
         .map(|p| crate::core::app::info::rel(app, p))
         .unwrap_or_default();
     // The diff is a command (ASYNC-4): the chat gets the changes with its answer.
@@ -333,7 +330,7 @@ fn visit_ended(
     let rel = crate::core::app::info::rel(app, path);
     // The text of the document as the model has it: the file has it, or gets it with a
     // write that waits. A document that is gone, as after a delete, keeps no visit.
-    let Some(text) = app.docs.files().body_of(path).map(str::to_string) else {
+    let Some(text) = app.docs.body_of(path).map(str::to_string) else {
         return;
     };
     let f = app.state.file(&rel);

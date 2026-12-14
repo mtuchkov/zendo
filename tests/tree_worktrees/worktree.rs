@@ -161,11 +161,11 @@ fn the_changed_view_lists_what_differs_from_main() {
     key(&mut a, KeyCode::Enter);
     assert!(
         a.docs
-            .files()
-            .current()
+            .library_view()
+            .current
             .is_none_or(|p| !p.ends_with("b.md")),
         "{:?}",
-        a.docs.files().current()
+        a.docs.library_view().current
     );
 
     // A new change shows without a restart.
@@ -334,7 +334,10 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     )));
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.files().current_path(),
+        a.docs
+            .library_view()
+            .current
+            .map(std::path::PathBuf::as_path),
         Some(root.join(".worktrees/1/a.md").as_path())
     );
     let screen = draw(&mut a, 120, 30);
@@ -375,9 +378,9 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
 
     // The agent is idle: the usual question.
     key(&mut a, KeyCode::Delete);
-    assert!(a.docs.files().prompt().is_some());
+    assert!(a.docs.library_view().prompt.is_some());
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.files().prompt().is_none());
+    assert!(a.docs.library_view().prompt.is_none());
 
     // The agent of the session answers: a popup asks first; a key other than y cancels.
     ask_slow_in(&mut a, 1);
@@ -386,7 +389,7 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
         Path::new(".worktrees/1/a.md"),
     )));
     key(&mut a, KeyCode::Delete);
-    assert!(a.docs.files().prompt().is_none() && a.docs.files().worktree().confirm.is_some());
+    assert!(a.docs.library_view().prompt.is_none() && a.docs.library_view().confirm);
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("works in this worktree"), "{screen}");
     assert!(
@@ -394,13 +397,13 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
         "the popup names the key of the keymap:\n{screen}"
     );
     key(&mut a, KeyCode::Char('n'));
-    assert!(a.docs.files().worktree().confirm.is_none() && a.docs.files().prompt().is_none());
+    assert!(!a.docs.library_view().confirm && a.docs.library_view().prompt.is_none());
     key(&mut a, KeyCode::F(2));
     key(&mut a, KeyCode::Char('y'));
     assert!(
         matches!(
-            a.docs.files().prompt(),
-            Some(zendo::core::app::FilePrompt::Rename(..))
+            a.docs.library_view().prompt,
+            Some(zendo::core::library::prompt::FilePrompt::Rename(..))
         ),
         "after y, the question of the rename"
     );
@@ -569,7 +572,10 @@ async fn choosing_a_session_shows_its_version_of_the_document() {
     a.settle();
     a.open_file(root.join("a.md"));
     assert_eq!(
-        a.docs.files().current_path(),
+        a.docs
+            .library_view()
+            .current
+            .map(std::path::PathBuf::as_path),
         Some(root.join(".worktrees/1/a.md").as_path()),
         "a file opens in the version of the session"
     );
@@ -642,7 +648,7 @@ async fn the_choice_of_the_document_stays_when_the_session_gets_a_checkout() {
     a.look();
     let moved = root.join(".worktrees/3/a.md");
     until(&mut a, "the moved document shows", |a| {
-        a.docs.files().current() == Some(&moved)
+        a.docs.library_view().current == Some(&moved)
     })
     .await;
     a.open_panel();
@@ -677,7 +683,10 @@ async fn choosing_a_terminal_keeps_the_document() {
         "the terminal is in the chat pane"
     );
     assert_eq!(
-        a.docs.files().current_path(),
+        a.docs
+            .library_view()
+            .current
+            .map(std::path::PathBuf::as_path),
         Some(root.join(".worktrees/2/a.md").as_path())
     );
     a.stop_all();
@@ -814,7 +823,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
         );
     }
     a.save();
-    let saved = a.docs.files().current().cloned().unwrap();
+    let saved = a.docs.library_view().current.cloned().unwrap();
     assert!(
         saved.starts_with(root.join(".worktrees/1/docs/notes")) && saved.exists(),
         "{}",
@@ -835,8 +844,8 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     a.save();
     assert!(
         a.docs
-            .files()
-            .current()
+            .library_view()
+            .current
             .cloned()
             .unwrap()
             .starts_with(root.join("docs/notes")),
@@ -875,7 +884,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
         key(&mut a, KeyCode::Char(c));
     }
     a.save();
-    let saved = a.docs.files().current().cloned().unwrap();
+    let saved = a.docs.library_view().current.cloned().unwrap();
     assert!(
         saved.starts_with(&notes) && saved.exists(),
         "{}",
@@ -898,8 +907,9 @@ fn open_in(a: &mut App, root: &Path, rel: &str) {
 
 fn current(a: &App, root: &Path) -> String {
     a.docs
-        .files()
-        .current_path()
+        .library_view()
+        .current
+        .map(std::path::PathBuf::as_path)
         .and_then(|p| p.strip_prefix(root).ok())
         .map(|p| p.display().to_string())
         .unwrap_or_default()
@@ -980,8 +990,9 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(4);
     a.settle();
     open_in(&mut a, &root, "c.md");
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some(PathBuf::from("b.md")), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some(PathBuf::from("b.md")),
+        what: 'r',
         works: false,
         at: String::new(),
     });

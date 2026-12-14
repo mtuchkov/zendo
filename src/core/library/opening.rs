@@ -1,7 +1,8 @@
 //! The open of a document (DOC-9, DOC-12): one command reads, parses and wraps it, and the
 //! current document stays until its answer comes.
-use super::Files;
-use crate::core::app::{Effect, Wrap};
+use super::msg::Cmd;
+use super::{Library, Out};
+use crate::core::shared::{Visible, Wrap};
 use crate::docs::notes::Note;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -27,12 +28,12 @@ pub(crate) struct Opening {
 /// asks once (DOC-14, BUDGET-1).
 const REWRAP_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
 
-impl Files {
+impl Library {
     /// The open of `path`: one command reads, parses and wraps it, and the current document
     /// stays until its answer (DOC-9, DOC-12). The current document again drops the open that
     /// waits; the file that opens asks for nothing more (BUDGET-1). The place of an earlier open
     /// goes to no other document.
-    pub(super) fn open(&mut self, path: PathBuf, at: Instant) -> Option<Effect> {
+    pub(super) fn open(&mut self, path: PathBuf, at: Instant) -> Option<Out> {
         self.as_is = self.as_is.take().filter(|p| *p == path);
         // A current document that could not be read is read again (S71-24).
         if self.current.as_ref() == Some(&path) && self.refused().is_none() {
@@ -44,14 +45,26 @@ impl Files {
         }
         self.opens += 1;
         self.place = None;
-        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false, since: at, wrap: None, asks: Vec::new(), changed: None });
-        Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
+        self.opening = Some(Opening {
+            ticket: self.opens,
+            path: path.clone(),
+            write: false,
+            since: at,
+            wrap: None,
+            asks: Vec::new(),
+            changed: None,
+        });
+        Some(Out::Open {
+            ticket: self.opens,
+            text: self.body_of(&path).map(str::to_string),
+            path,
+        })
     }
 
     /// The answer of the open `ticket`: `path` is the current document, with the note `read` of
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
-    pub(super) fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Effect> {
+    pub(super) fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Out> {
         let o = self.opening.as_mut().filter(|o| o.path == path)?;
         if !o.takes(ticket) {
             // The ask of a dropped answer is no ask any more: a way back to its wrap asks again.
@@ -73,11 +86,48 @@ impl Files {
         unknown.then(|| self.reload())
     }
 
+    /// The answer of the open `ticket` of `path`: when it is of the open of now, its document shows,
+    /// after the load that a file that the library did not know asks for (DOC-9, TICKET-1).
+    pub(super) fn answer_of_open(
+        &mut self,
+        ticket: u64,
+        path: PathBuf,
+        read: Option<Note>,
+        answer: super::Answer,
+    ) -> Vec<Out> {
+        let Some(write) = self
+            .opening
+            .as_ref()
+            .filter(|o| o.path == path)
+            .map(|o| o.write)
+        else {
+            return Vec::new();
+        };
+        let load = self.opened(ticket, path.clone(), read);
+        let shown = self.opening.is_none() && self.current.as_ref() == Some(&path);
+        if !shown {
+            return load.into_iter().collect();
+        }
+        let then = match answer {
+            super::Answer::Read => None,
+            super::Answer::Refused(why) => Some(Out::Unreadable { path, why }),
+            super::Answer::Large(budget) => Some(Out::Large { path, budget }),
+        };
+        load.into_iter()
+            .chain([Out::Shown { write }])
+            .chain(then)
+            .collect()
+    }
+
     /// Why the document that shows could not be read: it is no new note (S71-21). A load that
     /// brings a text of the file ends it (S71-24).
     pub fn refused(&self) -> Option<&str> {
-        let shows = |path: &PathBuf| self.current.as_ref() == Some(path) && self.body_of(path).is_none();
-        self.refused.as_ref().filter(|(path, _)| shows(path)).map(|(_, why)| why.as_str())
+        let shows =
+            |path: &PathBuf| self.current.as_ref() == Some(path) && self.body_of(path).is_none();
+        self.refused
+            .as_ref()
+            .filter(|(path, _)| shows(path))
+            .map(|(_, why)| why.as_str())
     }
 
     /// The document that opens, while its answer has not come.
@@ -90,34 +140,56 @@ impl Files {
         self.opening.as_ref().map(|o| (&o.path, o.since))
     }
 
-    /// The command `ticket` of the open asked for `wrap`.
-    pub(super) fn asked(&mut self, ticket: u64, wrap: Wrap) {
+    /// The command of the open `ticket` of `path` with `text` asks for `wrap`, with the part of
+    /// the screen `visible` (DOC-9, DOC-14).
+    pub(super) fn ask_open(
+        &mut self,
+        ticket: u64,
+        path: PathBuf,
+        text: Option<String>,
+        (wrap, visible): (Wrap, Visible),
+    ) -> Out {
         if let Some(o) = &mut self.opening {
             o.wrap.get_or_insert(wrap);
             o.asks.push((ticket, wrap));
         }
+        Out::Do(Cmd::OpenDocument {
+            ticket,
+            path,
+            text,
+            wrap,
+            visible,
+        })
     }
 
     /// The read view has the wrap `wrap` at `now`: a wrap that no command asked for asks for the
     /// open again with a new ticket once it stays for a while; the answer of an ask with the wrap
     /// of now is the one that counts (DOC-14).
-    pub(super) fn wrap_open(&mut self, wrap: Wrap, now: Instant) -> Option<Effect> {
+    pub(super) fn wrap_open(&mut self, wrap: Wrap, now: Instant) -> Option<Out> {
         let o = self.opening.as_mut().filter(|o| o.wrap.is_some())?;
         if o.wrap != Some(wrap) {
             o.wrap = Some(wrap);
             o.changed = (!o.asks.iter().any(|(_, w)| *w == wrap)).then_some(now);
         }
-        o.changed.filter(|at| now.saturating_duration_since(*at) >= REWRAP_AFTER)?;
+        o.changed
+            .filter(|at| now.saturating_duration_since(*at) >= REWRAP_AFTER)?;
         o.changed = None;
         self.opens += 1;
         o.ticket = self.opens;
         let path = o.path.clone();
-        Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
+        Some(Out::Open {
+            ticket: self.opens,
+            text: self.body_of(&path).map(str::to_string),
+            path,
+        })
     }
 
     /// When a wrap that no command asked for has stayed long enough to ask.
     pub fn rewrap_at(&self) -> Option<Instant> {
-        self.opening.as_ref().and_then(|o| o.changed).map(|at| at + REWRAP_AFTER)
+        self.opening
+            .as_ref()
+            .and_then(|o| o.changed)
+            .map(|at| at + REWRAP_AFTER)
     }
 
     /// Write mode starts on the document that opens, when it shows.
@@ -127,8 +199,10 @@ impl Files {
         }
     }
 
-    /// Write mode starts on the document that opens: true once its answer comes.
-    pub fn writes_when_open(&self) -> bool {
+    /// Write mode starts on the document that opens: true once its answer comes. The unit tests
+    /// read it.
+    #[cfg(test)]
+    pub(crate) fn writes_when_open(&self) -> bool {
         self.opening.as_ref().is_some_and(|o| o.write)
     }
 
@@ -142,7 +216,10 @@ impl Files {
     /// The file that opens has the new name that `follow` gives it: the open goes on under that
     /// name with a new ticket, from when it started, at its place, with the note of a spec task,
     /// and starts write mode as it would have (B4B-262, B4B-283, B4B-312). None when no open moved.
-    pub(super) fn open_moved(&mut self, follow: impl Fn(&std::path::Path) -> Option<PathBuf>) -> Option<Effect> {
+    pub(super) fn open_moved(
+        &mut self,
+        follow: impl Fn(&std::path::Path) -> Option<PathBuf>,
+    ) -> Option<Out> {
         let o = self.opening.as_ref()?;
         let (to, since, write) = (follow(&o.path)?, o.since, o.write);
         let place = self.place.take();

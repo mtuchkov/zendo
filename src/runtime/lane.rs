@@ -20,7 +20,9 @@ const LOOK: Duration = Duration::from_millis(50);
 /// only gives an answer, and at the exit nobody reads the answer.
 pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
     Some(match command {
-        Cmd::LoadNotes { .. }
+        Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes {
+            ..
+        }))
         | Cmd::LoadState { .. }
         | Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::LoadStructure {
             ..

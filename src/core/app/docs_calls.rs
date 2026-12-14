@@ -1,55 +1,24 @@
 //! The messages of the docs group whose outs the caller reads: the library and the writes.
 use super::*;
 
-/// A message of the docs group: the commands that it asks for go after those of the root, in
-/// the part of the library; its other outs come back to the caller.
+/// A message of the docs group: the commands that it asks for go to the runtime, those of the
+/// library after the commands of the root but the ones that go with them; its other outs come back
+/// to the caller.
 pub(crate) fn docs_update(
     app: &mut App,
     cmds: &mut Commands,
     msg: crate::core::docs::Msg,
 ) -> Vec<crate::core::docs::Out> {
     let outs = app.docs.update(msg, app.now);
-    let (asks, outs): (Vec<_>, Vec<_>) = outs
-        .into_iter()
-        .partition(|o| matches!(o, crate::core::docs::Out::Cmd(_)));
-    cmds.files.extend(asks.into_iter().filter_map(|o| {
-        if let crate::core::docs::Out::Cmd(c) = o {
-            Some(c)
-        } else {
-            None
-        }
-    }));
+    let asks = |o: &crate::core::docs::Out| {
+        matches!(
+            o,
+            crate::core::docs::Out::Cmd(_)
+                | crate::core::docs::Out::Do(crate::core::docs::Cmd::Library(_))
+        )
+    };
+    let (asks, outs): (Vec<_>, Vec<_>) = outs.into_iter().partition(asks);
+    let said = |out| crate::core::app::files_apply::docs_said(app, cmds, out);
+    asks.into_iter().for_each(said);
     outs
-}
-
-/// A message of the library; its outs come back to the caller.
-pub(crate) fn files(
-    app: &mut App,
-    cmds: &mut Commands,
-    msg: crate::core::app::FilesMsg,
-) -> Vec<Effect> {
-    let outs = docs_update(app, cmds, crate::core::docs::Msg::Files(msg));
-    outs.into_iter()
-        .filter_map(|o| {
-            if let crate::core::docs::Out::Files(e) = o {
-                Some(e)
-            } else {
-                None
-            }
-        })
-        .collect()
-}
-
-/// The number of the next look at the disk.
-pub(super) fn look_number(app: &mut App, cmds: &mut Commands) -> u64 {
-    let number = files(app, cmds, crate::core::app::FilesMsg::NextLook)
-        .into_iter()
-        .find_map(|e| {
-            if let Effect::Look(n) = e {
-                Some(n)
-            } else {
-                None
-            }
-        });
-    number.expect("the library gives the number of each look")
 }

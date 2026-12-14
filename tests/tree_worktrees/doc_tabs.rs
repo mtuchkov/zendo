@@ -111,8 +111,8 @@ fn saved_tabs(a: App, root: &Path) -> Vec<String> {
 
 fn current(a: &App) -> String {
     a.docs
-        .files()
-        .current()
+        .library_view()
+        .current
         .map(|p| p.display().to_string())
         .unwrap_or_default()
 }
@@ -836,7 +836,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     // The notes list loads on a worker, and its order can change while it loads: one of `]` and
     // `[` steps to one.md.
     tick_until(&mut a, "the notes list has both notes", |a| {
-        a.docs.files().notes().len() == 2
+        a.docs.titles().len() == 2
     });
     for k in [']', '['] {
         if !current(&a).ends_with("one.md") {
@@ -968,8 +968,9 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
             2
         )
     );
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some("docs/b.md".into()), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some("docs/b.md".into()),
+        what: 'r',
         works: false,
         at: String::new(),
     });
@@ -1031,8 +1032,9 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     a.tick();
     a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
     a.tick();
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some(".worktrees/1/docs/b.md".into()), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some(".worktrees/1/docs/b.md".into()),
+        what: 'r',
         works: false,
         at: String::new(),
     });
@@ -1088,8 +1090,9 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
     a.open_in_tab(root.join("docs/f/y.md"), None);
     a.tick();
     assert_eq!(tabs(&a).0, ["docs/a.md", "docs/f/x.md", "docs/f/y.md"]);
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some("docs/f".into()),
+        what: 'r',
         works: false,
         at: String::new(),
     });
@@ -1250,8 +1253,9 @@ async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
         theme.acc,
         "the active tab of the checkout"
     );
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some("docs/b.md".into()), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some("docs/b.md".into()),
+        what: 'r',
         works: false,
         at: String::new(),
     });
@@ -1343,7 +1347,7 @@ async fn a_note_shown_as_it_is_from_another_checkout_has_the_danger_color() {
     let mut a = on_a(&root);
     let theme = *zendo::core::app::info::theme(&a);
     let note = root.join(".worktrees/1/docs/notes/spec.md");
-    a.files(zendo::core::app::FilesMsg::KeepAsIs(note.clone()));
+    a.files(zendo::core::library::Msg::KeepAsIs(note.clone()));
     a.open_file(note);
     a.tick();
     assert!(

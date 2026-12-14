@@ -3,11 +3,11 @@ use super::*;
 
 /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
 pub fn scan_tree(app: &mut App, cmds: &mut Commands) {
-    if app.docs.files().in_repo() {
+    if app.docs.library_view().in_repo {
         // FILES-25: the notes of the notes repo live outside the repository.
         let notes = repo_notes_outside(app);
         // FILES-32: the worktree views show the worktree of the active agent session.
-        let worktree = app.docs.files().worktree_of(app.state.session);
+        let worktree = app.docs.worktree_of(app.state.session);
         // SESSIONS-23: agent session 0 works in the main checkout.
         let (root, main) = (app.cfg.root.clone(), app.state.session == 0);
         super::tree::scan(app, cmds, root, notes, worktree, main);
@@ -34,8 +34,8 @@ pub fn profile(app: &App) -> Option<&'static crate::setup::config::Profile> {
 
 /// "note" for a file of the notes folder, "document" for any other file.
 pub fn file_word(app: &App) -> &'static str {
-    match app.docs.files().current() {
-        Some(p) if !p.starts_with(&app.docs.files().store().dir) => "document",
+    match app.docs.library_view().current {
+        Some(p) if !p.starts_with(app.docs.library_view().notes_dir) => "document",
         _ => "note",
     }
 }
@@ -117,21 +117,17 @@ pub fn agent_can(app: &App, action: &str) -> bool {
 /// The word limit of a file: from project-structure.toml, else 1,000.
 pub fn word_limit_for(app: &App, path: &Path) -> usize {
     let rel = path.strip_prefix(&app.cfg.root).unwrap_or(path);
-    app.docs
-        .files()
-        .structure()
-        .and_then(|s| s.words_for(rel))
-        .unwrap_or(DEFAULT_WORDS)
+    app.docs.words_for(rel).unwrap_or(DEFAULT_WORDS)
 }
 
 /// `S`: ask Claude to split the open document, and keep the altitude.
 pub fn split_document(app: &mut App, cmds: &mut Commands) {
-    let (words, limit, over) = crate::core::app::fit::words(app);
+    let (words, limit, over) = words(app);
     if over.is_none() {
         flash(app, format!("{words} words: within the limit of {limit}"));
         return;
     }
-    let Some(path) = app.docs.files().current().cloned() else {
+    let Some(path) = app.docs.library_view().current.cloned() else {
         return;
     };
     let rel = rel(app, &path);
@@ -158,7 +154,7 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
         format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."),
         crate::core::app::version::session_path(app, &path),
     );
-    if app.docs.files().open_missing() {
+    if app.docs.library_view().open_missing {
         crate::core::app::chat::ask(app, cmds, q, scope)
     } else {
         crate::core::app::chat::ask_about(app, cmds, q, scope, doc)
@@ -167,7 +163,7 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
 
 /// What the notes sync wants the user to know, if anything.
 pub fn sync_label(app: &App) -> Option<String> {
-    app.docs.files().sync_label()
+    app.docs.library_view().sync_label.map(str::to_string)
 }
 
 pub fn theme(app: &App) -> &Theme {
@@ -175,15 +171,16 @@ pub fn theme(app: &App) -> &Theme {
 }
 
 pub fn note(app: &App) -> Option<&Note> {
-    app.docs.files().note()
+    app.docs.note()
 }
 
 pub fn note_index(app: &App) -> Option<usize> {
-    app.docs.files().note_index()
+    app.docs.note_index()
 }
 
 pub fn rel(app: &App, p: &Path) -> String {
-    app.docs.files().rel(p)
+    let root = app.docs.library_view().root;
+    p.strip_prefix(root).unwrap_or(p).display().to_string()
 }
 
 /// The chat input that shows: of the tab of a side chat or a fork, else of the active agent
@@ -285,10 +282,10 @@ pub fn column_width(app: &App) -> u16 {
 
 /// The repository has no project structure file, and zendo init can make one.
 pub fn structure_missing(app: &App) -> bool {
-    app.docs.files().structure().is_none()
-        && app.docs.files().structure_error().is_none()
-        && app.docs.files().in_repo()
-        && !app.docs.files().has_structure_file()
+    !app.docs.library_view().has_structure
+        && app.docs.library_view().structure_error.is_none()
+        && app.docs.library_view().in_repo
+        && !app.docs.library_view().has_structure_file
 }
 
 /// The width of the code column: the one of this repository, else 120.
@@ -326,7 +323,7 @@ pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
 pub(crate) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
     match app.docs.writer().seen(pass).float() {
         Some(_) => app.docs.writer().seen(pass).path(),
-        None => app.docs.files().current(),
+        None => app.docs.library_view().current,
     }
 }
 
@@ -370,3 +367,20 @@ pub fn waits_for_notes(app: &App) -> bool {
 #[cfg(test)]
 #[path = "info_tests.rs"]
 mod tests;
+
+/// The words of the document on the screen, its word limit, and the row of the word after
+/// the limit.
+fn words(app: &App) -> (usize, usize, Option<usize>) {
+    if app.docs.writer().mode() == Mode::Write {
+        let plan = crate::core::app::fit::written(app, Pass::Front);
+        return (plan.word_count, plan.word_limit, plan.over_limit);
+    }
+    // The read view counts them from the blocks of the model (DOC-10).
+    let lay = crate::core::ui::layout(app, Pass::Front);
+    let plan = crate::core::ui::read_plan(
+        app,
+        Pass::Front,
+        lay.note_area().unwrap_or_else(|| lay.main()),
+    );
+    (plan.word_count, plan.word_limit, plan.over_limit)
+}

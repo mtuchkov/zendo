@@ -31,10 +31,11 @@ fn checkout(app: &App) -> PathBuf {
 /// The file that the tab `path` shows: its version in the checkout of the session, or the open
 /// note that shows as it is, also from another checkout (FILES-38, SPEC-11).
 fn tab_file(app: &App, path: &str) -> PathBuf {
-    let files = app.docs.files();
-    let as_is = files
-        .current()
-        .filter(|p| files.as_is(p) && crate::core::app::version::doc_key(app, p) == path);
+    let as_is = app
+        .docs
+        .library_view()
+        .current
+        .filter(|p| app.docs.as_is(p) && crate::core::app::version::doc_key(app, p) == path);
     as_is
         .cloned()
         .unwrap_or_else(|| crate::core::app::version::session_path(app, &app.cfg.root.join(path)))
@@ -61,13 +62,13 @@ fn question(app: &App) -> Files {
         .collect();
     let missing = tabs
         .iter()
-        .filter(|(_, file)| !app.docs.files().is_there(file))
+        .filter(|(_, file)| !app.docs.is_there(file))
         .map(|(path, _)| path.clone())
         .collect();
     let (head, walks, stamps) = (
-        app.docs.files().head_moved(),
+        app.docs.head_moved(),
         app.docs.tree_view().walks,
-        app.docs.files().rule_stamps().to_vec(),
+        app.docs.rule_stamps(),
     );
     Files {
         checkout: checkout(app),

@@ -1,12 +1,12 @@
 //! The texts of the documents as the model knows them: what a write of zendo gave, and what a
 //! job or the screen reads without the disk.
-use super::Files;
+use super::Library;
 use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 
-impl Files {
+impl Library {
     /// The ticket of the load of the documents that waits for its answer.
-    pub fn waiting_load(&self) -> Option<crate::core::app::Ticket> {
+    pub fn waiting_load(&self) -> Option<crate::core::shared::Ticket> {
         self.notes.waiting()
     }
 
@@ -100,11 +100,42 @@ impl Files {
         self.shared_body_of(path).map(|body| &**body)
     }
 
+    /// The document that the user chose: the one that opens, else the open one (DOC-12).
+    pub fn chosen(&self) -> Option<&PathBuf> {
+        self.opening().or(self.current.as_ref())
+    }
+
+    /// `path` is the open document, and no other one opens (DOC-12).
+    pub fn shows(&self, path: &Path) -> bool {
+        self.current.as_deref() == Some(path) && self.opening.is_none()
+    }
+
+    /// The open document when it is a document of the library: a load reads it whatever its size
+    /// (A6W-91).
+    pub fn open_note(&self) -> Option<PathBuf> {
+        let known = |path: &&PathBuf| self.notes().iter().any(|note| &note.path == *path);
+        self.current.as_ref().filter(known).cloned()
+    }
+
     /// The whole text of the document `path`, as `body_of`, shared with no copy (BUDGET-1).
     pub fn shared_body_of(&self, path: &Path) -> Option<&crate::text::shared::Shared> {
         self.notes()
             .iter()
             .find(|n| n.path == path)
             .map(|n| n.shared_body())
+    }
+
+    /// The note of the other version `other` of the document `doc` with the text `body`, read at
+    /// `at`, while the key of `other` is held; its title is the one of its text, else its path.
+    pub(super) fn other_version(
+        &self,
+        other: crate::core::shared::Other,
+        read: Option<(String, String)>,
+        at: chrono::DateTime<chrono::Local>,
+    ) -> Option<crate::docs::notes::Note> {
+        let (doc, body) = read.filter(|_| self.peek.on() == Some(other))?;
+        let title = crate::docs::notes::title_of(&body).unwrap_or_else(|| doc.clone());
+        let path = self.store.root.join(&doc);
+        Some(crate::docs::notes::Note::new(path, title, None, at, body))
     }
 }
