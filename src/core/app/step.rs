@@ -176,7 +176,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::Syntax(msg) => crate::core::app::syntax_question::syntax_msg(app, cmds, msg),
-        Msg::Forks(told) => crate::core::app::forks::told(app, cmds, told),
         Msg::Base(msg) => crate::core::app::base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => crate::core::app::cli::codex_hooks::trust_msg(app, cmds, msg),
         Msg::FoldersListed { parent, names } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Folders { parent, names })),

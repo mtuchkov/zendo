@@ -254,6 +254,8 @@ pub struct App {
     lsp: crate::core::lsp::Lsp,
     /// Code navigation: its request, its hover and its occurrences (NAV-7, NAV-11, NAV-28).
     nav: code_nav::Nav,
+    /// The actions that wait for an answer about the checkouts of the forks (TICKET-1).
+    fork_waits: forks::pending::Waits,
 }
 
 pub const ALL_KEY: &str = "(all notes)";

@@ -7,4 +7,6 @@
 pub enum Cmd {
     /// A command of the message board for the journal (BOARD, ADR 0021).
     Board(crate::core::board_link::Cmd),
+    /// A question of the side chats about the checkouts of the forks (FORK-7, FORK-10, FORK-19).
+    Forks(crate::core::side_chats::Cmd),
 }

@@ -91,6 +91,8 @@ pub enum Out {
     LinkAsk(crate::core::app::Cmd),
     /// A command of the terminals for the runtime: it goes after those of the link.
     TermsAsk(crate::core::app::Cmd),
+    /// A command of a child of the group for the runtime, which the root wraps (COMP-6).
+    Ask(Cmd),
 }
 
 /// What the choice of a terminal tells: a command goes on to the root.
@@ -162,16 +164,7 @@ impl Agent {
             Msg::Input { session, msg } => self.chat_msg(session, ChatMsg::Input { session, msg }, out),
             Msg::Chat(msg) => self.chat_msg(0, msg, out),
             Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
-            Msg::Sides(msg) => {
-                let outs = self.sides.update(msg);
-                // A tab that closes takes its chat input with it (ASIDE-12).
-                for o in &outs {
-                    if let crate::core::side_chats::Out::Closed { input, .. } = o {
-                        self.chat.update(ChatMsg::Forget(*input));
-                    }
-                }
-                out.extend(outs.into_iter().map(Out::Sides));
-            }
+            Msg::Sides(msg) => self.sides_msg(msg, now, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             Msg::TermIo(msg) => out.extend(crate::core::terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
@@ -187,6 +180,27 @@ impl Agent {
             ChatOut::Window(o) => Out::Window { session, out: o },
             ChatOut::Due => Out::DraftsDue,
         }));
+    }
+
+    /// A message of the side chats. A tab that closes takes its chat input with it (ASIDE-12),
+    /// the answer to an edit of a fork inside its worktree goes to the agent (FORK-10, ASK-1), and
+    /// a question for the runtime goes up as a command of the group (COMP-6); the root hears the
+    /// other outs.
+    fn sides_msg(&mut self, msg: crate::core::side_chats::Msg, now: std::time::Instant, out: &mut Vec<Out>) {
+        use crate::core::side_chats::Out as SidesOut;
+        let outs = self.sides.update(msg);
+        for o in &outs {
+            if let SidesOut::Closed { input, .. } = o {
+                self.chat.update(ChatMsg::Forget(*input));
+            }
+        }
+        for o in outs {
+            match o {
+                SidesOut::Allow { request, option } => self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Answer { request, option })), now, out),
+                SidesOut::Ask(ask) => out.push(Out::Ask(Cmd::Forks(ask))),
+                o => out.push(Out::Sides(o)),
+            }
+        }
     }
 
     /// The throwaway session of a job that ended goes at the agent; the root routes its answer.

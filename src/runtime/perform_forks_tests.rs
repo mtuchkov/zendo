@@ -28,15 +28,16 @@ fn a_path_resolves_dots_and_links() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// FORK-7: the number of a new fork is the first one from the next number up whose worktree is
-// not there.
+// FORK-7, COMP-6: the number of a new fork is the first one from the next number up whose worktree
+// is not there; the answer goes to the side chats in the message of the agent group, with the
+// ticket of the question.
 #[test]
 fn a_fork_number_skips_the_worktrees_that_are_there() {
     let d = dir("number");
     std::fs::create_dir_all(d.join(".worktrees/2-1")).unwrap();
-    let q = crate::core::app::Question::default();
-    let told = perform(ForkAsk::Number { parent: 2, start: 1, q, scope: String::new() }, &d);
-    assert!(matches!(told.as_slice(), [Msg::Forks(Told::Number { parent: 2, n: Some(2), .. })]), "{told:?}");
+    let told = perform(Ask::Number { parent: 2, start: 1, ticket: 9 }, &d);
+    let number = |m: &Msg| matches!(m, Msg::AgentGroup(crate::core::agent::Msg::Sides(crate::core::side_chats::Msg::Told(Told::Number { n: Some(2), ticket: 9 }))));
+    assert!(matches!(told.as_slice(), [m] if number(m)), "{told:?}");
     let _ = std::fs::remove_dir_all(&d);
 }
 

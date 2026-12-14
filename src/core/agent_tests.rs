@@ -119,3 +119,16 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     g.update(Msg::View(fit), now);
     assert_eq!(moves(&g), laid, "the rounds of the first fit were all answered");
 }
+
+// COMP-7, FORK-10, ASK-1: an edit of a fork inside its worktree goes from the side chats to the
+// agent in the group, with the choice that allows it once; the root hears nothing of it.
+#[test]
+fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
+    use crate::core::side_chats::{ForkEdit, Msg as Sides, Told};
+    let mut g = running();
+    let choice = |id: &str, always| crate::agent::Choice { id: id.into(), name: id.into(), allow: true, always };
+    let edit = ForkEdit { key: "(fork 0-1)".into(), request: 4, title: "Edit".into(), choices: vec![choice("always", true), choice("once", false)], tree: "/r/.worktrees/0-1".into(), paths: Vec::new(), blind: false };
+    let out = g.update(Msg::Sides(Sides::Told(Told::Edit { edit: Box::new(edit), outside: false })), Instant::now());
+    assert!(!out.iter().any(|o| matches!(o, Out::Sides(_))), "{out:?}");
+    assert!(matches!(&agent_commands(out)[..], [crate::agent::Cmd::Answer { request: 4, option: Some(o) }] if o == "once"));
+}

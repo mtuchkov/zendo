@@ -1,16 +1,20 @@
 //! The forks of the app: child zendo sessions of a thread, each in its own worktree, that the parent
-//! knows and talks to (FORK, ADR 0033). The side chats component keeps their tabs; the runtime
-//! tells what the disk and git say of their worktrees (`io`).
+//! knows and talks to (FORK, ADR 0033). The side chats component keeps their tabs and asks the
+//! runtime what the disk and git say of their worktrees; the root goes on with the action that
+//! waits for each answer (`pending`, `io`).
 use super::*;
 use crate::board::ids;
 use crate::core::agent::Msg as AgentMsg;
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
-use crate::core::side_chats::{MOST, Msg as SidesMsg, Out as SidesOut, fork_id};
-use io::{ForkAsk, ForkEdit, Then, Told};
+use crate::core::side_chats::{ForkEdit, MOST, Msg as SidesMsg, Out as SidesOut, fork_id};
+use io::Then;
+use pending::{WaitMsg, Waiting};
 
 #[path = "fork_io.rs"]
 pub mod io;
+#[path = "fork_pending.rs"]
+pub mod pending;
 
 /// `/fork <q>` or the action `chat.fork`: a fork of the active agent session; `q` as the user sent
 /// it. The runtime tells the number of the fork (FORK-6, FORK-7, FORK-9, ASIDE-22).
@@ -29,7 +33,9 @@ pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: 
         return crate::core::app::info::flash(app, why);
     }
     let start = app.state.fork_numbers.get(&numbers_key(app, s)).copied().unwrap_or(0);
-    cmds.push(Cmd::Forks(ForkAsk::Number { parent: s, start, q, scope }));
+    let ticket = app.fork_waits.next();
+    app.fork_waits.update(WaitMsg::Wait { ticket, waiting: Waiting::Number { parent: s, q, scope } });
+    sides_msg(app, cmds, SidesMsg::AskNumber { parent: s, start, ticket });
 }
 
 /// The key of the numbers of the forks of agent session `s`: by agent command, so that each
@@ -120,25 +126,7 @@ pub(crate) fn fork_permission(app: &mut App, cmds: &mut Commands, id: usize, e: 
     let blind = diffs.is_empty() && matches!(kind.as_str(), "edit" | "delete" | "move");
     let paths = diffs.into_iter().map(|d| app.cfg.root.join(d.path)).collect();
     let tree = app.cfg.root.join(".worktrees").join(ids::show(id));
-    cmds.push(Cmd::Forks(ForkAsk::Edit(Box::new(ForkEdit { key, request, title, choices, tree, paths, blind }))));
-}
-
-/// The runtime told whether an edit of a fork stays in its worktree: an edit inside goes without a
-/// question (CLAUDE-33); the user answers each other edit (FORK-10, ASK-2).
-fn edit_told(app: &mut App, cmds: &mut Commands, edit: ForkEdit, outside: bool) {
-    if !outside {
-        let allow = edit.choices.iter().find(|c| c.allow && !c.always).or_else(|| edit.choices.iter().find(|c| c.allow));
-        let cmd = agent::Cmd::Answer { request: edit.request, option: allow.map(|c| c.id.clone()) };
-        return crate::core::app::events::agent_msg(app, cmds, AgentMsg::Link(crate::core::app::LinkMsg::Send(cmd)));
-    }
-    let q = agent::Question {
-        field: "permission".into(),
-        text: format!("The fork asks for an edit outside its worktree: {}", edit.title),
-        choices: edit.choices.into_iter().map(|c| (c.id, c.name)).collect(),
-        many: false,
-        other: None,
-    };
-    crate::core::app::questions::on_question(app, cmds, edit.key, crate::core::side_chats::FORK_ASK + edit.request, vec![q]);
+    sides_msg(app, cmds, SidesMsg::AskEdit(Box::new(ForkEdit { key, request, title, choices, tree, paths, blind })));
 }
 
 /// A fork closes: its parent hears of it, its tab goes, and its worktree and branch stay; with
@@ -175,11 +163,30 @@ pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
     }
 }
 
-/// What the runtime told about the checkouts of the forks.
-pub(crate) fn told(app: &mut App, cmds: &mut Commands, told: Told) {
-    match told {
-        Told::Number { parent, n, q, scope } => number_told(app, cmds, parent, n, q, scope),
-        Told::Dirty { dirty, then } => io::dirty_told(app, cmds, dirty, then),
-        Told::Edit { edit, outside } => edit_told(app, cmds, *edit, outside),
+/// What the side chats tell of an answer about the checkouts of the forks: the action that waits
+/// for its ticket goes on (TICKET-1), and the user answers an edit of a fork outside its worktree
+/// (FORK-10, ASK-2). The callers of the side chats read their other outs (`side_chat::sides_msg`).
+pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
+    match out {
+        SidesOut::Number { n, ticket } => {
+            if let Some(Waiting::Number { parent, q, scope }) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+                number_told(app, cmds, parent, n, q, scope);
+            }
+        }
+        SidesOut::Dirty { dirty, ticket } => {
+            if let Some(Waiting::Dirty(then)) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+                io::dirty_told(app, cmds, dirty, then);
+            }
+        }
+        SidesOut::Outside { key, request, title, choices } => {
+            let text = format!("The fork asks for an edit outside its worktree: {title}");
+            let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
+            crate::core::app::questions::on_question(app, cmds, key, request, vec![q]);
+        }
+        _ => {}
     }
 }
+
+#[cfg(test)]
+#[path = "forks_tests.rs"]
+mod tests;

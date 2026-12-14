@@ -580,7 +580,7 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
     assert_eq!(parts(syn::parse_quote!(crate::core::tabs::whose::Msg)), 1, "the message of the colors of the tabs, which `tabs` mounts with `#[path]`, holds a ticket");
     assert_eq!(parts(syn::parse_quote!(crate::core::app::Why)), 1, "`Why` is in a module under `core::app`");
     assert_eq!(parts(syn::parse_quote!(Box<Why>)), 1, "a name alone, which `msg.rs` takes from the core");
-    assert!(types.iter().any(|t| t.module == "core::app::forks::io" && t.name == "Told"), "a file that a sibling mounts with `#[path]` is the module that the sibling declares");
+    assert!(types.iter().any(|t| t.module == "core::app::forks::io" && t.name == "Then"), "a file that a sibling mounts with `#[path]` is the module that the sibling declares");
 }
 
 /// A type of the module `module` named `name`, with a ticket or without one.
@@ -630,9 +630,9 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 62] = [
+    let named: [(&str, &str); 61] = [
         ("Agent", event),
-        ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the board link sends its next command only after the answer of the last one, but for the last command at the quit"),
+        ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the board link sends its next command only after the answer of the last one, but for the last command at the quit; and the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1)"),
         ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
         ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
         ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),
@@ -645,7 +645,6 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
         ("Focus", input), ("FoldersListed", keyed),
         ("Fonts", "the answer of a look at the fonts, which one open of the theme picker asks for: a late older look read the same machine; and the end of a set of a font by the recipe, applied once"),
-        ("Forks", "the answer of one action of the user about the checkouts of the forks: it carries the action that waits for it, which goes on or stops once"),
         ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
         ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("LinkOpen(News::Opened)", change),
         ("Lsp", "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks"),

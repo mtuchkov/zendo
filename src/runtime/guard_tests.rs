@@ -195,3 +195,13 @@ fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
         assert!(matches!(&answer[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, error })] if *command == name && error.contains("handled before perform")), "{name}: {answer:?}");
     }
 }
+
+// FAIL-1, COMP-6: a question about the checkouts of the forks that panics shows its failure by
+// the name of the command of the forks, as before it went through the agent group, and gives the
+// side chats no answer.
+#[test]
+fn a_fork_command_that_panics_is_named_by_the_forks() {
+    let ask = crate::core::side_chats::Cmd::Number { parent: 0, start: 0, ticket: 1 };
+    let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ask)));
+    assert!(matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "Forks"), "{answers:?}");
+}
