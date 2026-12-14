@@ -15,7 +15,7 @@ claude = """
 - Follow AGENTS.md for the requirements style and project-structure.toml for the new file location.
 - Do not change this file or the top-level folders unless the user asks for it. A change of code does not change this file.
 - Every change keeps `cargo test` green and adds a test for new behavior when one is possible.
-- Bump the version in Cargo.toml for every change that users get, and keep Cargo.lock in step.
+- Bump the version in Cargo.toml on each release tag (ADR 0041), and keep Cargo.lock in step.
 - install.sh is POSIX sh only, and it must never wait for input: it runs piped."""
 
 # ----- Project-wide files and folders at the root --------------------------------------------
@@ -38,14 +38,14 @@ about = "The GitHub Actions workflows of the repository."
 
 [[entry]]
 path = ".skills"
-about = "Skills for coding agents and people: git-commit, the format of commit messages, with its linter; zendo-boyscout, the review of each pull request against the core and the runtime and the discipline of the requirements."
+about = "Skills for coding agents and people: one folder for each skill, with its SKILL.md."
 claude = "Follow .skills/git-commit/SKILL.md for every commit message."
 
 [[entry]]
 path = ".boyscout"
 label = "Boyscout"
 about = "The evidence of the boyscout review of each pull request: .boyscout/pr-<number>.boyscout, written with the skill zendo-boyscout: the review of the change by an architect against the core and the runtime (part I, TEA), by a reviewer against the discipline of the requirements (part II), and the agreement of a critic with each part. In git; each pull request deletes the files that main already holds."
-claude = "Before a pull request leaves draft, run .skills/zendo-boyscout/SKILL.md and commit .boyscout/pr-<number>.boyscout. Run it again after a change of a Rust file or of a file of docs/. As the last step, delete each .boyscout file that main already holds."
+claude = "Follow the section Boyscout review of AGENTS.md: it says when to run .skills/zendo-boyscout/SKILL.md, again and last."
 
 [[entry]]
 path = ".agents"

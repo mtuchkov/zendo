@@ -1,6 +1,7 @@
 //! The workflows of CI: `.github/workflows/rust.yml` has a job on `macos-latest` that runs clippy
 //! with `-D warnings`, the tests with nextest and the doctests (issue #203, plan of issue #190,
-//! D6). No crate of the build reads YAML, so the check reads the lines of the file: the jobs are
+//! D6). No workflow and no hook checks the version of a commit (ADR 0041, issue #205), and the job
+//! of the workflow `Commit messages` has a name of its own among the required checks (D5). No crate of the build reads YAML, so the check reads the lines of the file: the jobs are
 //! the keys under `jobs:`, their steps are the entries of `steps:`, and the commands are the values
 //! of `run:`, one line or a block. Not read: a `defaults:` block at the top of the workflow, and
 //! `set +e` inside a block of commands.
@@ -242,8 +243,48 @@ fn macos_job(text: &str) -> Option<Job> {
 
 /// The text of the workflow `WORKFLOW` of the checkout.
 fn rust_yml() -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(WORKFLOW);
+    read(WORKFLOW)
+}
+
+/// The text of the file `rel` of the checkout.
+fn read(rel: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(rel);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+}
+
+/// The files of the check of the version of each commit, which ADR 0041 removes (issue #205):
+/// `version-merge.yml` came with pull request #138, and stays out too.
+const VERSION_CHECKS: [&str; 4] = [".github/workflows/version.yml", ".github/workflows/version-merge.yml", ".githooks/version-bump.sh", ".githooks/pull-versions.sh"];
+
+/// The files of `.github/workflows` and `.githooks` of the checkout whose text names a file of
+/// `VERSION_CHECKS`.
+fn callers_of_version_checks() -> Vec<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let names: Vec<&str> = VERSION_CHECKS.iter().filter_map(|f| f.rsplit('/').next()).collect();
+    let files = [".github/workflows", ".githooks"].into_iter().flat_map(|dir| std::fs::read_dir(root.join(dir)).unwrap().flatten().map(|e| e.path()));
+    let calls = |path: &std::path::PathBuf| std::fs::read_to_string(path).is_ok_and(|text| names.iter().any(|n| text.contains(n)));
+    let mut found: Vec<String> = files.filter(calls).filter_map(|p| Some(p.strip_prefix(root).ok()?.display().to_string())).collect();
+    found.sort();
+    found
+}
+
+// ADR 0041, issue #205: a version for each release tag, not for each commit. No workflow and no
+// hook checks the version of a commit: the files of the check are gone, and nothing calls them.
+#[test]
+fn no_workflow_or_hook_checks_the_version_of_a_commit() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let left: Vec<&str> = VERSION_CHECKS.into_iter().filter(|f| root.join(f).exists()).collect();
+    assert!(left.is_empty(), "the check of the version of each commit is gone (ADR 0041): delete {left:?}");
+    let callers = callers_of_version_checks();
+    assert!(callers.is_empty(), "no workflow and no hook calls a check of the version of each commit (ADR 0041): {callers:?}");
+}
+
+// Plan of issue #190 (D5), issue #205: the required checks name their jobs apart, so the job of
+// `Commit messages` is not a second `lint` beside the job `lint` of `rust.yml`.
+#[test]
+fn the_job_of_the_commit_messages_is_named_commit_messages() {
+    let names: Vec<String> = jobs(&read(".github/workflows/commit-messages.yml")).into_iter().map(|j| j.name).collect();
+    assert_eq!(names, ["commit-messages"], ".github/workflows/commit-messages.yml: its one job is `commit-messages` (D5 of the plan of issue #190)");
 }
 
 const GOOD: &str = "name: Rust

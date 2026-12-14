@@ -113,10 +113,9 @@ authority", "No AI attribution", "Failure requirements", "Code", "Tests", "Book"
 - Checks: `tests/governance/traceability.rs` and `tests/governance/doc_limits.rs` pass; each number of their baselines
   is the exact count, and a change that closes a gap lowers it in the same commit.
 - Commits: each message follows `.skills/git-commit/SKILL.md` and passes `.githooks/commit-msg`;
-  each commit raises the version by `VERSION.md`; the version is above `main`
-  (`.githooks/version-bump.sh above`); a pull request that closes a Feature or a Task has the
-  section `## Requirement changes`, with an item for each changed requirement: its ID, a summary
-  and the specification file that holds the diff.
+  only the commit of a release changes the version, by `VERSION.md`; a pull request that closes a
+  Feature or a Task has the section `## Requirement changes`, with an item for each changed
+  requirement: its ID, a summary and the specification file that holds the diff.
 - No AI attribution: the user is the author of each commit; no commit message, pull request
   description, document or code names an AI agent, a model or an AI tool as its author or source,
   and none has a `Co-Authored-By` line or a link to an agent session.
