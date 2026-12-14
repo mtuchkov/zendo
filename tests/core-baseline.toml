@@ -73,8 +73,8 @@ model_cells = 2
 # The queues of the model that wait longer than a step, as `<file>:<field or function>`
 # (tests/governance/core_source.rs, MODEL-3).
 [long_queues]
-"src/core/board_link.rs:asks" = { reason = "the asks wait while a command of the board runs: the journal takes one at a time", issue = 237 }
-"src/core/board_link.rs:take_command" = { reason = "the next command of the board takes the asks that waited", issue = 237 }
+"src/core/board_link.rs:asks" = { reason = "the asks wait while a command of the board runs: the journal takes one at a time", issue = 289 }
+"src/core/board_link.rs:take_command" = { reason = "the next command of the board takes the asks that waited", issue = 289 }
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]

@@ -37,13 +37,13 @@
 
 # The files of src that write a file of zendo itself, not user data, in another way than
 # zendo::atomic (tests/governance/user_data_writes.rs, FAIL-2; AGENTS.md, Code), with what they
-# write. The rows of the rule of 2026-11-18 are by design; the rows that came later have no
-# approval of their own and wait for the decision of #237.
+# write. The rows of the rule of 2026-11-18 are by design; the user approved the rows that came
+# later on 2026-12-13.
 [own_writes]
 "src/atomic.rs" = { reason = "the atomic write itself, to a temporary file and a rename", by_design = "2026-11-18" }
-"src/atomic/in_place.rs" = { reason = "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)", issue = 237 }
-"src/atomic/lock.rs" = { reason = "the lock files of zendo itself in the folder of the locks (WRITE-17)", issue = 237 }
-"src/telemetry/log.rs" = { reason = "the telemetry log: whole lines appended to the files of this process (ADR 0025)", issue = 237 }
+"src/atomic/in_place.rs" = { reason = "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)", by_design = "2026-12-13" }
+"src/atomic/lock.rs" = { reason = "the lock files of zendo itself in the folder of the locks (WRITE-17)", by_design = "2026-12-13" }
+"src/telemetry/log.rs" = { reason = "the telemetry log: whole lines appended to the files of this process (ADR 0025)", by_design = "2026-12-13" }
 "src/agent/acp.rs" = { reason = "the log of the agent", by_design = "2026-11-18" }
 "src/session/pty.rs" = { reason = "the hook settings and the MCP config of a session", by_design = "2026-11-18" }
 "src/setup/state.rs" = { reason = "the .gitignore of .zendo", by_design = "2026-11-18" }
@@ -54,29 +54,30 @@
 "src/text/clipboard.rs" = { reason = "a pasted image in the data folder", by_design = "2026-11-18" }
 "src/board/journal.rs" = { reason = "the journal of the message board: appends under a lock, compaction through zendo::atomic (ADR 0021)", by_design = "2026-11-18" }
 "src/bin/" = { reason = "the mock programs of the tests", by_design = "2026-11-18" }
-"src/tea_demo/runtime/safe_file.rs" = { reason = "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)", issue = 237 }
-"src/tea_demo/runtime/telemetry.rs" = { reason = "the telemetry lines of the tea demo", issue = 237 }
-"src/test_folder.rs" = { reason = "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for", issue = 237 }
-"src/setup/sync/pull.rs" = { reason = "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)", issue = 237 }
-"src/setup/sync/lock.rs" = { reason = "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)", issue = 237 }
-"src/setup/sync/mirror.rs" = { reason = "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)", issue = 237 }
-"src/runtime/tty.rs" = { reason = "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)", issue = 237 }
-"src/tea_demo/runtime/test_folder.rs" = { reason = "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout", issue = 237 }
+"src/tea_demo/runtime/safe_file.rs" = { reason = "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)", by_design = "2026-12-13" }
+"src/tea_demo/runtime/telemetry.rs" = { reason = "the telemetry lines of the tea demo", by_design = "2026-12-13" }
+"src/test_folder.rs" = { reason = "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for", by_design = "2026-12-13" }
+"src/setup/sync/pull.rs" = { reason = "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)", by_design = "2026-12-13" }
+"src/setup/sync/lock.rs" = { reason = "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)", by_design = "2026-12-13" }
+"src/setup/sync/mirror.rs" = { reason = "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)", by_design = "2026-12-13" }
+"src/runtime/tty.rs" = { reason = "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)", by_design = "2026-12-13" }
+"src/tea_demo/runtime/test_folder.rs" = { reason = "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout", by_design = "2026-12-13" }
 
 # The files of src that name a crate of system calls, each with the closed set of the items that
-# it may name (tests/governance/user_data_writes.rs, FAIL-2, A3R-70, A3R-80).
+# it may name (tests/governance/user_data_writes.rs, FAIL-2, A3R-70, A3R-80). By design, approved
+# by the user on 2026-12-13: any other item of a crate of system calls fails the check.
 [system_calls]
-"src/bin/zendo-mock-panic/main.rs" = { calls = ["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl"], reason = "a mock program of the tests: whether its output blocks, and whether its terminal is full", issue = 237 }
-"src/board/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::test_kill_process"], reason = "whether the process of a session lives", issue = 237 }
-"src/procs/macos.rs" = { calls = ["libc::CTL_KERN", "libc::KERN_PROCARGS2", "libc::PROC_PIDTBSDINFO", "libc::SZOMB", "libc::c_int", "libc::pid_t", "libc::proc_bsdinfo", "libc::proc_listchildpids", "libc::proc_listpgrppids", "libc::proc_pidinfo", "libc::sysctl"], reason = "the processes, their groups and their arguments on macOS", issue = 237 }
-"src/procs/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getpgrp", "rustix::process::kill_process_group"], reason = "the process group of zendo and the signals to a group", issue = 237 }
-"src/runtime/tty.rs" = { calls = ["rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::termios::ttyname"], reason = "the name of the terminal and whether its output blocks", issue = 237 }
-"src/session/pty.rs" = { calls = ["rustix::io::fcntl_dupfd_cloexec"], reason = "a second descriptor of the pty of a session", issue = 237 }
-"src/session/pty_io.rs" = { calls = ["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::fs::fcntl_setfl", "rustix::io::Errno", "rustix::io::fcntl_dupfd_cloexec", "rustix::io::read", "rustix::io::write"], reason = "the reads and the writes of the pty of a session, with a poll and no block; a pty is no file", issue = 237 }
-"src/session/stops.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getsid", "rustix::process::kill_process", "rustix::process::kill_process_group", "rustix::termios::tcgetpgrp"], reason = "the signals to the processes of a session and the group of its terminal", issue = 237 }
-"src/session/teller.rs" = { calls = ["rustix::termios::tcgetpgrp"], reason = "the foreground group of the terminal of a session", issue = 237 }
-"src/setup/config/change.rs" = { calls = ["rustix::fs::Access", "rustix::fs::AtFlags", "rustix::fs::CWD", "rustix::fs::accessat", "rustix::io::Errno"], reason = "the check of the access of the user to a folder (A3R-14)", issue = 237 }
-"src/testing/waits.rs" = { calls = ["libc::mkfifo", "rustix::fs::CWD", "rustix::fs::Mode", "rustix::fs::mkfifoat"], reason = "a fifo of a unit test in the folder of the test, where another thread or process waits", issue = 237 }
+"src/bin/zendo-mock-panic/main.rs" = { calls = ["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl"], reason = "a mock program of the tests: whether its output blocks, and whether its terminal is full", by_design = "2026-12-13" }
+"src/board/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::test_kill_process"], reason = "whether the process of a session lives", by_design = "2026-12-13" }
+"src/procs/macos.rs" = { calls = ["libc::CTL_KERN", "libc::KERN_PROCARGS2", "libc::PROC_PIDTBSDINFO", "libc::SZOMB", "libc::c_int", "libc::pid_t", "libc::proc_bsdinfo", "libc::proc_listchildpids", "libc::proc_listpgrppids", "libc::proc_pidinfo", "libc::sysctl"], reason = "the processes, their groups and their arguments on macOS", by_design = "2026-12-13" }
+"src/procs/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getpgrp", "rustix::process::kill_process_group"], reason = "the process group of zendo and the signals to a group", by_design = "2026-12-13" }
+"src/runtime/tty.rs" = { calls = ["rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::termios::ttyname"], reason = "the name of the terminal and whether its output blocks", by_design = "2026-12-13" }
+"src/session/pty.rs" = { calls = ["rustix::io::fcntl_dupfd_cloexec"], reason = "a second descriptor of the pty of a session", by_design = "2026-12-13" }
+"src/session/pty_io.rs" = { calls = ["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::fs::fcntl_setfl", "rustix::io::Errno", "rustix::io::fcntl_dupfd_cloexec", "rustix::io::read", "rustix::io::write"], reason = "the reads and the writes of the pty of a session, with a poll and no block; a pty is no file", by_design = "2026-12-13" }
+"src/session/stops.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getsid", "rustix::process::kill_process", "rustix::process::kill_process_group", "rustix::termios::tcgetpgrp"], reason = "the signals to the processes of a session and the group of its terminal", by_design = "2026-12-13" }
+"src/session/teller.rs" = { calls = ["rustix::termios::tcgetpgrp"], reason = "the foreground group of the terminal of a session", by_design = "2026-12-13" }
+"src/setup/config/change.rs" = { calls = ["rustix::fs::Access", "rustix::fs::AtFlags", "rustix::fs::CWD", "rustix::fs::accessat", "rustix::io::Errno"], reason = "the check of the access of the user to a folder (A3R-14)", by_design = "2026-12-13" }
+"src/testing/waits.rs" = { calls = ["libc::mkfifo", "rustix::fs::CWD", "rustix::fs::Mode", "rustix::fs::mkfifoat"], reason = "a fifo of a unit test in the folder of the test, where another thread or process waits", by_design = "2026-12-13" }
 
 # The files of src that write a file by a temporary file and a rename (tests/governance/
 # user_data_writes.rs, ADR 0029, approved by the user on 2026-11-29: user data is written in
@@ -91,7 +92,7 @@
 "src/board/beats.rs" = { reason = "the heartbeats of the sessions on the message board", by_design = "2026-11-29" }
 "src/board/journal.rs" = { reason = "the compaction of the journal of the message board (ADR 0021)", by_design = "2026-11-29" }
 "src/setup/doctor/fix.rs" = { reason = "the copy of the structure file in the data folder of zendo, before a fix", by_design = "2026-11-29" }
-"src/setup/sync/" = { reason = "the files of the notes sync in its folders and in `.git/zendo`, and a link of the notes that the remote made a file: the link becomes a file, and the file that it named stays", issue = 237 }
+"src/setup/sync/" = { reason = "the files of the notes sync in its folders and in `.git/zendo`, and a link of the notes that the remote made a file: the link becomes a file, and the file that it named stays", by_design = "2026-12-13" }
 
 # The test programs that stay alone at the top of tests/ (tests/governance/test_binaries.rs; the
 # milestone docs/milestones/structural-refactor.md, approved by the user on 2026-12-12).
@@ -104,8 +105,6 @@
 # The files that hold a layout and its styled form, with their styled functions: each other
 # function and item of the file names no color (tests/governance/ink_source.rs, MODEL-7).
 [mixed_layouts]
-"src/text/code.rs" = { functions = ["render"], reason = "the layout of a code block and its styled render in one file", issue = 237 }
-"src/core/ui/thread_chips.rs" = { functions = ["chip_styles", "chip_spans_at"], reason = "the layout of the chips of a thread and their styles in one file", issue = 237 }
 
 # The burn-down lists of other checks: tests/unformatted-files.txt holds the files that
 # .githooks/format-check.sh does not check yet (ADR 0040); #210 empties it and removes it
