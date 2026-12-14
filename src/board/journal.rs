@@ -42,7 +42,11 @@ impl Clock {
 
 impl Journal {
     pub fn at(dir: impl Into<PathBuf>) -> Journal {
-        Journal { dir: dir.into(), limit: COMPACT_BYTES, clock: Clock::System }
+        Journal {
+            dir: dir.into(),
+            limit: COMPACT_BYTES,
+            clock: Clock::System,
+        }
     }
 
     /// The same journal with the clock `clock`.
@@ -73,7 +77,11 @@ impl Journal {
     /// writer that waits holds no handle of the old one.
     fn lock(&self) -> std::io::Result<File> {
         std::fs::create_dir_all(&self.dir)?;
-        let f = OpenOptions::new().create(true).truncate(false).write(true).open(self.dir.join("journal.lock"))?;
+        let f = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.dir.join("journal.lock"))?;
         f.lock()?;
         Ok(f)
     }
@@ -81,30 +89,52 @@ impl Journal {
     /// Append `events` with the time now.
     pub fn append(&self, events: &[Event]) -> std::io::Result<Vec<Line>> {
         let at = self.now();
-        self.append_lines(&events.iter().cloned().map(|ev| Line { at, ev }).collect::<Vec<_>>())
+        self.append_lines(
+            &events
+                .iter()
+                .cloned()
+                .map(|ev| Line { at, ev })
+                .collect::<Vec<_>>(),
+        )
     }
 
     /// Append `lines` with their own times.
     pub fn append_lines(&self, lines: &[Line]) -> std::io::Result<Vec<Line>> {
-        self.transact_lines(|_| Ok::<_, std::convert::Infallible>(lines.to_vec())).map(|r| r.unwrap_or_default())
+        self.transact_lines(|_| Ok::<_, std::convert::Infallible>(lines.to_vec()))
+            .map(|r| r.unwrap_or_default())
     }
 
     /// Under the lock: fold the whole journal, let `decide` choose the events to append, and append
     /// them. A check and its write are one step, so two writers cannot both win (BOARD-28).
-    pub fn transact<E>(&self, decide: impl FnOnce(&State) -> Result<Vec<Event>, E>) -> std::io::Result<Result<Vec<Line>, E>> {
+    pub fn transact<E>(
+        &self,
+        decide: impl FnOnce(&State) -> Result<Vec<Event>, E>,
+    ) -> std::io::Result<Result<Vec<Line>, E>> {
         let at = self.now();
-        self.transact_lines(|st| decide(st).map(|ev| ev.into_iter().map(|ev| Line { at, ev }).collect()))
+        self.transact_lines(|st| {
+            decide(st).map(|ev| ev.into_iter().map(|ev| Line { at, ev }).collect())
+        })
     }
 
-    fn transact_lines<E>(&self, decide: impl FnOnce(&State) -> Result<Vec<Line>, E>) -> std::io::Result<Result<Vec<Line>, E>> {
+    fn transact_lines<E>(
+        &self,
+        decide: impl FnOnce(&State) -> Result<Vec<Line>, E>,
+    ) -> std::io::Result<Result<Vec<Line>, E>> {
         let lock = self.lock()?;
         let result = self.write_locked(decide);
         let _ = lock.unlock();
         result
     }
 
-    fn write_locked<E>(&self, decide: impl FnOnce(&State) -> Result<Vec<Line>, E>) -> std::io::Result<Result<Vec<Line>, E>> {
-        let mut f = OpenOptions::new().create(true).read(true).append(true).open(self.path())?;
+    fn write_locked<E>(
+        &self,
+        decide: impl FnOnce(&State) -> Result<Vec<Line>, E>,
+    ) -> std::io::Result<Result<Vec<Line>, E>> {
+        let mut f = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .append(true)
+            .open(self.path())?;
         let mut text = String::new();
         f.read_to_string(&mut text)?;
         let lines = parse(&text).0;
@@ -112,7 +142,10 @@ impl Journal {
             Ok(new) => new,
             Err(e) => return Ok(Err(e)),
         };
-        let body: String = lines.iter().map(|l| format!("{}\n", serde_json::to_string(l).unwrap_or_default())).collect();
+        let body: String = lines
+            .iter()
+            .map(|l| format!("{}\n", serde_json::to_string(l).unwrap_or_default()))
+            .collect();
         f.write_all(body.as_bytes())?;
         f.flush()?;
         if text.len() as u64 + body.len() as u64 > self.limit {
@@ -133,7 +166,10 @@ impl Journal {
         let mut text = String::new();
         File::open(self.path())?.read_to_string(&mut text)?;
         let kept = super::compact::keep(parse(&text).0, now);
-        crate::atomic::write_with(&self.path(), |f| kept.iter().try_for_each(|l| writeln!(f, "{}", serde_json::to_string(l).unwrap_or_default())))
+        crate::atomic::write_with(&self.path(), |f| {
+            kept.iter()
+                .try_for_each(|l| writeln!(f, "{}", serde_json::to_string(l).unwrap_or_default()))
+        })
     }
 
     /// All lines.
@@ -143,7 +179,9 @@ impl Journal {
 
     /// The whole lines after byte `offset`, and the offset after the last whole line.
     pub fn read_from(&self, offset: u64) -> (Vec<Line>, u64) {
-        let Ok(mut f) = File::open(self.path()) else { return (Vec::new(), offset) };
+        let Ok(mut f) = File::open(self.path()) else {
+            return (Vec::new(), offset);
+        };
         let mut text = String::new();
         if f.seek(SeekFrom::Start(offset)).is_err() || f.read_to_string(&mut text).is_err() {
             return (Vec::new(), offset);
@@ -152,14 +190,56 @@ impl Journal {
         (lines, offset + used as u64)
     }
 
+    /// The lines after the place `at`, with the place after them and whether the journal starts
+    /// again. The id, the length and the lines come from one open file, so a compaction of a
+    /// peer during the read gives the lines and the place of one file (ADR 0021). It starts
+    /// again, from the first line, when there is no place yet, or the file is another one, is
+    /// shorter, or has another line before the place, as a file that took the id of an old one.
+    pub fn read_since(&self, at: Option<Place>) -> (Place, bool, Vec<Line>) {
+        let Ok(mut f) = File::open(self.path()) else {
+            return (
+                Place::default(),
+                at.is_none_or(|p| p != Place::default()),
+                Vec::new(),
+            );
+        };
+        Self::reading();
+        let Ok(m) = f.metadata() else {
+            return (at.unwrap_or_default(), false, Vec::new());
+        };
+        let (file, len) = (id_of(&m), m.len());
+        let kept = at.filter(|p| p.file == file && p.offset <= len && p.last_is_in(&mut f));
+        let from = kept.map_or(0, |p| p.offset);
+        let mut text = String::new();
+        if f.seek(SeekFrom::Start(from)).is_err() || f.read_to_string(&mut text).is_err() {
+            return (kept.unwrap_or_default(), false, Vec::new());
+        }
+        let (lines, used) = parse(&text);
+        let start = text[..used.saturating_sub(1)]
+            .rfind('\n')
+            .map_or(0, |i| i + 1);
+        let last = if used == 0 {
+            kept.map_or((0, 0), |p| p.last)
+        } else {
+            ((used - start) as u64, hash(&text.as_bytes()[start..used]))
+        };
+        (
+            Place {
+                file,
+                offset: from + used as u64,
+                last,
+            },
+            kept.is_none(),
+            lines,
+        )
+    }
+
     /// The file of the journal now: another one after a compaction. Its id and its size.
     pub fn stamp(&self) -> (u64, u64) {
-        let Ok(m) = std::fs::metadata(self.path()) else { return (0, 0) };
-        #[cfg(unix)]
-        let id = std::os::unix::fs::MetadataExt::ino(&m);
-        #[cfg(not(unix))]
-        let id = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64);
-        (id, m.len())
+        let Ok(m) = std::fs::metadata(self.path()) else {
+            return (0, 0);
+        };
+        (id_of(&m), m.len())
     }
 
     /// The state of the whole journal.
@@ -168,10 +248,81 @@ impl Journal {
     }
 }
 
+/// A place in the journal: the id of its file, the offset after the last whole line that was
+/// read, and the length and the hash of that line, which tell a file that took the id of an old
+/// one (ADR 0021).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Place {
+    pub file: u64,
+    pub offset: u64,
+    last: (u64, u64),
+}
+
+impl Place {
+    /// The line before the place in the open file `f` is the last line that was read.
+    fn last_is_in(&self, f: &mut File) -> bool {
+        let (len, sum) = self.last;
+        let mut line = vec![0; len as usize];
+        len == 0
+            || (f
+                .seek(SeekFrom::Start(self.offset.saturating_sub(len)))
+                .is_ok()
+                && f.read_exact(&mut line).is_ok()
+                && hash(&line) == sum)
+    }
+}
+
+/// The hash of a line of the journal, the same in each run.
+fn hash(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::hash::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+/// The id of a file: another one after a compaction.
+fn id_of(m: &std::fs::Metadata) -> u64 {
+    #[cfg(unix)]
+    let id = std::os::unix::fs::MetadataExt::ino(m);
+    #[cfg(not(unix))]
+    let id = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos() as u64);
+    id
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What the next read of the journal on this thread does between the place and the lines.
+    static ON_READ: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+}
+
+impl Journal {
+    /// The next read of the journal on this thread runs `step` after it knows the file of the
+    /// journal and before it reads the lines: a test does the compaction of a peer there.
+    #[cfg(test)]
+    pub(crate) fn on_read(step: impl FnOnce() + 'static) {
+        ON_READ.with(|s| *s.borrow_mut() = Some(Box::new(step)));
+    }
+
+    /// The point of a read between the open of the file and its lines, where a test acts.
+    fn reading() {
+        #[cfg(test)]
+        if let Some(step) = ON_READ.with(|s| s.borrow_mut().take()) {
+            step();
+        }
+    }
+}
+
 /// The lines of `text` up to its last new line, and the number of bytes that they take. A line
 /// that does not parse is skipped.
 fn parse(text: &str) -> (Vec<Line>, usize) {
     let used = text.rfind('\n').map_or(0, |i| i + 1);
-    let lines = text[..used].lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    let lines = text[..used]
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
     (lines, used)
 }

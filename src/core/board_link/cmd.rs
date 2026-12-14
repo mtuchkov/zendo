@@ -1,19 +1,19 @@
-//! What the board asks of the runtime: one command, with the asks of the journal in it.
+//! What the board asks of the runtime: one command for each ask of the journal.
 use crate::board::Event;
 use std::path::PathBuf;
 
-/// A command of the board for the runtime: the journal in `dir`, read from `at` (the offset and
-/// the id of the file), with the asks of the model, in their order.
+/// A command of the board for the runtime: one ask of the journal in `dir`, with its ticket. The
+/// journal worker of the runtime keeps the place in the journal, and answers the ask with its
+/// ticket after the new lines of the journal (COMP-6, TICKET-1, ADR 0021).
 #[derive(Clone, Debug)]
 pub struct Cmd {
     pub dir: PathBuf,
-    pub repo: String,
-    pub at: (u64, u64),
-    pub asks: Vec<BoardAsk>,
+    pub ticket: u64,
+    pub ask: BoardAsk,
 }
 
-/// One thing that the model asks of the journal. The runtime does the asks of a command in
-/// their order, under the lock of the journal where it counts (BOARD-28).
+/// One thing that the model asks of the journal. The runtime does the asks in their order, under
+/// the lock of the journal where it counts (BOARD-28).
 #[derive(Clone, Debug)]
 pub enum BoardAsk {
     /// Read the new lines of the journal: its source told that it changed.
@@ -22,7 +22,10 @@ pub enum BoardAsk {
     Claim(Vec<(usize, Vec<String>)>),
     Append(Vec<Event>),
     /// The messages that the session took land: its turn ended (BOARD-9).
-    Land { session: usize, ids: Vec<String> },
+    Land {
+        session: usize,
+        ids: Vec<String>,
+    },
     /// zendo quits: no heartbeat stays behind.
     Unbeat,
 }
@@ -36,7 +39,10 @@ pub enum BoardAsk {
 pub enum Again {
     /// The choices of the user for tasks without a target (BOARD-10).
     Choices(Vec<Event>),
-    Land { session: usize, ids: Vec<String> },
+    Land {
+        session: usize,
+        ids: Vec<String>,
+    },
 }
 
 impl Again {
@@ -52,9 +58,16 @@ impl BoardAsk {
     /// The part of the ask that goes again after a command that failed with no answer.
     pub fn again(&self) -> Option<Again> {
         match self {
-            BoardAsk::Land { session, ids } => Some(Again::Land { session: *session, ids: ids.clone() }),
+            BoardAsk::Land { session, ids } => Some(Again::Land {
+                session: *session,
+                ids: ids.clone(),
+            }),
             BoardAsk::Append(events) => {
-                let choices: Vec<Event> = events.iter().filter(|event| matches!(event, Event::Choice { .. })).cloned().collect();
+                let choices: Vec<Event> = events
+                    .iter()
+                    .filter(|event| matches!(event, Event::Choice { .. }))
+                    .cloned()
+                    .collect();
                 (!choices.is_empty()).then_some(Again::Choices(choices))
             }
             BoardAsk::Poll | BoardAsk::Claim(_) | BoardAsk::Unbeat => None,

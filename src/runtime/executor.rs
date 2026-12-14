@@ -53,29 +53,59 @@ impl Executor {
         Self::start_with(perform, context, results)
     }
 
-    pub(crate) fn start_with(perform: Perform, context: Context, results: UnboundedSender<Msg>) -> Self {
+    pub(crate) fn start_with(
+        perform: Perform,
+        context: Context,
+        results: UnboundedSender<Msg>,
+    ) -> Self {
         let context = Arc::new(context);
         let cx = Arc::clone(&context);
         // A command that panics gives its failure, and the lane does the next one (FAIL-1).
         let does: Does = Arc::new(move |command| guarded(perform, command, &cx));
         let writer = Writer::start(Arc::clone(&does), results.clone());
-        let (to_writer, out, aborts) = (writer.clone(), results.clone(), super::abort::Aborts::default());
+        let (to_writer, out, aborts) = (
+            writer.clone(),
+            results.clone(),
+            super::abort::Aborts::default(),
+        );
         let lane_aborts = aborts.clone();
         // The lane gives each write of a document to the queue of its path, and does each other
         // command when the writes asked before it are done: a move, a read or a look for a link
         // sees the file as the writes left it (WRITE-1, FILES-13, JUMP-3).
         let lane = Lane::start(move |command| match command {
-            note @ Cmd::Docs(crate::core::docs::Cmd::Writes(_) | crate::core::docs::Cmd::Conflicts(_)) => to_writer.push(note),
+            note @ Cmd::Docs(
+                crate::core::docs::Cmd::Writes(_) | crate::core::docs::Cmd::Conflicts(_),
+            ) => to_writer.push(note),
             other => {
                 to_writer.settle(None);
-                send(&out, super::abort::unless_aborted(&lane_aborts, other, |command| does(command)));
+                send(
+                    &out,
+                    super::abort::unless_aborted(&lane_aborts, other, |command| does(command)),
+                );
             }
         });
-        let services = std::cell::RefCell::new(Services::new(results.clone(), context.locks.clone()));
+        let services =
+            std::cell::RefCell::new(Services::new(results.clone(), context.locks.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
         #[cfg(test)]
         let senders = results.strong_count();
-        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), minutes: Default::default(), finished: false, given_up: false, aborts, #[cfg(test)] senders }
+        Self {
+            perform,
+            context,
+            results,
+            lane,
+            writer,
+            services,
+            gate: Default::default(),
+            sources,
+            budget: Default::default(),
+            minutes: Default::default(),
+            finished: false,
+            given_up: false,
+            aborts,
+            #[cfg(test)]
+            senders,
+        }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
@@ -85,8 +115,12 @@ impl Executor {
             return self.aborts.abort(task, ticket);
         }
         self.aborts.keep(&command);
-        let Some(command) = self.gated(command) else { return };
-        let Some(command) = self.services.borrow_mut().take(command) else { return };
+        let Some(command) = self.gated(command) else {
+            return;
+        };
+        let Some(command) = self.services.borrow_mut().take(command) else {
+            return;
+        };
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
         // So is a scan of the tree in the sequence of the source of the tree.
         let command = match command {
@@ -102,13 +136,34 @@ impl Executor {
         if let Cmd::Highlight(highlight) = &command
             && !matches!(**highlight, crate::text::decor::Highlight::Run(..))
         {
-            let runs = self.context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(highlight);
-            return runs.into_iter().for_each(|(id, ask)| self.run(Cmd::Highlight(Box::new(crate::text::decor::Highlight::Run(id, ask)))));
+            let runs = self
+                .context
+                .decor
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .begin(highlight);
+            return runs.into_iter().for_each(|(id, ask)| {
+                self.run(Cmd::Highlight(Box::new(
+                    crate::text::decor::Highlight::Run(id, ask),
+                )))
+            });
         }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
-        let (perform, cx, out, aborts) = (self.perform, Arc::clone(&self.context), self.results.clone(), self.aborts.clone());
-        std::thread::spawn(move || send(&out, super::abort::unless_aborted(&aborts, command, |command| guarded(perform, command, &cx))));
+        let (perform, cx, out, aborts) = (
+            self.perform,
+            Arc::clone(&self.context),
+            self.results.clone(),
+            self.aborts.clone(),
+        );
+        std::thread::spawn(move || {
+            send(
+                &out,
+                super::abort::unless_aborted(&aborts, command, |command| {
+                    guarded(perform, command, &cx)
+                }),
+            )
+        });
     }
 
     /// A write of a document gets its number; a command for the agent goes, or waits for the
@@ -116,9 +171,15 @@ impl Executor {
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
         match &command {
-            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, .. })) => drop(self.writer.expect(path)),
+            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
+                path,
+                ..
+            })) => drop(self.writer.expect(path)),
             Cmd::Agent(_) => {
-                let releases = self.gate.borrow_mut().hold(command, &self.writer, self.wake());
+                let releases = self
+                    .gate
+                    .borrow_mut()
+                    .hold(command, &self.writer, self.wake());
                 self.apply(releases);
                 return None;
             }
@@ -140,7 +201,10 @@ impl Executor {
             match release {
                 Release::Send(command) => drop(self.services.borrow_mut().take(command)),
                 Release::NotSent { key, why } => self.tell(Msg::QuestionNotSent { key, why }),
-                Release::Stopped(key) => self.tell(Msg::Agent(crate::agent::Event::TurnEnd { key, stop: "cancelled".into() })),
+                Release::Stopped(key) => self.tell(Msg::Agent(crate::agent::Event::TurnEnd {
+                    key,
+                    stop: "cancelled".into(),
+                })),
             }
         }
     }
@@ -148,7 +212,9 @@ impl Executor {
     /// The agent of a test: its commands go to the test.
     #[cfg(test)]
     pub(crate) fn adopt_agent(&self, handle: crate::agent::AgentHandle) {
-        self.services.borrow_mut().adopt_agent(handle, tokio::sync::mpsc::unbounded_channel().1);
+        self.services
+            .borrow_mut()
+            .adopt_agent(handle, tokio::sync::mpsc::unbounded_channel().1);
     }
 
     /// The cache of the view that the commands fill and the draw reads (DOC-3).
@@ -158,7 +224,9 @@ impl Executor {
 
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).
     pub fn subscribe(&self, wanted: &[crate::core::app::Sub]) {
-        self.sources.borrow_mut().sync(wanted, &mut *self.services.borrow_mut());
+        self.sources
+            .borrow_mut()
+            .sync(wanted, &mut *self.services.borrow_mut());
         self.services.borrow_mut().servers(wanted);
     }
 
@@ -209,7 +277,11 @@ impl Executor {
 
     /// The look at the disk and the walk of the find panel of a test: slow services.
     #[cfg(test)]
-    pub(crate) fn slow_services(&self, look: fn(&crate::docs::disk::Look) -> crate::docs::disk::Seen, walk: super::find::Walk) {
+    pub(crate) fn slow_services(
+        &self,
+        look: fn(&crate::docs::disk::Look) -> crate::docs::disk::Seen,
+        walk: super::find::Walk,
+    ) {
         self.sources.borrow_mut().set_look(look);
         self.services.borrow_mut().walk = walk;
     }
@@ -241,21 +313,29 @@ impl Executor {
     /// caller, which then gives up: a file written in place keeps its backup name~~ (FAIL-7).
     pub fn finish(&mut self, limit: Duration) -> Option<&'static str> {
         let end = std::time::Instant::now() + limit;
+        let mut board = None;
         if !std::mem::replace(&mut self.finished, true) {
             // Each way out ends here, a panic too: the digest of the minute goes to the log
             // before it ends (FRAME-9, S81-19).
             let last = self.minutes.borrow_mut().flush();
             // The records that the limit dropped and that no record counted go too (S81-90).
             let dropped = self.budget.borrow_mut().dropped();
-            last.into_iter().chain(dropped).for_each(|record| self.measure(record));
-            self.services.borrow_mut().finish(end);
+            last.into_iter()
+                .chain(dropped)
+                .for_each(|record| self.measure(record));
+            board = self.services.borrow_mut().finish(end);
         }
         // The lane gets the rest of the one limit of the exit, after the terminals and the
         // telemetry (B4B-3).
-        if let Some(change) = self.lane.close(end.saturating_duration_since(std::time::Instant::now())) {
+        if let Some(change) = self
+            .lane
+            .close(end.saturating_duration_since(std::time::Instant::now()))
+        {
             return Some(change);
         }
-        (!self.writer.settle(Some(end))).then_some("the write of a document")
+        (!self.writer.settle(Some(end)))
+            .then_some("the write of a document")
+            .or(board)
     }
 
     /// The exit ends at its time limit: the drop does not wait for a command that still runs

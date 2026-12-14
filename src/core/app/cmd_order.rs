@@ -42,6 +42,7 @@ impl Cmd {
             | Cmd::ListFolders { .. }
             | Cmd::AgentGroup(crate::core::agent::Cmd::Forks(_))
             | Cmd::Base(_) => false,
+            // The journal worker of the board does its asks in their order (ADR 0021).
             Cmd::FindApi { .. }
             | Cmd::Lsp(_)
             | Cmd::Term(_)
@@ -49,10 +50,9 @@ impl Cmd {
             | Cmd::Tips { .. }
             | Cmd::Record(_)
             | Cmd::Music(_)
-            | Cmd::Pointer(_) => false,
-            Cmd::Fonts(crate::core::fonts::Cmd::Set { .. })
             | Cmd::AgentGroup(crate::core::agent::Cmd::Board(_))
-            | Cmd::LoadState { .. } => true,
+            | Cmd::Pointer(_) => false,
+            Cmd::Fonts(crate::core::fonts::Cmd::Set { .. }) | Cmd::LoadState { .. } => true,
             // The look at the fonts reads, and the loop writes an escape sequence itself.
             Cmd::Fonts(_) => false,
             // The answers of the user and the Codex config change in the order of the asks (CMD-33).

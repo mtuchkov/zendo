@@ -209,7 +209,8 @@ fn editor(ask: crate::core::editor::Cmd) -> Vec<Msg> {
 /// the message of that child in the message of the group (COMP-6).
 fn agent_group(ask: crate::core::agent::Cmd, context: &Context) -> Vec<Msg> {
     match ask {
-        crate::core::agent::Cmd::Board(command) => super::perform_board::perform(command),
+        // The journal worker of the services takes each command of the board (ADR 0021).
+        crate::core::agent::Cmd::Board(_) => Vec::new(),
         crate::core::agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
     }
 }

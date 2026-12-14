@@ -33,13 +33,20 @@ impl Executor {
                     if !self.writer.settle(Some(until)) {
                         return std::iter::once(command).chain(commands).collect();
                     }
-                    let (perform, context, results) = (self.perform, Arc::clone(&self.context), self.results.clone());
+                    let (perform, context, results) = (
+                        self.perform,
+                        Arc::clone(&self.context),
+                        self.results.clone(),
+                    );
                     let (ended, end) = std::sync::mpsc::channel();
                     std::thread::spawn(move || {
                         send(&results, guarded(perform, command, &context));
                         let _ = ended.send(());
                     });
-                    if end.recv_timeout(until.saturating_duration_since(Instant::now())).is_err() {
+                    if end
+                        .recv_timeout(until.saturating_duration_since(Instant::now()))
+                        .is_err()
+                    {
                         return commands.collect();
                     }
                 }
@@ -59,6 +66,8 @@ impl Executor {
     /// agent that wait for their writes are held by the gate of the agent. A source of a
     /// subscription or a task of the agent holds a sender as long as it lives: with one, `idle`
     /// stays false, and `drain` fails at its deadline. A test that drains has no subscription.
+    /// So does the journal worker of the board once its first ask started it: `idle` then stays
+    /// false for as long as the worker lives.
     pub(crate) fn idle(&self) -> bool {
         self.lane.idle() && self.writer.idle() && self.results.strong_count() == self.senders
     }
@@ -66,7 +75,11 @@ impl Executor {
     /// Gives each answer in `results` to `take`, which can run more commands, until the executor
     /// is idle and no answer waits: the test then has each answer of its commands (in place of a
     /// time with no answer). At most `WITHIN`.
-    pub(crate) async fn drain(&self, results: &mut tokio::sync::mpsc::UnboundedReceiver<crate::core::app::Msg>, mut take: impl FnMut(crate::core::app::Msg)) {
+    pub(crate) async fn drain(
+        &self,
+        results: &mut tokio::sync::mpsc::UnboundedReceiver<crate::core::app::Msg>,
+        mut take: impl FnMut(crate::core::app::Msg),
+    ) {
         let end = Instant::now() + crate::testing::waits::WITHIN;
         loop {
             while let Ok(msg) = results.try_recv() {
@@ -75,8 +88,14 @@ impl Executor {
             if self.idle() && results.is_empty() {
                 return;
             }
-            assert!(Instant::now() < end, "not within {:?}: the commands end", crate::testing::waits::WITHIN);
-            if let Ok(Some(msg)) = tokio::time::timeout(std::time::Duration::from_millis(10), results.recv()).await {
+            assert!(
+                Instant::now() < end,
+                "not within {:?}: the commands end",
+                crate::testing::waits::WITHIN
+            );
+            if let Ok(Some(msg)) =
+                tokio::time::timeout(std::time::Duration::from_millis(10), results.recv()).await
+            {
                 take(msg);
             }
         }

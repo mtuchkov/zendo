@@ -1,34 +1,20 @@
 //! The message board in the zendo process as a component (COMP-1, COMP-4; BOARD, ADR 0021): the
 //! model folds the lines of the journal that the runtime reads, decides what to deliver to which
 //! session, keeps the threads and the leases, and gives each session the posts it did not see.
-//! The parent tells it the sessions as they are (COMP-7). The model holds no file:
-//! each command names the folder of the journal and the place that the model read to (ADR 0028).
+//! The parent tells it the sessions as they are (COMP-7). The model holds no file and no place in
+//! the journal: each ask is a command with a ticket at once, and the journal worker of the runtime
+//! keeps the place, reads and appends, and sends the lines in their order (ADR 0028).
 mod cmd;
 mod msg;
+use crate::board::{Event, SessionInfo, State};
+use crate::core::shared::SESSIONS;
 pub use cmd::{Again, BoardAsk, Cmd};
 pub use msg::{Msg, Out, Session};
-use crate::core::shared::SESSIONS;
-use crate::board::{Event, Line, SessionInfo, State};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 /// The request ids of the questions of the board in a chat: above those of the agent.
 pub const BOARD_REQUEST: u64 = 1 << 62;
-
-/// The answer to a command of the board: the journal from the place that the model read to.
-#[derive(Clone, Debug, Default)]
-pub struct BoardNews {
-    /// The id of the journal file, and the place in it after `lines`.
-    pub file: u64,
-    pub offset: u64,
-    /// The journal is a new file, or shorter: `lines` are all its lines (ADR 0021).
-    pub reset: bool,
-    pub lines: Vec<Line>,
-    /// The messages that this zendo won for each session.
-    pub won: Vec<(usize, Vec<String>)>,
-    /// The command failed: what it asked and the board takes twice (`BoardAsk::again`).
-    pub again: Vec<Again>,
-}
 
 /// What the source of the board watches: the journal in `dir`, and the processes of the posts
 /// of this repository. The source writes the heartbeat of this zendo each second, with the
@@ -47,20 +33,17 @@ pub struct BoardLink {
     /// The folder of the journal; none: zendo has no board.
     dir: Option<PathBuf>,
     repo: String,
-    offset: u64,
-    /// The id of the journal file that `offset` is in: a compaction makes a new one.
-    file: u64,
     state: State,
     /// The source told that the journal changed, and the model has not read it since.
     stirred: bool,
     /// The posts whose process runs, as the source told last.
     alive: Vec<String>,
-    /// A command of the board runs: the next one goes when its answer came.
-    busy: bool,
-    /// The asks of the last command went again after its failure: they go again one time.
-    again: bool,
-    /// What the next command asks.
-    asks: Vec<BoardAsk>,
+    /// The ticket of the last ask (TICKET-1).
+    ticket: u64,
+    /// The tickets of the asks whose answer the model waits for, and whether the ask goes again
+    /// one time after a command that failed with no answer. While one waits, the state is not
+    /// the newest, and the model decides no delivery on it.
+    waiting: HashMap<u64, bool>,
     /// The turns in a row that the board started without a question of the user (BOARD-37).
     pub turns: usize,
     pub(in crate::core::board_link) held_shown: bool,
@@ -91,69 +74,92 @@ impl BoardLink {
     /// The board in the folder `dir`, for the repository with the name `repo` on the board
     /// (`board::repo_of`).
     pub fn open(dir: impl Into<PathBuf>, repo: String) -> BoardLink {
-        BoardLink { dir: Some(dir.into()), repo, threads: vec![None; SESSIONS], ..Default::default() }
-    }
-
-    /// Ask the journal for one more thing with the next command.
-    fn ask(&mut self, ask: BoardAsk) {
-        if self.dir.is_some() {
-            self.asks.push(ask);
+        BoardLink {
+            dir: Some(dir.into()),
+            repo,
+            threads: vec![None; SESSIONS],
+            ..Default::default()
         }
     }
 
-    fn append(&mut self, events: Vec<Event>) {
-        self.ask(BoardAsk::Append(events));
+    /// The command of one ask of the journal, at once, with a ticket of its own; `again`: it goes
+    /// again one time after a command that failed with no answer. None without a board.
+    fn ask(&mut self, ask: BoardAsk, again: bool) -> Option<Out> {
+        let dir = self.dir.clone()?;
+        self.ticket += 1;
+        self.waiting.insert(self.ticket, again);
+        Some(Out::Command(Cmd {
+            dir,
+            ticket: self.ticket,
+            ask,
+        }))
     }
 
-    /// The command with what waits, when no command runs.
-    fn take_command(&mut self) -> Option<Cmd> {
-        let dir = self.dir.clone().filter(|_| !self.busy && !self.asks.is_empty())?;
-        self.busy = true;
-        Some(Cmd { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: std::mem::take(&mut self.asks) })
+    fn append(&mut self, events: Vec<Event>) -> Option<Out> {
+        self.ask(BoardAsk::Append(events), true)
     }
 
-    /// Fold the lines that the runtime read. After a compaction, the state folds the new file
-    /// from its start (ADR 0021).
-    fn fold(&mut self, news: &mut BoardNews) {
-        self.busy = false;
-        let again = std::mem::take(&mut news.again);
-        if !std::mem::replace(&mut self.again, !again.is_empty()) {
-            again.into_iter().for_each(|again| self.ask(again.ask()));
+    /// The answer of the ask `ticket`: the messages that this zendo won go to their sessions.
+    fn done(&mut self, ticket: u64, won: Vec<(usize, Vec<String>)>) -> Vec<Out> {
+        if self.waiting.remove(&ticket).is_none() {
+            return Vec::new();
         }
-        if news.reset {
-            self.state = State::default();
-        }
-        (self.file, self.offset) = (news.file, news.offset);
-        std::mem::take(&mut news.lines).into_iter().for_each(|line| self.state.apply(line));
+        let won = won.into_iter().map(|(session, ids)| {
+            (
+                session,
+                ids.iter()
+                    .filter_map(|id| self.state.msg(id).cloned())
+                    .collect::<Vec<_>>(),
+            )
+        });
+        let won: Vec<Out> = won
+            .filter(|(_, msgs)| !msgs.is_empty())
+            .map(|(session, msgs)| Out::Won { session, msgs })
+            .collect();
+        self.turns += won.len();
+        won
+    }
+
+    /// The ask `ticket` failed with no answer: what the board takes twice goes again, one time.
+    fn failed(&mut self, ticket: u64, again: Option<Again>) -> Option<Out> {
+        let goes_again = self.waiting.remove(&ticket)?;
+        again
+            .filter(|_| goes_again)
+            .and_then(|again| self.ask(again.ask(), false))
     }
 }
 
 impl BoardLink {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Open { dir, repo } => *self = BoardLink::open(dir, repo),
+            // The tickets go on over a new board: an answer for the board before is old.
+            Msg::Open { dir, repo } => {
+                *self = BoardLink {
+                    ticket: self.ticket,
+                    ..BoardLink::open(dir, repo)
+                }
+            }
             Msg::Stirred(alive) => (self.stirred, self.alive) = (true, alive),
-            Msg::News(mut news) => {
-                self.fold(&mut news);
-                let won = std::mem::take(&mut news.won).into_iter().map(|(session, ids)| (session, ids.iter().filter_map(|id| self.state.msg(id).cloned()).collect::<Vec<_>>()));
-                let won: Vec<Out> = won.filter(|(_, msgs)| !msgs.is_empty()).map(|(session, msgs)| Out::Won { session, msgs }).collect();
-                self.turns += won.len();
-                return won;
+            // The lines of the journal fold in their order; after a compaction, the state folds
+            // the new file from its start (ADR 0021).
+            Msg::Events(lines) => lines.into_iter().for_each(|line| self.state.apply(line)),
+            Msg::Restart(lines) => self.state = State::fold(lines),
+            Msg::Done { ticket, won } => return self.done(ticket, won),
+            Msg::Failed { ticket, again } => {
+                return self.failed(ticket, again).into_iter().collect();
             }
-            Msg::Tick { .. } if self.dir.is_none() || self.busy => {}
-            Msg::Tick { .. } if std::mem::take(&mut self.stirred) => self.ask(BoardAsk::Poll),
-            Msg::Tick { sessions, offline } => {
-                let mut out = if offline { Vec::new() } else { self.deliver(&sessions) };
-                out.extend(self.watched(&sessions));
-                out.extend(self.choose());
-                self.new_threads(sessions.into_iter().filter(|s| s.id < SESSIONS).map(|s| s.thread).collect());
-                self.leases();
-                return out;
+            Msg::Tick { .. } if self.dir.is_none() || !self.waiting.is_empty() => {}
+            Msg::Tick { .. } if std::mem::take(&mut self.stirred) => {
+                return self.ask(BoardAsk::Poll, true).into_iter().collect();
             }
+            Msg::Tick { sessions, offline } => return self.tick(sessions, offline),
             Msg::Reply { request, to } => match self.choices.remove(&request) {
                 Some(msg) => {
-                    self.append(vec![Event::Choice { msg, to }]);
-                    return vec![Out::Replied];
+                    return self
+                        .append(vec![Event::Choice { msg, to }])
+                        .into_iter()
+                        .chain([Out::Replied])
+                        .collect();
                 }
                 None if request >= BOARD_REQUEST => return vec![Out::Replied],
                 None => {}
@@ -161,15 +167,40 @@ impl BoardLink {
             Msg::TurnEnded(n) => {
                 let ids = self.state.taken(&self.repo, n);
                 if !ids.is_empty() {
-                    self.ask(BoardAsk::Land { session: n, ids });
+                    return self
+                        .ask(BoardAsk::Land { session: n, ids }, true)
+                        .into_iter()
+                        .collect();
                 }
             }
             Msg::UserAsked => (self.turns, self.held_shown) = (0, false),
-            Msg::Quit => return self.dir.clone().map(|dir| Out::Command(Cmd { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: vec![BoardAsk::Unbeat] })).into_iter().collect(),
+            Msg::Quit => return self.ask(BoardAsk::Unbeat, true).into_iter().collect(),
             Msg::Context { n, now } => return vec![Out::Context(self.posts_context(n, now))],
-            Msg::Send => return self.take_command().map(Out::Command).into_iter().collect(),
         }
         Vec::new()
+    }
+
+    /// A tick on the newest state: the deliveries, the watched messages, the questions of the
+    /// tasks without a target, the ends of the threads and the leases of the posts.
+    fn tick(&mut self, sessions: Vec<Session>, offline: bool) -> Vec<Out> {
+        let mut out = if offline {
+            Vec::new()
+        } else {
+            self.deliver(&sessions)
+        };
+        out.extend(self.watched(&sessions));
+        out.extend(self.choose());
+        out.extend(
+            self.new_threads(
+                sessions
+                    .into_iter()
+                    .filter(|s| s.id < SESSIONS)
+                    .map(|s| s.thread)
+                    .collect(),
+            ),
+        );
+        out.extend(self.leases());
+        out
     }
 
     /// Each session that waits for nothing claims its waiting messages; the ones that this zendo
@@ -180,7 +211,12 @@ impl BoardLink {
         let mut claims = Vec::new();
         let mut out = Vec::new();
         for r in sessions.iter().filter(|s| s.ready).map(|s| s.id) {
-            let ids: Vec<String> = self.state.pending(&self.repo, r, &running).iter().map(|m| m.id.clone()).collect();
+            let ids: Vec<String> = self
+                .state
+                .pending(&self.repo, r, &running)
+                .iter()
+                .map(|m| m.id.clone())
+                .collect();
             if ids.is_empty() {
                 continue;
             }
@@ -194,7 +230,7 @@ impl BoardLink {
             claims.push((r, ids));
         }
         if !claims.is_empty() {
-            self.ask(BoardAsk::Claim(claims));
+            out.extend(self.ask(BoardAsk::Claim(claims), true));
         }
         out
     }
@@ -203,9 +239,15 @@ impl BoardLink {
     fn watched(&mut self, sessions: &[Session]) -> Vec<Out> {
         let mut out = Vec::new();
         for r in sessions.iter().map(|s| s.id) {
-            for m in self.state.taken_as(&self.repo, r, crate::board::How::Watched) {
+            for m in self
+                .state
+                .taken_as(&self.repo, r, crate::board::How::Watched)
+            {
                 if self.shown.insert(m.id.clone()) {
-                    out.push(Out::Watched { session: r, msg: m.clone() });
+                    out.push(Out::Watched {
+                        session: r,
+                        msg: m.clone(),
+                    });
                 }
             }
         }
@@ -215,29 +257,44 @@ impl BoardLink {
     /// A task without a target from a session of this repository: a question of its chat, with a
     /// request id above those of the agent (BOARD-10).
     fn choose(&mut self) -> Vec<Out> {
-        let open: Vec<crate::board::Msg> = self.state.msgs.iter().map(|(_, m)| m).filter(|m| m.repo == self.repo && m.to.is_none() && self.state.choice(&m.id).is_none() && !self.asked.contains(&m.id)).cloned().collect();
-        open.into_iter().map(|msg| {
-            self.asked.insert(msg.id.clone());
-            let request = BOARD_REQUEST + self.asked.len() as u64;
-            self.choices.insert(request, msg.id.clone());
-            Out::Ask { request, msg }
-        }).collect()
+        let open: Vec<crate::board::Msg> = self
+            .state
+            .msgs
+            .iter()
+            .map(|(_, m)| m)
+            .filter(|m| {
+                m.repo == self.repo
+                    && m.to.is_none()
+                    && self.state.choice(&m.id).is_none()
+                    && !self.asked.contains(&m.id)
+            })
+            .cloned()
+            .collect();
+        open.into_iter()
+            .map(|msg| {
+                self.asked.insert(msg.id.clone());
+                let request = BOARD_REQUEST + self.asked.len() as u64;
+                self.choices.insert(request, msg.id.clone());
+                Out::Ask { request, msg }
+            })
+            .collect()
     }
 
     /// A new thread in a session ends its channels and its posts (BOARD-7, BOARD-15).
-    fn new_threads(&mut self, threads: Vec<Option<String>>) {
+    fn new_threads(&mut self, threads: Vec<Option<String>>) -> Vec<Out> {
+        let mut out = Vec::new();
         for (n, now) in threads.into_iter().enumerate().take(self.threads.len()) {
             let before = self.threads[n].clone();
             if before.is_some() && now.is_some() && now != before {
                 let repo = self.repo.clone();
-                self.append(vec![Event::ThreadEnd { repo, session: n }]);
+                out.extend(self.append(vec![Event::ThreadEnd { repo, session: n }]));
             }
             if now.is_some() {
                 self.threads[n] = now;
             }
         }
+        out
     }
-
 }
 
 #[path = "board_posts.rs"]

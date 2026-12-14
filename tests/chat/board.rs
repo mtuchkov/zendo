@@ -7,13 +7,16 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use zendo::board::tools::{Ctx, call};
 use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;
-use zendo::board::tools::{Ctx, call};
 
 /// The folder of the board of a test: an interrupted earlier run leaves nothing behind.
 fn board_dir(name: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-board-it-{name}-{}", zendo::runtime::test_folder::tag())));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-board-it-{name}-{}",
+        zendo::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&d);
     d
 }
@@ -25,20 +28,35 @@ fn app_on(root: &Path, dir: &Path) -> App {
 
 /// The app of `app_on`, with the programs of the terminals of the test.
 fn app_on_with(root: &Path, dir: &Path, programs: zendo::core::app::Programs) -> App {
-    app_of(zendo::core::app::Config { programs, ..common::config(root) }, dir)
+    app_of(
+        zendo::core::app::Config {
+            programs,
+            ..common::config(root)
+        },
+        dir,
+    )
 }
 
 /// The app of the config `cfg` with the board in `dir`.
 fn app_of(cfg: zendo::core::app::Config, dir: &Path) -> App {
     // The machine of the test has its own board folder, which the start opens.
-    let machine = zendo::core::app::Machine { board: Some((dir.to_path_buf(), zendo::board::repo_of(&cfg.root))), ..zendo::runtime::machine() };
+    let machine = zendo::core::app::Machine {
+        board: Some((dir.to_path_buf(), zendo::board::repo_of(&cfg.root))),
+        ..zendo::runtime::machine()
+    };
     App::on_machine(cfg, machine).unwrap()
 }
 
 /// The MCP server of session `s` of the repository of `a`. It waits for the choice of the user
 /// longer than a test drives the app, so that a slow machine does not end the wait first.
 fn server(a: &App, s: usize) -> Ctx {
-    Ctx { journal: zendo::board::Journal::at(a.agent.board().dir().clone().unwrap()), repo: a.agent.board().repo().clone(), session: s, exe: "zendo".into(), choose_for: Duration::from_secs(60) }
+    Ctx {
+        journal: zendo::board::Journal::at(a.agent.board().dir().clone().unwrap()),
+        repo: a.agent.board().repo().clone(),
+        session: s,
+        exe: "zendo".into(),
+        choose_for: Duration::from_secs(60),
+    }
 }
 
 fn tool(c: &Ctx, name: &str, args: Value) -> Value {
@@ -47,7 +65,22 @@ fn tool(c: &Ctx, name: &str, args: Value) -> Value {
 
 /// The questions in the thread of session `n` that came from the board.
 fn from_board(a: &App, n: usize) -> Vec<String> {
-    a.agent.threads().get(&session_key(n)).map_or(Vec::new(), |t| t.items.iter().filter_map(|i| if let Item::User(u) = i { Some(u.clone()) } else { None }).filter(|u| u.starts_with("from ")).collect())
+    a.agent
+        .threads()
+        .get(&session_key(n))
+        .map_or(Vec::new(), |t| {
+            t.items
+                .iter()
+                .filter_map(|i| {
+                    if let Item::User(u) = i {
+                        Some(u.clone())
+                    } else {
+                        None
+                    }
+                })
+                .filter(|u| u.starts_with("from "))
+                .collect()
+        })
 }
 
 /// Tick the apps and feed their agent events until `done` holds, at most `WITHIN`; the failure
@@ -82,18 +115,61 @@ async fn a_task_reaches_the_inbox_once() {
     let root = repo("board-inbox", &[("README.txt", "x\n")]);
     let dir = board_dir("inbox");
     let (mut a, mut b) = (app_on(&root, &dir), app_on(&root, &dir));
-    tool(&server(&a, 3), "assign", json!({ "to": "session:2", "text": "rebase feat/oci onto main" }));
-    drive(&mut [&mut a, &mut b], "the task in one thread, and its turn ended", |x| x.iter().map(|a| from_board(a, 2).len()).sum::<usize>() == 1 && x.iter().all(|a| a.agent.threads().get(&session_key(2)).is_none_or(|t| t.busy.is_none()))).await;
+    tool(
+        &server(&a, 3),
+        "assign",
+        json!({ "to": "session:2", "text": "rebase feat/oci onto main" }),
+    );
+    drive(
+        &mut [&mut a, &mut b],
+        "the task in one thread, and its turn ended",
+        |x| {
+            x.iter().map(|a| from_board(a, 2).len()).sum::<usize>() == 1
+                && x.iter().all(|a| {
+                    a.agent
+                        .threads()
+                        .get(&session_key(2))
+                        .is_none_or(|t| t.busy.is_none())
+                })
+        },
+    )
+    .await;
     let got: Vec<String> = [&a, &b].iter().flat_map(|a| from_board(a, 2)).collect();
     assert_eq!(got, ["from 3 · task: rebase feat/oci onto main"]);
     // A post of another repository after the task: an app that read the journal to the post took
     // the task in the same step or before, and a claim of its own is in the journal by then.
     let mut other = server(&a, 4);
     other.repo = "/another/repo".into();
-    tool(&other, "post", json!({ "resource": "port:5221", "text": "a mark after the task" }));
-    drive(&mut [&mut a, &mut b], "both apps read the journal to the post", |x| x.iter().all(|a| a.agent.board().state().live_posts().count() == 1)).await;
-    drive(&mut [&mut a, &mut b], "the claim landed", |x| x[0].agent.board().state().taken(x[0].agent.board().repo(), 2).is_empty()).await;
-    assert_eq!([&a, &b].iter().map(|a| from_board(a, 2).len()).sum::<usize>(), 1, "never twice");
+    tool(
+        &other,
+        "post",
+        json!({ "resource": "port:5221", "text": "a mark after the task" }),
+    );
+    drive(
+        &mut [&mut a, &mut b],
+        "both apps read the journal to the post",
+        |x| {
+            x.iter()
+                .all(|a| a.agent.board().state().live_posts().count() == 1)
+        },
+    )
+    .await;
+    drive(&mut [&mut a, &mut b], "the claim landed", |x| {
+        x[0].agent
+            .board()
+            .state()
+            .taken(x[0].agent.board().repo(), 2)
+            .is_empty()
+    })
+    .await;
+    assert_eq!(
+        [&a, &b]
+            .iter()
+            .map(|a| from_board(a, 2).len())
+            .sum::<usize>(),
+        1,
+        "never twice"
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -104,9 +180,20 @@ async fn all_skips_sessions_without_an_agent() {
     let root = repo("board-all", &[("README.txt", "x\n")]);
     let dir = board_dir("all");
     let mut a = app_on(&root, &dir);
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(2), id: "s2".into(), resumed: false });
-    tool(&server(&a, 3), "ask", json!({ "to": "all", "text": "who uses port 5220?" }));
-    drive(&mut [&mut a], "the message in session 2", |x| from_board(x[0], 2).len() == 1).await;
+    a.transcript(zendo::core::transcript::Msg::Session {
+        key: session_key(2),
+        id: "s2".into(),
+        resumed: false,
+    });
+    tool(
+        &server(&a, 3),
+        "ask",
+        json!({ "to": "all", "text": "who uses port 5220?" }),
+    );
+    drive(&mut [&mut a], "the message in session 2", |x| {
+        from_board(x[0], 2).len() == 1
+    })
+    .await;
     assert!(from_board(&a, 4).is_empty() && from_board(&a, 1).is_empty());
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
@@ -121,21 +208,48 @@ async fn messages_wait_for_the_turn_and_go_as_one() {
     // The slow turn of the mock agent works until the test makes the file `go`.
     let go = root.join("go");
     let mut cfg = common::config(&root);
-    cfg.agent_env.vars.insert("ZENDO_MOCK_SLOW_UNTIL".into(), go.display().to_string());
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_SLOW_UNTIL".into(), go.display().to_string());
     let mut a = app_of(cfg, &dir);
     a.switch_session(2);
     a.focus_on(Focus::Claude);
     typ(&mut a, "slow work");
     key(&mut a, KeyCode::Enter);
     let s3 = server(&a, 3);
-    let ids = ["one", "two"].map(|text| tool(&s3, "ask", json!({ "to": "session:2", "text": text }))["id"].as_str().unwrap().to_string());
-    drive(&mut [&mut a], "both messages in the board of the app", |x| ids.iter().all(|id| x[0].agent.board().state().msg(id).is_some())).await;
+    let ids = ["one", "two"].map(|text| {
+        tool(&s3, "ask", json!({ "to": "session:2", "text": text }))["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    });
+    drive(
+        &mut [&mut a],
+        "both messages in the board of the app",
+        |x| {
+            ids.iter()
+                .all(|id| x[0].agent.board().state().msg(id).is_some())
+        },
+    )
+    .await;
     steps(&mut [&mut a], 5);
-    assert!(a.agent.threads()[&session_key(2)].busy.is_some(), "the agent still answers");
-    assert!(from_board(&a, 2).is_empty(), "nothing goes while the agent answers");
+    assert!(
+        a.agent.threads()[&session_key(2)].busy.is_some(),
+        "the agent still answers"
+    );
+    assert!(
+        from_board(&a, 2).is_empty(),
+        "nothing goes while the agent answers"
+    );
     std::fs::write(&go, "").unwrap();
-    drive(&mut [&mut a], "the messages after the turn", |x| !from_board(x[0], 2).is_empty()).await;
-    assert_eq!(from_board(&a, 2), ["from 3 · question: one\nfrom 3 · question: two"]);
+    drive(&mut [&mut a], "the messages after the turn", |x| {
+        !from_board(x[0], 2).is_empty()
+    })
+    .await;
+    assert_eq!(
+        from_board(&a, 2),
+        ["from 3 · question: one\nfrom 3 · question: two"]
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -148,15 +262,29 @@ async fn assign_without_a_target_asks_the_user() {
     let dir = board_dir("choose");
     let mut a = app_on(&root, &dir);
     let s3 = server(&a, 3);
-    let h = std::thread::spawn(move || call(&s3, "assign", &json!({ "text": "take the OCI fix" })).unwrap());
-    drive(&mut [&mut a], "the question of the choice", |x| x[0].agent.threads().get(&session_key(3)).is_some_and(|t| t.asking().is_some())).await;
+    let h = std::thread::spawn(move || {
+        call(&s3, "assign", &json!({ "text": "take the OCI fix" })).unwrap()
+    });
+    drive(&mut [&mut a], "the question of the choice", |x| {
+        x[0].agent
+            .threads()
+            .get(&session_key(3))
+            .is_some_and(|t| t.asking().is_some())
+    })
+    .await;
     a.switch_session(3);
     a.focus_on(Focus::Claude);
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Enter);
     let v = h.join().unwrap().unwrap();
-    assert_eq!(v["to"], "session:1", "the second choice: sessions 0, 1, 2, 4");
-    drive(&mut [&mut a], "the task in session 1", |x| from_board(x[0], 1).len() == 1).await;
+    assert_eq!(
+        v["to"], "session:1",
+        "the second choice: sessions 0, 1, 2, 4"
+    );
+    drive(&mut [&mut a], "the task in session 1", |x| {
+        from_board(x[0], 1).len() == 1
+    })
+    .await;
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -166,7 +294,11 @@ async fn assign_without_a_target_asks_the_user() {
 async fn screen(a: &mut App, text: &str) {
     let end = Instant::now() + WITHIN;
     while !a.terminal_printed(0).contains(text) {
-        assert!(Instant::now() < end, "no {text:?} in the text of the terminal: {}", a.terminal_printed(0));
+        assert!(
+            Instant::now() < end,
+            "no {text:?} in the text of the terminal: {}",
+            a.terminal_printed(0)
+        );
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -177,9 +309,25 @@ async fn screen(a: &mut App, text: &str) {
 async fn a_message_reaches_claude_code() {
     let root = repo("board-cli", &[("README.txt", "x\n")]);
     let dir = board_dir("cli");
-    let handoff = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None });
-    let mut a = app_on_with(&root, &dir, zendo::core::app::Programs { handoff, ..Default::default() });
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let handoff = Some(zendo::session::Command {
+        program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(),
+        args: vec!["--resume".into()],
+        claude: true,
+        codex: None,
+    });
+    let mut a = app_on_with(
+        &root,
+        &dir,
+        zendo::core::app::Programs {
+            handoff,
+            ..Default::default()
+        },
+    );
+    a.transcript(zendo::core::transcript::Msg::Session {
+        key: session_key(0),
+        id: "s1".into(),
+        resumed: false,
+    });
     a.open_panel();
     a.switch_session(0);
     a.focus_on(Focus::Claude);
@@ -187,9 +335,16 @@ async fn a_message_reaches_claude_code() {
     screen(&mut a, "tick 1").await;
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     // The mock reads raw keys and quits on `q`, so the test sends a task: no `q` in its tag.
-    tool(&server(&a, 3), "assign", json!({ "to": "session:0", "text": "rebase the branch" }));
+    tool(
+        &server(&a, 3),
+        "assign",
+        json!({ "to": "session:0", "text": "rebase the branch" }),
+    );
     screen(&mut a, "rebase the branch").await;
-    assert!(a.agent.threads()[&session_key(0)].busy.is_none(), "no prompt went to the agent");
+    assert!(
+        a.agent.threads()[&session_key(0)].busy.is_none(),
+        "no prompt went to the agent"
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
@@ -204,12 +359,29 @@ async fn a_post_reaches_another_repository() {
     let mut a = app_on(&root, &dir);
     let mut other = server(&a, 2);
     other.repo = "/another/repo".into();
-    tool(&other, "post", json!({ "resource": "port:5220", "text": "dev server" }));
-    drive(&mut [&mut a], "the post", |x| x[0].agent.board().state().live_posts().count() == 1).await;
-    assert!(a.agent.threads().values().all(|t| t.busy.is_none()), "no turn starts for a post");
+    tool(
+        &other,
+        "post",
+        json!({ "resource": "port:5220", "text": "dev server" }),
+    );
+    drive(&mut [&mut a], "the post", |x| {
+        x[0].agent.board().state().live_posts().count() == 1
+    })
+    .await;
+    assert!(
+        a.agent.threads().values().all(|t| t.busy.is_none()),
+        "no turn starts for a post"
+    );
     let first = a.step(|app, _| zendo::core::app::board::board_posts_context(app, 1));
-    assert!(first.contains("port:5220") && first.contains("/another/repo"), "{first}");
-    assert_eq!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 1)), "", "one time");
+    assert!(
+        first.contains("port:5220") && first.contains("/another/repo"),
+        "{first}"
+    );
+    assert_eq!(
+        a.step(|app, _| zendo::core::app::board::board_posts_context(app, 1)),
+        "",
+        "one time"
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -222,18 +394,38 @@ async fn an_expired_lease_shows_its_age() {
     let dir = board_dir("lease");
     let mut a = app_on(&root, &dir);
     let mut child = Server::start();
-    tool(&server(&a, 2), "post", json!({ "resource": "port:7000", "text": "server", "pid": child.0.id() }));
-    drive(&mut [&mut a], "the post", |x| x[0].agent.board().state().live_posts().count() == 1).await;
+    tool(
+        &server(&a, 2),
+        "post",
+        json!({ "resource": "port:7000", "text": "server", "pid": child.0.id() }),
+    );
+    drive(&mut [&mut a], "the post", |x| {
+        x[0].agent.board().state().live_posts().count() == 1
+    })
+    .await;
     // Each tick looks at the process of the post: the lease does not expire while it runs.
     steps(&mut [&mut a], 10);
-    assert!(a.agent.board().state().live_posts().all(|p| !p.expired()), "the lease goes on while the process runs");
+    assert!(
+        a.agent.board().state().live_posts().all(|p| !p.expired()),
+        "the lease goes on while the process runs"
+    );
     child.end();
-    drive(&mut [&mut a], "the lease expires", |x| x[0].agent.board().state().live_posts().all(|p| p.expired())).await;
+    drive(&mut [&mut a], "the lease expires", |x| {
+        x[0].agent.board().state().live_posts().all(|p| p.expired())
+    })
+    .await;
     let v = tool(&server(&a, 4), "posts", json!({}));
     assert_eq!(v["posts"][0]["lease_live"], false);
     assert!(v["posts"][0]["expired_for_seconds"].is_u64());
-    assert!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 4)).contains("lease expired"));
-    assert_eq!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 4)), "", "one time");
+    assert!(
+        a.step(|app, _| zendo::core::app::board::board_posts_context(app, 4))
+            .contains("lease expired")
+    );
+    assert_eq!(
+        a.step(|app, _| zendo::core::app::board::board_posts_context(app, 4)),
+        "",
+        "one time"
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -248,18 +440,40 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     // Arranged (S13a): the fuse counts `FUSE` turns in a row; a real chain of them takes the
     // test over 10 s with the turns of the mock agent, so the test starts at the fuse.
     a.arrange(|app| app.agent.board_mut().turns = zendo::board::FUSE);
-    tool(&server(&a, 3), "ask", json!({ "to": "session:2", "text": "again" }));
-    let held = |a: &App| a.agent.threads().get(&session_key(2)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(t) if t.contains("in a row"))));
-    drive(&mut [&mut a], "the chat says that the fuse holds the message", |x| held(x[0])).await;
+    tool(
+        &server(&a, 3),
+        "ask",
+        json!({ "to": "session:2", "text": "again" }),
+    );
+    let held = |a: &App| {
+        a.agent.threads().get(&session_key(2)).is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, Item::Info(t) if t.contains("in a row")))
+        })
+    };
+    drive(
+        &mut [&mut a],
+        "the chat says that the fuse holds the message",
+        |x| held(x[0]),
+    )
+    .await;
     steps(&mut [&mut a], 5);
     assert!(from_board(&a, 2).is_empty(), "held");
-    let infos = a.agent.threads()[&session_key(2)].items.iter().filter(|i| matches!(i, Item::Info(t) if t.contains("in a row"))).count();
+    let infos = a.agent.threads()[&session_key(2)]
+        .items
+        .iter()
+        .filter(|i| matches!(i, Item::Info(t) if t.contains("in a row")))
+        .count();
     assert_eq!(infos, 1);
     a.switch_session(1);
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    drive(&mut [&mut a], "the message in session 2", |x| from_board(x[0], 2).len() == 1).await;
+    drive(&mut [&mut a], "the message in session 2", |x| {
+        from_board(x[0], 2).len() == 1
+    })
+    .await;
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -271,11 +485,30 @@ async fn a_watched_message_shows_as_watched() {
     let root = repo("board-watched", &[("README.txt", "x\n")]);
     let dir = board_dir("watched");
     let mut a = app_on(&root, &dir);
-    let id = tool(&server(&a, 3), "ask", json!({ "to": "session:2", "text": "port?" }))["id"].as_str().unwrap().to_string();
-    assert!(zendo::board::Journal::at(a.agent.board().dir().clone().unwrap()).claim(&id, 2, zendo::board::How::Watched));
-    drive(&mut [&mut a], "the message in session 2", |x| from_board(x[0], 2).len() == 1).await;
+    let id = tool(
+        &server(&a, 3),
+        "ask",
+        json!({ "to": "session:2", "text": "port?" }),
+    )["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        zendo::board::Journal::at(a.agent.board().dir().clone().unwrap()).claim(
+            &id,
+            2,
+            zendo::board::How::Watched
+        )
+    );
+    drive(&mut [&mut a], "the message in session 2", |x| {
+        from_board(x[0], 2).len() == 1
+    })
+    .await;
     assert_eq!(from_board(&a, 2), ["from 3 · question: port? · watched"]);
-    assert!(a.agent.threads()[&session_key(2)].busy.is_none(), "no turn for it");
+    assert!(
+        a.agent.threads()[&session_key(2)].busy.is_none(),
+        "no turn for it"
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -286,13 +519,34 @@ async fn the_author_hears_of_a_tombstone_once() {
     let root = repo("board-tomb", &[("README.txt", "x\n")]);
     let dir = board_dir("tomb");
     let mut a = app_on(&root, &dir);
-    let p = tool(&server(&a, 2), "post", json!({ "resource": "docker:foo", "text": "kind" }))["id"].as_str().unwrap().to_string();
+    let p = tool(
+        &server(&a, 2),
+        "post",
+        json!({ "resource": "docker:foo", "text": "kind" }),
+    )["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let j = zendo::board::Journal::at(a.agent.board().dir().clone().unwrap());
-    j.append(&[zendo::board::Event::Expired { post: p.clone() }, zendo::board::Event::Tombstone { post: p, repo: "/other".into(), session: 1 }]).unwrap();
-    drive(&mut [&mut a], "the tombstone in the history", |x| x[0].agent.board().state().history().count() == 1).await;
+    j.append(&[
+        zendo::board::Event::Expired { post: p.clone() },
+        zendo::board::Event::Tombstone {
+            post: p,
+            repo: "/other".into(),
+            session: 1,
+        },
+    ])
+    .unwrap();
+    drive(&mut [&mut a], "the tombstone in the history", |x| {
+        x[0].agent.board().state().history().count() == 1
+    })
+    .await;
     let text = a.step(|app, _| zendo::core::app::board::board_posts_context(app, 2));
     assert!(text.contains("tombstoned by session 1 of /other"), "{text}");
-    assert_eq!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 2)), "");
+    assert_eq!(
+        a.step(|app, _| zendo::core::app::board::board_posts_context(app, 2)),
+        ""
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -304,14 +558,29 @@ async fn delivery_goes_on_after_a_compaction() {
     let root = repo("board-compact", &[("README.txt", "x\n")]);
     let dir = board_dir("compact");
     let mut a = app_on(&root, &dir);
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(2), id: "s2".into(), resumed: false });
+    a.transcript(zendo::core::transcript::Msg::Session {
+        key: session_key(2),
+        id: "s2".into(),
+        resumed: false,
+    });
     let s3 = server(&a, 3);
     tool(&s3, "assign", json!({ "to": "session:2", "text": "first" }));
-    drive(&mut [&mut a], "the first task and the end of its turn", |x| from_board(x[0], 2).len() == 1 && x[0].agent.threads()[&session_key(2)].busy.is_none()).await;
+    drive(
+        &mut [&mut a],
+        "the first task and the end of its turn",
+        |x| from_board(x[0], 2).len() == 1 && x[0].agent.threads()[&session_key(2)].busy.is_none(),
+    )
+    .await;
     s3.journal.compact(zendo::board::now_ms()).unwrap();
     tool(&s3, "ask", json!({ "to": "session:2", "text": "second" }));
-    drive(&mut [&mut a], "the second message", |x| from_board(x[0], 2).len() == 2).await;
-    assert_eq!(from_board(&a, 2), ["from 3 · task: first", "from 3 · question: second"]);
+    drive(&mut [&mut a], "the second message", |x| {
+        from_board(x[0], 2).len() == 2
+    })
+    .await;
+    assert_eq!(
+        from_board(&a, 2),
+        ["from 3 · task: first", "from 3 · question: second"]
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -325,20 +594,55 @@ async fn a_post_survives_a_restart() {
     let mut child = Server::start();
     {
         let mut a = app_on(&root, &dir);
-        tool(&server(&a, 2), "post", json!({ "resource": "docker:foo", "text": "kind" }));
-        tool(&server(&a, 2), "post", json!({ "resource": "port:7001", "text": "server", "pid": child.0.id() }));
-        drive(&mut [&mut a], "both posts and the heartbeat", |x| x[0].agent.board().state().live_posts().count() == 2 && has_beat(&dir)).await;
-        a.agent_msg(zendo::core::agent::Msg::Board(zendo::core::board_link::Msg::Quit));
-        assert!(!has_beat(&dir), "the quit removes the heartbeat of this process");
+        tool(
+            &server(&a, 2),
+            "post",
+            json!({ "resource": "docker:foo", "text": "kind" }),
+        );
+        tool(
+            &server(&a, 2),
+            "post",
+            json!({ "resource": "port:7001", "text": "server", "pid": child.0.id() }),
+        );
+        drive(&mut [&mut a], "both posts and the heartbeat", |x| {
+            x[0].agent.board().state().live_posts().count() == 2 && has_beat(&dir)
+        })
+        .await;
+        a.agent_msg(zendo::core::agent::Msg::Board(
+            zendo::core::board_link::Msg::Quit,
+        ));
+        assert!(
+            !has_beat(&dir),
+            "the quit removes the heartbeat of this process"
+        );
     }
     let mut b = app_on(&root, &dir);
-    drive(&mut [&mut b], "both posts after the restart", |x| x[0].agent.board().state().live_posts().count() == 2).await;
+    drive(&mut [&mut b], "both posts after the restart", |x| {
+        x[0].agent.board().state().live_posts().count() == 2
+    })
+    .await;
     // Each tick looks at the process of the post: its lease goes on.
     steps(&mut [&mut b], 10);
     assert_eq!(b.agent.board().state().live_posts().count(), 2);
-    assert!(b.agent.board().state().live_posts().all(|p| !p.expired()), "both leases go on");
+    assert!(
+        b.agent.board().state().live_posts().all(|p| !p.expired()),
+        "both leases go on"
+    );
     child.end();
-    drive(&mut [&mut b], "the lease of the ended process expires", |x| x[0].agent.board().state().live_posts().filter(|p| p.expired()).count() == 1).await;
+    drive(
+        &mut [&mut b],
+        "the lease of the ended process expires",
+        |x| {
+            x[0].agent
+                .board()
+                .state()
+                .live_posts()
+                .filter(|p| p.expired())
+                .count()
+                == 1
+        },
+    )
+    .await;
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -348,7 +652,12 @@ struct Server(std::process::Child);
 
 impl Server {
     fn start() -> Server {
-        Server(std::process::Command::new("sleep").arg("600").spawn().unwrap())
+        Server(
+            std::process::Command::new("sleep")
+                .arg("600")
+                .spawn()
+                .unwrap(),
+        )
     }
 
     fn end(&mut self) {
@@ -366,38 +675,91 @@ impl Drop for Server {
 /// The heartbeat of this process is somewhere under the board folder `dir`.
 fn has_beat(dir: &std::path::Path) -> bool {
     let name = format!("zendo-{}.json", std::process::id());
-    let Ok(entries) = std::fs::read_dir(dir) else { return false };
-    entries.flatten().any(|e| if e.path().is_dir() { has_beat(&e.path()) } else { e.file_name().to_string_lossy() == name })
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        if e.path().is_dir() {
+            has_beat(&e.path())
+        } else {
+            e.file_name().to_string_lossy() == name
+        }
+    })
 }
 
 /// The commands of the board among the commands of a step of the root.
 fn board_commands(cmds: &[zendo::core::app::Cmd]) -> Vec<&zendo::core::board_link::Cmd> {
-    cmds.iter().filter_map(|cmd| if let zendo::core::app::Cmd::AgentGroup(zendo::core::agent::Cmd::Board(board)) = cmd { Some(board) } else { None }).collect()
+    cmds.iter()
+        .filter_map(|cmd| {
+            if let zendo::core::app::Cmd::AgentGroup(zendo::core::agent::Cmd::Board(board)) = cmd {
+                Some(board)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// One step of the root with the message `msg` of the board link, and the step of the timer after
 /// it, which runs the steps that follow the state.
-fn board_step(core: &mut zendo::core::app::App, msg: zendo::core::board_link::Msg) -> Vec<zendo::core::app::Cmd> {
+fn board_step(
+    core: &mut zendo::core::app::App,
+    msg: zendo::core::board_link::Msg,
+) -> Vec<zendo::core::app::Cmd> {
     use zendo::core::app::{Msg, step::update};
-    let mut cmds = update(core, Msg::AgentGroup(zendo::core::agent::Msg::Board(msg)), zendo::runtime::clock::now());
+    let mut cmds = update(
+        core,
+        Msg::AgentGroup(zendo::core::agent::Msg::Board(msg)),
+        zendo::runtime::clock::now(),
+    );
     cmds.extend(update(core, Msg::Tick, zendo::runtime::clock::now()));
     cmds
 }
 
-// COMP-5, COMP-6, BOARD-1: the source of the board tells a change in the message of the agent
-// group, and the step of the root asks the journal with a command of the group; the answer comes
-// back the same way, and the next command reads the journal from the place of that answer. The
-// runtime does not know where the board link is in the tree.
+// COMP-5, COMP-6, TICKET-1, BOARD-1: the source of the board tells a change in the message of the
+// agent group, and the step of the root asks the journal at once with a command of the group,
+// with its ticket; the answer comes back the same way. The runtime does not know where the board
+// link is in the tree, and the model keeps no place in the journal: the journal worker does.
 #[test]
 fn the_board_hears_and_asks_through_the_agent_group() {
-    use zendo::core::app::{BoardAsk, BoardNews, Machine};
+    use zendo::core::app::{BoardAsk, Machine};
     use zendo::core::board_link::Msg as Link;
-    let machine = Machine { board: Some((PathBuf::from("/board"), "repo".into())), ..Machine::default() };
-    let (mut core, _) = zendo::core::app::new::init(zendo::core::app::Config::default(), &Default::default(), machine, zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
+    let machine = Machine {
+        board: Some((PathBuf::from("/board"), "repo".into())),
+        ..Machine::default()
+    };
+    let (mut core, _) = zendo::core::app::new::init(
+        zendo::core::app::Config::default(),
+        &Default::default(),
+        machine,
+        zendo::runtime::clock::now(),
+        zendo::runtime::app_identity(),
+        false,
+    );
     let cmds = board_step(&mut core, Link::Stirred(Vec::new()));
-    assert!(matches!(board_commands(&cmds)[..], [b] if b.at == (0, 0) && matches!(b.asks[..], [BoardAsk::Poll])), "a change of the journal asks for its news: {cmds:?}");
-    let cmds = board_step(&mut core, Link::News(BoardNews { file: 7, offset: 42, ..Default::default() }));
-    assert!(board_commands(&cmds).is_empty(), "the news asks for nothing: {cmds:?}");
+    let ticket = match board_commands(&cmds)[..] {
+        [b] if matches!(b.ask, BoardAsk::Poll) => b.ticket,
+        _ => panic!("a change of the journal asks for its news: {cmds:?}"),
+    };
     let cmds = board_step(&mut core, Link::Stirred(Vec::new()));
-    assert!(matches!(board_commands(&cmds)[..], [b] if b.at == (42, 7)), "the next command reads from the place of the news: {cmds:?}");
+    assert!(
+        board_commands(&cmds).is_empty(),
+        "the board waits for the answer of its poll: {cmds:?}"
+    );
+    let cmds = board_step(&mut core, Link::Events(Vec::new()));
+    assert!(
+        board_commands(&cmds).is_empty(),
+        "the lines alone end no wait: {cmds:?}"
+    );
+    let cmds = board_step(
+        &mut core,
+        Link::Done {
+            ticket,
+            won: Vec::new(),
+        },
+    );
+    assert!(
+        matches!(board_commands(&cmds)[..], [b] if matches!(b.ask, BoardAsk::Poll) && b.ticket != ticket),
+        "after the answer the change that came asks with a new ticket: {cmds:?}"
+    );
 }
