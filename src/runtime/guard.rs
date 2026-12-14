@@ -205,7 +205,8 @@ fn name_of(command: &Cmd) -> String {
     let mut name = Word(String::new());
     let _ = match command {
         Cmd::AgentGroup(inner) => write!(name, "{inner:?}"),
-        // The command of a backup keeps the name that the user saw before the docs group wrapped it.
+        // The command of a backup keeps the name `Reconcile`, for a status failure in case its
+        // answer ever stops holding the failure; today the answer carries it.
         Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => write!(name, "Reconcile"),
         command => write!(name, "{command:?}"),
     };

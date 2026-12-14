@@ -173,8 +173,8 @@ fn a_diff_that_panics_answers_that_it_failed() {
 }
 
 // COMMAND-2, FAIL-1, WRITE-23, COMP-6: a command of a backup that panics answers through the docs
-// group with the failure, which the question of the backup shows; its kind keeps the name
-// `Reconcile` that the user saw before the docs group wrapped it.
+// group with the failure, which the question of the backup shows, and no status failure comes;
+// the kind keeps the name `Reconcile` for a status failure in case the answer stops holding it.
 #[test]
 fn a_command_of_a_backup_that_panics_answers_its_failure() {
     use crate::core::conflicts::{Cmd as BackupCmd, Found};

@@ -192,7 +192,8 @@ impl Docs {
             // The `WritesMsg::Hold` above holds the writes of the file already, with the text of
             // zendo and what the disk has: the keep needs no second hold.
             ConflictsOut::Hold(_) => None,
-            // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`).
+            // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`); these
+            // cannot go to `conflict_said`, which needs `at`, which `loaded_into_editors` lacks (#282).
             ConflictsOut::Done { .. } | ConflictsOut::Flash(_) | ConflictsOut::Unsaved(_) | ConflictsOut::Explain { .. } => None,
         };
         outs.into_iter().filter_map(said).collect()
