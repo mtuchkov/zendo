@@ -5,7 +5,8 @@ use super::io::Then;
 use crate::core::app::Question;
 
 /// The actions that wait for an answer about the checkouts; an answer whose ticket does not wait
-/// does nothing (TICKET-1).
+/// does nothing (TICKET-1). A question that fails answers with its ticket too (`Told::Failed`), so
+/// no action waits for a question that has no answer.
 #[derive(Debug, Default)]
 pub struct Waits {
     /// The ticket of the last question.
@@ -29,27 +30,35 @@ pub enum Waiting {
 /// A message of the actions that wait.
 #[derive(Debug)]
 pub enum WaitMsg {
-    /// The action `waiting` waits for the answer to the question `ticket`.
-    Wait { ticket: u64, waiting: Waiting },
-    /// The answer to the question `ticket` came.
+    /// The action waits for the answer to a new question.
+    Wait(Waiting),
+    /// The answer to the question `ticket` came, or the question failed.
     Answered(u64),
 }
 
-impl Waits {
-    /// The ticket of the next question: one that no action had.
-    pub fn next(&self) -> u64 {
-        self.last + 1
-    }
+/// What the actions that wait tell.
+#[derive(Debug)]
+pub enum WaitOut {
+    /// The ticket of the new question: one that no question had before.
+    Asked(u64),
+    /// The action that waited for the answer, which waits no more.
+    Answered(Waiting),
+}
 
-    /// An answer gives the action that waited for it, which waits no more.
-    pub fn update(&mut self, msg: WaitMsg) -> Option<Waiting> {
+impl Waits {
+    /// A new question gets its ticket, and an answer gives the action that waited for it, once.
+    pub fn update(&mut self, msg: WaitMsg) -> Option<WaitOut> {
         match msg {
-            WaitMsg::Wait { ticket, waiting } => {
-                self.last = self.last.max(ticket);
-                self.of.insert(ticket, waiting);
-                None
+            WaitMsg::Wait(waiting) => {
+                self.last += 1;
+                self.of.insert(self.last, waiting);
+                Some(WaitOut::Asked(self.last))
             }
-            WaitMsg::Answered(ticket) => self.of.remove(&ticket),
+            WaitMsg::Answered(ticket) => self.of.remove(&ticket).map(WaitOut::Answered),
         }
     }
 }
+
+#[cfg(test)]
+#[path = "fork_pending_tests.rs"]
+mod tests;

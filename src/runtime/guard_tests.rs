@@ -196,12 +196,17 @@ fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
     }
 }
 
-// FAIL-1, COMP-6: a question about the checkouts of the forks that panics shows its failure by
-// the name of the command of the forks, as before it went through the agent group, and gives the
-// side chats no answer.
+// FAIL-1, COMP-6, TICKET-1: a question about the checkouts of the forks that panics shows its
+// failure by the name of the command of the forks, as before it went through the agent group, and
+// answers the side chats with a failure of its ticket, so that the action that waits for it waits
+// no more.
 #[test]
 fn a_fork_command_that_panics_is_named_by_the_forks() {
-    let ask = crate::core::side_chats::Cmd::Number { parent: 0, start: 0, ticket: 1 };
+    use crate::core::side_chats::{Cmd as ForkCmd, Msg as Sides, Told};
+    let ask = ForkCmd::Number { parent: 0, start: 0, ticket: 1 };
     let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ask)));
-    assert!(matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "Forks"), "{answers:?}");
+    let ended = |m: &Msg| matches!(m, Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 1 }))));
+    assert!(matches!(&answers[..], [m, Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if ended(m) && command == "Forks"), "{answers:?}");
+    let dirty = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty { dirs: Vec::new(), ticket: 2 })));
+    assert!(matches!(&dirty[..], [Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 2 }))), _]), "{dirty:?}");
 }

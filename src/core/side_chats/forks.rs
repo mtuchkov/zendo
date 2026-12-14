@@ -31,6 +31,8 @@ pub enum Told {
     Dirty { dirty: Option<PathBuf>, ticket: u64 },
     /// The edit goes outside the worktree of the fork, or it cannot be told.
     Edit { edit: Box<ForkEdit>, outside: bool },
+    /// The question `ticket` failed, and has no answer (FAIL-1).
+    Failed { ticket: u64 },
 }
 
 /// A permission request of the agent of a fork, and the paths that it changes.
@@ -54,6 +56,7 @@ pub(super) fn told(told: Told) -> Out {
         Told::Number { n, ticket } => Out::Number { n, ticket },
         Told::Dirty { dirty, ticket } => Out::Dirty { dirty, ticket },
         Told::Edit { edit, outside } => edit_told(*edit, outside),
+        Told::Failed { ticket } => Out::Failed { ticket },
     }
 }
 

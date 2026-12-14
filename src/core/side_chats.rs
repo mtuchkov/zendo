@@ -223,6 +223,11 @@ pub enum Out {
         title: String,
         choices: Vec<(String, String)>,
     },
+    /// The question `ticket` about the checkouts failed: the action that waits for it waits no
+    /// more (FAIL-1, TICKET-1).
+    Failed {
+        ticket: u64,
+    },
 }
 
 impl SideChats {

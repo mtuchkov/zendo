@@ -60,3 +60,95 @@ fn a_fork_opens_only_at_the_answer_that_waits() {
     crate::core::app::step::update(&mut app, number_told(4, ticket), at);
     assert_eq!(app.agent.sides().of(0).len(), 1, "the answer goes on once");
 }
+
+/// The fork `0-1` of agent session 0 as a tab that shows; its key.
+fn fork_tab(app: &mut App) -> String {
+    let id = ids::fork(0, 1);
+    crate::core::app::step::run(app, |app, cmds| {
+        sides_msg(
+            app,
+            cmds,
+            SidesMsg::OpenFork {
+                session: 0,
+                id,
+                show: true,
+            },
+        )
+    });
+    crate::core::side_chats::fork_key(id)
+}
+
+/// The ticket of the look at the checkouts among `cmds`.
+fn dirty_asked(cmds: &[Cmd]) -> Option<u64> {
+    cmds.iter().find_map(|c| match c {
+        Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) => {
+            Some(*ticket)
+        }
+        _ => None,
+    })
+}
+
+/// The answer `told` of the runtime about the checkouts, as the runtime gives it (COMP-6).
+fn told(app: &mut App, told: Told) {
+    crate::core::app::step::update(
+        app,
+        Msg::AgentGroup(AgentMsg::Sides(SidesMsg::Told(told))),
+        crate::testing::now(),
+    );
+}
+
+// FORK-8, FORK-19, TICKET-1: the close of a fork waits for the look at its checkout; an answer of
+// another ticket, a failed look, and a late answer after the action went on close no fork.
+#[test]
+fn a_fork_closes_only_at_the_look_that_waits() {
+    let mut app = crate::core::app::new::tests::app();
+    let key = fork_tab(&mut app);
+    let open = |app: &App| app.agent.sides().of(0).len();
+    let (_, cmds) = crate::core::app::step::run(&mut app, |app, cmds| close_fork(app, cmds, &key));
+    let ticket = dirty_asked(&cmds)
+        .unwrap_or_else(|| panic!("the close looks at the checkout first: {cmds:?}"));
+    told(
+        &mut app,
+        Told::Dirty {
+            dirty: None,
+            ticket: ticket + 1,
+        },
+    );
+    assert_eq!(
+        open(&app),
+        1,
+        "an answer that no close waits for closes nothing"
+    );
+    told(
+        &mut app,
+        Told::Dirty {
+            dirty: None,
+            ticket,
+        },
+    );
+    assert_eq!(open(&app), 0, "the close that waited goes on");
+    fork_tab(&mut app);
+    told(
+        &mut app,
+        Told::Dirty {
+            dirty: None,
+            ticket,
+        },
+    );
+    assert_eq!(
+        open(&app),
+        1,
+        "a second answer to the same look closes nothing"
+    );
+    let (_, cmds) = crate::core::app::step::run(&mut app, |app, cmds| close_fork(app, cmds, &key));
+    let ticket = dirty_asked(&cmds).expect("the second close looks at the checkout");
+    told(&mut app, Told::Failed { ticket });
+    told(
+        &mut app,
+        Told::Dirty {
+            dirty: None,
+            ticket,
+        },
+    );
+    assert_eq!(open(&app), 1, "a failed look ends the wait of its close");
+}

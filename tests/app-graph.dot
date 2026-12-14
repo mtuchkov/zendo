@@ -608,6 +608,7 @@ digraph app {
     "core::app::forks::pending::Waits" [label="Waits"];
     "core::app::forks::pending::Waiting" [label="Waiting"];
     "core::app::forks::pending::WaitMsg" [label="WaitMsg"];
+    "core::app::forks::pending::WaitOut" [label="WaitOut"];
   }
   subgraph "cluster_core::app::fresh" {
     label="core::app::fresh";
@@ -5580,9 +5581,9 @@ digraph app {
   "core::app::forks::io::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::forks::io::Then" [label="uses"];
-  "core::app::forks::io::fn" -> "core::app::forks::pending::Waits" [label="reads"];
   "core::app::forks::io::fn" -> "core::app::forks::pending::Waiting" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::forks::pending::WaitMsg" [label="uses"];
+  "core::app::forks::io::fn" -> "core::app::forks::pending::WaitOut" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::forks::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::App" [label="reads"];
@@ -5595,11 +5596,12 @@ digraph app {
   "core::app::forks::io::fn" -> "core::side_chats::Msg" [label="uses"];
   "core::app::forks::io::fn" -> "core::side_chats::Out" [label="uses"];
   "core::app::forks::pending::Waits" -> "core::app::forks::pending::Waiting" [label="has"];
-  "core::app::forks::pending::Waits" -> "core::app::forks::pending::Waiting" [label="uses"];
   "core::app::forks::pending::Waits" -> "core::app::forks::pending::WaitMsg" [label="uses"];
+  "core::app::forks::pending::Waits" -> "core::app::forks::pending::WaitOut" [label="uses"];
   "core::app::forks::pending::Waiting" -> "core::app::forks::io::Then" [label="has"];
   "core::app::forks::pending::Waiting" -> "core::chat_input::composer::Question" [label="has"];
   "core::app::forks::pending::WaitMsg" -> "core::app::forks::pending::Waiting" [label="has"];
+  "core::app::forks::pending::WaitOut" -> "core::app::forks::pending::Waiting" [label="has"];
   "core::app::forks::fn" -> "agent::DiffView" [label="uses"];
   "core::app::forks::fn" -> "agent::Choice" [label="uses"];
   "core::app::forks::fn" -> "board::ids::fn" [label="uses"];
@@ -5613,9 +5615,9 @@ digraph app {
   "core::app::forks::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::forks::fn" -> "core::app::forks::io::Then" [label="uses"];
   "core::app::forks::fn" -> "core::app::forks::io::fn" [label="uses"];
-  "core::app::forks::fn" -> "core::app::forks::pending::Waits" [label="reads"];
   "core::app::forks::fn" -> "core::app::forks::pending::Waiting" [label="uses"];
   "core::app::forks::fn" -> "core::app::forks::pending::WaitMsg" [label="uses"];
+  "core::app::forks::fn" -> "core::app::forks::pending::WaitOut" [label="uses"];
   "core::app::forks::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::forks::fn" -> "core::app::App" [label="reads"];
   "core::app::forks::fn" -> "core::app::App" [label="uses"];
@@ -10372,6 +10374,8 @@ digraph app {
   "runtime::guard::Asked" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::guard::Asked" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::shared::latest::Ticket" [label="has"];
+  "runtime::guard::Asked" -> "core::side_chats::forks::Cmd" [label="uses"];
+  "runtime::guard::Asked" -> "core::side_chats::forks::Told" [label="uses"];
   "runtime::guard::Asked" -> "core::status::Msg" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::StructureNow" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::Opened" [label="uses"];
@@ -10380,6 +10384,7 @@ digraph app {
   "runtime::guard::Asked" -> "docs::tree::scan::Scan" [label="has"];
   "runtime::guard::Asked" -> "docs::tree::scan::Scanned" [label="uses"];
   "runtime::guard::Asked" -> "runtime::perform_board::fn" [label="uses"];
+  "runtime::guard::Asked" -> "runtime::perform_forks::fn" [label="uses"];
   "runtime::guard::Asked" -> "setup::state::State" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Own" [label="uses"];

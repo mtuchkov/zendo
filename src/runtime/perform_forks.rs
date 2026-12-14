@@ -20,8 +20,13 @@ pub fn perform(ask: Ask, root: &Path) -> Vec<Msg> {
             Told::Edit { edit, outside }
         }
     };
-    let told = crate::core::side_chats::Msg::Told(told);
-    vec![Msg::AgentGroup(crate::core::agent::Msg::Sides(told))]
+    vec![told_msg(told)]
+}
+
+/// The answer `told` for the side chats, which the root and the agent group give down to them
+/// (COMP-6).
+pub(super) fn told_msg(told: Told) -> Msg {
+    Msg::AgentGroup(crate::core::agent::Msg::Sides(crate::core::side_chats::Msg::Told(told)))
 }
 
 /// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,

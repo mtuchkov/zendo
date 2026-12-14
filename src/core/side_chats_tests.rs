@@ -375,3 +375,12 @@ fn the_answers_about_the_checkouts_keep_their_ticket() {
         "{dirty:?}"
     );
 }
+
+// FAIL-1, TICKET-1: a look at the checkouts that failed goes to the parent with its ticket, so
+// that the action that waits for it waits no more.
+#[test]
+fn a_failed_look_goes_to_the_parent_with_its_ticket() {
+    let mut s = SideChats::default();
+    let out = s.update(Msg::Told(Told::Failed { ticket: 3 }));
+    assert!(matches!(&out[..], [Out::Failed { ticket: 3 }]), "{out:?}");
+}

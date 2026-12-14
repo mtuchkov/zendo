@@ -9,7 +9,7 @@ use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
 use crate::core::side_chats::{ForkEdit, MOST, Msg as SidesMsg, Out as SidesOut, fork_id};
 use io::Then;
-use pending::{WaitMsg, Waiting};
+use pending::{WaitMsg, WaitOut, Waiting};
 
 #[path = "fork_io.rs"]
 pub mod io;
@@ -33,9 +33,9 @@ pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: 
         return crate::core::app::info::flash(app, why);
     }
     let start = app.state.fork_numbers.get(&numbers_key(app, s)).copied().unwrap_or(0);
-    let ticket = app.fork_waits.next();
-    app.fork_waits.update(WaitMsg::Wait { ticket, waiting: Waiting::Number { parent: s, q, scope } });
-    sides_msg(app, cmds, SidesMsg::AskNumber { parent: s, start, ticket });
+    if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Number { parent: s, q, scope })) {
+        sides_msg(app, cmds, SidesMsg::AskNumber { parent: s, start, ticket });
+    }
 }
 
 /// The key of the numbers of the forks of agent session `s`: by agent command, so that each
@@ -169,12 +169,12 @@ pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
 pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
     match out {
         SidesOut::Number { n, ticket } => {
-            if let Some(Waiting::Number { parent, q, scope }) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+            if let Some(WaitOut::Answered(Waiting::Number { parent, q, scope })) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
                 number_told(app, cmds, parent, n, q, scope);
             }
         }
         SidesOut::Dirty { dirty, ticket } => {
-            if let Some(Waiting::Dirty(then)) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+            if let Some(WaitOut::Answered(Waiting::Dirty(then))) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
                 io::dirty_told(app, cmds, dirty, then);
             }
         }
@@ -183,7 +183,12 @@ pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
             let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
             crate::core::app::questions::on_question(app, cmds, key, request, vec![q]);
         }
-        _ => {}
+        // A question that failed: its action waits no more, and the status bar shows the failure
+        // (FAIL-1, TICKET-1).
+        SidesOut::Failed { ticket } => drop(app.fork_waits.update(WaitMsg::Answered(ticket))),
+        // The callers of the side chats read these (`side_chat::sides_msg`), and the agent group
+        // takes `Ask` and `Allow` before the root hears them.
+        SidesOut::Opened { .. } | SidesOut::Full | SidesOut::Closed { .. } | SidesOut::Tells(_) | SidesOut::Pending(_) | SidesOut::Boundary(_) | SidesOut::Refork(_) | SidesOut::Again | SidesOut::Ask(_) | SidesOut::Allow { .. } => {}
     }
 }
 

@@ -3,7 +3,7 @@
 //! by the ticket of the question (`pending`, TICKET-1). The runtime looks at the disk and at git;
 //! the core decides.
 use super::*;
-use super::pending::{WaitMsg, Waiting};
+use super::pending::{WaitMsg, WaitOut, Waiting};
 
 /// What waits for the answer whether a checkout has changes that are not committed: the action,
 /// with the agent session and the thread that it was for.
@@ -80,9 +80,9 @@ pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: Then) -> b
         return true;
     }
     let dirs = then.dirs(app);
-    let ticket = app.fork_waits.next();
-    app.fork_waits.update(WaitMsg::Wait { ticket, waiting: Waiting::Dirty(then) });
-    crate::core::app::side_chat::sides_msg(app, cmds, crate::core::side_chats::Msg::AskDirty { dirs, ticket });
+    if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Dirty(then))) {
+        crate::core::app::side_chat::sides_msg(app, cmds, crate::core::side_chats::Msg::AskDirty { dirs, ticket });
+    }
     false
 }
 
