@@ -53,40 +53,48 @@ fn the_open_of_the_picker_asks_for_the_fonts_of_the_place() {
     assert!(tip.view().items.is_empty(), "the list closes");
 }
 
-// COMP-4, FONT-34, FONT-37: a working recipe with a font on the machine shows the button with the
-// font that the recipe set last; a missing font shows the tip too; no recipe shows only the tip.
+/// The tip and the button of the list that the view shows.
+fn tip_and_button(tip: &FontTip) -> (bool, Option<String>) {
+    let shown = tip.view();
+    (shown.tip, shown.button)
+}
+
+// COMP-4, FONT-34, FONT-37: with every recommended font on the machine and a working recipe, the
+// picker shows the font list with the font that the recipe set last, and no tip.
 #[test]
-fn the_view_shows_the_tip_and_the_button_as_the_runtime_found() {
-    let shown = seen(
-        vec![font("Iosevka Term", "Iosevka Term")],
-        false,
-        true,
-        Some("Iosevka Term"),
-    )
-    .view();
-    assert_eq!(
-        (shown.tip, shown.button.as_deref()),
-        (false, Some("Font  [ Iosevka Term ▾ ]"))
-    );
-    let shown = two().view();
-    assert_eq!(
-        (shown.tip, shown.button.as_deref()),
-        (true, Some("Font  [ choose ▾ ]"))
-    );
-    let shown = seen(
-        vec![font("JetBrains Mono", "JetBrains Mono")],
-        false,
-        false,
-        None,
-    )
-    .view();
-    assert_eq!((shown.tip, shown.button), (true, None));
-    let shown = seen(Vec::new(), true, true, None).view();
-    assert_eq!(
-        (shown.tip, shown.button),
-        (true, None),
-        "no font on the machine"
-    );
+fn all_fonts_on_the_machine_show_the_list_and_no_tip() {
+    let fonts = vec![font("Iosevka Term", "Iosevka Term")];
+    let tip = seen(fonts, false, true, Some("Iosevka Term"));
+    let list = Some("Font  [ Iosevka Term ▾ ]".to_string());
+    assert_eq!(tip_and_button(&tip), (false, list));
+}
+
+// COMP-4, FONT-34, FONT-37: with one recommended font missing, another on the machine and a
+// working recipe, the picker shows both the tip and the font list (decision of the user on
+// 2026-12-13, #263).
+#[test]
+fn one_missing_font_shows_the_tip_and_the_list() {
+    let fonts = vec![font("JetBrains Mono", "JetBrains Mono")];
+    let tip = seen(fonts, true, true, None);
+    let list = Some("Font  [ choose ▾ ]".to_string());
+    assert_eq!(tip_and_button(&tip), (true, list));
+}
+
+// COMP-4, FONT-34, FONT-37: with no recommended font on the machine, the picker shows the tip and
+// no font list, also with a working recipe.
+#[test]
+fn no_font_on_the_machine_shows_the_tip_and_no_list() {
+    let tip = seen(Vec::new(), true, true, None);
+    assert_eq!(tip_and_button(&tip), (true, None));
+}
+
+// COMP-4, FONT-34, FONT-37: without a working recipe, the picker shows the tip and no font list,
+// also with every recommended font on the machine.
+#[test]
+fn no_working_recipe_shows_the_tip_and_no_list() {
+    let fonts = vec![font("JetBrains Mono", "JetBrains Mono")];
+    let tip = seen(fonts, false, false, None);
+    assert_eq!(tip_and_button(&tip), (true, None));
 }
 
 // COMP-4, FONT-36: the list opens at the font that the recipe set last, and its keys move round
