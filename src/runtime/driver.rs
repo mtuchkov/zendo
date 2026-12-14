@@ -28,6 +28,8 @@ pub struct Driver {
     read: Option<std::time::Instant>,
     /// The source of the board, which the driver steps at a tick.
     board: super::sources::BoardEye,
+    /// The place in the journal of the board: the driver does each ask at once, as a batch.
+    journal: super::perform_board::Cursor,
     /// The sources of the screens of the terminals that show.
     ptys: super::sources::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
@@ -68,7 +70,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None, frozen: None };
+        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None, frozen: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -124,6 +126,12 @@ impl Driver {
             if matches!(command, Cmd::Term(crate::core::app::TermCmd::Tell)) {
                 let told = self.services.tell_terms();
                 waiting.extend(crate::core::app::step::update(&mut self.app, told, at));
+                continue;
+            }
+            // An ask of the board is done at once, in place of the journal worker (ADR 0021).
+            if let Cmd::AgentGroup(crate::core::agent::Cmd::Board(ask)) = command {
+                let answers = self.journal.batch(vec![ask]);
+                waiting.extend(answers.into_iter().flat_map(|msg| crate::core::app::step::update(&mut self.app, msg, at)));
                 continue;
             }
             let Some(command) = self.services.take(command) else { continue };

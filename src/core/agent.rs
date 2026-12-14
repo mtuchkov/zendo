@@ -249,8 +249,11 @@ impl Agent {
             }
             T::Reply { request, picks } => {
                 let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
+                // The choice of the user goes to the journal with the command of the board.
                 let board = self.board.update(crate::core::board_link::Msg::Reply { request, to });
-                if !board.iter().any(|o| matches!(o, crate::core::board_link::Out::Replied)) {
+                let replied = board.iter().any(|o| matches!(o, crate::core::board_link::Out::Replied));
+                out.extend(board.into_iter().map(Out::Board));
+                if !replied {
                     self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Reply { request, picks })), now, out);
                 }
             }

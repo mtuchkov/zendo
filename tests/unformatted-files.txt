@@ -59,7 +59,6 @@ src/core/agent_tests.rs
 src/core/app/after.rs
 src/core/app/after_tests.rs
 src/core/app/at_keys.rs
-src/core/app/board.rs
 src/core/app/board_deliver.rs
 src/core/app/board_deliver_tests.rs
 src/core/app/branch.rs
@@ -154,7 +153,6 @@ src/core/app/jumps.rs
 src/core/app/link.rs
 src/core/app/link_tests.rs
 src/core/app/lsp.rs
-src/core/app/mod.rs
 src/core/app/mouse.rs
 src/core/app/mouse_buttons.rs
 src/core/app/msg.rs
@@ -224,11 +222,6 @@ src/core/app/write_large_props_tests.rs
 src/core/app/write_large_tests.rs
 src/core/app/write_rows.rs
 src/core/app/write_rows_tests.rs
-src/core/board_link.rs
-src/core/board_link/cmd.rs
-src/core/board_link/msg.rs
-src/core/board_link_tests.rs
-src/core/board_posts.rs
 src/core/chat_input.rs
 src/core/chat_input/at.rs
 src/core/chat_input/at_tests.rs
@@ -555,9 +548,7 @@ src/runtime/driver_screen.rs
 src/runtime/driver_screen_tests.rs
 src/runtime/driver_steps.rs
 src/runtime/driver_tests.rs
-src/runtime/executor.rs
 src/runtime/executor_due.rs
-src/runtime/executor_late.rs
 src/runtime/executor_tests.rs
 src/runtime/exit.rs
 src/runtime/exit_tests.rs
@@ -572,7 +563,6 @@ src/runtime/folder_watch_tests.rs
 src/runtime/frames.rs
 src/runtime/frames_tests.rs
 src/runtime/guard.rs
-src/runtime/guard_tests.rs
 src/runtime/lane.rs
 src/runtime/lane_tests.rs
 src/runtime/large_save.rs
@@ -581,23 +571,18 @@ src/runtime/link_resolve.rs
 src/runtime/link_resolve_tests.rs
 src/runtime/lsp_servers.rs
 src/runtime/lsp_servers_tests.rs
-src/runtime/mod.rs
 src/runtime/perform.rs
 src/runtime/perform_backup.rs
 src/runtime/perform_backup_tests.rs
-src/runtime/perform_board.rs
 src/runtime/perform_files.rs
 src/runtime/perform_files_tests.rs
 src/runtime/perform_forks.rs
 src/runtime/perform_forks_tests.rs
-src/runtime/perform_tests.rs
 src/runtime/pointer_tests.rs
 src/runtime/range_read.rs
 src/runtime/range_read_tests.rs
 src/runtime/range_scan.rs
 src/runtime/range_scan_tests.rs
-src/runtime/services.rs
-src/runtime/services_tests.rs
 src/runtime/sources.rs
 src/runtime/sources_tests.rs
 src/runtime/syntax_load.rs
@@ -966,7 +951,6 @@ src/text/windows/ring.rs
 tests/chat/acp_mock.rs
 tests/chat/agent_env.rs
 tests/chat/agent_names.rs
-tests/chat/board.rs
 tests/chat/chat_flows.rs
 tests/chat/chat_history.rs
 tests/chat/chat_queue.rs

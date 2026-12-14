@@ -75,7 +75,7 @@ pub fn run<R>(app: &mut App, change: impl FnOnce(&mut App, &mut Commands) -> R) 
 }
 
 /// The end of a step: the asks that follow the state as it is now, and the commands of the step
-/// in the order of the runtime, the send of the board last.
+/// in the order of the runtime.
 pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::core::app::wake::follow_writes(app);
     crate::core::app::selection::clip_out(app, &mut cmds);
@@ -86,11 +86,7 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     settle_tree(app, &mut cmds);
     crate::core::app::lsp::follow(app, &mut cmds);
     crate::core::app::note_tabs::colors::follow_whose(app, &mut cmds);
-    let mut out = cmds.into_vec();
-    let mut board = Commands::default();
-    crate::core::app::events::agent_msg(app, &mut board, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
-    out.extend(board.into_vec());
-    out
+    cmds.into_vec()
 }
 
 /// The tree makes what its view needs of the files and its rows, when they changed (BUDGET-1).

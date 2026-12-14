@@ -1,6 +1,6 @@
 //! The services of the runtime: workers that live as long as the program, take commands and
-//! send messages when they have something: the find worker (ADR 0017) and the process of the
-//! agent (ADR 0010).
+//! send messages when they have something: the find worker (ADR 0017), the process of the
+//! agent (ADR 0010) and the journal worker of the board (ADR 0021).
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,9 +8,9 @@ use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
+use super::find::Worker;
 use crate::agent::{AgentHandle, Event};
 use crate::core::app::{Cmd, FindCmd, Msg, TermCmd};
-use super::find::Worker;
 use crate::session::{Resume, Sessions};
 
 pub struct Services {
@@ -23,6 +23,8 @@ pub struct Services {
     pub(super) walk: super::find::Walk,
     /// The process of the agent, while one was started.
     agent: Option<AgentHandle>,
+    /// The journal worker of the message board, started with its first ask.
+    journal: Option<super::board_worker::JournalWorker>,
     /// The Claude Code sessions and the shells in their terminals.
     terms: Sessions,
     /// The log of the actions of the user; off until the start of the program turns it on
@@ -41,11 +43,25 @@ impl Services {
     pub fn new(sink: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = sink.clone();
-        let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::Music(crate::core::music::Msg::Output(open))))));
+        let player = crate::music::Player::telling(Arc::new(move |open| {
+            drop(told.send(Msg::Music(crate::core::music::Msg::Output(open))))
+        }));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
         let servers = super::lsp_servers::Servers::new(sink.clone());
-        Self { sink, wake: terms.changed.clone(), finder: None, walk: super::find::walk, agent: None, terms, telemetry: Default::default(), player, servers, locks }
+        Self {
+            sink,
+            wake: terms.changed.clone(),
+            finder: None,
+            walk: super::find::walk,
+            agent: None,
+            journal: None,
+            terms,
+            telemetry: Default::default(),
+            player,
+            servers,
+            locks,
+        }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -69,7 +85,12 @@ impl Services {
 
     fn agent(&mut self, command: Cmd) -> Option<Cmd> {
         match command {
-            Cmd::StartAgent { command, env, root, log } => {
+            Cmd::StartAgent {
+                command,
+                env,
+                root,
+                log,
+            } => {
                 // The folder of the log is a folder of zendo itself.
                 let _ = log.parent().map(std::fs::create_dir_all);
                 let (handle, events) = crate::agent::spawn(command, env, root, Some(log));
@@ -83,21 +104,56 @@ impl Services {
 
     /// A command for the terminals. A program that does not start says so with a message.
     fn term(&mut self, command: TermCmd) {
-        let failed = |sink: &UnboundedSender<Msg>, n: usize, error: std::io::Error| drop(sink.send(Msg::TermFailed { n, error: error.to_string() }));
+        let failed = |sink: &UnboundedSender<Msg>, n: usize, error: std::io::Error| {
+            drop(sink.send(Msg::TermFailed {
+                n,
+                error: error.to_string(),
+            }))
+        };
         match command {
-            TermCmd::Open { n, zid, command, env, id, prompt, root, size } => {
-                let resume = Resume { id: &id, prompt: prompt.as_deref() };
-                if let Err(error) = self.terms.open((n, zid), (&command, &env), resume, &root, size) {
+            TermCmd::Open {
+                n,
+                zid,
+                command,
+                env,
+                id,
+                prompt,
+                root,
+                size,
+            } => {
+                let resume = Resume {
+                    id: &id,
+                    prompt: prompt.as_deref(),
+                };
+                if let Err(error) = self
+                    .terms
+                    .open((n, zid), (&command, &env), resume, &root, size)
+                {
                     failed(&self.sink, n, error);
                 }
             }
-            TermCmd::OpenShell { i, root, shell, env, home, size } => {
-                if let Err(error) = self.terms.open_shell(i, &root, (shell, &env), home.as_deref(), size) {
+            TermCmd::OpenShell {
+                i,
+                root,
+                shell,
+                env,
+                home,
+                size,
+            } => {
+                if let Err(error) =
+                    self.terms
+                        .open_shell(i, &root, (shell, &env), home.as_deref(), size)
+                {
                     failed(&self.sink, crate::session::shell(i), error);
                 }
             }
             TermCmd::Write { n, bytes } => self.terms.write(n, &bytes),
-            TermCmd::Paste { n, text, soft, submit } => self.terms.paste(n, &text, soft, submit),
+            TermCmd::Paste {
+                n,
+                text,
+                soft,
+                submit,
+            } => self.terms.paste(n, &text, soft, submit),
             TermCmd::Put { i, command, run } => self.terms.put(i, &command, run),
             TermCmd::Scroll { n, up } => self.terms.scroll(n, up),
             TermCmd::Size { n, size } => self.terms.size(n, size),
@@ -116,12 +172,20 @@ impl Services {
     }
 
     /// At the exit: the programs of the terminals end by `until`, the end of the limit of the
-    /// exit (S81-53), and the log of the actions is written (TELEM-9).
-    pub fn finish(&mut self, until: std::time::Instant) {
+    /// exit (S81-53), the log of the actions is written (TELEM-9), and then the asks of the
+    /// board are done (BOARD-22): the journal worker goes on beside the telemetry, and a lock of
+    /// the journal that a peer holds does not take the time of its last write. An ask of the
+    /// board that still runs at the limit is what the exit gives up (WRITE-7).
+    pub fn finish(&mut self, until: std::time::Instant) -> Option<&'static str> {
         self.terms.finish(until);
         // The language servers get their stop and take no time of the exit.
         self.servers.finish();
         self.telemetry.finish_until(until);
+        let board = self
+            .journal
+            .as_mut()
+            .is_some_and(|journal| !journal.finish(until));
+        board.then_some("a command")
     }
 
     /// The text on the screen of the terminal in slot `n` as it is now in the service: for a
@@ -143,7 +207,9 @@ impl Services {
 
     /// The screens of the terminals that changed, as a message; none: no screen changed.
     pub fn screens(&mut self) -> Option<Msg> {
-        Some(self.terms.screens()).filter(|snaps| !snaps.is_empty()).map(Msg::Screens)
+        Some(self.terms.screens())
+            .filter(|snaps| !snaps.is_empty())
+            .map(Msg::Screens)
     }
 
     /// The facts of the terminals as they are now, as a message.
@@ -181,15 +247,46 @@ impl Services {
                 self.servers.send(&run, command);
                 return None;
             }
+            Cmd::AgentGroup(crate::core::agent::Cmd::Board(ask)) => {
+                let sink = self.sink.clone();
+                self.journal
+                    .get_or_insert_with(|| {
+                        super::board_worker::JournalWorker::start(move |msg| drop(sink.send(msg)))
+                    })
+                    .ask(ask);
+                return None;
+            }
             other => other,
         };
-        let Cmd::Find(find) = command else { return Some(command) };
+        let Cmd::Find(find) = command else {
+            return Some(command);
+        };
         let (wake, walk) = (self.wake.clone(), self.walk);
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
-            FindCmd::Walk { roots, notes, plugins, config, layers, open } => finder.walk((roots, notes, plugins, open), Some(super::find::Settings { locks: self.locks.clone(), config, layers })),
+            FindCmd::Walk {
+                roots,
+                notes,
+                plugins,
+                config,
+                layers,
+                open,
+            } => finder.walk(
+                (roots, notes, plugins, open),
+                Some(super::find::Settings {
+                    locks: self.locks.clone(),
+                    config,
+                    layers,
+                }),
+            ),
             FindCmd::Search { seq, ask, dir } => finder.search(seq, ask, dir),
-            FindCmd::More { seq, view, want, fill, place } => finder.more(seq, view, want, fill, place),
+            FindCmd::More {
+                seq,
+                view,
+                want,
+                fill,
+                place,
+            } => finder.more(seq, view, want, fill, place),
             FindCmd::Halt { fill } => finder.halt(fill),
             FindCmd::Stop { seq } => finder.stop(seq),
             FindCmd::Close { seq } => finder.close(seq),
@@ -205,7 +302,9 @@ impl Services {
     /// The messages that the services have now, without a wait.
     pub fn poll(&mut self) -> Vec<Msg> {
         let found = self.finder.iter().flat_map(Worker::poll).map(Msg::Found);
-        found.chain(self.terms.news().map(|news| Msg::Terms(Box::new(news)))).collect()
+        found
+            .chain(self.terms.news().map(|news| Msg::Terms(Box::new(news))))
+            .collect()
     }
 
     /// The next message of a service, after a wait of at most `timeout`: for a test.

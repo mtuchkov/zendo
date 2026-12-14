@@ -69,8 +69,6 @@ enum Asked {
     Diff(u64),
     /// A scan or a read of a large document: its answer holds the failure (A6b draft).
     Large(crate::core::docs::large::LargeCmd),
-    /// The place in the journal of the board that the command read from.
-    Board((u64, u64), Vec<crate::core::board_link::Again>),
     /// No answer, an answer that the core does not wait for, or an answer that has no value
     /// for "it failed": a look at the disk, whose next look comes in a second.
     Nothing,
@@ -109,7 +107,6 @@ impl Asked {
             Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Diff(ask))) => Asked::Diff(ask.key),
             Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel, ticket, .. })) => Asked::Head(rel.clone(), *ticket),
             Cmd::Large(command) => Asked::Large(command.clone()),
-            Cmd::AgentGroup(crate::core::agent::Cmd::Board(command)) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
             Cmd::AgentGroup(crate::core::agent::Cmd::Forks(crate::core::side_chats::Cmd::Number { ticket, .. } | crate::core::side_chats::Cmd::Dirty { ticket, .. })) => Asked::Forks(*ticket),
             Cmd::AgentGroup(crate::core::agent::Cmd::Forks(crate::core::side_chats::Cmd::Edit(edit))) => Asked::ForkEdit(edit.clone()),
             _ => Asked::Nothing,
@@ -176,11 +173,6 @@ impl Asked {
             Asked::Titles => Msg::FindMeta(Vec::new()),
             // The pane keeps the diff that it shows and asks again for the next input.
             Asked::Diff(key) => Msg::Docs(crate::core::docs::News::Work(crate::core::work::News::DiffFailed(key))),
-            // No news of the journal, at the place where the link is: the link is free for its
-            // next command, and reads the journal again from there. Of what the command asked,
-            // only what the board takes twice goes again, as the choice of the user for a task;
-            // a part of the command can be done, and a post would come twice.
-            Asked::Board((offset, file), again) => super::perform_board::news(crate::core::app::BoardNews { file, offset, again, ..Default::default() }),
             // The action that waits for the question waits no more; the failure shows beside it.
             Asked::Forks(ticket) => super::perform_forks::told_msg(crate::core::side_chats::Told::Failed { ticket }),
             // An edit that cannot be told may go anywhere: the user answers it (FORK-10, ASK-2).
@@ -191,6 +183,12 @@ impl Asked {
             _ => return None,
         })
     }
+}
+
+/// The failure of the command `command` that panicked with `panic`, for the status bar (FAIL-1):
+/// the journal worker of the board tells it once for a batch that panics.
+pub(super) fn failure(command: &Cmd, panic: &(dyn Any + Send)) -> Msg {
+    Msg::Status(crate::core::status::Msg::CommandFailed { command: name_of(command), error: reason(panic) })
 }
 
 /// The name of the kind of `command`, with none of its data: a command can hold a whole text.

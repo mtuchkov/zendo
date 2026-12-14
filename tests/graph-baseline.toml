@@ -15,7 +15,7 @@ graph_cross_edges = 1264
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
 # of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
 # a method of the child that is a view.
-graph_core_cross_edges = 679
+graph_core_cross_edges = 678
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -26,7 +26,7 @@ graph_split_structs = 66
 # delegation of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A
 # call of a method on a parameter whose type is a model of another component reads it, but for
 # `update`, `view` and `draw`.
-graph_foreign_reads = 438
+graph_foreign_reads = 437
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
@@ -77,7 +77,7 @@ tea_runtime_past_update = 41
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 109
+governance_exceptions = 107
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]

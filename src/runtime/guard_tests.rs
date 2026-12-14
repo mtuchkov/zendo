@@ -13,12 +13,40 @@ fn failed(command: Cmd) -> Vec<Msg> {
 // the failure and keeps the text as not saved.
 #[test]
 fn a_write_that_panics_answers_with_its_failure() {
-    let note = failed(Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: "/r/a.md".into(), body: "text".into(), base: None, queued: false, new: false })));
-    assert!(matches!(&note[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Err(error) }))] if path.ends_with("a.md") && error.contains("a defect in a command")), "{note:?}");
-    let state = failed(Cmd::Write { file: Own::State, text: "{}".into() });
-    assert!(matches!(&state[..], [Msg::Wrote { file: Own::State, failure: Some(error) }] if error.contains("a defect in zendo")), "{state:?}");
-    let file = failed(Cmd::File(FileOp::Delete { path: "/r/a.md".into() }));
-    assert!(matches!(&file[..], [Msg::FileDone { op: FileOp::Delete { .. }, result: Err(Refusal::Failed(_)) }]), "{file:?}");
+    let note = failed(Cmd::Docs(crate::core::docs::Cmd::Writes(
+        crate::core::writes::Cmd::Write {
+            path: "/r/a.md".into(),
+            body: "text".into(),
+            base: None,
+            queued: false,
+            new: false,
+        },
+    )));
+    assert!(
+        matches!(&note[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Err(error) }))] if path.ends_with("a.md") && error.contains("a defect in a command")),
+        "{note:?}"
+    );
+    let state = failed(Cmd::Write {
+        file: Own::State,
+        text: "{}".into(),
+    });
+    assert!(
+        matches!(&state[..], [Msg::Wrote { file: Own::State, failure: Some(error) }] if error.contains("a defect in zendo")),
+        "{state:?}"
+    );
+    let file = failed(Cmd::File(FileOp::Delete {
+        path: "/r/a.md".into(),
+    }));
+    assert!(
+        matches!(
+            &file[..],
+            [Msg::FileDone {
+                op: FileOp::Delete { .. },
+                result: Err(Refusal::Failed(_))
+            }]
+        ),
+        "{file:?}"
+    );
 }
 
 // COMMAND-2, FAIL-1: an answer that holds no failure ends the wait of the core, and the failure
@@ -27,11 +55,33 @@ fn a_write_that_panics_answers_with_its_failure() {
 #[test]
 fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
     let wrap = crate::core::app::Wrap::Prose(80);
-    let open = failed(Cmd::OpenDocument { ticket: 7, path: "/r/a.md".into(), text: Some("a secret text".into()), wrap, visible: crate::core::app::Visible { line: 0, lead: 0, height: 10 } });
-    assert!(matches!(&open[..], [Msg::DocumentOpened { ticket: 7, kept: None, read: None, .. }, Msg::Status(crate::core::status::Msg::CommandFailed { command, error })] if command == "OpenDocument" && error.contains("a defect in a command")), "{open:?}");
-    let tips = failed(Cmd::Tips { ask: crate::core::tips::Cmd::Load(Default::default()), layers: Default::default() });
-    assert!(matches!(&tips[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "Tips"), "{tips:?}");
-    assert_eq!(name_of(&Cmd::Attention(crate::core::attention::Cmd::Ring)), "Attention");
+    let open = failed(Cmd::OpenDocument {
+        ticket: 7,
+        path: "/r/a.md".into(),
+        text: Some("a secret text".into()),
+        wrap,
+        visible: crate::core::app::Visible {
+            line: 0,
+            lead: 0,
+            height: 10,
+        },
+    });
+    assert!(
+        matches!(&open[..], [Msg::DocumentOpened { ticket: 7, kept: None, read: None, .. }, Msg::Status(crate::core::status::Msg::CommandFailed { command, error })] if command == "OpenDocument" && error.contains("a defect in a command")),
+        "{open:?}"
+    );
+    let tips = failed(Cmd::Tips {
+        ask: crate::core::tips::Cmd::Load(Default::default()),
+        layers: Default::default(),
+    });
+    assert!(
+        matches!(&tips[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "Tips"),
+        "{tips:?}"
+    );
+    assert_eq!(
+        name_of(&Cmd::Attention(crate::core::attention::Cmd::Ring)),
+        "Attention"
+    );
 }
 
 // A6b draft (read off the loop), FAIL-1, COMP-6: a scan or a read of a large document that panics
@@ -42,12 +92,41 @@ fn a_read_of_a_large_document_that_panics_answers_its_ticket() {
     use crate::core::docs::News::Large;
     use crate::core::docs::large::{self, Failure, News};
     let ticket = crate::core::app::Latest::<()>::default().start().0;
-    let read = crate::text::windows::Read { kind: crate::text::windows::Kind::Place, bytes: 0..64 };
+    let read = crate::text::windows::Read {
+        kind: crate::text::windows::Kind::Place,
+        bytes: 0..64,
+    };
     let part = crate::core::docs::large::Part::Place;
-    let answer = failed(Cmd::Large(large::LargeCmd::Read { doc: 2, part, ticket, path: "/r/big.md".into(), read, check: Box::default() }));
-    assert!(matches!(&answer[..], [Msg::Docs(Large(News::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. }))] if *t == ticket && error.contains("a defect")), "{answer:?}");
-    let scan = failed(Cmd::Large(large::LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into(), known: None, held: Vec::new() }));
-    assert!(matches!(&scan[..], [Msg::Docs(Large(News::Indexed { doc: 2, answer: Err(Failure::Failed(_)), .. }))]), "{scan:?}");
+    let answer = failed(Cmd::Large(large::LargeCmd::Read {
+        doc: 2,
+        part,
+        ticket,
+        path: "/r/big.md".into(),
+        read,
+        check: Box::default(),
+    }));
+    assert!(
+        matches!(&answer[..], [Msg::Docs(Large(News::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. }))] if *t == ticket && error.contains("a defect")),
+        "{answer:?}"
+    );
+    let scan = failed(Cmd::Large(large::LargeCmd::Index {
+        doc: 2,
+        ticket,
+        path: "/r/big.md".into(),
+        known: None,
+        held: Vec::new(),
+    }));
+    assert!(
+        matches!(
+            &scan[..],
+            [Msg::Docs(Large(News::Indexed {
+                doc: 2,
+                answer: Err(Failure::Failed(_)),
+                ..
+            }))]
+        ),
+        "{scan:?}"
+    );
 }
 
 // A command that does not panic gives its messages as they are.
@@ -56,7 +135,14 @@ fn a_command_that_ends_gives_its_messages() {
     fn tells(_: Cmd, _: &Context) -> Vec<Msg> {
         vec![Msg::Tick]
     }
-    assert!(matches!(&guarded(tells, Cmd::Attention(crate::core::attention::Cmd::Ring), &Context::default())[..], [Msg::Tick]));
+    assert!(matches!(
+        &guarded(
+            tells,
+            Cmd::Attention(crate::core::attention::Cmd::Ring),
+            &Context::default()
+        )[..],
+        [Msg::Tick]
+    ));
 }
 
 // COMMAND-2, FAIL-1 (R2C-20): each command whose answer the core waits for gives that answer
@@ -66,27 +152,89 @@ fn a_command_that_ends_gives_its_messages() {
 fn each_command_with_an_answer_gives_it_when_it_panics() {
     let told = |messages: &[Msg]| matches!(messages.last(), Some(Msg::Status(crate::core::status::Msg::CommandFailed { error, .. })) if error.contains("a defect in a command"));
     let state = failed(Cmd::LoadState { root: "/r".into() });
-    assert!(matches!(&state[..], [Msg::StateLoaded(saved), _] if saved.state.show_recap) && told(&state), "the state of a first start: {state:?}");
-    let files = failed(Cmd::ListFiles { root: "/r".into(), session: 2 });
-    assert!(matches!(&files[..], [Msg::FilesListed { session: 2, files }, _] if files.is_empty()) && told(&files), "{files:?}");
-    let folders = failed(Cmd::ListFolders { root: "/r".into(), parent: "docs".into() });
-    assert!(matches!(&folders[..], [Msg::FoldersListed { parent, .. }, _] if parent == "docs") && told(&folders), "{folders:?}");
-    let recap = failed(Cmd::RecapInput { root: "/r".into(), candidates: Vec::new(), auto: true });
-    assert!(matches!(&recap[..], [Msg::RecapInput { auto: true, input: None }, _]) && told(&recap), "{recap:?}");
-    let dropped = failed(Cmd::DroppedFiles { text: "a.md".into() });
-    assert!(matches!(&dropped[..], [Msg::Dropped { text, files: None }, _] if text == "a.md") && told(&dropped), "{dropped:?}");
-    let more = [failed(Cmd::HashFiles { ticket: crate::core::app::Latest::<()>::default().start().0, root: "/r".into(), known: Vec::new() }), failed(Cmd::FindMeta { paths: Vec::new() })];
-    assert!(matches!(&more[0][..], [Msg::FilesMarked { .. }, _]) && matches!(&more[1][..], [Msg::FindMeta(_), _]), "{more:?}");
+    assert!(
+        matches!(&state[..], [Msg::StateLoaded(saved), _] if saved.state.show_recap)
+            && told(&state),
+        "the state of a first start: {state:?}"
+    );
+    let files = failed(Cmd::ListFiles {
+        root: "/r".into(),
+        session: 2,
+    });
+    assert!(
+        matches!(&files[..], [Msg::FilesListed { session: 2, files }, _] if files.is_empty())
+            && told(&files),
+        "{files:?}"
+    );
+    let folders = failed(Cmd::ListFolders {
+        root: "/r".into(),
+        parent: "docs".into(),
+    });
+    assert!(
+        matches!(&folders[..], [Msg::FoldersListed { parent, .. }, _] if parent == "docs")
+            && told(&folders),
+        "{folders:?}"
+    );
+    let recap = failed(Cmd::RecapInput {
+        root: "/r".into(),
+        candidates: Vec::new(),
+        auto: true,
+    });
+    assert!(
+        matches!(
+            &recap[..],
+            [
+                Msg::RecapInput {
+                    auto: true,
+                    input: None
+                },
+                _
+            ]
+        ) && told(&recap),
+        "{recap:?}"
+    );
+    let dropped = failed(Cmd::DroppedFiles {
+        text: "a.md".into(),
+    });
+    assert!(
+        matches!(&dropped[..], [Msg::Dropped { text, files: None }, _] if text == "a.md")
+            && told(&dropped),
+        "{dropped:?}"
+    );
+    let more = [
+        failed(Cmd::HashFiles {
+            ticket: crate::core::app::Latest::<()>::default().start().0,
+            root: "/r".into(),
+            known: Vec::new(),
+        }),
+        failed(Cmd::FindMeta { paths: Vec::new() }),
+    ];
+    assert!(
+        matches!(&more[0][..], [Msg::FilesMarked { .. }, _])
+            && matches!(&more[1][..], [Msg::FindMeta(_), _]),
+        "{more:?}"
+    );
     let structure = failed(Cmd::LoadStructure { root: "/r".into() });
-    assert!(matches!(&structure[..], [Msg::StructureLoaded(now)] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))), "{structure:?}");
+    assert!(
+        matches!(&structure[..], [Msg::StructureLoaded(now)] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))),
+        "{structure:?}"
+    );
 }
 
 // COMMAND-2, FONT-38: a set of a font that panics ends the wait of the font list with its own
 // answer, which holds the failure for the flash line.
 #[test]
 fn a_set_of_a_font_that_panics_gives_its_answer() {
-    let font = failed(Cmd::Fonts(crate::core::fonts::Cmd::Set { recipes: "/r/fonts.toml".into(), terminal: "kitty".into(), family: "Iosevka Term".into(), name: "Iosevka".into() }));
-    assert!(matches!(&font[..], [Msg::Fonts(crate::core::fonts::Msg::Set { family, name, result: Err(error) })] if family == "Iosevka Term" && name == "Iosevka" && error.contains("a defect in a command")), "{font:?}");
+    let font = failed(Cmd::Fonts(crate::core::fonts::Cmd::Set {
+        recipes: "/r/fonts.toml".into(),
+        terminal: "kitty".into(),
+        family: "Iosevka Term".into(),
+        name: "Iosevka".into(),
+    }));
+    assert!(
+        matches!(&font[..], [Msg::Fonts(crate::core::fonts::Msg::Set { family, name, result: Err(error) })] if family == "Iosevka Term" && name == "Iosevka" && error.contains("a defect in a command")),
+        "{font:?}"
+    );
 }
 
 // COMMAND-2, FAIL-1, SUB-3 (R2C-20): a look and a scan that the core asked for run on threads of
@@ -96,71 +244,44 @@ fn a_set_of_a_font_that_panics_gives_its_answer() {
 fn a_look_and_a_scan_that_panic_send_their_failure() {
     use crate::docs::tree::{Scan, Want};
     let (sink, mut answers) = tokio::sync::mpsc::unbounded_channel();
-    caught(&sink, &Cmd::LookAtDisk(Default::default()), || panic!("a defect in a look"));
+    caught(&sink, &Cmd::LookAtDisk(Default::default()), || {
+        panic!("a defect in a look")
+    });
     let look = answers.try_recv();
-    assert!(matches!(&look, Ok(Msg::Status(crate::core::status::Msg::CommandFailed { command, error })) if command == "LookAtDisk" && error.contains("a defect in a look")), "{look:?}");
-    let scan = Scan { root: "/r".into(), want: Want::Under { under: "docs".into(), text: false }, notes: None, named: Vec::new() };
-    caught(&sink, &Cmd::ScanTree(scan.clone()), || panic!("a defect in a scan"));
+    assert!(
+        matches!(&look, Ok(Msg::Status(crate::core::status::Msg::CommandFailed { command, error })) if command == "LookAtDisk" && error.contains("a defect in a look")),
+        "{look:?}"
+    );
+    let scan = Scan {
+        root: "/r".into(),
+        want: Want::Under {
+            under: "docs".into(),
+            text: false,
+        },
+        notes: None,
+        named: Vec::new(),
+    };
+    caught(&sink, &Cmd::ScanTree(scan.clone()), || {
+        panic!("a defect in a scan")
+    });
     let (answer, failure) = (answers.try_recv(), answers.try_recv());
-    assert!(matches!(&answer, Ok(Msg::TreeScanned(found)) if found.scan == scan && matches!(&found.changes, Some(Err(error)) if error.contains("a defect in a scan"))), "{answer:?}");
-    assert!(matches!(failure, Ok(Msg::Status(crate::core::status::Msg::CommandFailed { .. }))));
-    caught(&sink, &Cmd::Attention(crate::core::attention::Cmd::Ring), || {});
-    assert!(answers.try_recv().is_err(), "a work that ends sends nothing");
-}
-
-// COMMAND-2, FAIL-1 (R2C-21): a command of the board that panics gives the link its answer, no
-// news at the place where the link reads: the link is free again and sends its next command. The
-// failure names the command of the board, not the agent group that wraps it.
-#[test]
-fn the_board_asks_again_after_a_command_that_panics() {
-    use crate::core::board_link::{BoardLink, Msg as Link, Out};
-    let mut b = BoardLink::open("/board", "r".into());
-    let asks = |b: &mut BoardLink| {
-        b.update(Link::Stirred(Vec::new()));
-        b.update(Link::Tick { sessions: Vec::new(), offline: false });
-        b.update(Link::Send).into_iter().find_map(|out| if let Out::Command(command) = out { Some(command) } else { None })
-    };
-    let first = asks(&mut b).expect("the first command of the board");
-    assert!(asks(&mut b).is_none(), "one command of the board at a time");
-    let at = first.at;
-    let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Board(first)));
-    let answers: [Msg; 2] = answers.try_into().expect("the answer of the board and the failure");
-    let [Msg::AgentGroup(crate::core::agent::Msg::Board(Link::News(news))), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] = answers else { panic!("not the answer of the board") };
-    assert_eq!((command.as_str(), news.offset, news.file, news.reset, news.lines.len()), ("Board", at.0, at.1, false, 0));
-    b.update(Link::News(news));
-    assert!(asks(&mut b).is_some(), "after the answer of the command that failed the board sends its next command");
-}
-
-// COMMAND-2, FAIL-1 (R2C-22): a command of the board that panics loses no decision of the user.
-// The choice of the user for a task, and the landing of a message, go again with the next
-// command of the link, one time; a post, the end of a thread and a claim do not go twice.
-#[test]
-fn the_choice_of_the_user_goes_again_after_a_board_command_that_panics() {
-    use crate::board::Event;
-    use crate::core::app::BoardAsk;
-    use crate::core::board_link::{BoardLink, Cmd as BoardCmd, Msg as Link, Out};
-    let choice = Event::Choice { msg: "m1".into(), to: Some(2) };
-    let asks = vec![
-        BoardAsk::Poll,
-        BoardAsk::Append(vec![choice.clone(), Event::ThreadEnd { repo: "r".into(), session: 1 }]),
-        BoardAsk::Claim(vec![(0, vec!["m2".into()])]),
-        BoardAsk::Land { session: 0, ids: vec!["m3".into()] },
-    ];
-    let news = |command: BoardCmd| match failed(Cmd::AgentGroup(crate::core::agent::Cmd::Board(command))).into_iter().next() {
-        Some(Msg::AgentGroup(crate::core::agent::Msg::Board(Link::News(news)))) => news,
-        other => panic!("not the answer of the board: {other:?}"),
-    };
-    let mut b = BoardLink::open("/board", "r".into());
-    let sent = |b: &mut BoardLink| b.update(Link::Send).into_iter().find_map(|out| if let Out::Command(command) = out { Some(command) } else { None });
-    b.update(Link::News(news(BoardCmd { dir: "/board".into(), repo: "r".into(), at: (0, 0), asks })));
-    let next = sent(&mut b).expect("the next command of the board");
-    assert!(matches!(&next.asks[..], [BoardAsk::Append(events), BoardAsk::Land { session: 0, ids }] if events[..] == [choice.clone()] && ids[..] == ["m3".to_string()]), "the choice and the landing go again, and nothing else: {:?}", next.asks);
-    // The same asks fail again: they went again one time, and the link is free.
-    b.update(Link::News(news(next)));
-    assert!(sent(&mut b).is_none(), "the asks of a command that failed two times do not go a third time");
-    b.update(Link::Stirred(Vec::new()));
-    b.update(Link::Tick { sessions: Vec::new(), offline: false });
-    assert!(sent(&mut b).is_some_and(|command| matches!(&command.asks[..], [BoardAsk::Poll])), "the link asks on");
+    assert!(
+        matches!(&answer, Ok(Msg::TreeScanned(found)) if found.scan == scan && matches!(&found.changes, Some(Err(error)) if error.contains("a defect in a scan"))),
+        "{answer:?}"
+    );
+    assert!(matches!(
+        failure,
+        Ok(Msg::Status(crate::core::status::Msg::CommandFailed { .. }))
+    ));
+    caught(
+        &sink,
+        &Cmd::Attention(crate::core::attention::Cmd::Ring),
+        || {},
+    );
+    assert!(
+        answers.try_recv().is_err(),
+        "a work that ends sends nothing"
+    );
 }
 
 // COMMAND-2, FAIL-1, VIEW-7 (D26-1), COMP-6: a diff of the delta pane that panics answers through
@@ -169,19 +290,41 @@ fn the_choice_of_the_user_goes_again_after_a_board_command_that_panics() {
 #[test]
 fn a_diff_that_panics_answers_that_it_failed() {
     use crate::core::work::{Cmd as WorkCmd, News};
-    let ask = crate::text::decor::DiffAsk { key: 7, path: "/r/a.md".into(), label: String::new(), old: String::new(), new: String::new(), width: 40 };
-    let answers = failed(Cmd::Docs(crate::core::docs::Cmd::Work(WorkCmd::Diff(Box::new(ask)))));
+    let ask = crate::text::decor::DiffAsk {
+        key: 7,
+        path: "/r/a.md".into(),
+        label: String::new(),
+        old: String::new(),
+        new: String::new(),
+        width: 40,
+    };
+    let answers = failed(Cmd::Docs(crate::core::docs::Cmd::Work(WorkCmd::Diff(
+        Box::new(ask),
+    ))));
     let failed_diff = |command: &str| command == "Diff";
-    assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Work(News::DiffFailed(7))), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if failed_diff(command)), "{answers:?}");
+    assert!(
+        matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Work(News::DiffFailed(7))), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if failed_diff(command)),
+        "{answers:?}"
+    );
 }
 
 // COMMAND-2, FAIL-1, WORK-8, COMP-6: the text of the changes of the note keeps the name
 // `DeltaText` of the command before the docs group: a failure of it shows that name.
 #[test]
 fn the_text_of_the_changes_keeps_its_name() {
-    let ask = crate::text::decor::DeltaText { label: String::new(), rel: "a.md".into(), old: String::new(), new: String::new() };
-    let answers = failed(Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::DeltaText(Box::new(ask)))));
-    assert!(matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "DeltaText"), "{answers:?}");
+    let ask = crate::text::decor::DeltaText {
+        label: String::new(),
+        rel: "a.md".into(),
+        old: String::new(),
+        new: String::new(),
+    };
+    let answers = failed(Cmd::Docs(crate::core::docs::Cmd::Work(
+        crate::core::work::Cmd::DeltaText(Box::new(ask)),
+    )));
+    assert!(
+        matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "DeltaText"),
+        "{answers:?}"
+    );
 }
 
 // COMMAND-2, FAIL-1, WRITE-23, COMP-6: a command of a backup that panics answers through the docs
@@ -190,11 +333,16 @@ fn the_text_of_the_changes_keeps_its_name() {
 #[test]
 fn a_command_of_a_backup_that_panics_answers_its_failure() {
     use crate::core::conflicts::{Cmd as BackupCmd, Found};
-    let look = Cmd::Docs(crate::core::docs::Cmd::Conflicts(BackupCmd::Look { path: "/r/a.md".into() }));
+    let look = Cmd::Docs(crate::core::docs::Cmd::Conflicts(BackupCmd::Look {
+        path: "/r/a.md".into(),
+    }));
     assert_eq!(name_of(&look), "Reconcile");
     let answers = failed(look);
     let failure = |found: &Found| matches!(found, Found::Failed(error) if error.contains("a defect in a command"));
-    assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Backup { path, found })] if path.ends_with("a.md") && failure(found)), "{answers:?}");
+    assert!(
+        matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Backup { path, found })] if path.ends_with("a.md") && failure(found)),
+        "{answers:?}"
+    );
 }
 
 // COMMAND-2, FAIL-1, TABS-21, COMP-6: a question whose files the tabs show that panics shows its
@@ -202,10 +350,19 @@ fn a_command_of_a_backup_that_panics_answers_its_failure() {
 #[test]
 fn a_question_of_the_tabs_that_panics_keeps_its_name() {
     let ticket = crate::core::app::Latest::<()>::default().start().0;
-    let ask = Cmd::Docs(crate::core::docs::Cmd::Tabs { session: 0, ask: crate::core::tabs::Cmd::Whose { ticket, files: Default::default() } });
+    let ask = Cmd::Docs(crate::core::docs::Cmd::Tabs {
+        session: 0,
+        ask: crate::core::tabs::Cmd::Whose {
+            ticket,
+            files: Default::default(),
+        },
+    });
     assert_eq!(name_of(&ask), "TabsWhose");
     let answers = failed(ask);
-    assert!(matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "TabsWhose"), "{answers:?}");
+    assert!(
+        matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "TabsWhose"),
+        "{answers:?}"
+    );
 }
 
 // COMMAND-2, FAIL-1, BUDGET-1, DOC-23, COMP-6: the commands of the editor keep the names that they
@@ -214,9 +371,22 @@ fn a_question_of_the_tabs_that_panics_keeps_its_name() {
 #[test]
 fn the_commands_of_the_editor_keep_their_names() {
     use crate::core::editor::Cmd as EditorCmd;
-    let spare = failed(Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Spare { bytes: 64 })));
-    assert!(matches!(&spare[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "Spare"), "{spare:?}");
-    assert_eq!(name_of(&Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Annotation { path: "/r/a.rs".into(), click: 7 }))), "Annotation");
+    let spare = failed(Cmd::Docs(crate::core::docs::Cmd::Editor(
+        EditorCmd::Spare { bytes: 64 },
+    )));
+    assert!(
+        matches!(&spare[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "Spare"),
+        "{spare:?}"
+    );
+    assert_eq!(
+        name_of(&Cmd::Docs(crate::core::docs::Cmd::Editor(
+            EditorCmd::Annotation {
+                path: "/r/a.rs".into(),
+                click: 7
+            }
+        ))),
+        "Annotation"
+    );
 }
 
 // WORK-17, FAIL-1: a read of the base of the delta that panics answers its ticket with a missing
@@ -225,11 +395,30 @@ fn the_commands_of_the_editor_keep_their_names() {
 fn a_read_of_the_delta_base_that_panics_says_why() {
     use crate::core::work::{Cmd as WorkCmd, News};
     let ticket = crate::core::app::Latest::<()>::default().start().0;
-    let ask = Cmd::Docs(crate::core::docs::Cmd::Work(WorkCmd::Read { rel: "a.md".into(), ticket, root: "/r".into(), rev: None }));
-    assert_eq!(name_of(&ask), "Read", "the name of the read before the docs group");
+    let ask = Cmd::Docs(crate::core::docs::Cmd::Work(WorkCmd::Read {
+        rel: "a.md".into(),
+        ticket,
+        root: "/r".into(),
+        rev: None,
+    }));
+    assert_eq!(
+        name_of(&ask),
+        "Read",
+        "the name of the read before the docs group"
+    );
     let read = failed(ask);
-    let why = |read: &crate::docs::tree::base::AtBase| read.text.is_none() && read.said.unread.as_deref().is_some_and(|m| m.contains("a defect"));
-    assert!(matches!(&read[..], [Msg::Docs(crate::core::docs::News::Work(News::Read { rel, read, .. })), ..] if rel == "a.md" && why(read)), "{read:?}");
+    let why = |read: &crate::docs::tree::base::AtBase| {
+        read.text.is_none()
+            && read
+                .said
+                .unread
+                .as_deref()
+                .is_some_and(|m| m.contains("a defect"))
+    };
+    assert!(
+        matches!(&read[..], [Msg::Docs(crate::core::docs::News::Work(News::Read { rel, read, .. })), ..] if rel == "a.md" && why(read)),
+        "{read:?}"
+    );
 }
 
 // COMMAND-2, FAIL-1 (issue #186): the loop writes the escapes, the bell and the read of the screen
@@ -241,11 +430,23 @@ fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
     use crate::text::select::{Region, Selection};
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let selection = Selection::start(Region::Note, ratatui::layout::Rect::default(), 0, 0);
-    let before = [Cmd::Fonts(crate::core::fonts::Cmd::Escape("\x1b[1m".into())), Cmd::Attention(crate::core::attention::Cmd::Ring), Cmd::Pointer(crate::core::pointer::Cmd::ReadScreen(selection)), Cmd::Cancel(crate::core::app::Task::Preview, ticket)];
+    let before = [
+        Cmd::Fonts(crate::core::fonts::Cmd::Escape("\x1b[1m".into())),
+        Cmd::Attention(crate::core::attention::Cmd::Ring),
+        Cmd::Pointer(crate::core::pointer::Cmd::ReadScreen(selection)),
+        Cmd::Cancel(crate::core::app::Task::Preview, ticket),
+    ];
     for command in before {
         let name = name_of(&command);
-        let answer = guarded(crate::runtime::perform::perform, command, &Context::default());
-        assert!(matches!(&answer[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, error })] if *command == name && error.contains("handled before perform")), "{name}: {answer:?}");
+        let answer = guarded(
+            crate::runtime::perform::perform,
+            command,
+            &Context::default(),
+        );
+        assert!(
+            matches!(&answer[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, error })] if *command == name && error.contains("handled before perform")),
+            "{name}: {answer:?}"
+        );
     }
 }
 
@@ -256,12 +457,42 @@ fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
 #[test]
 fn a_fork_command_that_panics_is_named_by_the_forks() {
     use crate::core::side_chats::{Cmd as ForkCmd, Msg as Sides, Told};
-    let ask = ForkCmd::Number { parent: 0, start: 0, ticket: 1 };
+    let ask = ForkCmd::Number {
+        parent: 0,
+        start: 0,
+        ticket: 1,
+    };
     let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ask)));
-    let ended = |m: &Msg| matches!(m, Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 1 }))));
-    assert!(matches!(&answers[..], [m, Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if ended(m) && command == "Forks"), "{answers:?}");
-    let dirty = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty { dirs: Vec::new(), ticket: 2 })));
-    assert!(matches!(&dirty[..], [Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 2 }))), _]), "{dirty:?}");
+    let ended = |m: &Msg| {
+        matches!(
+            m,
+            Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Failed {
+                ticket: 1
+            })))
+        )
+    };
+    assert!(
+        matches!(&answers[..], [m, Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if ended(m) && command == "Forks"),
+        "{answers:?}"
+    );
+    let dirty = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(
+        ForkCmd::Dirty {
+            dirs: Vec::new(),
+            ticket: 2,
+        },
+    )));
+    assert!(
+        matches!(
+            &dirty[..],
+            [
+                Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Failed {
+                    ticket: 2
+                }))),
+                _
+            ]
+        ),
+        "{dirty:?}"
+    );
 }
 
 // FAIL-1, FORK-10, ASK-2: a look at an edit of a fork that panics asks the user, as for an edit
@@ -270,8 +501,21 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
 #[test]
 fn a_failed_look_at_an_edit_of_a_fork_asks_the_user() {
     use crate::core::side_chats::{Cmd as ForkCmd, ForkEdit, Msg as Sides, Told};
-    let edit = ForkEdit { key: "(fork 0-1)".into(), request: 4, title: "Edit".into(), choices: Vec::new(), tree: "/r/.worktrees/0-1".into(), paths: Vec::new(), blind: false };
-    let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Edit(Box::new(edit)))));
+    let edit = ForkEdit {
+        key: "(fork 0-1)".into(),
+        request: 4,
+        title: "Edit".into(),
+        choices: Vec::new(),
+        tree: "/r/.worktrees/0-1".into(),
+        paths: Vec::new(),
+        blind: false,
+    };
+    let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(
+        ForkCmd::Edit(Box::new(edit)),
+    )));
     let asks = |m: &Msg| matches!(m, Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Edit { edit, outside: true }))) if edit.request == 4);
-    assert!(matches!(&answers[..], [m, Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if asks(m) && command == "Forks"), "{answers:?}");
+    assert!(
+        matches!(&answers[..], [m, Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if asks(m) && command == "Forks"),
+        "{answers:?}"
+    );
 }

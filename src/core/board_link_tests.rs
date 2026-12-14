@@ -1,20 +1,80 @@
 //! The board alone (COMP-4).
 use super::*;
 
+/// The commands among the outs of a step of the board.
+fn commands(out: &[Out]) -> Vec<&Cmd> {
+    out.iter()
+        .filter_map(|o| {
+            if let Out::Command(cmd) = o {
+                Some(cmd)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// Each command of `out` answered with no news: the board waits for none of them.
+fn answer(b: &mut BoardLink, out: &[Out]) {
+    commands(out).into_iter().for_each(|c| {
+        drop(b.update(Msg::Done {
+            ticket: c.ticket,
+            won: Vec::new(),
+        }))
+    });
+}
+
+/// The command of the stirred journal: a change that the source told, then a tick.
+fn poll(b: &mut BoardLink) -> Vec<Out> {
+    b.update(Msg::Stirred(Vec::new()));
+    b.update(Msg::Tick {
+        sessions: Vec::new(),
+        offline: false,
+    })
+}
+
 // COMP-4, BOARD-7, BOARD-22, BOARD-37: the board alone: a tick with nothing to deliver gives
 // nothing; a new thread of a session appends its end; the quit unbeats; the question of the user
 // starts the fuse again.
 #[test]
 fn the_board_runs_alone() {
     let mut b = BoardLink::open("/board", "r".into());
-    let session = |thread: &str| Session { id: 0, thread: Some(thread.into()), ready: true, running: true };
-    assert!(b.update(Msg::Tick { sessions: vec![session("a")], offline: false }).is_empty());
-    b.update(Msg::Tick { sessions: vec![session("b")], offline: false });
-    assert!(b.asks.iter().any(|ask| matches!(ask, BoardAsk::Append(events) if matches!(events.as_slice(), [Event::ThreadEnd { session: 0, .. }]))), "{:?}", b.asks);
-    b.update(Msg::Stirred(Vec::new()));
-    b.update(Msg::Tick { sessions: Vec::new(), offline: false });
-    assert!(matches!(b.asks.last(), Some(BoardAsk::Poll)), "a stir reads the journal first");
-    assert!(matches!(b.update(Msg::Quit).as_slice(), [Out::Command(Cmd { .. })]));
+    let session = |thread: &str| Session {
+        id: 0,
+        thread: Some(thread.into()),
+        ready: true,
+        running: true,
+    };
+    assert!(
+        b.update(Msg::Tick {
+            sessions: vec![session("a")],
+            offline: false
+        })
+        .is_empty()
+    );
+    let out = b.update(Msg::Tick {
+        sessions: vec![session("b")],
+        offline: false,
+    });
+    assert!(commands(&out).iter().any(|c| matches!(&c.ask, BoardAsk::Append(events) if matches!(events.as_slice(), [Event::ThreadEnd { session: 0, .. }]))), "{out:?}");
+    answer(&mut b, &out);
+    assert!(
+        matches!(
+            commands(&poll(&mut b))[..],
+            [Cmd {
+                ask: BoardAsk::Poll,
+                ..
+            }]
+        ),
+        "a stir reads the journal first"
+    );
+    assert!(matches!(
+        commands(&b.update(Msg::Quit))[..],
+        [Cmd {
+            ask: BoardAsk::Unbeat,
+            ..
+        }]
+    ));
     b.turns = 3;
     b.update(Msg::UserAsked);
     assert_eq!(b.turns, 0);
@@ -22,35 +82,391 @@ fn the_board_runs_alone() {
 
 /// A message of session `from` of the repository `r`: to `to`, or a task without a target.
 fn msg(id: &str, from: usize, to: Option<&str>, kind: crate::board::Kind) -> crate::board::Msg {
-    crate::board::Msg { id: id.into(), repo: "r".into(), from, to: to.map(str::to_string), kind, status: None, in_reply_to: None, reply_to: None, text: format!("text {id}") }
+    crate::board::Msg {
+        id: id.into(),
+        repo: "r".into(),
+        from,
+        to: to.map(str::to_string),
+        kind,
+        status: None,
+        in_reply_to: None,
+        reply_to: None,
+        text: format!("text {id}"),
+    }
 }
 
 fn line(at: u64, m: crate::board::Msg) -> crate::board::Line {
-    crate::board::Line { at, ev: Event::Msg(m) }
+    crate::board::Line {
+        at,
+        ev: Event::Msg(m),
+    }
 }
 
 /// The sessions, each ready and running.
 fn ready() -> Vec<Session> {
-    (0..SESSIONS).map(|id| Session { id, thread: None, ready: true, running: true }).collect()
+    (0..SESSIONS)
+        .map(|id| Session {
+            id,
+            thread: None,
+            ready: true,
+            running: true,
+        })
+        .collect()
 }
 
-// COMP-4, BOARD-2, BOARD-10, BOARD-12, BOARD-37: the deliveries alone: a message for a session
-// that waits for nothing is claimed; a task without a target asks once, with a request id of the
-// board, and its reply appends the choice; after FUSE turns the fuse holds the messages and says
-// so once.
+/// The ids of the messages of the board, in the order that it folded them.
+fn ids(b: &BoardLink) -> Vec<&str> {
+    b.state.msgs.iter().map(|(_, m)| m.id.as_str()).collect()
+}
+
+/// A tick with each session ready and running.
+fn tick(b: &mut BoardLink) -> Vec<Out> {
+    b.update(Msg::Tick {
+        sessions: ready(),
+        offline: false,
+    })
+}
+
+/// The request ids of the questions of the board among the outs.
+fn requests(out: &[Out]) -> Vec<u64> {
+    out.iter()
+        .filter_map(|o| {
+            if let Out::Ask { request, .. } = o {
+                Some(*request)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// A board with a question of session 1 to session 2 and a task of session 1 without a target.
+fn question_and_task() -> BoardLink {
+    let mut b = BoardLink::open("/board", "r".into());
+    let question = line(
+        1,
+        msg("q", 1, Some("session:2"), crate::board::Kind::Question),
+    );
+    b.update(Msg::Events(vec![
+        question,
+        line(2, msg("t", 1, None, crate::board::Kind::Task)),
+    ]));
+    b
+}
+
+// COMP-4, BOARD-2, BOARD-10, BOARD-12: the deliveries alone: a message for a session that waits
+// for nothing is claimed; a task without a target asks once, with a request id of the board, and
+// its reply appends the choice.
 #[test]
 fn the_board_decides_its_deliveries() {
-    let mut b = BoardLink::open("/board", "r".into());
-    b.state.apply(line(1, msg("q", 1, Some("session:2"), crate::board::Kind::Question)));
-    b.state.apply(line(2, msg("t", 1, None, crate::board::Kind::Task)));
-    let out = b.update(Msg::Tick { sessions: ready(), offline: false });
-    let asked: Vec<u64> = out.iter().filter_map(|o| if let Out::Ask { request, .. } = o { Some(*request) } else { None }).collect();
-    assert_eq!(asked, [BOARD_REQUEST + 1], "{out:?}");
-    assert!(b.asks.iter().any(|a| matches!(a, BoardAsk::Claim(c) if c.iter().any(|(r, ids)| *r == 2 && ids == &["q".to_string()]))), "{:?}", b.asks);
-    assert!(!b.update(Msg::Tick { sessions: ready(), offline: false }).iter().any(|o| matches!(o, Out::Ask { .. })), "the task asks once");
-    assert!(matches!(b.update(Msg::Reply { request: BOARD_REQUEST + 1, to: Some(3) }).as_slice(), [Out::Replied]));
+    let mut b = question_and_task();
+    let out = tick(&mut b);
+    assert_eq!(requests(&out), [BOARD_REQUEST + 1], "{out:?}");
+    let claim = commands(&out).into_iter().find(|c| matches!(&c.ask, BoardAsk::Claim(c) if c.iter().any(|(r, ids)| *r == 2 && ids == &["q".to_string()]))).cloned();
+    let claim = claim.unwrap_or_else(|| panic!("the claim of the message: {out:?}"));
+    assert!(
+        tick(&mut b).is_empty(),
+        "the board waits for the answer of its claim"
+    );
+    b.update(Msg::Done {
+        ticket: claim.ticket,
+        won: Vec::new(),
+    });
+    let again = tick(&mut b);
+    assert!(requests(&again).is_empty(), "the task asks once");
+    answer(&mut b, &again);
+    let reply = b.update(Msg::Reply {
+        request: BOARD_REQUEST + 1,
+        to: Some(3),
+    });
+    assert!(
+        matches!(commands(&reply)[..], [Cmd { ask: BoardAsk::Append(events), .. }] if matches!(events[..], [Event::Choice { to: Some(3), .. }])),
+        "{reply:?}"
+    );
+    assert!(matches!(reply.last(), Some(Out::Replied)), "{reply:?}");
+}
+
+// COMP-4, BOARD-37: after FUSE turns the fuse holds the messages, claims none of them, and says so
+// once.
+#[test]
+fn the_fuse_holds_the_deliveries() {
+    let mut b = question_and_task();
     b.turns = crate::board::FUSE;
-    let held = |out: Vec<Out>| out.iter().filter(|o| matches!(o, Out::Held(2))).count();
-    assert_eq!(held(b.update(Msg::Tick { sessions: ready(), offline: false })), 1, "the fuse says it once");
-    assert_eq!(held(b.update(Msg::Tick { sessions: ready(), offline: false })), 0);
+    let held = |out: &[Out]| out.iter().filter(|o| matches!(o, Out::Held(2))).count();
+    let first = tick(&mut b);
+    assert!(
+        !commands(&first)
+            .iter()
+            .any(|c| matches!(c.ask, BoardAsk::Claim(_))),
+        "the fuse claims nothing: {first:?}"
+    );
+    assert_eq!(held(&first), 1, "the fuse says it once");
+    answer(&mut b, &first);
+    assert_eq!(held(&tick(&mut b)), 0);
+}
+
+// COMP-4, COMP-6, TICKET-1, BOARD-1: each ask of the journal gives its command at once, also while
+// the answer of another one waits, each with a ticket of its own; the model keeps no place in
+// the journal and no queue of asks.
+#[test]
+fn an_ask_gives_its_command_at_once() {
+    let mut b = BoardLink::open("/board", "r".into());
+    b.update(Msg::Events(vec![line(
+        1,
+        msg("t", 1, None, crate::board::Kind::Task),
+    )]));
+    let request = b
+        .update(Msg::Tick {
+            sessions: ready(),
+            offline: false,
+        })
+        .iter()
+        .find_map(|o| {
+            if let Out::Ask { request, .. } = o {
+                Some(*request)
+            } else {
+                None
+            }
+        });
+    let polled = poll(&mut b);
+    let [
+        Cmd {
+            dir,
+            ticket: first,
+            ask: BoardAsk::Poll,
+        },
+    ] = &commands(&polled)[..]
+    else {
+        panic!("one poll: {polled:?}")
+    };
+    assert_eq!(dir, &PathBuf::from("/board"));
+    let reply = b.update(Msg::Reply {
+        request: request.expect("the question of the task"),
+        to: Some(2),
+    });
+    let [
+        Cmd {
+            ticket: second,
+            ask: BoardAsk::Append(_),
+            ..
+        },
+    ] = &commands(&reply)[..]
+    else {
+        panic!("the choice goes at once: {reply:?}")
+    };
+    let quit = b.update(Msg::Quit);
+    let [
+        Cmd {
+            ticket: third,
+            ask: BoardAsk::Unbeat,
+            ..
+        },
+    ] = &commands(&quit)[..]
+    else {
+        panic!("the quit goes at once: {quit:?}")
+    };
+    let mut tickets = vec![*first, *second, *third];
+    tickets.dedup();
+    assert_eq!(
+        tickets.len(),
+        3,
+        "each ask has a ticket of its own: {tickets:?}"
+    );
+}
+
+// COMP-4, BOARD-1: the board folds the events that the runtime sends, in their order, and an
+// answer gives the messages that this zendo won from the state that it folded.
+#[test]
+fn the_events_fold_in_order() {
+    let mut b = BoardLink::open("/board", "r".into());
+    b.update(Msg::Events(vec![line(
+        1,
+        msg("a", 1, Some("session:2"), crate::board::Kind::Question),
+    )]));
+    let out = b.update(Msg::Tick {
+        sessions: ready(),
+        offline: false,
+    });
+    let claim = commands(&out)
+        .first()
+        .map(|c| c.ticket)
+        .expect("the claim of a");
+    b.update(Msg::Events(vec![line(
+        2,
+        msg("b", 1, Some("session:3"), crate::board::Kind::Question),
+    )]));
+    b.update(Msg::Events(vec![line(
+        3,
+        msg("c", 1, Some("session:4"), crate::board::Kind::Question),
+    )]));
+    assert_eq!(ids(&b), ["a", "b", "c"]);
+    let won = b.update(Msg::Done {
+        ticket: claim,
+        won: vec![(2, vec!["a".into()])],
+    });
+    assert!(
+        matches!(&won[..], [Out::Won { session: 2, msgs }] if msgs.iter().map(|m| m.id.as_str()).eq(["a"])),
+        "{won:?}"
+    );
+    assert_eq!(b.turns, 1, "the board started one turn");
+}
+
+// COMP-4, ADR 0021, BOARD-1: after a compaction the runtime tells that the journal starts again:
+// the board folds the new file from its start, and no event of the old one stays twice.
+#[test]
+fn the_restart_folds_from_the_start() {
+    let mut b = BoardLink::open("/board", "r".into());
+    let a = || {
+        line(
+            1,
+            msg("a", 1, Some("session:2"), crate::board::Kind::Question),
+        )
+    };
+    b.update(Msg::Events(vec![
+        a(),
+        line(
+            2,
+            msg("b", 1, Some("session:3"), crate::board::Kind::Question),
+        ),
+    ]));
+    b.update(Msg::Restart(vec![a()]));
+    assert_eq!(ids(&b), ["a"], "the state of the new file alone");
+    b.update(Msg::Events(vec![line(
+        3,
+        msg("c", 1, Some("session:4"), crate::board::Kind::Question),
+    )]));
+    assert_eq!(ids(&b), ["a", "c"]);
+}
+
+// COMP-4, TICKET-1: the board takes an answer only while it waits for its ticket: a late or a
+// second answer of a ticket is dropped. While an answer waits, the board keeps that from its own
+// command and decides nothing on a state that is not the newest.
+#[test]
+fn a_late_answer_of_an_old_ticket_is_dropped() {
+    let mut b = BoardLink::open("/board", "r".into());
+    b.update(Msg::Events(vec![line(
+        1,
+        msg("a", 1, Some("session:2"), crate::board::Kind::Question),
+    )]));
+    assert!(
+        b.update(Msg::Done {
+            ticket: 99,
+            won: vec![(2, vec!["a".into()])]
+        })
+        .is_empty(),
+        "no ask has the ticket 99"
+    );
+    let polled = poll(&mut b);
+    let ticket = commands(&polled)[0].ticket;
+    assert!(
+        b.update(Msg::Tick {
+            sessions: ready(),
+            offline: false
+        })
+        .is_empty(),
+        "the board waits for the answer of its poll"
+    );
+    let again = Some(Again::Land {
+        session: 2,
+        ids: vec!["a".into()],
+    });
+    b.update(Msg::Done {
+        ticket,
+        won: Vec::new(),
+    });
+    assert!(
+        b.update(Msg::Done {
+            ticket,
+            won: vec![(2, vec!["a".into()])]
+        })
+        .is_empty(),
+        "a second answer of the ticket"
+    );
+    assert!(
+        b.update(Msg::Failed { ticket, again }).is_empty(),
+        "a failure after the answer"
+    );
+    assert!(
+        !commands(&b.update(Msg::Tick {
+            sessions: ready(),
+            offline: false
+        }))
+        .is_empty(),
+        "the board claims again after the answer"
+    );
+}
+
+// COMMAND-2, FAIL-1 (R2C-22): a command of the board that failed with no answer loses no decision
+// of the user: the choice of the user for a task goes again, one time; a claim does not go twice.
+#[test]
+fn the_choice_goes_again_one_time_after_a_failure() {
+    let mut b = BoardLink::open("/board", "r".into());
+    b.update(Msg::Events(vec![line(
+        1,
+        msg("t", 1, None, crate::board::Kind::Task),
+    )]));
+    let request = b
+        .update(Msg::Tick {
+            sessions: ready(),
+            offline: false,
+        })
+        .iter()
+        .find_map(|o| {
+            if let Out::Ask { request, .. } = o {
+                Some(*request)
+            } else {
+                None
+            }
+        });
+    let reply = b.update(Msg::Reply {
+        request: request.expect("the question of the task"),
+        to: Some(2),
+    });
+    let choice = commands(&reply)[0].clone();
+    let again = || choice.ask.again();
+    let next = b.update(Msg::Failed {
+        ticket: choice.ticket,
+        again: again(),
+    });
+    let [
+        Cmd {
+            ticket,
+            ask: BoardAsk::Append(events),
+            ..
+        },
+    ] = &commands(&next)[..]
+    else {
+        panic!("the choice goes again: {next:?}")
+    };
+    assert!(
+        matches!(events[..], [Event::Choice { to: Some(2), .. }]) && *ticket != choice.ticket,
+        "{next:?}"
+    );
+    assert!(
+        b.update(Msg::Failed {
+            ticket: *ticket,
+            again: again()
+        })
+        .is_empty(),
+        "the choice that failed two times does not go a third time"
+    );
+    let polled = poll(&mut b);
+    assert!(
+        b.update(Msg::Failed {
+            ticket: commands(&polled)[0].ticket,
+            again: None
+        })
+        .is_empty(),
+        "a poll does not go again"
+    );
+    assert!(
+        matches!(
+            commands(&poll(&mut b))[..],
+            [Cmd {
+                ask: BoardAsk::Poll,
+                ..
+            }]
+        ),
+        "the board asks on"
+    );
 }

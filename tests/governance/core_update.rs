@@ -632,7 +632,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let input = "an input of the terminal or of the loop, not the answer of a request";
     let named: [(&str, &str); 54] = [
         ("Agent", event),
-        ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the board link sends its next command only after the answer of the last one, but for the last command at the quit; and the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1)"),
+        ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the journal worker sends the lines of the journal in their order and the answer of each ask with its ticket, which the board link takes only while it waits for it (TICKET-1); and the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1)"),
         ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
         ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
         ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),

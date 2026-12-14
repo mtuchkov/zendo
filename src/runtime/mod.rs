@@ -1,53 +1,54 @@
 //! The runtime: what does the IO for the core (chapter 1 of the zendo book). It gives each event
 //! to `update` as a message with its time, and does the commands that `update` returns.
-pub mod clock;
-pub mod budget;
-pub mod block_sum;
-pub mod digest;
 mod abort;
 mod agent_gate;
+pub mod block_sum;
+mod board_worker;
+pub mod budget;
+pub mod clock;
+pub mod digest;
+pub mod disk_look;
 mod driver;
 mod driver_msgs;
 mod driver_screen;
 mod executor;
-pub(crate) mod find;
 pub mod exit;
+pub(crate) mod find;
+mod folder_watch;
+pub mod frames;
 mod guard;
 mod lane;
-mod folder_watch;
-pub mod syntax_load;
-mod syntax_watch;
-mod uncovered;
-pub mod frames;
 pub mod large_save;
-mod write_locked;
 pub mod line_scan;
-pub mod perform;
-pub mod range_scan;
-pub mod range_read;
-pub mod pointer;
-mod perform_files;
 mod link_resolve;
-pub mod disk_look;
-mod perform_forks;
+pub mod lsp_client;
+pub mod lsp_servers;
+pub mod perform;
 mod perform_backup;
 mod perform_board;
+mod perform_files;
 mod perform_fonts;
+mod perform_forks;
 mod perform_link;
-mod tab_whose;
+pub mod pointer;
+pub mod range_read;
+pub mod range_scan;
 pub mod services;
 pub mod sources;
+pub mod syntax_load;
+mod syntax_watch;
+mod tab_whose;
+pub mod terminal;
 pub mod tree_git;
-pub(crate) mod tree_walk;
 pub mod tree_git_base;
 pub mod tree_git_read;
 mod tree_git_submodule;
+pub(crate) mod tree_walk;
 pub(crate) mod tree_watch;
-mod tree_watching;
 pub(crate) mod tree_watcher;
-pub mod terminal;
-pub mod lsp_client;
-pub mod lsp_servers;
+mod tree_watching;
+mod uncovered;
+mod write_locked;
 /// The folders of the tests: a test helper of the crate, not of the runtime; the integration
 /// tests name it here.
 pub use crate::test_folder;
@@ -71,13 +72,20 @@ pub fn app_identity() -> u64 {
 /// (`Driver::on_machine`), so each start reads the keymap under a lock (WRITE-17, A3R-100,
 /// A3R-110, A3R-120).
 pub fn machine() -> crate::core::app::Machine {
-    crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: system_dates(), ..Default::default() }
+    crate::core::app::Machine {
+        version: crate::setup::doctor::help_version(),
+        dates: system_dates(),
+        ..Default::default()
+    }
 }
 
 /// The format of the dates of the locale of the system: the first of `LC_ALL`, `LC_TIME` and
 /// `LANG` that is set and not empty (TEXT-15). The runtime reads the environment; `text` only
 /// turns the name of the locale into a format (CORE-1).
 pub fn system_dates() -> crate::text::editor::DateFormat {
-    let var = ["LC_ALL", "LC_TIME", "LANG"].into_iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty());
+    let var = ["LC_ALL", "LC_TIME", "LANG"]
+        .into_iter()
+        .filter_map(|v| std::env::var(v).ok())
+        .find(|v| !v.is_empty());
     crate::text::editor::DateFormat::from_locale(&var.unwrap_or_default())
 }
