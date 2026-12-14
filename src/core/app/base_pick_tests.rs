@@ -26,7 +26,6 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
             main: false,
         },
     );
-    let now = app.now.instant;
     crate::core::app::files_apply::docs_msg(
         &mut app,
         &mut cmds,
@@ -34,7 +33,6 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
             wt: ".worktrees/1".into(),
             base: None,
             name: "main".into(),
-            at: now,
         }),
     );
     assert!(recap_check(&app).is_some());
@@ -47,7 +45,6 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     );
     assert_eq!(recap_check(&app), None, "the recap is made again");
     assert_eq!(work_moves(&app), moves + 1);
-    let now = app.now.instant;
     crate::core::app::files_apply::docs_msg(
         &mut app,
         &mut cmds,
@@ -55,7 +52,6 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
             wt: ".worktrees/1".into(),
             base: None,
             name: "main".into(),
-            at: now,
         }),
     );
     set_base(

@@ -21,7 +21,7 @@ pub(crate) fn update_into(app: &mut App, mut cmds: Commands, msg: Msg, at: At) -
 
 fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     app.now = at;
-    crate::core::app::library::today(app, cmds, at.today());
+    crate::core::app::library::today(app, cmds);
     // A key that comes while the model waits for the clipboard plays after the paste.
     let held::Told::Back(msg) = app.held.update(held::Ask::Input(Box::new(msg), at)) else { return };
     let msg = *msg;

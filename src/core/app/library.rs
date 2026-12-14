@@ -36,8 +36,7 @@ pub(crate) fn reload_soon(app: &mut App, cmds: &mut Commands) {
 
 /// Open the file `path` (DOC-9).
 pub(crate) fn open(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    let at = app.now.instant;
-    send(app, cmds, Msg::Open { path, at });
+    send(app, cmds, Msg::Open { path });
 }
 
 /// The user chose the document that shows: the open that waits is dropped (DOC-12).
@@ -82,8 +81,7 @@ pub(crate) fn unwritable(app: &mut App, cmds: &mut Commands) -> Option<String> {
 
 /// The read view has the wrap `wrap` while a document opens (DOC-14).
 pub(crate) fn wrap_open(app: &mut App, cmds: &mut Commands, wrap: Wrap) {
-    let at = app.now.instant;
-    send(app, cmds, Msg::WrapOpen { wrap, at });
+    send(app, cmds, Msg::WrapOpen { wrap });
 }
 
 /// The reader goes to `place` when the text of the open document comes.
@@ -125,8 +123,7 @@ pub(crate) fn saved(
     path: PathBuf,
     body: crate::text::shared::Shared,
 ) {
-    let at = app.now.local;
-    send(app, cmds, Msg::Saved { path, body, at });
+    send(app, cmds, Msg::Saved { path, body });
 }
 
 /// The document `path` stays as it is: it went to spec (SPEC-7).
@@ -134,9 +131,9 @@ pub(crate) fn keep_as_is(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     send(app, cmds, Msg::KeepAsIs(path));
 }
 
-/// The date of today, for the Notes view (FILES-69).
-pub(crate) fn today(app: &mut App, cmds: &mut Commands, date: chrono::NaiveDate) {
-    send(app, cmds, Msg::Today(date));
+/// The day of the step is today, for the Notes view (FILES-69).
+pub(crate) fn today(app: &mut App, cmds: &mut Commands) {
+    send(app, cmds, Msg::Today);
 }
 
 /// The rows of the Notes view are made again (FILES-69).
@@ -228,8 +225,7 @@ pub(crate) fn done(
     op: FileOp,
     result: Result<Option<String>, Refusal>,
 ) {
-    let at = app.now.local;
-    send(app, cmds, Msg::Done { op, result, at });
+    send(app, cmds, Msg::Done { op, result });
 }
 
 /// A new file or folder from the tree, in the folder `at` of the selection (FILES-17).
@@ -273,8 +269,7 @@ pub(crate) fn recap(
     cmds: &mut Commands,
     (wt, base, name): (PathBuf, Option<String>, String),
 ) {
-    let at = app.now.instant;
-    send(app, cmds, Msg::Recap { wt, base, name, at });
+    send(app, cmds, Msg::Recap { wt, base, name });
 }
 
 /// The recap of the worktree is made again at the next check (FILES-100).
@@ -290,8 +285,7 @@ pub(crate) fn peek_hold(
     other: crate::core::shared::Other,
     doc: bool,
 ) -> Option<Ticket> {
-    let at = app.now.instant;
-    let said = ask(app, cmds, Msg::PeekHold { other, at, doc });
+    let said = ask(app, cmds, Msg::PeekHold { other, doc });
     said.into_iter().find_map(|out| {
         if let Out::Peek(ticket) = out {
             Some(ticket)
@@ -309,13 +303,11 @@ pub(crate) fn peek_read(
     (ticket, other): (Ticket, crate::core::shared::Other),
     (doc, text): (Option<String>, Option<String>),
 ) {
-    let at = app.now.local;
     let read = Msg::PeekRead {
         ticket,
         other,
         doc,
         text,
-        at,
     };
     send(app, cmds, read);
 }
@@ -330,7 +322,6 @@ pub(crate) fn peek_key(app: &mut App, cmds: &mut Commands, up: bool, held: bool)
 /// ends here needs no fit of its own, as before: no key moves in the rows before the step goes on
 /// to its own fit (`step::step`).
 pub(crate) fn peek_tick(app: &mut App, cmds: &mut Commands) {
-    let at = app.now.instant;
-    let said = ask(app, cmds, Msg::PeekTick(at));
+    let said = ask(app, cmds, Msg::PeekTick);
     debug_assert!(said.iter().all(|out| *out == Out::PeekEnded), "{said:?}");
 }

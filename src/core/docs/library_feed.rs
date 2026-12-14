@@ -4,23 +4,24 @@
 //! that it answers with plain data (COMP-2, COMP-3).
 use super::{Docs, Out};
 use crate::core::library::{Msg, News, Out as LibraryOut};
+use crate::core::shared::At;
 use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 
 /// A message of the library: what it tells goes on.
-pub(super) fn update(docs: &mut Docs, msg: Msg) -> Vec<Out> {
-    docs.library_update(msg)
+pub(super) fn update(docs: &mut Docs, msg: Msg, at: At) -> Vec<Out> {
+    docs.library_update(msg, at)
 }
 
 /// What the runtime tells the library goes to it.
-pub(super) fn news(docs: &mut Docs, news: News) -> Vec<Out> {
-    docs.library_news(news)
+pub(super) fn news(docs: &mut Docs, news: News, at: At) -> Vec<Out> {
+    docs.library_news(news, at)
 }
 
 impl Docs {
     /// A message of the library: what it tells goes on.
-    fn library_update(&mut self, msg: Msg) -> Vec<Out> {
-        let outs = self.library.update(msg);
+    fn library_update(&mut self, msg: Msg, at: At) -> Vec<Out> {
+        let outs = self.library.update(msg, at);
         outs.into_iter()
             .flat_map(|out| super::moves::library_said(self, out))
             .collect()
@@ -32,8 +33,8 @@ impl Docs {
         &mut self,
         ticket: crate::core::shared::Ticket,
         notes: Vec<Note>,
-        gone: Vec<PathBuf>,
-        busy: Vec<PathBuf>,
+        (gone, busy): (Vec<PathBuf>, Vec<PathBuf>),
+        at: At,
     ) -> Vec<Out> {
         super::loads::seen_failed(self, ticket, (&notes, &gone, &busy));
         let mut waiting = self.writes.waiting_paths();
@@ -45,7 +46,7 @@ impl Docs {
             waiting,
             busy,
         };
-        let outs = self.library.update(loaded);
+        let outs = self.library.update(loaded, at);
         let into_editors = |docs: &mut Self, out: &LibraryOut| {
             let loaded = matches!(out, LibraryOut::Loaded);
             if loaded {
@@ -65,7 +66,7 @@ impl Docs {
 
     /// What the runtime tells the library goes to it. The blocks of an open that shows go to the
     /// editor before the root takes the open (DOC-9).
-    fn library_news(&mut self, news: News) -> Vec<Out> {
+    fn library_news(&mut self, news: News, at: At) -> Vec<Out> {
         use crate::core::library::Answer;
         let msg = match news {
             News::Loaded {
@@ -73,7 +74,7 @@ impl Docs {
                 notes,
                 gone,
                 busy,
-            } => return self.loaded(ticket, notes, gone, busy),
+            } => return self.loaded(ticket, notes, (gone, busy), at),
             News::Opened {
                 ticket,
                 path,
@@ -88,7 +89,7 @@ impl Docs {
                     read,
                     answer,
                 };
-                return self.opened(opened, (path, kept));
+                return self.opened(opened, (path, kept), at);
             }
             News::LargeOpened {
                 ticket,
@@ -118,7 +119,7 @@ impl Docs {
                 base,
             },
         };
-        self.library_update(msg)
+        self.library_update(msg, at)
     }
 
     /// The answer of an open: when its document shows, the editor takes its blocks `kept`, and then
@@ -127,8 +128,9 @@ impl Docs {
         &mut self,
         opened: Msg,
         (path, kept): (PathBuf, Option<Box<crate::text::markdown::Kept>>),
+        at: At,
     ) -> Vec<Out> {
-        let outs = self.library.update(opened);
+        let outs = self.library.update(opened, at);
         let mut kept = kept;
         let mut said = Vec::new();
         for out in outs {

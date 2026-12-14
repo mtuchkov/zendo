@@ -1819,14 +1819,17 @@ fn app_start() -> std::time::Instant {
 fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> Vec<Cmd> {
     let mut cmds = crate::core::app::Commands::default();
     if app.docs.library_view().opening.is_none() {
-        super::docs_msg(
-            app,
-            &mut cmds,
-            crate::core::docs::Msg::Library(crate::core::library::Msg::Open {
-                path: open.to_path_buf(),
-                at: app_start(),
-            }),
-        );
+        let open = crate::core::docs::Msg::Library(crate::core::library::Msg::Open {
+            path: open.to_path_buf(),
+        });
+        let at = crate::core::shared::At {
+            instant: app_start(),
+            ..app.now
+        };
+        app.docs
+            .update(open, at)
+            .into_iter()
+            .for_each(|out| super::docs_said(app, &mut cmds, out));
         super::docs_msg(
             app,
             &mut cmds,

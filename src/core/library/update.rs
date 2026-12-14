@@ -3,7 +3,7 @@
 use super::msg::{Asked, Cmd};
 use super::peek::Msg as Peek;
 use super::{Library, Msg, Out};
-use crate::core::shared::{FileOp, Refusal};
+use crate::core::shared::{At, FileOp, Refusal};
 
 impl Library {
     /// The move that the operation of the open question waits for, until its next key or a change
@@ -18,10 +18,11 @@ impl Library {
             .map(|(_, path)| path.as_path())
     }
 
-    /// The message changes the model; what the parent does with it comes back.
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The message changes the model; what the parent does with it comes back. `now` is the time
+    /// of the message of the root: each part takes the form of it that it needs (MSG-3).
+    pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
         match msg {
-            Msg::Done { op, result, at } => self.done(op, result, at),
+            Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Loaded {
                 ticket,
                 notes,
@@ -47,19 +48,24 @@ impl Library {
                     .flatten()
                     .collect()
             }
-            Msg::PeekHold { other, at, doc } => self.peek_said(Peek::Hold { other, at, doc }),
+            Msg::PeekHold { other, doc } => self.peek_said(Peek::Hold { other, doc }, now),
             Msg::PeekRead {
                 ticket,
                 other,
                 doc,
                 text,
-                at,
             } => {
-                let note = self.other_version(other, doc.zip(text), at).map(Box::new);
-                self.peek_said(Peek::Read { ticket, note })
+                let note = self.other_version(other, doc.zip(text), now.local);
+                self.peek_said(
+                    Peek::Read {
+                        ticket,
+                        note: note.map(Box::new),
+                    },
+                    now,
+                )
             }
-            Msg::PeekKey { up, held } => self.peek_said(Peek::Key { up, held }),
-            Msg::PeekTick(at) => self.peek_said(Peek::Tick(at)),
+            Msg::PeekKey { up, held } => self.peek_said(Peek::Key { up, held }, now),
+            Msg::PeekTick => self.peek_said(Peek::Tick, now),
             Msg::Mark { root, known } => {
                 let (ticket, replaced) = self.mark_ticket();
                 let cancel = replaced.map(|old| Out::Cancel(Asked::Marks, old));
@@ -80,12 +86,12 @@ impl Library {
                 read,
                 answer,
             } => self.answer_of_open(ticket, path, read.map(|n| *n), answer),
-            msg => self.tell(msg).into_iter().collect(),
+            msg => self.tell(msg, now).into_iter().collect(),
         }
     }
 
     /// The messages that tell the parent at most one thing.
-    fn tell(&mut self, msg: Msg) -> Option<Out> {
+    fn tell(&mut self, msg: Msg, now: At) -> Option<Out> {
         match msg {
             Msg::NewFile { folder, works, at } => {
                 self.tree_act(super::TreeAct::New { folder }, works, at)
@@ -111,7 +117,7 @@ impl Library {
             }),
             Msg::StepNote(d) => self.step_note(d),
             Msg::Branches(wanted) => Some(Out::Unknown(self.unknown_branches(wanted))),
-            Msg::Recap { wt, base, name, at } => self.recap(wt, base, name, at),
+            Msg::Recap { wt, base, name } => self.recap(wt, base, name, now.instant),
             Msg::WorktreeDiff {
                 wt,
                 diff,
@@ -126,15 +132,15 @@ impl Library {
             Msg::Reload => Some(self.reload()),
             Msg::ReloadSoon if !self.notes.is_waiting() => Some(self.reload()),
             // The open document again asks for nothing, and shows at its top (DOC-9).
-            Msg::Open { path, at } => {
-                let ask = self.open(path, at);
+            Msg::Open { path } => {
+                let ask = self.open(path, now.instant);
                 let again = ask.is_none() && self.opening.is_none();
                 ask.or(again.then_some(Out::Again))
             }
             Msg::WriteWhenOpen if self.opening.is_none() => Some(Out::WriteNow),
             Msg::MayWrite => self.refused().map(|why| Out::Unwritable(why.to_string())),
-            Msg::WrapOpen { wrap, at } => self.wrap_open(wrap, at),
-            msg => self.change(msg),
+            Msg::WrapOpen { wrap } => self.wrap_open(wrap, now.instant),
+            msg => self.change(msg, now),
         }
     }
 
@@ -185,9 +191,9 @@ impl Library {
 
     /// A message of the held key: the read of the other version that it starts, and the read that
     /// it makes old, which the parent cancels (TICKET-6).
-    fn peek_said(&mut self, msg: Peek) -> Vec<Out> {
+    fn peek_said(&mut self, msg: Peek, now: At) -> Vec<Out> {
         let held = self.peek.on().is_some();
-        let (read, cancel) = self.peek.update(msg);
+        let (read, cancel) = self.peek.update(msg, now.instant);
         let ended = (held && self.peek.on().is_none()).then_some(Out::PeekEnded);
         let cancel = cancel.map(|ticket| Out::Cancel(Asked::Peek, ticket));
         read.map(Out::Peek)
@@ -241,7 +247,7 @@ impl Library {
     }
 
     /// The changes that tell the parent nothing.
-    fn change(&mut self, msg: Msg) -> Option<Out> {
+    fn change(&mut self, msg: Msg, now: At) -> Option<Out> {
         match msg {
             Msg::AskAgain(path) => {
                 self.prompt = self.prompt.take().or_else(|| self.prompt_asked.take());
@@ -268,15 +274,15 @@ impl Library {
             } => return Some(self.ask_open(ticket, path, text, (wrap, visible))),
             Msg::WriteWhenOpen => self.write_when_open(),
             Msg::DropOpen => self.drop_open(),
-            Msg::Saved { path, body, at } => self.saved(path, &body, at),
+            Msg::Saved { path, body } => self.saved(path, &body, now.local),
             Msg::Moved { old, new } => self.moved(&old, &new),
             Msg::KeepAsIs(path) => self.keep_as_is(path),
             Msg::Sync(label) => self.sync = label,
             Msg::Marked { ticket, marks } => self.mark_changed(ticket, marks),
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
-            Msg::HasText { path, body, at } => self.has_text(path, &body, at),
+            Msg::HasText { path, body } => self.has_text(path, &body, now.local),
             Msg::Hashed { body, hash } => self.hashed(&body, &hash),
-            Msg::Today(date) => self.today = date,
+            Msg::Today => self.today = now.today(),
             Msg::WhenOpen(place) => self.place = Some(place),
             Msg::RecapAgain => self.worktree.recap_check = None,
             Msg::ByHand => self.by_hand(),
@@ -290,7 +296,7 @@ impl Library {
             | Msg::PeekHold { .. }
             | Msg::PeekRead { .. }
             | Msg::PeekKey { .. }
-            | Msg::PeekTick(_)
+            | Msg::PeekTick
             | Msg::Mark { .. }
             | Msg::AskHashes
             | Msg::Opened { .. }

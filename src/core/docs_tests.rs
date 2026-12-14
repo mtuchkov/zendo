@@ -64,7 +64,7 @@ fn a_change_outside_reaches_the_editor() {
 fn the_date_of_today_reaches_the_library() {
     let mut d = Docs::default();
     let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
-    d.update(Msg::Library(FilesMsg::Today(day)), crate::testing::now());
+    d.update(Msg::Library(FilesMsg::Today), crate::core::shared::At { local: day.and_hms_opt(12, 0, 0).and_then(|t| t.and_local_timezone(chrono::Local).single()).expect("a time"), ..crate::testing::now() });
     assert_eq!(d.library.today(), day);
 }
 
@@ -521,7 +521,7 @@ fn each_child_takes_the_time_that_the_group_got() {
 fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
     let mut d = group();
     let path = PathBuf::from("/r/code.rs");
-    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone(), at: std::time::Instant::now() }), crate::testing::now());
+    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), crate::testing::now());
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else { panic!("an open: {asked:?}") };
     let ticket = *ticket;
     let (wrap, visible) = (crate::core::shared::Wrap::Prose(80), crate::core::shared::Visible::default());

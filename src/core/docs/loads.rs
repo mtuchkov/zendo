@@ -209,7 +209,7 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 pub(super) fn save(
     docs: &mut Docs,
     (path, body, new): (PathBuf, Shared, bool),
-    at: chrono::DateTime<chrono::Local>,
+    at: crate::core::shared::At,
 ) -> Vec<super::Out> {
     // The name that the save goes under. While a held move takes the note to its last name, each
     // save of any of its names waits under that name, behind the saves before it (B4B-172). Else,
@@ -259,11 +259,11 @@ pub(super) fn save(
             }
         })
         .expect("a write gives its base");
-    docs.library.update(crate::core::library::Msg::HasText {
+    let has = crate::core::library::Msg::HasText {
         path: named,
         body: body.clone(),
-        at,
-    });
+    };
+    docs.library.update(has, at);
     // The note pane in read mode that holds the document shows the new text (DOC-1).
     crate::core::editor::update(
         &mut docs.writer,
@@ -363,6 +363,6 @@ pub(super) fn writes_news(
                 .collect()
         }
         News::Ended { path, done } => ended(docs, path, done),
-        News::Outside { path, disk } => docs.outside(path, disk, at.local).unwrap_or_default(),
+        News::Outside { path, disk } => docs.outside(path, disk, at).unwrap_or_default(),
     }
 }

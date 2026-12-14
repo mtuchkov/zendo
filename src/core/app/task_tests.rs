@@ -59,7 +59,7 @@ fn the_root_gives_each_cancel_with_its_field() {
     // The held key of the other version: the hold starts a read, and the end of the hold cancels it.
     use crate::core::shared::Other;
     let mut cmds = Commands::default();
-    let held = crate::core::app::library::ask(&mut app, &mut cmds, crate::core::library::Msg::PeekHold { other: Other::Main, at, doc: true });
+    let held = crate::core::app::library::ask(&mut app, &mut cmds, crate::core::library::Msg::PeekHold { other: Other::Main, doc: true });
     let read = held.into_iter().find_map(|e| if let crate::core::library::Out::Peek(ticket) = e { Some(ticket) } else { None }).expect("a read");
     let mut cmds = Commands::default();
     crate::core::app::library::ask(&mut app, &mut cmds, crate::core::library::Msg::PeekKey { up: true, held: true });

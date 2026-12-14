@@ -18,7 +18,6 @@ fn each_part_of_the_view_of_a_click_counts() {
                 cmds,
                 crate::core::docs::Msg::Library(crate::core::library::Msg::Open {
                     path: "/elsewhere/b.md".into(),
-                    at: app.now.instant,
                 }),
             )
         }),

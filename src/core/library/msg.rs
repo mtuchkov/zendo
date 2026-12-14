@@ -8,10 +8,6 @@ use crate::text::shared::Shared;
 use ratatui::crossterm::event::KeyEvent;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::time::Instant;
-
-/// The local time of a message.
-type Local = chrono::DateTime<chrono::Local>;
 
 /// A message of the library.
 #[derive(Clone, Debug)]
@@ -70,11 +66,10 @@ pub enum Msg {
     FollowAtLook,
     /// The rows of the Notes view are made again, with the date of today (FILES-69).
     NotesView,
-    /// The runtime did the file operation `op` at `at`, or refused it.
+    /// The runtime did the file operation `op`, or refused it.
     Done {
         op: FileOp,
         result: Result<Option<String>, Refusal>,
-        at: Local,
     },
     /// Read the documents again.
     Reload,
@@ -91,11 +86,11 @@ pub enum Msg {
     Session(usize),
     /// The paths whose branch the screen names: those that no look told count as asked.
     Branches(Vec<PathBuf>),
-    /// The model has the text `body` of `path` since `at`, before the disk has it.
+    /// The model has the text `body` of `path` since the time of the update, before the disk has
+    /// it.
     HasText {
         path: PathBuf,
         body: Shared,
-        at: Local,
     },
     /// Ask the runtime for the hashes of the texts that wait for one (BUDGET-1); the runtime made
     /// the hash `hash` of the text `body`.
@@ -120,13 +115,12 @@ pub enum Msg {
         ticket: Ticket,
         error: String,
     },
-    /// The date of today.
-    Today(chrono::NaiveDate),
-    /// The document `path` is on disk with `body` since `at`.
+    /// The day of the update is today (FILES-69).
+    Today,
+    /// The document `path` is on disk with `body` since the time of the update.
     Saved {
         path: PathBuf,
         body: Shared,
-        at: Local,
     },
     /// The file `old` is `new` now.
     Moved {
@@ -135,10 +129,9 @@ pub enum Msg {
     },
     /// The note `d` places after the open one shows, within the notes.
     StepNote(isize),
-    /// The file `path` opens at `at`.
+    /// The file `path` opens, from the time of the update (DOC-13).
     Open {
         path: PathBuf,
-        at: Instant,
     },
     /// Write mode starts on the document that opens, when it shows, or now when none opens
     /// (FILES-19); the user chose the document that shows: the open that waits is dropped (DOC-12).
@@ -148,7 +141,8 @@ pub enum Msg {
     /// read, so that it is no new note (S71-21, FAIL-5).
     MayWrite,
     /// The open `ticket` of `path` with the text that the library has asks for `wrap`, with the
-    /// part of the screen `visible` (DOC-9); the read view has the wrap `wrap` at `at` (DOC-14).
+    /// part of the screen `visible` (DOC-9); the read view has the wrap `wrap` at the time of the
+    /// update (DOC-14).
     Ask {
         ticket: u64,
         path: PathBuf,
@@ -158,7 +152,6 @@ pub enum Msg {
     },
     WrapOpen {
         wrap: Wrap,
-        at: Instant,
     },
     /// The answer of the open `ticket` of `path`, with the note of its file when the open read it,
     /// and how the runtime read it (DOC-9).
@@ -200,13 +193,12 @@ pub enum Msg {
         parent: String,
         names: Vec<PathBuf>,
     },
-    /// The worktree `wt` of the worktree view, with its base and the name of the base, at `at`:
-    /// the runtime reads its changes for the recap at most every `RECAP_EVERY` (FILES-29).
+    /// The worktree `wt` of the worktree view, with its base and the name of the base: the runtime
+    /// reads its changes for the recap at most every `RECAP_EVERY` (FILES-29).
     Recap {
         wt: PathBuf,
         base: Option<String>,
         name: String,
-        at: Instant,
     },
     /// The recap of the worktree is made again at the next check: its base changed (FILES-100).
     RecapAgain,
@@ -217,23 +209,20 @@ pub enum Msg {
         name: String,
         base: Option<String>,
     },
-    /// The key of the other version `other` of the open document came at `at`, held in read mode;
-    /// `doc`: a document of the repository is open, so the runtime can read that version
-    /// (FILES-45).
+    /// The key of the other version `other` of the open document came, held in read mode; `doc`: a
+    /// document of the repository is open, so the runtime can read that version (FILES-45).
     PeekHold {
         other: Other,
-        at: Instant,
         doc: bool,
     },
     /// The text of the other version `other` of the document `doc`, from the root of the repository,
-    /// came for `ticket` at `at`; none: there is none. It counts while the key of `other` is held
+    /// came for `ticket`; none: there is none. It counts while the key of `other` is held
     /// (FILES-45, FILES-48).
     PeekRead {
         ticket: Ticket,
         other: Other,
         doc: Option<String>,
         text: Option<String>,
-        at: Local,
     },
     /// A key event while a key may be held: its release (`up`), or a key that is no key of another
     /// version (`held` false), ends the hold (FILES-45).
@@ -241,8 +230,8 @@ pub enum Msg {
         up: bool,
         held: bool,
     },
-    /// The time is `at`: the held key is up when no auto-repeat of it came for a while (FILES-46).
-    PeekTick(Instant),
+    /// The time goes on: the held key is up when no auto-repeat of it came for a while (FILES-46).
+    PeekTick,
 }
 
 /// A command of the library, which the runtime does (COMP-6).

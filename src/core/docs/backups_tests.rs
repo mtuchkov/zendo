@@ -49,12 +49,12 @@ fn every_load_looks_at_the_files_of_failed_writes() {
             .expect("a load")
     };
     assert_eq!(
-        extra(d.went(b.clone())),
+        extra(d.went(b.clone(), crate::testing::now())),
         std::slice::from_ref(&a),
         "the reload of a backup that went"
     );
     assert_eq!(
-        extra(d.no_text_chosen(b, false)),
+        extra(d.no_text_chosen(b, false, crate::testing::now())),
         [a],
         "the reload after a choice with no text"
     );

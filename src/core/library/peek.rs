@@ -34,13 +34,9 @@ impl Default for Peek {
 /// A message of the held key.
 #[derive(Clone, Debug)]
 pub enum Msg {
-    /// The key of `other` came at `at`: the other version shows, or the key repeats. `doc`: a
-    /// document of the repository is open, so the runtime can read its other version.
-    Hold {
-        other: Other,
-        at: Instant,
-        doc: bool,
-    },
+    /// The key of `other` came: the other version shows, or the key repeats. `doc`: a document of
+    /// the repository is open, so the runtime can read its other version.
+    Hold { other: Other, doc: bool },
     /// The other version came for `ticket`; none: there is none.
     Read {
         ticket: Ticket,
@@ -48,8 +44,8 @@ pub enum Msg {
     },
     /// The key went up, or another key came: the version of the session again.
     End,
-    /// The time is `at`: the held key is up when no auto-repeat of it came for a while (FILES-46).
-    Tick(Instant),
+    /// The time goes on: the held key is up when no auto-repeat of it came for a while (FILES-46).
+    Tick,
     /// A key event while a key may be held: its release (`up`), or a key that is no key of another
     /// version (`held` false), ends the hold (FILES-45).
     Key { up: bool, held: bool },
@@ -57,11 +53,12 @@ pub enum Msg {
 
 impl Peek {
     /// The ticket of the read of the other version, when the message starts one, and the ticket
-    /// of the read that it makes old, which the caller cancels (TICKET-6, TICKET-7).
-    pub fn update(&mut self, msg: Msg) -> (Option<Ticket>, Option<Ticket>) {
+    /// of the read that it makes old, which the caller cancels (TICKET-6, TICKET-7). `now` is the
+    /// time of the message of the root (MSG-3).
+    pub fn update(&mut self, msg: Msg, now: Instant) -> (Option<Ticket>, Option<Ticket>) {
         match msg {
-            Msg::Hold { other, at, doc } => {
-                self.last = Some(at);
+            Msg::Hold { other, doc } => {
+                self.last = Some(now);
                 if self.on == Some(other) {
                     self.repeated = true;
                     return (None, None);
@@ -78,9 +75,11 @@ impl Peek {
                 self.note.resolve(ticket, note.map(|note| *note));
                 (None, None)
             }
-            Msg::Tick(at) if self.is_up(at) => self.update(Msg::End),
-            Msg::Key { up, held } if self.on.is_some() && (up || !held) => self.update(Msg::End),
-            Msg::Tick(_) | Msg::Key { .. } => (None, None),
+            Msg::Tick if self.is_up(now) => self.update(Msg::End, now),
+            Msg::Key { up, held } if self.on.is_some() && (up || !held) => {
+                self.update(Msg::End, now)
+            }
+            Msg::Tick | Msg::Key { .. } => (None, None),
             Msg::End => {
                 self.on = None;
                 *self.note.edit() = None;

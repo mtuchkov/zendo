@@ -379,7 +379,7 @@ impl Docs {
 
     /// The file `path` changed outside to `disk` while a write waits: the change merges into the
     /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
-    fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
+    fn outside(&mut self, path: std::path::PathBuf, disk: String, at: crate::core::shared::At) -> Option<Vec<Out>> {
         use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
         let outs = self.writes_update(WritesMsg::News(crate::core::writes::News::Outside { path: path.clone(), disk: disk.clone() }));
         if let Some(WritesOut::Meets(own)) = outs.first() {
@@ -388,7 +388,7 @@ impl Docs {
         let merged = crate::text::shared::Shared::from(outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?);
         let text = merged.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
-        self.library.update(crate::core::library::Msg::HasText { path: path.clone(), body: merged.clone(), at });
+        self.library.update(crate::core::library::Msg::HasText { path: path.clone(), body: merged.clone() }, at);
         self.load_before.asked(&path, &merged, self.library.waiting_load());
         Some(vec![loads::write(self, path, merged, (Some(disk.into()), false, false))])
     }
@@ -409,9 +409,9 @@ impl Docs {
     pub fn update(&mut self, msg: Msg, at: crate::core::shared::At) -> Vec<Out> {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
-            Msg::Library(crate::core::library::Msg::Loaded { ticket, notes, gone, busy, .. }) => library_feed::news(self, crate::core::library::News::Loaded { ticket, notes, gone, busy }),
-            Msg::Write { path, body, new } => loads::save(self, (path, body, new), at.local),
-            Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at.local),
+            Msg::Library(crate::core::library::Msg::Loaded { ticket, notes, gone, busy, .. }) => library_feed::news(self, crate::core::library::News::Loaded { ticket, notes, gone, busy }, at),
+            Msg::Write { path, body, new } => loads::save(self, (path, body, new), at),
+            Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => {
                 // A move that the core asks for waits for its answer; the undo of its refusal
                 // ends it (S76-27, S76-33).
@@ -422,7 +422,7 @@ impl Docs {
                 }
                 // The writes that waited for a move that went back go where the file is (B4B-90).
                 let back = if follow == Follow::Back { self.moving.writes_back(&new, &old) } else { Vec::new() };
-                self.library.update(crate::core::library::Msg::Moved { old: old.clone(), new: new.clone() });
+                self.library.update(crate::core::library::Msg::Moved { old: old.clone(), new: new.clone() }, at);
                 moves::follow(self, old, new, follow == Follow::Now);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
@@ -434,8 +434,8 @@ impl Docs {
             Msg::News(News::Writes(news)) => loads::writes_news(self, news, at),
             Msg::News(News::Work(news)) => self.update(Msg::Work(crate::core::work::Msg::News(news)), at),
             Msg::News(News::Find(news)) => self.update(Msg::Find(crate::core::find::Msg::News(news)), at),
-            Msg::News(News::Tree(news)) => tree_feed::tree_update(self, crate::core::tree::Msg::News(news), at.instant),
-            Msg::News(News::Library(news)) => library_feed::news(self, news),
+            Msg::News(News::Tree(news)) => tree_feed::tree_update(self, crate::core::tree::Msg::News(news), at),
+            Msg::News(News::Library(news)) => library_feed::news(self, news, at),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -445,16 +445,16 @@ impl Docs {
                 vec![]
             }
             Msg::KeepLog { rel } => self.keep_log(rel, at),
-            Msg::Library(msg) => library_feed::update(self, msg),
+            Msg::Library(msg) => library_feed::update(self, msg, at),
             Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
             Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path, done })) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),
             Msg::Field { at: FieldAt::Find, msg } => self.find.update(field_of_find(msg)).into_iter().map(find_said).collect(),
-            Msg::Field { at: FieldAt::Filter, msg } => tree_feed::tree_update(self, tree_feed::field_of_tree(msg), at.instant),
-            Msg::Field { at: FieldAt::Prompt, msg } => library_feed::update(self, field::field_of_library(msg)),
+            Msg::Field { at: FieldAt::Filter, msg } => tree_feed::tree_update(self, tree_feed::field_of_tree(msg), at),
+            Msg::Field { at: FieldAt::Prompt, msg } => library_feed::update(self, field::field_of_library(msg), at),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
-            Msg::Tree(msg) => tree_feed::tree_update(self, msg, at.instant),
+            Msg::Tree(msg) => tree_feed::tree_update(self, msg, at),
             Msg::Find(msg) => self.find.update(msg).into_iter().map(find_said).collect(),
             Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),
             Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),

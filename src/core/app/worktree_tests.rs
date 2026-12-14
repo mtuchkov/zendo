@@ -13,7 +13,6 @@ fn recap_check(app: &App) -> Option<Instant> {
 }
 
 fn checked(app: &mut App, cmds: &mut Commands) {
-    let now = app.now.instant;
     crate::core::app::files_apply::docs_msg(
         app,
         cmds,
@@ -21,7 +20,6 @@ fn checked(app: &mut App, cmds: &mut Commands) {
             wt: ".worktrees/1".into(),
             base: None,
             name: "main".into(),
-            at: now,
         }),
     );
 }

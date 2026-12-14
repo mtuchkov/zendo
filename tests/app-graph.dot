@@ -5682,7 +5682,6 @@ digraph app {
   "core::app::library::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::library::fn" -> "core::shared::wrap::Wrap" [label="uses"];
   "core::app::library::fn" -> "core::shared::wrap::Visible" [label="uses"];
-  "core::app::library::fn" -> "core::shared::At" [label="reads"];
   "core::app::library::fn" -> "text::shared::Shared" [label="uses"];
   "core::app::library_said::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::library_said::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -7435,6 +7434,7 @@ digraph app {
   "core::docs::backups::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Out" [label="uses"];
+  "core::docs::backups::fn" -> "core::shared::At" [label="uses"];
   "core::docs::field::fn" -> "core::docs::field::FieldMsg" [label="uses"];
   "core::docs::field::fn" -> "core::library::msg::Msg" [label="uses"];
   "core::docs::large::answer::fn" -> "text::windows::Kind" [label="uses"];
@@ -7577,6 +7577,7 @@ digraph app {
   "core::docs::library_feed::fn" -> "core::docs::Out" [label="uses"];
   "core::docs::library_feed::fn" -> "core::library::msg::Msg" [label="uses"];
   "core::docs::library_feed::fn" -> "core::library::msg::News" [label="uses"];
+  "core::docs::library_feed::fn" -> "core::shared::At" [label="uses"];
   "core::docs::loads::Loads" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::loads::Loads" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::loads::Loads" -> "core::writes::msg::News" [label="uses"];
@@ -7602,7 +7603,6 @@ digraph app {
   "core::docs::loads::fn" -> "core::library::out::Out" [label="uses"];
   "core::docs::loads::fn" -> "core::library::Library" [label="reads"];
   "core::docs::loads::fn" -> "core::shared::latest::Ticket" [label="uses"];
-  "core::docs::loads::fn" -> "core::shared::At" [label="reads"];
   "core::docs::loads::fn" -> "core::shared::At" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::News" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::Msg" [label="uses"];
@@ -7620,6 +7620,7 @@ digraph app {
   "core::docs::tree_feed::fn" -> "core::docs::field::FieldMsg" [label="uses"];
   "core::docs::tree_feed::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::tree_feed::fn" -> "core::docs::Out" [label="uses"];
+  "core::docs::tree_feed::fn" -> "core::shared::At" [label="uses"];
   "core::docs::tree_feed::fn" -> "core::tree::msg::Msg" [label="uses"];
   "core::docs::Docs" -> "core::app::cmd::Cmd" [label="uses"];
   "core::docs::Docs" -> "core::conflicts::view::View" [label="uses"];
@@ -8163,6 +8164,7 @@ digraph app {
   "core::library::Library" -> "core::shared::place::Place" [label="uses"];
   "core::library::Library" -> "core::shared::wrap::Wrap" [label="uses"];
   "core::library::Library" -> "core::shared::wrap::Visible" [label="uses"];
+  "core::library::Library" -> "core::shared::At" [label="reads"];
   "core::library::Library" -> "core::shared::At" [label="uses"];
   "core::library::Library" -> "docs::disk::Look" [label="uses"];
   "core::library::Library" -> "docs::disk::Seen" [label="reads"];
