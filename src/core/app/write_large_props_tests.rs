@@ -139,7 +139,7 @@ impl World {
         self.app.focus = Focus::Note;
         let Some(doc) = self.app.docs.large_view().map(crate::core::docs::large::View::doc) else { return };
         let mut answers = 0;
-        while let Some(at) = self.pending.iter().position(|ask| ask.task().0 == doc).filter(|_| answers < 100) {
+        while let Some(at) = self.pending.iter().position(|ask| ask.cancel_key().0 == doc).filter(|_| answers < 100) {
             self.answer(at, 0);
             answers += 1;
         }

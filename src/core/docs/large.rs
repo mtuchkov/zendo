@@ -153,8 +153,9 @@ pub enum News {
 }
 
 impl LargeCmd {
-    /// What a cancel of the command names: the document, the part and the ticket.
-    pub fn task(&self) -> (u64, Part, Ticket) {
+    /// The key of the command that a cancel names: the document, the part and the ticket; the
+    /// root makes the `Task` of it.
+    pub fn cancel_key(&self) -> (u64, Part, Ticket) {
         match self {
             LargeCmd::Index { doc, ticket, .. } => (*doc, Part::Index, *ticket),
             LargeCmd::Read { doc, part, ticket, .. } => (*doc, *part, *ticket),
@@ -185,9 +186,11 @@ impl News {
 /// a request that is not needed any more, or words for the status line.
 #[derive(Debug)]
 pub enum Out {
+    /// A scan, a read or a save for the runtime.
     Do(LargeCmd),
     /// The request `ticket` of `part` of the document `doc` waits no more (TICKET-7).
     Cancel { doc: u64, part: Part, ticket: Ticket },
+    /// Words for the status line.
     Flash(String),
 }
 

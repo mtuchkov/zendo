@@ -256,7 +256,7 @@ fn drive(docs: &mut crate::core::docs::large::LargeDocs, outs: Vec<large::Out>, 
                 run += 1;
                 queue.extend(docs.update(large::Msg::News(perform(ask, std::path::Path::new("/nonexistent-locks")))));
             }
-            large::Out::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, large::Out::Do(ask) if ask.task() == (doc, part, ticket))),
+            large::Out::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, large::Out::Do(ask) if ask.cancel_key() == (doc, part, ticket))),
             large::Out::Flash(_) => {}
         }
     }

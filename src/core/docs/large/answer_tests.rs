@@ -1,4 +1,4 @@
-use super::super::{LargeCmd, Large, News, Out, Scan, Stamp};
+use super::super::{Large, LargeCmd, News, Out, Scan, Stamp};
 use crate::text::windows::{LineIndex, Shape};
 use std::ops::Range;
 

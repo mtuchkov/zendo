@@ -318,7 +318,7 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
 
 /// The asks among `asks` for the document `doc`.
 fn of(doc: u64, asks: Vec<large::LargeCmd>) -> Vec<large::LargeCmd> {
-    asks.into_iter().filter(|ask| ask.task().0 == doc).collect()
+    asks.into_iter().filter(|ask| ask.cancel_key().0 == doc).collect()
 }
 
 /// Answers the scans and reads of the document `doc` among `asks`, and of their answers, with

@@ -70,7 +70,7 @@ fn failing(ask: &LargeCmd, failure: Failure) -> News {
 }
 
 fn ticket_of(ask: &LargeCmd) -> Ticket {
-    ask.task().2
+    ask.cancel_key().2
 }
 
 /// The rows of `view` as words: the text of a line, `loading` or `failed`.

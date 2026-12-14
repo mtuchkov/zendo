@@ -42,7 +42,7 @@ impl Cmd {
             Cmd::LinkOpen(crate::core::link_open::Cmd::Find { ticket, .. }) => Some((Task::Link, *ticket)),
             Cmd::OpenChip { session, ticket, .. } => Some((Task::Chip(*session), *ticket)),
             Cmd::Large(command) => {
-                let (doc, part, ticket) = command.task();
+                let (doc, part, ticket) = command.cancel_key();
                 Some((Task::Large(doc, part), ticket))
             }
             Cmd::TabsWhose { session, ticket, .. } => Some((Task::TabsWhose(*session), *ticket)),
