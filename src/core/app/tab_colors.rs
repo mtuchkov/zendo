@@ -105,11 +105,8 @@ pub(crate) fn follow_whose(app: &mut App, cmds: &mut Commands) {
 
 /// The runtime told whose files a question of the tabs named (`news`, the answer of the tabs).
 pub(crate) fn whose_found(app: &mut App, cmds: &mut Commands, news: crate::core::docs::News) {
-    let outs = crate::core::app::docs_calls::docs_update(
-        app,
-        cmds,
-        crate::core::docs::Msg::News(news, app.now),
-    );
+    let outs =
+        crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::News(news));
     whose_said(app, cmds, outs);
 }
 

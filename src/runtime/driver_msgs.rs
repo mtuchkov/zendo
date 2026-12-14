@@ -24,7 +24,7 @@ impl Driver {
     /// A message of the tree, at the time of the step.
     pub fn tree(&mut self, msg: crate::core::tree::Msg) {
         self.step(|app, cmds| {
-            crate::core::app::files_apply::docs_msg(app, cmds, DocsMsg::Tree(msg, app.now.instant))
+            crate::core::app::files_apply::docs_msg(app, cmds, DocsMsg::Tree(msg))
         });
     }
 

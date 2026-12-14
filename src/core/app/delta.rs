@@ -58,11 +58,10 @@ pub(crate) fn top(app: &mut App, cmds: &mut Commands) {
 /// The screen shows the delta pane with `max` as the last first row of its text: the scroll stays
 /// in the text (LAYOUT-3).
 pub(crate) fn fit(app: &mut App, max: usize) {
-    let said = app
-        .docs
-        .update(crate::core::docs::Msg::Work(crate::core::work::Msg::Fit(
-            max,
-        )));
+    let said = app.docs.update(
+        crate::core::docs::Msg::Work(crate::core::work::Msg::Fit(max)),
+        app.now,
+    );
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
 }
 

@@ -89,12 +89,10 @@ src/core/app/code_search_tests.rs
 src/core/app/codex_keys.rs
 src/core/app/commands.rs
 src/core/app/commands_tests.rs
-src/core/app/conflict.rs
 src/core/app/conflict_tests.rs
 src/core/app/cursor_map.rs
 src/core/app/cursor_map_tests.rs
 src/core/app/date_keys.rs
-src/core/app/docs_calls.rs
 src/core/app/effect.rs
 src/core/app/events.rs
 src/core/app/file_prompt.rs
@@ -131,7 +129,6 @@ src/core/app/mouse_buttons.rs
 src/core/app/music.rs
 src/core/app/new.rs
 src/core/app/new_tests.rs
-src/core/app/note_tabs.rs
 src/core/app/overlay_keys.rs
 src/core/app/overlays.rs
 src/core/app/overlays_tests.rs
@@ -173,13 +170,10 @@ src/core/app/transcript_mouse.rs
 src/core/app/transcript_places.rs
 src/core/app/transcript_rows_tests.rs
 src/core/app/transcript_tests.rs
-src/core/app/undo.rs
 src/core/app/unhandled_tests.rs
 src/core/app/upgrade.rs
 src/core/app/version.rs
-src/core/app/version_tests.rs
 src/core/app/write.rs
-src/core/app/write_large.rs
 src/core/app/write_large_props_tests.rs
 src/core/app/write_large_tests.rs
 src/core/app/write_rows.rs
@@ -207,7 +201,6 @@ src/core/chat_input/window_tests.rs
 src/core/chat_input_tests.rs
 src/core/docs.rs
 src/core/docs/backups.rs
-src/core/docs/backups_tests.rs
 src/core/docs/large.rs
 src/core/docs/large/answer.rs
 src/core/docs/large/answer_tests.rs
@@ -217,13 +210,11 @@ src/core/docs/large/editing.rs
 src/core/docs/large/editing_tests.rs
 src/core/docs/large/owner.rs
 src/core/docs/large/registry.rs
-src/core/docs/large/registry_tests.rs
 src/core/docs/large/view.rs
 src/core/docs/large/view_tests.rs
 src/core/docs/large/write.rs
 src/core/docs/large/write_tests.rs
 src/core/docs/large_tests.rs
-src/core/docs/loads.rs
 src/core/docs/move_names.rs
 src/core/docs_tests.rs
 src/core/editor.rs
@@ -362,7 +353,6 @@ src/core/ui/paint.rs
 src/core/ui/read.rs
 src/core/ui/read_large.rs
 src/core/ui/read_plan.rs
-src/core/ui/read_plan_tests.rs
 src/core/ui/read_window.rs
 src/core/ui/read_window_tests.rs
 src/core/ui/review.rs
@@ -574,7 +564,6 @@ src/runtime/uncovered.rs
 src/runtime/uncovered_tests.rs
 src/runtime/write_locked.rs
 src/runtime/writer.rs
-src/runtime/writer_tests.rs
 src/session/codex_hooks.rs
 src/session/codex_hooks_tests.rs
 src/session/facts.rs

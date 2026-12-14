@@ -46,8 +46,8 @@ pub enum Msg {
     Editor(crate::core::editor::Msg),
     Reader(crate::core::editor::read::Msg),
     Find(crate::core::find::Msg),
-    /// A message of the file tree, at the time of the message of the root (MSG-3).
-    Tree(crate::core::tree::Msg, std::time::Instant),
+    /// A message of the file tree.
+    Tree(crate::core::tree::Msg),
     Work(crate::core::work::Msg),
     Writes(crate::core::writes::Msg),
     Logs(crate::core::logs::Msg),
@@ -58,20 +58,20 @@ pub enum Msg {
     MoveRefused(String),
     /// A message of the large documents (A6b draft).
     Large(large::Msg),
-    /// What the runtime tells the group, which the root gives on (COMP-6), at `at`.
-    News(News, crate::core::shared::At),
+    /// What the runtime tells the group, which the root gives on (COMP-6).
+    News(News),
     /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
     /// (B4B-221, B4B-222).
     TreeMove { old: std::path::PathBuf, target: std::path::PathBuf, asked: bool },
-    /// A key or a paste in the one-line field `at`, at the time `now` (TEXT-1, TEXT-3).
-    Field { at: FieldAt, msg: FieldMsg, now: std::time::Instant },
-    /// Write `body` to the document `path` at `at`: the library has the text at once, and the
+    /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
+    Field { at: FieldAt, msg: FieldMsg },
+    /// Write `body` to the document `path`: the library has the text at once, and the
     /// write holds what the file had before (WRITE-13); `new` for the first save of a new note.
-    Write { path: std::path::PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local>, new: bool },
-    /// A message of the backups that wait, at `at` (WRITE-23).
-    Conflicts(crate::core::conflicts::Msg, chrono::DateTime<chrono::Local>),
+    Write { path: std::path::PathBuf, body: crate::text::shared::Shared, new: bool },
+    /// A message of the backups that wait (WRITE-23).
+    Conflicts(crate::core::conflicts::Msg),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
-    KeepLog { rel: String, at: chrono::DateTime<chrono::Local> },
+    KeepLog { rel: String },
     /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
     /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).
     Moved { old: std::path::PathBuf, new: std::path::PathBuf, follow: Follow },
@@ -339,12 +339,12 @@ impl Docs {
     }
 
     /// The history of the editor goes to the store of the histories.
-    fn keep_log(&mut self, rel: String, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
+    fn keep_log(&mut self, rel: String, at: crate::core::shared::At) -> Vec<Out> {
         let outs = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::History);
         let Some((log, text)) = outs.into_iter().find_map(|o| if let crate::core::editor::Out::History { log, text } = o { Some((log, text)) } else { None }) else {
             return vec![];
         };
-        self.update(Msg::Logs(crate::core::logs::Msg::Put { rel, log, text, at }))
+        self.update(Msg::Logs(crate::core::logs::Msg::Put { rel, log, text, at: at.local }), at)
     }
 
 
@@ -354,8 +354,9 @@ impl Docs {
         effects.into_iter().flat_map(|e| moves::files_said(self, e)).collect()
     }
 
-    /// The message goes to its child; what the child tells goes to the root.
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The message goes to its child, with the part of the time `at` of the message of the root
+    /// that the child takes (MSG-3); what the child tells goes to the root.
+    pub fn update(&mut self, msg: Msg, at: crate::core::shared::At) -> Vec<Out> {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
             Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, busy, .. }) => {
@@ -366,8 +367,8 @@ impl Docs {
                 let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
                 effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain(loads::said(self, e)).collect::<Vec<_>>()).collect()
             }
-            Msg::Write { path, body, at, new } => loads::save(self, (path, body, new), at),
-            Msg::Conflicts(msg, at) => backups::conflicts_msg(self, msg, at),
+            Msg::Write { path, body, new } => loads::save(self, (path, body, new), at.local),
+            Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at.local),
             Msg::Moved { old, new, follow } => {
                 // A move that the core asks for waits for its answer; the undo of its refusal
                 // ends it (S76-27, S76-33).
@@ -383,14 +384,14 @@ impl Docs {
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
             Msg::Large(msg) => self.large.update(msg).into_iter().map(Out::Large).collect(),
-            Msg::News(News::Large(news), _) => self.update(Msg::Large(large::Msg::News(news))),
-            Msg::News(News::Editor(news), _) => self.update(Msg::Editor(crate::core::editor::Msg::News(news))),
-            Msg::News(News::Backup { path, found }, at) => self.update(Msg::Conflicts(crate::core::conflicts::Msg::Found { path, found }, at.local)),
-            Msg::News(News::Tabs(news), _) => self.update(Msg::Tabs(crate::core::tabs::Msg::News(news))),
-            Msg::News(News::Writes(news), at) => loads::writes_news(self, news, at.local),
-            Msg::News(News::Work(news), _) => self.update(Msg::Work(crate::core::work::Msg::News(news))),
-            Msg::News(News::Find(news), _) => self.update(Msg::Find(crate::core::find::Msg::News(news))),
-            Msg::News(News::Tree(news), at) => tree_feed::tree_update(self, crate::core::tree::Msg::News(news), at.instant),
+            Msg::News(News::Large(news)) => self.update(Msg::Large(large::Msg::News(news)), at),
+            Msg::News(News::Editor(news)) => self.update(Msg::Editor(crate::core::editor::Msg::News(news)), at),
+            Msg::News(News::Backup { path, found }) => self.update(Msg::Conflicts(crate::core::conflicts::Msg::Found { path, found }), at),
+            Msg::News(News::Tabs(news)) => self.update(Msg::Tabs(crate::core::tabs::Msg::News(news)), at),
+            Msg::News(News::Writes(news)) => loads::writes_news(self, news, at),
+            Msg::News(News::Work(news)) => self.update(Msg::Work(crate::core::work::Msg::News(news)), at),
+            Msg::News(News::Find(news)) => self.update(Msg::Find(crate::core::find::Msg::News(news)), at),
+            Msg::News(News::Tree(news)) => tree_feed::tree_update(self, crate::core::tree::Msg::News(news), at.instant),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -399,17 +400,17 @@ impl Docs {
                 self.moving.tree_move(old, target, asked);
                 vec![]
             }
-            Msg::KeepLog { rel, at } => self.keep_log(rel, at),
+            Msg::KeepLog { rel } => self.keep_log(rel, at),
             Msg::Files(msg) => self.files_update(msg),
             Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
             Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path, done })) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),
-            Msg::Field { at: FieldAt::Find, msg, .. } => self.find.update(field_of_find(msg)).into_iter().map(find_said).collect(),
-            Msg::Field { at: FieldAt::Filter, msg, now } => tree_feed::tree_update(self, tree_feed::field_of_tree(msg), now),
-            Msg::Field { at, msg, .. } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
+            Msg::Field { at: FieldAt::Find, msg } => self.find.update(field_of_find(msg)).into_iter().map(find_said).collect(),
+            Msg::Field { at: FieldAt::Filter, msg } => tree_feed::tree_update(self, tree_feed::field_of_tree(msg), at.instant),
+            Msg::Field { at: field, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at: field, what: msg }).map(Out::Typed).into_iter().collect(),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
-            Msg::Tree(msg, now) => tree_feed::tree_update(self, msg, now),
+            Msg::Tree(msg) => tree_feed::tree_update(self, msg, at.instant),
             Msg::Find(msg) => self.find.update(msg).into_iter().map(find_said).collect(),
             Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),
             Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),

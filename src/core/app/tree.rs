@@ -197,8 +197,8 @@ pub(crate) fn folder_made(app: &mut App, cmds: &mut Commands) {
 /// The screen shows `rows` rows of the tree in a view of `height` rows: the selection stays in
 /// them (FILES-90). A fit tells nothing.
 pub(crate) fn fit(app: &mut App, rows: usize, height: usize) {
-    let fit = crate::core::docs::Msg::Tree(TreeMsg::Fit { rows, height }, app.now.instant);
-    let said = app.docs.update(fit);
+    let fit = crate::core::docs::Msg::Tree(TreeMsg::Fit { rows, height });
+    let said = app.docs.update(fit, app.now);
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
 }
 
@@ -298,10 +298,7 @@ fn answer(app: &mut App, cmds: &mut Commands, msg: TreeMsg) -> Option<TreeOut> {
 
 fn send(app: &mut App, cmds: &mut Commands, msg: TreeMsg, sent: Sent) -> Vec<TreeOut> {
     let mut answers = Vec::new();
-    for out in app
-        .docs
-        .update(crate::core::docs::Msg::Tree(msg, app.now.instant))
-    {
+    for out in app.docs.update(crate::core::docs::Msg::Tree(msg), app.now) {
         match out {
             crate::core::docs::Out::Tree(out) => answers.extend(said(app, cmds, out, sent)),
             // A scan or the read of the structure, and what the library says of the structure.

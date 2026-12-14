@@ -143,7 +143,8 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     let mut cmds = crate::core::app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
     let keep = crate::core::conflicts::Msg::Keep { path: path.clone(), text: "# A\n".into(), chosen: false };
-    docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Conflicts(keep, app_time()));
+    app.now.local = app_time();
+    docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Conflicts(keep));
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
     super::move_file(&mut app, &mut cmds, &path, Path::new("/r/docs/notes/2026-11-20-b.md"));
     super::files_said(&mut app, &mut cmds, Effect::Do(FileOp::Delete { path: path.clone() }));
@@ -966,7 +967,7 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
     let mut app = crate::core::app::new::tests::app();
     let mut cmds = crate::core::app::Commands::default();
     let text = "a line of the note\n".repeat(crate::text::editor::SPARE_FROM / 19 + 1);
-    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text, path: "/r/a.md".into() }));
+    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text, path: "/r/a.md".into() }), app.now);
     let read = crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel: "a.md".into(), ticket: crate::core::app::Latest::<()>::default().start().0, root: "/r".into(), rev: None });
     outs.into_iter().chain([crate::core::docs::Out::Do(read.clone())]).for_each(|out| super::docs_said(&mut app, &mut cmds, out));
     assert!(matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Editor(_))]), "the room of the first save: {:?}", cmds.root);

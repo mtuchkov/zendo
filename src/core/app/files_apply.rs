@@ -4,7 +4,7 @@ use super::*;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
 pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg) {
-    for out in app.docs.update(msg) {
+    for out in app.docs.update(msg, app.now) {
         docs_said(app, cmds, out);
     }
 }

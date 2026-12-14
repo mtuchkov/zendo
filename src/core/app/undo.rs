@@ -3,20 +3,32 @@
 //! A document records only what zendo saves: its loglet goes to `.zendo/db.log.json` with each
 //! save, and comes back when the document opens in write mode. The undo of a change of another
 //! writer asks first.
-use crate::core::shared::AfterWrite;
 use super::*;
+use crate::core::shared::AfterWrite;
 
 /// The question before the undo of an external change (UNDO-12); it names the key of `no` from
 /// the keymap (KEYMAP-11).
 pub fn external_question(app: &App) -> String {
-    let no = app.keys.key(crate::keys::Pane::Question, "no").map_or("The other answer".to_string(), |key| key.clone());
-    format!("The next undo takes back a change of the file from outside zendo: the agent, git or another editor. Undo it? {no} keeps it and undoes your change before it; esc does nothing.")
+    let no = app
+        .keys
+        .key(crate::keys::Pane::Question, "no")
+        .map_or("The other answer".to_string(), |key| key.clone());
+    format!(
+        "The next undo takes back a change of the file from outside zendo: the agent, git or another editor. Undo it? {no} keeps it and undoes your change before it; esc does nothing."
+    )
 }
 
 pub(crate) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // A key right after the question of the quit (BG-4): `ok` stops them, `esc` leaves them.
-    let (ok, esc) = (app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Ok), k.code == KeyCode::Esc);
-    if crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Answer { ok, esc }) {
+    let (ok, esc) = (
+        app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Ok),
+        k.code == KeyCode::Esc,
+    );
+    if crate::core::app::background::background_msg(
+        app,
+        cmds,
+        crate::core::background::Msg::Answer { ok, esc },
+    ) {
         return;
     }
     crate::core::app::input::key_in(app, cmds, k);
@@ -50,7 +62,13 @@ pub(super) fn write_undo(app: &mut App, cmds: &mut Commands) -> Option<bool> {
 
 pub(crate) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     match step {
-        AfterWrite::Undo if app.docs.writer().editor().external_next() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
+        AfterWrite::Undo if app.docs.writer().editor().external_next() => {
+            crate::core::app::files_apply::docs_msg(
+                app,
+                cmds,
+                crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true)),
+            )
+        }
         AfterWrite::Undo => undone(app, cmds, "undo"),
         AfterWrite::Redo => undone(app, cmds, "redo"),
     }
@@ -77,7 +95,13 @@ pub(super) fn key_external_question(app: &mut App, cmds: &mut Commands, k: KeyEv
 
 /// A click while the question is open: on one of its answers.
 pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    if let Some(undo_it) = p.find(|t| if let Target::ExternalAnswer(yes) = t { Some(*yes) } else { None }) {
+    if let Some(undo_it) = p.find(|t| {
+        if let Target::ExternalAnswer(yes) = t {
+            Some(*yes)
+        } else {
+            None
+        }
+    }) {
         answer_external(app, cmds, Some(undo_it));
     }
 }
@@ -85,23 +109,44 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 /// Write mode on a document: its stored loglet goes on. A change of the file since the last
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(crate) fn resume_log(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = app.docs.writer().path().cloned() else { return };
-    let Some(d) = app.docs.logs().get(&crate::core::app::info::rel(app, &path)) else { return };
+    let Some(path) = app.docs.writer().path().cloned() else {
+        return;
+    };
+    let Some(d) = app
+        .docs
+        .logs()
+        .get(&crate::core::app::info::rel(app, &path))
+    else {
+        return;
+    };
     let (log, text) = (d.log.clone(), d.text.clone());
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
+    crate::core::app::files_apply::docs_msg(
+        app,
+        cmds,
+        crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }),
+    );
 }
 
 /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
 pub(crate) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
     let rel = crate::core::app::info::rel(app, path);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::KeepLog { rel, at: app.now.local });
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::KeepLog { rel });
 }
 
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     let then = |path| crate::core::docs::Msg::Writes(crate::core::writes::Msg::Then { path, step });
-    let waits = app.docs.writer().path().cloned().is_some_and(|path| super::docs_calls::docs_update(app, cmds, then(path)).iter().any(|o| matches!(o, crate::core::docs::Out::Writes(crate::core::writes::Out::Waits))));
+    let waits = app.docs.writer().path().cloned().is_some_and(|path| {
+        super::docs_calls::docs_update(app, cmds, then(path))
+            .iter()
+            .any(|o| {
+                matches!(
+                    o,
+                    crate::core::docs::Out::Writes(crate::core::writes::Out::Waits)
+                )
+            })
+    });
     if !waits {
         after_write(app, cmds, step);
     }
@@ -110,18 +155,35 @@ fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
 /// Undo or redo the document, and write the text after it to the file at once: the file is
 /// the head of the loglet again.
 fn undone(app: &mut App, cmds: &mut Commands, step: &'static str) {
-    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rich(step)));
-    if outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited))) {
+    let outs = crate::core::app::docs_calls::docs_update(
+        app,
+        cmds,
+        crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rich(step)),
+    );
+    if outs.iter().any(|o| {
+        matches!(
+            o,
+            crate::core::docs::Out::Editor(crate::core::editor::Out::Edited)
+        )
+    }) {
         crate::core::app::files::write_note(app, cmds);
     }
 }
 
 fn answer_external(app: &mut App, cmds: &mut Commands, undo_it: Option<bool>) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(false)));
+    crate::core::app::files_apply::docs_msg(
+        app,
+        cmds,
+        crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(false)),
+    );
     match undo_it {
         Some(true) => undone(app, cmds, "undo"),
         Some(false) => {
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::KeepExternal));
+            crate::core::app::files_apply::docs_msg(
+                app,
+                cmds,
+                crate::core::docs::Msg::Editor(crate::core::editor::Msg::KeepExternal),
+            );
             write_undo(app, cmds);
         }
         None => {}

@@ -72,7 +72,6 @@ pub(crate) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -
         crate::core::docs::Msg::Field {
             at,
             msg: crate::core::docs::FieldMsg::Paste(text.to_string()),
-            now: app.now.instant,
         },
     );
     match super::overlays::active(app) {
@@ -168,7 +167,6 @@ fn field_typed(
         crate::core::docs::Msg::Field {
             at,
             msg: crate::core::docs::FieldMsg::Key { act, key: *k },
-            now: app.now.instant,
         },
     );
     outs.into_iter().find_map(|o| {

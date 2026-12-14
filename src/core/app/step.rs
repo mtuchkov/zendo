@@ -174,7 +174,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
             news @ crate::core::docs::News::Tabs(_) => crate::core::app::note_tabs::colors::whose_found(app, cmds, news),
             news @ crate::core::docs::News::Writes(_) => crate::core::app::files::writes_news(app, cmds, news),
-            news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_) | crate::core::docs::News::Find(_) | crate::core::docs::News::Tree(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now)),
+            news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_) | crate::core::docs::News::Find(_) | crate::core::docs::News::Tree(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news)),
         },
         Msg::FileDone { op, result } => crate::core::app::files_apply::file_done(app, cmds, op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),

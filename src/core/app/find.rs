@@ -85,7 +85,7 @@ fn line_took(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         Some(FieldAct::End) => Some(true),
         _ => None,
     };
-    let outs = app.docs.update(crate::core::docs::Msg::Find(FindMsg::LineKey { edge }));
+    let outs = app.docs.update(crate::core::docs::Msg::Find(FindMsg::LineKey { edge }), app.now);
     let took = outs.iter().any(|out| matches!(out, crate::core::docs::Out::Find(FindOut::Took)));
     outs.into_iter().for_each(|out| crate::core::app::files_apply::docs_said(app, cmds, out));
     took

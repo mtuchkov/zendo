@@ -32,12 +32,23 @@ struct Disk {
 impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
         let (path, body, base, new) = match command {
-            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, base, new, .. })) => (path, body.to_string(), base, new),
-            Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => (r.path().clone(), "reconcile".to_string(), None, false),
+            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
+                path,
+                body,
+                base,
+                new,
+                ..
+            })) => (path, body.to_string(), base, new),
+            Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => {
+                (r.path().clone(), "reconcile".to_string(), None, false)
+            }
             command => panic!("not a write of a document: {command:?}"),
         };
         self.new.lock().unwrap().push(new);
-        self.started.lock().unwrap().push((path.clone(), body.clone(), base));
+        self.started
+            .lock()
+            .unwrap()
+            .push((path.clone(), body.clone(), base));
         let mut running = self.running.lock().unwrap();
         *self.overlapped.lock().unwrap() |= running.contains(&path);
         running.push(path.clone());
@@ -45,11 +56,21 @@ impl Disk {
         self.changed.notify_all();
         if body.starts_with("held") {
             let open = self.open.lock().unwrap();
-            drop(self.opened.wait_timeout_while(open, LONG * 2, |open| !*open).unwrap());
+            drop(
+                self.opened
+                    .wait_timeout_while(open, LONG * 2, |open| !*open)
+                    .unwrap(),
+            );
         }
         self.running.lock().unwrap().retain(|p| *p != path);
-        let result = if body.starts_with("fail") { Err(format!("{body}: no room")) } else { Ok(body.into()) };
-        vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result }))]
+        let result = if body.starts_with("fail") {
+            Err(format!("{body}: no room"))
+        } else {
+            Ok(body.into())
+        };
+        vec![Msg::Docs(crate::core::docs::News::Writes(
+            crate::core::writes::News::Written { path, result },
+        ))]
     }
 
     fn let_go(&self) {
@@ -60,8 +81,14 @@ impl Disk {
     /// Waits until `count` writes started, at most `LONG`.
     fn started(&self, count: usize) -> Vec<(PathBuf, String, Option<BaseHash>)> {
         let started = self.started.lock().unwrap();
-        let (started, waited) = self.changed.wait_timeout_while(started, LONG, |started| started.len() < count).unwrap();
-        assert!(!waited.timed_out(), "not within {LONG:?}: {count} writes start");
+        let (started, waited) = self
+            .changed
+            .wait_timeout_while(started, LONG, |started| started.len() < count)
+            .unwrap();
+        assert!(
+            !waited.timed_out(),
+            "not within {LONG:?}: {count} writes start"
+        );
         started.clone()
     }
 }
@@ -69,26 +96,55 @@ impl Disk {
 fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
     let disk = Arc::new(Disk::default());
     let (results, answers) = unbounded_channel();
-    let does: Does = { let disk = Arc::clone(&disk); Arc::new(move |command| disk.write(command)) };
+    let does: Does = {
+        let disk = Arc::clone(&disk);
+        Arc::new(move |command| disk.write(command))
+    };
     (disk, Writer::start(does, results), answers)
 }
 
 /// A write that the core built on the file with the text `base`.
 fn write(path: &Path, body: &str, base: Option<&str>) -> Cmd {
-    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.to_path_buf(), body: body.into(), base: base.map(BaseHash::of), queued: false, new: false }))
+    Cmd::Docs(crate::core::docs::Cmd::Writes(
+        crate::core::writes::Cmd::Write {
+            path: path.to_path_buf(),
+            body: body.into(),
+            base: base.map(BaseHash::of),
+            queued: false,
+            new: false,
+        },
+    ))
 }
 
 /// A write that the core built on the body `before` of the write before it, which waits or runs.
 fn after(path: &Path, body: &str, before: &str) -> Cmd {
-    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: path.to_path_buf(), body: body.into(), base: Some(BaseHash::of(before)), queued: true, new: false }))
+    Cmd::Docs(crate::core::docs::Cmd::Writes(
+        crate::core::writes::Cmd::Write {
+            path: path.to_path_buf(),
+            body: body.into(),
+            base: Some(BaseHash::of(before)),
+            queued: true,
+            new: false,
+        },
+    ))
 }
 
 /// The bodies of the answers that are there now; the counts of the ended requests aside.
 fn answered(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
     std::iter::from_fn(|| answers.try_recv().ok())
-        .filter(|msg| !matches!(msg, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { .. }))))
+        .filter(|msg| {
+            !matches!(
+                msg,
+                Msg::Docs(crate::core::docs::News::Writes(
+                    crate::core::writes::News::Ended { .. }
+                ))
+            )
+        })
         .map(|msg| match msg {
-            Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(body), .. })) => body.to_string(),
+            Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written {
+                result: Ok(body),
+                ..
+            })) => body.to_string(),
             other => panic!("not the answer of a write: {other:?}"),
         })
         .collect()
@@ -106,12 +162,33 @@ fn writes_to_one_path_run_one_at_a_time() {
     assert_eq!(writer.waiting(note), 1, "B waits for A");
     writer.push(after(note, "C", "B"));
     assert_eq!(writer.waiting(note), 1, "C waits for A, in the place of B");
-    assert_eq!(disk.started.lock().unwrap().len(), 1, "a second write of the note ran while A ran");
+    assert_eq!(
+        disk.started.lock().unwrap().len(),
+        1,
+        "a second write of the note ran while A ran"
+    );
     disk.let_go();
-    assert!(writer.settle(Some(Instant::now() + LONG)), "the writes did not end");
-    let started: Vec<(String, Option<BaseHash>)> = disk.started(2).into_iter().map(|(_, body, base)| (body, base)).collect();
-    assert_eq!(started, [("held A".to_string(), None), ("C".to_string(), Some(BaseHash::of("held A")))], "A and then C, never B");
-    assert!(!*disk.overlapped.lock().unwrap(), "two writes of the note at one time");
+    assert!(
+        writer.settle(Some(Instant::now() + LONG)),
+        "the writes did not end"
+    );
+    let started: Vec<(String, Option<BaseHash>)> = disk
+        .started(2)
+        .into_iter()
+        .map(|(_, body, base)| (body, base))
+        .collect();
+    assert_eq!(
+        started,
+        [
+            ("held A".to_string(), None),
+            ("C".to_string(), Some(BaseHash::of("held A")))
+        ],
+        "A and then C, never B"
+    );
+    assert!(
+        !*disk.overlapped.lock().unwrap(),
+        "two writes of the note at one time"
+    );
     assert_eq!(answered(&mut answers), ["held A", "C"]);
 }
 
@@ -123,12 +200,18 @@ fn two_paths_do_not_wait_for_each_other() {
     disk.started(1);
     writer.push(write(Path::new("/notes/b.md"), "B", None));
     let mut got = Vec::new();
-    crate::testing::waits::wait_until("the answer of the second note, which does not wait for the first", || {
-        got = answered(&mut answers);
-        !got.is_empty()
-    });
+    crate::testing::waits::wait_until(
+        "the answer of the second note, which does not wait for the first",
+        || {
+            got = answered(&mut answers);
+            !got.is_empty()
+        },
+    );
     assert_eq!(got, ["B"], "the second note waited for the first");
-    assert!(!writer.settle(Some(Instant::now())), "the first write still runs");
+    assert!(
+        !writer.settle(Some(Instant::now())),
+        "the first write still runs"
+    );
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
     assert_eq!(answered(&mut answers), ["held A"]);
@@ -149,8 +232,18 @@ fn a_write_built_on_a_change_from_outside_keeps_its_base() {
     assert_eq!(writer.waiting(note), 1, "M waits for A, in the place of B");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
-    let started: Vec<(String, Option<BaseHash>)> = disk.started(2).into_iter().map(|(_, body, base)| (body, base)).collect();
-    assert_eq!(started, [("held A".to_string(), None), ("M".to_string(), Some(BaseHash::of("D")))]);
+    let started: Vec<(String, Option<BaseHash>)> = disk
+        .started(2)
+        .into_iter()
+        .map(|(_, body, base)| (body, base))
+        .collect();
+    assert_eq!(
+        started,
+        [
+            ("held A".to_string(), None),
+            ("M".to_string(), Some(BaseHash::of("D")))
+        ]
+    );
 }
 
 #[test]
@@ -168,8 +261,18 @@ fn a_merged_write_with_the_text_of_the_waiting_one_keeps_its_base() {
     assert_eq!(writer.waiting(note), 1, "M waits for A, in the place of B");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
-    let started: Vec<(String, Option<BaseHash>)> = disk.started(2).into_iter().map(|(_, body, base)| (body, base)).collect();
-    assert_eq!(started, [("held A".to_string(), None), ("M".to_string(), Some(BaseHash::of("B")))]);
+    let started: Vec<(String, Option<BaseHash>)> = disk
+        .started(2)
+        .into_iter()
+        .map(|(_, body, base)| (body, base))
+        .collect();
+    assert_eq!(
+        started,
+        [
+            ("held A".to_string(), None),
+            ("M".to_string(), Some(BaseHash::of("B")))
+        ]
+    );
 }
 
 #[test]
@@ -180,15 +283,29 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
     let note = Path::new("/notes/a.md");
     writer.push(write(note, "held A", None));
     disk.started(1);
-    writer.push(Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: note.to_path_buf(), body: "B".into(), base: None, queued: false, new: true })));
+    writer.push(Cmd::Docs(crate::core::docs::Cmd::Writes(
+        crate::core::writes::Cmd::Write {
+            path: note.to_path_buf(),
+            body: "B".into(),
+            base: None,
+            queued: false,
+            new: true,
+        },
+    )));
     assert_eq!(writer.waiting(note), 1, "B waits for A");
     writer.push(after(note, "C", "B"));
     assert_eq!(writer.waiting(note), 1, "C waits for A, in the place of B");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let started = disk.started(2);
-    let c = started.iter().position(|(_, body, _)| body == "C").expect("C ran");
-    assert!(disk.new.lock().unwrap()[c], "the write of C lost the new flag of B");
+    let c = started
+        .iter()
+        .position(|(_, body, _)| body == "C")
+        .expect("C ran");
+    assert!(
+        disk.new.lock().unwrap()[c],
+        "the write of C lost the new flag of B"
+    );
 }
 
 /// `wait_for` on a thread, with the answer within `LONG`: none when it still waits.
@@ -213,8 +330,16 @@ fn a_replacing_request_ends_the_ones_that_it_replaced() {
     w.push(write(path, "fail three", None));
     assert_eq!(w.pending(path), Some(3));
     disk.let_go();
-    assert_eq!(waited(&w, path, 3), Some(Err("fail three: no room".into())), "the last request ended");
-    assert_eq!(waited(&w, path, 2), Some(Err("fail three: no room".into())), "the replaced request failed with it");
+    assert_eq!(
+        waited(&w, path, 3),
+        Some(Err("fail three: no room".into())),
+        "the last request ended"
+    );
+    assert_eq!(
+        waited(&w, path, 2),
+        Some(Err("fail three: no room".into())),
+        "the replaced request failed with it"
+    );
     assert_eq!(waited(&w, path, 1), Some(Ok(())));
     assert_eq!(w.pending(path), None);
 }
@@ -227,14 +352,28 @@ fn a_command_of_a_backup_waits_in_the_queue_of_its_path() {
     let path = Path::new("/r/a.md");
     writer.push(write(path, "held one", None));
     disk.started(1);
-    writer.push(Cmd::Docs(crate::core::docs::Cmd::Conflicts(crate::core::conflicts::Cmd::Look { path: path.into() })));
+    writer.push(Cmd::Docs(crate::core::docs::Cmd::Conflicts(
+        crate::core::conflicts::Cmd::Look { path: path.into() },
+    )));
     writer.push(write(path, "two", Some("held one")));
     writer.push(write(path, "three", Some("two")));
-    assert_eq!(writer.waiting(path), 2, "the command of the backup and the write after it wait for the write that runs");
-    assert_eq!(disk.started(1).len(), 1, "the command of the backup waits for the write");
+    assert_eq!(
+        writer.waiting(path),
+        2,
+        "the command of the backup and the write after it wait for the write that runs"
+    );
+    assert_eq!(
+        disk.started(1).len(),
+        1,
+        "the command of the backup waits for the write"
+    );
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
-    let bodies: Vec<String> = disk.started(3).into_iter().map(|(_, body, _)| body).collect();
+    let bodies: Vec<String> = disk
+        .started(3)
+        .into_iter()
+        .map(|(_, body, _)| body)
+        .collect();
     assert_eq!(bodies, ["held one", "reconcile", "three"]);
     assert!(!*disk.overlapped.lock().unwrap());
 }
@@ -248,11 +387,17 @@ fn a_command_of_a_backup_goes_behind_a_write_that_waits() {
     writer.push(write(path, "held one", None));
     disk.started(1);
     writer.push(write(path, "two", Some("held one")));
-    writer.push(Cmd::Docs(crate::core::docs::Cmd::Conflicts(crate::core::conflicts::Cmd::Look { path: path.into() })));
+    writer.push(Cmd::Docs(crate::core::docs::Cmd::Conflicts(
+        crate::core::conflicts::Cmd::Look { path: path.into() },
+    )));
     writer.push(write(path, "three", Some("two")));
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
-    let bodies: Vec<String> = disk.started(4).into_iter().map(|(_, body, _)| body).collect();
+    let bodies: Vec<String> = disk
+        .started(4)
+        .into_iter()
+        .map(|(_, body, _)| body)
+        .collect();
     assert_eq!(bodies, ["held one", "two", "reconcile", "three"]);
 }
 
@@ -268,7 +413,19 @@ fn the_writer_counts_the_requests_that_ended() {
     writer.push(after(note, "C", "B"));
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
-    let ends: Vec<u64> = std::iter::from_fn(|| answers.try_recv().ok()).filter_map(|msg| if let Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { done, .. })) = msg { Some(done) } else { None }).collect();
+    let ends: Vec<u64> = std::iter::from_fn(|| answers.try_recv().ok())
+        .filter_map(|msg| {
+            if let Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended {
+                done,
+                ..
+            })) = msg
+            {
+                Some(done)
+            } else {
+                None
+            }
+        })
+        .collect();
     assert_eq!(ends, [1, 3], "two writes for three requests");
 }
 
@@ -278,7 +435,16 @@ fn one_note(old: &Path) -> (crate::core::app::App, crate::core::app::Commands) {
     let mut cmds = crate::core::app::Commands::default();
     crate::core::app::files::reload(&mut app, &mut cmds);
     let loads = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
-    let ticket = loads.iter().find_map(|command| if let Cmd::LoadNotes { ticket, .. } = command { Some(*ticket) } else { None }).expect("a load");
+    let ticket = loads
+        .iter()
+        .find_map(|command| {
+            if let Cmd::LoadNotes { ticket, .. } = command {
+                Some(*ticket)
+            } else {
+                None
+            }
+        })
+        .expect("a load");
     let note = crate::docs::notes::Note::of(old, "# A\n".to_string(), chrono::Local::now());
     crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![note], &[], Vec::new());
     (app, cmds)
@@ -287,10 +453,28 @@ fn one_note(old: &Path) -> (crate::core::app::App, crate::core::app::Commands) {
 /// The core and a real executor on real files: each command of `commands` goes to the executor,
 /// and each answer to the core, until no command runs and no answer waits. A load of the notes
 /// does not run: the library of the test is the one that it set.
-async fn pump(app: &mut crate::core::app::App, executor: &crate::runtime::Executor, answers: &mut UnboundedReceiver<Msg>, commands: Vec<Cmd>) {
-    let run = |commands: Vec<Cmd>| commands.into_iter().filter(|command| !matches!(command, Cmd::LoadNotes { .. })).for_each(|command| executor.run(command));
+async fn pump(
+    app: &mut crate::core::app::App,
+    executor: &crate::runtime::Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    commands: Vec<Cmd>,
+) {
+    let run = |commands: Vec<Cmd>| {
+        commands
+            .into_iter()
+            .filter(|command| !matches!(command, Cmd::LoadNotes { .. }))
+            .for_each(|command| executor.run(command))
+    };
     run(commands);
-    executor.drain(answers, |msg| run(crate::core::app::step::update(app, msg, crate::runtime::clock::now()))).await;
+    executor
+        .drain(answers, |msg| {
+            run(crate::core::app::step::update(
+                app,
+                msg,
+                crate::runtime::clock::now(),
+            ))
+        })
+        .await;
 }
 
 #[tokio::test]
@@ -303,19 +487,51 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
     let _ = std::fs::remove_dir_all(&root);
     let notes = root.join("docs/notes");
     std::fs::create_dir_all(&notes).unwrap();
-    let (old, moved) = (notes.join("2026-12-08-note.md"), notes.join("2026-12-08-title.md"));
+    let (old, moved) = (
+        notes.join("2026-12-08-note.md"),
+        notes.join("2026-12-08-title.md"),
+    );
     std::fs::write(&old, "# A\n").unwrap();
     let (mut app, _) = one_note(&old);
     let (results, mut answers) = unbounded_channel();
-    let executor = crate::runtime::Executor::start(crate::runtime::perform::Context::new(root.clone()), results);
+    let executor = crate::runtime::Executor::start(
+        crate::runtime::perform::Context::new(root.clone()),
+        results,
+    );
     let ((), commands) = crate::core::app::step::run(&mut app, |app, cmds| {
         crate::core::app::files_apply::move_file(app, cmds, &old, &moved);
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: old.clone(), body: "# New\n\nnew words\n".into(), at: app.now.local, new: true });
+        crate::core::app::files_apply::docs_msg(
+            app,
+            cmds,
+            crate::core::docs::Msg::Write {
+                path: old.clone(),
+                body: "# New\n\nnew words\n".into(),
+                new: true,
+            },
+        );
     });
     pump(&mut app, &executor, &mut answers, commands).await;
     drop(executor);
-    assert_eq!(std::fs::read_to_string(&moved).ok().as_deref(), Some("# A\n"), "the moved note keeps its text");
-    let texts: Vec<(String, String)> = std::fs::read_dir(&notes).unwrap().flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).unwrap_or_default())).collect();
-    assert!(texts.iter().any(|(name, text)| text.contains("new words") && notes.join(name) != moved), "{texts:?}");
+    assert_eq!(
+        std::fs::read_to_string(&moved).ok().as_deref(),
+        Some("# A\n"),
+        "the moved note keeps its text"
+    );
+    let texts: Vec<(String, String)> = std::fs::read_dir(&notes)
+        .unwrap()
+        .flatten()
+        .map(|e| {
+            (
+                e.file_name().to_string_lossy().into_owned(),
+                std::fs::read_to_string(e.path()).unwrap_or_default(),
+            )
+        })
+        .collect();
+    assert!(
+        texts
+            .iter()
+            .any(|(name, text)| text.contains("new words") && notes.join(name) != moved),
+        "{texts:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

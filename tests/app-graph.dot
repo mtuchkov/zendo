@@ -6899,7 +6899,6 @@ digraph app {
   "core::app::undo::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::undo::fn" -> "core::editor::Out" [label="uses"];
   "core::app::undo::fn" -> "core::shared::AfterWrite" [label="uses"];
-  "core::app::undo::fn" -> "core::shared::At" [label="reads"];
   "core::app::undo::fn" -> "core::writes::msg::Msg" [label="uses"];
   "core::app::undo::fn" -> "core::writes::msg::Out" [label="uses"];
   "core::app::undo::fn" -> "keys::Keymap" [label="reads"];
@@ -7661,6 +7660,8 @@ digraph app {
   "core::docs::loads::fn" -> "core::editor::Msg" [label="uses"];
   "core::docs::loads::fn" -> "core::editor::fn" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::docs::loads::fn" -> "core::shared::At" [label="reads"];
+  "core::docs::loads::fn" -> "core::shared::At" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::News" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::Msg" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::Out" [label="uses"];
@@ -7723,6 +7724,8 @@ digraph app {
   "core::docs::Docs" -> "core::logs::Logs" [label="uses"];
   "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
   "core::docs::Docs" -> "core::logs::Out" [label="uses"];
+  "core::docs::Docs" -> "core::shared::At" [label="reads"];
+  "core::docs::Docs" -> "core::shared::At" [label="uses"];
   "core::docs::Docs" -> "core::tabs::Tabs" [label="uses"];
   "core::docs::Docs" -> "core::tabs::Msg" [label="uses"];
   "core::docs::Docs" -> "core::tabs::sessions::Sessions" [label="has"];
@@ -7756,7 +7759,6 @@ digraph app {
   "core::docs::Msg" -> "core::editor::Msg" [label="has"];
   "core::docs::Msg" -> "core::find::msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::logs::Msg" [label="has"];
-  "core::docs::Msg" -> "core::shared::At" [label="has"];
   "core::docs::Msg" -> "core::tabs::Msg" [label="has"];
   "core::docs::Msg" -> "core::tree::msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::work::msg::Msg" [label="has"];

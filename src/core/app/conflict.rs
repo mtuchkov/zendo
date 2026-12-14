@@ -5,24 +5,39 @@ use super::*;
 use crate::core::conflicts::{Found, Msg as ConflictsMsg, Side};
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
-    let at = app.now.local;
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Conflicts(msg, at));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Conflicts(msg));
 }
 
 /// What the runtime found at the file `path` and its backup, or did with them.
 pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
     let failed = matches!(found, Found::Failed(_));
-    let news = crate::core::docs::News::Backup { path: path.clone(), found };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now));
+    let news = crate::core::docs::News::Backup {
+        path: path.clone(),
+        found,
+    };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news));
     // A keep that fails after the quit stayed for its text: the message keeps the words of the
     // quit (WRITE-7, S74-26).
-    if failed && !app.quit && app.docs.writes().stopped_for(&path) && app.docs.texts_in_no_file().contains(&path) {
-        app.status.update(crate::core::status::Msg::Append("zendo stays open: quit again to leave without it".into()), app.now.instant);
+    if failed
+        && !app.quit
+        && app.docs.writes().stopped_for(&path)
+        && app.docs.texts_in_no_file().contains(&path)
+    {
+        app.status.update(
+            crate::core::status::Msg::Append(
+                "zendo stays open: quit again to leave without it".into(),
+            ),
+            app.now.instant,
+        );
     }
 }
 
 /// The backups that a look found (WRITE-23, WRITE-28).
-pub(crate) fn backups_seen(app: &mut App, cmds: &mut Commands, backups: std::collections::BTreeMap<PathBuf, crate::docs::disk::Stamp>) {
+pub(crate) fn backups_seen(
+    app: &mut App,
+    cmds: &mut Commands,
+    backups: std::collections::BTreeMap<PathBuf, crate::docs::disk::Stamp>,
+) {
     conflicts_msg(app, cmds, ConflictsMsg::Seen(backups));
 }
 
@@ -31,11 +46,19 @@ pub(crate) fn backups_seen(app: &mut App, cmds: &mut Commands, backups: std::col
 /// changes: a row, a page of the rows that show, the top or the bottom (WRITE-20, S77-3).
 pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::{ChipAct, ListAct, QuestionAct};
-    let answer = match (app.keys.get::<QuestionAct>(&k), app.keys.get::<ListAct>(&k), app.keys.get::<ChipAct>(&k)) {
+    let answer = match (
+        app.keys.get::<QuestionAct>(&k),
+        app.keys.get::<ListAct>(&k),
+        app.keys.get::<ChipAct>(&k),
+    ) {
         (Some(QuestionAct::Yes), ..) => Some(Side::Backup),
         (Some(QuestionAct::No), ..) => Some(Side::File),
-        (_, Some(ListAct::Down), _) | (_, _, Some(ChipAct::Down)) => return scroll_conflict(app, cmds, 1),
-        (_, Some(ListAct::Up), _) | (_, _, Some(ChipAct::Up)) => return scroll_conflict(app, cmds, -1),
+        (_, Some(ListAct::Down), _) | (_, _, Some(ChipAct::Down)) => {
+            return scroll_conflict(app, cmds, 1);
+        }
+        (_, Some(ListAct::Up), _) | (_, _, Some(ChipAct::Up)) => {
+            return scroll_conflict(app, cmds, -1);
+        }
         (.., Some(ChipAct::PageDown)) => return page_conflict(app, cmds, false),
         (.., Some(ChipAct::PageUp)) => return page_conflict(app, cmds, true),
         (.., Some(ChipAct::Top)) => return scroll_conflict(app, cmds, isize::MIN),
@@ -65,8 +88,17 @@ fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
 /// when the exit ends.
 pub fn exit_words(app: &App) -> Option<String> {
     let again = app.docs.writes().view().again;
-    let names: Vec<String> = again.iter().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-    let again = (!names.is_empty()).then(|| format!("written again: {}, deleted outside", names.join(", ")));
+    let names: Vec<String> = again
+        .iter()
+        .map(|path| {
+            path.file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let again = (!names.is_empty())
+        .then(|| format!("written again: {}, deleted outside", names.join(", ")));
     // The moves that the disk refused during the quit, which no screen showed (FAIL-6, B4B-90).
     let refused = app.docs.moves_refused();
     let refused = (!refused.is_empty()).then(|| refused.join("; "));
@@ -80,8 +112,18 @@ pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if p.on(&Target::ConflictExplain) {
         return explain(app, cmds);
     }
-    if let Some(keep) = p.find(|t| if let Target::ConflictAnswer(keep) = t { Some(*keep) } else { None }) {
-        conflicts_msg(app, cmds, ConflictsMsg::Answer(Some(if keep { Side::Backup } else { Side::File })));
+    if let Some(keep) = p.find(|t| {
+        if let Target::ConflictAnswer(keep) = t {
+            Some(*keep)
+        } else {
+            None
+        }
+    }) {
+        conflicts_msg(
+            app,
+            cmds,
+            ConflictsMsg::Answer(Some(if keep { Side::Backup } else { Side::File })),
+        );
     }
 }
 
@@ -90,7 +132,10 @@ pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// TICKET-1). With no light model, or while zendo checks its login, the question says so.
 fn explain(app: &mut App, cmds: &mut Commands) {
     use crate::core::conflicts::Light;
-    let light = match (app.agent.link().api().is_some(), app.agent.link().api_pending()) {
+    let light = match (
+        app.agent.link().api().is_some(),
+        app.agent.link().api_pending(),
+    ) {
         (true, _) => Light::Ready,
         (false, true) => Light::Checking,
         (false, false) => Light::Missing,
@@ -103,12 +148,22 @@ fn explain(app: &mut App, cmds: &mut Commands) {
 /// the root has the model.
 pub(crate) fn ask_light(app: &App, cmds: &mut Commands, ticket: u64, prompt: String) {
     if let Some(api) = app.agent.link().api().cloned() {
-        cmds.push(Cmd::AskApi { api, question: crate::agent::api::Question::Lost(ticket), prompt, image: None });
+        cmds.push(Cmd::AskApi {
+            api,
+            question: crate::agent::api::Question::Lost(ticket),
+            prompt,
+            image: None,
+        });
     }
 }
 
 /// The answer of Claude to the question with `ticket`; an old one changes nothing (TICKET-1).
-pub(crate) fn explained(app: &mut App, cmds: &mut Commands, ticket: u64, answer: Result<String, String>) {
+pub(crate) fn explained(
+    app: &mut App,
+    cmds: &mut Commands,
+    ticket: u64,
+    answer: Result<String, String>,
+) {
     conflicts_msg(app, cmds, ConflictsMsg::Explained { ticket, answer });
 }
 
@@ -132,12 +187,21 @@ pub(crate) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 /// A move, a rename or a delete of a file whose backup waits does not go: the status bar says
 /// why, and the question shows again (WRITE-26, S74-7).
 pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
-    let (FileOp::Delete { path } | FileOp::Move { old: path, .. }) = op else { return false };
+    let (FileOp::Delete { path } | FileOp::Move { old: path, .. }) = op else {
+        return false;
+    };
     if !app.docs.backup_holds(path) {
         return false;
     }
-    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    crate::core::app::info::flash(app, format!("{name}: {name}~~ waits for the choice of the version that stays: choose it first"));
+    let name = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    crate::core::app::info::flash(
+        app,
+        format!("{name}: {name}~~ waits for the choice of the version that stays: choose it first"),
+    );
     conflicts_msg(app, cmds, ConflictsMsg::Show(path.clone()));
     true
 }
@@ -154,14 +218,46 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     }
     // A text whose write failed gets one more try; a deleted document has none (WRITE-7, S76-12,
     // S76-16).
-    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.to_string())).collect();
-    unsaved.into_iter().for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
+    let unsaved: Vec<(PathBuf, String)> = app
+        .docs
+        .writes()
+        .unsaved()
+        .map(|(path, text, _)| (path.clone(), text.to_string()))
+        .collect();
+    unsaved
+        .into_iter()
+        .for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
     // Each such text is named (B4B-94).
-    let lost: Vec<PathBuf> = app.docs.texts_in_no_file().into_iter().filter(|path| !app.docs.writes().stopped_for(path)).collect();
+    let lost: Vec<PathBuf> = app
+        .docs
+        .texts_in_no_file()
+        .into_iter()
+        .filter(|path| !app.docs.writes().stopped_for(path))
+        .collect();
     if !lost.is_empty() {
-        let names: Vec<String> = lost.iter().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-        lost.into_iter().for_each(|path| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::writes::Msg::ExitStopped(path))));
-        return crate::core::app::info::flash(app, format!("{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it", names.join(", ")));
+        let names: Vec<String> = lost
+            .iter()
+            .map(|path| {
+                path.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        lost.into_iter().for_each(|path| {
+            crate::core::app::files_apply::docs_msg(
+                app,
+                cmds,
+                crate::core::docs::Msg::Writes(crate::core::writes::Msg::ExitStopped(path)),
+            )
+        });
+        return crate::core::app::info::flash(
+            app,
+            format!(
+                "{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it",
+                names.join(", ")
+            ),
+        );
     }
     app.quit = true;
 }

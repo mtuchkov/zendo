@@ -42,9 +42,10 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer().float().is_some() {
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         let rect = crate::core::ui::float_rect(app, &crate::core::ui::layout(app, Pass::Screen));
-        app.docs.update(crate::core::docs::Msg::Editor(
-            crate::core::editor::Msg::FloatRect(rect),
-        ));
+        app.docs.update(
+            crate::core::docs::Msg::Editor(crate::core::editor::Msg::FloatRect(rect)),
+            app.now,
+        );
         fit_write(
             app,
             cmds,
@@ -359,7 +360,7 @@ fn fit_panes(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
 /// A correction of the read view of the pass: it tells nothing.
 pub(super) fn reader(app: &mut App, pass: Pass, msg: crate::core::editor::read::Msg) {
     app.docs
-        .update(crate::core::docs::Msg::Reader(of_pass(pass, msg)));
+        .update(crate::core::docs::Msg::Reader(of_pass(pass, msg)), app.now);
 }
 
 /// The message for the view of the pass: the one of the screen goes to the note pane, also while
