@@ -5898,8 +5898,10 @@ digraph app {
   "core::app::lsp::fn" -> "core::app::lsp::Asked" [label="uses"];
   "core::app::lsp::fn" -> "core::app::App" [label="reads"];
   "core::app::lsp::fn" -> "core::app::App" [label="uses"];
+  "core::app::lsp::fn" -> "core::app::msg::Msg" [label="uses"];
   "core::app::lsp::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::sub::Sub" [label="uses"];
+  "core::app::lsp::fn" -> "core::app::unhandled::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::lsp::fn" -> "core::lsp::msgs::News" [label="uses"];
   "core::app::lsp::fn" -> "core::lsp::msgs::Seen" [label="uses"];

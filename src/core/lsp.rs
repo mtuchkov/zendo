@@ -219,7 +219,7 @@ pub struct Lsp {
     told: BTreeSet<String>,
     /// The latest request of each kind, in the order of `Want::ALL`: only its answer goes to the
     /// parent (TICKET-1).
-    asks: [Latest<()>; 5],
+    tickets: [Latest<()>; 5],
     /// The free memory that the runtime told last (LSP-15), and when the core asked for it.
     memory: Option<u64>,
     measured: Option<Instant>,
@@ -260,11 +260,11 @@ impl Lsp {
 
     /// A request of the kind `want` waits for its answer.
     pub fn waiting(&self, want: Want) -> bool {
-        self.asks[want.index()].is_waiting()
+        self.tickets[want.index()].is_waiting()
     }
 
     fn latest_mut(&mut self, want: Want) -> &mut Latest<()> {
-        &mut self.asks[want.index()]
+        &mut self.tickets[want.index()]
     }
 
     fn lang(&self, name: &str) -> Option<&Language> {

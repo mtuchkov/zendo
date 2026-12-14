@@ -25,6 +25,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     crate::core::app::code_nav::follow(app, cmds);
     let seen = seen(app);
     let outs = app.lsp.update(LspMsg::Follow(seen));
+    // A step sends no request: no function waits for an answer of the servers here.
     apply(app, cmds, outs);
     crate::core::app::code_nav::hover::follow(app, cmds);
     crate::core::app::code_nav::occurrences::follow(app, cmds);
@@ -47,23 +48,29 @@ fn seen(app: &App) -> Seen {
     Seen { now: app.now.instant, allowed, root: app.cfg.root.clone(), active, held }
 }
 
-/// News of the runtime about the servers.
+/// News of the runtime about the servers: an answer has no root function that waits for it, so
+/// the fallback tells it (docs/milestones/structural-refactor.md).
 pub(crate) fn lsp_news(app: &mut App, cmds: &mut Commands, news: News) {
+    let told = Msg::Lsp(news.clone());
     let outs = app.lsp.update(LspMsg::News(news, app.now.instant));
-    apply(app, cmds, outs);
+    if apply(app, cmds, outs).is_some() {
+        crate::core::app::unhandled::unhandled(app, cmds, &told);
+    }
 }
 
-/// What the servers ask of the app. `Asked` goes to the function that sent the request
-/// (`asked`), which waits for it; one that no function waits for changes nothing.
-fn apply(app: &mut App, cmds: &mut Commands, outs: Vec<LspOut>) {
+/// What the servers ask of the app. The answer that a request went (`Asked`) goes back to the
+/// function that sent the message, which waits for it.
+fn apply(app: &mut App, cmds: &mut Commands, outs: Vec<LspOut>) -> Option<Asked> {
+    let mut asked = None;
     for out in outs {
         match out {
             LspOut::Do(command) => cmds.push(Cmd::Lsp(command)),
             LspOut::Say(text) => crate::core::app::info::flash(app, text),
-            LspOut::Asked { .. } => {}
+            LspOut::Asked { indexing } => asked = Some(Asked { indexing }),
             LspOut::Answered(want, answer) => crate::core::app::code_nav::answered(app, cmds, want, answer),
         }
     }
+    asked
 }
 
 /// A request that went to its server: the name of the server while it is in its first indexing,
@@ -75,12 +82,7 @@ pub(crate) struct Asked {
 /// The message `msg` of a request to the servers, and whether the request went.
 fn request(app: &mut App, cmds: &mut Commands, msg: LspMsg) -> Option<Asked> {
     let outs = app.lsp.update(msg);
-    let asked = outs.iter().find_map(|out| match out {
-        LspOut::Asked { indexing } => Some(Asked { indexing: indexing.clone() }),
-        _ => None,
-    });
-    apply(app, cmds, outs);
-    asked
+    apply(app, cmds, outs)
 }
 
 /// Ask the server of the open document about the name at the char `column` of the line `line`,
@@ -107,6 +109,7 @@ pub(crate) fn other(app: &mut App, cmds: &mut Commands, path: PathBuf, other: Ot
 /// The request of the kind `want` that waits is not wanted any more (NAV-7).
 pub(crate) fn cancel(app: &mut App, cmds: &mut Commands, want: Want) {
     let outs = app.lsp.update(LspMsg::Cancel(want));
+    // A cancel sends no request: no function waits for an answer of the servers here.
     apply(app, cmds, outs);
 }
 
