@@ -26,6 +26,7 @@ mod wraps;
 mod rewrite_tests;
 
 pub use known::Known;
+pub use wraps::arguments as macro_arguments;
 
 /// The text of a file after the rewrite, with the number of paths that it shortened and of wraps
 /// that became constructors.
