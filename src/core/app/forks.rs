@@ -183,12 +183,24 @@ pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
             let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
             crate::core::app::questions::on_question(app, cmds, key, request, vec![q]);
         }
-        // A question that failed: its action waits no more, and the status bar shows the failure
-        // (FAIL-1, TICKET-1).
-        SidesOut::Failed { ticket } => drop(app.fork_waits.update(WaitMsg::Answered(ticket))),
+        SidesOut::Failed { ticket } => question_failed(app, cmds, ticket),
         // The callers of the side chats read these (`side_chat::sides_msg`), and the agent group
         // takes `Ask` and `Allow` before the root hears them.
         SidesOut::Opened { .. } | SidesOut::Full | SidesOut::Closed { .. } | SidesOut::Tells(_) | SidesOut::Pending(_) | SidesOut::Boundary(_) | SidesOut::Refork(_) | SidesOut::Again | SidesOut::Ask(_) | SidesOut::Allow { .. } => {}
+    }
+}
+
+/// A question about the checkouts failed, and the status bar shows it: its action waits no more,
+/// and the text that the user typed for it goes back into the input of its thread (FAIL-1,
+/// TICKET-1).
+fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
+    use crate::core::app::ComposerMsg::PutBack;
+    match app.fork_waits.update(WaitMsg::Answered(ticket)) {
+        Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => drop(crate::core::app::chat::input_of(app, cmds, parent, PutBack(q.shown))),
+        Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => drop(crate::core::app::side_chat::input_of_key(app, cmds, &key, PutBack(q.shown))),
+        // A new thread by its key and the close of a fork hold no typed text, and `/clear` for
+        // Claude Code stays in its input while zendo looks.
+        Some(WaitOut::Answered(Waiting::Dirty(Then::NewThread { .. } | Then::CloseFork(_) | Then::CliClear { .. }))) | Some(WaitOut::Asked(_)) | None => {}
     }
 }
 

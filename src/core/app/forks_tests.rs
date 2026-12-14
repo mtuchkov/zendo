@@ -152,3 +152,54 @@ fn a_fork_closes_only_at_the_look_that_waits() {
     );
     assert_eq!(open(&app), 1, "a failed look ends the wait of its close");
 }
+
+/// The text of the chat input of agent session 0.
+fn typed(app: &App) -> String {
+    app.agent.chat().composer(0).input().text().to_string()
+}
+
+// FAIL-1, FORK-6, HISTORY-12: a question about the checkouts that fails gives the text that the
+// user typed back to the input of its thread: `/fork …` that waited for its number, and `/new …`
+// that waited for the look at the checkout.
+#[test]
+fn a_failed_question_gives_the_typed_text_back() {
+    let mut app = crate::core::app::new::tests::app();
+    let q = Question {
+        shown: "/fork go on".into(),
+        text: "/fork go on".into(),
+        ..Question::default()
+    };
+    let (_, cmds) =
+        crate::core::app::step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let ticket = number_asked(&cmds).expect("the number of the fork is asked");
+    told(&mut app, Told::Failed { ticket });
+    assert_eq!(
+        typed(&app),
+        "/fork go on",
+        "the fork goes back into the input"
+    );
+    let (_, _) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeText)
+    });
+    let q = Question {
+        shown: "/new x".into(),
+        text: "/new x".into(),
+        ..Question::default()
+    };
+    let then = Then::Ask {
+        session: 0,
+        key: session_key(0),
+        q,
+        scope: ALL_KEY.into(),
+    };
+    let (_, cmds) =
+        crate::core::app::step::run(&mut app, |app, cmds| io::confirm_dirty(app, cmds, then));
+    let ticket = dirty_asked(&cmds)
+        .unwrap_or_else(|| panic!("the new thread looks at the checkout: {cmds:?}"));
+    told(&mut app, Told::Failed { ticket });
+    assert_eq!(
+        typed(&app),
+        "/new x",
+        "the new thread goes back into the input"
+    );
+}
