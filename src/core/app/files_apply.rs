@@ -1,4 +1,4 @@
-//! The app side of the file actions: what an `Effect` of the files changes in the chat, the
+//! The app side of the file actions: what an out-message of the library changes in the chat, the
 //! sessions, the tree and the focus (ADR 0008).
 use super::*;
 
@@ -12,7 +12,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
 /// What the docs group tells the root: the root does what the group cannot do alone (COMP-3).
 pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::docs::Out) {
     match out {
-        crate::core::docs::Out::Files(effect) => files_said(app, cmds, effect),
+        crate::core::docs::Out::Library(out) => crate::core::app::library_said::library_said(app, cmds, out),
         crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => cmds.copy(text),
         // The keys of write mode see the edits themselves, and do an action that no shared edit
         // took (`write.rs`, `undo.rs`, `date_keys.rs`).
@@ -46,9 +46,10 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
         // The commands of the find panel go with the commands of the root, in the order of the
         // step, as the root sent them before the docs group (ADR 0017, FIND-3).
         crate::core::docs::Out::Do(cmd @ crate::core::docs::Cmd::Find(_)) => cmds.push(Cmd::Docs(cmd)),
-        // The read of the structure goes with the commands of the root, in the order of the step,
-        // as the root sent it before the docs group; a scan goes after them (ADR 0009).
-        crate::core::docs::Out::Do(cmd) if cmd.structure_read() => cmds.push(Cmd::Docs(cmd)),
+        // The read of the structure and the commands of the library that the root sent before the
+        // docs group go with the commands of the root, in the order of the step; a scan, a load, an
+        // open and a hash of a note go after them (ADR 0008, ADR 0009).
+        crate::core::docs::Out::Do(cmd) if cmd.with_root() => cmds.push(Cmd::Docs(cmd)),
         crate::core::docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
         crate::core::docs::Out::Explain { ticket, prompt } => crate::core::app::conflict::ask_light(app, cmds, ticket, prompt),
     }
@@ -61,8 +62,7 @@ pub(crate) fn key_file_prompt(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         return;
     }
     let act = app.keys.get::<crate::keys::QuestionAct>(&k);
-    let root = app.cfg.root.clone();
-    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Prompt { key: k, act, root }));
+    crate::core::app::library::prompt_key(app, cmds, k, act);
 }
 
 /// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`.
@@ -87,7 +87,7 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
     if super::conflict::holds_op(app, cmds, &FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }) {
         return;
     }
-    // The editors and the writes follow when the move is done (`Effect::Followed`, S76-26). A
+    // The editors and the writes follow when the move is done (`Out::Followed`, S76-26). A
     // write asked before the move runs on the old file, and its answer comes under the old name.
     // A write asked after `move_file` runs on the new file after the move: its answer comes under
     // the new name, when the writes moved, and the end of its request under the name that it was
@@ -101,12 +101,11 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
     }
     // A load of the notes that runs now has the file under its old name: one more load,
     // after the move, makes its answer old (TICKET-1).
-    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Reload));
+    crate::core::app::library::reload(app, cmds);
 }
 
 /// The runtime did a file operation, or refused it.
 pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: Result<Option<String>, Refusal>) {
-    let at = app.now.local;
     // A move of a folder answered before this move took its names there (B4B-190).
     let op = app.docs.as_now(op);
     // A move of the tree ends at its answer, done or refused (B4B-222).
@@ -114,7 +113,7 @@ pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: 
         docs_msg(app, cmds, crate::core::docs::Msg::TreeMove { old: old.clone(), target: target.clone(), asked: false });
     }
     let moved = matches!(op, FileOp::Move { .. }) && result.is_ok();
-    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Done { op, result, at }));
+    crate::core::app::library::done(app, cmds, op, result);
     // FILES-87: the state keeps the moves of zendo for the next run.
     if moved {
         let text = |p: &PathBuf| p.display().to_string();
@@ -126,7 +125,7 @@ pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: 
 /// The documents of the newest load came. Each editor that writes a document takes its change:
 /// the float, and the note pane behind it (WRITE-12). What waited for the text of the open
 /// document goes on.
-fn notes_came(app: &mut App, cmds: &mut Commands) {
+pub(crate) fn notes_came(app: &mut App, cmds: &mut Commands) {
     // The editors took the changes in the docs group (`Docs::loaded`).
     crate::core::app::files_open::place_when_open(app, cmds);
     crate::core::app::new::start_has_notes(app, cmds);
@@ -134,7 +133,7 @@ fn notes_came(app: &mut App, cmds: &mut Commands) {
 
 /// The thread, the session and the history of a deleted file go with it: its name is free
 /// for a new note (NOTE-35).
-fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
+pub(crate) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     // A text whose write failed goes with its document (S76-16).
     let path = app.cfg.root.join(&key);
     docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::writes::Msg::Deleted(path)));
@@ -149,21 +148,19 @@ fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
 }
 
 /// A new file opens to write.
-fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+pub(crate) fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     crate::core::app::info::scan_tree(app, cmds);
     let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
     super::tree::reveal(app, cmds, rel.clone());
     crate::core::app::files::open_file(app, cmds, path);
     app.focus = Focus::Note;
-    // The new file shows when its open answers; write mode starts on it then (DOC-12).
-    if app.docs.library_view().opening.is_some() {
-        return docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WriteWhenOpen));
-    }
-    crate::core::app::files::start_write(app, cmds, false);
+    // The new file shows when its open answers; write mode starts on it then, or now when it shows
+    // already (`Out::WriteNow`, DOC-12).
+    crate::core::app::library::write_when_open(app, cmds);
 }
 
 /// A renamed or moved file shows in the tree and the notes list under its new name.
-fn file_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path, done: &str) {
+pub(crate) fn file_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path, done: &str) {
     keys_moved(app, cmds, old, target);
     // The editors, the writes and the visit followed the file in the docs group (`Docs::update`).
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
@@ -175,7 +172,7 @@ fn file_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path, don
     super::tree::reveal(app, cmds, new_rel.clone());
     // A question about a path in it follows it (B4B-281).
     let old_rel = old.strip_prefix(&app.cfg.root).unwrap_or(old).to_path_buf();
-    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::PromptMoved { old: old_rel, new: new_rel.clone() }));
+    crate::core::app::library::prompt_moved(app, cmds, old_rel, new_rel.clone());
     crate::core::app::info::flash(app, format!("{done} to {}", crate::core::app::info::rel(app, target)));
 }
 
@@ -200,7 +197,7 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 
 /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
 /// made by itself goes back to the old path.
-fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal) {
+pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal) {
     // A backup of the file that waits refused it: its question comes back (S73-8).
     if let FileOp::Delete { path } | FileOp::Move { old: path, .. } | FileOp::Make { path, .. } = &op {
         super::conflict::show(app, cmds, path.clone());
@@ -248,18 +245,18 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 /// Why the operation of the open question waits, while the move that it waits for still waits
 /// (B4B-261, B4B-281).
 pub(crate) fn prompt_waits(app: &App) -> Option<String> {
-    let path = app.docs.library_view().prompt_waits?;
+    let path = app.docs.prompt_waits()?;
     let waits = app.docs.moves_under(path) || app.docs.tree_moves_under(path).is_some();
     waits.then(|| format!("waits for {}", path.strip_prefix(&app.cfg.root).unwrap_or(path).display()))
 }
 
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
-fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
+pub(crate) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
     if let Some(path) = waits_for_a_move(app, &op) {
         crate::core::app::info::flash(app, format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path)));
         // The question opens again with the typed name, and its line says why (B4B-245, B4B-261).
-        docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskAgain(path)));
+        crate::core::app::library::ask_again(app, cmds, path);
     } else if !super::conflict::holds_op(app, cmds, &op) {
         // The core follows a move of the tree at its answer: until then a file operation of the
         // tree on its names waits (B4B-221, B4B-222).
@@ -282,44 +279,6 @@ fn waits_for_a_move(app: &App, op: &FileOp) -> Option<PathBuf> {
     };
     let core = names.iter().find(|path| app.docs.moves_under(path)).map(|path| (*path).clone());
     core.or_else(|| names.into_iter().find_map(|path| app.docs.tree_moves_under(path)))
-}
-
-/// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,
-/// moved or came changes in the chat, the sessions, the tree and the focus.
-pub(crate) fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
-    match effect {
-        Effect::Flash(text) => crate::core::app::info::flash(app, text),
-        Effect::Deleted(key) => file_deleted(app, cmds, key),
-        // FILES-87: the tree pairs the two places of a move that the runtime did.
-        Effect::Moved { old, target, done } => {
-            super::tree::moved_here(app, cmds, &old, &target);
-            file_moved(app, cmds, &old, &target, done)
-        }
-        Effect::MadeFile(path) => file_made(app, cmds, path),
-        Effect::Open { ticket, path, text } => crate::core::app::files_open::open_document(app, cmds, ticket, path, text),
-        Effect::Do(op) => file_op(app, cmds, op),
-        // The model follows the file since it asked for the move (`move_file`).
-        Effect::Followed { old, target } => {
-            super::tree::moved_here(app, cmds, &old, &target);
-            cmds.push(Cmd::NoteFollowed { asked: old });
-        }
-        Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),
-        Effect::Loaded => notes_came(app, cmds),
-        // The callers of the looks, of the place and of the answer of an open read them
-        // (`files::files`, `files_open::document_opened`).
-        Effect::Shown { .. } | Effect::RecapDue | Effect::Stepped | Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) | Effect::WantFolders(_) | Effect::Unknown(_) | Effect::Peek(_) => {}
-        // The docs group gives a load as a command (`Out::Cmd`).
-        Effect::Load { .. } | Effect::Cancel(..) | Effect::HashNotes(_) => {}
-        Effect::Hash { ticket, root, known } => cmds.push(Cmd::HashFiles { ticket, root, known }),
-        // FILES-17: the text view shows a new folder.
-        Effect::MadeFolder(path) => {
-            super::tree::folder_made(app, cmds);
-            crate::core::app::info::scan_tree(app, cmds);
-            let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
-            super::tree::reveal(app, cmds, rel.clone());
-            crate::core::app::info::flash(app, format!("made {}/ · the text view shows it", rel.display()));
-        }
-    }
 }
 
 #[cfg(test)]

@@ -19,14 +19,23 @@ fn never_answers_in_the_loop() {
 
 /// A disk whose writes of documents never end in the time of a test.
 fn never(command: Cmd, _: &Context) -> Vec<Msg> {
-    if matches!(command, Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { .. }))) {
+    if matches!(
+        command,
+        Cmd::Docs(crate::core::docs::Cmd::Writes(
+            crate::core::writes::Cmd::Write { .. }
+        ))
+    ) {
         never_answers_in_the_loop();
     }
     Vec::new()
 }
 
 /// The executor of a test: the disk `never`, and the first commands of the start.
-pub(super) fn begin_never(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+pub(super) fn begin_never(
+    _: &App,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
     let executor = Executor::start_with(never, Context::default(), results);
     executor_run(&executor, std::mem::take(&mut start.first));
     executor
@@ -35,13 +44,29 @@ pub(super) fn begin_never(_: &App, start: &mut Start, results: mpsc::UnboundedSe
 /// An app with a write of a document that runs at the start, and the start that holds it.
 fn writing() -> (App, Start) {
     let mut app = crate::core::app::new::tests::app();
-    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::write_doc(app, cmds, std::path::PathBuf::from("/loop/a.md"), "a\n".into()));
-    (app, Start { first: cmds, ..Start::default() })
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files::write_doc(
+            app,
+            cmds,
+            std::path::PathBuf::from("/loop/a.md"),
+            "a\n".into(),
+        )
+    });
+    (
+        app,
+        Start {
+            first: cmds,
+            ..Start::default()
+        },
+    )
 }
 
 /// The quit key, read now.
 pub(super) fn quit_key() -> Input {
-    Input { event: Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)), read: Instant::now() }
+    Input {
+        event: Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
+        read: Instant::now(),
+    }
 }
 
 /// The waits of the tests, shared with the other tests of the crate.
@@ -64,11 +89,27 @@ pub(super) fn plays_nothing(start: &mut Start) {
 }
 
 /// A run of the loop of `app` with `begin` until it ends: the result and the time it took.
-async fn timed<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>(term: ratatui::Terminal<B>, app: &mut App, (keys, start): (&mut mpsc::UnboundedReceiver<Input>, &mut Start), begin: Begin) -> (Result<()>, Duration) {
+async fn timed<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>(
+    term: ratatui::Terminal<B>,
+    app: &mut App,
+    (keys, start): (&mut mpsc::UnboundedReceiver<Input>, &mut Start),
+    begin: Begin,
+) -> (Result<()>, Duration) {
     let begun = Instant::now();
     plays_nothing(start);
-    let run = run_on((term, std::io::sink(), Hold::EachFrame), app, keys, start, begin);
-    (tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends"), begun.elapsed())
+    let run = run_on(
+        (term, std::io::sink(), Hold::EachFrame),
+        app,
+        keys,
+        start,
+        begin,
+    );
+    (
+        tokio::time::timeout(ENDS_WITHIN, run)
+            .await
+            .expect("the loop ends"),
+        begun.elapsed(),
+    )
 }
 
 // WRITE-7, R2C-8 (S76-2, E3, Q2c): a quit of the loop with a write that never ends ends within one
@@ -81,19 +122,45 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     within_three_runs(|| async {
         let (mut app, mut start) = writing();
         // A shell in the model, with no program: its command to start is not done.
-        let ((), _start_the_shell) = crate::core::app::step::run(&mut app, |app, cmds| drop(crate::core::app::events::agent_update(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i: 0, root: std::path::PathBuf::from("/loop") }))));
+        let ((), _start_the_shell) = crate::core::app::step::run(&mut app, |app, cmds| {
+            drop(crate::core::app::events::agent_update(
+                app,
+                cmds,
+                crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell {
+                    i: 0,
+                    root: std::path::PathBuf::from("/loop"),
+                }),
+            ))
+        });
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         keys_tx.send(quit_key()).unwrap();
-        let (ended, took) = timed(ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(), &mut app, (&mut keys, &mut start), begin_never).await;
+        let (ended, took) = timed(
+            ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(),
+            &mut app,
+            (&mut keys, &mut start),
+            begin_never,
+        )
+        .await;
         assert!(ended.is_ok(), "{ended:?}");
-        assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
-        (took < ONE_LIMIT).then_some(()).ok_or_else(|| format!("one limit for the quit: {took:?}"))
+        assert!(
+            start
+                .given_up
+                .as_deref()
+                .is_some_and(|why| why.contains("a.md")),
+            "{:?}",
+            start.given_up
+        );
+        (took < ONE_LIMIT)
+            .then_some(())
+            .ok_or_else(|| format!("one limit for the quit: {took:?}"))
     })
     .await;
 }
 
 /// The frames that a terminal of a test got: the time, the text, the cursor and the cells of each.
-pub(super) type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String, Option<Position>, ratatui::buffer::Buffer)>>>;
+pub(super) type Flushes = std::sync::Arc<
+    std::sync::Mutex<Vec<(Instant, String, Option<Position>, ratatui::buffer::Buffer)>>,
+>;
 
 /// How long a write of a terminal of a test takes.
 pub(super) enum Takes {
@@ -107,7 +174,11 @@ pub(super) enum Takes {
     /// let go within twice `WITHIN` goes on and tells `overdue`: the loop waited for the write. The
     /// timeout of a run (`ENDS_WITHIN`) stops a loop that awaits the write; a loop that blocks on
     /// it, which no timeout of tokio stops, ends when the write goes on, and the gate tells it.
-    Held { started: std::sync::mpsc::Sender<()>, go: std::sync::mpsc::Receiver<()>, overdue: std::sync::Arc<std::sync::atomic::AtomicBool> },
+    Held {
+        started: std::sync::mpsc::Sender<()>,
+        go: std::sync::mpsc::Receiver<()>,
+        overdue: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    },
 }
 
 /// What lets the writes of `Takes::Held` go.
@@ -131,18 +202,35 @@ impl Gate {
 
 /// Writes that are held until the test opens the gate, and the signal that a write began.
 pub(super) fn held() -> (Takes, std::sync::mpsc::Receiver<()>, Gate) {
-    let ((started, begins), (lets_go, go)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
+    let ((started, begins), (lets_go, go)) =
+        (std::sync::mpsc::channel(), std::sync::mpsc::channel());
     let overdue = std::sync::Arc::default();
-    (Takes::Held { started, go, overdue: std::sync::Arc::clone(&overdue) }, begins, Gate { lets_go, overdue })
+    (
+        Takes::Held {
+            started,
+            go,
+            overdue: std::sync::Arc::clone(&overdue),
+        },
+        begins,
+        Gate { lets_go, overdue },
+    )
 }
 
 /// A terminal whose writes take a time, and then panic or draw; it keeps the time of each frame.
-pub(super) struct Odd(pub(super) TestBackend, pub(super) Takes, pub(super) bool, pub(super) Flushes);
+pub(super) struct Odd(
+    pub(super) TestBackend,
+    pub(super) Takes,
+    pub(super) bool,
+    pub(super) Flushes,
+);
 
 impl ratatui::backend::Backend for Odd {
     type Error = <TestBackend as ratatui::backend::Backend>::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
+        &mut self,
+        content: I,
+    ) -> Result<(), Self::Error> {
         match &self.1 {
             Takes::Time(time) => std::thread::sleep(*time),
             Takes::Timed(time, took) => {
@@ -150,7 +238,11 @@ impl ratatui::backend::Backend for Odd {
                 std::thread::sleep(*time);
                 took.lock().unwrap().push(start.elapsed());
             }
-            Takes::Held { started, go, overdue } => {
+            Takes::Held {
+                started,
+                go,
+                overdue,
+            } => {
                 let _ = started.send(());
                 if go.recv_timeout(WITHIN * 2) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
                     overdue.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -187,7 +279,10 @@ impl ratatui::backend::Backend for Odd {
     fn flush(&mut self) -> Result<(), Self::Error> {
         let text = self.0.buffer().content().iter().map(Cell::symbol).collect();
         let cursor = self.0.cursor_visible().then(|| self.0.cursor_position());
-        self.3.lock().unwrap().push((Instant::now(), text, cursor, self.0.buffer().clone()));
+        self.3
+            .lock()
+            .unwrap()
+            .push((Instant::now(), text, cursor, self.0.buffer().clone()));
         self.0.flush()
     }
 }
@@ -202,10 +297,31 @@ async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
         let (mut app, mut start) = writing();
         // No key comes: the end of the writer wakes the loop (S81-12).
         let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
-        let (ended, took) = timed(ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Takes::Time(Duration::ZERO), true, Flushes::default())).unwrap(), &mut app, (&mut keys, &mut start), begin_never).await;
+        let (ended, took) = timed(
+            ratatui::Terminal::new(Odd(
+                TestBackend::new(80, 24),
+                Takes::Time(Duration::ZERO),
+                true,
+                Flushes::default(),
+            ))
+            .unwrap(),
+            &mut app,
+            (&mut keys, &mut start),
+            begin_never,
+        )
+        .await;
         assert!(ended.is_err(), "the loop ends with the failure");
-        assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
-        (took < ONE_LIMIT).then_some(()).ok_or_else(|| format!("the way out took {took:?}"))
+        assert!(
+            start
+                .given_up
+                .as_deref()
+                .is_some_and(|why| why.contains("a.md")),
+            "{:?}",
+            start.given_up
+        );
+        (took < ONE_LIMIT)
+            .then_some(())
+            .ok_or_else(|| format!("the way out took {took:?}"))
     })
     .await;
 }
@@ -221,21 +337,50 @@ async fn a_frame_on_its_way_keeps_the_loop_from_settling() {
     let (mut app, mut start) = (two_notes(), Start::default());
     let (takes, begins, gate) = held();
     let before = Instant::now();
-    scripted(&mut app, &mut start, begin_never, Odd(TestBackend::new(80, 24), takes, false, Flushes::default()), move |keys, flushes| {
-        begins.recv_timeout(WITHIN).expect("the write of the first frame begins");
-        wait_until("the loop waits with no timer while the first write waits", || waits_with_no_timer(before));
-        // The frame of the key waits in the slot of the writer, behind the first write.
-        let sent = Instant::now();
-        let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
-        wait_until("the loop waits with no timer after the key", || waits_with_no_timer(sent));
-        gate.one();
-        begins.recv_timeout(WITHIN).expect("the write of the frame of the key begins");
-        let first = flushes.lock().unwrap().first().map(|(at, ..)| *at).expect("the first write ended");
-        wait_until("the loop waits with no timer after the report of the first write", || waits_with_no_timer(first));
-        assert!(!waits_settled(first), "the frame of the key is on its way to the terminal");
-        assert!(gate.open(), "no write went on before the test let it");
-        wait_until("the loop settles after the report of the last frame", || waits_settled(first));
-    })
+    scripted(
+        &mut app,
+        &mut start,
+        begin_never,
+        Odd(TestBackend::new(80, 24), takes, false, Flushes::default()),
+        move |keys, flushes| {
+            begins
+                .recv_timeout(WITHIN)
+                .expect("the write of the first frame begins");
+            wait_until(
+                "the loop waits with no timer while the first write waits",
+                || waits_with_no_timer(before),
+            );
+            // The frame of the key waits in the slot of the writer, behind the first write.
+            let sent = Instant::now();
+            let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
+            wait_until("the loop waits with no timer after the key", || {
+                waits_with_no_timer(sent)
+            });
+            gate.one();
+            begins
+                .recv_timeout(WITHIN)
+                .expect("the write of the frame of the key begins");
+            let first = flushes
+                .lock()
+                .unwrap()
+                .first()
+                .map(|(at, ..)| *at)
+                .expect("the first write ended");
+            wait_until(
+                "the loop waits with no timer after the report of the first write",
+                || waits_with_no_timer(first),
+            );
+            assert!(
+                !waits_settled(first),
+                "the frame of the key is on its way to the terminal"
+            );
+            assert!(gate.open(), "no write went on before the test let it");
+            wait_until(
+                "the loop settles after the report of the last frame",
+                || waits_settled(first),
+            );
+        },
+    )
     .await;
 }
 
@@ -252,14 +397,37 @@ async fn the_end_of_the_writer_wakes_the_loop() {
     let (takes, _begins, gate) = held();
     let before = Instant::now();
     let breaks = std::thread::spawn(move || {
-        wait_until("the loop waits with no timer", || waits_with_no_timer(before));
+        wait_until("the loop waits with no timer", || {
+            waits_with_no_timer(before)
+        });
         let _ = gate.open();
     });
     plays_nothing(&mut start);
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), takes, true, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
-    let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends when its writer ends");
+    let run = run_on(
+        (
+            ratatui::Terminal::new(Odd(
+                TestBackend::new(80, 24),
+                takes,
+                true,
+                Flushes::default(),
+            ))
+            .unwrap(),
+            std::io::sink(),
+            Hold::EachFrame,
+        ),
+        &mut app,
+        &mut keys,
+        &mut start,
+        begin_never,
+    );
+    let ended = tokio::time::timeout(ENDS_WITHIN, run)
+        .await
+        .expect("the loop ends when its writer ends");
     assert!(ended.is_err(), "the loop ends with the failure");
-    tokio::task::spawn_blocking(move || breaks.join()).await.unwrap().expect("the loop waited with no timer");
+    tokio::task::spawn_blocking(move || breaks.join())
+        .await
+        .unwrap()
+        .expect("the loop waited with no timer");
 }
 
 /// The data folder of the telemetry of `begin_stats`, of the test of this thread: the loop runs on
@@ -290,25 +458,55 @@ async fn the_last_slow_write_is_in_the_telemetry() {
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         let (takes, begins, gate) = held();
         let quits = std::thread::spawn(move || {
-            begins.recv_timeout(WITHIN).expect("the write of the first frame begins");
+            begins
+                .recv_timeout(WITHIN)
+                .expect("the write of the first frame begins");
             keys_tx.send(quit_key()).unwrap();
             keys_tx
         });
-        let (ended, took) = timed(ratatui::Terminal::new(Odd(TestBackend::new(80, 24), takes, false, Flushes::default())).unwrap(), &mut app, (&mut keys, &mut start), begin_stats).await;
-        drop(tokio::task::spawn_blocking(move || quits.join()).await.unwrap().expect("the quit went"));
+        let (ended, took) = timed(
+            ratatui::Terminal::new(Odd(
+                TestBackend::new(80, 24),
+                takes,
+                false,
+                Flushes::default(),
+            ))
+            .unwrap(),
+            &mut app,
+            (&mut keys, &mut start),
+            begin_stats,
+        )
+        .await;
+        drop(
+            tokio::task::spawn_blocking(move || quits.join())
+                .await
+                .unwrap()
+                .expect("the quit went"),
+        );
         assert!(gate.open(), "the quit does not wait for the terminal");
         assert!(ended.is_ok(), "{ended:?}");
-        let records: Vec<serde_json::Value> = crate::telemetry::read(&stats()).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+        let records: Vec<serde_json::Value> = crate::telemetry::read(&stats())
+            .into_iter()
+            .filter(|line| line["kind"] == "slow_frame_write")
+            .collect();
         let _ = std::fs::remove_dir_all(stats());
-        assert!(records.iter().any(|record| record["ended"] == false), "{records:?}");
-        (took < Duration::from_secs(2)).then_some(()).ok_or_else(|| format!("the quit took {took:?}"))
+        assert!(
+            records.iter().any(|record| record["ended"] == false),
+            "{records:?}"
+        );
+        (took < Duration::from_secs(2))
+            .then_some(())
+            .ok_or_else(|| format!("the quit took {took:?}"))
     })
     .await;
 }
 
 /// A key with `modifiers`, read now.
 pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
-    Input { event: Event::Key(KeyEvent::new(code, modifiers)), read: Instant::now() }
+    Input {
+        event: Event::Key(KeyEvent::new(code, modifiers)),
+        read: Instant::now(),
+    }
 }
 
 // FRAME-1: a terminal that blocks its write does not stop the loop: three keys come to `update`,
@@ -322,14 +520,35 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
         let tree = app.state.tree;
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
-        (0..3).for_each(|_| keys_tx.send(key_of(KeyCode::Char('b'), KeyModifiers::ALT)).unwrap());
+        (0..3).for_each(|_| {
+            keys_tx
+                .send(key_of(KeyCode::Char('b'), KeyModifiers::ALT))
+                .unwrap()
+        });
         keys_tx.send(quit_key()).unwrap();
         let (takes, _begins, gate) = held();
-        let (ended, took) = timed(ratatui::Terminal::new(Odd(TestBackend::new(80, 24), takes, false, Flushes::default())).unwrap(), &mut app, (&mut keys, &mut start), begin_never).await;
+        let (ended, took) = timed(
+            ratatui::Terminal::new(Odd(
+                TestBackend::new(80, 24),
+                takes,
+                false,
+                Flushes::default(),
+            ))
+            .unwrap(),
+            &mut app,
+            (&mut keys, &mut start),
+            begin_never,
+        )
+        .await;
         assert!(gate.open(), "the loop does not wait for the terminal");
         assert!(ended.is_ok(), "{ended:?}");
-        assert_eq!(app.state.tree, !tree, "three toggles of the tree came to the model");
-        (took < Duration::from_secs(3)).then_some(()).ok_or_else(|| format!("the write still blocks: {took:?}"))
+        assert_eq!(
+            app.state.tree, !tree,
+            "three toggles of the tree came to the model"
+        );
+        (took < Duration::from_secs(3))
+            .then_some(())
+            .ok_or_else(|| format!("the write still blocks: {took:?}"))
     })
     .await;
 }
@@ -344,8 +563,20 @@ fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
 
 /// The time of the first frame that `flushes` got at or after `since` and that `shows`, within
 /// `WITHIN`; the failure names `what`.
-pub(super) fn frame_after(flushes: &Flushes, since: Instant, what: &str, shows: impl Fn(&String, &Option<Position>) -> bool) -> Instant {
-    let found = || flushes.lock().unwrap().iter().find(|(at, text, cursor, _)| *at >= since && shows(text, cursor)).map(|(at, ..)| *at);
+pub(super) fn frame_after(
+    flushes: &Flushes,
+    since: Instant,
+    what: &str,
+    shows: impl Fn(&String, &Option<Position>) -> bool,
+) -> Instant {
+    let found = || {
+        flushes
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(at, text, cursor, _)| *at >= since && shows(text, cursor))
+            .map(|(at, ..)| *at)
+    };
     wait_until(what, || found().is_some());
     found().unwrap_or(since)
 }
@@ -357,19 +588,39 @@ fn row(cursor: &Option<Position>) -> Option<u16> {
 
 /// Sends `input`, and waits for the first frame after it that shows `want`, or, for no `want`,
 /// the cursor one row lower than the frame before it (S81-32): the time from the key to it.
-fn shown_after(keys: &mpsc::UnboundedSender<Input>, flushes: &Flushes, (input, want): (Input, Option<&str>)) -> Duration {
+fn shown_after(
+    keys: &mpsc::UnboundedSender<Input>,
+    flushes: &Flushes,
+    (input, want): (Input, Option<&str>),
+) -> Duration {
     let sent = Instant::now();
-    let before = flushes.lock().unwrap().last().and_then(|(_, _, cursor, _)| row(cursor));
+    let before = flushes
+        .lock()
+        .unwrap()
+        .last()
+        .and_then(|(_, _, cursor, _)| row(cursor));
     let _ = keys.send(input);
-    let shows = |text: &String, cursor: &Option<Position>| want.map_or_else(|| before.is_some() && row(cursor) == before.map(|y| y + 1), |want| text.contains(want));
-    frame_after(flushes, sent, &format!("a frame that shows {want:?} after its key"), shows).duration_since(sent)
+    let shows = |text: &String, cursor: &Option<Position>| {
+        want.map_or_else(
+            || before.is_some() && row(cursor) == before.map(|y| y + 1),
+            |want| text.contains(want),
+        )
+    };
+    frame_after(
+        flushes,
+        sent,
+        &format!("a frame that shows {want:?} after its key"),
+        shows,
+    )
+    .duration_since(sent)
 }
 
 /// The last wait of a loop of this process: when it began, its first timer, and whether a frame
 /// was on its way to the terminal then. One static for the process is right because each test of
 /// the loop is in `serial(shown)`: one loop runs at a time, and a test forgets the waits of the
 /// loop before it.
-static WAIT: std::sync::Mutex<Option<(Instant, Option<Instant>, bool)>> = std::sync::Mutex::new(None);
+static WAIT: std::sync::Mutex<Option<(Instant, Option<Instant>, bool)>> =
+    std::sync::Mutex::new(None);
 
 /// The waits of the loops of this process so far, under the same rule as `WAIT`, but the waits
 /// after a wake for the work of the services at its time (the log, the digest of the minute that
@@ -385,11 +636,28 @@ static KEPT: std::sync::Mutex<Option<tokio::time::Instant>> = std::sync::Mutex::
 /// The loop of the program waits for news with these timers, did the work of the services at its
 /// time last at `kept`, and has a frame `on_way` to the terminal, whose report wakes it: a test
 /// sees that an idle loop does not wake (ASYNC-1).
-pub(super) fn waits(timers: [Option<tokio::time::Instant>; 4], kept: tokio::time::Instant, on_way: bool) {
-    let first = timers.into_iter().flatten().min().map(tokio::time::Instant::into_std);
-    *WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((Instant::now(), first, on_way));
-    WAIT_RECORDED.store(super::scenario::steps(), std::sync::atomic::Ordering::SeqCst);
-    let after_work = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).replace(kept).is_some_and(|last| last != kept);
+pub(super) fn waits(
+    timers: [Option<tokio::time::Instant>; 4],
+    kept: tokio::time::Instant,
+    on_way: bool,
+) {
+    let first = timers
+        .into_iter()
+        .flatten()
+        .min()
+        .map(tokio::time::Instant::into_std);
+    *WAIT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((Instant::now(), first, on_way));
+    WAIT_RECORDED.store(
+        super::scenario::steps(),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    let after_work = KEPT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .replace(kept)
+        .is_some_and(|last| last != kept);
     if !after_work {
         WAITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
@@ -407,8 +675,12 @@ pub(super) fn waits_so_far() -> u64 {
 
 /// The waits of a loop of an earlier test are not the waits of this one.
 pub(super) fn forget_the_waits() {
-    *WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
-    *KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    *WAIT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    *KEPT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
 }
 
 /// The last wait of the loop began after `after`, and its first timer comes when `comes` holds
@@ -420,7 +692,11 @@ fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
 /// As `waits_so`; with `settled`, also no frame was on its way to the terminal when the wait
 /// began. One read of the wait, so that its parts are of one wait.
 fn waits_so_with(after: Instant, settled: bool, comes: impl Fn(Instant, Instant) -> bool) -> bool {
-    WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some_and(|(began, first, on_way)| began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at)))
+    WAIT.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .is_some_and(|(began, first, on_way)| {
+            began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at))
+        })
 }
 
 /// The last wait of the loop began after `after`, and it has no timer before the end of the
@@ -437,9 +713,12 @@ pub(super) fn waits_settled(after: Instant) -> bool {
 }
 
 fn no_timer_before_the_minute(after: Instant, settled: bool) -> bool {
-    let into = u64::try_from(chrono::Utc::now().timestamp_millis().rem_euclid(60_000)).unwrap_or_default();
+    let into =
+        u64::try_from(chrono::Utc::now().timestamp_millis().rem_euclid(60_000)).unwrap_or_default();
     let to_end = Duration::from_millis(60_000 - into);
-    waits_so_with(after, settled, |_, at| to_end > Duration::from_secs(2) && at + Duration::from_secs(1) >= Instant::now() + to_end)
+    waits_so_with(after, settled, |_, at| {
+        to_end > Duration::from_secs(2) && at + Duration::from_secs(1) >= Instant::now() + to_end
+    })
 }
 
 /// What a write of the digest may take beyond the longest write of the terminal, in microseconds:
@@ -527,18 +806,54 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
 /// An app with the notes a and b in its library, and a open.
 pub(super) fn two_notes() -> App {
     let mut app = crate::core::app::new::tests::app();
-    let (a, b) = (std::path::PathBuf::from("/loop/docs/notes/2026-11-20-a.md"), std::path::PathBuf::from("/loop/docs/notes/2026-11-21-b.md"));
-    let note = |path: &std::path::Path, body: &str| crate::docs::notes::Note::of(path, body.to_string(), chrono::Local::now());
+    let (a, b) = (
+        std::path::PathBuf::from("/loop/docs/notes/2026-11-20-a.md"),
+        std::path::PathBuf::from("/loop/docs/notes/2026-11-21-b.md"),
+    );
+    let note = |path: &std::path::Path, body: &str| {
+        crate::docs::notes::Note::of(path, body.to_string(), chrono::Local::now())
+    };
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
-    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note(&b, "# B\n\nbeta\n"), note(&a, "# A\n\none\ntwo\nthree\n")], &[], Vec::new()));
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::open_file(app, cmds, a));
+    let ticket = cmds
+        .iter()
+        .find_map(|cmd| {
+            if let Cmd::Docs(crate::core::docs::Cmd::Library(
+                crate::core::library::Cmd::LoadNotes { ticket, .. },
+            )) = cmd
+            {
+                Some(*ticket)
+            } else {
+                None
+            }
+        })
+        .expect("a load");
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files::notes_loaded(
+            app,
+            cmds,
+            ticket,
+            vec![
+                note(&b, "# B\n\nbeta\n"),
+                note(&a, "# A\n\none\ntwo\nthree\n"),
+            ],
+            &[],
+            Vec::new(),
+        )
+    });
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files::open_file(app, cmds, a)
+    });
     // The question of the music at the first start was answered.
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    });
     // b was open before: the find panel offers it first.
     app.cfg.root = std::path::PathBuf::from("/loop");
     app.cfg.notes_dir = std::path::PathBuf::from("/loop/docs/notes");
-    app.state.recent = vec![crate::setup::state::Opened { path: "docs/notes/2026-11-21-b.md".into(), at: chrono::Local::now() }];
+    app.state.recent = vec![crate::setup::state::Opened {
+        path: "docs/notes/2026-11-21-b.md".into(),
+        at: chrono::Local::now(),
+    }];
     app
 }
 
@@ -556,25 +871,59 @@ async fn keys_change_the_screen_while_services_are_slow() {
         let (mut app, mut start) = (two_notes(), Start::default());
         let key = |code| key_of(code, KeyModifiers::NONE);
         // Each key, and what the frame after it shows: a text, or the cursor one row lower (S81-32).
-        let steps = [(key(KeyCode::Char('/')), Some("FIND")), (key(KeyCode::Char('b')), Some("/ b")), (key(KeyCode::Esc), Some("READ")), (key(KeyCode::Char('j')), None), (key(KeyCode::Char('/')), Some("FIND")), (key_of(KeyCode::BackTab, KeyModifiers::SHIFT), Some("2026-11-21-b.md")), (key(KeyCode::Enter), Some("READ"))];
-        let waits = scripted(&mut app, &mut start, begin_slow, plain(), move |keys, flushes| {
-            let began = Instant::now();
-            let waits: Vec<Duration> = steps.into_iter().map(|step| shown_after(keys, flushes, step)).collect();
-            // The file opens while its service never answers.
-            frame_after(flushes, began, "the file b opens", |text, _| text.contains("/loop/docs/notes/2026-11-21-b.md"));
-            waits
-        })
+        let steps = [
+            (key(KeyCode::Char('/')), Some("FIND")),
+            (key(KeyCode::Char('b')), Some("/ b")),
+            (key(KeyCode::Esc), Some("READ")),
+            (key(KeyCode::Char('j')), None),
+            (key(KeyCode::Char('/')), Some("FIND")),
+            (
+                key_of(KeyCode::BackTab, KeyModifiers::SHIFT),
+                Some("2026-11-21-b.md"),
+            ),
+            (key(KeyCode::Enter), Some("READ")),
+        ];
+        let waits = scripted(
+            &mut app,
+            &mut start,
+            begin_slow,
+            plain(),
+            move |keys, flushes| {
+                let began = Instant::now();
+                let waits: Vec<Duration> = steps
+                    .into_iter()
+                    .map(|step| shown_after(keys, flushes, step))
+                    .collect();
+                // The file opens while its service never answers.
+                frame_after(flushes, began, "the file b opens", |text, _| {
+                    text.contains("/loop/docs/notes/2026-11-21-b.md")
+                });
+                waits
+            },
+        )
         .await;
         // The cycles of the keys, from the first message to the filled buffer, with the work of the
         // loop; a build with debug checks is slower than the budget allows the program (S81-34).
         let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
-        let cycles: Vec<u64> = crate::telemetry::read(&stats()).iter().filter(|record| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0)).filter_map(|record| record["micros"].as_u64()).collect();
+        let cycles: Vec<u64> = crate::telemetry::read(&stats())
+            .iter()
+            .filter(|record| {
+                record["kind"] == "slow_cycle"
+                    && record["messages"]["Key"]["count"].as_u64() > Some(0)
+            })
+            .filter_map(|record| record["micros"].as_u64())
+            .collect();
         let _ = std::fs::remove_dir_all(stats());
         assert!(cycles.len() >= 7, "a cycle for each key: {cycles:?}");
         // A frame that was on its way when the key came can come first; the frame of the key comes
         // within 250 ms on a loaded machine (S81-30).
-        let fast = waits.iter().all(|wait| *wait < Duration::from_millis(250)) && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros());
-        fast.then_some(()).ok_or_else(|| format!("the frames of the keys came after {waits:?}; the cycles took {cycles:?}"))
+        let fast = waits.iter().all(|wait| *wait < Duration::from_millis(250))
+            && cycles
+                .iter()
+                .all(|micros| u128::from(*micros) <= budget.as_micros());
+        fast.then_some(()).ok_or_else(|| {
+            format!("the frames of the keys came after {waits:?}; the cycles took {cycles:?}")
+        })
     })
     .await;
 }
@@ -598,24 +947,51 @@ fn begin_idle(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>)
 
 /// A terminal of a test whose writes take no time and do not break.
 fn plain() -> Odd {
-    Odd(TestBackend::new(80, 24), Takes::Time(Duration::ZERO), false, Flushes::default())
+    Odd(
+        TestBackend::new(80, 24),
+        Takes::Time(Duration::ZERO),
+        false,
+        Flushes::default(),
+    )
 }
 
 /// The loop of `app` with `begin` on `terminal`, until `script` ends and sends the quit, also
 /// after a script that failed; what `script` saw. The script gets the keys and the frames of the
 /// terminal.
-async fn scripted<T: Send + 'static>(app: &mut App, start: &mut Start, begin: Begin, terminal: Odd, script: impl FnOnce(&mpsc::UnboundedSender<Input>, &Flushes) -> T + Send + 'static) -> T {
+async fn scripted<T: Send + 'static>(
+    app: &mut App,
+    start: &mut Start,
+    begin: Begin,
+    terminal: Odd,
+    script: impl FnOnce(&mpsc::UnboundedSender<Input>, &Flushes) -> T + Send + 'static,
+) -> T {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     let flushes = std::sync::Arc::clone(&terminal.3);
     let seen = std::thread::spawn(move || {
-        let seen = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| script(&keys_tx, &flushes)));
+        let seen =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| script(&keys_tx, &flushes)));
         let _ = keys_tx.send(quit_key());
         seen
     });
     plays_nothing(start);
-    let run = run_on((ratatui::Terminal::new(terminal).unwrap(), std::io::sink(), Hold::EachFrame), app, &mut keys, start, begin);
-    let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends");
-    let seen = tokio::task::spawn_blocking(move || seen.join()).await.unwrap().expect("the script thread");
+    let run = run_on(
+        (
+            ratatui::Terminal::new(terminal).unwrap(),
+            std::io::sink(),
+            Hold::EachFrame,
+        ),
+        app,
+        &mut keys,
+        start,
+        begin,
+    );
+    let ended = tokio::time::timeout(ENDS_WITHIN, run)
+        .await
+        .expect("the loop ends");
+    let seen = tokio::task::spawn_blocking(move || seen.join())
+        .await
+        .unwrap()
+        .expect("the script thread");
     let seen = seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
     assert!(ended.is_ok(), "{ended:?}");
     seen
@@ -633,8 +1009,15 @@ async fn a_telemetry_write_comes_while_idle() {
     let read = dir.clone();
     scripted(&mut app, &mut start, begin_idle, plain(), move |keys, _| {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
-        let wrote = || crate::telemetry::read(&read).iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
-        wait_until("the record of the key goes to the log before the quit", wrote);
+        let wrote = || {
+            crate::telemetry::read(&read)
+                .iter()
+                .any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1)
+        };
+        wait_until(
+            "the record of the key goes to the log before the quit",
+            wrote,
+        );
     })
     .await;
     let _ = std::fs::remove_dir_all(idle_stats());
@@ -649,35 +1032,77 @@ async fn a_sync_label_comes_while_idle() {
     let _ = std::fs::remove_dir_all(&repo);
     let dir = repo.join("a");
     std::fs::create_dir_all(&dir).unwrap();
-    let git = |args: &[&str]| assert!(std::process::Command::new("git").args(args).current_dir(&repo).output().unwrap().status.success());
+    let git = |args: &[&str]| {
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(&repo)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        )
+    };
     git(&["init", "-q"]);
     let worker = crate::setup::sync::Worker::new(repo.clone(), dir, "a", repo.join("sync.lock"));
-    let mut start = Start { syncer: Some(crate::setup::sync::Syncer::start(worker, Duration::from_millis(200))), ..Start::default() };
+    let mut start = Start {
+        syncer: Some(crate::setup::sync::Syncer::start(
+            worker,
+            Duration::from_millis(200),
+        )),
+        ..Start::default()
+    };
     let (mut app, began) = (two_notes(), Instant::now());
-    scripted(&mut app, &mut start, begin_never, plain(), move |_, flushes| {
-        frame_after(flushes, began, "a frame with the label of the sync", |text, _| text.contains("local only"));
-    })
+    scripted(
+        &mut app,
+        &mut start,
+        begin_never,
+        plain(),
+        move |_, flushes| {
+            frame_after(
+                flushes,
+                began,
+                "a frame with the label of the sync",
+                |text, _| text.contains("local only"),
+            );
+        },
+    )
     .await;
-    assert_eq!(crate::core::app::info::sync_label(&app).as_deref(), Some("notes: no remote, local only"));
+    assert_eq!(
+        crate::core::app::info::sync_label(&app).as_deref(),
+        Some("notes: no remote, local only")
+    );
     drop(start.syncer.take().map(crate::setup::sync::Syncer::finish));
     let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// The write of the log of `begin_hanging_log`: it tells the test that it began, and hangs until
 /// the test lets it go.
-static LOG_HANGS: std::sync::Mutex<Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>> = std::sync::Mutex::new(None);
+static LOG_HANGS: std::sync::Mutex<
+    Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>,
+> = std::sync::Mutex::new(None);
 
 /// The executor of a test whose log writes `LOG_EVERY` after a record, and whose write hangs as
 /// `LOG_HANGS` holds it; each cycle is a record.
-fn begin_hanging_log(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_hanging_log(
+    app: &App,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
     let executor = begin_never(app, start, results);
-    let (began, go) = LOG_HANGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().expect("the hang of the test");
+    let (began, go) = LOG_HANGS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+        .expect("the hang of the test");
     let hangs = move |_: &std::path::Path, _: &str| {
         let _ = began.send(());
         let _ = go.recv();
         Ok(())
     };
-    executor.set_telemetry(crate::telemetry::Telemetry::writing(&idle_stats(), 12, hangs).every(LOG_EVERY));
+    executor.set_telemetry(
+        crate::telemetry::Telemetry::writing(&idle_stats(), 12, hangs).every(LOG_EVERY),
+    );
     executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
@@ -692,15 +1117,27 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
     let _ = std::fs::remove_dir_all(idle_stats());
     forget_the_waits();
     let ((began, begins), (lets_go, go)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
-    *LOG_HANGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((began, go));
+    *LOG_HANGS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((began, go));
     let (mut app, mut start) = (two_notes(), Start::default());
-    scripted(&mut app, &mut start, begin_hanging_log, plain(), move |keys, _| {
-        let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
-        begins.recv_timeout(WITHIN).expect("the write of the log begins");
-        let after = Instant::now() + LOG_EVERY;
-        wait_until("the loop waits for the next interval of the log", || waits_so(after, |began, at| at > began + super::TIMER_GAP));
-        drop(lets_go);
-    })
+    scripted(
+        &mut app,
+        &mut start,
+        begin_hanging_log,
+        plain(),
+        move |keys, _| {
+            let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
+            begins
+                .recv_timeout(WITHIN)
+                .expect("the write of the log begins");
+            let after = Instant::now() + LOG_EVERY;
+            wait_until("the loop waits for the next interval of the log", || {
+                waits_so(after, |began, at| at > began + super::TIMER_GAP)
+            });
+            drop(lets_go);
+        },
+    )
     .await;
     let _ = std::fs::remove_dir_all(idle_stats());
 }
@@ -711,9 +1148,15 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
 #[test]
 fn each_test_thread_has_a_terminal_of_its_own() {
     let mine = Restore::given();
-    assert!(std::sync::Arc::ptr_eq(&mine, &Restore::given()), "one terminal for the thread");
+    assert!(
+        std::sync::Arc::ptr_eq(&mine, &Restore::given()),
+        "one terminal for the thread"
+    );
     let theirs = std::thread::spawn(Restore::given).join().unwrap();
-    assert!(!std::sync::Arc::ptr_eq(&mine, &theirs), "another thread has another one");
+    assert!(
+        !std::sync::Arc::ptr_eq(&mine, &theirs),
+        "another thread has another one"
+    );
 }
 
 // FAIL-8 (TIS-1, TIS-11): the way back gives back the terminal that the writer of the frames
@@ -725,10 +1168,22 @@ fn the_way_back_takes_the_terminal_of_the_writer() {
         let writer = Restore::given();
         let (mut back, mut locked) = (false, false);
         Restore::given_back(|| (back, locked) = (writer.is_back(), writer.is_held()));
-        assert!(back, "the terminal of the writer went back before the restore");
-        assert!(locked, "the restore runs with the lock of the terminal of the writer");
-        assert!(!writer.is_held(), "the way back lets the lock go after the restore");
-        assert!(writer.hold().is_none(), "the writer gets the terminal no more");
+        assert!(
+            back,
+            "the terminal of the writer went back before the restore"
+        );
+        assert!(
+            locked,
+            "the restore runs with the lock of the terminal of the writer"
+        );
+        assert!(
+            !writer.is_held(),
+            "the way back lets the lock go after the restore"
+        );
+        assert!(
+            writer.hold().is_none(),
+            "the writer gets the terminal no more"
+        );
     })
     .join()
     .unwrap();

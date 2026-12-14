@@ -536,7 +536,7 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
     a.commands_of(Msg::Tick, clock::at(at + Duration::from_millis(400)));
     assert_eq!(a.state.session, 2);
     assert!(
-        a.docs.library_view().follows,
+        a.docs.follows(),
         "the screen has not followed the session yet"
     );
     assert!(
@@ -551,10 +551,7 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
     // each second, ends the wait, and the session gets the document on the screen.
     a.look();
     a.tick();
-    assert!(
-        !a.docs.library_view().follows,
-        "the look of the source ends the wait"
-    );
+    assert!(!a.docs.follows(), "the look of the source ends the wait");
     assert_eq!(tabs(&a).0, ["docs/a.md"]);
     let _ = std::fs::remove_dir_all(&root);
 }

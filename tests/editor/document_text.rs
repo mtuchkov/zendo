@@ -738,7 +738,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
             .waiting()
             .iter()
             .filter_map(|c| match c {
-                zendo::core::app::Cmd::OpenDocument { path, text, .. } => Some((path.display().to_string(), text.is_none())),
+                zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { path, text, .. })) => Some((path.display().to_string(), text.is_none())),
                 _ => None,
             })
             .collect();
@@ -843,7 +843,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
         .waiting()
         .iter()
         .find_map(|c| match c {
-            zendo::core::app::Cmd::OpenDocument { ticket, wrap, .. } => Some((*ticket, wrap.width(""))),
+            zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket, wrap, .. })) => Some((*ticket, wrap.width(""))),
             _ => None,
         })
         .expect("the open asks for one command");
@@ -852,7 +852,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
     kept.update(&zendo::text::markdown::plain(&body), width / 2, None);
     kept.update(&zendo::text::markdown::plain(&body), width, None);
     let made = kept.renders();
-    a.send(Msg::DocumentOpened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)), refused: None });
+    a.send(Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Opened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)), refused: None })));
     assert_eq!(a.docs.library_view().current, Some(&root.join(B)), "the answer opens B");
     assert_eq!(a.docs.writer().renders(), made, "no block is wrapped again");
     let _ = std::fs::remove_dir_all(&root);
@@ -928,7 +928,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     a.open_file(root.join(A));
     a.tick();
     a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(LOADS)));
-    let open = |cmds: &[zendo::core::app::Cmd]| cmds.iter().find_map(|c| if let zendo::core::app::Cmd::OpenDocument { ticket, wrap, .. } = c { Some((*ticket, wrap.width(""))) } else { None });
+    let open = |cmds: &[zendo::core::app::Cmd]| cmds.iter().find_map(|c| if let zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket, wrap, .. })) = c { Some((*ticket, wrap.width(""))) } else { None });
     let (first, wide) = open(a.waiting()).expect("the open");
     let start = a.now.instant;
     let at = |ms: u64| zendo::runtime::clock::at(start + std::time::Duration::from_millis(ms));
@@ -999,7 +999,7 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     let at = |ms: u64| zendo::runtime::clock::at(start + std::time::Duration::from_millis(ms));
     let _ = a.commands_of(Msg::Resize { width: 200, height: 30 }, at(10));
     let asked = a.commands_of(Msg::Tick, at(400));
-    assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::OpenDocument { .. })), "the same code column asks nothing");
+    assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { .. })))), "the same code column asks nothing");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1608,11 +1608,11 @@ async fn an_open_renders_only_the_visible_part() {
     a.tick();
     a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
     let open = a.waiting().iter().find_map(|c| match c {
-        zendo::core::app::Cmd::OpenDocument { ticket, path, text, wrap, visible } => Some(zendo::core::app::Cmd::OpenDocument { ticket: *ticket, path: path.clone(), text: text.clone(), wrap: *wrap, visible: *visible }),
+        zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket, path, text, wrap, visible })) => Some(zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket: *ticket, path: path.clone(), text: text.clone(), wrap: *wrap, visible: *visible }))),
         _ => None,
     });
     let answer = zendo::runtime::perform::perform(open.expect("the open"), &zendo::runtime::perform::Context::new(root.clone()));
-    let made = answer.iter().find_map(|m| if let Msg::DocumentOpened { kept: Some(k), .. } = m { Some(k.renders()) } else { None });
+    let made = answer.iter().find_map(|m| if let Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Opened { kept: Some(k), .. })) = m { Some(k.renders()) } else { None });
     assert!(made.is_some_and(|n| n <= 40), "the runtime renders the blocks of the screen and the margin: {made:?}");
     a.tick();
     assert_eq!(a.docs.library_view().current, Some(&root.join(B)), "the answer opens B");

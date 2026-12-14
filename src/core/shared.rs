@@ -23,8 +23,17 @@ pub mod latest;
 pub use latest::{Latest, Ticket};
 pub mod renamed;
 pub use renamed::renamed;
+pub mod changed;
+pub use changed::Changed;
 pub mod file_op;
 pub use file_op::{FileOp, Refusal};
+pub mod other;
+pub use other::Other;
+pub mod place;
+pub mod rank;
+pub use place::{Place, StepOutput};
+pub mod wrap;
+pub use wrap::{Visible, Wrap};
 
 /// A step of the undo history of the document that waits for its writes: the root takes it,
 /// and the writes hold it until no write of the path waits (UNDO-12).

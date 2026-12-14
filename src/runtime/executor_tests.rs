@@ -188,7 +188,9 @@ async fn next_look(
     let end = tokio::time::Instant::now() + WITHIN;
     loop {
         match tokio::time::timeout_at(end, answers.recv()).await {
-            Ok(Some(Msg::DiskSeen(seen))) => return Some(*seen),
+            Ok(Some(Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::Seen(seen),
+            )))) => return Some(*seen),
             Ok(Some(_)) => {}
             _ => return None,
         }
@@ -221,7 +223,9 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
         .expect("the first look of the source");
     assert_eq!(first.notes.0, 1);
     std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    executor.run(Cmd::LookAtDisk(look));
+    executor.run(Cmd::Docs(crate::core::docs::Cmd::Library(
+        crate::core::library::Cmd::LookAtDisk(look),
+    )));
     let by_core = next_look(&mut answers).await.expect("the look of the core");
     assert_eq!(by_core.notes.0, 2);
     std::fs::remove_file(root.join("docs/b.md")).unwrap();
@@ -1173,7 +1177,10 @@ fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
                 },
             ))]
         }
-        Cmd::LoadNotes { dir, .. } => {
+        Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes {
+            dir,
+            ..
+        })) => {
             PREVIEWS
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1241,12 +1248,14 @@ fn a_cancelled_request_that_waits_does_not_start() {
     executor.run(held_write("before-load"));
     // A folder whose name has 7,003 chars names this load in the list of the fake service.
     let dir = std::path::PathBuf::from("/".repeat(7003));
-    executor.run(Cmd::LoadNotes {
-        ticket,
-        dir,
-        extra: Vec::new(),
-        open: None,
-    });
+    executor.run(Cmd::Docs(crate::core::docs::Cmd::Library(
+        crate::core::library::Cmd::LoadNotes {
+            ticket,
+            dir,
+            extra: Vec::new(),
+            open: None,
+        },
+    )));
     executor.run(
         Cmd::cancel(crate::core::app::Task::Notes, tickets.cancel())
             .expect("the ticket that waits"),

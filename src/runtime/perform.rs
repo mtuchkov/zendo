@@ -98,23 +98,13 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::load(&root));
             vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
-        Cmd::LoadNotes { ticket, dir, extra, open } => match files::load_notes(&context.locks, &dir, (&extra, open.as_deref()), context.large) {
-            Ok((notes, gone, busy)) => vec![Msg::NotesLoaded { ticket, notes, gone, busy }],
-            Err(error) => vec![Msg::NotesFailed { ticket, error }],
-        },
         Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
-        Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(context, ticket, path, text, (wrap, visible))],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Tips { ask, layers } => tips(ask, &layers, context),
-        Cmd::WorktreeDiff { root, wt, base, name } => {
-            let diff = super::tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
-            vec![Msg::WorktreeDiff { wt, diff, name, base }]
-        }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
         Cmd::Syntax { ask, layers } => vec![syntax(ask, &layers, context)],
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
-        Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
         Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
         Cmd::OpenChip { session, ticket, label, path, image } => {
             let opened = disk::open_chip(&path, image, context.opener);
@@ -124,11 +114,6 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let input = disk::recap_input(&root, &context.locks, &candidates, auto, crate::setup::state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
         }
-        // The program gives a look to its source (`Executor::run`); the driver of the tests, which
-        // has no source thread, does it here.
-        Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(super::disk_look::look(&look)))],
-        Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
-        Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
         Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
     })
@@ -191,6 +176,30 @@ fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
         crate::core::docs::Cmd::Editor(ask) => editor(ask),
         crate::core::docs::Cmd::Find(ask) => find(ask, context),
         crate::core::docs::Cmd::Tree(ask) => vec![Msg::Docs(crate::core::docs::News::Tree(tree(ask)))],
+        crate::core::docs::Cmd::Library(ask) => vec![Msg::Docs(crate::core::docs::News::Library(library(ask, context)))],
+    }
+}
+
+/// A command of the library of documents: a load, an open, the folders of a question, a look at the
+/// disk, the hashes of files and of a note, the changes of a worktree. The program gives a look to
+/// its source (`Executor::run`); the driver of the tests, which has no source thread, does it here.
+fn library(ask: crate::core::library::Cmd, context: &Context) -> crate::core::library::News {
+    use crate::core::library::{Cmd as Ask, News};
+    use crate::docs::disk;
+    match ask {
+        Ask::LoadNotes { ticket, dir, extra, open } => match files::load_notes(&context.locks, &dir, (&extra, open.as_deref()), context.large) {
+            Ok((notes, gone, busy)) => News::Loaded { ticket, notes, gone, busy },
+            Err(error) => News::LoadFailed { ticket, error },
+        },
+        Ask::OpenDocument { ticket, path, text, wrap, visible } => files::open_document(context, ticket, path, text, (wrap, visible)),
+        Ask::WorktreeDiff { root, wt, base, name } => {
+            let diff = super::tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
+            News::WorktreeDiff { wt, diff, name, base }
+        }
+        Ask::ListFolders { root, parent } => News::Folders { names: disk::folders_in(&root, &parent), parent },
+        Ask::LookAtDisk(look) => News::Seen(Box::new(super::disk_look::look(&look))),
+        Ask::HashFiles { ticket, root, known } => News::Marked { ticket, marks: disk::changed_files(&root, &context.locks, &known) },
+        Ask::HashNote { body } => News::Hashed { hash: crate::docs::notes::hash_text(&body), body },
     }
 }
 

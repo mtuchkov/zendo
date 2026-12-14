@@ -45,11 +45,6 @@ pub enum Msg {
     /// runtime tells with it a failure that the user sees there, a command that ended by a defect
     /// of zendo and a watch that did not start (COMMAND-2, FAIL-1).
     Status(crate::core::status::Msg),
-    /// The hash of a text of the library, which the runtime made (BUDGET-1).
-    NoteHashed {
-        body: crate::text::shared::Shared,
-        hash: String,
-    },
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     QuestionNotSent {
@@ -65,19 +60,6 @@ pub enum Msg {
         asked: PathBuf,
         at: PathBuf,
     },
-    /// The documents as they are on the disk, the newest first; `gone` are the files from outside
-    /// the notes folder that are there no more.
-    NotesLoaded {
-        ticket: Ticket,
-        notes: Vec<Note>,
-        gone: Vec<PathBuf>,
-        busy: Vec<PathBuf>,
-    },
-    /// The load of the documents failed: the notes folder cannot be read (FAIL-1).
-    NotesFailed {
-        ticket: Ticket,
-        error: String,
-    },
     /// An answer of the runtime to the search of a link, which the root passes on to it (COMP-5,
     /// COMP-6): what the link at a cursor opens (LINK-3, TICKET-1), and whether the program of the
     /// system took a web address (LINK-4, LINK-12).
@@ -86,23 +68,6 @@ pub enum Msg {
     WasRead {
         why: Why,
         text: Option<String>,
-    },
-    /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
-    /// the blocks of its body; no blocks: it could not be read (DOC-9). `refused`: why a file that
-    /// is there could not be read, without its name (S71-21, S71-28).
-    DocumentOpened {
-        ticket: u64,
-        path: PathBuf,
-        read: Option<Box<Note>>,
-        kept: Option<Box<crate::text::markdown::Kept>>,
-        refused: Option<String>,
-    },
-    /// The answer of the open `ticket` of `path`, a file longer than `budget`: it opens from the
-    /// windows of a large document, with that budget, and is not read whole (A6b draft).
-    LargeOpened {
-        ticket: u64,
-        path: PathBuf,
-        budget: u64,
     },
     /// The saved state of zendo and the undo history.
     StateLoaded(Saved),
@@ -119,8 +84,6 @@ pub enum Msg {
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
     /// FONT-35).
     Fonts(crate::core::fonts::Msg),
-    /// What the sync of the notes repository wants the user to know now; none: nothing.
-    SyncLabel(Option<String>),
     /// A message of the music, which the root passes on to the music (COMP-5): the player of the
     /// runtime tells with it that its output plays or died (LOFI-3).
     Music(crate::core::music::Msg),
@@ -158,13 +121,6 @@ pub enum Msg {
         question: crate::agent::api::Question,
         result: Result<String, String>,
     },
-    /// The changes of a worktree, for its recap.
-    WorktreeDiff {
-        wt: PathBuf,
-        diff: String,
-        name: String,
-        base: Option<String>,
-    },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed {
         session: usize,
@@ -176,11 +132,6 @@ pub enum Msg {
     /// A message of the questions of the machine: the trust of the hooks of zendo in the Codex
     /// config (CODEXCLI-6) and the font recipe (CMD-31).
     Codex(crate::core::codex_trust::Msg),
-    /// The folders in a folder of the repository.
-    FoldersListed {
-        parent: String,
-        names: Vec<PathBuf>,
-    },
     /// A message of the base window of the worktree changed view: what git told (FILES-91 to
     /// FILES-95).
     Base(crate::core::base_pick::Msg),
@@ -213,13 +164,6 @@ pub enum Msg {
     RecapInput {
         auto: bool,
         input: Option<Box<crate::docs::disk::RecapInput>>,
-    },
-    /// What a look at the disk found.
-    DiskSeen(Box<crate::docs::disk::Seen>),
-    /// The files whose text differs from the last visit that counted, for the ask `ticket`.
-    FilesMarked {
-        ticket: Ticket,
-        marks: std::collections::BTreeSet<PathBuf>,
     },
     /// What the runtime tells the docs group, which the root passes on to the group (COMP-5,
     /// COMP-6): room for the text of the next save (BUDGET-1), the answer of a scan, a read or a

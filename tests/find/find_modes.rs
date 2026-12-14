@@ -193,8 +193,9 @@ async fn slash_opens_find_where_no_text_is_typed() {
         }),
         ("rename field", false, |a| {
             alt(a, 'b');
-            a.files(zendo::core::app::FilesMsg::Tree {
-                act: zendo::core::app::TreeAct::File(Some("docs/find.md".into()), 'r'),
+            a.files(zendo::core::library::Msg::FileAct {
+                rel: Some("docs/find.md".into()),
+                what: 'r',
                 works: false,
                 at: String::new(),
             });

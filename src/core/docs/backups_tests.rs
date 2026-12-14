@@ -1,6 +1,5 @@
 //! The backups of the docs group: the reloads after a choice.
 use super::*;
-use crate::core::app::Cmd;
 use crate::core::docs::Msg;
 
 // WRITE-7 (S76-22): every load of the docs group looks at the files of failed writes: also the
@@ -38,7 +37,10 @@ fn every_load_looks_at_the_files_of_failed_writes() {
     let extra = |outs: Vec<Out>| {
         outs.into_iter()
             .find_map(|o| {
-                if let Out::Cmd(Cmd::LoadNotes { extra, .. }) = o {
+                if let Out::Do(crate::core::docs::Cmd::Library(
+                    crate::core::library::Cmd::LoadNotes { extra, .. },
+                )) = o
+                {
                     Some(extra)
                 } else {
                     None

@@ -1,22 +1,23 @@
 //! The files and the disk: `project-structure.toml`, and the changes that come from outside
 //! zendo.
-use super::{Effect, Files};
+use super::{Library, Out};
+use crate::core::shared::Changed;
 use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-impl Files {
+impl Library {
     /// `project-structure.toml` as the runtime read it; the reason stays when it does not parse.
-    pub(super) fn structure_loaded(&mut self, now: StructureNow) -> Option<Effect> {
+    pub(super) fn structure_loaded(&mut self, now: StructureNow) -> Option<Out> {
         let mut said = None;
         match now.structure {
             Some(Ok(s)) => {
                 self.structure = Some(s);
                 self.structure_error = None;
                 if now.issues > 0 {
-                    said = Effect::flash(format!(
+                    said = Out::flash(format!(
                         "{}: {} thing(s) zendo does not understand · zendo doctor --fix",
                         structure::FILE,
                         now.issues
@@ -25,7 +26,7 @@ impl Files {
             }
             Some(Err(e)) => {
                 self.structure_error = Some(e.lines().next().unwrap_or("").to_string());
-                said = Effect::flash(format!(
+                said = Out::flash(format!(
                     "{} does not parse · zendo doctor --fix",
                     structure::FILE
                 ));
@@ -149,10 +150,36 @@ impl Files {
         self.follow = Some(self.looks + 1);
     }
 
+    /// The number of the last look that the library asked for.
+    pub fn last_look(&self) -> u64 {
+        self.looks
+    }
+
+    /// When zendo looks next whether the recap of the worktree is out of date; none: now
+    /// (FILES-29).
+    pub fn recap_next(&self) -> Option<std::time::Instant> {
+        let check = self.worktree.recap_check;
+        check.map(|at| at + super::RECAP_EVERY)
+    }
+
     /// The number of a new look that the model asks for now.
     pub(super) fn next_look(&mut self) -> u64 {
         self.looks += 1;
         self.looks
+    }
+
+    /// The look `look` at the disk goes with the notes folder, the open document and the number of
+    /// the next look.
+    pub(super) fn look(&mut self, look: crate::docs::disk::Look) -> Out {
+        let number = self.next_look();
+        let (notes, open) = (self.store.dir.clone(), self.current.clone());
+        let look = crate::docs::disk::Look {
+            notes,
+            open,
+            number,
+            ..look
+        };
+        Out::Do(super::Cmd::LookAtDisk(look))
     }
 
     /// The looks ask about `paths` from now on. True when a path is new: a look has to go now.
@@ -229,24 +256,4 @@ impl Watch {
     pub(super) fn busy(&mut self, busy: Vec<PathBuf>) {
         self.busy = busy;
     }
-}
-
-/// What differs from the look before.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Changed {
-    /// `project-structure.toml` changed.
-    pub structure: bool,
-    /// The notes folder or the open document changed.
-    pub notes: bool,
-    /// The worktree of the active agent session came or went.
-    pub worktree: bool,
-    /// The active agent session is a different one since the look before: the screen follows it.
-    pub follow: bool,
-    /// A path that the screen names came or went.
-    pub absent: bool,
-    /// The head of git moved: a commit, a checkout.
-    pub git: bool,
-    /// The open document came into being in the checkout of the session: the library reads the
-    /// documents again (FILES-44).
-    pub came: bool,
 }

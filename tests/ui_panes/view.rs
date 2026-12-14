@@ -261,7 +261,10 @@ fn first_model(
     let ticket = first
         .into_iter()
         .find_map(|c| {
-            if let zendo::core::app::Cmd::LoadNotes { ticket, .. } = c {
+            if let zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(
+                zendo::core::library::Cmd::LoadNotes { ticket, .. },
+            )) = c
+            {
                 Some(ticket)
             } else {
                 None
@@ -304,12 +307,14 @@ fn visit(
             after(1),
         ),
         (
-            Msg::NotesLoaded {
-                ticket,
-                notes: vec![note],
-                gone: Vec::new(),
-                busy: Vec::new(),
-            },
+            Msg::Docs(zendo::core::docs::News::Library(
+                zendo::core::library::News::Loaded {
+                    ticket,
+                    notes: vec![note],
+                    gone: Vec::new(),
+                    busy: Vec::new(),
+                },
+            )),
             after(2),
         ),
     ];

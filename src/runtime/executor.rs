@@ -124,7 +124,9 @@ impl Executor {
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
         // So is a scan of the tree in the sequence of the source of the tree.
         let command = match command {
-            Cmd::LookAtDisk(look) => return self.sources.borrow().look_now(look),
+            Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LookAtDisk(
+                look,
+            ))) => return self.sources.borrow().look_now(look),
             Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::ScanTree(scan))) => {
                 return self.sources.borrow().scan_now(scan);
             }

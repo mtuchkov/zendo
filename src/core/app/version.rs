@@ -5,7 +5,7 @@ use super::*;
 use crate::docs::tree::worktree;
 use crate::setup::state::LastDoc;
 
-pub use super::peek::{Other, Peek};
+pub use crate::core::shared::Other;
 
 /// The path of a file of the repo without its worktree: `.worktrees/1/docs/a.md` → `docs/a.md`.
 /// None outside the repo, also for a path that goes out of it through `..`.
@@ -81,14 +81,11 @@ pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
         return;
     }
     // The file that the user chose: the one that opens, else the open one (DOC-12).
-    let chosen = app
-        .docs
-        .library_view()
-        .opening
-        .or(app.docs.library_view().current);
-    if let Some(p) = chosen.map(|p| session_path(app, p)).filter(|p| {
-        app.docs.library_view().current != Some(p) || app.docs.library_view().opening.is_some()
-    }) {
+    let chosen = app.docs.chosen_document();
+    if let Some(p) = chosen
+        .map(|p| session_path(app, p))
+        .filter(|p| !app.docs.shows(p))
+    {
         crate::core::app::files::open_file(app, cmds, p);
     }
 }
@@ -100,7 +97,7 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
         return false;
     };
     // The open that waits is dropped too: the session shows its own document (DOC-12).
-    if app.docs.library_view().current != Some(&p) || app.docs.library_view().opening.is_some() {
+    if !app.docs.shows(&p) {
         crate::core::app::files::open_file(app, cmds, p);
     }
     if app.docs.writer().mode() == Mode::Read {
@@ -124,7 +121,7 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
 pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
     // A document without a file is the last document of no session; the document of the session
     // that the user left is not the one of this session before the screen follows (TABS-3).
-    if app.docs.body_of(p).is_none() || app.docs.library_view().follows {
+    if app.docs.body_of(p).is_none() || app.docs.follows() {
         return;
     }
     let (doc, read) = (doc_key(app, p), app.docs.writer().mode() == Mode::Read);
@@ -183,19 +180,6 @@ pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
     crate::core::app::note_tabs::rename_tabs(app, old, new, sessions);
 }
 
-/// A message of the held key; the ticket of the read that it starts.
-fn peek_msg(app: &mut App, cmds: &mut Commands, msg: super::peek::Msg) -> Option<Ticket> {
-    crate::core::app::docs_calls::files(app, cmds, FilesMsg::Peek(msg))
-        .into_iter()
-        .find_map(|e| {
-            if let Effect::Peek(ticket) = e {
-                Some(ticket)
-            } else {
-                None
-            }
-        })
-}
-
 /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
 pub(crate) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
     // The note of the document in the last commit of `main`, or in the main checkout on disk
@@ -205,15 +189,7 @@ pub(crate) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
         .library_view()
         .current
         .and_then(|p| doc_rel(app, p));
-    let Some(ticket) = peek_msg(
-        app,
-        cmds,
-        super::peek::Msg::Hold {
-            other,
-            at: app.now.instant,
-            doc: doc.is_some(),
-        },
-    ) else {
+    let Some(ticket) = crate::core::app::library::peek_hold(app, cmds, other, doc.is_some()) else {
         return;
     };
     let Some(doc) = doc else { return };
@@ -238,49 +214,38 @@ pub(crate) fn peeked(
     ticket: Ticket,
     text: Option<String>,
 ) {
+    // The library keeps the text while the key of `other` is held (FILES-45, FILES-48).
     let doc = app
         .docs
         .library_view()
         .current
-        .and_then(|p| doc_rel(app, p))
-        .filter(|_| app.docs.library_view().peek == Some(other));
-    let note = doc.zip(text).map(|(doc, body)| {
-        let title = notes::title_of(&body).unwrap_or_else(|| doc.clone());
-        Note::new(app.cfg.root.join(&doc), title, None, app.now.local, body)
-    });
-    peek_msg(
-        app,
-        cmds,
-        super::peek::Msg::Read {
-            ticket,
-            note: note.map(Box::new),
-        },
-    );
+        .and_then(|p| doc_rel(app, p));
+    crate::core::app::library::peek_read(app, cmds, (ticket, other), (doc, text));
 }
 
 /// `peek_key`; a key that ended a peek has the rows of the version that shows again in the model
 /// before it moves in them (DOC-2, FILES-45).
 pub(crate) fn peek_key_fit(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
-    let peeking = app.docs.library_view().peek.is_some();
-    if peek_key(app, cmds, k) {
+    let (up, ended) = peek_key(app, cmds, k);
+    if up {
         return true;
     }
-    if peeking && app.docs.library_view().peek.is_none() {
+    if ended {
         crate::core::app::fit::fit(app, cmds);
     }
     false
 }
 
 /// A key event while `m` or `u` is held: its release or another key ends the hold. True when
-/// the event is done with.
-pub(crate) fn peek_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
+/// the event is done with, and true when the hold ended (`Out::PeekEnded`).
+fn peek_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> (bool, bool) {
     let up = k.kind == ratatui::crossterm::event::KeyEventKind::Release;
     let held = matches!(
         app.keys.get::<crate::keys::ReadAct>(k),
         Some(crate::keys::ReadAct::PeekMain | crate::keys::ReadAct::PeekDisk)
     );
-    peek_msg(app, cmds, super::peek::Msg::Key { up, held });
-    up
+    let ended = crate::core::app::library::peek_key(app, cmds, up, held);
+    (up, ended)
 }
 
 /// The time at which the held key counts as up, when no auto-repeat comes before.
@@ -290,7 +255,7 @@ pub(crate) fn peek_ends_at(app: &App) -> Option<Instant> {
 
 /// No auto-repeat of the held key came for a while: it is up (FILES-46).
 pub(crate) fn peek_tick(app: &mut App, cmds: &mut Commands) {
-    peek_msg(app, cmds, super::peek::Msg::Tick(app.now.instant));
+    crate::core::app::library::peek_tick(app, cmds);
 }
 
 /// The last document of the active session in its checkout, while it exists there (FILES-51).

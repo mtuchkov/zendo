@@ -25,7 +25,13 @@ pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
             match event::poll(Duration::from_millis(100)) {
                 Ok(true) => match event::read() {
                     Ok(event) => {
-                        if tx.send(Input { event, read: Instant::now() }).is_err() {
+                        if tx
+                            .send(Input {
+                                event,
+                                read: Instant::now(),
+                            })
+                            .is_err()
+                        {
                             return;
                         }
                     }
@@ -62,7 +68,10 @@ pub struct Start {
 /// The start plays the music (LOFI-11): it opens its output `music` here, not in `init`, so tests
 /// of the core play nothing, and the tip menu starts: their commands go after the first commands
 /// of the core.
-pub(super) fn started(app: &mut App, music: crate::core::music::Output) -> Vec<crate::core::app::Cmd> {
+pub(super) fn started(
+    app: &mut App,
+    music: crate::core::music::Output,
+) -> Vec<crate::core::app::Cmd> {
     let ((), commands) = super::stepped(crate::core::app::step::run(app, |app, cmds| {
         crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(music));
         crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
@@ -87,7 +96,12 @@ fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
 /// The executor that `build` makes, and what the start of the program hands over to it: the
 /// first commands of the core start, and the answer of the update check comes as a message. A
 /// test gives its own `build`, with fake services, and runs the rest as the program does.
-pub(super) fn begin_with(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>, build: fn(&App, mpsc::UnboundedSender<Msg>) -> Executor) -> Executor {
+pub(super) fn begin_with(
+    app: &App,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+    build: fn(&App, mpsc::UnboundedSender<Msg>) -> Executor,
+) -> Executor {
     let executor = build(app, results.clone());
     if let Some(telemetry) = start.telemetry.take() {
         executor.set_telemetry(telemetry);
@@ -105,16 +119,39 @@ pub(super) fn begin_with(app: &App, start: &mut Start, results: mpsc::UnboundedS
 
 /// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
 /// protocol, so that the first fit has that size.
-pub(super) fn told_the_terminal(app: &mut App, executor: &Executor, size: Option<ratatui::layout::Size>) {
+pub(super) fn told_the_terminal(
+    app: &mut App,
+    executor: &Executor,
+    size: Option<ratatui::layout::Size>,
+) {
     if let Some(size) = size {
-        send(app, executor, Msg::Resize { width: size.width, height: size.height });
+        send(
+            app,
+            executor,
+            Msg::Resize {
+                width: size.width,
+                height: size.height,
+            },
+        );
     }
-    send(app, executor, Msg::Keyboard { legacy: !super::kitty() });
+    send(
+        app,
+        executor,
+        Msg::Keyboard {
+            legacy: !super::kitty(),
+        },
+    );
 }
 
 /// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
 /// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
-pub(super) fn open_screen<B>((term, out, hold): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static, crate::runtime::frames::Hold)) -> Screen
+pub(super) fn open_screen<B>(
+    (term, out, hold): (
+        ratatui::Terminal<B>,
+        impl std::io::Write + Send + 'static,
+        crate::runtime::frames::Hold,
+    ),
+) -> Screen
 where
     B: ratatui::backend::Backend + Send + 'static,
     B::Error: 'static,
@@ -129,7 +166,10 @@ where
 pub(super) fn tell_the_sync(start: &Start, results: &mpsc::UnboundedSender<Msg>) {
     if let Some(syncer) = &start.syncer {
         let told = results.clone();
-        syncer.tell(Box::new(move |label| drop(told.send(Msg::SyncLabel(label)))));
+        syncer.tell(Box::new(move |label| {
+            drop(told.send(Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::Sync(label),
+            ))))
+        }));
     }
 }
-

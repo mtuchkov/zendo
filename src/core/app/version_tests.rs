@@ -6,7 +6,10 @@ fn open_in(cmds: &Commands) -> u64 {
     cmds.files
         .iter()
         .find_map(|c| {
-            if let Cmd::OpenDocument { ticket, .. } = c {
+            if let Cmd::Docs(crate::core::docs::Cmd::Library(
+                crate::core::library::Cmd::OpenDocument { ticket, .. },
+            )) = c
+            {
                 Some(*ticket)
             } else {
                 None
@@ -22,13 +25,16 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
     let mut app = crate::core::app::new::tests::app();
     app.cfg.root = PathBuf::from("/r");
     let _ = app.docs.update(
-        crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Seen {
-            seen: Box::new(crate::docs::disk::Seen {
+        crate::core::docs::Msg::Library(crate::core::library::Msg::Session(1)),
+        app.now,
+    );
+    let _ = app.docs.update(
+        crate::core::docs::Msg::Library(crate::core::library::Msg::Seen(Box::new(
+            crate::docs::disk::Seen {
                 worktrees: [1, 2].into(),
                 ..Default::default()
-            }),
-            session: 1,
-        }),
+            },
+        ))),
         app.now,
     );
     app.state.session = 1;
@@ -39,17 +45,20 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
     let ticket = open_in(&cmds);
-    crate::core::app::files_open::document_opened(
+    crate::core::app::files::library_news(
         &mut app,
         &mut cmds,
-        ticket,
-        a.clone(),
-        Some(Box::new(Note::of(
-            &a,
-            "# a\n".to_string(),
-            chrono::Local::now(),
-        ))),
-        None,
+        crate::core::library::News::Opened {
+            ticket,
+            path: a.clone(),
+            read: Some(Box::new(Note::of(
+                &a,
+                "# a\n".to_string(),
+                chrono::Local::now(),
+            ))),
+            kept: None,
+            refused: None,
+        },
     );
     assert_eq!(app.docs.library_view().current, Some(&a));
     let mut cmds = Commands::default();
@@ -74,17 +83,20 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
     let ticket = open_in(&cmds);
-    crate::core::app::files_open::document_opened(
+    crate::core::app::files::library_news(
         &mut app,
         &mut cmds,
-        ticket,
-        a.clone(),
-        Some(Box::new(Note::of(
-            &a,
-            "# a\n".to_string(),
-            chrono::Local::now(),
-        ))),
-        None,
+        crate::core::library::News::Opened {
+            ticket,
+            path: a.clone(),
+            read: Some(Box::new(Note::of(
+                &a,
+                "# a\n".to_string(),
+                chrono::Local::now(),
+            ))),
+            kept: None,
+            refused: None,
+        },
     );
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, b);

@@ -33,20 +33,12 @@ impl Cmd {
     /// The task of a command that answers a request with a ticket, which a cancel names.
     pub fn task(&self) -> Option<(Task, Ticket)> {
         match self {
-            Cmd::LoadNotes { ticket, .. } => Some((Task::Notes, *ticket)),
-            Cmd::HashFiles { ticket, .. } => Some((Task::Marks, *ticket)),
-            Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Preview {
-                ticket,
-                ..
-            })) => Some((Task::Preview, *ticket)),
+            // The docs group names the task of the command of each of its children.
+            Cmd::Docs(cmd) => cmd.task(),
             Cmd::Read {
                 why: Why::Peek(_, ticket),
                 ..
             } => Some((Task::Peek, *ticket)),
-            Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read {
-                ticket,
-                ..
-            })) => Some((Task::Head, *ticket)),
             Cmd::Read {
                 why: Why::Step { ticket, .. },
                 ..
@@ -62,10 +54,6 @@ impl Cmd {
                 let (doc, part, ticket) = command.cancel_key();
                 Some((Task::Large(doc, part), ticket))
             }
-            Cmd::Docs(crate::core::docs::Cmd::Tabs {
-                session,
-                ask: crate::core::tabs::Cmd::Whose { ticket, .. },
-            }) => Some((Task::TabsWhose(*session), *ticket)),
             _ => None,
         }
     }

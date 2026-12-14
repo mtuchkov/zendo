@@ -4,7 +4,8 @@ use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::agent::Event;
-use zendo::core::app::{FilePrompt, Focus, Mode};
+use zendo::core::app::{Focus, Mode};
+use zendo::core::library::prompt::FilePrompt;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 

@@ -41,8 +41,7 @@ pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>)
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
-    let said = crate::core::app::docs_calls::files(app, cmds, crate::core::app::FilesMsg::StepNote(d));
-    if !said.contains(&Effect::Stepped) {
+    if !crate::core::app::library::step_note(app, cmds, d) {
         return;
     }
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToStart));

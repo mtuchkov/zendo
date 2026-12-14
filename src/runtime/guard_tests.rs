@@ -55,19 +55,21 @@ fn a_write_that_panics_answers_with_its_failure() {
 #[test]
 fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
     let wrap = crate::core::app::Wrap::Prose(80);
-    let open = failed(Cmd::OpenDocument {
-        ticket: 7,
-        path: "/r/a.md".into(),
-        text: Some("a secret text".into()),
-        wrap,
-        visible: crate::core::app::Visible {
-            line: 0,
-            lead: 0,
-            height: 10,
+    let open = failed(Cmd::Docs(crate::core::docs::Cmd::Library(
+        crate::core::library::Cmd::OpenDocument {
+            ticket: 7,
+            path: "/r/a.md".into(),
+            text: Some("a secret text".into()),
+            wrap,
+            visible: crate::core::app::Visible {
+                line: 0,
+                lead: 0,
+                height: 10,
+            },
         },
-    });
+    )));
     assert!(
-        matches!(&open[..], [Msg::DocumentOpened { ticket: 7, kept: None, read: None, .. }, Msg::Status(crate::core::status::Msg::CommandFailed { command, error })] if command == "OpenDocument" && error.contains("a defect in a command")),
+        matches!(&open[..], [Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Opened { ticket: 7, kept: None, read: None, .. })), Msg::Status(crate::core::status::Msg::CommandFailed { command, error })] if command == "OpenDocument" && error.contains("a defect in a command")),
         "{open:?}"
     );
     let tips = failed(Cmd::Tips {
@@ -166,15 +168,6 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
             && told(&files),
         "{files:?}"
     );
-    let folders = failed(Cmd::ListFolders {
-        root: "/r".into(),
-        parent: "docs".into(),
-    });
-    assert!(
-        matches!(&folders[..], [Msg::FoldersListed { parent, .. }, _] if parent == "docs")
-            && told(&folders),
-        "{folders:?}"
-    );
     let recap = failed(Cmd::RecapInput {
         root: "/r".into(),
         candidates: Vec::new(),
@@ -201,21 +194,50 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
             && told(&dropped),
         "{dropped:?}"
     );
-    let marks = failed(Cmd::HashFiles {
-        ticket: crate::core::app::Latest::<()>::default().start().0,
-        root: "/r".into(),
-        known: Vec::new(),
-    });
-    assert!(
-        matches!(&marks[..], [Msg::FilesMarked { .. }, _]),
-        "{marks:?}"
-    );
     let structure = failed(Cmd::Docs(crate::core::docs::Cmd::Tree(
         crate::core::tree::Cmd::LoadStructure { root: "/r".into() },
     )));
     assert!(
         matches!(&structure[..], [Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Structure(now)))] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))),
         "{structure:?}"
+    );
+}
+
+// COMMAND-2, FAIL-1 (R2C-20): each command of the library whose answer it waits for gives that
+// answer when it panics, with the failure beside it: the folders of a question, the marks of the
+// tree.
+#[test]
+fn each_command_of_the_library_with_an_answer_gives_it_when_it_panics() {
+    let told = |messages: &[Msg]| matches!(messages.last(), Some(Msg::Status(crate::core::status::Msg::CommandFailed { error, .. })) if error.contains("a defect in a command"));
+    let folders = failed(Cmd::Docs(crate::core::docs::Cmd::Library(
+        crate::core::library::Cmd::ListFolders {
+            root: "/r".into(),
+            parent: "docs".into(),
+        },
+    )));
+    assert!(
+        matches!(&folders[..], [Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Folders { parent, .. })), _] if parent == "docs")
+            && told(&folders),
+        "{folders:?}"
+    );
+    let marks = failed(Cmd::Docs(crate::core::docs::Cmd::Library(
+        crate::core::library::Cmd::HashFiles {
+            ticket: crate::core::app::Latest::<()>::default().start().0,
+            root: "/r".into(),
+            known: Vec::new(),
+        },
+    )));
+    assert!(
+        matches!(
+            &marks[..],
+            [
+                Msg::Docs(crate::core::docs::News::Library(
+                    crate::core::library::News::Marked { .. }
+                )),
+                _
+            ]
+        ),
+        "{marks:?}"
     );
 }
 
@@ -242,9 +264,13 @@ fn a_set_of_a_font_that_panics_gives_its_answer() {
 fn a_look_and_a_scan_that_panic_send_their_failure() {
     use crate::docs::tree::{Scan, Want};
     let (sink, mut answers) = tokio::sync::mpsc::unbounded_channel();
-    caught(&sink, &Cmd::LookAtDisk(Default::default()), || {
-        panic!("a defect in a look")
-    });
+    caught(
+        &sink,
+        &Cmd::Docs(crate::core::docs::Cmd::Library(
+            crate::core::library::Cmd::LookAtDisk(Default::default()),
+        )),
+        || panic!("a defect in a look"),
+    );
     let look = answers.try_recv();
     assert!(
         matches!(&look, Ok(Msg::Status(crate::core::status::Msg::CommandFailed { command, error })) if command == "LookAtDisk" && error.contains("a defect in a look")),

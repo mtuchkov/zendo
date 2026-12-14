@@ -332,8 +332,9 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
         tool_line(&mut a).contains("[x] open document"),
         "back from the float: the choice is there"
     );
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some(A.into()),
+        what: 'r',
         works: false,
         at: String::new(),
     });
@@ -369,8 +370,9 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     select_open_document(&mut a);
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some("docs/f".into()),
+        what: 'r',
         works: false,
         at: String::new(),
     });

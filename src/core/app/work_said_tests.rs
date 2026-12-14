@@ -209,7 +209,10 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let tickets: Vec<_> = asked
         .iter()
         .filter_map(|c| {
-            if let Cmd::HashFiles { ticket, .. } = c {
+            if let Cmd::Docs(crate::core::docs::Cmd::Library(
+                crate::core::library::Cmd::HashFiles { ticket, .. },
+            )) = c
+            {
                 Some(*ticket)
             } else {
                 None
@@ -229,18 +232,22 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let at = crate::testing::now();
     crate::core::app::step::update(
         &mut app,
-        Msg::FilesMarked {
-            ticket: newer,
-            marks: [std::path::PathBuf::from("new.md")].into(),
-        },
+        Msg::Docs(crate::core::docs::News::Library(
+            crate::core::library::News::Marked {
+                ticket: newer,
+                marks: [std::path::PathBuf::from("new.md")].into(),
+            },
+        )),
         at,
     );
     crate::core::app::step::update(
         &mut app,
-        Msg::FilesMarked {
-            ticket: older,
-            marks: [std::path::PathBuf::from("old.md")].into(),
-        },
+        Msg::Docs(crate::core::docs::News::Library(
+            crate::core::library::News::Marked {
+                ticket: older,
+                marks: [std::path::PathBuf::from("old.md")].into(),
+            },
+        )),
         at,
     );
     assert_eq!(

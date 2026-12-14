@@ -26,7 +26,10 @@ pub fn make_repo(dir: &Path) {
 
 /// A repository with the given files.
 pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-{name}-{}", zendo::runtime::test_folder::tag())));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-ui-{name}-{}",
+        zendo::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&d);
     make_repo(&d);
     for (path, text) in files {
@@ -70,7 +73,10 @@ pub fn app_with_keys(root: &Path, keys: &str) -> App {
 /// The app of `cfg` whose config names the keymap file with `keys`, as a start reads it.
 #[allow(dead_code)]
 pub fn app_with_keys_of(cfg: zendo::core::app::Config, keys: &str) -> App {
-    let (keymap, config_file) = (cfg.root.join("keymap.toml"), cfg.root.join("zendo-config.toml"));
+    let (keymap, config_file) = (
+        cfg.root.join("keymap.toml"),
+        cfg.root.join("zendo-config.toml"),
+    );
     std::fs::write(&keymap, keys).unwrap();
     std::fs::write(&config_file, format!("keymap = \"{}\"\n", keymap.display())).unwrap();
     App::new(cfg).unwrap()
@@ -78,7 +84,14 @@ pub fn app_with_keys_of(cfg: zendo::core::app::Config, keys: &str) -> App {
 
 /// `app` on a machine whose start measures the actions (`stats` of the user, RESP-1).
 pub fn measured_app(root: &Path) -> App {
-    App::on_machine(config(root), zendo::core::app::Machine { measured: true, ..zendo::runtime::machine() }).unwrap()
+    App::on_machine(
+        config(root),
+        zendo::core::app::Machine {
+            measured: true,
+            ..zendo::runtime::machine()
+        },
+    )
+    .unwrap()
 }
 
 pub fn app(root: &Path) -> App {
@@ -89,16 +102,38 @@ pub fn app(root: &Path) -> App {
 /// A look at the disk that tells the branch `branch` of the main checkout: the repository of a
 /// test has no branch that git tells.
 pub fn on_branch(app: &mut App, branch: &str) {
-    let look = zendo::core::app::sub::subscriptions(app).into_iter().find_map(|sub| if let zendo::core::app::Sub::Disk(look) = sub { Some(look) } else { None }).expect("the look of the disk");
+    let look = zendo::core::app::sub::subscriptions(app)
+        .into_iter()
+        .find_map(|sub| {
+            if let zendo::core::app::Sub::Disk(look) = sub {
+                Some(look)
+            } else {
+                None
+            }
+        })
+        .expect("the look of the disk");
     let branches = vec![(app.cfg.root.clone(), Some(branch.to_string()))];
-    app.send(zendo::core::app::Msg::DiskSeen(Box::new(zendo::docs::disk::Seen { branches, ..zendo::runtime::disk_look::look(&look) })));
+    app.send(zendo::core::app::Msg::Docs(
+        zendo::core::docs::News::Library(zendo::core::library::News::Seen(Box::new(
+            zendo::docs::disk::Seen {
+                branches,
+                ..zendo::runtime::disk_look::look(&look)
+            },
+        ))),
+    ));
 }
 
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| app.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
+    (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| buf[(x, y)].symbol().to_string())
+                .collect::<String>()
+        })
+        .collect()
 }
 
 /// The rows of one frame drawn at `at`, in place of the time of now.
@@ -106,12 +141,21 @@ pub fn draw_at(app: &mut App, w: u16, h: u16, at: zendo::core::app::At) -> Vec<S
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| app.draw_at(f, at)).unwrap();
     let buf = term.backend().buffer().clone();
-    (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
+    (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| buf[(x, y)].symbol().to_string())
+                .collect::<String>()
+        })
+        .collect()
 }
 
 /// The status bar of a screen: the row under the rule, the last row (PANES-49).
 pub fn status_bar(rows: &[String]) -> String {
-    let rule = rows.iter().rposition(|r| r.starts_with("────")).expect("the rule over the status bar");
+    let rule = rows
+        .iter()
+        .rposition(|r| r.starts_with("────"))
+        .expect("the rule over the status bar");
     rows[rule + 1].clone()
 }
 
@@ -120,11 +164,27 @@ pub fn status_bar(rows: &[String]) -> String {
 pub fn select_open_document(app: &mut App) {
     use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
     draw(app, 160, 40);
-    let r = app.screen().doc_line().expect("the tool `open document` under the chat input");
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        app.on_mouse(MouseEvent { kind, column: r.x, row: r.y, modifiers: KeyModifiers::NONE });
+    let r = app
+        .screen()
+        .doc_line()
+        .expect("the tool `open document` under the chat input");
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        app.on_mouse(MouseEvent {
+            kind,
+            column: r.x,
+            row: r.y,
+            modifiers: KeyModifiers::NONE,
+        });
     }
-    assert!(draw(app, 160, 40).iter().any(|r| r.contains("[x] open document")), "the tool is selected");
+    assert!(
+        draw(app, 160, 40)
+            .iter()
+            .any(|r| r.contains("[x] open document")),
+        "the tool is selected"
+    );
 }
 
 pub fn key(app: &mut App, code: KeyCode) {
@@ -156,12 +216,34 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     app.focus_on(zendo::core::app::Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
-    let send = app.keys.keys_of(zendo::keys::Pane::Chat, "send").first().copied().expect("a send key").first;
-    let modifiers = [(send.ctrl, KeyModifiers::CONTROL), (send.alt, KeyModifiers::ALT), (send.shift, KeyModifiers::SHIFT)].into_iter().filter(|(on, _)| *on).fold(KeyModifiers::NONE, |all, (_, m)| all | m);
+    let send = app
+        .keys
+        .keys_of(zendo::keys::Pane::Chat, "send")
+        .first()
+        .copied()
+        .expect("a send key")
+        .first;
+    let modifiers = [
+        (send.ctrl, KeyModifiers::CONTROL),
+        (send.alt, KeyModifiers::ALT),
+        (send.shift, KeyModifiers::SHIFT),
+    ]
+    .into_iter()
+    .filter(|(on, _)| *on)
+    .fold(KeyModifiers::NONE, |all, (_, m)| all | m);
     let asked = asked.unwrap_or_else(|| app.now().instant);
-    app.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(send.code, modifiers)), asked);
+    app.input(
+        ratatui::crossterm::event::Event::Key(KeyEvent::new(send.code, modifiers)),
+        asked,
+    );
     let key = zendo::core::app::session_key(app.state.session);
-    assert!(app.agent.threads().get(&key).is_some_and(|t| t.busy == Some(asked)), "the turn runs");
+    assert!(
+        app.agent
+            .threads()
+            .get(&key)
+            .is_some_and(|t| t.busy == Some(asked)),
+        "the turn runs"
+    );
     app.focus_on(focus);
 }
 
@@ -201,10 +283,22 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
 /// The read view of the note pane draws the rows `model` of the whole view: its window, the screen
 /// and a screen above and below it, has the rows of `model` there, and the view has their number.
 pub fn read_view_is(app: &App, model: &[String], when: &str) {
-    let area = zendo::core::ui::layout(app, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
-    let shown = zendo::core::ui::read_plan(app, zendo::core::editor::Pass::Front, area).shown.expect("the read view shows the note");
-    assert_eq!(shown.total, model.len(), "{when}: as many rows as the model");
-    assert_eq!(shown.text[..], model[shown.rows()], "{when}: the rows of the window are the rows of the model");
+    let area = zendo::core::ui::layout(app, zendo::core::editor::Pass::Front)
+        .note_area()
+        .expect("the note pane shows");
+    let shown = zendo::core::ui::read_plan(app, zendo::core::editor::Pass::Front, area)
+        .shown
+        .expect("the read view shows the note");
+    assert_eq!(
+        shown.total,
+        model.len(),
+        "{when}: as many rows as the model"
+    );
+    assert_eq!(
+        shown.text[..],
+        model[shown.rows()],
+        "{when}: the rows of the window are the rows of the model"
+    );
 }
 
 /// A time ahead of the clock of the driver, for a test that marks its own times of the input and
@@ -225,7 +319,9 @@ pub fn after_a_pause(a: &mut App, pause: Duration) {
 /// answer, with the ticket of the click (S81-74).
 #[allow(dead_code)]
 pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
-    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), line, None));
+    a.alone(|app, cmds| {
+        zendo::core::app::steps::open_step_file(app, cmds, place.into(), line, None)
+    });
     a.settle();
 }
 
@@ -234,10 +330,16 @@ pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
 /// program.
 pub fn follow_out(a: &mut App) {
     for _ in 0..2000 {
-        let at = zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "follow").and_then(|(_, at)| at);
+        let at = zendo::core::app::wake::timers(a)
+            .into_iter()
+            .find(|(name, _)| *name == "follow")
+            .and_then(|(_, at)| at);
         let Some(at) = at else { return };
         let now = a.now.instant;
-        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at.max(now + Duration::from_millis(20))));
+        a.send_at(
+            zendo::core::app::Msg::Tick,
+            zendo::runtime::clock::at(at.max(now + Duration::from_millis(20))),
+        );
     }
     panic!("the scroll of the transcript to the end does not end");
 }

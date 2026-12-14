@@ -111,11 +111,7 @@ fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
     };
     crate::core::app::work::base_moved(app, cmds);
     if worktree {
-        crate::core::app::files_apply::docs_msg(
-            app,
-            cmds,
-            crate::core::docs::Msg::Files(FilesMsg::RecapAgain),
-        );
+        crate::core::app::library::recap_again(app, cmds);
     }
 }
 

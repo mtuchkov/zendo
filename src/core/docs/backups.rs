@@ -5,7 +5,7 @@
 use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;
-use crate::core::app::{Effect, FilesMsg};
+use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
 use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
 use crate::core::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
 use chrono::{DateTime, Local};
@@ -46,7 +46,7 @@ impl Docs {
                 }
                 Vec::new()
             }
-            ConflictsOut::Flash(text) => vec![Out::Files(Effect::Flash(text))],
+            ConflictsOut::Flash(text) => vec![Out::Library(LibraryOut::Flash(text))],
             ConflictsOut::Unsaved(path) => {
                 crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
                 Vec::new()
@@ -69,7 +69,7 @@ impl Docs {
     /// the file holds it (S74-14).
     fn apart(&mut self, path: PathBuf, chosen: Option<String>, at: DateTime<Local>) -> Vec<Out> {
         if let Some(chosen) = &chosen {
-            self.files.update(FilesMsg::HasText { path: path.clone(), body: chosen.as_str().into(), at });
+            self.library.update(LibraryMsg::HasText { path: path.clone(), body: chosen.as_str().into(), at });
         }
         let latest = self.writes.text_of(&path).map(|(_, latest)| latest.to_string());
         match latest.filter(|latest| Some(latest) != chosen.as_ref()) {
@@ -91,7 +91,7 @@ impl Docs {
         let outs = self.writes_update(WritesMsg::Unknown(path.clone()));
         match outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None }) {
             Some((body, base)) => vec![super::loads::write(self, path, body, (base, false, false))],
-            None => self.files.update(FilesMsg::Reload).into_iter().flat_map(|effect| said(self, effect)).collect(),
+            None => self.library.update(LibraryMsg::Reload).into_iter().flat_map(|effect| said(self, effect)).collect(),
         }
     }
 
@@ -124,13 +124,13 @@ impl Docs {
             Some(merged) => {
                 let mut said = self.take(path.clone(), merged.clone(), at);
                 said.extend(self.write_on(path, merged, chosen, at));
-                said.push(Out::Files(Effect::Flash(format!("{name}: the edits since the question went onto the version that stays"))));
+                said.push(Out::Library(LibraryOut::Flash(format!("{name}: the edits since the question went onto the version that stays"))));
                 said
             }
             None => {
                 self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: Some(chosen) });
                 let mut said = self.keep_both(path, latest, true);
-                said.push(Out::Files(Effect::Flash(format!("{name}: the edits since the question meet the version that stays: zendo keeps them in {name}~~ and asks again"))));
+                said.push(Out::Library(LibraryOut::Flash(format!("{name}: the edits since the question meet the version that stays: zendo keeps them in {name}~~ and asks again"))));
                 said
             }
         }
@@ -140,7 +140,7 @@ impl Docs {
     fn take(&mut self, path: PathBuf, text: String, at: DateTime<Local>) -> Vec<Out> {
         let own = text.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Take { path: path.clone(), text: own });
-        self.files.update(FilesMsg::HasText { path, body: text.into(), at });
+        self.library.update(LibraryMsg::HasText { path, body: text.into(), at });
         Vec::new()
     }
 
@@ -148,18 +148,18 @@ impl Docs {
     fn write_on(&mut self, path: PathBuf, body: String, base: String, at: DateTime<Local>) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: Some(base.clone()), write: true, text: Some(body.clone()) });
         let body = crate::text::shared::Shared::from(body);
-        self.files.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
+        self.library.update(LibraryMsg::HasText { path: path.clone(), body: body.clone(), at });
         vec![super::loads::write(self, path, body, (Some(base.into()), false, false))]
     }
 
     /// The user kept a file with no text: the text that waits stays in the editor, not saved.
     fn no_text_chosen(&mut self, path: PathBuf, waited: bool) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
-        let mut told: Vec<Out> = self.files.update(FilesMsg::Reload).into_iter().flat_map(|effect| said(self, effect)).collect();
+        let mut told: Vec<Out> = self.library.update(LibraryMsg::Reload).into_iter().flat_map(|effect| said(self, effect)).collect();
         if waited {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
-            told.push(Out::Files(Effect::Flash(format!("{name}: the version that stays has no text: the text of zendo is only in the editor, not saved"))));
+            told.push(Out::Library(LibraryOut::Flash(format!("{name}: the version that stays has no text: the text of zendo is only in the editor, not saved"))));
         }
         told
     }
@@ -169,7 +169,7 @@ impl Docs {
     /// keeps both: the text of zendo goes beside the file, and the writes wait (WRITE-18).
     fn loaded_into_editors(&mut self) -> Vec<Out> {
         let docs = self.writer.written_docs().into_iter().filter(|path| !self.writes.waits(path) && !self.conflicts.holds(path));
-        let changes: Vec<_> = docs.filter_map(|path| self.files.text_of(&path).map(|text| (path, text))).collect();
+        let changes: Vec<_> = docs.filter_map(|path| self.library.text_of(&path).map(|text| (path, text))).collect();
         let mut said = Vec::new();
         for (path, text) in changes {
             let meets = self.writer.unsaved_of(&path).filter(|(saved, own)| crate::text::merge3::meet(saved, own, &text));
@@ -185,7 +185,7 @@ impl Docs {
     /// the file wait for the choice (WRITE-19, WRITE-26). `chosen`: the file holds the version
     /// that the user chose (S74-22).
     fn keep_both(&mut self, path: PathBuf, own: String, chosen: bool) -> Vec<Out> {
-        let disk = self.files.body_of(&path).map(str::to_string);
+        let disk = self.library.body_of(&path).map(str::to_string);
         self.writes_update(WritesMsg::Hold { path: path.clone(), text: Some(own.clone()), disk });
         let outs = self.conflicts.update(ConflictsMsg::Keep { path, text: own, chosen });
         let said = |out| match out {

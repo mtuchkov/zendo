@@ -29,7 +29,7 @@ fn cancels(cmds: crate::core::app::Commands) -> Vec<(Task, Ticket)> {
 // the delta and the held key of the other version.
 #[test]
 fn the_root_gives_each_cancel_with_its_field() {
-    use crate::core::app::{Commands, FilesMsg};
+    use crate::core::app::{Commands};
     use crate::core::work::Msg as WorkMsg;
     let mut app = crate::core::app::new::tests::app();
     let ticket = crate::core::app::Latest::<()>::default().start().0;
@@ -57,11 +57,11 @@ fn the_root_gives_each_cancel_with_its_field() {
     work(&mut app, &mut cmds, WorkMsg::Toggle);
     assert_eq!(cancels(cmds), [(Task::Head, asked)]);
     // The held key of the other version: the hold starts a read, and the end of the hold cancels it.
-    use crate::core::app::peek::{Msg as Peek, Other};
+    use crate::core::shared::Other;
     let mut cmds = Commands::default();
-    let held = crate::core::app::docs_calls::files(&mut app, &mut cmds, FilesMsg::Peek(Peek::Hold { other: Other::Main, at, doc: true }));
-    let read = held.into_iter().find_map(|e| if let crate::core::app::Effect::Peek(ticket) = e { Some(ticket) } else { None }).expect("a read");
+    let held = crate::core::app::library::ask(&mut app, &mut cmds, crate::core::library::Msg::PeekHold { other: Other::Main, at, doc: true });
+    let read = held.into_iter().find_map(|e| if let crate::core::library::Out::Peek(ticket) = e { Some(ticket) } else { None }).expect("a read");
     let mut cmds = Commands::default();
-    crate::core::app::docs_calls::files(&mut app, &mut cmds, FilesMsg::Peek(Peek::End));
+    crate::core::app::library::ask(&mut app, &mut cmds, crate::core::library::Msg::PeekKey { up: true, held: true });
     assert_eq!(cancels(cmds), [(Task::Peek, read)]);
 }

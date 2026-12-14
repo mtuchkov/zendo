@@ -12,10 +12,31 @@ fn each_part_of_the_view_of_a_click_counts() {
     use crate::core::app::files_apply::docs_msg;
     let parts: [(&str, Part); 5] = [
         ("session", |app, _| app.state.session = 1),
-        ("document", |app, cmds| docs_msg(app, cmds, crate::core::docs::Msg::Files(FilesMsg::Open { path: "/elsewhere/b.md".into(), at: app.now.instant }))),
-        ("mode", |app, cmds| docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Write)))),
+        ("document", |app, cmds| {
+            docs_msg(
+                app,
+                cmds,
+                crate::core::docs::Msg::Library(crate::core::library::Msg::Open {
+                    path: "/elsewhere/b.md".into(),
+                    at: app.now.instant,
+                }),
+            )
+        }),
+        ("mode", |app, cmds| {
+            docs_msg(
+                app,
+                cmds,
+                crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Write)),
+            )
+        }),
         ("tree view", |app, _| app.state.tree_view = "text".into()),
-        ("session view", |app, cmds| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(0))))),
+        ("session view", |app, cmds| {
+            crate::core::app::events::agent_msg(
+                app,
+                cmds,
+                crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(0))),
+            )
+        }),
     ];
     let unseen: Vec<&str> = parts
         .into_iter()
@@ -27,5 +48,8 @@ fn each_part_of_the_view_of_a_click_counts() {
         })
         .map(|(name, _)| name)
         .collect();
-    assert!(unseen.is_empty(), "a change that the view of the click does not see: {unseen:?}");
+    assert!(
+        unseen.is_empty(),
+        "a change that the view of the click does not see: {unseen:?}"
+    );
 }

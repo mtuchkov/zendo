@@ -6,7 +6,7 @@ fn work_moves(app: &App) -> u64 {
 }
 
 fn recap_check(app: &App) -> Option<Instant> {
-    app.docs.library_view().recap_next
+    app.docs.recap_next()
 }
 
 // FILES-100: a new base of the worktree of the session makes the recap of the worktree again at the
@@ -30,7 +30,12 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     crate::core::app::files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Files(FilesMsg::RecapCheck(now)),
+        crate::core::docs::Msg::Library(crate::core::library::Msg::Recap {
+            wt: ".worktrees/1".into(),
+            base: None,
+            name: "main".into(),
+            at: now,
+        }),
     );
     assert!(recap_check(&app).is_some());
     let moves = work_moves(&app);
@@ -46,7 +51,12 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     crate::core::app::files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Files(FilesMsg::RecapCheck(now)),
+        crate::core::docs::Msg::Library(crate::core::library::Msg::Recap {
+            wt: ".worktrees/1".into(),
+            base: None,
+            name: "main".into(),
+            at: now,
+        }),
     );
     set_base(
         &mut app,

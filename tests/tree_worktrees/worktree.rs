@@ -403,7 +403,7 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     assert!(
         matches!(
             a.docs.library_view().prompt,
-            Some(zendo::core::app::FilePrompt::Rename(..))
+            Some(zendo::core::library::prompt::FilePrompt::Rename(..))
         ),
         "after y, the question of the rename"
     );
@@ -990,8 +990,9 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(4);
     a.settle();
     open_in(&mut a, &root, "c.md");
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some(PathBuf::from("b.md")), 'r'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some(PathBuf::from("b.md")),
+        what: 'r',
         works: false,
         at: String::new(),
     });

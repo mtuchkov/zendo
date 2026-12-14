@@ -73,11 +73,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     // The note pane shows the note where the user wrote it, also in a session with a checkout
     // of its own, and the task names that file (SPEC-11).
     if crate::core::app::version::session_path(app, path) != path {
-        crate::core::app::files_apply::docs_msg(
-            app,
-            cmds,
-            crate::core::docs::Msg::Files(crate::core::app::FilesMsg::KeepAsIs(path.to_path_buf())),
-        );
+        crate::core::app::library::keep_as_is(app, cmds, path.to_path_buf());
     }
     if app.docs.library_view().current.map(PathBuf::as_path) != Some(path) {
         crate::core::app::files::open_file(app, cmds, path.to_path_buf());

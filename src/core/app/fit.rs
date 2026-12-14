@@ -197,23 +197,6 @@ pub fn text_width(app: &App) -> usize {
     })
 }
 
-/// The words of the document on the screen, its word limit, and the row of the word after
-/// the limit.
-pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
-    if app.docs.writer().mode() == Mode::Write {
-        let plan = written(app, Pass::Front);
-        return (plan.word_count, plan.word_limit, plan.over_limit);
-    }
-    // The read view counts them from the blocks of the model (DOC-10).
-    let lay = crate::core::ui::layout(app, Pass::Front);
-    let plan = crate::core::ui::read_plan(
-        app,
-        Pass::Front,
-        lay.note_area().unwrap_or_else(|| lay.main()),
-    );
-    (plan.word_count, plan.word_limit, plan.over_limit)
-}
-
 /// The rows of the read view of the open document in the model, made now for the text, the head
 /// and the width of read mode up to the screen and the margin (DOC-10): a switch from write mode
 /// renders no whole document. While the note pane does not show, they are made for the main area,

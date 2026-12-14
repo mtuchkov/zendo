@@ -85,8 +85,9 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
         &[(A, "# A\n\nfirst line\n"), (b, "# B\n")],
     );
     let mut a = app(&root);
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some(b.into()), 'd'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some(b.into()),
+        what: 'd',
         works: false,
         at: String::new(),
     });
@@ -175,8 +176,9 @@ fn places() -> Vec<Place> {
         }),
         ("the find panel", |a, _| a.open_find()),
         ("a file question", |a, _| {
-            a.files(zendo::core::app::FilesMsg::Tree {
-                act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'),
+            a.files(zendo::core::library::Msg::FileAct {
+                rel: Some(A.into()),
+                what: 'r',
                 works: false,
                 at: String::new(),
             })
@@ -478,9 +480,12 @@ async fn an_open_with_the_theme_picker_asks_for_one_wrap() {
     let mut asked = a.commands_of(zendo::core::app::Msg::Tick, start);
     asked.extend(a.commands_of(zendo::core::app::Msg::Tick, later));
     assert!(
-        !asked
-            .iter()
-            .any(|c| matches!(c, zendo::core::app::Cmd::OpenDocument { .. })),
+        !asked.iter().any(|c| matches!(
+            c,
+            zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(
+                zendo::core::library::Cmd::OpenDocument { .. }
+            ))
+        )),
         "one wrap: {asked:?}"
     );
     let _ = std::fs::remove_dir_all(&root);

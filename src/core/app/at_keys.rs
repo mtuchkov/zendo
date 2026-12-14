@@ -26,21 +26,7 @@ pub(crate) fn files_listed(
 /// While a question about a file is open, the model asks for the folders that the typed
 /// path can go on with; they are forgotten when the question closes.
 pub(crate) fn ask_folders(app: &mut App, cmds: &mut Commands) {
-    let wanted = super::docs_calls::files(app, cmds, crate::core::app::FilesMsg::WantFolders)
-        .into_iter()
-        .find_map(|e| {
-            if let Effect::WantFolders(parent) = e {
-                Some(parent)
-            } else {
-                None
-            }
-        });
-    if let Some(parent) = wanted {
-        cmds.push(Cmd::ListFolders {
-            root: app.cfg.root.clone(),
-            parent,
-        });
-    }
+    crate::core::app::library::want_folders(app, cmds);
 }
 
 /// A key of the open file suggestions. A file that the user takes goes into the chat as an

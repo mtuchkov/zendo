@@ -9,7 +9,7 @@ fn the_recap_prompt_names_the_base() {
 }
 
 fn recap_check(app: &App) -> Option<Instant> {
-    app.docs.library_view().recap_next
+    app.docs.recap_next()
 }
 
 fn checked(app: &mut App, cmds: &mut Commands) {
@@ -17,7 +17,12 @@ fn checked(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(
         app,
         cmds,
-        crate::core::docs::Msg::Files(FilesMsg::RecapCheck(now)),
+        crate::core::docs::Msg::Library(crate::core::library::Msg::Recap {
+            wt: ".worktrees/1".into(),
+            base: None,
+            name: "main".into(),
+            at: now,
+        }),
     );
 }
 

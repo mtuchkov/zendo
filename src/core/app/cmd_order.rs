@@ -12,7 +12,6 @@ impl Cmd {
             Cmd::Write { .. }
             | Cmd::Docs(crate::core::docs::Cmd::Writes(_) | crate::core::docs::Cmd::Conflicts(_))
             | Cmd::NoteFollowed { .. }
-            | Cmd::LoadNotes { .. }
             | Cmd::File(_)
             | Cmd::SetConfig { .. }
             | Cmd::Rekey {
@@ -21,12 +20,8 @@ impl Cmd {
             }
             | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::LookAtDisk(_)
-            | Cmd::HashFiles { .. }
-            | Cmd::HashNote { .. }
-            | Cmd::Docs(crate::core::docs::Cmd::Editor(_))
+            Cmd::Docs(crate::core::docs::Cmd::Editor(_))
             | Cmd::Read { .. }
-            | Cmd::OpenDocument { .. }
             | Cmd::RecapInput { .. }
             | Cmd::OpenChip { .. }
             | Cmd::Large(_)
@@ -36,7 +31,6 @@ impl Cmd {
             | Cmd::Docs(crate::core::docs::Cmd::Work(_))
             | Cmd::ListFiles { .. }
             | Cmd::Syntax { .. }
-            | Cmd::ListFolders { .. }
             | Cmd::AgentGroup(crate::core::agent::Cmd::Forks(_))
             | Cmd::Base(_) => false,
             // The journal worker of the board does its asks in their order (ADR 0021).
@@ -70,13 +64,16 @@ impl Cmd {
             | Cmd::Rekey {
                 ask: crate::core::rekey::Cmd::Ask { .. },
                 ..
-            }
-            | Cmd::WorktreeDiff { .. } => false,
+            } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } => true,
             // The read of `project-structure.toml` comes in its order; a walk of a large repository or
             // git must not hold a write (ADR 0009).
             Cmd::Docs(cmd @ crate::core::docs::Cmd::Tree(_)) => cmd.structure_read(),
+            // A load of the documents comes after the writes that were asked for before it; a look,
+            // a hash, an open, the folders of a question and the changes of a worktree must not hold
+            // a write (ADR 0009).
+            Cmd::Docs(cmd @ crate::core::docs::Cmd::Library(_)) => cmd.library_in_order(),
         }
     }
 }

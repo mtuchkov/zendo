@@ -73,7 +73,6 @@ src/core/app/cli.rs
 src/core/app/cli_forks.rs
 src/core/app/cli_tests.rs
 src/core/app/cmd_setting.rs
-src/core/app/cmd_wrap.rs
 src/core/app/code_hover_lay.rs
 src/core/app/code_hover_lay_tests.rs
 src/core/app/code_hover_tests.rs
@@ -88,15 +87,9 @@ src/core/app/cursor_map.rs
 src/core/app/cursor_map_tests.rs
 src/core/app/date_keys.rs
 src/core/app/events.rs
-src/core/app/file_prompt.rs
 src/core/app/files.rs
 src/core/app/files_apply.rs
-src/core/app/files_apply_tests.rs
-src/core/app/files_msg.rs
 src/core/app/files_open.rs
-src/core/app/files_ops_tests.rs
-src/core/app/files_place.rs
-src/core/app/files_state_tests.rs
 src/core/app/find.rs
 src/core/app/fit_chat.rs
 src/core/app/fit_model.rs
@@ -134,7 +127,6 @@ src/core/app/side_chat_keys.rs
 src/core/app/side_info.rs
 src/core/app/spec_tests.rs
 src/core/app/step.rs
-src/core/app/steps_tests.rs
 src/core/app/syntax_question.rs
 src/core/app/syntax_question_tests.rs
 src/core/app/tab.rs
@@ -154,14 +146,10 @@ src/core/app/transcript_rows_tests.rs
 src/core/app/transcript_tests.rs
 src/core/app/unhandled_tests.rs
 src/core/app/upgrade.rs
-src/core/app/write.rs
 src/core/app/write_large_props_tests.rs
-src/core/app/write_large_tests.rs
 src/core/app/write_rows.rs
 src/core/app/write_rows_tests.rs
 src/core/chat_input.rs
-src/core/chat_input/at.rs
-src/core/chat_input/at_tests.rs
 src/core/chat_input/chip_rows.rs
 src/core/chat_input/chip_rows_tests.rs
 src/core/chat_input/chip_view.rs
@@ -486,7 +474,6 @@ src/runtime/frames_tests.rs
 src/runtime/guard.rs
 src/runtime/lane_tests.rs
 src/runtime/large_save.rs
-src/runtime/large_save_tests.rs
 src/runtime/link_resolve.rs
 src/runtime/link_resolve_tests.rs
 src/runtime/lsp_servers.rs
@@ -499,7 +486,6 @@ src/runtime/perform_forks.rs
 src/runtime/perform_forks_tests.rs
 src/runtime/pointer_tests.rs
 src/runtime/range_read.rs
-src/runtime/range_read_tests.rs
 src/runtime/range_scan.rs
 src/runtime/range_scan_tests.rs
 src/runtime/sources.rs
@@ -518,11 +504,8 @@ src/runtime/terminal_frame_tests.rs
 src/runtime/terminal_measure_tests.rs
 src/runtime/terminal_modes.rs
 src/runtime/terminal_panic.rs
-src/runtime/terminal_scenario_tests.rs
 src/runtime/terminal_sound.rs
 src/runtime/terminal_sound_tests.rs
-src/runtime/terminal_start.rs
-src/runtime/terminal_tests.rs
 src/runtime/tree_git.rs
 src/runtime/tree_git_base.rs
 src/runtime/tree_git_base_tests.rs
@@ -889,7 +872,6 @@ tests/code_nav/code_search.rs
 tests/code_nav/language_servers.rs
 tests/code_nav/lsp_client.rs
 tests/common/claude.rs
-tests/common/mod.rs
 tests/common/rekey.rs
 tests/common/waits.rs
 tests/editor/decoration.rs
@@ -930,7 +912,6 @@ tests/governance/external_programs.rs
 tests/governance/handoffs.rs
 tests/governance/old_name.rs
 tests/governance/one_arm.rs
-tests/governance/one_arm/reading.rs
 tests/governance/release.rs
 tests/governance/tea_demo_source.rs
 tests/governance/test_binaries.rs

@@ -634,7 +634,7 @@ async fn a_paste_goes_into_the_float_on_top() {
     assert!(a.docs.writer().editor().text().contains("PASTED") && a.docs.find_view().query.text().is_empty(), "over the find panel");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
-    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(NOTE.into()), 'r'), works: false, at: String::new() });
+    a.files(zendo::core::library::Msg::FileAct { rel: Some(NOTE.into()), what: 'r', works: false, at: String::new() });
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(a.docs.writer().editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer().editor().text());

@@ -88,7 +88,7 @@ impl Sources {
     pub fn look_now(&self, look: Look) {
         let (told, sink, does) = (Arc::clone(&self.told), self.sink.clone(), self.look);
         // A panic of the look comes to the core as the failure of its command (FAIL-1).
-        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::LookAtDisk(look.clone()), || tell_disk(&told, &sink, (&look, does), true)));
+        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LookAtDisk(look.clone()))), || tell_disk(&told, &sink, (&look, does), true)));
     }
 
     /// A scan of the tree that the core asked for: its fact is in the sequence of the source of
@@ -170,7 +170,7 @@ fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(
     let seen = does(look);
     if always || last.as_ref() != Some(&seen) {
         *last = Some(seen.clone());
-        let _ = sink.send(Msg::DiskSeen(Box::new(seen)));
+        let _ = sink.send(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(Box::new(seen)))));
     }
 }
 

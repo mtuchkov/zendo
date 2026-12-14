@@ -608,7 +608,7 @@ async fn the_exit_waits_for_a_held_move() {
     let mut executor = Executor::start(Context::new(root.clone()), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
-    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { ticket, .. })) = cmd { Some(*ticket) } else { None }).expect("a load");
     let note = crate::docs::notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     drop(crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note], &[], Vec::new())));
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
@@ -617,7 +617,7 @@ async fn the_exit_waits_for_a_held_move() {
         crate::core::app::conflict::quit(app, cmds);
     });
     // The load that the moves ask for reads no notes folder of the app: it does not run here.
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     assert!(matches!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Ends(None)), "the quit ends");
     drop(executor);
     assert_eq!((a.exists(), b.exists(), std::fs::read_to_string(&c).ok().as_deref()), (false, false, Some("# A\n")), "the note is in its last file");
@@ -636,7 +636,7 @@ fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedRecei
         moves.iter().for_each(|(old, new)| crate::core::app::files_apply::move_file(app, cmds, &at(old), &at(new)));
         crate::core::app::input::quit(app, cmds);
     });
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     (app, executor, answers)
 }
 
@@ -738,14 +738,14 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
     let mut executor = Executor::start(Context::new(root.clone()), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
-    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { ticket, .. })) = cmd { Some(*ticket) } else { None }).expect("a load");
     let note = crate::docs::notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     drop(crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note], &[], Vec::new())));
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
         crate::core::app::files_apply::move_file(app, cmds, &a, &b);
         crate::core::app::files_apply::move_file(app, cmds, &b, &c);
     });
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     let broken: Result<(), &str> = Err("no terminal");
     let mut given = None;
     let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
@@ -794,7 +794,7 @@ fn moved_and_saved(root: &std::path::Path, quit: bool) -> (App, Executor, Unboun
     let executor = Executor::start(Context::new(root.to_path_buf()), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
-    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { ticket, .. })) = cmd { Some(*ticket) } else { None }).expect("a load");
     let note = crate::docs::notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     drop(crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note], &[], Vec::new())));
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
@@ -805,7 +805,7 @@ fn moved_and_saved(root: &std::path::Path, quit: bool) -> (App, Executor, Unboun
             crate::core::app::conflict::quit(app, cmds);
         }
     });
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     (app, executor, answers, [a, b, c])
 }
 
@@ -850,7 +850,7 @@ fn a_way_out_names_no_move_that_ended() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files_apply::move_file(app, cmds, std::path::Path::new("/exit/pm.md"), std::path::Path::new("/exit/pn-done.md")));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     write_of(&mut app, &executor, "probe-pw.md", "never\n");
     let mut given = None;
     let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
@@ -897,7 +897,7 @@ fn on_disk_with(perform: super::super::executor::Perform, root: &std::path::Path
     let executor = Executor::start_with(perform, Context::new(root.to_path_buf()), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
-    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { ticket, .. })) = cmd { Some(*ticket) } else { None }).expect("a load");
     let loaded = crate::docs::notes::Note::of(&at(note), "# A\n".to_string(), chrono::Local::now());
     drop(crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![loaded], &[], Vec::new())));
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
@@ -909,7 +909,7 @@ fn on_disk_with(perform: super::super::executor::Perform, root: &std::path::Path
             crate::core::app::conflict::quit(app, cmds);
         }
     });
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     (app, executor, answers)
 }
 
@@ -1024,7 +1024,7 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files_apply::move_file(app, cmds, std::path::Path::new("/exit/q1.md"), std::path::Path::new("/exit/q-never.md")));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     let mut given = None;
     let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
     assert!(given.as_deref().unwrap_or_default().contains("the move of /exit/q1.md to /exit/q-never.md"), "{given:?}");
@@ -1203,7 +1203,7 @@ async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
     let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
     let (y, never) = (root.join("docs/notes/y.md"), root.join("docs/notes/never.md"));
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files_apply::move_file(app, cmds, &y, &never));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
     let mut given = None;
     let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
     executor.give_up();
@@ -1241,7 +1241,7 @@ async fn saves_of_both_names_of_a_moving_note_keep_the_newest_text() {
 fn moves_now(app: &mut App, executor: &Executor, root: &std::path::Path, moves: &[(&str, &str)]) {
     let at = |name: &str| root.join("docs/notes").join(name);
     let ((), cmds) = crate::core::app::step::run(app, |app, cmds| moves.iter().for_each(|(old, new)| crate::core::app::files_apply::move_file(app, cmds, &at(old), &at(new))));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
 }
 
 #[tokio::test]
@@ -1528,7 +1528,7 @@ async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
 
 /// The tree asks for `op` now; the commands go to the executor.
 fn tree_now(app: &mut App, executor: &Executor, op: crate::core::app::FileOp) {
-    let ((), cmds) = crate::core::app::step::run(app, |app, cmds| crate::core::app::files_apply::files_said(app, cmds, crate::core::app::Effect::Do(op)));
+    let ((), cmds) = crate::core::app::step::run(app, |app, cmds| crate::core::app::library_said::library_said(app, cmds, crate::core::library::Out::File(op)));
     cmds.into_iter().for_each(|cmd| executor.run(cmd));
 }
 

@@ -1,15 +1,15 @@
 //! Delete, rename and move a file, from the file tree or the notes list. The files do the work on
-//! disk; the thread and the session of the file follow through an `Effect`.
-use super::{Effect, FilePrompt, Files};
-use crate::core::app::FileOp;
+//! disk; the thread and the session of the file follow through an `Out`.
+use super::{FilePrompt, Library, Out};
+use crate::core::shared::FileOp;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::{Path, PathBuf};
 
-impl Files {
+impl Library {
     /// Ask about a file: `d` delete, `r` rename, `m` move.
-    pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Effect> {
+    pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Out> {
         let Some(rel) = rel else {
-            return Effect::flash("select a file first");
+            return Out::flash("select a file first");
         };
         let name = rel
             .file_name()
@@ -35,7 +35,7 @@ impl Files {
         k: KeyEvent,
         act: Option<crate::keys::QuestionAct>,
         root: &Path,
-    ) -> Option<Effect> {
+    ) -> Option<Out> {
         let mut prompt = self.prompt.take()?;
         self.prompt_asked = Some(prompt.clone());
         self.prompt_why = None;
@@ -61,7 +61,7 @@ impl Files {
         None
     }
 
-    fn finish(&mut self, prompt: FilePrompt, root: &Path) -> Option<Effect> {
+    fn finish(&mut self, prompt: FilePrompt, root: &Path) -> Option<Out> {
         match prompt {
             FilePrompt::Delete(rel) => self.delete(root, &rel),
             FilePrompt::Rename(rel, name) => self.rename(root, &rel, name.text()),
@@ -71,8 +71,8 @@ impl Files {
         }
     }
 
-    fn delete(&mut self, root: &Path, rel: &Path) -> Option<Effect> {
-        Some(Effect::Do(FileOp::Delete {
+    fn delete(&mut self, root: &Path, rel: &Path) -> Option<Out> {
+        Some(Out::File(FileOp::Delete {
             path: root.join(rel),
         }))
     }
@@ -93,31 +93,31 @@ impl Files {
         key
     }
 
-    fn rename(&mut self, root: &Path, rel: &Path, name: &str) -> Option<Effect> {
+    fn rename(&mut self, root: &Path, rel: &Path, name: &str) -> Option<Out> {
         let old = root.join(rel);
         match rename_target(&old, name) {
             Ok(target) => self.relocate(&old, &target, "renamed"),
-            Err(e) => Effect::flash(e),
+            Err(e) => Out::flash(e),
         }
     }
 
     /// Move a file to a folder of the repository; a folder that is not there yet is made.
-    fn move_to(&mut self, root: &Path, rel: &Path, folder: &str) -> Option<Effect> {
+    fn move_to(&mut self, root: &Path, rel: &Path, folder: &str) -> Option<Out> {
         let old = root.join(rel);
         let folder = folder.trim().trim_matches('/');
         if folder.split('/').any(|p| p == "..") {
-            return Effect::flash("give a folder inside the repository");
+            return Out::flash("give a folder inside the repository");
         }
         let target = root.join(folder).join(old.file_name().unwrap_or_default());
         self.relocate(&old, &target, "moved")
     }
 
     /// Ask for the rename or the move of a file; `done` is the word for the message.
-    fn relocate(&mut self, old: &Path, target: &Path, done: &'static str) -> Option<Effect> {
+    fn relocate(&mut self, old: &Path, target: &Path, done: &'static str) -> Option<Out> {
         if target == old {
             return None;
         }
-        Some(Effect::Do(FileOp::Move {
+        Some(Out::File(FileOp::Move {
             old: old.to_path_buf(),
             target: target.to_path_buf(),
             done: Some(done),
@@ -159,7 +159,7 @@ impl Files {
 
     /// The folder `old` is `target` now, by a move that the library did not follow at its ask: the
     /// notes in it, and the open document, are in the new folder (B4B-190, B4B-243).
-    pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) -> Option<Effect> {
+    pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) -> Option<Out> {
         let inside = |path: &Path| {
             path.strip_prefix(old)
                 .ok()
@@ -227,7 +227,9 @@ pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
         return None;
     }
     let names = folders.get(parent)?.as_ref()?;
-    let best = crate::core::app::at::rank(names, part).into_iter().next()?;
+    let best = crate::core::shared::rank::rank(names, part)
+        .into_iter()
+        .next()?;
     let best = best.display();
     Some(if parent.is_empty() {
         format!("{best}/")
@@ -240,7 +242,7 @@ pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
 /// the answer of the runtime has not come.
 pub(crate) type Folders = std::collections::HashMap<String, Option<Vec<PathBuf>>>;
 
-impl Files {
+impl Library {
     /// The folder of the typed path of the open question, when the model does not know its
     /// folders and has not asked: it counts as asked. Without a question the folders are
     /// forgotten: the next question reads them again.
@@ -285,5 +287,5 @@ fn rename_target(old: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 #[cfg(test)]
-#[path = "files_ops_tests.rs"]
+#[path = "ops_tests.rs"]
 mod tests;

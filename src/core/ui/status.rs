@@ -247,7 +247,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
 /// The line of the status bar while a question about a file is open: `delete a.md? y / n`, or a
 /// field for a name or a folder, with the folder that `tab` completes to.
 fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    use crate::core::app::FilePrompt;
+    use crate::core::library::prompt::FilePrompt;
     let Some(p) = &app.docs.library_view().prompt else { return };
     let name = |rel: &std::path::Path| rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let (badge, ask) = match p {

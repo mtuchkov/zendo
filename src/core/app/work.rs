@@ -97,11 +97,8 @@ pub fn mark_tree(app: &mut App, cmds: &mut Commands) {
         .iter()
         .filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel.clone(), s.hash.clone())))
         .collect();
-    let mark = crate::core::app::FilesMsg::Mark {
-        root: app.cfg.root.clone(),
-        known,
-    };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(mark));
+    let root = app.cfg.root.clone();
+    crate::core::app::library::mark(app, cmds, root, known);
 }
 
 // ----- delta -------------------------------------------------------------

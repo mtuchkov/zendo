@@ -122,7 +122,7 @@ pub fn word_limit_for(app: &App, path: &Path) -> usize {
 
 /// `S`: ask Claude to split the open document, and keep the altitude.
 pub fn split_document(app: &mut App, cmds: &mut Commands) {
-    let (words, limit, over) = crate::core::app::fit::words(app);
+    let (words, limit, over) = words(app);
     if over.is_none() {
         flash(app, format!("{words} words: within the limit of {limit}"));
         return;
@@ -367,3 +367,20 @@ pub fn waits_for_notes(app: &App) -> bool {
 #[cfg(test)]
 #[path = "info_tests.rs"]
 mod tests;
+
+/// The words of the document on the screen, its word limit, and the row of the word after
+/// the limit.
+fn words(app: &App) -> (usize, usize, Option<usize>) {
+    if app.docs.writer().mode() == Mode::Write {
+        let plan = crate::core::app::fit::written(app, Pass::Front);
+        return (plan.word_count, plan.word_limit, plan.over_limit);
+    }
+    // The read view counts them from the blocks of the model (DOC-10).
+    let lay = crate::core::ui::layout(app, Pass::Front);
+    let plan = crate::core::ui::read_plan(
+        app,
+        Pass::Front,
+        lay.note_area().unwrap_or_else(|| lay.main()),
+    );
+    (plan.word_count, plan.word_limit, plan.over_limit)
+}

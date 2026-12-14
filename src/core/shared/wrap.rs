@@ -19,11 +19,12 @@ pub struct Visible {
 }
 
 impl Wrap {
-    /// The width of the text of `text` in the read view.
+    /// The width of the text of `text` in the read view: the column of prose, or the code column
+    /// of the pane, whose gutter needs the number of the lines of the text.
     pub fn width(self, text: &str) -> usize {
         match self {
             Wrap::Prose(width) => width,
-            Wrap::Code { columns, width } => usize::from(crate::core::ui::code_column(ratatui::layout::Rect::new(0, 0, columns, 1), width, text.lines().count()).1.width),
+            Wrap::Code { columns, width } => code_width(columns, width, text.lines().count()),
         }
     }
 
@@ -31,3 +32,19 @@ impl Wrap {
         matches!(self, Wrap::Code { .. })
     }
 }
+
+/// The width of the text of a code file of `lines` lines in a pane `columns` wide with the code
+/// width `width`: the column of the code and its gutter, as wide as the code and the gutter and
+/// at most the pane but 4, at least 10, without the gutter, at most a quarter of the column.
+fn code_width(columns: u16, width: u16, lines: usize) -> usize {
+    let gutter = crate::text::code::gutter(lines);
+    let column = width
+        .saturating_add(gutter)
+        .min(columns.saturating_sub(4))
+        .max(10);
+    usize::from(column - gutter.min(column / 4))
+}
+
+#[cfg(test)]
+#[path = "wrap_tests.rs"]
+mod tests;

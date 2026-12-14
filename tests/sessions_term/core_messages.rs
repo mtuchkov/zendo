@@ -168,7 +168,7 @@ fn the_first_frame_does_not_wait() {
     let (mut core, first) = zendo::core::app::new::init(config, &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), at, zendo::runtime::app_identity(), true);
     let asks = |want: fn(&Cmd) -> bool| first.iter().any(want);
     assert!(asks(|c| matches!(c, Cmd::LoadState { .. })), "the saved state: {first:?}");
-    assert!(asks(|c| matches!(c, Cmd::LoadNotes { .. })), "the documents: {first:?}");
+    assert!(asks(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { .. })))), "the documents: {first:?}");
     assert!(asks(|c| matches!(c, Cmd::StartAgent { .. })), "the agent: {first:?}");
     let frame = |core: &mut Core, at| {
         let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
@@ -186,10 +186,10 @@ fn the_first_frame_does_not_wait() {
     let with_tree = frame(&mut core, at);
     assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");
     let ticket = first.iter().find_map(|c| match c {
-        Cmd::LoadNotes { ticket, .. } => Some(*ticket),
+        Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { ticket, .. })) => Some(*ticket),
         _ => None,
     });
-    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: ticket.expect("a load of the documents"), notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket: ticket.expect("a load of the documents"), notes: Vec::new(), gone: Vec::new(), busy: Vec::new() })), at);
     assert!(frame(&mut core, at).contains("No notes yet"), "the documents came, and there is none");
     assert!(!root.exists(), "no step of the core made a file");
     let mut late = at;
@@ -219,11 +219,11 @@ fn note(root: &std::path::Path, name: &str, body: &str, at: zendo::core::app::At
 fn a_late_answer_of_an_old_request_does_not_show() {
     use zendo::core::app::Cmd;
     let (mut core, at, root) = bare("late");
-    let ticket = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None });
+    let ticket = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { ticket, .. })) = c { Some(ticket) } else { None });
     let old = ticket(zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1).expect("the first load");
     let new = ticket(zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1).expect("the second load");
-    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
-    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new(), busy: Vec::new() })), at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new(), busy: Vec::new() })), at);
     let titles: Vec<String> = core.docs.titles().into_iter().map(|(_, title)| title).collect();
     assert_eq!(titles, ["New"], "the answer of the older load is dropped");
 }
@@ -240,7 +240,7 @@ fn scenario(root: &std::path::Path, start: zendo::core::app::At, notes: zendo::c
         at
     };
     let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
-    let mut log = vec![(Msg::NotesLoaded { ticket: notes, notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)], gone: Vec::new(), busy: Vec::new() }, after(1))];
+    let mut log = vec![(Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket: notes, notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)], gone: Vec::new(), busy: Vec::new() })), after(1))];
     log.push((key(KeyCode::Char('i')), after(100)));
     log.extend("more".chars().enumerate().map(|(i, c)| (key(KeyCode::Char(c)), after(200 + 50 * i as u64))));
     log.push((Msg::Tick, after(2500)));
@@ -258,7 +258,7 @@ fn a_replayed_log_gives_the_same_state() {
     use zendo::core::app::Cmd;
     let play = || {
         let (mut core, at, root) = bare("replay");
-        let ticket = zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
+        let ticket = zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1.into_iter().find_map(|c| if let Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { ticket, .. })) = c { Some(ticket) } else { None }).expect("a load");
         (core, at, root, ticket)
     };
     let (mut one, at, root, ticket) = play();
@@ -294,8 +294,8 @@ fn later(at: zendo::core::app::At, ms: u64) -> zendo::core::app::At {
 fn nothing_runs_while_nothing_changes() {
     use zendo::core::app::{Cmd, Sub};
     let (mut core, at, root) = bare("rest");
-    let ticket = zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
-    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    let ticket = zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1.into_iter().find_map(|c| if let Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { ticket, .. })) = c { Some(ticket) } else { None }).expect("a load");
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new(), busy: Vec::new() })), at);
     let rest = later(at, 1000);
     zendo::core::app::step::update(&mut core, Msg::Tick, rest);
     assert_eq!((zendo::core::app::wake::next_wake(&core), zendo::core::app::wake::frame_wait(&core)), (None, None), "at rest: no timer and no frame");
@@ -464,34 +464,34 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let before = watched(&core).expect("the disk is a subscription");
     core.state.recent.push(zendo::setup::state::Opened { path: "docs/other.md".into(), at: chrono::Local::now() });
     let commands = zendo::core::app::step::update(&mut core, Msg::Tick, clock::now());
-    let look = commands.iter().find_map(|c| if let Cmd::LookAtDisk(look) = c { Some(look.clone()) } else { None }).expect("a look of the core");
+    let look = commands.iter().find_map(|c| if let Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LookAtDisk(look))) = c { Some(look.clone()) } else { None }).expect("a look of the core");
     // Each look of the core has a number of its own, and the source looks with it from now on:
     // the next look of the source is new to it, whatever the source told before.
     assert!(look.number > before && watched(&core) == Some(look.number), "the look of the core {}, the source {before} and then {:?}", look.number, watched(&core));
     sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
     let seen = zendo::runtime::disk_look::look(&look);
     assert_eq!(seen.notes.0, 2);
-    let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(Box::new(seen)), clock::now());
+    let commands = zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Seen(Box::new(seen)))), clock::now());
     let commands = loads_after(&mut core, commands);
-    assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core saw the new note: {commands:?}");
+    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { .. })))), "the core saw the new note: {commands:?}");
     // The note goes before the next look of the source.
     std::fs::remove_file(root.join("docs/notes/2026-11-20-b.md")).unwrap();
     let told = wait_for("the source tells the disk with one note", || match next_in(&mut inbox, "a look of the source") {
-        Msg::DiskSeen(seen) if seen.notes.0 == 1 => Ok(seen),
+        Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Seen(seen))) if seen.notes.0 == 1 => Ok(seen),
         _ => Err("another message".into()),
     });
     let _ = std::fs::remove_dir_all(&root);
-    let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(told), clock::now());
+    let commands = zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Seen(told))), clock::now());
     let commands = loads_after(&mut core, commands);
-    assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core loads the notes again: {commands:?}");
+    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { .. })))), "the core loads the notes again: {commands:?}");
 }
 
 /// The commands of a step that saw a change of the notes: while a load waits, the change asks for
 /// the next load at the answer of that load (S75-1), which the test gives.
 fn loads_after(core: &mut zendo::core::app::App, commands: Vec<zendo::core::app::Cmd>) -> Vec<zendo::core::app::Cmd> {
-    let asked = commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. }));
+    let asked = commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { .. }))));
     match core.docs.waiting_load().filter(|_| !asked) {
-        Some(ticket) => zendo::core::app::step::update(core, Msg::NotesLoaded { ticket, notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }, clock::now()),
+        Some(ticket) => zendo::core::app::step::update(core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket, notes: Vec::new(), gone: Vec::new(), busy: Vec::new() })), clock::now()),
         None => commands,
     }
 }
@@ -515,23 +515,23 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let (mut core, at, root) = bare("notes-failed");
     let reload = |core: &mut zendo::core::app::App| {
         let commands = zendo::core::app::step::run(core, zendo::core::app::files::reload).1;
-        commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load")
+        commands.into_iter().find_map(|c| if let Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::LoadNotes { ticket, .. })) = c { Some(ticket) } else { None }).expect("a load")
     };
     let ticket = reload(&mut core);
-    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() })), at);
     let ticket = reload(&mut core);
-    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::LoadFailed { ticket, error: "cannot read docs/notes: Permission denied".into() })), at);
     assert_eq!(core.docs.titles().len(), 1, "the note stays");
     assert_eq!(flash(&core), "the notes stay as they were: cannot read docs/notes: Permission denied");
     let at = later(at, 10_000);
     zendo::core::app::step::update(&mut core, Msg::Tick, at);
     let ticket = reload(&mut core);
-    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::LoadFailed { ticket, error: "cannot read docs/notes: Permission denied".into() })), at);
     assert_eq!((core.docs.titles().len(), flash(&core)), (1, String::new()), "the same failure shows once");
     let ticket = reload(&mut core);
-    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Loaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() })), at);
     let ticket = reload(&mut core);
-    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "gone".into() }, at);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::LoadFailed { ticket, error: "gone".into() })), at);
     assert_eq!(flash(&core), "the notes stay as they were: gone", "a load passed: the next failure shows");
 }
 

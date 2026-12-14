@@ -118,7 +118,7 @@ impl World {
             match cmd {
                 Cmd::Cancel(task, ticket) => self.pending.retain(|ask| Cmd::Large(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Large(ask) => self.pending.push(ask),
-                Cmd::OpenDocument { ticket, path, .. } => self.msg(Msg::LargeOpened { ticket, path, budget: BUDGET }),
+                Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::OpenDocument { ticket, path, .. })) => self.msg(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::LargeOpened { ticket, path, budget: BUDGET }))),
                 _ => {}
             }
         }

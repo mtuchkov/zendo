@@ -130,7 +130,10 @@ fn opened_by(
     let ticket = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::OpenDocument { ticket, .. } = cmd {
+            if let Cmd::Docs(crate::core::docs::Cmd::Library(
+                crate::core::library::Cmd::OpenDocument { ticket, .. },
+            )) = cmd
+            {
                 Some(*ticket)
             } else {
                 None
@@ -140,11 +143,13 @@ fn opened_by(
     app.focus = Focus::Note;
     step(
         app,
-        Msg::LargeOpened {
-            ticket,
-            path,
-            budget,
-        },
+        Msg::Docs(crate::core::docs::News::Library(
+            crate::core::library::News::LargeOpened {
+                ticket,
+                path,
+                budget,
+            },
+        )),
     )
 }
 
@@ -432,7 +437,7 @@ fn read_by(text: &str, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) -> A
 
 /// An open at `place`, as find, the file of a step and the place of a session set it after the
 /// open.
-fn at(place: crate::core::app::Place) -> impl FnOnce(&mut App, &mut Commands, PathBuf) {
+fn at(place: crate::core::shared::Place) -> impl FnOnce(&mut App, &mut Commands, PathBuf) {
     move |app, cmds, path| {
         crate::core::app::files::open_file(app, cmds, path);
         crate::core::app::files::when_open(app, cmds, place);
@@ -458,7 +463,7 @@ fn shows_at(mut app: App, (top, row): (usize, usize), what: &str) {
 // their line near the top of the screen, the place of a session with its top.
 #[test]
 fn a_large_document_opens_at_the_place_of_the_open() {
-    use crate::core::app::Place;
+    use crate::core::shared::Place;
     let text = text(20_000);
     shows_at(
         read_by(&text, at(Place::Line(5_000))),
@@ -499,7 +504,7 @@ fn a_large_document_opens_at_the_place_of_the_open() {
 fn a_line_past_the_end_of_a_large_document_says_so() {
     let app = read_by(
         &text(20_000),
-        at(crate::core::app::Place::Step {
+        at(crate::core::shared::Place::Step {
             line: 30_000,
             output: None,
         }),
@@ -527,7 +532,10 @@ fn reopen(
     let out = crate::core::app::step::finish(app, cmds);
     let mut asks_now = asks(&out);
     if let Some(ticket) = out.iter().find_map(|cmd| {
-        if let Cmd::OpenDocument { ticket, .. } = cmd {
+        if let Cmd::Docs(crate::core::docs::Cmd::Library(
+            crate::core::library::Cmd::OpenDocument { ticket, .. },
+        )) = cmd
+        {
             Some(*ticket)
         } else {
             None
@@ -535,11 +543,13 @@ fn reopen(
     }) {
         asks_now.extend(asks(&step(
             app,
-            Msg::LargeOpened {
-                ticket,
-                path,
-                budget: BUDGET,
-            },
+            Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::LargeOpened {
+                    ticket,
+                    path,
+                    budget: BUDGET,
+                },
+            )),
         )));
     }
     asks_now
@@ -562,7 +572,7 @@ fn an_open_of_a_grown_large_document_waits_for_its_new_scan() {
     let before = look(&mut app);
     let mut later = reopen(
         &mut app,
-        at(crate::core::app::Place::Step {
+        at(crate::core::shared::Place::Step {
             line: 25_000,
             output: None,
         }),
@@ -587,7 +597,7 @@ fn an_open_of_a_grown_large_document_waits_for_its_new_scan() {
 fn a_line_that_a_later_scan_counts_takes_the_view_there() {
     let mut app = read_by(
         &text(20_000),
-        at(crate::core::app::Place::Step {
+        at(crate::core::shared::Place::Step {
             line: 25_000,
             output: None,
         }),
@@ -648,7 +658,7 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
             key(&mut app, KeyCode::Char('i'));
             key(&mut app, KeyCode::Esc);
         }
-        let mut later = reopen(&mut app, at(crate::core::app::Place::Line(5_000)));
+        let mut later = reopen(&mut app, at(crate::core::shared::Place::Line(5_000)));
         later.extend(asks(&way(&mut app)));
         let writes = crate::core::app::write_large::writes(&app);
         assert_eq!(writes, what.contains("write mode"), "{what}");
@@ -662,12 +672,12 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
     }
     let mut app = read_by(&text, crate::core::app::files::open_file);
     run(&mut app, |app, cmds| {
-        at(crate::core::app::Place::Line(7))(app, cmds, PathBuf::from("/r/other.md"))
+        at(crate::core::shared::Place::Line(7))(app, cmds, PathBuf::from("/r/other.md"))
     });
     key(&mut app, KeyCode::End);
     assert_eq!(
         app.docs.library_view().place,
-        Some(&crate::core::app::Place::Line(7)),
+        Some(&crate::core::shared::Place::Line(7)),
         "the place of the other document"
     );
 }

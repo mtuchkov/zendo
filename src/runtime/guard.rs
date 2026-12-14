@@ -80,9 +80,9 @@ impl Asked {
             Cmd::Write { file, .. } => Asked::Write(*file),
             Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, .. })) => Asked::Note(path.clone()),
             Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => Asked::Backup(r.path().clone()),
-            Cmd::LoadNotes { ticket, .. } => Asked::Notes(*ticket),
+            Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes { ticket, .. })) => Asked::Notes(*ticket),
             Cmd::Read { why, .. } => Asked::Read(why.clone()),
-            Cmd::OpenDocument { ticket, path, .. } => Asked::Open(*ticket, path.clone()),
+            Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::OpenDocument { ticket, path, .. })) => Asked::Open(*ticket, path.clone()),
             Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Preview { ticket, .. })) => Asked::Preview(*ticket),
             Cmd::Fonts(crate::core::fonts::Cmd::Set { family, name, .. }) => Asked::Font(family.clone(), name.clone()),
             Cmd::File(op) => Asked::File(op.clone()),
@@ -94,9 +94,9 @@ impl Asked {
             Cmd::OpenChip { session, ticket, label, .. } => Asked::Chip(*session, *ticket, label.clone()),
             Cmd::LoadState { .. } => Asked::State,
             Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::LoadStructure { .. })) => Asked::Structure,
-            Cmd::HashFiles { ticket, .. } => Asked::Hashes(*ticket),
+            Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::HashFiles { ticket, .. })) => Asked::Hashes(*ticket),
             Cmd::ListFiles { session, .. } => Asked::Files(*session),
-            Cmd::ListFolders { parent, .. } => Asked::Folders(parent.clone()),
+            Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::ListFolders { parent, .. })) => Asked::Folders(parent.clone()),
             Cmd::Base(ask) => Asked::Base(ask.clone()),
             Cmd::RecapInput { auto, .. } => Asked::Recap(*auto),
             Cmd::FindApi { .. } => Asked::Apis,
@@ -130,7 +130,7 @@ impl Asked {
             Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
             Asked::Note(path) => Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Err(error) })),
             Asked::Backup(path) => Msg::Docs(crate::core::docs::News::Backup { path, found: crate::core::conflicts::Found::Failed(error) }),
-            Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
+            Asked::Notes(ticket) => Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::LoadFailed { ticket, error })),
             Asked::Large(command) => super::range_read::told(command.failed(error)),
             Asked::Font(family, name) => Msg::Fonts(crate::core::fonts::Msg::Set { family, name, result: Err(error) }),
             Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
@@ -158,14 +158,14 @@ impl Asked {
         use crate::docs::tree::Scanned;
         Some(match self {
             Asked::Read(why) => Msg::WasRead { why, text: None },
-            Asked::Open(ticket, path) => Msg::DocumentOpened { ticket, path, read: None, kept: None, refused: None },
+            Asked::Open(ticket, path) => Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Opened { ticket, path, read: None, kept: None, refused: None })),
             Asked::Preview(ticket) => Msg::Docs(crate::core::docs::News::Find(crate::core::find::News::Preview { ticket, note: None, kept: None })),
             Asked::Clipboard(into) => Msg::Clipboard { into, image: None, text: None, files: None },
             // A state that does not read is the state of a first start, as `State::load` gives it.
             Asked::State => Msg::StateLoaded(crate::core::app::Saved { state: Box::new(crate::setup::state::State::unread()), logs: Box::default() }),
-            Asked::Hashes(ticket) => Msg::FilesMarked { ticket, marks: Default::default() },
+            Asked::Hashes(ticket) => Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Marked { ticket, marks: Default::default() })),
             Asked::Files(session) => Msg::FilesListed { session, files: Vec::new() },
-            Asked::Folders(parent) => Msg::FoldersListed { parent, names: Vec::new() },
+            Asked::Folders(parent) => Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Folders { parent, names: Vec::new() })),
             Asked::Recap(auto) => Msg::RecapInput { auto, input: None },
             Asked::Apis => Msg::ApiFound { names: None, hints: None },
             Asked::ApiCheck => Msg::ApiChecked(None),
@@ -223,6 +223,10 @@ fn name_of(command: &Cmd) -> String {
         // The commands of the file tree keep the names that they had before the docs group:
         // `ScanTree` and `LoadStructure`.
         Cmd::Docs(crate::core::docs::Cmd::Tree(inner)) => write!(name, "{inner:?}"),
+        // The commands of the library keep the names that they had before the docs group:
+        // `LoadNotes`, `OpenDocument`, `ListFolders`, `LookAtDisk`, `HashFiles`, `HashNote` and
+        // `WorktreeDiff`.
+        Cmd::Docs(crate::core::docs::Cmd::Library(inner)) => write!(name, "{inner:?}"),
         // The commands of the find panel keep the names that they had before the docs group:
         // `Find` for the worker, `FindMeta` for the titles and `FindPreview` for the preview.
         Cmd::Docs(crate::core::docs::Cmd::Find(inner)) => name.write_str(match inner {

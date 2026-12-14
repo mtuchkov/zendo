@@ -2,7 +2,11 @@
 //! gives to `update`, what the core asks for, and what the services do (MSG-1, MSG-2, CORE-3,
 //! ASYNC-1, ASYNC-2). Each loop writes the frame of the mouse of the process: the tests are serial
 //! with the other tests of the loop.
-use super::tests::{ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of, plays_nothing, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer};
+use super::tests::{
+    ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of,
+    plays_nothing, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step,
+    waits_settled, waits_so_far, waits_with_no_timer,
+};
 use super::*;
 use crate::core::app::Cmd;
 use crate::runtime::frames::Hold;
@@ -16,7 +20,12 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 pub(super) enum Did {
     /// One `update`: the kind and the text of its message, and the state of the model before and
     /// after it.
-    Update { kind: &'static str, msg: String, before: Vec<String>, after: Vec<String> },
+    Update {
+        kind: &'static str,
+        msg: String,
+        before: Vec<String>,
+        after: Vec<String>,
+    },
     /// The commands of a step of the core, as they leave the core: of `update`, of the start, of
     /// the steps of the quit, and the first commands that the test gave.
     Asked(Vec<String>),
@@ -61,13 +70,21 @@ pub(super) fn record(did: impl FnOnce() -> Did) {
 
 /// The commands as text.
 fn texts(commands: &[Cmd]) -> Vec<String> {
-    commands.iter().map(|command| format!("{command:?}")).collect()
+    commands
+        .iter()
+        .map(|command| format!("{command:?}"))
+        .collect()
 }
 
 /// `update` ran; `seen` is its message and the state before it, while a test records.
 pub(super) fn updated(app: &App, seen: Option<(String, Vec<String>)>, kind: &'static str) {
     if let Some((msg, before)) = seen {
-        record(|| Did::Update { kind, msg, before, after: state_of(app) });
+        record(|| Did::Update {
+            kind,
+            msg,
+            before,
+            after: state_of(app),
+        });
     }
 }
 
@@ -82,21 +99,54 @@ pub(super) fn asked(commands: &[Cmd]) {
 pub(super) fn state_of(app: &App) -> Vec<String> {
     let (width, height) = (app.screen.width.max(1), app.screen.height.max(1));
     let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).expect("a terminal");
-    terminal.draw(|f| drop(crate::core::app::fit::draw(app, f, app.now, crate::text::decor::Decor::none()))).expect("a draw");
-    let mut state: Vec<String> = terminal.backend().buffer().content().chunks(usize::from(width)).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect();
-    state.extend([format!("{:?} {:?}", app.focus, app.overlays), app.state.text(), format!("{:?} quit {}", app.screen, app.quit)]);
+    terminal
+        .draw(|f| {
+            drop(crate::core::app::fit::draw(
+                app,
+                f,
+                app.now,
+                crate::text::decor::Decor::none(),
+            ))
+        })
+        .expect("a draw");
+    let mut state: Vec<String> = terminal
+        .backend()
+        .buffer()
+        .content()
+        .chunks(usize::from(width))
+        .map(|row| row.iter().map(|cell| cell.symbol()).collect())
+        .collect();
+    state.extend([
+        format!("{:?} {:?}", app.focus, app.overlays),
+        app.state.text(),
+        format!("{:?} quit {}", app.screen, app.quit),
+    ]);
     state
 }
 
 /// The commands that the core returned.
 fn asked_of(did: &[Did]) -> Vec<&String> {
-    did.iter().filter_map(|did| if let Did::Asked(commands) = did { Some(commands) } else { None }).flatten().collect()
+    did.iter()
+        .filter_map(|did| {
+            if let Did::Asked(commands) = did {
+                Some(commands)
+            } else {
+                None
+            }
+        })
+        .flatten()
+        .collect()
 }
 
 /// The loop of `app` with `begin` on a terminal of 80 × 24 whose frames go to `flushes`, while
 /// `script` sends the inputs; the quit key after it ends the loop. What the loop did, and what the
 /// script saw.
-async fn recorded<T: Send + 'static>(app: &mut App, start: &mut Start, (begin, flushes): (Begin, &Flushes), script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static) -> (Vec<Did>, T) {
+async fn recorded<T: Send + 'static>(
+    app: &mut App,
+    start: &mut Start,
+    (begin, flushes): (Begin, &Flushes),
+    script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static,
+) -> (Vec<Did>, T) {
     // The first commands that the test gave are of the core: they are in the record before the
     // loop starts.
     *lock(&RECORD) = Some(vec![Did::Asked(texts(&start.first))]);
@@ -107,18 +157,45 @@ async fn recorded<T: Send + 'static>(app: &mut App, start: &mut Start, (begin, f
         let _ = keys_tx.send(quit_key());
         seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     });
-    let terminal = ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Takes::Time(Duration::ZERO), false, std::sync::Arc::clone(flushes))).expect("a terminal");
+    let terminal = ratatui::Terminal::new(Odd(
+        TestBackend::new(80, 24),
+        Takes::Time(Duration::ZERO),
+        false,
+        std::sync::Arc::clone(flushes),
+    ))
+    .expect("a terminal");
     plays_nothing(start);
-    let run = run_on((terminal, std::io::sink(), Hold::EachFrame), app, &mut keys, start, begin);
-    let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends");
+    let run = run_on(
+        (terminal, std::io::sink(), Hold::EachFrame),
+        app,
+        &mut keys,
+        start,
+        begin,
+    );
+    let ended = tokio::time::timeout(ENDS_WITHIN, run)
+        .await
+        .expect("the loop ends");
     let did = lock(&RECORD).take().unwrap_or_default();
     assert!(ended.is_ok(), "{ended:?}");
-    (did, tokio::task::spawn_blocking(move || seen.join().expect("the script")).await.expect("the script"))
+    (
+        did,
+        tokio::task::spawn_blocking(move || seen.join().expect("the script"))
+            .await
+            .expect("the script"),
+    )
 }
 
 /// The messages that `update` got: their kinds and their texts.
 fn updates(did: &[Did]) -> Vec<(&'static str, &str)> {
-    did.iter().filter_map(|did| if let Did::Update { kind, msg, .. } = did { Some((*kind, msg.as_str())) } else { None }).collect()
+    did.iter()
+        .filter_map(|did| {
+            if let Did::Update { kind, msg, .. } = did {
+                Some((*kind, msg.as_str()))
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// A fake disk: the load of the notes gives no note, a write ends; each other command gives
@@ -126,11 +203,28 @@ fn updates(did: &[Did]) -> Vec<(&'static str, &str)> {
 fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
     lock(&CALLS).push(format!("{command:?}"));
     let answers = match command {
-        Cmd::LoadNotes { ticket, .. } => vec![Msg::NotesLoaded { ticket, notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }],
-        Cmd::Write { file, .. } => vec![Msg::Wrote { file, failure: None }],
+        Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes {
+            ticket,
+            ..
+        })) => vec![Msg::Docs(crate::core::docs::News::Library(
+            crate::core::library::News::Loaded {
+                ticket,
+                notes: Vec::new(),
+                gone: Vec::new(),
+                busy: Vec::new(),
+            },
+        ))],
+        Cmd::Write { file, .. } => vec![Msg::Wrote {
+            file,
+            failure: None,
+        }],
         _ => Vec::new(),
     };
-    lock(&ANSWERS).extend(answers.iter().map(|msg| (Instant::now(), format!("{msg:?}"))));
+    lock(&ANSWERS).extend(
+        answers
+            .iter()
+            .map(|msg| (Instant::now(), format!("{msg:?}"))),
+    );
     answers
 }
 
@@ -160,13 +254,22 @@ fn begin_recorded(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
 
 /// An input event, read now.
 fn input(event: Event) -> Input {
-    Input { event, read: Instant::now() }
+    Input {
+        event,
+        read: Instant::now(),
+    }
 }
 
 /// The start of a model that loads its notes.
 fn loading(mut app: App) -> (App, Start) {
     let ((), first) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
-    (app, Start { first, ..Start::default() })
+    (
+        app,
+        Start {
+            first,
+            ..Start::default()
+        },
+    )
 }
 
 // MSG-1, MSG-2: each event from outside the core becomes one message, and each goes into
@@ -182,57 +285,165 @@ async fn each_event_becomes_one_message() {
     forget_the_waits();
     // The question of the music at the first start was answered: the inputs go to the panes.
     let mut app = crate::core::app::new::tests::app();
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    });
     let (mut app, mut start) = loading(app);
     let began = Instant::now();
-    let (did, ()) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), move |keys| {
-        // The start settled: the notes, the writes and the facts of the disk came, and no timer
-        // waits after them.
-        let answered = [STARTS[0], ("LoadNotes", "NotesLoaded"), ("Write {", "Wrote")];
-        // The fake disk answers none of the other commands of the start: the cancel of an old load
-        // of the notes, the tips, the play of the music, the highlights of an empty frame.
-        let silent = ["Cancel(", "Tips {", "Music(Play(", "Highlight("];
-        wait_until_telling("the start settles", || start_settled(began, (&answered, &silent)), record_so_far);
-        let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 7, row: 5, modifiers: KeyModifiers::NONE };
-        let events = [key_of(KeyCode::Char('j'), KeyModifiers::NONE), input(Event::Paste("a pasted text".into())), input(Event::Mouse(click)), input(Event::Resize(100, 30))];
-        // Each wait of the loop from the burst to its timer has that timer.
-        let burst = Instant::now();
-        events.into_iter().for_each(|event| drop(keys.send(event)));
-        // The timer after the burst came, and the loop waits with no timer for a second one.
-        assert!(recorded_until(|got| got.iter().position(|(_, msg)| msg.contains("width: 100")).is_some_and(|last| got[last..].iter().any(|(kind, _)| *kind == "Tick"))), "the timer after the burst");
-        wait_until("the loop waits with no timer after the timer of the burst", || waits_with_no_timer(burst));
-    })
+    let (did, ()) = recorded(
+        &mut app,
+        &mut start,
+        (begin_recorded, &Flushes::default()),
+        move |keys| {
+            // The start settled: the notes, the writes and the facts of the disk came, and no timer
+            // waits after them.
+            let answered = [
+                STARTS[0],
+                ("Docs(Library(LoadNotes", "Docs(Library(Loaded"),
+                ("Write {", "Wrote"),
+            ];
+            // The fake disk answers none of the other commands of the start: the cancel of an old load
+            // of the notes, the tips, the play of the music, the highlights of an empty frame.
+            let silent = ["Cancel(", "Tips {", "Music(Play(", "Highlight("];
+            wait_until_telling(
+                "the start settles",
+                || start_settled(began, (&answered, &silent)),
+                record_so_far,
+            );
+            let click = MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: 7,
+                row: 5,
+                modifiers: KeyModifiers::NONE,
+            };
+            let events = [
+                key_of(KeyCode::Char('j'), KeyModifiers::NONE),
+                input(Event::Paste("a pasted text".into())),
+                input(Event::Mouse(click)),
+                input(Event::Resize(100, 30)),
+            ];
+            // Each wait of the loop from the burst to its timer has that timer.
+            let burst = Instant::now();
+            events.into_iter().for_each(|event| drop(keys.send(event)));
+            // The timer after the burst came, and the loop waits with no timer for a second one.
+            assert!(
+                recorded_until(|got| got
+                    .iter()
+                    .position(|(_, msg)| msg.contains("width: 100"))
+                    .is_some_and(|last| got[last..].iter().any(|(kind, _)| *kind == "Tick"))),
+                "the timer after the burst"
+            );
+            wait_until(
+                "the loop waits with no timer after the timer of the burst",
+                || waits_with_no_timer(burst),
+            );
+        },
+    )
     .await;
     let updates = updates(&did);
-    let states: Vec<(&Vec<String>, &Vec<String>)> = did.iter().filter_map(|did| if let Did::Update { before, after, .. } = did { Some((before, after)) } else { None }).collect();
+    let states: Vec<(&Vec<String>, &Vec<String>)> = did
+        .iter()
+        .filter_map(|did| {
+            if let Did::Update { before, after, .. } = did {
+                Some((before, after))
+            } else {
+                None
+            }
+        })
+        .collect();
     for (i, pair) in states.windows(2).enumerate() {
-        assert_eq!(pair[0].1, pair[1].0, "the model changed between `update` {i} ({}) and the next one ({})", updates[i].1, updates[i + 1].1);
+        assert_eq!(
+            pair[0].1,
+            pair[1].0,
+            "the model changed between `update` {i} ({}) and the next one ({})",
+            updates[i].1,
+            updates[i + 1].1
+        );
     }
     // The inputs of the terminal: the size at the start, the four events, and the quit key.
-    let inputs: Vec<&str> = updates.iter().filter(|(kind, _)| ["Key", "Paste", "Pointer", "Resize", "Focus"].contains(kind)).map(|(_, msg)| *msg).collect();
-    assert_eq!(inputs.len(), 6, "one message for each input, and no other: {inputs:#?}");
-    let one = |what: &str, want: &dyn Fn(&str, &str) -> bool| assert_eq!(updates.iter().filter(|(kind, msg)| want(kind, msg)).count(), 1, "one message of {what}: {updates:#?}");
-    one("the key", &|kind, msg| kind == "Key" && msg.contains("Char('j')"));
-    one("the paste", &|kind, msg| kind == "Paste" && msg.contains("a pasted text"));
-    one("the click", &|kind, msg| kind == "Pointer" && msg.contains("Down(Left)") && msg.contains("target: Pane(Note), x: 7, y: 3"));
-    one("the resize", &|_, msg| msg.contains("Resize { width: 100, height: 30 }"));
-    one("the answer of the load", &|kind, _| kind == "NotesLoaded");
-    let looks = asked_of(&did).iter().filter(|cmd| cmd.starts_with("LookAtDisk")).count();
-    assert_eq!(updates.iter().filter(|(kind, _)| *kind == "DiskSeen").count(), 1 + looks, "the source tells its facts once, and each look of the core once: {updates:#?}");
+    let inputs: Vec<&str> = updates
+        .iter()
+        .filter(|(kind, _)| ["Key", "Paste", "Pointer", "Resize", "Focus"].contains(kind))
+        .map(|(_, msg)| *msg)
+        .collect();
+    assert_eq!(
+        inputs.len(),
+        6,
+        "one message for each input, and no other: {inputs:#?}"
+    );
+    let one = |what: &str, want: &dyn Fn(&str, &str) -> bool| {
+        assert_eq!(
+            updates.iter().filter(|(kind, msg)| want(kind, msg)).count(),
+            1,
+            "one message of {what}: {updates:#?}"
+        )
+    };
+    one("the key", &|kind, msg| {
+        kind == "Key" && msg.contains("Char('j')")
+    });
+    one("the paste", &|kind, msg| {
+        kind == "Paste" && msg.contains("a pasted text")
+    });
+    one("the click", &|kind, msg| {
+        kind == "Pointer"
+            && msg.contains("Down(Left)")
+            && msg.contains("target: Pane(Note), x: 7, y: 3")
+    });
+    one("the resize", &|_, msg| {
+        msg.contains("Resize { width: 100, height: 30 }")
+    });
+    one("the answer of the load", &|_, msg| {
+        msg.starts_with("Docs(Library(Loaded")
+    });
+    let looks = asked_of(&did)
+        .iter()
+        .filter(|cmd| cmd.starts_with("Docs(Library(LookAtDisk"))
+        .count();
+    assert_eq!(
+        updates
+            .iter()
+            .filter(|(_, msg)| msg.starts_with("Docs(Library(Seen("))
+            .count(),
+        1 + looks,
+        "the source tells its facts once, and each look of the core once: {updates:#?}"
+    );
     // One timer after the last input of the burst. On a loaded machine the loop can take the
     // inputs in two cycles, with the timer of the first part between them, but never a timer
     // inside one cycle.
-    let burst = updates.iter().position(|(_, msg)| msg.contains("a pasted text")).expect("the paste");
-    let last = updates.iter().position(|(_, msg)| msg.contains("Resize { width: 100")).expect("the resize");
+    let burst = updates
+        .iter()
+        .position(|(_, msg)| msg.contains("a pasted text"))
+        .expect("the paste");
+    let last = updates
+        .iter()
+        .position(|(_, msg)| msg.contains("Resize { width: 100"))
+        .expect("the resize");
     let (inside, after) = (&updates[burst..last], &updates[last..]);
     let ticks = |part: &[(&str, &str)]| part.iter().filter(|(kind, _)| *kind == "Tick").count();
-    let cycles = 1 + inside.iter().filter(|(kind, _)| *kind == "Frame").count().min(1);
-    assert!(ticks(after) == 1 && ticks(inside) < cycles, "one timer after the burst: {updates:#?}");
+    let cycles = 1 + inside
+        .iter()
+        .filter(|(kind, _)| *kind == "Frame")
+        .count()
+        .min(1);
+    assert!(
+        ticks(after) == 1 && ticks(inside) < cycles,
+        "one timer after the burst: {updates:#?}"
+    );
 }
 
 /// The `update` calls of the record so far: their kinds and texts.
 fn updates_now() -> Vec<(&'static str, String)> {
-    lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { kind, msg, .. } = did { Some((*kind, msg.clone())) } else { None }).collect()
+    lock(&RECORD)
+        .iter()
+        .flatten()
+        .filter_map(|did| {
+            if let Did::Update { kind, msg, .. } = did {
+                Some((*kind, msg.clone()))
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// The commands of the start that get an answer with any disk of a test, and the kind of the
@@ -249,12 +460,35 @@ const STARTS: [(&str, &str); 1] = [("Music(Start(", "Music")];
 fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> bool {
     let record = lock(&RECORD);
     let did = record.as_deref().unwrap_or_default();
-    let asked = |name: &str| asked_of(did).iter().filter(|cmd| cmd.starts_with(name)).count();
-    let came = |kind: &str| got.iter().filter(|(k, _)| *k == kind).count();
-    let mut subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().filter(|sub| sub.starts_with("Disk(")).collect();
+    let asked = |name: &str| {
+        asked_of(did)
+            .iter()
+            .filter(|cmd| cmd.starts_with(name))
+            .count()
+    };
+    let came = |kind: &str| {
+        got.iter()
+            .filter(|(k, msg)| *k == kind || msg.starts_with(kind))
+            .count()
+    };
+    let mut subs: Vec<&String> = did
+        .iter()
+        .filter_map(|did| {
+            if let Did::Subs(subs) = did {
+                Some(subs)
+            } else {
+                None
+            }
+        })
+        .flatten()
+        .filter(|sub| sub.starts_with("Disk("))
+        .collect();
     subs.sort();
     subs.dedup();
-    came("DiskSeen") >= subs.len() + asked("LookAtDisk") && answered.iter().all(|(name, kind)| came(kind) >= asked(name))
+    came("Docs(Library(Seen(") >= subs.len() + asked("Docs(Library(LookAtDisk")
+        && answered
+            .iter()
+            .all(|(name, kind)| came(kind) >= asked(name))
 }
 
 /// The start of the loop settled: each command of the start that gets an answer has it (with the
@@ -269,13 +503,27 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 /// not make it flaky.
 fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str])) -> bool {
     let got = updates_now();
-    let settled = last_of(&got, "Drawn") > last_of(&got, "Frame") && start_answered(&got, answered) && waited_at_step() == steps() && waits_settled(after);
+    let settled = last_of(&got, "Drawn") > last_of(&got, "Frame")
+        && start_answered(&got, answered)
+        && waited_at_step() == steps()
+        && waits_settled(after);
     // The commands are read after the start settled: no step came since the loop waits, so each
     // command of the start is in the record.
     if settled {
-        let known = |cmd: &String| cmd.starts_with("LookAtDisk") || answered.iter().any(|(name, _)| cmd.starts_with(name)) || silent.iter().any(|name| cmd.starts_with(name));
-        let unknown: Vec<String> = asked_of(lock(&RECORD).as_deref().unwrap_or_default()).into_iter().filter(|cmd| !known(cmd)).cloned().collect();
-        assert!(unknown.is_empty(), "a command of the start that the test does not know whether its services answer: {unknown:#?}");
+        let known = |cmd: &String| {
+            cmd.starts_with("Docs(Library(LookAtDisk")
+                || answered.iter().any(|(name, _)| cmd.starts_with(name))
+                || silent.iter().any(|name| cmd.starts_with(name))
+        };
+        let unknown: Vec<String> = asked_of(lock(&RECORD).as_deref().unwrap_or_default())
+            .into_iter()
+            .filter(|cmd| !known(cmd))
+            .cloned()
+            .collect();
+        assert!(
+            unknown.is_empty(),
+            "a command of the start that the test does not know whether its services answer: {unknown:#?}"
+        );
     }
     settled
 }
@@ -285,9 +533,25 @@ fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str]))
 fn record_so_far() -> String {
     let record = lock(&RECORD);
     let did = record.as_deref().unwrap_or_default();
-    let took: Vec<String> = updates(did).into_iter().map(|(kind, msg)| format!("{kind}: {}", msg.chars().take(100).collect::<String>())).collect();
-    let subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().collect();
-    format!("the messages: {took:#?}\nthe commands: {:#?}\nthe subscriptions: {subs:#?}", asked_of(did))
+    let took: Vec<String> = updates(did)
+        .into_iter()
+        .map(|(kind, msg)| format!("{kind}: {}", msg.chars().take(100).collect::<String>()))
+        .collect();
+    let subs: Vec<&String> = did
+        .iter()
+        .filter_map(|did| {
+            if let Did::Subs(subs) = did {
+                Some(subs)
+            } else {
+                None
+            }
+        })
+        .flatten()
+        .collect();
+    format!(
+        "the messages: {took:#?}\nthe commands: {:#?}\nthe subscriptions: {subs:#?}",
+        asked_of(did)
+    )
 }
 
 /// The place of the last `update` of `kind` in `got`.
@@ -324,13 +588,23 @@ async fn an_idle_loop_does_not_wake() {
         // The disk of `begin_never` answers none of the other commands of the start: the tips, the
         // play of the music, the writes of the state, the highlights of an empty frame.
         let silent = ["Tips {", "Music(Play(", "Write { file: State", "Highlight("];
-        wait_until_telling("the start settles", || start_settled(last(), (&STARTS, &silent)), record_so_far);
+        wait_until_telling(
+            "the start settles",
+            || start_settled(last(), (&STARTS, &silent)),
+            record_so_far,
+        );
         let idle = (waits_so_far(), steps());
         let sent = Instant::now();
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
         frame_after(&shown, sent, "the frame of the key", |_, _| true);
-        wait_until("the loop waited after the key and after the report of the write of its frame", || waits_so_far() - idle.0 >= 2);
-        wait_until("the loop waits with no timer and no frame on its way after the key", || waits_settled(last()));
+        wait_until(
+            "the loop waited after the key and after the report of the write of its frame",
+            || waits_so_far() - idle.0 >= 2,
+        );
+        wait_until(
+            "the loop waits with no timer and no frame on its way after the key",
+            || waits_settled(last()),
+        );
         idle
     })
     .await;
@@ -340,7 +614,11 @@ async fn an_idle_loop_does_not_wake() {
     // replaced has no report. The script ends when no frame is on its way, so each report has its
     // turn before the quit, which ends the loop with no wait.
     let woke = waits_so_far() - idle;
-    assert!((2..=4).contains(&woke), "the idle loop waited {woke} times for a key: {:#?}", updates(&did[at..]));
+    assert!(
+        (2..=4).contains(&woke),
+        "the idle loop waited {woke} times for a key: {:#?}",
+        updates(&did[at..])
+    );
 }
 
 /// A model with the chat open, which has the keys; the question of the music at the first start
@@ -348,7 +626,9 @@ async fn an_idle_loop_does_not_wake() {
 fn chat() -> App {
     let mut app = crate::core::app::new::tests::app();
     let ((), _) = crate::core::app::step::run(&mut app, crate::core::app::chat::toggle_chat);
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    });
     app.focus = crate::core::app::Focus::Claude;
     app
 }
@@ -357,7 +637,12 @@ fn chat() -> App {
 /// first message.
 fn begin_burst(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let key = crate::core::app::info::key(app);
-    (0..50).for_each(|i| drop(results.send(Msg::Agent(crate::agent::Event::Text { key: key.clone(), text: format!("w{i:02} ") }))));
+    (0..50).for_each(|i| {
+        drop(results.send(Msg::Agent(crate::agent::Event::Text {
+            key: key.clone(),
+            text: format!("w{i:02} "),
+        })))
+    });
     begin_recorded(app, start, results)
 }
 
@@ -372,17 +657,47 @@ async fn a_burst_of_messages_gives_one_frame() {
     let flushes = Flushes::default();
     let shown = std::sync::Arc::clone(&flushes);
     // The quit goes when a frame shows the whole text.
-    let whole = move || lock(&shown).iter().any(|(_, text, ..)| text.contains("w00") && text.contains("w49"));
-    let (did, ()) = recorded(&mut app, &mut start, (begin_burst, &flushes), move |_| wait_until("a frame with the whole text", whole)).await;
+    let whole = move || {
+        lock(&shown)
+            .iter()
+            .any(|(_, text, ..)| text.contains("w00") && text.contains("w49"))
+    };
+    let (did, ()) = recorded(&mut app, &mut start, (begin_burst, &flushes), move |_| {
+        wait_until("a frame with the whole text", whole)
+    })
+    .await;
     let updates = updates(&did);
-    let parts: Vec<usize> = updates.iter().enumerate().filter(|(_, (kind, _))| *kind == "Agent").map(|(i, _)| i).collect();
+    let parts: Vec<usize> = updates
+        .iter()
+        .enumerate()
+        .filter(|(_, (kind, _))| *kind == "Agent")
+        .map(|(i, _)| i)
+        .collect();
     assert_eq!(parts.len(), 50, "{updates:#?}");
     let (first, last) = (parts[0], parts[49]);
-    assert!(updates[first..=last].iter().all(|(kind, _)| *kind == "Agent"), "no frame between the parts: {updates:#?}");
-    assert!(updates[last..].iter().any(|(kind, _)| *kind == "Frame"), "a frame after the parts: {updates:#?}");
+    assert!(
+        updates[first..=last]
+            .iter()
+            .all(|(kind, _)| *kind == "Agent"),
+        "no frame between the parts: {updates:#?}"
+    );
+    assert!(
+        updates[last..].iter().any(|(kind, _)| *kind == "Frame"),
+        "a frame after the parts: {updates:#?}"
+    );
     let flushes = lock(&flushes);
-    assert!(flushes.iter().any(|(_, text, ..)| text.contains("w00") && text.contains("w49")), "a frame shows the whole text");
-    assert!(flushes.iter().all(|(_, text, ..)| !text.contains("w00") || text.contains("w49")), "no frame shows a part of the text only");
+    assert!(
+        flushes
+            .iter()
+            .any(|(_, text, ..)| text.contains("w00") && text.contains("w49")),
+        "a frame shows the whole text"
+    );
+    assert!(
+        flushes
+            .iter()
+            .all(|(_, text, ..)| !text.contains("w00") || text.contains("w49")),
+        "no frame shows a part of the text only"
+    );
 }
 
 // CORE-3: the runtime makes no decision of its own. With fake services that record each call, a
@@ -396,45 +711,124 @@ async fn the_runtime_does_only_what_the_core_asks() {
     lock(&CALLS).clear();
     lock(&ANSWERS).clear();
     let (mut app, mut start) = loading(two_notes());
-    let (did, quit) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), |keys| {
-        let plain = |code| key_of(code, KeyModifiers::NONE);
-        let inputs = |got: &[(&'static str, String)]| got.iter().filter(|(kind, _)| ["Key", "Paste"].contains(kind)).count();
-        for (n, event) in [plain(KeyCode::Char('/')), plain(KeyCode::Char('b')), plain(KeyCode::Esc), plain(KeyCode::Char('j')), input(Event::Paste("text".into()))].into_iter().enumerate() {
-            let _ = keys.send(event);
-            assert!(recorded_until(|got| inputs(got) > n), "`update` took the input {n}");
-        }
-        // The load of the notes at the start answers: there is an answer, and each one so far came.
-        let mut quit = Instant::now();
-        wait_until("the answer of the load of the notes, and each answer so far, came to the core", || {
-            quit = Instant::now();
-            let came: Vec<String> = lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { msg, .. } = did { Some(msg.clone()) } else { None }).collect();
-            let answers: Vec<String> = lock(&ANSWERS).iter().filter(|(at, _)| *at < quit).map(|(_, answer)| answer.clone()).collect();
-            answers.iter().any(|answer| answer.starts_with("NotesLoaded")) && answers.iter().all(|answer| came.contains(answer))
-        });
-        quit
-    })
+    let (did, quit) = recorded(
+        &mut app,
+        &mut start,
+        (begin_recorded, &Flushes::default()),
+        |keys| {
+            let plain = |code| key_of(code, KeyModifiers::NONE);
+            let inputs = |got: &[(&'static str, String)]| {
+                got.iter()
+                    .filter(|(kind, _)| ["Key", "Paste"].contains(kind))
+                    .count()
+            };
+            for (n, event) in [
+                plain(KeyCode::Char('/')),
+                plain(KeyCode::Char('b')),
+                plain(KeyCode::Esc),
+                plain(KeyCode::Char('j')),
+                input(Event::Paste("text".into())),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let _ = keys.send(event);
+                assert!(
+                    recorded_until(|got| inputs(got) > n),
+                    "`update` took the input {n}"
+                );
+            }
+            // The load of the notes at the start answers: there is an answer, and each one so far came.
+            let mut quit = Instant::now();
+            wait_until(
+                "the answer of the load of the notes, and each answer so far, came to the core",
+                || {
+                    quit = Instant::now();
+                    let came: Vec<String> = lock(&RECORD)
+                        .iter()
+                        .flatten()
+                        .filter_map(|did| {
+                            if let Did::Update { msg, .. } = did {
+                                Some(msg.clone())
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
+                    let answers: Vec<String> = lock(&ANSWERS)
+                        .iter()
+                        .filter(|(at, _)| *at < quit)
+                        .map(|(_, answer)| answer.clone())
+                        .collect();
+                    answers
+                        .iter()
+                        .any(|answer| answer.starts_with("Docs(Library(Loaded"))
+                        && answers.iter().all(|answer| came.contains(answer))
+                },
+            );
+            quit
+        },
+    )
     .await;
     let asked = asked_of(&did);
-    let subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().collect();
+    let subs: Vec<&String> = did
+        .iter()
+        .filter_map(|did| {
+            if let Did::Subs(subs) = did {
+                Some(subs)
+            } else {
+                None
+            }
+        })
+        .flatten()
+        .collect();
     let calls = lock(&CALLS).clone();
-    assert!(calls.iter().any(|call| call.starts_with("look ")) && calls.iter().any(|call| call.starts_with("LoadNotes")), "{calls:#?}");
+    assert!(
+        calls.iter().any(|call| call.starts_with("look "))
+            && calls
+                .iter()
+                .any(|call| call.starts_with("Docs(Library(LoadNotes")),
+        "{calls:#?}"
+    );
     let mut left = asked.clone();
     for call in &calls {
         if let Some(look) = call.strip_prefix("look ") {
-            assert!(subs.iter().any(|sub| **sub == format!("Disk({look})")) || asked.iter().any(|cmd| **cmd == format!("LookAtDisk({look})")), "a look that no subscription asked for: {look}");
+            assert!(
+                subs.iter().any(|sub| **sub == format!("Disk({look})"))
+                    || asked
+                        .iter()
+                        .any(|cmd| **cmd == format!("Docs(Library(LookAtDisk({look})))")),
+                "a look that no subscription asked for: {look}"
+            );
         } else if let Some(roots) = call.strip_prefix("walk ") {
-            assert!(asked.iter().any(|cmd| cmd.starts_with(&format!("Docs(Find(Worker(Walk {{ roots: {roots}, "))), "a walk that no command asked for: {roots}");
+            assert!(
+                asked
+                    .iter()
+                    .any(|cmd| cmd
+                        .starts_with(&format!("Docs(Find(Worker(Walk {{ roots: {roots}, "))),
+                "a walk that no command asked for: {roots}"
+            );
         } else {
-            let i = left.iter().position(|cmd| *cmd == call).unwrap_or_else(|| panic!("a call that no command asked for: {call}\n{asked:#?}"));
+            let i = left
+                .iter()
+                .position(|cmd| *cmd == call)
+                .unwrap_or_else(|| panic!("a call that no command asked for: {call}\n{asked:#?}"));
             left.remove(i);
         }
     }
     let mut messages: Vec<&str> = updates(&did).into_iter().map(|(_, msg)| msg).collect();
     // An answer after the quit can come when the program has ended: it has no reader then.
-    let answers: Vec<String> = lock(&ANSWERS).iter().filter(|(at, _)| *at < quit).map(|(_, answer)| answer.clone()).collect();
+    let answers: Vec<String> = lock(&ANSWERS)
+        .iter()
+        .filter(|(at, _)| *at < quit)
+        .map(|(_, answer)| answer.clone())
+        .collect();
     assert!(!answers.is_empty());
     for answer in &answers {
-        let i = messages.iter().position(|msg| msg == answer).unwrap_or_else(|| panic!("an answer that did not come to the core: {answer}"));
+        let i = messages
+            .iter()
+            .position(|msg| msg == answer)
+            .unwrap_or_else(|| panic!("an answer that did not come to the core: {answer}"));
         messages.remove(i);
     }
 }
@@ -442,16 +836,27 @@ async fn the_runtime_does_only_what_the_core_asks() {
 /// A disk whose delete of a file ends when the test lets it (`DELETE`); each other command gives
 /// nothing.
 fn slow_delete(command: Cmd, _: &Context) -> Vec<Msg> {
-    let Cmd::File(op @ crate::core::app::FileOp::Delete { .. }) = command else { return Vec::new() };
+    let Cmd::File(op @ crate::core::app::FileOp::Delete { .. }) = command else {
+        return Vec::new();
+    };
     let ends = std::mem::replace(&mut *lock(&DELETE), (true, None)).1;
     let _ = ends.map(|ends| ends.recv());
     *lock(&DELETED) = Some(Instant::now());
-    vec![Msg::FileDone { op, result: Ok(None) }]
+    vec![Msg::FileDone {
+        op,
+        result: Ok(None),
+    }]
 }
 
 /// The start of the program with a disk whose delete of a file is slow; the tree scans the disk.
-fn begin_slow_delete(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    super::start::begin_with(app, start, results, |app, results| Executor::start_with(slow_delete, Context::new(app.cfg.root.clone()), results))
+fn begin_slow_delete(
+    app: &App,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
+    super::start::begin_with(app, start, results, |app, results| {
+        Executor::start_with(slow_delete, Context::new(app.cfg.root.clone()), results)
+    })
 }
 
 /// The background of the row of `name` on the screen `buffer`, in the second cell after the name:
@@ -460,8 +865,17 @@ fn background(buffer: &ratatui::buffer::Buffer, name: &str) -> Option<ratatui::s
     let width = usize::from(buffer.area.width);
     let cells = buffer.content();
     let n = name.chars().count();
-    let at = (0..cells.len().saturating_sub(n)).find(|&i| i % width + n <= width && name.chars().zip(&cells[i..i + n]).all(|(c, cell)| cell.symbol() == c.to_string()))?;
-    cells.get(at + n + 1).filter(|_| (at + n + 1) % width > at % width).map(|cell| cell.bg)
+    let at = (0..cells.len().saturating_sub(n)).find(|&i| {
+        i % width + n <= width
+            && name
+                .chars()
+                .zip(&cells[i..i + n])
+                .all(|(c, cell)| cell.symbol() == c.to_string())
+    })?;
+    cells
+        .get(at + n + 1)
+        .filter(|_| (at + n + 1) % width > at % width)
+        .map(|cell| cell.bg)
 }
 
 // ASYNC-1: the loop never waits for a command. The user confirms the delete of a file, whose
@@ -474,60 +888,101 @@ async fn a_key_is_handled_while_a_command_runs() {
     let root = crate::runtime::test_folder::temp("zendo-loop-slow-delete");
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).expect("the folder");
-    ["alpha.md", "bravo.md", "charlie.md"].iter().for_each(|name| std::fs::write(root.join("docs").join(name), "# note\n").expect("a file"));
+    ["alpha.md", "bravo.md", "charlie.md"]
+        .iter()
+        .for_each(|name| std::fs::write(root.join("docs").join(name), "# note\n").expect("a file"));
     *lock(&DELETED) = None;
     let (lets_go, ends) = std::sync::mpsc::channel::<()>();
     *lock(&DELETE) = (false, Some(ends));
     let mut app = crate::core::app::new::tests::app();
     (app.cfg.root, app.cfg.notes_dir, app.state.tree) = (root.clone(), root.join("docs"), true);
     let ((), first) = crate::core::app::step::run(&mut app, crate::core::app::info::scan_tree);
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    });
     app.focus = crate::core::app::Focus::Tree;
-    let mut start = Start { first, ..Start::default() };
+    let mut start = Start {
+        first,
+        ..Start::default()
+    };
     let flushes = Flushes::default();
     let shown = std::sync::Arc::clone(&flushes);
     let scans = crate::runtime::tree_watch::hold(&root);
-    let (_, (selected, sent)) = recorded(&mut app, &mut start, (begin_slow_delete, &flushes), move |keys| {
-        // The first frame that shows `name`.
-        let found = |name: &str| lock(&shown).iter().find(|(_, text, ..)| text.contains(name)).map(|(.., buffer)| buffer.clone());
-        let frame_with = |name: &str| {
-            wait_until(&format!("a frame that shows {name}"), || found(name).is_some());
-            found(name).unwrap_or_default()
-        };
-        // The head of the tree names `**/docs/**` before the scan answers, when the tree has no
-        // row and the key would unfold nothing: the scans wait for the gate, so no frame has the
-        // row of the folder yet. The row comes with the answer of the scan.
-        frame_with("docs/");
-        assert!(found("] docs/").is_none(), "the row of the folder before the answer of the scan");
-        scans.open();
-        frame_with("] docs/");
-        let _ = keys.send(key_of(KeyCode::Char('='), KeyModifiers::NONE));
-        // The cursor is on the folder: its background is the one of the cursor.
-        // The tree shows the names of the notes with no `.md`.
-        let open = frame_with("charlie");
-        let selected = background(&open, "] docs/").filter(|bg| background(&open, "charlie") != Some(*bg)).expect("the cursor on the folder");
-        // Each key goes when `update` took the one before it.
-        let taken = || lock(&RECORD).iter().flatten().filter(|did| matches!(did, Did::Update { kind: "Key", .. })).count();
-        for code in [KeyCode::Down, KeyCode::Delete, KeyCode::Char('y')] {
-            let before = taken();
-            let _ = keys.send(key_of(code, KeyModifiers::NONE));
-            wait_until(&format!("`update` takes the key {code:?}"), || taken() > before);
-        }
-        wait_until("the delete runs", || lock(&DELETE).0);
-        let sent = Instant::now();
-        (0..2).for_each(|_| drop(keys.send(key_of(KeyCode::Down, KeyModifiers::NONE))));
-        // The delete ends when a frame after the keys showed the cursor on charlie.
-        let moved = || lock(&shown).iter().any(|(at, .., buffer)| sent < *at && background(buffer, "charlie") == Some(selected));
-        wait_until("a frame with the cursor on charlie", moved);
-        drop(lets_go);
-        wait_until("the delete ends", || lock(&DELETED).is_some());
-        (selected, sent)
-    })
+    let (_, (selected, sent)) = recorded(
+        &mut app,
+        &mut start,
+        (begin_slow_delete, &flushes),
+        move |keys| {
+            // The first frame that shows `name`.
+            let found = |name: &str| {
+                lock(&shown)
+                    .iter()
+                    .find(|(_, text, ..)| text.contains(name))
+                    .map(|(.., buffer)| buffer.clone())
+            };
+            let frame_with = |name: &str| {
+                wait_until(&format!("a frame that shows {name}"), || {
+                    found(name).is_some()
+                });
+                found(name).unwrap_or_default()
+            };
+            // The head of the tree names `**/docs/**` before the scan answers, when the tree has no
+            // row and the key would unfold nothing: the scans wait for the gate, so no frame has the
+            // row of the folder yet. The row comes with the answer of the scan.
+            frame_with("docs/");
+            assert!(
+                found("] docs/").is_none(),
+                "the row of the folder before the answer of the scan"
+            );
+            scans.open();
+            frame_with("] docs/");
+            let _ = keys.send(key_of(KeyCode::Char('='), KeyModifiers::NONE));
+            // The cursor is on the folder: its background is the one of the cursor.
+            // The tree shows the names of the notes with no `.md`.
+            let open = frame_with("charlie");
+            let selected = background(&open, "] docs/")
+                .filter(|bg| background(&open, "charlie") != Some(*bg))
+                .expect("the cursor on the folder");
+            // Each key goes when `update` took the one before it.
+            let taken = || {
+                lock(&RECORD)
+                    .iter()
+                    .flatten()
+                    .filter(|did| matches!(did, Did::Update { kind: "Key", .. }))
+                    .count()
+            };
+            for code in [KeyCode::Down, KeyCode::Delete, KeyCode::Char('y')] {
+                let before = taken();
+                let _ = keys.send(key_of(code, KeyModifiers::NONE));
+                wait_until(&format!("`update` takes the key {code:?}"), || {
+                    taken() > before
+                });
+            }
+            wait_until("the delete runs", || lock(&DELETE).0);
+            let sent = Instant::now();
+            (0..2).for_each(|_| drop(keys.send(key_of(KeyCode::Down, KeyModifiers::NONE))));
+            // The delete ends when a frame after the keys showed the cursor on charlie.
+            let moved = || {
+                lock(&shown).iter().any(|(at, .., buffer)| {
+                    sent < *at && background(buffer, "charlie") == Some(selected)
+                })
+            };
+            wait_until("a frame with the cursor on charlie", moved);
+            drop(lets_go);
+            wait_until("the delete ends", || lock(&DELETED).is_some());
+            (selected, sent)
+        },
+    )
     .await;
     let _ = std::fs::remove_dir_all(&root);
     let deleted = lock(&DELETED).expect("the delete ended");
     assert!(sent < deleted, "the keys came while the delete ran");
     let flushes = lock(&flushes);
-    let moved = flushes.iter().any(|(at, .., buffer)| sent < *at && *at < deleted && background(buffer, "charlie") == Some(selected));
-    assert!(moved, "a frame shows the cursor on charlie before the delete ended");
+    let moved = flushes.iter().any(|(at, .., buffer)| {
+        sent < *at && *at < deleted && background(buffer, "charlie") == Some(selected)
+    });
+    assert!(
+        moved,
+        "a frame shows the cursor on charlie before the delete ended"
+    );
 }

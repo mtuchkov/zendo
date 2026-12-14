@@ -12,7 +12,7 @@ const Z: &str = "docs/notes/2026-11-20-z.md";
 
 /// The rename of the file tree: the question, the new name, `enter`.
 fn rename(a: &mut App, rel: &str, name: &str) {
-    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(rel.into()), 'r'), works: false, at: String::new() });
+    a.files(zendo::core::library::Msg::FileAct { rel: Some(rel.into()), what: 'r', works: false, at: String::new() });
     for _ in 0..60 {
         key(a, KeyCode::Backspace);
     }
@@ -90,7 +90,7 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     typ(&mut a, "two ");
     let start = std::time::Instant::now();
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
-    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'), works: false, at: String::new() });
+    a.files(zendo::core::library::Msg::FileAct { rel: Some(A.into()), what: 'r', works: false, at: String::new() });
     a.commands_of(Msg::Tick, at(0));
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60).flat_map(|_| a.commands_of(press(KeyCode::Backspace), at(1))).collect();
@@ -174,7 +174,7 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     let start = std::time::Instant::now();
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let context = Context::new(root.clone());
-    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'), works: false, at: String::new() });
+    a.files(zendo::core::library::Msg::FileAct { rel: Some(A.into()), what: 'r', works: false, at: String::new() });
     a.commands_of(Msg::Tick, at(0));
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60).flat_map(|_| a.commands_of(press(KeyCode::Backspace), at(1))).collect();

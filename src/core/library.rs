@@ -1,19 +1,19 @@
-//! The files: which documents there are and which one is open, the file tree, and the questions
-//! about a file (ADR 0008). The files do not see the app: a change in the chat, the
-//! sessions or the focus goes back as an `Effect`. The file actions are in `files_ops.rs` and
-//! `files_new.rs`, what it gives the tree and takes from it in `files_tree.rs`.
-use super::peek::Peek;
-use super::{At, Effect, FilePrompt, Latest, Ticket, WorktreeUi};
+//! The library of documents, a component of the docs group (COMP-1, COMP-8; ADR 0008): which
+//! documents there are and which one is open, the open of a document, the questions about a file,
+//! the held key of another version and what the looks at the disk found. It reads no other
+//! component: a change in the chat, the sessions or the focus goes to its parent as an `Out`, its
+//! commands go up as `Out::Do`, and the runtime answers them with its news (COMP-3, COMP-6). The
+//! file actions are in `ops.rs` and `new.rs`, what it gives the tree in `structure.rs`.
+use crate::core::shared::{At, Latest, Place, Ticket};
 use crate::docs::notes::{Note, Store};
+use peek::Peek;
+use prompt::FilePrompt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-
-#[path = "files_place.rs"]
-mod place;
-pub use place::{Place, StepOutput};
+use worktree::WorktreeUi;
 
 #[derive(smart_default::SmartDefault)]
-pub struct Files {
+pub struct Library {
     store: Store,
     /// The documents as the last load from the disk gave them, with the texts that zendo wrote
     /// since then (TICKET-2, TICKET-12).
@@ -27,7 +27,7 @@ pub struct Files {
     /// answer comes (DOC-9, DOC-12).
     opening: Option<opening::Opening>,
     opens: u64,
-    /// Files opened from the tree outside the notes folder.
+    /// Library opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
     /// The files that changed since the last visit that counted: the marks of the tree (Δ).
     marks: Latest<std::collections::BTreeSet<PathBuf>>,
@@ -50,6 +50,8 @@ pub struct Files {
     structure_seen: Option<SystemTime>,
     /// The root is a git repository, as the last look at the disk found it.
     repo: bool,
+    /// The active agent session, as the root told it last: a look follows its checkout (SESSIONS-23).
+    session: usize,
     /// The agent sessions whose worktree is there (SESSIONS-23).
     worktrees: std::collections::BTreeSet<usize>,
     /// The branch of the checkout of each path that a look named; none: no branch, or not told
@@ -90,12 +92,12 @@ pub struct Files {
     as_is: Option<PathBuf>,
 }
 
-impl Files {
-    /// The files of the store at the time `at`, before a document came: the runtime loads
-    /// them, and the newest note is the open document then.
-    pub fn blank(store: Store, at: At) -> Self {
+impl Library {
+    /// The documents of the repository `root` and of the notes folder `dir` at the time `at`, before
+    /// a document came: the runtime loads them, and the newest note is the open document then.
+    pub fn blank(root: PathBuf, dir: PathBuf, at: At) -> Self {
         Self {
-            store,
+            store: Store::new(root, dir),
             today: at.today(),
             first: true,
             ..Self::default()
@@ -180,12 +182,12 @@ impl Files {
     /// and the files opened from outside it. An answer to an older request is discarded
     /// (TICKET-1). The load goes to the parent.
     #[must_use]
-    fn reload(&mut self) -> Effect {
+    fn reload(&mut self) -> Out {
         // A look that asked for a load after the one that waits: this load reads its change
         // (S75-9).
         self.disk.take_again();
         let (ticket, replaces) = self.notes.start();
-        Effect::Load {
+        Out::Load {
             ticket,
             replaces,
             dir: self.store.dir.clone(),
@@ -234,17 +236,17 @@ impl Files {
 
     /// The answer to `reload` when the notes folder cannot be read: the documents stay as they
     /// are, and the failure shows once, until a load passes (FAIL-1, FAIL-4).
-    fn load_failed(&mut self, ticket: Ticket, error: &str) -> Vec<Effect> {
+    fn load_failed(&mut self, ticket: Ticket, error: &str) -> Vec<Out> {
         let kept = self.notes().to_vec();
         if !self.notes.resolve(ticket, kept) {
             return Vec::new();
         }
         let news = !std::mem::replace(&mut self.load_failed, true);
         let said = news
-            .then(|| Effect::flash(format!("the notes stay as they were: {error}")))
+            .then(|| Out::flash(format!("the notes stay as they were: {error}")))
             .flatten();
         [
-            Some(Effect::Loaded),
+            Some(Out::Loaded),
             said,
             self.disk.take_again().then(|| self.reload()),
         ]
@@ -270,27 +272,26 @@ impl Files {
     }
 }
 
-#[path = "files_disk.rs"]
 pub(crate) mod disk;
-#[path = "files_field.rs"]
 pub(crate) mod field;
-#[path = "file_prompt.rs"]
-pub(crate) mod file_prompt;
-#[path = "files_msg.rs"]
-pub(crate) mod files_msg;
-#[path = "files_new.rs"]
+mod msg;
+pub use msg::{Answer, Asked, Cmd, Msg, News};
 pub(crate) mod new;
-#[path = "files_opening.rs"]
+pub use new::new_text;
 mod opening;
-#[path = "files_ops.rs"]
 pub(crate) mod ops;
-#[path = "files_text.rs"]
+mod out;
+pub use out::Out;
+pub mod peek;
+pub mod prompt;
+mod structure;
 mod text;
-#[path = "files_tree.rs"]
-mod tree;
-#[path = "files_view.rs"]
+mod update;
 pub mod view;
+pub use view::View;
+pub mod worktree;
+pub use worktree::{RECAP_EVERY, TreeAct};
 
 #[cfg(test)]
-#[path = "files_state_tests.rs"]
+#[path = "library_tests.rs"]
 mod tests;

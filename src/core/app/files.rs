@@ -1,11 +1,10 @@
 //! Files: open, reload, write mode, save, and changes on disk.
 use super::*;
-use super::docs_calls::{files, look_number};
 
 /// Read the documents again: also after the agent may have written a note. The file of the
 /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
 pub fn reload(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Reload));
+    crate::core::app::library::reload(app, cmds);
 }
 
 /// The documents came from the disk, as the root gives them to the docs group: the unit tests
@@ -16,7 +15,7 @@ pub fn reload(app: &mut App, cmds: &mut Commands) {
 /// that the library has, as a file whose write waits (S71-23).
 #[cfg(test)]
 pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf], busy: Vec<PathBuf>) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: busy.clone(), busy }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Library(crate::core::library::Msg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: busy.clone(), busy }));
 }
 
 /// Put the reader where `place` says, now or when the text of the open document comes: a
@@ -29,12 +28,11 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     if !new && crate::core::app::write_large::start(app, cmds) { return } // edits over windows (DOC-32)
     // A file that zendo could not read is no new note: its bytes stay (S71-21, FAIL-5).
-    if let Some(why) = app.docs.library_view().refused.filter(|_| !new) {
-        let why = why.to_string();
+    if let Some(why) = (!new).then(|| crate::core::app::library::unwritable(app, cmds)).flatten() {
         return crate::core::app::info::flash(app, why);
     }
     // Write mode is on the document that shows: a file that opens does not come (DOC-12).
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::DropOpen));
+    crate::core::app::library::drop_open(app, cmds);
     crate::core::app::steps::drop_step_read(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
     if new {
@@ -95,7 +93,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     // The editor's document is the open one, and a new note keeps its chat tool (TOOLS-5); a float's is not.
     if app.docs.writer().float().is_none() {
         crate::core::app::chip_keys::tools::first_save(app, cmds, new, &path);
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Saved { path, body, at: app.now.local }));
+        crate::core::app::library::saved(app, cmds, path, body);
     }
     crate::core::app::work::mark_edited(app, cmds);
 }
@@ -161,18 +159,21 @@ pub fn finish_write(app: &mut App, cmds: &mut Commands) {
 /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
 /// disk is a subscription (`sub::subscriptions`).
 pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
-    let number = look_number(app, cmds);
     // The look asks about each path that the screen names now.
     let named = crate::core::app::branch::named_paths(app);
-    files(app, cmds, crate::core::app::FilesMsg::Watch(named));
-    let look = crate::docs::disk::Look { number, ..look(app, crate::core::app::branch::branch_paths(app)) };
-    cmds.push(Cmd::LookAtDisk(look));
+    crate::core::app::library::watch(app, cmds, named);
+    // The library gives the look the number of the next look.
+    let branches = crate::core::app::branch::branch_paths(app);
+    crate::core::app::library::look(app, cmds, branches);
 }
 
+
+/// A look at the disk beside the documents, with the notes folder, the open document and the
+/// number of the last look: the source of the disk looks with it (SUB-3).
 pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
     let files = app.docs.library_view();
     let (notes, open) = (files.notes_dir.to_path_buf(), files.current.cloned());
-    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), stamp: crate::core::app::note_tabs::colors::rule_files(app), number: files.last_look }
+    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), stamp: crate::core::app::note_tabs::colors::rule_files(app), number: app.docs.last_look() }
 }
 
 /// A path came on the screen that no look has told about, or whose branch none has told:
@@ -180,33 +181,44 @@ pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> crate::docs::disk::Look
 /// next look of the source is new to it, so a change after this look still comes (SUB-3).
 pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
     let wanted = crate::core::app::branch::branch_paths(app);
-    let unknown = files(app, cmds, crate::core::app::FilesMsg::Branches(wanted)).into_iter().find_map(|e| if let Effect::Unknown(paths) = e { Some(paths) } else { None }).unwrap_or_default();
+    let unknown = crate::core::app::library::branches(app, cmds, wanted);
     let named = crate::core::app::branch::named_paths(app);
-    let new = files(app, cmds, crate::core::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched));
+    let new = crate::core::app::library::watch(app, cmds, named);
     if new || !unknown.is_empty() {
-        let number = look_number(app, cmds);
-        let look = crate::docs::disk::Look { number, ..look(app, unknown) };
-        cmds.push(Cmd::LookAtDisk(look));
+        crate::core::app::library::look(app, cmds, unknown);
     }
 }
 
-/// What a look at the disk found, and what follows from a change.
-pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::disk::Seen) {
-    let session = app.state.session;
+/// What the runtime tells the library goes to it through the docs group (COMP-6). A look goes with
+/// what the root does first: the backups that it found go to their question, and the library gets
+/// the active agent session; then the library tells what changed (`seen_changed`).
+pub(crate) fn library_news(app: &mut App, cmds: &mut Commands, news: crate::core::library::News) {
+    if let crate::core::library::News::Seen(seen) = &news {
+        before_look(app, cmds, seen);
+    }
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Library(news)));
+}
+
+/// What the root does with a look before the library takes it: the backups that it found go to
+/// their question (WRITE-23), and the library gets the active agent session (SESSIONS-23).
+fn before_look(app: &mut App, cmds: &mut Commands, seen: &crate::docs::disk::Seen) {
     crate::core::app::conflict::backups_seen(app, cmds, seen.backups.clone());
-    let seen = files(app, cmds, crate::core::app::FilesMsg::Seen { seen: Box::new(seen), session }).into_iter().find_map(|e| if let Effect::Seen(c) = e { Some(c) } else { None });
-    let mut changed = seen.expect("the library tells what each look changed");
+    crate::core::app::library::session(app, cmds, app.state.session);
+}
+
+/// What follows from what a look changed.
+pub(crate) fn seen_changed(app: &mut App, cmds: &mut Commands, mut changed: crate::core::shared::Changed) {
     // The facts of this look can name paths that no look was asked about, such as the last
     // document of the session in a worktree that the model did not know: the screen follows
     // the session at the answer of one more look, which asks about them (FILES-51).
     // The same holds when the worktree of the session came with this look (FILES-38).
     let watched = |app: &mut App, cmds: &mut Commands| {
         let named = crate::core::app::branch::named_paths(app);
-        files(app, cmds, crate::core::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched))
+        crate::core::app::library::watch(app, cmds, named)
     };
     if (changed.follow || changed.worktree) && watched(app, cmds) {
         changed.follow = false;
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::FollowAtLook));
+        crate::core::app::library::follow_at_look(app, cmds);
         look_now(app, cmds);
         if std::mem::take(&mut changed.worktree) && app.state.tree {
             crate::core::app::info::scan_tree(app, cmds);
@@ -239,7 +251,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
     }
     if changed.notes {
         crate::core::app::read::large::touched(app, cmds);
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ReloadSoon));
+        crate::core::app::library::reload_soon(app, cmds);
         crate::core::app::work::mark_tree(app, cmds);
     }
 }
@@ -276,10 +288,8 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Close);
     let path = crate::core::app::version::session_path(app, &path);
     crate::core::app::conflict::show(app, cmds, path.clone());
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open { path, at: app.now.instant }));
-    // The current document again shows at its top now; another one when its open answers (DOC-9).
-    if app.docs.library_view().opening.is_none() {
-        crate::core::app::files_open::after_open(app, cmds);
-    }
+    // The current document again shows at its top now (`Out::Again`); another one when its open
+    // answers (DOC-9).
+    crate::core::app::library::open(app, cmds, path);
     crate::core::app::note_tabs::show_tab_of_open(app, cmds);
 }

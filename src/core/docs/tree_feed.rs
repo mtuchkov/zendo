@@ -27,11 +27,11 @@ impl Docs {
     /// The open document, as the tree takes it: its path, its path from the root of the
     /// repository, and its place in the repository when it is a file of a worktree.
     fn open(&self) -> Option<crate::core::tree::Open> {
-        let path = self.files.current()?.clone();
+        let path = self.library.current()?.clone();
         Some(crate::core::tree::Open {
             path,
-            rel: self.files.current_rel()?,
-            place: self.files.open_in_repo(),
+            rel: self.library.current_rel()?,
+            place: self.library.open_in_repo(),
         })
     }
 
@@ -54,7 +54,7 @@ impl Docs {
             TreeOut::Do(ask) => vec![Out::Do(Cmd::Tree(ask))],
             TreeOut::Typed(typed) => vec![Out::Typed(typed)],
             TreeOut::Structure(read) => {
-                self.files_update(crate::core::app::FilesMsg::Structure(read))
+                super::library_feed::update(self, crate::core::library::Msg::Structure(read))
             }
             out @ (TreeOut::Changed
             | TreeOut::BaseSet { .. }
@@ -79,15 +79,15 @@ impl Docs {
     fn give_tree(&mut self, now: Instant) {
         let open = self.open();
         self.tree.update(crate::core::tree::Msg::Open(open), now);
-        if self.files.notes_rev() != self.notes_given {
-            self.notes_given = self.files.notes_rev();
+        if self.library.notes_rev() != self.notes_given {
+            self.notes_given = self.library.notes_rev();
             let notes = self
-                .files
+                .library
                 .notes_of_folder()
                 .into_iter()
                 .map(|(rel, title, day)| crate::core::tree::Note { rel, title, day })
                 .collect();
-            let today = self.files.today();
+            let today = self.library.today();
             self.tree
                 .update(crate::core::tree::Msg::Notes { notes, today }, now);
         }

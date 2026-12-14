@@ -2,38 +2,9 @@
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
 use super::*;
 
-/// zendo looks this often whether the changes of the worktree differ from its last recap.
-pub const RECAP_EVERY: Duration = Duration::from_secs(10 * 60);
 const PROMPT: &str = "Recap the changes of the worktree below, for me to read at a glance.\n\
     Rules: at most 5 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\
     Say what the changes do as a whole and why they matter. No open questions.\n\n";
-
-#[derive(Default)]
-pub struct WorktreeUi {
-    /// A file action that waits for the popup, while the agent of the session answers.
-    pub confirm: Option<TreeAct>,
-    /// When zendo last looked whether the recap of the worktree is out of date.
-    pub recap_check: Option<Instant>,
-}
-
-/// A file action from the tree: `d`, `r` or `m` on a file, or a new file or folder.
-#[derive(Clone, Debug)]
-pub enum TreeAct {
-    File(Option<PathBuf>, char),
-    New { folder: bool },
-}
-
-impl TreeAct {
-    pub(crate) fn name(&self) -> &'static str {
-        match self {
-            TreeAct::File(_, 'd') => "delete",
-            TreeAct::File(_, 'r') => "rename",
-            TreeAct::File(..) => "move",
-            TreeAct::New { folder: true } => "new folder",
-            TreeAct::New { folder: false } => "new file",
-        }
-    }
-}
 
 /// The agent of session `n` answers: in the chat, or in its Claude Code session.
 fn session_works(app: &App, n: usize) -> bool {
@@ -47,28 +18,29 @@ fn session_works(app: &App, n: usize) -> bool {
 
 /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
 /// A new file or folder starts in the folder of the selection of the tree.
-pub(crate) fn tree_act(app: &mut App, cmds: &mut Commands, act: TreeAct) {
+fn where_now(app: &App) -> (bool, String) {
     let tree = app.docs.tree_view();
-    let (works, at) = (
-        tree.worktree_view && session_works(app, app.state.session),
-        tree.folder,
-    );
-    crate::core::app::files_apply::docs_msg(
-        app,
-        cmds,
-        crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act, works, at }),
-    );
+    let works = tree.worktree_view && session_works(app, app.state.session);
+    (works, tree.folder)
+}
+
+/// A new file or folder from the tree (FILES-17).
+pub(crate) fn new_file(app: &mut App, cmds: &mut Commands, folder: bool) {
+    let here = where_now(app);
+    crate::core::app::library::new_file(app, cmds, folder, here);
+}
+
+/// `d`, `r` or `m` on the file `rel` of the tree (FILES-37).
+pub(crate) fn file_act(app: &mut App, cmds: &mut Commands, rel: Option<PathBuf>, what: char) {
+    let here = where_now(app);
+    crate::core::app::library::file_act(app, cmds, (rel, what), here);
 }
 
 /// The popup is open: `y` goes on with the action; any other key drops it.
 pub(crate) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let yes = app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
     let at = app.docs.tree_view().folder;
-    crate::core::app::files_apply::docs_msg(
-        app,
-        cmds,
-        crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Confirm { yes, at }),
-    );
+    crate::core::app::library::confirm(app, cmds, yes, at);
 }
 
 /// The text of the popup; it names the key of `yes` from the keymap (KEYMAP-11).
@@ -88,12 +60,7 @@ pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
         && app.agent.jobs().free()
         && app.agent.link().ready()
         && !app.cfg.offline;
-    (ready && tree.worktree.is_some()).then(|| {
-        app.docs
-            .library_view()
-            .recap_next
-            .unwrap_or(app.now.instant)
-    })
+    (ready && tree.worktree.is_some()).then(|| app.docs.recap_next().unwrap_or(app.now.instant))
 }
 
 /// Called on every tick: while a worktree view shows, write the recap of the worktree again when
@@ -102,16 +69,12 @@ pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
 pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
     let ready =
         app.state.tree && app.agent.jobs().free() && app.agent.link().ready() && !app.cfg.offline;
-    let Some(diff) = ready.then(|| super::tree::recap_ask(app, cmds)).flatten() else {
+    let Some(worktree) = ready.then(|| super::tree::recap_ask(app, cmds)).flatten() else {
         return;
     };
-    // The library looks at most every `RECAP_EVERY`.
-    let check = FilesMsg::RecapCheck(app.now.instant);
-    let said = crate::core::app::docs_calls::files(app, cmds, check);
-    // The runtime reads the changes from git; the recap starts with its answer.
-    if said.contains(&Effect::RecapDue) {
-        cmds.push(diff);
-    }
+    // The library asks the runtime for the changes at most every `RECAP_EVERY`; the recap starts
+    // with their answer.
+    crate::core::app::library::recap(app, cmds, worktree);
 }
 
 /// The changes of the worktree `wt` came: the recap starts when they differ from those of
@@ -137,11 +100,7 @@ pub(crate) fn worktree_diff(
     }
     if !app.agent.jobs().free() || !app.agent.link().ready() {
         // The agent is busy: the next check asks for the changes again.
-        return crate::core::app::files_apply::docs_msg(
-            app,
-            cmds,
-            crate::core::docs::Msg::Files(FilesMsg::RecapAgain),
-        );
+        return crate::core::app::library::recap_again(app, cmds);
     }
     let text = recap_prompt(&rel, &name, &diff);
     crate::core::app::events::agent_msg(

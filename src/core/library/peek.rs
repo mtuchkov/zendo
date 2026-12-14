@@ -2,32 +2,14 @@
 //! (docs/zendo/files/files-worktree-note.md, FILES-45 to FILES-48): the held key as a model with
 //! its messages. A terminal tells no release of a key, so the key counts as up when its
 //! auto-repeat stops (FILES-46).
-use super::{Latest, Note, Ticket};
+use crate::core::shared::{Latest, Other, Ticket};
+use crate::docs::notes::Note;
 use std::time::{Duration, Instant};
 
 /// A held key is up when no auto-repeat came for this long: before the first repeat, and after it
 /// (FILES-46).
 const FIRST_REPEAT: Duration = Duration::from_millis(700);
 const NEXT_REPEAT: Duration = Duration::from_millis(250);
-
-/// The version that a held key shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Other {
-    /// The last commit of `main` (FILES-45).
-    Main,
-    /// The main checkout on disk (FILES-47).
-    Disk,
-}
-
-impl Other {
-    /// The name of the version in the head of the note and in the message when it does not exist.
-    pub fn name(self) -> &'static str {
-        match self {
-            Other::Main => "main",
-            Other::Disk => "disk",
-        }
-    }
-}
 
 /// `m` or `u` held in read mode: the version it shows, and when its last auto-repeat came.
 pub struct Peek {

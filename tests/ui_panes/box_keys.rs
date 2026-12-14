@@ -98,8 +98,9 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
 #[test]
 fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
-    a.files(zendo::core::app::FilesMsg::Tree {
-        act: zendo::core::app::TreeAct::File(Some("docs/notes/2026-11-18-a.md".into()), 'm'),
+    a.files(zendo::core::library::Msg::FileAct {
+        rel: Some("docs/notes/2026-11-18-a.md".into()),
+        what: 'm',
         works: false,
         at: String::new(),
     });

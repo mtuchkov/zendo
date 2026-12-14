@@ -96,16 +96,14 @@ pub(crate) fn set_base(
 
 /// The read of the changes of the worktree that a worktree view lists, against its base, for its
 /// recap (FILES-29, FILES-100).
-pub(crate) fn recap_ask(app: &mut App, cmds: &mut Commands) -> Option<Cmd> {
+pub(crate) fn recap_ask(
+    app: &mut App,
+    cmds: &mut Commands,
+) -> Option<(PathBuf, Option<String>, String)> {
     let Some(TreeOut::Recap { wt, base, name }) = answer(app, cmds, TreeMsg::Recap) else {
         return None;
     };
-    Some(Cmd::WorktreeDiff {
-        root: app.cfg.root.clone(),
-        wt,
-        base,
-        name,
-    })
+    Some((wt, base, name))
 }
 
 /// Ask for `project-structure.toml` again.
@@ -132,8 +130,7 @@ pub(crate) fn scan(
         main,
     };
     tree(app, cmds, scan);
-    let notes = crate::core::docs::Msg::Files(FilesMsg::NotesView);
-    crate::core::app::files_apply::docs_msg(app, cmds, notes);
+    crate::core::app::library::notes_view(app, cmds);
 }
 
 /// Outside a repository: scan the notes folder `under` of `root` alone.
@@ -247,12 +244,8 @@ fn unused_key(app: &mut App, cmds: &mut Commands, act: TreeKey) {
         TreeKey::Preview => tree_activate(app, cmds, false),
         TreeKey::View => toggle_tree_filter(app, cmds),
         TreeKey::Notes => crate::core::app::modes::open_notes(app, cmds),
-        TreeKey::NewFile => {
-            crate::core::app::worktree::tree_act(app, cmds, TreeAct::New { folder: false })
-        }
-        TreeKey::NewFolder => {
-            crate::core::app::worktree::tree_act(app, cmds, TreeAct::New { folder: true })
-        }
+        TreeKey::NewFile => crate::core::app::worktree::new_file(app, cmds, false),
+        TreeKey::NewFolder => crate::core::app::worktree::new_file(app, cmds, true),
         TreeKey::Delta => crate::core::app::work::toggle_delta(app, cmds),
         TreeKey::Chat => crate::core::app::chat::toggle_chat(app, cmds),
         _ => {}
@@ -333,9 +326,7 @@ fn said(app: &mut App, cmds: &mut Commands, out: TreeOut, sent: Sent) -> Option<
             .key
             .into_iter()
             .for_each(|key| unused_key(app, cmds, key)),
-        TreeOut::File { rel, what } => {
-            crate::core::app::worktree::tree_act(app, cmds, TreeAct::File(rel, what))
-        }
+        TreeOut::File { rel, what } => crate::core::app::worktree::file_act(app, cmds, rel, what),
         TreeOut::Attach(rel) => crate::core::app::chat::attach_tree_file(app, cmds, rel),
         // FILES-69: `n` writes a new note in the Notes view.
         TreeOut::NewNote => crate::core::app::float::open_float(app, cmds),

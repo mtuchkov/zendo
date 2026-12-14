@@ -188,8 +188,9 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
-        a.files(zendo::core::app::FilesMsg::Tree {
-            act: zendo::core::app::TreeAct::File(Some(rel), 'd'),
+        a.files(zendo::core::library::Msg::FileAct {
+            rel: Some(rel),
+            what: 'd',
             works: false,
             at: String::new(),
         });
@@ -459,13 +460,18 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
         })
         .unwrap();
     let asked = a.commands_of(
-        zendo::core::app::Msg::DiskSeen(Box::new(zendo::runtime::disk_look::look(&look))),
+        zendo::core::app::Msg::Docs(zendo::core::docs::News::Library(
+            zendo::core::library::News::Seen(Box::new(zendo::runtime::disk_look::look(&look))),
+        )),
         zendo::runtime::clock::now(),
     );
     assert!(
-        !asked
-            .iter()
-            .any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. })),
+        !asked.iter().any(|c| matches!(
+            c,
+            zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(
+                zendo::core::library::Cmd::LoadNotes { .. }
+            ))
+        )),
         "{asked:?}"
     );
     std::fs::remove_file(root.join("docs/plan.md~~")).unwrap();

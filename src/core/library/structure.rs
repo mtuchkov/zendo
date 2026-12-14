@@ -1,13 +1,13 @@
 //! What the library gives the file tree and takes from it: the changes of the notes, the marks of
 //! the changed files, the project structure, and the file actions that the tree asks for, with the
 //! popup before one in a worktree view (FILES-37, FILES-69).
-use super::{Effect, Files, Ticket};
-use crate::core::app::TreeAct;
+use super::{Library, Out, TreeAct};
+use crate::core::shared::Ticket;
 use crate::docs::structure::Structure;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-impl Files {
+impl Library {
     /// The project structure, as the last read of `project-structure.toml` gave it: the chat, the
     /// templates, find and the new files read it.
     pub fn structure(&self) -> Option<&Structure> {
@@ -116,7 +116,7 @@ impl Files {
     /// A file action from the tree; `at` is the folder of the selection of the tree, where a new
     /// file or folder starts. While the agent of a worktree that a worktree view shows answers
     /// (`works`), a popup asks first (FILES-37).
-    pub(super) fn tree_act(&mut self, act: TreeAct, works: bool, at: String) -> Option<Effect> {
+    pub(super) fn tree_act(&mut self, act: TreeAct, works: bool, at: String) -> Option<Out> {
         if works {
             self.worktree.confirm = Some(act);
             return None;
@@ -124,7 +124,7 @@ impl Files {
         self.run_tree_act(act, at)
     }
 
-    fn run_tree_act(&mut self, act: TreeAct, at: String) -> Option<Effect> {
+    fn run_tree_act(&mut self, act: TreeAct, at: String) -> Option<Out> {
         match act {
             TreeAct::File(rel, what) => self.ask_file(rel, what),
             TreeAct::New { folder } => {
@@ -135,7 +135,7 @@ impl Files {
     }
 
     /// The popup is open: `y` goes on with the action; any other key drops it.
-    pub(super) fn key_confirm(&mut self, yes: bool, at: String) -> Option<Effect> {
+    pub(super) fn key_confirm(&mut self, yes: bool, at: String) -> Option<Out> {
         let act = self.worktree.confirm.take()?;
         if yes {
             self.run_tree_act(act, at)

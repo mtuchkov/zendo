@@ -66,9 +66,9 @@ fn question(app: &App) -> Files {
         .map(|(path, _)| path.clone())
         .collect();
     let (head, walks, stamps) = (
-        app.docs.library_view().head_moved,
+        app.docs.head_moved(),
         app.docs.tree_view().walks,
-        app.docs.library_view().rule_stamps.to_vec(),
+        app.docs.rule_stamps(),
     );
     Files {
         checkout: checkout(app),

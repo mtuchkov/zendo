@@ -4,7 +4,7 @@
 //! windows for the lines of the new view, which it reads off the loop: a key never waits for the
 //! disk. The actions that need the whole text are refused with a line that says why; write mode
 //! edits over the windows (`write_large`, DOC-32).
-use crate::core::app::{App, Commands, FilesMsg, Mode, Pass};
+use crate::core::app::{App, Commands, Mode, Pass};
 use crate::core::docs::large::{self, Move};
 use crate::keys::ReadAct;
 use std::path::PathBuf;
@@ -30,22 +30,10 @@ fn refused(budget: u64) -> String {
     format!("the file is larger than {size}: zendo shows it from the disk")
 }
 
-/// The answer of the open `ticket` of `path`, a file longer than `budget`: it shows from the
-/// windows of its owner, with no text in the library; the actions that need the whole text are
-/// refused.
-pub(crate) fn opened(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, budget: u64) {
-    // A late answer of an earlier ticket of the open: the open of now still waits.
-    if !crate::core::app::files_open::document_opened(app, cmds, ticket, path.clone(), None, None) {
-        return;
-    }
-    crate::core::app::files_apply::docs_msg(
-        app,
-        cmds,
-        crate::core::docs::Msg::Files(FilesMsg::Refused {
-            path: path.clone(),
-            why: refused(budget),
-        }),
-    );
+/// The open of `path`, a file longer than `budget`, shows: it shows from the windows of its owner,
+/// with no text in the library; the actions that need the whole text are refused.
+pub(crate) fn opened(app: &mut App, cmds: &mut Commands, path: PathBuf, budget: u64) {
+    crate::core::app::library::refused(app, cmds, path.clone(), refused(budget));
     let shape = crate::text::windows::Shape {
         budget,
         margin: crate::text::windows::MARGIN,
@@ -154,7 +142,7 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> b
 /// of that document that waits for its scan goes, so that the scan leaves the view where the user
 /// put it (A6W-140). The place of an open of another document stays for that document.
 pub(crate) fn by_hand(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::docs_calls::files(app, cmds, FilesMsg::ByHand);
+    crate::core::app::library::by_hand(app, cmds);
 }
 
 /// After each message: the view of a large document that is no longer the current document

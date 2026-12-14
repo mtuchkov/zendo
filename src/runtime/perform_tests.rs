@@ -319,24 +319,28 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
     let load = |notes: PathBuf| {
         one(
             &dir,
-            Cmd::LoadNotes {
-                ticket,
-                dir: notes,
-                extra: Vec::new(),
-                open: None,
-            },
+            Cmd::Docs(crate::core::docs::Cmd::Library(
+                crate::core::library::Cmd::LoadNotes {
+                    ticket,
+                    dir: notes,
+                    extra: Vec::new(),
+                    open: None,
+                },
+            )),
         )
     };
     assert!(
-        matches!(load(dir.join("none")), Msg::NotesLoaded { notes, .. } if notes.is_empty()),
+        matches!(load(dir.join("none")), Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Loaded { notes, .. })) if notes.is_empty()),
         "no folder: no notes"
     );
     std::fs::write(dir.join("a.md"), "# A\n").unwrap();
-    assert!(matches!(load(dir.clone()), Msg::NotesLoaded { notes, .. } if notes.len() == 1));
+    assert!(
+        matches!(load(dir.clone()), Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Loaded { notes, .. })) if notes.len() == 1)
+    );
     // A file in the place of the folder cannot be read as a folder.
     let answer = load(dir.join("a.md"));
     assert!(
-        matches!(&answer, Msg::NotesFailed { error, .. } if error.contains("cannot read") && error.contains("a.md")),
+        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::LoadFailed { error, .. })) if error.contains("cannot read") && error.contains("a.md")),
         "{answer:?}"
     );
     std::fs::remove_dir_all(dir).unwrap();
@@ -361,16 +365,18 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     let ticket = crate::core::shared::Latest::new(()).start().0;
     let answer = one(
         &dir,
-        Cmd::LoadNotes {
-            ticket,
-            dir: dir.join("notes"),
-            extra: vec![shut.join("c.md"), deleted.clone()],
-            open: None,
-        },
+        Cmd::Docs(crate::core::docs::Cmd::Library(
+            crate::core::library::Cmd::LoadNotes {
+                ticket,
+                dir: dir.join("notes"),
+                extra: vec![shut.join("c.md"), deleted.clone()],
+                open: None,
+            },
+        )),
     );
     std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, Msg::NotesLoaded { gone, .. } if *gone == [deleted]),
+        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Loaded { gone, .. })) if *gone == [deleted]),
         "{answer:?}"
     );
     std::fs::remove_dir_all(dir).unwrap();
@@ -608,13 +614,15 @@ fn open(dir: &std::path::Path, path: &std::path::Path) -> Msg {
     };
     one(
         dir,
-        Cmd::OpenDocument {
-            ticket: 1,
-            path: path.to_path_buf(),
-            text: None,
-            wrap: crate::core::app::Wrap::Prose(80),
-            visible,
-        },
+        Cmd::Docs(crate::core::docs::Cmd::Library(
+            crate::core::library::Cmd::OpenDocument {
+                ticket: 1,
+                path: path.to_path_buf(),
+                text: None,
+                wrap: crate::core::app::Wrap::Prose(80),
+                visible,
+            },
+        )),
     )
 }
 
@@ -627,12 +635,17 @@ fn an_open_of_a_file_that_is_not_utf8_gives_its_reason() {
     std::fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let answer = open(&dir, &path);
     assert!(
-        matches!(&answer, Msg::DocumentOpened { read: None, kept: None, refused: Some(why), .. } if why.contains("not UTF-8")),
+        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Opened { read: None, kept: None, refused: Some(why), .. })) if why.contains("not UTF-8")),
         "{answer:?}"
     );
     let answer = open(&dir, &dir.join("new.md"));
     assert!(
-        matches!(&answer, Msg::DocumentOpened { refused: None, .. }),
+        matches!(
+            &answer,
+            Msg::Docs(crate::core::docs::News::Library(
+                crate::core::library::News::Opened { refused: None, .. }
+            ))
+        ),
         "{answer:?}"
     );
 }
@@ -665,7 +678,7 @@ fn an_open_waits_for_a_write_of_zendo() {
     drop(free);
     let answer = opener.join().unwrap();
     assert!(
-        matches!(&answer, Msg::DocumentOpened { read: Some(note), .. } if note.body() == "the whole text\n"),
+        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Opened { read: Some(note), .. })) if note.body() == "the whole text\n"),
         "{answer:?}"
     );
 }
@@ -997,15 +1010,17 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
     let dir = folder("recap-base");
     let answer = one(
         &dir,
-        Cmd::WorktreeDiff {
-            root: dir.clone(),
-            wt: "none".into(),
-            base: Some("refs/heads/topic".into()),
-            name: "topic".into(),
-        },
+        Cmd::Docs(crate::core::docs::Cmd::Library(
+            crate::core::library::Cmd::WorktreeDiff {
+                root: dir.clone(),
+                wt: "none".into(),
+                base: Some("refs/heads/topic".into()),
+                name: "topic".into(),
+            },
+        )),
     );
     assert!(
-        matches!(&answer, Msg::WorktreeDiff { name, .. } if name == "topic"),
+        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::WorktreeDiff { name, .. })) if name == "topic"),
         "{answer:?}"
     );
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());

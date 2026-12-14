@@ -3,13 +3,14 @@
 //! the float, the writes that wait for the runtime, the undo history of the documents, and the
 //! delta with the visit that counts. They send each other out-messages, so they have one parent
 //! below the root.
-use crate::core::app::{Files, Writer};
+use crate::core::app::Writer;
+use crate::core::library::Library;
 
 /// The models of the docs group.
 #[derive(Default)]
 pub struct Docs {
-    /// The documents and the open one, the questions about a file.
-    files: Files,
+    /// The library: the documents and the open one, the questions about a file (ADR 0008).
+    library: Library,
     /// The file tree (FILES-4).
     tree: crate::core::tree::FileTree,
     /// The number of the change of the notes that the tree has (FILES-69).
@@ -42,7 +43,8 @@ pub struct Docs {
 /// A message of the docs group: the message of one child (COMP-5).
 #[derive(Debug)]
 pub enum Msg {
-    Files(crate::core::app::FilesMsg),
+    /// A message of the library of documents.
+    Library(crate::core::library::Msg),
     Editor(crate::core::editor::Msg),
     Reader(crate::core::editor::read::Msg),
     Find(crate::core::find::Msg),
@@ -101,6 +103,10 @@ pub enum News {
     /// What the runtime tells the file tree: the answer of a scan, `project-structure.toml`
     /// (ADR 0009).
     Tree(crate::core::tree::News),
+    /// What the runtime tells the library: the documents of a load, the answer of an open, what a
+    /// look found, the hashes and the marks, the folders of a question, the changes of a worktree,
+    /// the label of the sync (ADR 0008).
+    Library(crate::core::library::News),
 }
 
 /// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
@@ -123,6 +129,9 @@ pub enum Cmd {
     Find(crate::core::find::Cmd),
     /// A command of the file tree: a scan, the read of `project-structure.toml` (ADR 0009).
     Tree(crate::core::tree::Cmd),
+    /// A command of the library: a load, an open, a look, a hash, the folders of a question, the
+    /// changes of a worktree (ADR 0008).
+    Library(crate::core::library::Cmd),
 }
 
 impl Cmd {
@@ -131,15 +140,59 @@ impl Cmd {
     pub fn structure_read(&self) -> bool {
         matches!(self, Cmd::Tree(crate::core::tree::Cmd::LoadStructure { .. }))
     }
+
+    /// The command goes with the commands of the root, in the order of the step, as the root sent
+    /// it before the docs group: the read of `project-structure.toml`, and the commands of the
+    /// library that the root sent; the other ones go after them.
+    pub fn with_root(&self) -> bool {
+        match self {
+            Cmd::Library(cmd) => cmd.with_root(),
+            cmd => cmd.structure_read(),
+        }
+    }
+
+    /// The order of a command of the library among the commands of its kind counts: a load of
+    /// the documents (ADR 0009).
+    pub fn library_in_order(&self) -> bool {
+        matches!(self, Cmd::Library(cmd) if cmd.in_order())
+    }
+
+    /// The task and the ticket of a command of a child that a cancel names (TICKET-6, TICKET-7):
+    /// the documents of a load and the marks of the tree, the file of the preview of find, the text
+    /// of the base of the delta, whose files the tabs of a session show.
+    pub fn task(&self) -> Option<(crate::core::app::Task, crate::core::shared::Ticket)> {
+        use crate::core::app::Task;
+        let library = |asked| match asked {
+            crate::core::library::Asked::Notes => Task::Notes,
+            crate::core::library::Asked::Marks => Task::Marks,
+            crate::core::library::Asked::Peek => Task::Peek,
+        };
+        match self {
+            Cmd::Library(cmd) => cmd.ticket().map(|(asked, ticket)| (library(asked), ticket)),
+            Cmd::Find(crate::core::find::Cmd::Preview { ticket, .. }) => Some((Task::Preview, *ticket)),
+            Cmd::Work(crate::core::work::Cmd::Read { ticket, .. }) => Some((Task::Head, *ticket)),
+            Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, .. } } => Some((Task::TabsWhose(*session), *ticket)),
+            Cmd::Find(_) | Cmd::Work(_) | Cmd::Conflicts(_) | Cmd::Writes(_) | Cmd::Editor(_) | Cmd::Tree(_) => None,
+        }
+    }
+
+    /// The open of `opening` shows the part `visible` of the screen (DOC-9).
+    pub fn see_from(&mut self, opening: &std::path::Path, visible: crate::core::shared::Visible) {
+        if let Cmd::Library(cmd) = self {
+            cmd.see_from(opening, visible);
+        }
+    }
 }
 
-pub use crate::core::app::files_field::{FieldAt, FieldMsg};
+mod field;
+pub use field::{FieldAt, FieldMsg};
 
 /// What the docs group tells the root.
 #[derive(Debug)]
 pub enum Out {
-    /// What the library asks the root for: a flash, a file op, a file that went or moved.
-    Files(crate::core::app::Effect),
+    /// What the library tells: a flash, a file op, a file that went or moved, the open that
+    /// shows (COMP-3).
+    Library(crate::core::library::Out),
     /// What the editor and its read view tell (COMP-3).
     Editor(crate::core::editor::Out),
     /// What the find panel tells (COMP-3).
@@ -210,15 +263,16 @@ fn field_of_find(msg: FieldMsg) -> crate::core::find::Msg {
 }
 
 impl Docs {
-    /// The docs group of a run, with the library of its documents.
-    pub fn of(files: Files) -> Docs {
-        Docs { files, ..Docs::default() }
+    /// The docs group of a run, with the library of the documents of the repository `root` and of
+    /// the notes folder `notes` at the time `at`, before a document came.
+    pub fn of(root: std::path::PathBuf, notes: std::path::PathBuf, at: crate::core::shared::At) -> Docs {
+        Docs { library: Library::blank(root, notes, at), ..Docs::default() }
     }
 
     /// The documents and the open one, the questions about a file: the unit tests read the model.
     #[cfg(test)]
-    pub(crate) fn files(&self) -> &Files {
-        &self.files
+    pub(crate) fn files(&self) -> &Library {
+        &self.library
     }
 
     /// What the screen draws of the find panel (FIND-1): the view of the panel.
@@ -251,7 +305,7 @@ impl Docs {
     /// The load that waited when the model asked for the write of `text` to `path` still waits:
     /// it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
     pub fn load_from_before(&self, path: &std::path::Path, text: &crate::text::shared::Shared) -> bool {
-        self.load_before.before(path, text, self.files.waiting_load())
+        self.load_before.before(path, text, self.library.waiting_load())
     }
 
     /// The writes that wait for the answer of a move, each with the move, as its old and new names:
@@ -311,7 +365,7 @@ impl Docs {
     /// The read view of the large document that the note pane shows, while it is the current
     /// document.
     pub fn large_view(&self) -> Option<&large::View> {
-        self.large.shown().filter(|view| self.files.current().map(std::path::PathBuf::as_path) == Some(view.path()))
+        self.large.shown().filter(|view| self.library.current().map(std::path::PathBuf::as_path) == Some(view.path()))
     }
 
     /// A message of the writes: the writes of a path of which no write runs any more have their
@@ -334,8 +388,8 @@ impl Docs {
         let merged = crate::text::shared::Shared::from(outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?);
         let text = merged.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
-        self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
-        self.load_before.asked(&path, &merged, self.files.waiting_load());
+        self.library.update(crate::core::library::Msg::HasText { path: path.clone(), body: merged.clone(), at });
+        self.load_before.asked(&path, &merged, self.library.waiting_load());
         Some(vec![loads::write(self, path, merged, (Some(disk.into()), false, false))])
     }
 
@@ -349,25 +403,13 @@ impl Docs {
     }
 
 
-    /// A message of the library: what it tells goes on.
-    fn files_update(&mut self, msg: crate::core::app::FilesMsg) -> Vec<Out> {
-        let effects = self.files.update(msg);
-        effects.into_iter().flat_map(|e| moves::files_said(self, e)).collect()
-    }
 
     /// The message goes to its child, with the part of the time `at` of the message of the root
     /// that the child takes (MSG-3); what the child tells goes to the root.
     pub fn update(&mut self, msg: Msg, at: crate::core::shared::At) -> Vec<Out> {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
-            Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, busy, .. }) => {
-                loads::seen_failed(self, ticket, (&notes, &gone, &busy));
-                let mut waiting = self.writes.waiting_paths();
-                waiting.extend(busy.iter().cloned());
-                let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting, busy });
-                let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
-                effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain(loads::said(self, e)).collect::<Vec<_>>()).collect()
-            }
+            Msg::Library(crate::core::library::Msg::Loaded { ticket, notes, gone, busy, .. }) => library_feed::news(self, crate::core::library::News::Loaded { ticket, notes, gone, busy }),
             Msg::Write { path, body, new } => loads::save(self, (path, body, new), at.local),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at.local),
             Msg::Moved { old, new, follow } => {
@@ -380,7 +422,7 @@ impl Docs {
                 }
                 // The writes that waited for a move that went back go where the file is (B4B-90).
                 let back = if follow == Follow::Back { self.moving.writes_back(&new, &old) } else { Vec::new() };
-                self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
+                self.library.update(crate::core::library::Msg::Moved { old: old.clone(), new: new.clone() });
                 moves::follow(self, old, new, follow == Follow::Now);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
@@ -393,6 +435,7 @@ impl Docs {
             Msg::News(News::Work(news)) => self.update(Msg::Work(crate::core::work::Msg::News(news)), at),
             Msg::News(News::Find(news)) => self.update(Msg::Find(crate::core::find::Msg::News(news)), at),
             Msg::News(News::Tree(news)) => tree_feed::tree_update(self, crate::core::tree::Msg::News(news), at.instant),
+            Msg::News(News::Library(news)) => library_feed::news(self, news),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -402,14 +445,14 @@ impl Docs {
                 vec![]
             }
             Msg::KeepLog { rel } => self.keep_log(rel, at),
-            Msg::Files(msg) => self.files_update(msg),
+            Msg::Library(msg) => library_feed::update(self, msg),
             Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
             Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path, done })) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),
             Msg::Field { at: FieldAt::Find, msg } => self.find.update(field_of_find(msg)).into_iter().map(find_said).collect(),
             Msg::Field { at: FieldAt::Filter, msg } => tree_feed::tree_update(self, tree_feed::field_of_tree(msg), at.instant),
-            Msg::Field { at: field, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at: field, what: msg }).map(Out::Typed).into_iter().collect(),
+            Msg::Field { at: FieldAt::Prompt, msg } => library_feed::update(self, field::field_of_library(msg)),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => tree_feed::tree_update(self, msg, at.instant),
             Msg::Find(msg) => self.find.update(msg).into_iter().map(find_said).collect(),

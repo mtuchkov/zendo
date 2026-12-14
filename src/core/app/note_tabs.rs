@@ -88,8 +88,7 @@ pub(super) fn keep_tabs(app: &mut App) {
 pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
     // the document of the session that the user left, which is no tab of this one (TABS-3).
-    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.library_view().follows)
-    else {
+    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.follows()) else {
         return;
     };
     // A tab whose document is missing only in the checkout of this session stays: the document
@@ -295,7 +294,7 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let p = crate::core::app::version::session_path(app, &app.cfg.root.join(&doc.path));
-    if app.docs.library_view().current != Some(&p) || app.docs.library_view().opening.is_some() {
+    if !app.docs.shows(&p) {
         crate::core::app::files::open_file(app, cmds, p.clone());
     }
     // The runtime tells whether the path is a file at this moment, with no read of its content:
