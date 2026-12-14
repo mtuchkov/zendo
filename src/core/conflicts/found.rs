@@ -28,16 +28,33 @@ impl Conflicts {
             waiting.explain = None;
         }
         waiting.chosen = None;
-        (waiting.lost, waiting.scroll) = (lost(versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or("")), 0);
+        (waiting.lost, waiting.scroll) = (
+            lost(
+                versions.file.text().unwrap_or(""),
+                versions.backup.text().unwrap_or(""),
+            ),
+            0,
+        );
         let mut outs = vec![Out::Hold(path.clone())];
         // A keep that met a backup that was there, or a backup of zendo that changed by hand
         // since: that backup is no text of zendo (S74-14, S74-22).
-        let same = waiting.kept.as_ref().is_some_and(|kept| versions.backup.hash().as_ref() == Some(kept));
+        let same = waiting
+            .kept
+            .as_ref()
+            .is_some_and(|kept| versions.backup.hash().as_ref() == Some(kept));
         waiting.kept_seen |= waiting.ours && same;
         if waiting.ours && waiting.kept.is_some() && !same {
             (waiting.ours, waiting.apart, waiting.changed) = (false, true, waiting.kept_seen);
-            let was = if waiting.changed { "changed since zendo wrote it" } else { "was there before" };
-            let asks = if versions.file == versions.backup { String::new() } else { " zendo asks about it first;".to_string() };
+            let was = if waiting.changed {
+                "changed since zendo wrote it"
+            } else {
+                "was there before"
+            };
+            let asks = if versions.file == versions.backup {
+                String::new()
+            } else {
+                " zendo asks about it first;".to_string()
+            };
             // The hold of the writes marks the text of zendo as not saved (`Docs`, S74-20).
             outs.push(Out::Flash(format!("{name}~~ {was}:{asks} the text of zendo stays in the editor, not saved, and goes into a new {name}~~ after the choice")));
         }
@@ -45,7 +62,12 @@ impl Conflicts {
             outs.push(Out::Flash(no_text_failure(&name)));
         } else if versions.file == versions.backup {
             waiting.chosen = Some(Side::File);
-            outs.push(Out::Ask(Reconcile::Choose { path, keep: Side::File, file: versions.file.hash(), backup: versions.backup.hash() }));
+            outs.push(Out::Ask(Cmd::Choose {
+                path,
+                keep: Side::File,
+                file: versions.file.hash(),
+                backup: versions.backup.hash(),
+            }));
         }
         waiting.versions = Some(versions);
         outs
@@ -53,35 +75,59 @@ impl Conflicts {
 
     /// No backup of `path` waits: the choice `side` is on the disk, or the backup went.
     fn done(&mut self, path: PathBuf, side: Option<Side>) -> Vec<Out> {
-        let Some(waiting) = self.waiting.remove(&path) else { return Vec::new() };
-        vec![Out::Done { path, side, ours: waiting.ours, versions: waiting.versions, apart: waiting.apart }]
+        let Some(waiting) = self.waiting.remove(&path) else {
+            return Vec::new();
+        };
+        vec![Out::Done {
+            path,
+            side,
+            ours: waiting.ours,
+            versions: waiting.versions,
+            apart: waiting.apart,
+        }]
     }
 
     /// The runtime failed. A keep that failed leaves the text of zendo in the editor alone: it is
     /// not saved, and the next write tries the keep again (S74-1). Else the question stays.
     fn failed(&mut self, path: PathBuf, why: &str) -> Vec<Out> {
         let name = name(&path);
-        let Some(waiting) = self.waiting.get_mut(&path) else { return vec![Out::Flash(format!("{name}: {why}"))] };
+        let Some(waiting) = self.waiting.get_mut(&path) else {
+            return vec![Out::Flash(format!("{name}: {why}"))];
+        };
         waiting.chosen = None;
         if !(waiting.ours && waiting.versions.is_none()) {
             return vec![Out::Flash(format!("{name}: {why}"))];
         }
         waiting.failed = true;
-        vec![Out::Flash(format!("{name}: zendo could not keep its text in {name}~~ ({why}): the text is only in the editor, not saved; the next save tries again")), Out::Unsaved(path)]
+        vec![
+            Out::Flash(format!(
+                "{name}: zendo could not keep its text in {name}~~ ({why}): the text is only in the editor, not saved; the next save tries again"
+            )),
+            Out::Unsaved(path),
+        ]
     }
 
     /// A write of `text` waits for the choice: the question comes again, and `name~~` keeps its
     /// text (WRITE-26); a keep that failed goes again with `text` (S74-1); with no valid version,
     /// the failure shows again (S74-10).
     pub(super) fn again(&mut self, path: PathBuf, text: String) -> Vec<Out> {
-        let Some(waiting) = self.waiting.get_mut(&path) else { return Vec::new() };
+        let Some(waiting) = self.waiting.get_mut(&path) else {
+            return Vec::new();
+        };
         waiting.later = false;
         if std::mem::take(&mut waiting.failed) {
             // The keep goes again with a later text: that text is the text of zendo (S74-21).
             waiting.kept = Some(BaseHash::of(&text));
-            return vec![Out::Ask(Reconcile::Keep { path, text })];
+            return vec![Out::Ask(Cmd::Keep { path, text })];
         }
-        let no_text = waiting.versions.as_ref().is_some_and(|v| !v.file.valid() && !v.backup.valid());
-        if no_text { vec![Out::Flash(no_text_failure(&name(&path)))] } else { Vec::new() }
+        let no_text = waiting
+            .versions
+            .as_ref()
+            .is_some_and(|v| !v.file.valid() && !v.backup.valid());
+        if no_text {
+            vec![Out::Flash(no_text_failure(&name(&path)))]
+        } else {
+            Vec::new()
+        }
     }
 }

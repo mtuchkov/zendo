@@ -132,6 +132,12 @@ pub fn merge3(base: &str, mine: &str, theirs: &str) -> Option<String> {
 #[path = "merge3_pairs.rs"]
 mod pairs;
 
+/// The text of zendo `mine` and the text from outside `theirs`, as the editor has them, meet: no
+/// merge by lines keeps both (WRITE-18).
+pub fn meet(base: &str, mine: &str, theirs: &str) -> bool {
+    merge3_edits(base, mine, theirs).is_none()
+}
+
 #[cfg(test)]
 #[path = "merge3_tests.rs"]
 mod tests;

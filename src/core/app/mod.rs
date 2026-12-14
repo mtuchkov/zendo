@@ -87,7 +87,6 @@ pub(crate) mod worktree;
 mod write;
 pub mod write_rows;
 mod writes;
-pub(crate) mod conflicts;
 pub mod conflict;
 mod docs_calls;
 pub mod lsp;

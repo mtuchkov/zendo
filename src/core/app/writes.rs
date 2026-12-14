@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 #[path = "writes_base.rs"]
 mod base;
-pub use base::{Base, BaseHash};
+pub use base::Base;
+pub use crate::core::shared::BaseHash;
 use crate::text::shared::Shared;
 
 /// What goes on when no write of a path waits any more.

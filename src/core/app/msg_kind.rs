@@ -37,7 +37,6 @@ impl Msg {
             Msg::NoteHashed { .. } => "NoteHashed",
             Msg::WritesEnded { .. } => "WritesEnded",
             Msg::NoteOutside { .. } => "NoteOutside",
-            Msg::Backup { .. } => "Backup",
             Msg::Status(_) => "Status",
             Msg::WatchLimit(_) => "WatchLimit",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",

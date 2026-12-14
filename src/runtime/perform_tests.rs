@@ -253,7 +253,7 @@ fn write_after_a_failed_restore_is_refused() {
     std::fs::write(&path, "one two t").unwrap();
     std::fs::write(dir.join("a.md~~"), "one two three\n").unwrap();
     let answer = write_over(&path, "one two three\nmore\n", Some("one two three\n"));
-    assert!(matches!(&answer, Msg::Backup { found: crate::core::app::conflicts::Found::Both(_), .. }), "{answer:?}");
+    assert!(matches!(&answer, Msg::Docs(crate::core::docs::News::Backup { found: crate::core::conflicts::Found::Both(_), .. })), "{answer:?}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "one two t");
 }
 

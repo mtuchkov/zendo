@@ -98,12 +98,6 @@ src/core/app/commands.rs
 src/core/app/commands_tests.rs
 src/core/app/conflict.rs
 src/core/app/conflict_tests.rs
-src/core/app/conflicts.rs
-src/core/app/conflicts_explain.rs
-src/core/app/conflicts_found.rs
-src/core/app/conflicts_tests.rs
-src/core/app/conflicts_text.rs
-src/core/app/conflicts_view.rs
 src/core/app/count.rs
 src/core/app/cursor_map.rs
 src/core/app/cursor_map_tests.rs

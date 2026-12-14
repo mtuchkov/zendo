@@ -79,7 +79,7 @@ impl Asked {
         match command {
             Cmd::Write { file, .. } => Asked::Write(*file),
             Cmd::WriteNote { path, .. } => Asked::Note(path.clone()),
-            Cmd::Reconcile(r) => Asked::Backup(r.path().clone()),
+            Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => Asked::Backup(r.path().clone()),
             Cmd::LoadNotes { ticket, .. } => Asked::Notes(*ticket),
             Cmd::Read { why, .. } => Asked::Read(why.clone()),
             Cmd::OpenDocument { ticket, path, .. } => Asked::Open(*ticket, path.clone()),
@@ -129,7 +129,7 @@ impl Asked {
         let answer = match self {
             Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
             Asked::Note(path) => Msg::NoteWritten { path, result: Err(error) },
-            Asked::Backup(path) => Msg::Backup { path, found: crate::core::app::conflicts::Found::Failed(error) },
+            Asked::Backup(path) => Msg::Docs(crate::core::docs::News::Backup { path, found: crate::core::conflicts::Found::Failed(error) }),
             Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
             Asked::Large(command) => super::range_read::told(command.failed(error)),
             Asked::Font(family, name) => Msg::Fonts(crate::core::fonts::Msg::Set { family, name, result: Err(error) }),
@@ -205,6 +205,8 @@ fn name_of(command: &Cmd) -> String {
     let mut name = Word(String::new());
     let _ = match command {
         Cmd::AgentGroup(inner) => write!(name, "{inner:?}"),
+        // The command of a backup keeps the name that the user saw before the docs group wrapped it.
+        Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => write!(name, "Reconcile"),
         command => write!(name, "{command:?}"),
     };
     name.0

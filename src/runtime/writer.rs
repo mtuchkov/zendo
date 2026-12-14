@@ -183,7 +183,7 @@ impl Shared {
 fn path_of(command: &Cmd) -> Option<&PathBuf> {
     match command {
         Cmd::WriteNote { path, .. } => Some(path),
-        Cmd::Reconcile(r) => Some(r.path()),
+        Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => Some(r.path()),
         _ => None,
     }
 }
@@ -194,7 +194,7 @@ fn failure(path: &std::path::Path, answers: &[Msg]) -> Option<String> {
     match answers.iter().find_map(|msg| if let Msg::NoteWritten { result, .. } = msg { Some(result) } else { None }) {
         Some(Ok(_)) => None,
         Some(Err(why)) => Some(why.clone()),
-        None if answers.iter().any(|msg| matches!(msg, Msg::Backup { .. })) => Some(format!("{name}: {name}~~ waits for a choice")),
+        None if answers.iter().any(|msg| matches!(msg, Msg::Docs(crate::core::docs::News::Backup { .. }))) => Some(format!("{name}: {name}~~ waits for a choice")),
         None => Some(format!("{name}: the file changed outside zendo")),
     }
 }

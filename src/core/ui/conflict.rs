@@ -6,7 +6,7 @@
 //! and the rest of the list the rows that are left (S74-9). The button shows only where a click
 //! leaves the explanation its row (A7R-30).
 use super::*;
-use crate::core::app::conflicts::Row;
+use crate::core::conflicts::Row;
 
 /// The widest the question gets.
 const WIDTH: u16 = 72;
@@ -45,10 +45,11 @@ fn want(words: usize, n: usize, explanation: usize, button: bool) -> usize {
 /// free, so that its words always show, and after a failure also the button that asks again
 /// (A7R-30, FAIL-1).
 fn offers(app: &App, t: &Theme, area: Rect) -> bool {
-    if !app.docs.conflicts().can_explain() {
+    let view = app.docs.conflicts_view();
+    if !view.can_explain {
         return false;
     }
-    let n = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
+    let n = view.rows.len();
     let words = texts(app, t, WIDTH.min(area.width)).0.len();
     let inside = want(words, n, 1, true).min(area.height as usize).saturating_sub(2);
     let failed = split(words, inside, n, 1, true);
@@ -60,7 +61,7 @@ fn offers(app: &App, t: &Theme, area: Rect) -> bool {
 pub(super) fn conflict_rect(app: &App, t: &Theme, area: Rect) -> Rect {
     let w = WIDTH.min(area.width);
     let (words, explanation) = texts(app, t, w);
-    let n = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
+    let n = app.docs.conflicts_view().rows.len();
     let want = want(words.len(), n, explanation.len(), offers(app, t, area));
     super::layers::centered(area, w, (want as u16).min(area.height))
 }
@@ -105,7 +106,7 @@ fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> S
 
 /// The rows of the question on the screen as it is now.
 fn split_now(app: &App, t: &Theme, r: Rect) -> Split {
-    let n = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
+    let n = app.docs.conflicts_view().rows.len();
     let (words, explanation) = texts(app, t, r.width);
     let screen = Rect::new(0, 0, app.screen.width, app.screen.height);
     split(words.len(), r.height.saturating_sub(2) as usize, n, explanation.len(), offers(app, t, screen))
@@ -127,13 +128,13 @@ pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> (Op
     let block = Block::bordered().title(" two versions ").border_style(Style::new().fg(t.ext.doc)).style(Style::new().bg(t.panel));
     let inner = block.inner(r);
     f.render_widget(block, r);
-    let rows = app.docs.conflicts().lost_rows().unwrap_or_default();
+    let view = app.docs.conflicts_view();
     let (mut lines, explanation) = texts(app, t, r.width);
     let split = split_now(app, t, r);
     lines.truncate(split.words);
     if split.list > 0 {
         lines.push(Line::raw(""));
-        lines.extend(list(t, &rows, split.list, app.docs.conflicts().lost_scroll(), inner.width.saturating_sub(4) as usize));
+        lines.extend(list(t, &view.rows, split.list, view.scroll, inner.width.saturating_sub(4) as usize));
     }
     if split.explanation > 0 {
         lines.push(Line::raw(""));
@@ -163,7 +164,7 @@ fn fitted(mut lines: Vec<Line<'static>>, room: usize, color: Color) -> Vec<Line<
 /// The rows of the list that show in `room` rows from `scroll`, each cut to `width` cells, with
 /// the rows of more that count the rows that do not show (S77-2).
 fn list(t: &Theme, rows: &[(Row, String)], room: usize, scroll: usize, width: usize) -> Vec<Line<'static>> {
-    let w = crate::core::app::conflicts::window(rows.len(), room, scroll);
+    let w = crate::core::conflicts::window(rows.len(), room, scroll);
     let style = |row: Row| Style::new().fg(match row {
         Row::At => t.dim,
         Row::Lost => t.del,

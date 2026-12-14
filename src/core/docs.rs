@@ -18,7 +18,7 @@ pub struct Docs {
     /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
     logs: crate::core::logs::Logs,
     /// The backups `name~~` that wait for the choice of the user (WRITE-23).
-    conflicts: crate::core::app::conflicts::Conflicts,
+    conflicts: crate::core::conflicts::Conflicts,
     /// The delta and the visit that counts.
     work: Work,
     /// For each write that the runtime has not answered, the load that waited when the model
@@ -53,8 +53,8 @@ pub enum Msg {
     MoveRefused(String),
     /// A message of the large documents (A6b draft).
     Large(large::Msg),
-    /// What the runtime tells the group, which the root gives on (COMP-6).
-    News(News),
+    /// What the runtime tells the group, which the root gives on (COMP-6), at `at`.
+    News(News, chrono::DateTime<chrono::Local>),
     /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
     /// (B4B-221, B4B-222).
     TreeMove { old: std::path::PathBuf, target: std::path::PathBuf, asked: bool },
@@ -70,7 +70,7 @@ pub enum Msg {
     /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
     Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
     /// A message of the backups that wait, at `at` (WRITE-23).
-    Conflicts(crate::core::app::conflicts::Msg, chrono::DateTime<chrono::Local>),
+    Conflicts(crate::core::conflicts::Msg, chrono::DateTime<chrono::Local>),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
     KeepLog { rel: String, at: chrono::DateTime<chrono::Local> },
     /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
@@ -85,6 +85,15 @@ pub enum News {
     Spare(String),
     /// The answer of a scan, a read or a save of a large document (A6b draft).
     Large(large::News),
+    /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
+    Backup { path: std::path::PathBuf, found: crate::core::conflicts::Found },
+}
+
+/// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    /// A command of the backups that wait (WRITE-23).
+    Conflicts(crate::core::conflicts::Cmd),
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -115,6 +124,11 @@ pub enum Out {
     /// What the large documents tell: a command, a cancel or words, which the root turns into its
     /// own (COMP-3).
     Large(large::Out),
+    /// A command of a child, which goes to the runtime after the commands of the root.
+    Do(Cmd),
+    /// Ask the light model `prompt`, the question with `ticket` about the lost changes of a backup:
+    /// the root has the model (WRITE-20).
+    Explain { ticket: u64, prompt: String },
 }
 
 /// What the tree tells: a scan goes on as a command.
@@ -146,9 +160,16 @@ impl Docs {
         &self.writes
     }
 
-    /// The backups that wait for the choice of the user (WRITE-23).
-    pub fn conflicts(&self) -> &crate::core::app::conflicts::Conflicts {
-        &self.conflicts
+    /// What the question of a backup that waits for the choice of the user shows (WRITE-18 to
+    /// WRITE-20): the view of the backups.
+    pub fn conflicts_view(&self) -> crate::core::conflicts::View {
+        self.conflicts.view()
+    }
+
+    /// A backup of `path` waits for the choice of the user: a move, a rename or a delete of the
+    /// file waits too (WRITE-26).
+    pub fn backup_holds(&self, path: &std::path::Path) -> bool {
+        self.conflicts.holds(path)
     }
 
     /// The load that waited when the model asked for the write of `text` to `path` still waits:
@@ -275,8 +296,9 @@ impl Docs {
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
             Msg::Large(msg) => self.large.update(msg).into_iter().map(Out::Large).collect(),
-            Msg::News(News::Large(news)) => self.update(Msg::Large(large::Msg::News(news))),
-            Msg::News(News::Spare(room)) => self.update(Msg::Editor(crate::core::editor::Msg::Spare(room))),
+            Msg::News(News::Large(news), _) => self.update(Msg::Large(large::Msg::News(news))),
+            Msg::News(News::Spare(room), _) => self.update(Msg::Editor(crate::core::editor::Msg::Spare(room))),
+            Msg::News(News::Backup { path, found }, at) => self.update(Msg::Conflicts(crate::core::conflicts::Msg::Found { path, found }, at)),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
