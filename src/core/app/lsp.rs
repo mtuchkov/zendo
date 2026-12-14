@@ -25,8 +25,8 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     crate::core::app::code_nav::follow(app, cmds);
     let seen = seen(app);
     let outs = app.lsp.update(LspMsg::Follow(seen));
-    // A step sends no request: no function waits for an answer of the servers here.
-    apply(app, cmds, outs);
+    let asked = apply(app, cmds, outs);
+    debug_assert!(asked.is_none(), "a step sends no request: no function waits for an answer of the servers here");
     crate::core::app::code_nav::hover::follow(app, cmds);
     crate::core::app::code_nav::occurrences::follow(app, cmds);
     crate::core::app::code_nav::comments::follow(app, cmds);
@@ -51,10 +51,10 @@ fn seen(app: &App) -> Seen {
 /// News of the runtime about the servers: an answer has no root function that waits for it, so
 /// the fallback tells it (docs/milestones/structural-refactor.md).
 pub(crate) fn lsp_news(app: &mut App, cmds: &mut Commands, news: News) {
-    let told = Msg::Lsp(news.clone());
     let outs = app.lsp.update(LspMsg::News(news, app.now.instant));
     if apply(app, cmds, outs).is_some() {
-        crate::core::app::unhandled::unhandled(app, cmds, &told);
+        // The kind of `Msg::Lsp`: a copy of the news would cost a clone of each answer.
+        crate::core::app::unhandled::unhandled_kind(app, cmds, "Lsp");
     }
 }
 
@@ -109,8 +109,8 @@ pub(crate) fn other(app: &mut App, cmds: &mut Commands, path: PathBuf, other: Ot
 /// The request of the kind `want` that waits is not wanted any more (NAV-7).
 pub(crate) fn cancel(app: &mut App, cmds: &mut Commands, want: Want) {
     let outs = app.lsp.update(LspMsg::Cancel(want));
-    // A cancel sends no request: no function waits for an answer of the servers here.
-    apply(app, cmds, outs);
+    let asked = apply(app, cmds, outs);
+    debug_assert!(asked.is_none(), "a cancel sends no request: no function waits for an answer of the servers here");
 }
 
 /// The server of the document of the note pane is ready: it is not in its first indexing (NAV-15,

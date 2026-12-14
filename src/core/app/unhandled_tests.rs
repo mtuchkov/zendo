@@ -30,3 +30,17 @@ fn a_plain_read_of_the_head_of_the_delta_goes_to_the_fallback() {
     let logs: Vec<&Cmd> = cmds.iter().filter(|c| matches!(c, Cmd::Log(_))).collect();
     assert!(matches!(&logs[..], [Cmd::Log(lines)] if lines == &["zendo: a message without a handler: WasRead"]), "one line for the log: {cmds:?}");
 }
+
+// The temporary behavior of docs/milestones/structural-refactor.md: a caller that knows only the
+// kind of the message, as the news of the language servers, whose copy would cost a clone of each
+// answer, gets the same warning and the same line for the log.
+#[test]
+fn a_kind_without_a_handler_warns_and_logs_one_line() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    unhandled_kind(&mut app, &mut cmds, "Lsp");
+    let flash = app.status.view().said.unwrap_or_default();
+    assert_eq!(flash, "zendo: a message without a handler: Lsp", "the warning of the status bar");
+    let cmds = cmds.into_vec();
+    assert!(matches!(&cmds[..], [Cmd::Log(lines)] if lines == &["zendo: a message without a handler: Lsp"]), "one line for the log: {cmds:?}");
+}
