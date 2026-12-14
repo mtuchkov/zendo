@@ -184,5 +184,17 @@ pub enum Msg {
     Lsp(crate::core::lsp::News),
 }
 
+impl Msg {
+    /// The message of the root for the docs group: the news of one of its children, or of the
+    /// group itself (COMP-5). The root names only its child, the group (COMP-2).
+    pub fn docs(news: impl Into<crate::core::docs::News>) -> Self {
+        Msg::Docs(news.into())
+    }
+}
+
 #[path = "msg_kind.rs"]
 mod kind;
+
+#[cfg(test)]
+#[path = "msg_tests.rs"]
+mod tests;

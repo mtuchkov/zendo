@@ -1,0 +1,100 @@
+//! The news and the commands of the children of the docs group as those of the group (COMP-5),
+//! so that the root names only its child: `Msg::docs(library::News::..)` (issue #304). Each
+//! `impl` is written by hand: the graph of the app sees an `impl` as an item, not one that a
+//! macro writes.
+use super::{Cmd, News, large};
+use crate::core::{conflicts, editor, find, library, tabs, tree, work, writes};
+
+impl From<editor::News> for News {
+    fn from(news: editor::News) -> Self {
+        News::Editor(news)
+    }
+}
+
+impl From<large::News> for News {
+    fn from(news: large::News) -> Self {
+        News::Large(news)
+    }
+}
+
+impl From<tabs::News> for News {
+    fn from(news: tabs::News) -> Self {
+        News::Tabs(news)
+    }
+}
+
+impl From<writes::News> for News {
+    fn from(news: writes::News) -> Self {
+        News::Writes(news)
+    }
+}
+
+impl From<work::News> for News {
+    fn from(news: work::News) -> Self {
+        News::Work(news)
+    }
+}
+
+impl From<find::News> for News {
+    fn from(news: find::News) -> Self {
+        News::Find(news)
+    }
+}
+
+impl From<tree::News> for News {
+    fn from(news: tree::News) -> Self {
+        News::Tree(news)
+    }
+}
+
+impl From<library::News> for News {
+    fn from(news: library::News) -> Self {
+        News::Library(news)
+    }
+}
+
+impl From<conflicts::Cmd> for Cmd {
+    fn from(cmd: conflicts::Cmd) -> Self {
+        Cmd::Conflicts(cmd)
+    }
+}
+
+impl From<writes::Cmd> for Cmd {
+    fn from(cmd: writes::Cmd) -> Self {
+        Cmd::Writes(cmd)
+    }
+}
+
+impl From<work::Cmd> for Cmd {
+    fn from(cmd: work::Cmd) -> Self {
+        Cmd::Work(cmd)
+    }
+}
+
+impl From<editor::Cmd> for Cmd {
+    fn from(cmd: editor::Cmd) -> Self {
+        Cmd::Editor(cmd)
+    }
+}
+
+impl From<find::Cmd> for Cmd {
+    fn from(cmd: find::Cmd) -> Self {
+        Cmd::Find(cmd)
+    }
+}
+
+impl From<tree::Cmd> for Cmd {
+    fn from(cmd: tree::Cmd) -> Self {
+        Cmd::Tree(cmd)
+    }
+}
+
+impl From<library::Cmd> for Cmd {
+    fn from(cmd: library::Cmd) -> Self {
+        Cmd::Library(cmd)
+    }
+}
+
+#[cfg(test)]
+#[path = "wrap_tests.rs"]
+mod tests;

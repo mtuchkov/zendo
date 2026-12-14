@@ -464,6 +464,7 @@ mod tree_feed;
 mod loads;
 mod move_names;
 mod moves;
+mod wrap;
 pub use moves::Follow;
 
 #[cfg(test)]

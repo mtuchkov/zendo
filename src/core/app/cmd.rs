@@ -197,6 +197,14 @@ pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
     });
 }
 
+impl Cmd {
+    /// The command of the root for the docs group: the command of one of its children, or of
+    /// the group itself (COMP-5). The root names only its child, the group (COMP-2).
+    pub fn docs(cmd: impl Into<crate::core::docs::Cmd>) -> Self {
+        Cmd::Docs(cmd.into())
+    }
+}
+
 #[path = "own_text.rs"]
 pub(crate) mod own_text;
 
@@ -206,3 +214,7 @@ mod order;
 #[path = "cmd_setting.rs"]
 mod setting;
 pub use setting::Setting;
+
+#[cfg(test)]
+#[path = "cmd_tests.rs"]
+mod tests;
