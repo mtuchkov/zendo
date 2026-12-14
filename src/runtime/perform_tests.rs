@@ -692,3 +692,11 @@ fn a_command_of_the_board_answers_in_the_message_of_the_agent_group() {
     let Msg::AgentGroup(crate::core::agent::Msg::Board(Link::News(news))) = answer else { panic!("not the news of the board: {answer:?}") };
     assert_eq!((news.offset, news.lines.len()), (journal.stamp().1, 1), "the news holds the line of the journal and the place after it");
 }
+
+#[test]
+fn the_room_for_a_save_answers_through_the_docs_group() {
+    // BUDGET-1, COMP-6: the room for the text of the next save comes back in the news of the docs
+    // group, which gives it to the editor; the runtime does not know where the editor is.
+    let answer = perform(Cmd::Spare { bytes: 64 }, &Context::default());
+    assert!(matches!(&answer[..], [Msg::Docs(crate::core::docs::News::Spare(room))] if room.capacity() >= 64), "{answer:?}");
+}

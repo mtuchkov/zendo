@@ -289,3 +289,22 @@ fn a_new_load_cancels_the_load_that_waits() {
     assert_eq!(cancelled, [first], "{outs:?}");
     assert!(outs.iter().any(|o| matches!(o, Out::Cmd(Cmd::LoadNotes { .. }))), "the new load goes");
 }
+
+// COMP-3, COMP-5, COMP-7: the group gives each message of the large documents to them, and each
+// news of the runtime for them, and passes up what they tell in its own out-message: the root
+// turns it into its commands.
+#[test]
+fn the_group_passes_up_what_the_large_documents_tell() {
+    use crate::core::docs::large;
+    let shape = crate::text::windows::Shape { budget: 1024, margin: 4 };
+    let mut d = Docs::default();
+    let open = d.update(Msg::Large(large::Msg::Open { path: "/r/big.md".into(), shape }));
+    let [Out::Large(large::Out::Do(large::LargeCmd::Index { doc, ticket, .. }))] = &open[..] else { panic!("one scan: {open:?}") };
+    let mut index = crate::text::windows::LineIndex::new(64);
+    index.push("line\n".repeat(7).as_bytes());
+    let answer = large::News::Indexed { doc: *doc, ticket: *ticket, answer: Ok(Box::new(large::Scan { index, ..large::Scan::default() })), grown: false, more: false };
+    let reads = d.update(Msg::News(News::Large(answer)));
+    assert!(reads.iter().any(|out| matches!(out, Out::Large(large::Out::Do(large::LargeCmd::Read { .. })))), "the news reaches the owner of the document: {reads:?}");
+    let closed = d.update(Msg::Large(large::Msg::Close(*doc)));
+    assert!(closed.iter().all(|out| matches!(out, Out::Large(large::Out::Cancel { doc: at, .. }) if at == doc)) && !closed.is_empty(), "{closed:?}");
+}

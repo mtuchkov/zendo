@@ -5,8 +5,7 @@
 use std::ops::Range;
 
 use super::write::{Op, Writing};
-use super::{LargeCmd, Saved, Scan};
-use crate::core::app::Cmd;
+use super::{LargeCmd, Out, Saved, Scan};
 use crate::text::windows::{Edits, Line, Piece};
 
 /// The words of a key that does not edit.
@@ -144,17 +143,17 @@ impl super::Large {
     }
 
     /// The save of the edits, off the loop, unless one runs, none is there, or they are a conflict.
-    pub(super) fn save(&mut self) -> Vec<Cmd> {
+    pub(super) fn save(&mut self) -> Vec<Out> {
         let (doc, path) = (self.doc, self.path.clone());
         let Some((ticket, draft)) = self.writing.as_mut().and_then(Writing::start_save) else { return Vec::new() };
-        vec![Cmd::Large(LargeCmd::Save { doc, ticket, path, draft })]
+        vec![Out::Do(LargeCmd::Save { doc, ticket, path, draft })]
     }
 
     /// The answer of a save; `view`: the lines of the document that the view shows. A save that
     /// wrote the file, or that met a change of it, scans the file again: the draft starts over the
     /// file that it wrote, keeping the lines of the view until they are read; or the view shows
     /// the file on the disk, and the edits are a conflict (A6W-102).
-    pub(super) fn saved(&mut self, ticket: crate::core::shared::Ticket, answer: &Result<Saved, String>, view: Range<usize>) -> Vec<Cmd> {
+    pub(super) fn saved(&mut self, ticket: crate::core::shared::Ticket, answer: &Result<Saved, String>, view: Range<usize>) -> Vec<Out> {
         let told = match answer {
             Ok(Saved::Written(written)) => Told::Written(written.clone()),
             Ok(Saved::Changed) => Told::Changed,
@@ -195,7 +194,7 @@ impl super::Large {
     }
 
     /// After a scan ended: a save that was asked while one ran goes now.
-    pub(super) fn save_due(&mut self) -> Vec<Cmd> {
+    pub(super) fn save_due(&mut self) -> Vec<Out> {
         let due = self.writing.as_mut().is_some_and(|writing| std::mem::take(&mut writing.due));
         if due { self.save() } else { Vec::new() }
     }

@@ -1,5 +1,4 @@
 use super::*;
-use crate::core::app::Cmd;
 use crate::core::shared::Latest;
 use crate::text::windows::Shape;
 use std::ops::Range;
@@ -26,52 +25,52 @@ fn scan_of(text: &str) -> Scan {
 }
 
 /// The commands of the scans and the reads among `cmds`.
-fn asks(cmds: &[Cmd]) -> Vec<LargeCmd> {
-    cmds.iter().filter_map(|cmd| if let Cmd::Large(ask) = cmd { Some(ask.clone()) } else { None }).collect()
+fn asks(cmds: &[Out]) -> Vec<LargeCmd> {
+    cmds.iter().filter_map(|cmd| if let Out::Do(ask) = cmd { Some(ask.clone()) } else { None }).collect()
 }
 
 /// The cancels among `cmds`.
-fn cancels(cmds: &[Cmd]) -> Vec<(Task, Ticket)> {
-    cmds.iter().filter_map(|cmd| if let Cmd::Cancel(task, ticket) = cmd { Some((*task, *ticket)) } else { None }).collect()
+fn cancels(cmds: &[Out]) -> Vec<(u64, Part, Ticket)> {
+    cmds.iter().filter_map(|out| if let Out::Cancel { doc, part, ticket } = out { Some((*doc, *part, *ticket)) } else { None }).collect()
 }
 
 /// The one read of `part` among `cmds`.
-fn read_of(cmds: &[Cmd], part: Part) -> LargeCmd {
+fn read_of(cmds: &[Out], part: Part) -> LargeCmd {
     let found: Vec<LargeCmd> = asks(cmds).into_iter().filter(|ask| matches!(ask, LargeCmd::Read { part: p, .. } if *p == part)).collect();
     assert_eq!(found.len(), 1, "one read of {part:?} in {cmds:?}");
     found[0].clone()
 }
 
 /// The one scan among `cmds`.
-fn scan_in(cmds: &[Cmd]) -> LargeCmd {
+fn scan_in(cmds: &[Out]) -> LargeCmd {
     let found: Vec<LargeCmd> = asks(cmds).into_iter().filter(|ask| matches!(ask, LargeCmd::Index { .. })).collect();
     assert_eq!(found.len(), 1, "one scan in {cmds:?}");
     found[0].clone()
 }
 
 /// The answer that the runtime gives to `ask` for the file that holds `text`.
-fn answer(ask: &LargeCmd, text: &str) -> LargeMsg {
+fn answer(ask: &LargeCmd, text: &str) -> News {
     match ask.clone() {
-        LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(text))), grown: false, more: false },
+        LargeCmd::Index { doc, ticket, .. } => News::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(text))), grown: false, more: false },
         LargeCmd::Read { doc, part, ticket, read, .. } => {
             let bytes = text.as_bytes()[usize::try_from(read.bytes.start).unwrap()..usize::try_from(read.bytes.end).unwrap()].to_vec();
-            LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false }
+            News::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false }
         }
         LargeCmd::Save { .. } => panic!("no save in read mode"),
     }
 }
 
 /// The answer to `ask` with `failure`.
-fn failing(ask: &LargeCmd, failure: Failure) -> LargeMsg {
+fn failing(ask: &LargeCmd, failure: Failure) -> News {
     match ask.clone() {
-        LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Err(failure), grown: false, more: false },
-        LargeCmd::Read { doc, part, ticket, read, .. } => LargeMsg::Read { doc, part, ticket, read, answer: Err(failure), grown: false },
+        LargeCmd::Index { doc, ticket, .. } => News::Indexed { doc, ticket, answer: Err(failure), grown: false, more: false },
+        LargeCmd::Read { doc, part, ticket, read, .. } => News::Read { doc, part, ticket, read, answer: Err(failure), grown: false },
         LargeCmd::Save { .. } => panic!("no save in read mode"),
     }
 }
 
 fn ticket_of(ask: &LargeCmd) -> Ticket {
-    ask.task().1
+    ask.task().2
 }
 
 /// The rows of `view` as words: the text of a line, `loading` or `failed`.
@@ -85,14 +84,14 @@ fn shown(large: &Large, view: Range<usize>) -> Vec<String> {
 }
 
 /// A document of `shape` whose scan of `text` ended, with the commands of its first reads.
-fn scanned_with(text: &str, shape: Shape) -> (Large, Vec<Cmd>) {
+fn scanned_with(text: &str, shape: Shape) -> (Large, Vec<Out>) {
     let (mut large, cmds) = Large::open(3, "/docs/big.md".into(), shape);
     assert!(matches!(scan_in(&cmds), LargeCmd::Index { doc: 3, known: None, .. }));
     let first = large.update(answer(&scan_in(&cmds), text));
     (large, first)
 }
 
-fn scanned(text: &str) -> (Large, Vec<Cmd>) {
+fn scanned(text: &str) -> (Large, Vec<Out>) {
     scanned_with(text, SHAPE)
 }
 
@@ -223,7 +222,7 @@ fn a_changed_file_is_scanned_again() {
     let cmds = large.update(failing(&place, Failure::Changed));
     let LargeCmd::Index { doc: 3, known: Some(known), .. } = scan_in(&cmds) else { panic!("a scan with the scan before: {cmds:?}") };
     assert_eq!(*known, scan_of(&text));
-    assert!(cancels(&cmds).contains(&(Task::Large(3, Part::Head), ticket_of(&head))));
+    assert!(cancels(&cmds).contains(&(3, Part::Head, ticket_of(&head))));
     // The windows of the scan before show while the scan runs (A6W-51): they do not hold the line.
     assert_eq!((large.lines(), shown(&large, 40..41)), (Some(100), vec!["loading".to_string()]));
     assert!(large.update(answer(&head, &text)).is_empty(), "the read of the old scan is dropped");
@@ -231,8 +230,8 @@ fn a_changed_file_is_scanned_again() {
     let again = large.update(answer(&scan_in(&cmds), &longer));
     assert_eq!(large.lines(), Some(101));
     let place = read_of(&again, Part::Place);
-    let LargeMsg::Read { doc, part, ticket, read, .. } = answer(&place, &longer) else { unreachable!() };
-    let cmds = large.update(LargeMsg::Read { doc, part, ticket, read, answer: Ok(b"line".to_vec()), grown: false });
+    let News::Read { doc, part, ticket, read, .. } = answer(&place, &longer) else { unreachable!() };
+    let cmds = large.update(News::Read { doc, part, ticket, read, answer: Ok(b"line".to_vec()), grown: false });
     scan_in(&cmds);
 }
 
@@ -246,9 +245,9 @@ fn an_append_keeps_the_windows() {
     large.update(answer(&place, &text));
     let ahead = read_of(&large.ahead(80..82), Part::Ahead);
     let cmds = large.update(failing(&ahead, Failure::Changed));
-    let LargeMsg::Indexed { doc, ticket, .. } = answer(&scan_in(&cmds), &text) else { unreachable!() };
+    let News::Indexed { doc, ticket, .. } = answer(&scan_in(&cmds), &text) else { unreachable!() };
     let longer = format!("{text}line 100\n");
-    let grown = large.update(LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(&longer))), grown: true, more: false });
+    let grown = large.update(News::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(&longer))), grown: true, more: false });
     assert_eq!(shown(&large, 40..42), ["line 40", "line 41"]);
     assert_eq!(asks(&grown).len(), 2, "the head and the new tail: {grown:?}");
     read_of(&grown, Part::Tail);
@@ -311,12 +310,12 @@ fn a_failed_scan_is_tried_again() {
 fn a_file_that_grows_while_scanned_opens() {
     let text = text();
     let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
-    let LargeMsg::Indexed { doc, ticket, answer: scan, .. } = answer(&scan_in(&cmds), &text) else { unreachable!() };
-    let rest = large.update(LargeMsg::Indexed { doc, ticket, answer: scan, grown: false, more: true });
+    let News::Indexed { doc, ticket, answer: scan, .. } = answer(&scan_in(&cmds), &text) else { unreachable!() };
+    let rest = large.update(News::Indexed { doc, ticket, answer: scan, grown: false, more: true });
     let LargeCmd::Index { known: Some(_), .. } = scan_in(&rest) else { panic!("a scan of the rest: {rest:?}") };
     let longer = format!("{text}line 100\n");
-    let LargeMsg::Indexed { doc, ticket, .. } = answer(&scan_in(&rest), &longer) else { unreachable!() };
-    let first = large.update(LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(&longer))), grown: true, more: true });
+    let News::Indexed { doc, ticket, .. } = answer(&scan_in(&rest), &longer) else { unreachable!() };
+    let first = large.update(News::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(&longer))), grown: true, more: true });
     assert_eq!(large.lines(), Some(101));
     assert!(asks(&first).iter().all(|ask| matches!(ask, LargeCmd::Read { .. })), "no scan in a row: {first:?}");
     assert_eq!(large.failed(), None);
@@ -330,22 +329,22 @@ fn a_read_of_a_grown_file_is_news() {
     let text = text();
     let (mut large, _) = scanned(&text);
     let place = read_of(&large.show(40..42), Part::Place);
-    let LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), .. } = answer(&place, &text) else { unreachable!() };
-    let cmds = large.update(LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: true });
+    let News::Read { doc, part, ticket, read, answer: Ok(bytes), .. } = answer(&place, &text) else { unreachable!() };
+    let cmds = large.update(News::Read { doc, part, ticket, read, answer: Ok(bytes), grown: true });
     let LargeCmd::Index { known: Some(_), held, .. } = scan_in(&cmds) else { panic!("a scan of the new part: {cmds:?}") };
     assert_eq!(held, [256..384, 0..800], "the window, and the spot of the budget (A6W-41)");
     let longer = format!("{text}line 100\n");
-    let LargeMsg::Indexed { doc, ticket, .. } = answer(&scan_in(&cmds), &longer) else { unreachable!() };
-    let reads = large.update(LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(&longer))), grown: true, more: false });
+    let News::Indexed { doc, ticket, .. } = answer(&scan_in(&cmds), &longer) else { unreachable!() };
+    let reads = large.update(News::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(&longer))), grown: true, more: false });
     assert_eq!(shown(&large, 40..42), ["line 40", "line 41"]);
     let tail = read_of(&reads, Part::Tail);
-    let LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), .. } = answer(&tail, &longer) else { unreachable!() };
-    let again = large.update(LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: true });
+    let News::Read { doc, part, ticket, read, answer: Ok(bytes), .. } = answer(&tail, &longer) else { unreachable!() };
+    let again = large.update(News::Read { doc, part, ticket, read, answer: Ok(bytes), grown: true });
     assert!(asks(&again).iter().all(|ask| matches!(ask, LargeCmd::Read { .. })), "one scan for a view: {again:?}");
     assert_eq!((large.failed(), large.changes), (None, 0));
     let place = read_of(&large.show(80..82), Part::Place);
-    let LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), .. } = answer(&place, &longer) else { unreachable!() };
-    scan_in(&large.update(LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: true }));
+    let News::Read { doc, part, ticket, read, answer: Ok(bytes), .. } = answer(&place, &longer) else { unreachable!() };
+    scan_in(&large.update(News::Read { doc, part, ticket, read, answer: Ok(bytes), grown: true }));
 }
 
 // DOC-28 (A6b read off the loop), A6W-23, A6W-24: a read that fails keeps its words for the lines
@@ -376,14 +375,14 @@ fn an_answer_that_no_request_waits_for_is_dropped() {
     let again = scan_in(&large.update(failing(&old, Failure::Changed)));
     assert!(large.update(answer(&old, &text)).is_empty());
     assert_eq!(large.lines(), None, "the old scan gives no windows");
-    let LargeMsg::Indexed { ticket, answer: scan, .. } = answer(&again, &text) else { unreachable!() };
-    assert!(large.update(LargeMsg::Indexed { doc: 4, ticket, answer: scan, grown: false, more: false }).is_empty());
+    let News::Indexed { ticket, answer: scan, .. } = answer(&again, &text) else { unreachable!() };
+    assert!(large.update(News::Indexed { doc: 4, ticket, answer: scan, grown: false, more: false }).is_empty());
     assert_eq!(large.lines(), None, "the answer for another document is dropped");
     large.update(answer(&again, &text));
     assert!(large.update(answer(&old, &text)).is_empty(), "the old scan asks for no read");
     let ticket = Latest::<()>::default().start().0;
     let read = Read { kind: Kind::Place, bytes: 0..64 };
-    assert!(large.update(LargeMsg::Read { doc: 3, part: Part::Place, ticket, read, answer: Err(Failure::Changed), grown: false }).is_empty());
+    assert!(large.update(News::Read { doc: 3, part: Part::Place, ticket, read, answer: Err(Failure::Changed), grown: false }).is_empty());
     assert_eq!(large.lines(), Some(100));
 }
 
@@ -395,9 +394,9 @@ fn a_close_cancels_the_reads_that_wait() {
     let place = read_of(&large.show(40..42), Part::Place);
     let ahead = read_of(&large.ahead(80..82), Part::Ahead);
     let cancelled = cancels(&large.close());
-    let head = (Task::Large(3, Part::Head), ticket_of(&read_of(&first, Part::Head)));
-    let tail = (Task::Large(3, Part::Tail), ticket_of(&read_of(&first, Part::Tail)));
-    assert_eq!(cancelled, [head, tail, (Task::Large(3, Part::Place), ticket_of(&place)), (Task::Large(3, Part::Ahead), ticket_of(&ahead))]);
+    let head = (3, Part::Head, ticket_of(&read_of(&first, Part::Head)));
+    let tail = (3, Part::Tail, ticket_of(&read_of(&first, Part::Tail)));
+    assert_eq!(cancelled, [head, tail, (3, Part::Place, ticket_of(&place)), (3, Part::Ahead, ticket_of(&ahead))]);
 }
 
 // DOC-28 (A6b read off the loop), A6W-26, A6W-35: a line not read yet gets the bytes of an average
@@ -413,9 +412,9 @@ fn a_line_not_read_has_an_estimated_length() {
 }
 
 /// The answer of a scan of `text` that extended the scan before.
-fn grown_scan(ask: &LargeCmd, text: &str) -> LargeMsg {
+fn grown_scan(ask: &LargeCmd, text: &str) -> News {
     let LargeCmd::Index { doc, ticket, .. } = ask.clone() else { panic!("no scan: {ask:?}") };
-    LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(text))), grown: true, more: false }
+    News::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(text))), grown: true, more: false }
 }
 
 // DOC-28 (A6b read off the loop), A6W-40: the scan after a read that saw a change checks the bytes
@@ -502,7 +501,7 @@ fn a_watch_faster_than_the_scans_still_shows_the_lines() {
         assert!(large.touched().is_empty(), "the scan that runs is not cancelled");
         let reads = large.update(answer(&scan, &text));
         assert!(asks(&reads).iter().all(|ask| matches!(ask, LargeCmd::Read { .. })), "the reads go first: {reads:?}");
-        let next: Vec<Cmd> = [Part::Head, Part::Tail, Part::Place].into_iter().flat_map(|part| large.update(answer(&read_of(&reads, part), &text))).collect();
+        let next: Vec<Out> = [Part::Head, Part::Tail, Part::Place].into_iter().flat_map(|part| large.update(answer(&read_of(&reads, part), &text))).collect();
         assert_eq!(shown(&large, 40..42), ["line 40", "line 41"]);
         scan = scan_in(&next);
         assert_eq!(shown(&large, 40..42), ["line 40", "line 41"], "the lines show while the scan runs");

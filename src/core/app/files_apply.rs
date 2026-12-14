@@ -20,6 +20,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
             crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Tabs(_) => {}
             crate::core::docs::Out::Write { path, body, base, queued, new } => cmds.push(Cmd::WriteNote { path, body, base: base.map(BaseHash::shared), queued, new }),
             crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
+            crate::core::docs::Out::Large(out) => crate::core::app::write_large::told(app, cmds, out),
         }
     }
 }

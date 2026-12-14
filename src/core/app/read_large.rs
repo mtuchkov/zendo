@@ -5,12 +5,12 @@
 //! disk. The actions that need the whole text are refused with a line that says why; write mode
 //! edits over the windows (`write_large`, DOC-32).
 use crate::core::app::{App, Commands, FilesMsg, Mode, Pass};
-use crate::core::docs::large::{LargeEvent, Move};
+use crate::core::docs::large::{self, Move};
 use crate::keys::ReadAct;
 use std::path::PathBuf;
 
-fn send(app: &mut App, cmds: &mut Commands, event: LargeEvent) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(event));
+fn send(app: &mut App, cmds: &mut Commands, msg: large::Msg) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(msg));
 }
 
 /// The lines of the read view of the note pane.
@@ -41,7 +41,7 @@ pub(crate) fn opened(app: &mut App, cmds: &mut Commands, ticket: u64, path: Path
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(FilesMsg::Refused { path: path.clone(), why: refused(budget) }));
     let shape = crate::text::windows::Shape { budget, margin: crate::text::windows::MARGIN };
     let height = height(app);
-    send(app, cmds, LargeEvent::View { path, shape, height });
+    send(app, cmds, large::Msg::View { path, shape, height });
 }
 
 /// The read view of a large document takes the keys of the note pane.
@@ -71,7 +71,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize)
     };
     by_hand(app, cmds);
     let height = height(app);
-    send(app, cmds, LargeEvent::Move { by, height });
+    send(app, cmds, large::Msg::Move { by, height });
     crate::core::work::interact(app, cmds, 1);
     true
 }
@@ -89,7 +89,7 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> b
     }
     by_hand(app, cmds);
     let height = height(app);
-    send(app, cmds, LargeEvent::Move { by: Move::Wheel { up, n }, height });
+    send(app, cmds, large::Msg::Move { by: Move::Wheel { up, n }, height });
     crate::core::work::interact(app, cmds, 1);
     true
 }
@@ -111,11 +111,11 @@ pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
         return;
     }
     if app.docs.large_view().is_none() {
-        return send(app, cmds, LargeEvent::Hide);
+        return send(app, cmds, large::Msg::Hide);
     }
     let height = height(app);
     let missed = app.docs.large_view().and_then(crate::core::docs::large::View::missed);
-    send(app, cmds, LargeEvent::Fit { height });
+    send(app, cmds, large::Msg::Fit { height });
     // A line past the end that a later scan counted: the view went there, and the words that the
     // file has no such line go (A6W-120).
     if let Some(line) = missed.filter(|_| app.docs.large_view().is_some_and(|view| view.missed().is_none())) {
@@ -139,7 +139,7 @@ pub(crate) fn lines(app: &App) -> Option<usize> {
 /// that the file got since is not said to be past the end (A6W-120).
 pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &std::path::Path) {
     if let Some(doc) = app.docs.large_view().filter(|view| view.path() == path).map(crate::core::docs::large::View::doc) {
-        send(app, cmds, LargeEvent::Reopen(doc));
+        send(app, cmds, large::Msg::Reopen(doc));
     }
 }
 
@@ -147,7 +147,7 @@ pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &std::path::Path) 
 /// `top` when the place names it (A6W-92); the owner reads the lines of that place off the loop.
 pub(crate) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: usize) {
     let height = height(app);
-    send(app, cmds, LargeEvent::Move { by: Move::To { top, row }, height });
+    send(app, cmds, large::Msg::Move { by: Move::To { top, row }, height });
 }
 
 /// A look at the disk saw a change of the notes or of the open document: the large document that
@@ -155,7 +155,7 @@ pub(crate) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: us
 /// asks at most one scan for each interval (A6W-51).
 pub(crate) fn touched(app: &mut App, cmds: &mut Commands) {
     if let Some(doc) = app.docs.large_view().map(crate::core::docs::large::View::doc) {
-        send(app, cmds, LargeEvent::Touched(doc));
+        send(app, cmds, large::Msg::Touched(doc));
     }
 }
 

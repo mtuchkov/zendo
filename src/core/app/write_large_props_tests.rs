@@ -10,12 +10,18 @@ use std::time::{Duration, Instant};
 use proptest::prelude::*;
 
 use crate::core::app::{App, Cmd, Commands, Focus, Msg};
-use crate::core::docs::large::{Failure, LargeCmd, LargeMsg, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
+use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
 use crate::text::windows::LineIndex;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// The budget of the windows: the files are larger.
 const BUDGET: u64 = 64 << 10;
+
+/// The message of the root that gives the answer `news` to the large documents, through the docs
+/// group (COMP-6).
+fn told(news: large::News) -> Msg {
+    Msg::Docs(crate::core::docs::News::Large(news))
+}
 
 /// The words of a message that names edits that are not in the file.
 const LOSS: [&str; 5] = ["quit again", "dropped", "not saved", "in no file", "changed on the disk"];
@@ -62,7 +68,7 @@ struct World {
     app: App,
     clock: Instant,
     disk: BTreeMap<PathBuf, String>,
-    pending: Vec<LargeCmd>,
+    pending: Vec<large::LargeCmd>,
     /// The messages of the status line, with the number of the event when each showed, and
     /// whether zendo stayed open after it, so that the user saw it.
     said: Vec<(usize, String, bool)>,
@@ -110,7 +116,7 @@ impl World {
     fn take(&mut self, cmds: Vec<Cmd>) {
         for cmd in cmds {
             match cmd {
-                Cmd::Cancel(task, ticket) => self.pending.retain(|ask| ask.task() != (task, ticket)),
+                Cmd::Cancel(task, ticket) => self.pending.retain(|ask| Cmd::Large(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Large(ask) => self.pending.push(ask),
                 Cmd::OpenDocument { ticket, path, .. } => self.msg(Msg::LargeOpened { ticket, path, budget: BUDGET }),
                 _ => {}
@@ -133,7 +139,7 @@ impl World {
         self.app.focus = Focus::Note;
         let Some(doc) = self.app.docs.large_view().map(crate::core::docs::large::View::doc) else { return };
         let mut answers = 0;
-        while let Some(at) = self.pending.iter().position(|ask| matches!(ask.task().0, crate::core::app::Task::Large(of, _) if of == doc)).filter(|_| answers < 100) {
+        while let Some(at) = self.pending.iter().position(|ask| ask.task().0 == doc).filter(|_| answers < 100) {
             self.answer(at, 0);
             answers += 1;
         }
@@ -218,29 +224,29 @@ impl World {
         }
         let ask = self.pending.remove(at % self.pending.len());
         let msg = match ask {
-            LargeCmd::Index { doc, ticket, path, .. } => {
+            large::LargeCmd::Index { doc, ticket, path, .. } => {
                 let answer = match how {
                     1 => Err(Failure::Failed("no file".into())),
                     2 => Err(Failure::Changed),
                     _ => Ok(Box::new(scan_of(&self.disk[&path]))),
                 };
-                LargeMsg::Indexed { doc, ticket, answer, grown: false, more: false }
+                large::News::Indexed { doc, ticket, answer, grown: false, more: false }
             }
-            LargeCmd::Read { doc, part, ticket, path, read, check } => {
+            large::LargeCmd::Read { doc, part, ticket, path, read, check } => {
                 let text = &self.disk[&path];
                 let sums = scan_of(text).sums;
                 let same = check.stamp.len == text.len() as u64 && check.sums.iter().enumerate().all(|(n, sum)| sums.get(check.first as usize + n) == Some(sum));
                 let bytes = || text.as_bytes()[read.bytes.start as usize..read.bytes.end as usize].to_vec();
                 let answer = if how == 1 { Err(Failure::Failed("no read".into())) } else if same { Ok(bytes()) } else { Err(Failure::Changed) };
-                LargeMsg::Read { doc, part, ticket, read, answer, grown: false }
+                large::News::Read { doc, part, ticket, read, answer, grown: false }
             }
-            LargeCmd::Save { doc, ticket, path, draft } => {
+            large::LargeCmd::Save { doc, ticket, path, draft } => {
                 let answer = self.save(&path, &draft, how);
-                LargeMsg::Saved { doc, ticket, path, answer }
+                large::News::Saved { doc, ticket, path, answer }
             }
         };
         let quitting = self.app.quit;
-        self.msg(Msg::Large(msg));
+        self.msg(told(msg));
         // An answer that keeps zendo open during the exit warns as a quit does (WRITE-34).
         if quitting && !self.app.quit {
             (self.warned, self.warnings) = (true, true);
@@ -273,7 +279,7 @@ impl World {
             return;
         }
         let done = crate::core::app::cli::writes_done(&self.app);
-        let open = self.pending.iter().any(|ask| matches!(ask, LargeCmd::Save { .. } | LargeCmd::Index { .. }));
+        let open = self.pending.iter().any(|ask| matches!(ask, large::LargeCmd::Save { .. } | large::LargeCmd::Index { .. }));
         assert!(done || open, "the exit waits for no request: {:?}", self.pending);
         if done {
             self.exited = true;

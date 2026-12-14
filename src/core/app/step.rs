@@ -152,7 +152,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::NoteWritten { path, result } => crate::core::app::files::note_written(app, cmds, path, result),
-        Msg::SpareMade(room) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Spare(room))),
         Msg::NoteHashed { body, hash } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Hashed { body, hash })),
         Msg::WritesEnded { path, done } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::Ended { path, done })),
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
@@ -185,7 +184,10 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::StructureLoaded(now) => crate::core::app::files::structure_loaded(app, cmds, *now),
         Msg::FilesMarked { ticket, marks } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked { ticket, marks })),
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
-        Msg::Large(msg) => crate::core::app::write_large::answer(app, cmds, msg),
+        Msg::Docs(news) => match news {
+            crate::core::docs::News::Large(news) => crate::core::app::write_large::answer(app, cmds, news),
+            crate::core::docs::News::Spare(room) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Spare(room))),
+        },
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }

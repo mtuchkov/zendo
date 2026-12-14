@@ -208,7 +208,7 @@ fn drive(app: &mut crate::core::app::App, context: &Context, cmds: Vec<Cmd>) {
     let mut queue: std::collections::VecDeque<Cmd> = cmds.into();
     while let Some(cmd) = queue.pop_front() {
         match cmd {
-            Cmd::Cancel(task, ticket) => queue.retain(|cmd| !matches!(cmd, Cmd::Large(ask) if ask.task() == (task, ticket))),
+            Cmd::Cancel(task, ticket) => queue.retain(|cmd| !matches!(cmd, Cmd::Large(_)) || cmd.task() != Some((task, ticket))),
             cmd @ (Cmd::Large(_) | Cmd::OpenDocument { .. }) => {
                 for msg in perform(cmd, context) {
                     queue.extend(crate::core::app::step::update(app, msg, crate::testing::now()));

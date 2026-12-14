@@ -41,7 +41,10 @@ impl Cmd {
             Cmd::Read { why: Why::Step { ticket, .. }, .. } => Some((Task::Step, *ticket)),
             Cmd::LinkOpen(crate::core::link_open::Cmd::Find { ticket, .. }) => Some((Task::Link, *ticket)),
             Cmd::OpenChip { session, ticket, .. } => Some((Task::Chip(*session), *ticket)),
-            Cmd::Large(command) => Some(command.task()),
+            Cmd::Large(command) => {
+                let (doc, part, ticket) = command.task();
+                Some((Task::Large(doc, part), ticket))
+            }
             Cmd::TabsWhose { session, ticket, .. } => Some((Task::TabsWhose(*session), *ticket)),
             _ => None,
         }

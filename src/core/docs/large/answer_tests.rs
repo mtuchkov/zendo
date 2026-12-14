@@ -1,5 +1,4 @@
-use super::super::{Large, LargeCmd, LargeMsg, Scan, Stamp};
-use crate::core::app::Cmd;
+use super::super::{LargeCmd, Large, News, Out, Scan, Stamp};
 use crate::text::windows::{LineIndex, Shape};
 use std::ops::Range;
 
@@ -20,16 +19,16 @@ fn scan_of(text: &str) -> Box<Scan> {
 }
 
 /// The one scan among `cmds`.
-fn scan_in(cmds: &[Cmd]) -> LargeCmd {
-    let found: Vec<LargeCmd> = cmds.iter().filter_map(|cmd| if let Cmd::Large(ask @ LargeCmd::Index { .. }) = cmd { Some(ask.clone()) } else { None }).collect();
+fn scan_in(cmds: &[Out]) -> LargeCmd {
+    let found: Vec<LargeCmd> = cmds.iter().filter_map(|cmd| if let Out::Do(ask @ LargeCmd::Index { .. }) = cmd { Some(ask.clone()) } else { None }).collect();
     assert_eq!(found.len(), 1, "one scan in {cmds:?}");
     found[0].clone()
 }
 
 /// The answer of `ask` for a file of `len` bytes; `grown` when it extends the scan before.
-fn indexed(ask: &LargeCmd, len: u64, grown: bool) -> LargeMsg {
+fn indexed(ask: &LargeCmd, len: u64, grown: bool) -> News {
     let LargeCmd::Index { doc, ticket, .. } = ask.clone() else { unreachable!() };
-    LargeMsg::Indexed { doc, ticket, answer: Ok(scan_of(&text(len))), grown, more: false }
+    News::Indexed { doc, ticket, answer: Ok(scan_of(&text(len))), grown, more: false }
 }
 
 /// The lengths of the file and the spots of the scans of the watch, from a file of `start`
