@@ -210,3 +210,15 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
     let dirty = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty { dirs: Vec::new(), ticket: 2 })));
     assert!(matches!(&dirty[..], [Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 2 }))), _]), "{dirty:?}");
 }
+
+// FAIL-1, FORK-10, ASK-2: a look at an edit of a fork that panics asks the user, as for an edit
+// outside its worktree, beside the failure: the agent of the fork does not wait for an answer
+// that never comes.
+#[test]
+fn a_failed_look_at_an_edit_of_a_fork_asks_the_user() {
+    use crate::core::side_chats::{Cmd as ForkCmd, ForkEdit, Msg as Sides, Told};
+    let edit = ForkEdit { key: "(fork 0-1)".into(), request: 4, title: "Edit".into(), choices: Vec::new(), tree: "/r/.worktrees/0-1".into(), paths: Vec::new(), blind: false };
+    let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Edit(Box::new(edit)))));
+    let asks = |m: &Msg| matches!(m, Msg::AgentGroup(crate::core::agent::Msg::Sides(Sides::Told(Told::Edit { edit, outside: true }))) if edit.request == 4);
+    assert!(matches!(&answers[..], [m, Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if asks(m) && command == "Forks"), "{answers:?}");
+}

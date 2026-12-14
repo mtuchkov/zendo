@@ -10376,6 +10376,7 @@ digraph app {
   "runtime::guard::Asked" -> "core::shared::latest::Ticket" [label="has"];
   "runtime::guard::Asked" -> "core::side_chats::forks::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::side_chats::forks::Told" [label="uses"];
+  "runtime::guard::Asked" -> "core::side_chats::forks::ForkEdit" [label="has"];
   "runtime::guard::Asked" -> "core::status::Msg" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::StructureNow" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::Opened" [label="uses"];

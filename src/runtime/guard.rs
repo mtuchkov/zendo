@@ -55,6 +55,8 @@ enum Asked {
     Base(crate::core::base_pick::Cmd),
     /// A question about the checkouts of the forks, by its ticket.
     Forks(u64),
+    /// The look at an edit of a fork.
+    ForkEdit(Box<crate::core::side_chats::ForkEdit>),
     Recap(bool),
     Apis,
     ApiCheck,
@@ -106,6 +108,7 @@ impl Asked {
             Cmd::Large(command) => Asked::Large(command.clone()),
             Cmd::AgentGroup(crate::core::agent::Cmd::Board(command)) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
             Cmd::AgentGroup(crate::core::agent::Cmd::Forks(crate::core::side_chats::Cmd::Number { ticket, .. } | crate::core::side_chats::Cmd::Dirty { ticket, .. })) => Asked::Forks(*ticket),
+            Cmd::AgentGroup(crate::core::agent::Cmd::Forks(crate::core::side_chats::Cmd::Edit(edit))) => Asked::ForkEdit(edit.clone()),
             _ => Asked::Nothing,
         }
     }
@@ -176,6 +179,8 @@ impl Asked {
             Asked::Board((offset, file), again) => super::perform_board::news(crate::core::app::BoardNews { file, offset, again, ..Default::default() }),
             // The action that waits for the question waits no more; the failure shows beside it.
             Asked::Forks(ticket) => super::perform_forks::told_msg(crate::core::side_chats::Told::Failed { ticket }),
+            // An edit that cannot be told may go anywhere: the user answers it (FORK-10, ASK-2).
+            Asked::ForkEdit(edit) => super::perform_forks::told_msg(crate::core::side_chats::Told::Edit { edit, outside: true }),
             // The tree waits for the answer of its scan: no rows, and the failure where the
             // changes of a worktree show theirs.
             Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)), made: Default::default(), against: None })),
