@@ -1,37 +1,60 @@
-//! The chips in the messages of the user in the chat and in the chat input: their spans, their
-//! places in the wrapped rows, and their labels (CLAUDE-46, CLAUDE-62 to CLAUDE-64).
-use super::*;
-pub(crate) use crate::core::transcript::lay::chips::chip_inks;
+//! The chips in the messages of the user in the chat and in the chat input with no theme: the
+//! parts of a line with its chips, and the kind of each (CLAUDE-46, CLAUDE-62 to CLAUDE-64,
+//! MODEL-7). The child `themed` styles them.
+mod themed;
+pub use themed::{chip_spans_at, chip_styles};
 
-/// The styles of a chip in the theme `t`.
-pub fn chip_styles(t: &Theme) -> [Style; 3] {
-    chip_inks().map(|ink| ink.style(t))
+use crate::core::app::CHAT_MARK;
+use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
+
+/// The kind of a part of a line with chips.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChipPart {
+    /// The text around the chips, also a chip that the wrap cuts.
+    Text,
+    /// The chip at the place that the caller names: the accent.
+    Hot,
+    /// A chip of the kind `k`, in the order of the inks of a chip: 0 a selection or a file, 1 text
+    /// from the chat, 2 a chip whose file is gone.
+    Chip(usize),
 }
 
-/// The same for a piece of a line that starts at char `offset`; the chip at `hot` gets the accent,
-/// and the chips with a label in `gone` are red.
-pub fn chip_spans_at(text: &str, offset: usize, base: Style, chip: [Style; 3], hot: Option<(usize, usize, Style)>, gone: &[String]) -> Vec<Span<'static>> {
+/// The parts of a piece of a line that starts at char `offset`: the chip at `hot` is hot, and
+/// the chips with a label in `gone` are of the kind of a chip whose file is gone.
+fn chip_parts(
+    text: &str,
+    offset: usize,
+    hot: Option<(usize, usize)>,
+    gone: &[String],
+) -> Vec<(String, ChipPart)> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let mut at = 0;
-    for (a, b) in crate::core::app::chips::chip_ranges(text) {
+    for (a, b) in chip_ranges(text) {
         if a > at {
-            out.push(Span::styled(chars[at..a].iter().collect::<String>(), base));
+            out.push((chars[at..a].iter().collect::<String>(), ChipPart::Text));
         }
         let label: String = chars[a + 1..b - 1].iter().collect();
-        let style = match hot {
-            Some((ha, hb, s)) if ha == a + offset && hb == b + offset => s,
-            _ if gone.iter().any(|g| *g == format!("{}{label}{}", crate::core::app::chips::OPEN, crate::core::app::chips::CLOSE)) => chip[2],
-            _ if label.starts_with(crate::core::app::CHAT_MARK) => chip[1],
-            _ => chip[0],
+        let part = match hot {
+            Some(h) if h == (a + offset, b + offset) => ChipPart::Hot,
+            _ if gone.iter().any(|g| *g == format!("{OPEN}{label}{CLOSE}")) => ChipPart::Chip(2),
+            _ if label.starts_with(CHAT_MARK) => ChipPart::Chip(1),
+            _ => ChipPart::Chip(0),
         };
-        out.push(Span::styled(format!(" {label} "), style));
+        out.push((format!(" {label} "), part));
         at = b;
     }
     // A chip cut by the wrap: its marks show as spaces.
-    let rest: String = chars[at..].iter().map(|c| if *c == crate::core::app::chips::OPEN || *c == crate::core::app::chips::CLOSE { ' ' } else { *c }).collect();
+    let rest: String = chars[at..]
+        .iter()
+        .map(|c| if *c == OPEN || *c == CLOSE { ' ' } else { *c })
+        .collect();
     if !rest.is_empty() {
-        out.push(Span::styled(rest, base));
+        out.push((rest, ChipPart::Text));
     }
     out
 }
+
+#[cfg(test)]
+#[path = "thread_chips_tests.rs"]
+mod tests;

@@ -1846,7 +1846,12 @@ digraph app {
   }
   subgraph "cluster_core::ui::thread_chips" {
     label="core::ui::thread_chips";
+    "core::ui::thread_chips::ChipPart" [label="ChipPart"];
     "core::ui::thread_chips::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::ui::thread_chips::themed" {
+    label="core::ui::thread_chips::themed";
+    "core::ui::thread_chips::themed::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::ui::tips" {
     label="core::ui::tips";
@@ -3375,6 +3380,10 @@ digraph app {
   subgraph "cluster_text::code" {
     label="text::code";
     "text::code::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_text::code::themed" {
+    label="text::code::themed";
+    "text::code::themed::fn" [label="fn", shape=note];
   }
   subgraph "cluster_text::code_kinds" {
     label="text::code_kinds";
@@ -8798,7 +8807,7 @@ digraph app {
   "core::ui::chat::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::chat::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::chat::fn" -> "core::ui::thread::fn" [label="uses"];
-  "core::ui::chat::fn" -> "core::ui::thread_chips::fn" [label="uses"];
+  "core::ui::chat::fn" -> "core::ui::thread_chips::themed::fn" [label="uses"];
   "core::ui::chat::fn" -> "keys::Keymap" [label="reads"];
   "core::ui::chat::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::chat::fn" -> "session::shells::fn" [label="uses"];
@@ -8826,7 +8835,7 @@ digraph app {
   "core::ui::chip_view::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::chip_view::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::chip_view::fn" -> "core::ui::thread_chips::fn" [label="uses"];
+  "core::ui::chip_view::fn" -> "core::ui::thread_chips::themed::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "text::editor::fn" [label="uses"];
   "core::ui::cli::fn" -> "board::ids::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::agent::Agent" [label="reads"];
@@ -9356,9 +9365,12 @@ digraph app {
   "core::ui::thread::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::thread::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::thread::fn" -> "text::decor::Decor" [label="uses"];
+  "core::ui::thread_chips::themed::fn" -> "core::transcript::lay::chips::fn" [label="uses"];
+  "core::ui::thread_chips::themed::fn" -> "core::ui::theme::Theme" [label="uses"];
+  "core::ui::thread_chips::themed::fn" -> "core::ui::thread_chips::ChipPart" [label="uses"];
+  "core::ui::thread_chips::themed::fn" -> "core::ui::thread_chips::fn" [label="uses"];
   "core::ui::thread_chips::fn" -> "core::shared::fn" [label="uses"];
-  "core::ui::thread_chips::fn" -> "core::transcript::lay::chips::fn" [label="uses"];
-  "core::ui::thread_chips::fn" -> "core::ui::theme::Theme" [label="uses"];
+  "core::ui::thread_chips::fn" -> "core::ui::thread_chips::ChipPart" [label="uses"];
   "core::ui::tips::fn" -> "core::app::App" [label="uses"];
   "core::ui::tips::fn" -> "core::tips::fn" [label="uses"];
   "core::ui::tips::fn" -> "core::ui::frame::Frame" [label="reads"];
@@ -12208,7 +12220,9 @@ digraph app {
   "text::boxtable::fn" -> "text::boxtable::Range" [label="uses"];
   "text::boxtable::Range" -> "text::boxtable::fn" [label="uses"];
   "text::clipboard::fn" -> "setup::config::paths::fn" [label="uses"];
-  "text::code::fn" -> "core::ui::theme::Theme" [label="uses"];
+  "text::code::themed::fn" -> "core::ui::theme::Theme" [label="uses"];
+  "text::code::themed::fn" -> "text::code::fn" [label="uses"];
+  "text::code::themed::fn" -> "text::markdown::Rendered" [label="uses"];
   "text::code::fn" -> "text::editor::fn" [label="uses"];
   "text::code::fn" -> "text::highlight::fn" [label="uses"];
   "text::code::fn" -> "text::highlight::Kind" [label="uses"];

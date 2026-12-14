@@ -428,7 +428,6 @@ src/core/ui/tab_row_tests.rs
 src/core/ui/theme.rs
 src/core/ui/theme_tests.rs
 src/core/ui/thread.rs
-src/core/ui/thread_chips.rs
 src/core/ui/thread_count_tests.rs
 src/core/ui/thread_ink_tests.rs
 src/core/ui/thread_model_tests.rs
@@ -846,10 +845,8 @@ src/text/align_tests.rs
 src/text/boxtable.rs
 src/text/boxtable_tests.rs
 src/text/clipboard.rs
-src/text/code.rs
 src/text/code_kinds.rs
 src/text/code_kinds_tests.rs
-src/text/code_tests.rs
 src/text/decor.rs
 src/text/decor_chat.rs
 src/text/decor_chat_tests.rs
@@ -1056,7 +1053,6 @@ tests/governance/core_update/root.rs
 tests/governance/doc_limits.rs
 tests/governance/external_programs.rs
 tests/governance/handoffs.rs
-tests/governance/ink_source.rs
 tests/governance/old_name.rs
 tests/governance/one_arm.rs
 tests/governance/one_arm/reading.rs
