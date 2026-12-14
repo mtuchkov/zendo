@@ -4,7 +4,7 @@
 //! and a back button at the line where the last move landed leads back.
 use super::note_tabs::{tabs, tabs_msg};
 use super::*;
-use crate::core::tabs::{Msg as TabsMsg, Out as TabsOut};
+use crate::core::tabs::{Out as TabsOut, SessionMsg as TabsMsg};
 use crate::setup::state::LastDoc;
 
 /// The key of the document that the note pane shows.

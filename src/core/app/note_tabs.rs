@@ -2,7 +2,7 @@
 //! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::*;
-use crate::core::tabs::{Msg as TabsMsg, Out as TabsOut, Tabs};
+use crate::core::tabs::{Out as TabsOut, SessionMsg as TabsMsg, Tabs};
 use crate::setup::state::LastDoc;
 
 /// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
@@ -28,10 +28,27 @@ pub fn tabs(app: &App) -> Option<&Tabs> {
 /// A message of the tabs of the active agent session: the state has the tabs as they are after
 /// it, for the next save (TABS-13).
 pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: TabsMsg) -> TabsOut {
-    let session = app.state.session;
-    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs { session, msg });
+    let outs = session_msg(app, cmds, app.state.session, msg);
     keep_tabs(app);
-    outs.into_iter().find_map(|out| if let crate::core::docs::Out::Tabs(out) = out { Some(out) } else { None }).unwrap_or(TabsOut::Same)
+    outs.into_iter().next().unwrap_or(TabsOut::Same)
+}
+
+/// A message of the tabs of agent session `session`; what its tabs tell.
+pub(super) fn session_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: TabsMsg) -> Vec<TabsOut> {
+    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Of { session, msg }));
+    outs.into_iter().filter_map(|out| if let crate::core::docs::Out::Tabs(out) = out { Some(out) } else { None }).collect()
+}
+
+/// The tabs of the saved state replace the tabs of each session (TABS-13).
+pub(super) fn load_tabs(app: &mut App) {
+    app.docs.update(crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Loaded(app.state.session_tabs.clone())));
+}
+
+/// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
+/// file, follow it, and the state keeps them (TABS-14).
+pub(super) fn rename_tabs(app: &mut App, old: String, new: String, sessions: Vec<usize>) {
+    app.docs.update(crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Renamed { old, new, sessions }));
+    keep_tabs(app);
 }
 
 /// The state has the tabs of each session as the model has them.
@@ -224,9 +241,7 @@ pub fn tab_outside(app: &App, path: &str) -> bool {
 /// The paths of the tabs of the active session and the active index; the active tab holds the
 /// document on the screen, also before the tick writes it (TABS-4).
 pub(crate) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
-    let tabs = tabs(app);
-    let mut paths: Vec<String> = tabs.map(|t| t.docs().iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
-    let active = tabs.map_or(0, |t| t.index().min(paths.len().saturating_sub(1)));
+    let crate::core::tabs::View { mut paths, active } = tabs(app).map(Tabs::view).unwrap_or_default();
     match (shown_tab(app, pass), paths.get_mut(active)) {
         (Some(live), Some(p)) => *p = live,
         (Some(live), None) => paths.push(live),

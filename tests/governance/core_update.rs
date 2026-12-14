@@ -642,7 +642,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("ConfigSet", change),
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
         ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered),
-        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); and the end of a command of a backup, the end of a change that the core asked for, applied once"),
+        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1)"),
         ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
         ("Focus", input), ("FoldersListed", keyed),

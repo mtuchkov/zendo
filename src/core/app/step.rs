@@ -170,7 +170,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::LinkOpen(news) => {
             crate::core::app::link_open::link_open_msg(app, cmds, crate::core::link_open::Msg::News(news));
         }
-        Msg::TabsWhose { session, ticket, files, facts, rules } => crate::core::app::note_tabs::colors::whose_found(app, cmds, session, crate::core::tabs::whose::Msg::Found { ticket, files, facts, rules }),
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::Syntax(msg) => crate::core::app::syntax_question::syntax_msg(app, cmds, msg),
@@ -187,6 +186,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             crate::core::docs::News::Large(news) => crate::core::app::write_large::answer(app, cmds, news),
             crate::core::docs::News::Spare(room) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Spare(room), app.now.local)),
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
+            news @ crate::core::docs::News::Tabs(_) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
         },
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });

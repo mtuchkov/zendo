@@ -182,9 +182,6 @@ pub enum Msg {
     ConfigSet { setting: Setting, failure: Option<String> },
     /// The languages of a checkout, or an event of a language server (ADR 0037).
     Lsp(crate::core::lsp::News),
-    /// The facts of the disk of each file of the question `ticket` of the tabs of session
-    /// `session`, of which the tabs make whose it is (TABS-21, TABS-22).
-    TabsWhose { session: usize, ticket: Ticket, files: crate::core::tabs::whose::Files, facts: Vec<crate::core::tabs::whose::Facts>, rules: Vec<PathBuf> },
 }
 
 #[path = "msg_kind.rs"]

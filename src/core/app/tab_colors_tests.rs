@@ -24,11 +24,11 @@ fn replaced_tabs_cancel_their_question() {
     let mut app = crate::core::app::new::tests::app();
     app.cfg.root = PathBuf::from("/r");
     let mut cmds = Commands::default();
-    let tabs = |msg| crate::core::docs::Msg::Tabs { session: 0, msg };
-    drop(crate::core::app::docs_calls::docs_update(&mut app, &mut cmds, tabs(crate::core::tabs::Msg::Open("a.md".into()))));
+    let tabs = |msg| crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Of { session: 0, msg });
+    drop(crate::core::app::docs_calls::docs_update(&mut app, &mut cmds, tabs(crate::core::tabs::SessionMsg::Open("a.md".into()))));
     let files = crate::core::tabs::whose::Files { checkout: PathBuf::from("/r"), tabs: vec![("a.md".into(), PathBuf::from("/r/a.md"))], ..Default::default() };
-    let outs = crate::core::app::docs_calls::docs_update(&mut app, &mut cmds, tabs(crate::core::tabs::Msg::Whose(crate::core::tabs::whose::Msg::Follow(files))));
-    let ticket = outs.into_iter().find_map(|o| if let crate::core::docs::Out::Tabs(crate::core::tabs::Out::Ask { ticket, .. }) = o { Some(ticket) } else { None }).expect("a question");
+    let outs = crate::core::app::docs_calls::docs_update(&mut app, &mut cmds, tabs(crate::core::tabs::SessionMsg::Whose(crate::core::tabs::whose::Msg::Follow(files))));
+    let ticket = outs.into_iter().find_map(|o| if let crate::core::docs::Out::Tabs(crate::core::tabs::Out::Ask { ask: crate::core::tabs::Cmd::Whose { ticket, .. }, .. }) = o { Some(ticket) } else { None }).expect("a question");
     let mut cmds = Commands::default();
     crate::core::app::new::state_loaded(&mut app, &mut cmds, crate::core::app::Saved { state: Box::default(), logs: Box::default() });
     let cancelled = cmds.into_vec().into_iter().any(|c| matches!(c, Cmd::Cancel(crate::core::app::Task::TabsWhose(0), t) if t == ticket));

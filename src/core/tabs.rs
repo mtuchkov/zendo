@@ -2,14 +2,18 @@
 //! docs/zendo/panes/tabs.md, ADR 0031): the documents with their places, the active one, and the
 //! navigation history of the session (docs/zendo/panes/history.md). The active tab is the last
 //! document of the session (FILES-50): each step writes the open document into it. The saved form
-//! is `setup::doc_tabs::Tabs`.
-use crate::setup::doc_tabs::Tabs as Saved;
+//! is `saved::Saved`, and the docs group holds the tabs of each session in `sessions::Sessions`.
+use crate::core::shared::renamed;
 use crate::setup::state::LastDoc;
 use std::collections::BTreeSet;
 
 #[path = "tabs_history.rs"]
 pub mod history;
 use history::{History, Went};
+#[path = "tabs_saved.rs"]
+pub mod saved;
+#[path = "tabs_sessions.rs"]
+pub mod sessions;
 #[path = "tabs_whose.rs"]
 pub mod whose;
 
@@ -29,9 +33,32 @@ pub struct Tabs {
     whose: whose::Classes,
 }
 
-/// A message of the tabs.
+/// A message of the tabs of the agent sessions, which the docs group holds in `sessions::Sessions`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
+    /// A message of the tabs of agent session `session`; a session with no tabs gets them.
+    Of { session: usize, msg: SessionMsg },
+    /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13).
+    Loaded(std::collections::BTreeMap<usize, saved::Saved>),
+    /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
+    /// file, follow it (TABS-14).
+    Renamed { old: String, new: String, sessions: Vec<usize> },
+    /// What the runtime tells the tabs (COMP-6).
+    News(News),
+}
+
+/// What the runtime tells the tabs of the agent sessions.
+#[derive(Clone, Debug, PartialEq)]
+pub enum News {
+    /// The facts of the disk of each of `files`, the answer to the question `ticket` of the tabs
+    /// of agent session `session`, and the files of the rules of git that they depend on, there or
+    /// not; a session with no tabs takes nothing (TABS-21, TABS-22).
+    Whose { session: usize, ticket: crate::core::shared::Ticket, files: whose::Files, facts: Vec<whose::Facts>, rules: Vec<std::path::PathBuf> },
+}
+
+/// A message of the tabs of one session.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SessionMsg {
     /// The open document and its place go into the active tab, or into the tab that holds it
     /// already (TABS-2, TABS-4).
     Sync(LastDoc),
@@ -65,52 +92,54 @@ pub enum Out {
     Changed,
     /// Where back or forward goes, and the documents that are gone (HIST-3, HIST-7).
     Went(Went),
-    /// Ask the runtime whose files the tabs show: the question `ticket`, and the older one that it
-    /// makes old (TABS-21, TABS-22, TICKET-6).
-    Ask { ticket: crate::core::shared::Ticket, replaced: Option<crate::core::shared::Ticket>, files: whose::Files },
+    /// Ask the runtime whose files the tabs show with `ask`, and cancel the older question that
+    /// it makes old (TABS-21, TABS-22, TICKET-6).
+    Ask { ask: Cmd, replaced: Option<crate::core::shared::Ticket> },
 }
 
-impl From<&Saved> for Tabs {
-    fn from(saved: &Saved) -> Tabs {
-        let mut tabs = Tabs { docs: saved.docs.clone(), active: saved.active, used: saved.used.clone(), clock: saved.clock, history: History::from(&saved.history), whose: whose::Classes::default() };
-        // The paths of an older state file that name one file are one tab (TABS-2).
-        let mut seen = BTreeSet::new();
-        if !tabs.docs.iter().all(|d| seen.insert(d.path.clone())) {
-            tabs.dedupe();
-        }
-        tabs
-    }
+/// A command of the tabs, which the runtime does (COMP-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    /// Tell whose file each tab of `files` shows: the question `ticket` (TABS-21, TABS-22).
+    Whose { ticket: crate::core::shared::Ticket, files: whose::Files },
+}
+
+/// What the tab row draws of the tabs: the path of each tab, and the active one (TABS-5, TABS-12).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct View {
+    pub paths: Vec<String>,
+    pub active: usize,
 }
 
 impl Tabs {
-    pub fn update(&mut self, msg: Msg) -> Out {
+    pub fn update(&mut self, msg: SessionMsg) -> Out {
         let changed = match msg {
-            Msg::Sync(doc) => {
+            SessionMsg::Sync(doc) => {
                 self.sync(&doc);
                 false
             }
-            Msg::Open(path) => self.open(&path),
-            Msg::Show(i) => self.show(i),
-            Msg::Step(by) => self.docs.len() > 1 && self.step(by),
-            Msg::Close => self.close(),
-            Msg::CloseAt(i) => self.close_at(i),
-            Msg::Move { from, to, landed } => {
+            SessionMsg::Open(path) => self.open(&path),
+            SessionMsg::Show(i) => self.show(i),
+            SessionMsg::Step(by) => self.docs.len() > 1 && self.step(by),
+            SessionMsg::Close => self.close(),
+            SessionMsg::CloseAt(i) => self.close_at(i),
+            SessionMsg::Move { from, to, landed } => {
                 self.history.moved(from, to, landed);
                 false
             }
-            Msg::Go { forward, here, gone } => return Out::Went(self.history.step(forward, here.as_ref(), |p| gone.contains(p))),
-            Msg::Rename { old, new } => {
+            SessionMsg::Go { forward, here, gone } => return Out::Went(self.history.step(forward, here.as_ref(), |p| gone.contains(p))),
+            SessionMsg::Rename { old, new } => {
                 self.rename(&old, &new);
                 false
             }
-            Msg::Whose(msg) => return self.whose.update(msg).map_or(Out::Same, |(ticket, replaced, files)| Out::Ask { ticket, replaced, files }),
+            SessionMsg::Whose(msg) => return self.whose.update(msg).map_or(Out::Same, |(ticket, replaced, files)| Out::Ask { ask: Cmd::Whose { ticket, files }, replaced }),
         };
         if changed { Out::Changed } else { Out::Same }
     }
 
-    /// The tabs as the state file keeps them, with the history (TABS-13, HIST-6).
-    pub fn saved(&self) -> Saved {
-        Saved { docs: self.docs.clone(), active: self.active, used: self.used.clone(), clock: self.clock, history: self.history.saved() }
+    /// What the tab row draws: the path of each tab, and the active one (TABS-5, TABS-12).
+    pub fn view(&self) -> View {
+        View { paths: self.docs.iter().map(|d| d.path.clone()).collect(), active: self.index() }
     }
 
     /// The navigation history of the session (HIST-1).
@@ -272,15 +301,6 @@ impl Tabs {
         self.docs.iter_mut().for_each(|d| d.path = renamed(&d.path, old, new));
         // The places of the history follow the rename too (HIST-8).
         self.history.rename(old, new);
-    }
-}
-
-/// The path `path` after the rename of `old` to `new`, also when `old` is a folder that holds it.
-pub fn renamed(path: &str, old: &str, new: &str) -> String {
-    match path.strip_prefix(old) {
-        Some("") => new.to_string(),
-        Some(rest) if rest.starts_with('/') => format!("{new}{rest}"),
-        _ => path.to_string(),
     }
 }
 

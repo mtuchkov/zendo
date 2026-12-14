@@ -1,4 +1,6 @@
+use super::saved::Saved;
 use super::*;
+use super::SessionMsg as Msg;
 
 /// The message changed the tabs.
 fn did(t: &mut Tabs, msg: Msg) -> bool {
@@ -238,4 +240,13 @@ fn a_definition_in_another_tab_leads_back_to_the_tab_of_the_name() {
     let place = back(&mut t, None).expect("the way back");
     assert_eq!((place.path.as_str(), place.row, place.col), ("src/app.rs", 3, 8));
     assert!(back(&mut t, None).is_none());
+}
+
+#[test]
+fn the_view_gives_the_paths_and_the_active_tab() {
+    // TABS-5, TABS-12: what the tab row draws: the path of each tab, and the active one, within
+    // the tabs.
+    let t = tabs(&["a.md", "b.md"], 5);
+    assert_eq!(t.view(), View { paths: vec!["a.md".into(), "b.md".into()], active: 1 });
+    assert_eq!(Tabs::default().view(), View::default());
 }

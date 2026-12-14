@@ -162,7 +162,7 @@ pub(crate) fn add_recent(app: &mut App, cmds: &mut Commands, path: &Path) {
 pub(crate) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: &str) {
     // A file of a renamed folder follows it too (B4B-223).
     for o in app.state.recent.iter_mut() {
-        o.path = crate::core::tabs::renamed(&o.path, old, new);
+        o.path = crate::core::shared::renamed(&o.path, old, new);
     }
     crate::core::app::cmd::save_state(app, cmds);
 }

@@ -64,7 +64,7 @@ fn tabs(a: &App) -> (Vec<String>, usize) {
 /// what it sees, the state file without the tabs of the model, apart from a wrong path after the
 /// restart; it names the causes that can give it and asserts none (B4B-290).
 fn saved_tabs(a: App, root: &Path) -> Vec<String> {
-    let paths = |tabs: Option<&zendo::setup::doc_tabs::Tabs>| tabs.map(|t| t.docs.iter().map(|d| d.path.clone()).collect::<Vec<String>>()).unwrap_or_default();
+    let paths = |tabs: Option<&zendo::core::tabs::saved::Saved>| tabs.map(|t| t.docs.iter().map(|d| d.path.clone()).collect::<Vec<String>>()).unwrap_or_default();
     let (model, file) = (paths(a.state.session_tabs.get(&0)), paths(zendo::setup::state::State::load(root).session_tabs.get(&0)));
     assert_eq!(file, model, "the state file lacks the last tabs of the model: the last change asked for no save, or the write of the state failed (FAIL-1); the status bar: {:?}", a.status.view().said);
     drop(a);
@@ -1043,7 +1043,7 @@ async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
     saved(&root, |s| {
         let doc = |path: &str| zendo::setup::state::LastDoc { path: path.into(), ..Default::default() };
         let docs = vec![doc("docs/a.md"), doc("docs/x/../b.md"), doc("docs/./b.md")];
-        s.session_tabs.insert(0, zendo::setup::doc_tabs::Tabs { docs, active: 2, ..Default::default() });
+        s.session_tabs.insert(0, zendo::core::tabs::saved::Saved { docs, active: 2, ..Default::default() });
         s.session_docs.insert(0, doc("docs/x/../b.md"));
     });
     let mut a = app(&root);

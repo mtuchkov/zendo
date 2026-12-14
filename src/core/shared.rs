@@ -21,6 +21,8 @@ pub mod items;
 pub use items::Items;
 pub mod latest;
 pub use latest::{Latest, Ticket};
+pub mod renamed;
+pub use renamed::renamed;
 
 /// The pane that has the keys.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -12,6 +12,9 @@ fn a_cancel_names_the_field_and_the_ticket() {
     // The read of the file of a step click (A5R-2).
     let step = Cmd::Read { why: Why::Step { place: "a.md".into(), line: None, output: None, ticket }, source: crate::docs::disk::Source::File("a.md".into()) };
     assert_eq!(step.task(), Some((Task::Step, ticket)));
+    // The question of the tabs of session 2, which goes through the docs group (TABS-21).
+    let tabs = Cmd::Docs(crate::core::docs::Cmd::Tabs { session: 2, ask: crate::core::tabs::Cmd::Whose { ticket, files: Default::default() } });
+    assert_eq!(tabs.task(), Some((Task::TabsWhose(2), ticket)));
     assert!(Cmd::cancel(Task::Peek, None).is_none());
     assert_eq!(Cmd::Attention(crate::core::attention::Cmd::Ring).task(), None);
 }

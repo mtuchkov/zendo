@@ -1480,6 +1480,10 @@ digraph app {
     "core::shared::latest::Ticket" [label="Ticket"];
     "core::shared::latest::Latest" [label="Latest"];
   }
+  subgraph "cluster_core::shared::renamed" {
+    label="core::shared::renamed";
+    "core::shared::renamed::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::side" {
     label="core::side";
     "core::side::Side" [label="Side"];
@@ -1528,13 +1532,27 @@ digraph app {
     "core::tabs::fn" [label="fn", shape=note];
     "core::tabs::Tabs" [label="Tabs"];
     "core::tabs::Msg" [label="Msg"];
+    "core::tabs::News" [label="News"];
+    "core::tabs::SessionMsg" [label="SessionMsg"];
     "core::tabs::Out" [label="Out"];
+    "core::tabs::Cmd" [label="Cmd"];
+    "core::tabs::View" [label="View"];
   }
   subgraph "cluster_core::tabs::history" {
     label="core::tabs::history";
     "core::tabs::history::fn" [label="fn", shape=note];
     "core::tabs::history::History" [label="History"];
     "core::tabs::history::Went" [label="Went"];
+  }
+  subgraph "cluster_core::tabs::saved" {
+    label="core::tabs::saved";
+    "core::tabs::saved::Saved" [label="Saved"];
+    "core::tabs::saved::History" [label="History"];
+    "core::tabs::saved::Visit" [label="Visit"];
+  }
+  subgraph "cluster_core::tabs::sessions" {
+    label="core::tabs::sessions";
+    "core::tabs::sessions::Sessions" [label="Sessions"];
   }
   subgraph "cluster_core::tabs::whose" {
     label="core::tabs::whose";
@@ -2892,12 +2910,6 @@ digraph app {
     "setup::config::write::Change" [label="Change"];
     "setup::config::write::fn" [label="fn", shape=note];
     "setup::config::write::Lines" [label="Lines"];
-  }
-  subgraph "cluster_setup::doc_tabs" {
-    label="setup::doc_tabs";
-    "setup::doc_tabs::Tabs" [label="Tabs"];
-    "setup::doc_tabs::History" [label="History"];
-    "setup::doc_tabs::Visit" [label="Visit"];
   }
   subgraph "cluster_setup::doctor" {
     label="setup::doctor";
@@ -4551,7 +4563,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
-  "core::app::cmd::Cmd" -> "core::tabs::whose::Files" [label="has"];
+  "core::app::cmd::Cmd" -> "core::tabs::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::terms_io::TermCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Look" [label="has"];
@@ -5296,7 +5308,6 @@ digraph app {
   "core::app::find::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::find::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::find::fn" -> "core::shared::At" [label="reads"];
-  "core::app::find::fn" -> "core::tabs::fn" [label="uses"];
   "core::app::find::fn" -> "core::terms_io::choice::Msg" [label="uses"];
   "core::app::find::fn" -> "core::ui::find::fn" [label="uses"];
   "core::app::find::fn" -> "docs::find_rules::FindRules" [label="uses"];
@@ -5796,7 +5807,7 @@ digraph app {
   "core::app::jumps::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::jumps::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::jumps::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::jumps::fn" -> "core::tabs::Msg" [label="uses"];
+  "core::app::jumps::fn" -> "core::tabs::SessionMsg" [label="uses"];
   "core::app::jumps::fn" -> "core::tabs::Out" [label="uses"];
   "core::app::jumps::fn" -> "setup::state::LastDoc" [label="uses"];
   "core::app::link::AgentLink" -> "agent::api::ask::Question" [label="has"];
@@ -6066,8 +6077,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::msg::Msg" -> "core::status::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::syntax_ask::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
-  "core::app::msg::Msg" -> "core::tabs::whose::Files" [label="has"];
   "core::app::msg::Msg" -> "core::tips::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::version::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::watch_limit::Msg" [label="has"];
@@ -6206,7 +6215,9 @@ digraph app {
   "core::app::note_tabs::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::note_tabs::fn" -> "core::tabs::Tabs" [label="uses"];
   "core::app::note_tabs::fn" -> "core::tabs::Msg" [label="uses"];
+  "core::app::note_tabs::fn" -> "core::tabs::SessionMsg" [label="uses"];
   "core::app::note_tabs::fn" -> "core::tabs::Out" [label="uses"];
+  "core::app::note_tabs::fn" -> "core::tabs::View" [label="uses"];
   "core::app::note_tabs::fn" -> "docs::disk::Source" [label="uses"];
   "core::app::note_tabs::fn" -> "setup::state::State" [label="reads"];
   "core::app::note_tabs::fn" -> "setup::state::State" [label="uses"];
@@ -6657,7 +6668,6 @@ digraph app {
   "core::app::step::fn" -> "core::shared::At" [label="reads"];
   "core::app::step::fn" -> "core::shared::At" [label="uses"];
   "core::app::step::fn" -> "core::side::Msg" [label="uses"];
-  "core::app::step::fn" -> "core::tabs::whose::Msg" [label="uses"];
   "core::app::step::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::step::fn" -> "core::work::fn" [label="uses"];
   "core::app::step::fn" -> "core::work::names::fn" [label="uses"];
@@ -6760,7 +6770,6 @@ digraph app {
   "core::app::note_tabs::colors::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::note_tabs::colors::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::note_tabs::colors::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::App" [label="reads"];
   "core::app::note_tabs::colors::fn" -> "core::app::App" [label="uses"];
@@ -6769,10 +6778,9 @@ digraph app {
   "core::app::note_tabs::colors::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::note_tabs::colors::fn" -> "core::docs::Msg" [label="uses"];
-  "core::app::note_tabs::colors::fn" -> "core::docs::Out" [label="uses"];
+  "core::app::note_tabs::colors::fn" -> "core::docs::Cmd" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
-  "core::app::note_tabs::colors::fn" -> "core::tabs::Msg" [label="uses"];
+  "core::app::note_tabs::colors::fn" -> "core::tabs::SessionMsg" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::tabs::Out" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::tabs::whose::Whose" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::tabs::whose::Files" [label="uses"];
@@ -7038,11 +7046,9 @@ digraph app {
   "core::app::version::fn" -> "core::app::peek::Other" [label="uses"];
   "core::app::version::fn" -> "core::app::peek::Msg" [label="uses"];
   "core::app::version::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::version::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::version::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::version::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::version::fn" -> "core::shared::At" [label="reads"];
-  "core::app::version::fn" -> "core::tabs::fn" [label="uses"];
   "core::app::version::fn" -> "docs::disk::Source" [label="uses"];
   "core::app::version::fn" -> "docs::notes::Note" [label="uses"];
   "core::app::version::fn" -> "docs::tree::worktree::fn" [label="uses"];
@@ -7701,9 +7707,10 @@ digraph app {
   "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
   "core::docs::Docs" -> "core::logs::Out" [label="uses"];
   "core::docs::Docs" -> "core::shared::base_hash::BaseHash" [label="uses"];
-  "core::docs::Docs" -> "core::tabs::Tabs" [label="has"];
   "core::docs::Docs" -> "core::tabs::Tabs" [label="uses"];
   "core::docs::Docs" -> "core::tabs::Msg" [label="uses"];
+  "core::docs::Docs" -> "core::tabs::sessions::Sessions" [label="has"];
+  "core::docs::Docs" -> "core::tabs::sessions::Sessions" [label="reads"];
   "core::docs::Docs" -> "text::merge3::fn" [label="uses"];
   "core::docs::Docs" -> "text::shared::Shared" [label="uses"];
   "core::docs::Msg" -> "core::app::files_state::files_msg::Msg" [label="has"];
@@ -7719,11 +7726,12 @@ digraph app {
   "core::docs::Msg" -> "core::editor::Msg" [label="has"];
   "core::docs::Msg" -> "core::logs::Msg" [label="has"];
   "core::docs::Msg" -> "core::tabs::Msg" [label="has"];
-  "core::docs::Msg" -> "setup::doc_tabs::Tabs" [label="has"];
   "core::docs::Msg" -> "text::shared::Shared" [label="has"];
   "core::docs::News" -> "core::conflicts::Found" [label="has"];
   "core::docs::News" -> "core::docs::large::News" [label="has"];
+  "core::docs::News" -> "core::tabs::News" [label="has"];
   "core::docs::Cmd" -> "core::conflicts::Cmd" [label="has"];
+  "core::docs::Cmd" -> "core::tabs::Cmd" [label="has"];
   "core::docs::Out" -> "core::app::cmd::Cmd" [label="has"];
   "core::docs::Out" -> "core::app::effect::Effect" [label="has"];
   "core::docs::Out" -> "core::app::find::model::find_msg::Out" [label="has"];
@@ -8305,32 +8313,52 @@ digraph app {
   "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Out" [label="uses"];
   "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Shown" [label="uses"];
   "core::tabs::Tabs" -> "core::tabs::fn" [label="uses"];
-  "core::tabs::Tabs" -> "core::tabs::Msg" [label="uses"];
+  "core::tabs::Tabs" -> "core::tabs::SessionMsg" [label="uses"];
   "core::tabs::Tabs" -> "core::tabs::Out" [label="uses"];
+  "core::tabs::Tabs" -> "core::tabs::Cmd" [label="uses"];
+  "core::tabs::Tabs" -> "core::tabs::View" [label="uses"];
   "core::tabs::Tabs" -> "core::tabs::history::History" [label="has"];
   "core::tabs::Tabs" -> "core::tabs::history::History" [label="reads"];
   "core::tabs::Tabs" -> "core::tabs::history::History" [label="uses"];
+  "core::tabs::Tabs" -> "core::tabs::saved::Saved" [label="reads"];
+  "core::tabs::Tabs" -> "core::tabs::saved::Saved" [label="uses"];
   "core::tabs::Tabs" -> "core::tabs::whose::Classes" [label="has"];
   "core::tabs::Tabs" -> "core::tabs::whose::Classes" [label="uses"];
-  "core::tabs::Tabs" -> "setup::doc_tabs::Tabs" [label="reads"];
-  "core::tabs::Tabs" -> "setup::doc_tabs::Tabs" [label="uses"];
   "core::tabs::Tabs" -> "setup::state::LastDoc" [label="has"];
   "core::tabs::Tabs" -> "setup::state::LastDoc" [label="reads"];
   "core::tabs::Tabs" -> "setup::state::LastDoc" [label="uses"];
-  "core::tabs::Msg" -> "core::tabs::whose::Msg" [label="has"];
-  "core::tabs::Msg" -> "setup::state::LastDoc" [label="has"];
+  "core::tabs::Msg" -> "core::tabs::News" [label="has"];
+  "core::tabs::Msg" -> "core::tabs::SessionMsg" [label="has"];
+  "core::tabs::Msg" -> "core::tabs::saved::Saved" [label="has"];
+  "core::tabs::News" -> "core::shared::latest::Ticket" [label="has"];
+  "core::tabs::News" -> "core::tabs::whose::Facts" [label="has"];
+  "core::tabs::News" -> "core::tabs::whose::Files" [label="has"];
+  "core::tabs::SessionMsg" -> "core::tabs::whose::Msg" [label="has"];
+  "core::tabs::SessionMsg" -> "setup::state::LastDoc" [label="has"];
   "core::tabs::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::tabs::Out" -> "core::tabs::Cmd" [label="has"];
   "core::tabs::Out" -> "core::tabs::history::Went" [label="has"];
-  "core::tabs::Out" -> "core::tabs::whose::Files" [label="has"];
-  "core::tabs::history::History" -> "core::tabs::fn" [label="uses"];
+  "core::tabs::Cmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::tabs::Cmd" -> "core::tabs::whose::Files" [label="has"];
   "core::tabs::history::History" -> "core::tabs::history::fn" [label="uses"];
   "core::tabs::history::History" -> "core::tabs::history::Went" [label="uses"];
-  "core::tabs::history::History" -> "setup::doc_tabs::History" [label="reads"];
-  "core::tabs::history::History" -> "setup::doc_tabs::History" [label="uses"];
-  "core::tabs::history::History" -> "setup::doc_tabs::Visit" [label="has"];
-  "core::tabs::history::History" -> "setup::doc_tabs::Visit" [label="uses"];
+  "core::tabs::history::History" -> "core::tabs::saved::History" [label="reads"];
+  "core::tabs::history::History" -> "core::tabs::saved::History" [label="uses"];
+  "core::tabs::history::History" -> "core::tabs::saved::Visit" [label="has"];
+  "core::tabs::history::History" -> "core::tabs::saved::Visit" [label="uses"];
   "core::tabs::history::History" -> "setup::state::LastDoc" [label="uses"];
-  "core::tabs::history::Went" -> "setup::doc_tabs::Visit" [label="has"];
+  "core::tabs::history::Went" -> "core::tabs::saved::Visit" [label="has"];
+  "core::tabs::saved::Saved" -> "core::tabs::saved::History" [label="has"];
+  "core::tabs::saved::Saved" -> "setup::state::LastDoc" [label="has"];
+  "core::tabs::saved::History" -> "core::tabs::saved::Visit" [label="has"];
+  "core::tabs::saved::Visit" -> "setup::state::LastDoc" [label="has"];
+  "core::tabs::sessions::Sessions" -> "core::tabs::Tabs" [label="has"];
+  "core::tabs::sessions::Sessions" -> "core::tabs::Tabs" [label="uses"];
+  "core::tabs::sessions::Sessions" -> "core::tabs::Msg" [label="uses"];
+  "core::tabs::sessions::Sessions" -> "core::tabs::News" [label="uses"];
+  "core::tabs::sessions::Sessions" -> "core::tabs::SessionMsg" [label="uses"];
+  "core::tabs::sessions::Sessions" -> "core::tabs::Out" [label="uses"];
+  "core::tabs::sessions::Sessions" -> "core::tabs::whose::Msg" [label="uses"];
   "core::tabs::whose::Facts" -> "core::tabs::whose::Nested" [label="has"];
   "core::tabs::whose::fn" -> "core::tabs::whose::Whose" [label="uses"];
   "core::tabs::whose::fn" -> "core::tabs::whose::Facts" [label="reads"];
@@ -10542,7 +10570,6 @@ digraph app {
   "runtime::perform::fn" -> "runtime::perform_link::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::range_read::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::syntax_load::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::tab_whose::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::tree_git::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::tree_git_base::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::uncovered::fn" [label="uses"];
@@ -10570,8 +10597,10 @@ digraph app {
   "runtime::perform_backup::fn" -> "core::docs::News" [label="uses"];
   "runtime::perform_backup::fn" -> "core::docs::Cmd" [label="uses"];
   "runtime::perform_backup::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
+  "runtime::perform_backup::fn" -> "core::tabs::Cmd" [label="uses"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::perform_backup::fn" -> "runtime::tab_whose::fn" [label="uses"];
   "runtime::perform_backup::fn" -> "text::windows::fn" [label="uses"];
   "runtime::perform_board::fn" -> "board::events::How" [label="uses"];
   "runtime::perform_board::fn" -> "board::journal::Journal" [label="uses"];
@@ -10782,7 +10811,9 @@ digraph app {
   "runtime::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::tab_whose::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::tab_whose::fn" -> "core::app::version::fn" [label="uses"];
+  "runtime::tab_whose::fn" -> "core::docs::News" [label="uses"];
   "runtime::tab_whose::fn" -> "core::shared::latest::Ticket" [label="uses"];
+  "runtime::tab_whose::fn" -> "core::tabs::News" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Facts" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Nested" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Files" [label="reads"];
@@ -11411,10 +11442,6 @@ digraph app {
   "setup::config::write::fn" -> "setup::config::write::Lines" [label="uses"];
   "setup::config::write::Lines" -> "setup::config::read::Block" [label="has"];
   "setup::config::write::Lines" -> "setup::config::read::fn" [label="uses"];
-  "setup::doc_tabs::Tabs" -> "setup::doc_tabs::History" [label="has"];
-  "setup::doc_tabs::Tabs" -> "setup::state::LastDoc" [label="has"];
-  "setup::doc_tabs::History" -> "setup::doc_tabs::Visit" [label="has"];
-  "setup::doc_tabs::Visit" -> "setup::state::LastDoc" [label="has"];
   "setup::doctor::agent_checks::fn" -> "agent::Cmd" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "agent::Event" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "keys::pane::Pane" [label="uses"];
@@ -11641,7 +11668,7 @@ digraph app {
   "setup::history::Thread" -> "setup::history::Sent" [label="has"];
   "setup::logs::fn" -> "setup::state::fn" [label="uses"];
   "setup::logs::fn" -> "text::loglets::Loglets" [label="uses"];
-  "setup::state::State" -> "setup::doc_tabs::Tabs" [label="has"];
+  "setup::state::State" -> "core::tabs::saved::Saved" [label="has"];
   "setup::state::State" -> "setup::history::History" [label="has"];
   "setup::state::State" -> "setup::state::InputDraft" [label="has"];
   "setup::state::State" -> "setup::state::Opened" [label="has"];

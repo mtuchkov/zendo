@@ -84,10 +84,10 @@ fn the_history_keeps_100_places_and_stays() {
     h.step(false, None, none);
     let kept: History = (&h.saved()).into();
     assert_eq!(kept, h, "the history comes back as it was");
-    let text = serde_json::to_string(&crate::setup::doc_tabs::Tabs { history: h.saved(), ..Default::default() }).unwrap();
-    let back: crate::setup::doc_tabs::Tabs = serde_json::from_str(&text).unwrap();
+    let text = serde_json::to_string(&crate::core::tabs::saved::Saved { history: h.saved(), ..Default::default() }).unwrap();
+    let back: crate::core::tabs::saved::Saved = serde_json::from_str(&text).unwrap();
     assert_eq!(History::from(&back.history), h, "through the state file");
-    let old: crate::setup::doc_tabs::Tabs = serde_json::from_str(r#"{"active": 0, "clock": 1}"#).unwrap();
+    let old: crate::core::tabs::saved::Saved = serde_json::from_str(r#"{"active": 0, "clock": 1}"#).unwrap();
     assert_eq!(History::from(&old.history), History::default(), "a state file of an older zendo has none");
 }
 

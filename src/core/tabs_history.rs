@@ -2,8 +2,8 @@
 //! user went to through documents, notes and code, in order, and the current one. A move adds the
 //! place that the user leaves and the place where the user lands; back and forward walk the list.
 //! The tabs of the session hold it, and the state file keeps it with them (HIST-6).
-use super::renamed;
-use crate::setup::doc_tabs::{History as Saved, Visit};
+use crate::core::shared::renamed;
+use super::saved::{History as Saved, Visit};
 use crate::setup::state::LastDoc;
 
 /// The most places of a history (HIST-6).

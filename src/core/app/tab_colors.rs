@@ -70,16 +70,11 @@ pub(crate) fn follow_whose(app: &mut App, cmds: &mut Commands) {
     }
     let (session, files) = (app.state.session, question(app));
     for out in whose_msg(app, cmds, session, WhoseMsg::Follow(files)) {
-        if let TabsOut::Ask { ticket, replaced, files } = out {
+        if let TabsOut::Ask { ask, replaced } = out {
             Cmd::cancel(crate::core::app::Task::TabsWhose(session), replaced).into_iter().for_each(|cancel| cmds.push(cancel));
-            cmds.push(Cmd::TabsWhose { session, ticket, files });
+            cmds.push(Cmd::Docs(crate::core::docs::Cmd::Tabs { session, ask }));
         }
     }
-}
-
-/// The runtime told whose files a question of the tabs of agent session `session` named.
-pub(crate) fn whose_found(app: &mut App, cmds: &mut Commands, session: usize, msg: WhoseMsg) {
-    whose_msg(app, cmds, session, msg);
 }
 
 /// The tabs of each session go, as the tabs of the saved state replace them: their questions that
@@ -95,8 +90,7 @@ fn whose_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: WhoseMsg) 
     if app.docs.tabs(session).is_none() {
         return Vec::new();
     }
-    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs { session, msg: crate::core::tabs::Msg::Whose(msg) });
-    outs.into_iter().filter_map(|out| if let crate::core::docs::Out::Tabs(out) = out { Some(out) } else { None }).collect()
+    crate::core::app::note_tabs::session_msg(app, cmds, session, crate::core::tabs::SessionMsg::Whose(msg))
 }
 
 #[cfg(test)]

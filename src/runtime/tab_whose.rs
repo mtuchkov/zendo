@@ -26,12 +26,13 @@ use crate::core::tabs::whose::{Facts, Files, Nested};
 use crate::core::app::version::lexical;
 use std::path::{Path, PathBuf};
 
-/// The answer to the question `ticket` of the tabs of agent session `session`.
+/// The answer to the question `ticket` of the tabs of agent session `session`, which goes to the
+/// tabs through the docs group (COMP-6).
 /// `global`: the global gitignore of the user counts, as the context of the runtime says.
 pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool) -> Msg {
     let facts = files.tabs.iter().map(|(_, file)| facts(&files.checkout, file, global)).collect();
     let rules = rules(&files.checkout, files.tabs.iter().map(|(_, file)| file), global);
-    Msg::TabsWhose { session, ticket, files, facts, rules }
+    Msg::Docs(crate::core::docs::News::Tabs(crate::core::tabs::News::Whose { session, ticket, files, facts, rules }))
 }
 
 /// The files of the rules of git that the facts of `files` in `checkout` depend on, there or

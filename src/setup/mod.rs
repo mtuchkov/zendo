@@ -2,7 +2,6 @@
 pub mod answers;
 pub mod codex_trust;
 pub mod config;
-pub mod doc_tabs;
 pub mod doctor;
 pub mod exe;
 pub mod fonts;

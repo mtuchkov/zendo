@@ -203,7 +203,7 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     app.state = *state;
     // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).
     crate::core::app::note_tabs::colors::tabs_go(app, cmds);
-    app.docs.update(crate::core::docs::Msg::TabsLoaded(app.state.session_tabs.clone()));
+    crate::core::app::note_tabs::load_tabs(app);
     app.docs.update(crate::core::docs::Msg::Logs(crate::core::logs::Msg::Loaded(logs)));
     let drafts = app.state.drafts.clone();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Load(drafts)));
