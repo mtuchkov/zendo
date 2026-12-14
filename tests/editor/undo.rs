@@ -128,9 +128,9 @@ async fn undo_in_the_chat_input_and_a_field() {
     assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
     typ(&mut a, "zen");
     ctrl(&mut a, 'z');
-    assert_eq!(a.docs.find().query().text(), "");
+    assert_eq!(a.docs.find_view().query.text(), "");
     ctrl(&mut a, 'y');
-    assert_eq!(a.docs.find().query().text(), "zen");
+    assert_eq!(a.docs.find_view().query.text(), "zen");
     assert!(!log_file(&root).exists(), "no document changed");
     let _ = std::fs::remove_dir_all(&root);
 }

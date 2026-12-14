@@ -55,9 +55,6 @@ impl Files {
 pub(crate) fn type_in(field: &mut crate::text::field::Field, what: FieldMsg) -> Typed {
     match what {
         FieldMsg::Key { act, key } => field.key(act, &key),
-        FieldMsg::Paste(text) => {
-            field.paste(&text);
-            Typed::Changed
-        }
+        FieldMsg::Paste(text) => field.paste(&text),
     }
 }

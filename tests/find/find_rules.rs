@@ -15,24 +15,23 @@ fn alt(a: &mut App, c: char) {
 
 /// The paths of the list, without the config of the test app, which is in the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    let paths = a
-        .docs
-        .find()
-        .items()
+    let view = a.docs.find_view();
+    let paths = view
+        .rows
         .iter()
         .map(|i| i.path.strip_prefix(root).unwrap().display().to_string());
     paths.filter(|p| p != "zendo-config.toml").collect()
 }
 
 fn to_mode(a: &mut App, m: FindMode) {
-    while a.docs.find().mode() != m {
+    while a.docs.find_view().mode != m {
         key(a, KeyCode::Tab);
     }
 }
 
 /// Replace the query with `q` and wait for the search.
 fn query(a: &mut App, q: &str) {
-    while !a.docs.find().query().is_empty() {
+    while !a.docs.find_view().query.is_empty() {
         key(a, KeyCode::Backspace);
     }
     typ(a, q);
@@ -222,10 +221,10 @@ async fn a_rule_matches_a_long_extension_and_a_note() {
         query(&mut a, q);
         let got: Vec<_> = a
             .docs
-            .find()
-            .items()
+            .find_view()
+            .rows
             .iter()
-            .map(|i| i.path.clone())
+            .map(|i| i.path.to_path_buf())
             .collect();
         assert_eq!(
             got,
@@ -365,7 +364,7 @@ proptest::proptest! {
             let (root, mut a) = with_rules(&format!("find-rules-prop-{n}"), &files, &toml);
             alt(&mut a, '/');
             query(&mut a, q);
-            let sorted = a.docs.find().order().name();
+            let sorted = a.docs.find_view().order;
             let lists = lists(&mut a, &root);
             let _ = std::fs::remove_dir_all(&root);
             (sorted, lists)

@@ -96,18 +96,9 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
     }
 }
 
-/// `enter` on the row `i` of the tab: the panel closes, and the place opens as a move of the
-/// history (NAV-29, NAV-36).
-pub(crate) fn open_row(app: &mut App, cmds: &mut Commands, i: usize) {
-    let Some(row) = app
-        .docs
-        .find()
-        .symbols()
-        .and_then(|s| s.rows().get(i))
-        .cloned()
-    else {
-        return;
-    };
+/// `enter` on a row of the tab: the panel closes, and the place opens as a move of the history
+/// (NAV-29, NAV-36).
+pub(crate) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
     crate::core::app::find::close_find(app, cmds);
     app.focus = Focus::Note;
     crate::core::app::code_nav::open_symbol(app, cmds, row);
@@ -116,24 +107,15 @@ pub(crate) fn open_row(app: &mut App, cmds: &mut Commands, i: usize) {
 /// Each step: the find panel that code opened closes when the user went to another agent session:
 /// its places are of the checkout of the session that it came from (NAV-7).
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
-    let left = app
-        .docs
-        .find()
-        .symbols()
-        .is_some_and(|tab| tab.session() != app.state.session);
-    if left && app.overlays.has(Overlay::Find) {
-        // The focus and the full screen of the session before do not come back in this one.
-        app.find_back = Some((app.focus, app.agent.cli().view()));
-        crate::core::app::find::close_find(app, cmds);
-    }
+    crate::core::app::find::follow_session(app, cmds);
 }
 
 /// While the server of the file that opened the Symbols tab is in its first indexing, its name:
 /// the list of the tab says so (NAV-35); a later check of the server shows nothing (NAV-40).
 /// Without a tab, the server of the active checkout.
 pub fn indexing(app: &App) -> Option<String> {
-    let tab = app.docs.find().symbols();
-    crate::core::app::lsp::indexing(app, tab.map(|tab| tab.from()))
+    let view = app.docs.find_view();
+    crate::core::app::lsp::indexing(app, view.tab.map(|tab| tab.from))
 }
 
 #[cfg(test)]

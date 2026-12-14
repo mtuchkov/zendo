@@ -122,13 +122,13 @@ async fn a_paste_goes_only_to_the_active_panel() {
     a.on_paste("PASTED".to_string());
     assert!(
         !a.docs.writer().editor().text().contains("PASTED")
-            && a.docs.find().query().text().is_empty(),
+            && a.docs.find_view().query.text().is_empty(),
         "nothing took the paste"
     );
     key(&mut a, KeyCode::Esc);
     a.on_paste("QUERY".to_string());
     assert_eq!(
-        a.docs.find().query().text(),
+        a.docs.find_view().query.text(),
         "QUERY",
         "the find panel took it"
     );

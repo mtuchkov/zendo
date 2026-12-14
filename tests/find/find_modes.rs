@@ -27,8 +27,8 @@ fn alt(a: &mut App, c: char) {
 
 fn listed(a: &App, root: &Path) -> Vec<String> {
     a.docs
-        .find()
-        .items()
+        .find_view()
+        .rows
         .iter()
         .map(|i| i.path.strip_prefix(root).unwrap().display().to_string())
         .collect()
@@ -46,7 +46,7 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     let root = repo("find-modes-tab", &FILES);
     let mut a = app(&root);
     alt(&mut a, '/');
-    assert_eq!(a.docs.find().mode(), FindMode::Docs, "FIND-27");
+    assert_eq!(a.docs.find_view().mode, FindMode::Docs, "FIND-27");
     query(&mut a, "find");
     assert_eq!(
         listed(&a, &root),
@@ -55,13 +55,13 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     );
     key(&mut a, KeyCode::Tab);
     assert_eq!(
-        (a.docs.find().mode(), listed(&a, &root)),
+        (a.docs.find_view().mode, listed(&a, &root)),
         (FindMode::Code, vec!["src/find.rs".to_string()]),
         "Code: by path and by text"
     );
     key(&mut a, KeyCode::Tab);
     let all = listed(&a, &root);
-    assert_eq!(a.docs.find().mode(), FindMode::All);
+    assert_eq!(a.docs.find_view().mode, FindMode::All);
     assert_eq!(all.len(), 4, "{all:?}");
     assert_eq!(
         all[3], "docs/other.md",
@@ -69,13 +69,13 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     );
     key(&mut a, KeyCode::Tab);
     assert_eq!(
-        (a.docs.find().mode(), listed(&a, &root)),
+        (a.docs.find_view().mode, listed(&a, &root)),
         (
             FindMode::Notes,
             vec!["docs/notes/2026-11-17-find-idea.md".to_string()]
         )
     );
-    assert_eq!(a.docs.find().query().text(), "find", "the query stays");
+    assert_eq!(a.docs.find_view().query.text(), "find", "the query stays");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -92,7 +92,7 @@ async fn shift_tab_goes_to_the_previous_mode() {
         FindMode::Docs,
     ] {
         a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
-        assert_eq!(a.docs.find().mode(), want);
+        assert_eq!(a.docs.find_view().mode, want);
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -226,7 +226,7 @@ async fn find_opens_in_docs_mode() {
     key(&mut a, KeyCode::Tab);
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!(a.docs.find().mode(), FindMode::Docs);
+    assert_eq!(a.docs.find_view().mode, FindMode::Docs);
     let _ = std::fs::remove_dir_all(&root);
 }
 

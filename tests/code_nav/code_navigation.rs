@@ -19,7 +19,7 @@ fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
 
 /// The find panel shows its Symbols tab (NAV-6).
 fn symbols_tab(a: &App) -> bool {
-    a.overlays.has(zendo::core::app::overlays::Overlay::Find) && a.docs.find().mode() == zendo::core::find::FindMode::Symbols
+    a.overlays.has(zendo::core::app::overlays::Overlay::Find) && a.docs.find_view().mode == zendo::core::find::FindMode::Symbols
 }
 
 fn active_tab(a: &App) -> Option<String> {
@@ -339,7 +339,7 @@ async fn listed_with(name: &str, n: u32, keys: &str) -> (Mock, App) {
 }
 
 fn selected(a: &App) -> usize {
-    a.docs.find().sel()
+    a.docs.find_view().sel
 }
 
 /// A turn of the wheel or a click at the cell `(x, y)`.
@@ -489,7 +489,7 @@ async fn the_list_closes_when_the_user_changes_the_session() {
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert_eq!(a.state.session, 1);
     assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "the panel closed");
-    assert!(a.docs.find().symbols().is_none());
+    assert!(a.docs.find_view().tab.is_none());
     assert_eq!(a.focus, Focus::Claude, "the focus of the new session, not the one under the panel");
 }
 

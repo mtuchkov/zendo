@@ -18,6 +18,8 @@ pub(super) struct Library {
     pub(super) recent: Vec<(PathBuf, DateTime<Local>, bool)>,
     pub(super) notes: Vec<(PathBuf, String)>,
     pub(super) open: Option<PathBuf>,
+    /// How many of the recent files count first by their place (FIND-61).
+    pub(super) places: usize,
 }
 
 impl Find {
@@ -193,7 +195,8 @@ fn recent_rows(of: Of) -> Vec<(Vec<FindMode>, Row)> {
     recent.chain(notes).collect()
 }
 
-/// The place of each recent file, by its path (FIND-4, FIND-61).
+/// The place of each recent file, by its path; a file that the state names twice has its last
+/// place (FIND-4, FIND-61).
 fn recent_places(of: Of<'_>) -> std::collections::HashMap<&PathBuf, usize> {
     of.lib
         .recent
@@ -210,11 +213,12 @@ fn path_rows(of: Of, w: &Wanted, limit: usize) -> ModeRows {
     let find = of.find;
     let places = recent_places(of);
     // The walk lists the files by path: the recent files first, by their place, then the others
-    // in the order of the paths.
+    // in the order of the paths. A file that is not recent has the place after the places that
+    // count; a recent file past them keeps its own place, so it sorts after the others.
     let (mut recent, others): (Vec<_>, Vec<_>) = find
         .path_matches()
-        .map(|(p, m)| (places.get(p).copied().unwrap_or(usize::MAX), p, m))
-        .partition(|(place, ..)| *place < usize::MAX);
+        .map(|(p, m)| (places.get(p).copied().unwrap_or(of.lib.places), p, m))
+        .partition(|(place, ..)| *place < of.lib.places);
     recent.sort_by_key(|(place, ..)| *place);
     let (mut per_mode, mut cut) = ([0usize; 3], [false; 3]);
     let mut out = Vec::new();

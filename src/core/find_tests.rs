@@ -284,7 +284,10 @@ fn the_find_panel_takes_answers_only_while_open() {
         })))
         .is_empty()
     );
-    assert!(f.walking(true), "the walk of a closed panel does not count");
+    assert!(
+        f.files().is_none(),
+        "the walk of a closed panel does not count"
+    );
     assert!(
         f.update(Msg::News(News::Titles(vec![(
             "/r/a.md".into(),
@@ -844,12 +847,12 @@ fn dir_asks_the_worker_for_pages() {
     f.update(Msg::Move { down: true });
     f.update(Msg::Move { down: true });
     assert!(f.on_more());
-    let out = f.update(Msg::More);
+    let out = f.update(Msg::Enter);
     assert!(
         matches!(more_of(&out), Some((1, 2, _, 3))),
         "from the place of the last page: {out:?}"
     );
-    assert!(f.update(Msg::More).is_empty(), "one page at a time");
+    assert!(f.update(Msg::Enter).is_empty(), "one page at a time");
     f.update(page(&f, Some(f.fill), (3, 5), vec![], false));
     f.update(listed([0, 3, 0, 3], &["/r/a.md", "/r/b.md", "/r/c.md"]));
     assert_eq!(f.sel, 2, "the first row of the new page");
@@ -965,7 +968,7 @@ fn item(p: &str) -> FindItem {
 fn a_mode_change_while_a_page_comes_fills_the_new_mode() {
     let mut f = paged();
     select_more(&mut f);
-    assert!(matches!(more_of(&f.update(Msg::More)), Some((_, _, 0, 2))));
+    assert!(matches!(more_of(&f.update(Msg::Enter)), Some((_, _, 0, 2))));
     let out = f.update(Msg::Mode { back: false });
     assert!(
         matches!(
@@ -1011,7 +1014,7 @@ fn a_page_selects_its_first_row_after_a_row_without_its_title() {
     });
     f.update(Msg::Move { down: true });
     assert!(f.on_more());
-    f.update(Msg::More);
+    f.update(Msg::Enter);
     f.update(Msg::News(News::Found(grep::Out::Page {
         seq: f.seq,
         fill: Some(f.fill),
@@ -1074,7 +1077,7 @@ fn a_page_from_an_old_place_is_dropped() {
     let mut f = paged();
     select_more(&mut f);
     assert!(matches!(
-        &f.update(Msg::More)[..],
+        &f.update(Msg::Enter)[..],
         [Out::Do(Cmd::Worker(WorkerCmd::More { place: 2, .. }))]
     ));
     let old = f.update(Msg::News(News::Found(grep::Out::Page {
@@ -1113,7 +1116,7 @@ fn a_page_from_an_old_place_is_dropped() {
     f.update(Msg::Move { down: true });
     assert!(
         matches!(
-            &f.update(Msg::More)[..],
+            &f.update(Msg::Enter)[..],
             [Out::Do(Cmd::Worker(WorkerCmd::More { place: 4, .. }))]
         ),
         "the next page from the new place"
@@ -1196,14 +1199,25 @@ fn the_panel_lists_the_library_that_it_is_given() {
         ("/r/b.md".into(), "B".to_string()),
         ("/r/a.md".into(), "A".to_string()),
     ];
-    let out = f.update(Msg::List {
-        recent,
-        notes,
-        open: Some("/r/open.md".into()),
-    });
-    let rows: Vec<String> = f.items().iter().map(|i| i.title.clone()).collect();
+    let open = Some(PathBuf::from("/r/open.md"));
+    let library = |f: &mut Find| {
+        f.update(Msg::List {
+            recent: recent.clone(),
+            notes: notes.clone(),
+            open: open.clone(),
+            places: 50,
+        })
+    };
+    let out = library(&mut f);
+    let titles = |f: &Find| {
+        f.view()
+            .rows
+            .iter()
+            .map(|row| row.title.to_string())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        rows,
+        titles(&f),
         ["B", "A"],
         "Docs: the recent files that are there, but the open one"
     );
@@ -1211,6 +1225,12 @@ fn the_panel_lists_the_library_that_it_is_given() {
         matches!(&out[..], [Out::Do(Cmd::Preview { path, .. })] if path.ends_with("b.md")),
         "{out:?}"
     );
+    assert!(matches!(
+        &f.update(Msg::Mode { back: true })[..],
+        [Out::List]
+    ));
+    library(&mut f);
+    assert_eq!(titles(&f), ["N"], "Notes: the notes of the notes folder");
 }
 
 // FIND-35: with no tag pattern left the panel takes the default form of a requirement ID.
@@ -1276,5 +1296,179 @@ fn the_view_gives_the_tabs_of_the_modes() {
     assert!(
         view.symbols && view.modes[3] == ("Symbols", " 1".to_string(), true),
         "{view:?}"
+    );
+}
+
+/// The panel open with the query `parser` and the rows `a.md`, with a match on its line 3, and
+/// `b.md`.
+fn two_rows() -> Find {
+    let (mut f, _) = opened("parser");
+    let mut a = item("/r/a.md");
+    a.snippets = vec![grep::Snippet {
+        line: 3,
+        text: "a parser".into(),
+        hits: vec![],
+    }];
+    f.update(Msg::Listed {
+        counts: [0, 2, 0, 2],
+        cut: [false; 4],
+        items: vec![a, item("/r/b.md")],
+        wanted: vec![],
+        last: None,
+    });
+    f
+}
+
+// FIND-11: `list.open` opens the selected file at the line of its match; a file with no match in
+// its text opens with no line.
+#[test]
+fn enter_opens_the_selected_row_at_its_match() {
+    let mut f = two_rows();
+    assert!(
+        matches!(&f.update(Msg::Enter)[..], [Out::Open { path, line: Some(3) }] if path.ends_with("a.md"))
+    );
+    f.update(Msg::Move { down: true });
+    assert!(
+        matches!(&f.update(Msg::Enter)[..], [Out::Open { path, line: None }] if path.ends_with("b.md"))
+    );
+}
+
+// FIND-41: after `?` the panel asks the agent only in Notes mode; in another mode `list.open` does
+// nothing.
+#[test]
+fn enter_after_a_question_asks_only_in_notes() {
+    let (mut f, _) = opened("? what changed");
+    assert!(f.update(Msg::Enter).is_empty(), "Docs mode asks nothing");
+    f.update(Msg::Mode { back: true });
+    assert!(matches!(&f.update(Msg::Enter)[..], [Out::Ask(q)] if q == "what changed"));
+}
+
+// FIND-11, FIND-66: `list.open` on the row that searches more asks for the next page, and opens no
+// file.
+#[test]
+fn enter_on_the_row_that_searches_more_searches_more() {
+    let mut f = paged();
+    select_more(&mut f);
+    let out = f.update(Msg::Enter);
+    assert!(matches!(more_of(&out), Some((_, _, _, 2))), "{out:?}");
+}
+
+// NAV-29, NAV-36: in the Symbols tab `list.open` opens the place of the selected symbol.
+#[test]
+fn enter_in_the_symbols_tab_opens_the_place() {
+    let (mut f, _) = from_code(
+        Some("uses of Store"),
+        vec![symbol("Store", 6), symbol("Store", 9)],
+    );
+    f.update(Msg::Move { down: true });
+    assert!(matches!(&f.update(Msg::Enter)[..], [Out::OpenSymbol(row)] if row.place.line == 9));
+}
+
+// FIND-78: a click on a row selects it and opens it, as `list.open` does.
+#[test]
+fn a_click_on_a_row_opens_it() {
+    let mut f = two_rows();
+    let out = f.update(Msg::Pick(1));
+    assert!(
+        matches!(out.last(), Some(Out::Open { path, .. }) if path.ends_with("b.md")),
+        "{out:?}"
+    );
+    assert_eq!(f.view().sel, 1);
+}
+
+// NAV-29: the query line of the places that code found takes no text: its line keys go to the first
+// and the last row; the query line of the symbols of the project and of the other modes takes the
+// key.
+#[test]
+fn the_line_of_the_places_that_code_found_takes_no_text() {
+    let (mut f, _) = from_code(
+        Some("uses of Store"),
+        vec![symbol("Store", 6), symbol("Store", 9)],
+    );
+    assert!(
+        f.update(Msg::LineKey { edge: Some(true) })
+            .iter()
+            .any(|o| matches!(o, Out::Took))
+    );
+    assert_eq!(f.view().sel, 1, "the last row");
+    assert!(
+        matches!(&f.update(Msg::LineKey { edge: None })[..], [Out::Took]),
+        "no text"
+    );
+    let (mut q, _) = from_code(None, Vec::new());
+    assert!(
+        q.update(Msg::LineKey { edge: Some(false) }).is_empty(),
+        "the query of the symbols takes it"
+    );
+    assert!(
+        two_rows()
+            .update(Msg::LineKey { edge: Some(true) })
+            .is_empty(),
+        "the field takes it"
+    );
+}
+
+// NAV-7: the panel that code opened in agent session 0 leaves when another session is active; a
+// panel without the Symbols tab stays.
+#[test]
+fn a_symbols_tab_of_another_session_leaves() {
+    let (mut f, _) = from_code(Some("uses of Store"), vec![symbol("Store", 6)]);
+    assert!(f.update(Msg::Session(0)).is_empty());
+    assert!(matches!(&f.update(Msg::Session(1))[..], [Out::Left]));
+    assert!(two_rows().update(Msg::Session(1)).is_empty());
+}
+
+// VIEW-1, FIND-3, FIND-63: the view gives what the screen draws as plain data: the query, the rows
+// with their matches, the selection, the row that searches more, the preview of the selected row
+// with the line of its match, and what the panel waits for.
+#[test]
+fn the_view_gives_what_the_screen_draws() {
+    let mut f = two_rows();
+    let view = f.view();
+    assert_eq!(
+        (view.query.text(), view.sel, view.more),
+        ("parser", 0, None)
+    );
+    assert_eq!(
+        view.rows
+            .iter()
+            .map(|row| row.path.to_string_lossy().into_owned())
+            .collect::<Vec<_>>(),
+        ["/r/a.md", "/r/b.md"]
+    );
+    assert_eq!(
+        (view.rows[0].snippets.len(), view.searching, view.walking),
+        (1, Some(f.seq), true)
+    );
+    let out = f.update(Msg::Fit {
+        width: 80,
+        height: 20,
+    });
+    let Some(Out::Do(Cmd::Preview { ticket, .. })) = out.last() else {
+        panic!("{out:?}")
+    };
+    let note = crate::docs::notes::Note::of(
+        std::path::Path::new("/r/a.md"),
+        "# A\n".to_string(),
+        chrono::Local::now(),
+    );
+    let kept = Box::new(crate::text::markdown::Kept::new(true));
+    f.update(Msg::News(News::Preview {
+        ticket: *ticket,
+        note: Some(Box::new(note)),
+        kept: Some(kept),
+    }));
+    let preview = f.view().preview.expect("the preview of a.md");
+    assert_eq!(
+        (
+            preview.note.title.as_str(),
+            preview.line,
+            preview.rows.map(|(_, around)| around)
+        ),
+        ("A", Some(3), Some(3))
+    );
+    assert!(
+        paged().view().more == Some(false),
+        "the row that searches more shows"
     );
 }

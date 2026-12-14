@@ -209,9 +209,9 @@ impl Docs {
         &self.files
     }
 
-    /// The find panel and the recent files (FIND-1).
-    pub fn find(&self) -> &crate::core::find::Find {
-        &self.find
+    /// What the screen draws of the find panel (FIND-1): the view of the panel.
+    pub fn find_view(&self) -> crate::core::find::View<'_> {
+        self.find.view()
     }
 
     /// The note pane and the float.

@@ -11,10 +11,11 @@ const REGEX: u16 = 6;
 
 /// The query line in the box `boxr`: the field, its hint, and the buttons at its end.
 pub(super) fn draw_query_line(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, boxr: Rect) {
-    let q = app.docs.find().query().clone();
+    let find = app.docs.find_view();
+    let q = find.query;
     let hint = match q.chars().next() {
         None => "recent files".to_string(),
-        Some('?') if app.docs.find().view().notes => format!(
+        Some('?') if find.notes => format!(
             "{}asks {}",
             app.keys.hint(crate::keys::Pane::List, "open", " "),
             crate::core::app::info::names(app).agent
@@ -41,7 +42,7 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
             width: boxr.width.saturating_sub(room),
             ..boxr
         },
-        &q,
+        q,
         Span::styled(hint, Style::new().fg(t.dim)),
     );
     let row = Rect {
@@ -86,24 +87,19 @@ fn buttons_fit(width: u16) -> (bool, bool) {
 /// `[.*]` and the order button at the end of the query line `row`, after the prompt: a line without
 /// room for both has no order button, and one without room for `[.*]` has none (FIND-13, FIND-59).
 fn draw_buttons(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
-    let find = app.docs.find();
+    let find = app.docs.find_view();
     let (regex, order) = buttons_fit(row.width);
     let before = Rect {
         width: row.width.saturating_sub(if order { ORDER } else { 0 }),
         ..row
     };
-    fr.find_regex = regex.then(|| draw_regex_button(f, find.regex(), find.bad_regex(), t, before));
-    fr.find_order = order.then(|| draw_order_button(f, find.order(), t, row));
+    fr.find_regex = regex.then(|| draw_regex_button(f, find.regex, find.bad_regex, t, before));
+    fr.find_order = order.then(|| draw_order_button(f, find.order, t, row));
 }
 
 /// The order button after `[.*]`: `[rank]` or `[dir]` (FIND-59). Returns its area, for the mouse.
-fn draw_order_button(
-    f: &mut Frame,
-    order: crate::docs::find_rules::Order,
-    t: &Theme,
-    row: Rect,
-) -> Rect {
-    let label = format!("[{}]", order.name());
+fn draw_order_button(f: &mut Frame, order: &str, t: &Theme, row: Rect) -> Rect {
+    let label = format!("[{order}]");
     let r = Rect {
         x: row.right().saturating_sub(ORDER + 1),
         width: label.width() as u16,

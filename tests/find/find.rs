@@ -36,8 +36,8 @@ fn open(a: &mut App, root: &Path, rel: &str) {
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
     a.docs
-        .find()
-        .items()
+        .find_view()
+        .rows
         .iter()
         .map(|i| i.path.strip_prefix(root).unwrap().display().to_string())
         .collect()
@@ -76,8 +76,9 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     a.settle_find();
     let first = a
         .docs
-        .find()
-        .preview()
+        .find_view()
+        .preview
+        .map(|p| p.note)
         .map(|n| n.title.clone())
         .expect("the preview of the first row");
     // One step alone, without the runtime: the selection moves, and the model asks for a file.
@@ -99,7 +100,11 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     };
     let (old, _) = asked(a.commands_of(down, at)).expect("a move asks for the preview");
     assert_eq!(
-        a.docs.find().preview().map(|n| n.title.clone()),
+        a.docs
+            .find_view()
+            .preview
+            .map(|p| p.note)
+            .map(|n| n.title.clone()),
         Some(first),
         "the last preview shows"
     );
@@ -114,13 +119,21 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     };
     a.commands_of(preview(old, note("Late")), at);
     assert_ne!(
-        a.docs.find().preview().map(|n| n.title.as_str()),
+        a.docs
+            .find_view()
+            .preview
+            .map(|p| p.note)
+            .map(|n| n.title.as_str()),
         Some("Late"),
         "the answer for the row that the selection left"
     );
     a.commands_of(preview(new, note("Now")), at);
     assert_eq!(
-        a.docs.find().preview().map(|n| n.title.as_str()),
+        a.docs
+            .find_view()
+            .preview
+            .map(|p| p.note)
+            .map(|n| n.title.as_str()),
         Some("Now")
     );
     let _ = std::fs::remove_dir_all(&root);
@@ -152,7 +165,7 @@ async fn alt_slash_opens_find_from_every_pane() {
         assert_eq!(
             (
                 a.overlays.has(zendo::core::app::overlays::Overlay::Find),
-                a.docs.find().query().text()
+                a.docs.find_view().query.text()
             ),
             (true, ""),
             "{name}"
@@ -176,7 +189,7 @@ async fn an_empty_query_lists_the_recent_files() {
     }
     alt(&mut a, '/');
     assert_eq!(listed(&a, &root), vec![B, A]);
-    assert_eq!(a.docs.find().sel(), 0);
+    assert_eq!(a.docs.find_view().sel, 0);
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (a.docs.writer().mode(), a.docs.files().current().cloned()),
@@ -242,8 +255,8 @@ async fn the_row_shows_title_path_and_time() {
     // that day, so that a change of the minute or of the day during the test changes nothing.
     let item = a
         .docs
-        .find()
-        .items()
+        .find_view()
+        .rows
         .iter()
         .find(|i| i.title == "Alpha")
         .cloned();
@@ -552,10 +565,10 @@ async fn a_query_finds_the_notes_of_the_notes_repo() {
     .unwrap();
     let got = |a: &App| {
         a.docs
-            .find()
-            .items()
+            .find_view()
+            .rows
             .iter()
-            .map(|i| i.path.clone())
+            .map(|i| i.path.to_path_buf())
             .collect::<Vec<_>>()
     };
     alt(&mut a, '/');
@@ -773,18 +786,28 @@ async fn the_preview_of_a_large_file_renders_its_window() {
     a.send(zendo::core::app::Msg::Paste("large".into()));
     a.settle_find();
     assert_eq!(
-        a.docs.find().preview().map(|n| n.path.clone()),
+        a.docs
+            .find_view()
+            .preview
+            .map(|p| p.note)
+            .map(|n| n.path.clone()),
         Some(root.join("src/large.py")),
         "the preview is the large file: {:?}",
         listed(&a, &root)
     );
     let in_command = a
         .docs
-        .find()
-        .preview_rows()
+        .find_view()
+        .preview
+        .and_then(|p| p.rows)
         .map(|(kept, _)| (kept.renders(), kept.line_count()));
     let screen = draw(&mut a, 160, 40);
-    let after = a.docs.find().preview_rows().map(|(kept, _)| kept.renders());
+    let after = a
+        .docs
+        .find_view()
+        .preview
+        .and_then(|p| p.rows)
+        .map(|(kept, _)| kept.renders());
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(
         after,

@@ -87,7 +87,7 @@ async fn the_clipboard_comes_as_a_message() {
     assert!(app.docs.writer().editor().text().contains("from the clipboard"));
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
-    assert_eq!(app.docs.find().query().text(), "two lines", "each new line is a space in a field");
+    assert_eq!(app.docs.find_view().query.text(), "two lines", "each new line is a space in a field");
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)), at);
     app.open_panel();
     app.send_at(pasted(PasteInto::Chat, "a question"), at);

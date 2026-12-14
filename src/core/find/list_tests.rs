@@ -14,6 +14,8 @@ struct Panel {
     seq: u64,
     notes: PathBuf,
     recent: Vec<(PathBuf, DateTime<Local>, bool)>,
+    /// How many of the recent files count by their place (FIND-61).
+    places: usize,
 }
 
 impl Panel {
@@ -57,6 +59,7 @@ impl Panel {
             seq: 0,
             notes: notes.into(),
             recent: Vec::new(),
+            places: 50,
         }
     }
 
@@ -129,6 +132,7 @@ impl Panel {
             recent: self.recent.clone(),
             notes: Vec::new(),
             open: None,
+            places: self.places,
         };
         let Msg::Listed {
             counts,
@@ -362,5 +366,49 @@ fn an_empty_query_lists_the_recent_files_in_dir() {
     assert_eq!(
         (listed.counts, listed.paths),
         ([0, 1, 0, 1], vec!["/r/docs/r.md".to_string()])
+    );
+}
+
+// FIND-61: in rank the recent files that match by path come first, by their place, as many as
+// zendo keeps; a recent file past them sorts after the files that are not recent, by its place,
+// and a file that the state names twice has its last place, as when the state on disk keeps more
+// than zendo keeps.
+#[test]
+fn only_the_places_that_count_sort_first() {
+    let names = ["a", "b", "c", "d", "e"].map(|n| format!("/r/docs/{n}-zebra.md"));
+    let paths: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut p = Panel::new("/r/docs/notes");
+    p.rules("rank_by_path = 9");
+    p.files(&paths);
+    p.query("zebra");
+    p.titles(&paths);
+    let at = crate::testing::now().local;
+    let recent = |p: &mut Panel, of: &[&str]| {
+        p.recent = of
+            .iter()
+            .map(|n| (PathBuf::from(format!("/r/docs/{n}-zebra.md")), at, true))
+            .collect()
+    };
+    let order = |p: &Panel| {
+        p.listed()
+            .paths
+            .iter()
+            .map(|path| path["/r/docs/".len()..][..1].to_string())
+            .collect::<Vec<_>>()
+    };
+    recent(&mut p, &["c", "e", "d", "b"]);
+    assert_eq!(order(&p), ["c", "e", "d", "b", "a"], "each place counts");
+    p.places = 1;
+    assert_eq!(
+        order(&p),
+        ["c", "a", "e", "d", "b"],
+        "a place past the limit after the others, by its place"
+    );
+    recent(&mut p, &["c", "b", "c"]);
+    p.places = 2;
+    assert_eq!(
+        order(&p),
+        ["b", "a", "c", "d", "e"],
+        "the last place of a file named twice"
     );
 }

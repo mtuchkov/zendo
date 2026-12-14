@@ -741,7 +741,7 @@ async fn a_selection_takes_no_annotation_text() {
     key(&mut a, KeyCode::Char('v'));
     a.reader(end_of(g.rows[METHODS[1]]));
     key(&mut a, KeyCode::Char('/'));
-    let seed = a.docs.find().query().text().to_string();
+    let seed = a.docs.find_view().query.text().to_string();
     assert_eq!(seed, "}⏎    fn two() {", "the find takes no annotation");
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -43,6 +43,8 @@ pub struct Driver {
     touched: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
     ended: std::collections::HashMap<PathBuf, u64>,
+    /// The files whose title the find panel asked the runtime for, in the order of the asks.
+    pub(super) titles: Vec<PathBuf>,
     /// The time that a test let pass: the clock of the driver only moves forward (S81-60).
     pub(super) passed: std::time::Duration,
     /// The time of the last message: a test sends no message before it (S81-84).
@@ -70,7 +72,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None, frozen: None };
+        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), titles: Vec::new(), passed: std::time::Duration::ZERO, last: None, frozen: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -141,6 +143,9 @@ impl Driver {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
                 std::thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
                 continue;
+            }
+            if let Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Titles { paths })) = &command {
+                self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);
             for msg in perform(command, &self.context).into_iter().chain(ended) {

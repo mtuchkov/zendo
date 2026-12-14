@@ -519,7 +519,6 @@ src/runtime/digest_tests.rs
 src/runtime/disk_look.rs
 src/runtime/disk_look_tests.rs
 src/runtime/driver.rs
-src/runtime/driver_msgs.rs
 src/runtime/driver_screen.rs
 src/runtime/driver_screen_tests.rs
 src/runtime/driver_tests.rs
@@ -836,7 +835,6 @@ src/text/editor/touched.rs
 src/text/editor/version_tests.rs
 src/text/editor/wrap.rs
 src/text/editor/wrap_tests.rs
-src/text/field.rs
 src/text/field_tests.rs
 src/text/highlight.rs
 src/text/highlight_tests.rs

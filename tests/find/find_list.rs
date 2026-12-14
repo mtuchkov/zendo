@@ -59,12 +59,12 @@ fn cell_of(a: &mut App, text: &str) -> (usize, usize) {
 }
 
 fn selected(a: &App) -> usize {
-    a.docs.find().sel()
+    a.docs.find_view().sel
 }
 
 /// The path of the item `i` of the list, from the repository.
 fn item(a: &App, root: &Path, i: usize) -> String {
-    a.docs.find().items()[i]
+    a.docs.find_view().rows[i]
         .path
         .strip_prefix(root)
         .unwrap()
@@ -107,9 +107,9 @@ async fn the_mouse_works_in_every_mode() {
     .enumerate()
     {
         panel(&mut a, "find", tabs);
-        assert_eq!(a.docs.find().mode(), mode);
+        assert_eq!(a.docs.find_view().mode, mode);
         assert!(
-            a.docs.find().items().len() >= 2,
+            a.docs.find_view().rows.len() >= 2,
             "{mode:?}: two rows at least"
         );
         let (first, second) = (item(&a, &root, 0), item(&a, &root, 1));
@@ -151,13 +151,13 @@ fn teas() -> Vec<(String, String)> {
 /// The rows of the whole list, in its order, by what each shows: the path of a result, then the
 /// lines of its snippet.
 fn whole_list(a: &App, root: &Path) -> Vec<String> {
-    let items = a.docs.find().items();
+    let items = a.docs.find_view().rows;
     (0..items.len())
         .flat_map(|i| {
             [
                 item(a, root, i),
-                items[i].snippets[0].text.clone(),
-                items[i].snippets[1].text.clone(),
+                items[i].snippets[0].text.to_string(),
+                items[i].snippets[1].text.to_string(),
             ]
         })
         .collect()
@@ -233,7 +233,7 @@ async fn a_page_of_one_row_results_is_the_rows_of_the_list() {
     let root = repo("find-list-rows", &files);
     let mut a = app(&root);
     panel(&mut a, "src", 1);
-    assert_eq!(a.docs.find().mode(), FindMode::Code);
+    assert_eq!(a.docs.find_view().mode, FindMode::Code);
     let shown = list_rows(&mut a)
         .iter()
         .filter(|r| r.contains("src/f"))
@@ -260,7 +260,10 @@ fn with_more(name: &str, files: &[(&str, &str)], settings: &str) -> (std::path::
     .unwrap();
     let mut a = app(&root);
     panel(&mut a, "zebra", 0);
-    assert!(a.docs.find().more(), "the row that searches more");
+    assert!(
+        a.docs.find_view().more.is_some(),
+        "the row that searches more"
+    );
     (root, a)
 }
 
@@ -282,9 +285,9 @@ async fn a_click_on_the_more_row_in_dir_adds_the_next_page() {
         ("c.md", "# C\n\nzebra\n"),
     ];
     let (root, mut a) = with_more("find-list-more-dir", &files, "sort = \"dir\"\npage = 2\n");
-    assert_eq!(a.docs.find().items().len(), 2);
+    assert_eq!(a.docs.find_view().rows.len(), 2);
     click_more(&mut a);
-    assert_eq!(a.docs.find().items().len(), 3, "the next page");
+    assert_eq!(a.docs.find_view().rows.len(), 3, "the next page");
     assert!(a.overlays.has(Overlay::Find), "no file opens");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -300,7 +303,7 @@ async fn a_click_on_the_more_row_in_rank_switches_to_dir() {
     ];
     let (root, mut a) = with_more("find-list-more-rank", &files, "rank_by_path = 2\n");
     click_more(&mut a);
-    assert_eq!(a.docs.find().order(), zendo::docs::find_rules::Order::Dir);
+    assert_eq!(a.docs.find_view().order, "dir");
     assert!(a.overlays.has(Overlay::Find), "no file opens");
     let _ = std::fs::remove_dir_all(&root);
 }

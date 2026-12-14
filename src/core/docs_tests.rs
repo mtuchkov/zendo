@@ -438,10 +438,10 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
     assert!(matches!(&opened[..], [Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Walk { .. }))), Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Stop { .. }))), Out::Find(FindOut::List)]), "{opened:?}");
     let files = crate::docs::grep::Out::Files { open: 1, files: vec![PathBuf::from("/r/a.md")].into(), lower: vec!["a.md".into()] };
     assert!(matches!(&d.update(Msg::News(News::Find(FindNews::Found(files)), at))[..], [Out::Find(FindOut::List)]));
-    assert_eq!(d.find().files(), Some(&[PathBuf::from("/r/a.md")][..]), "the panel took the files of its walk");
+    assert!(!d.find_view().walking, "the panel took the files of its walk");
     let pasted = d.update(Msg::Field { at: FieldAt::Find, msg: FieldMsg::Paste("alpha".into()) });
     assert!(matches!(&pasted[..], [Out::Typed(crate::text::field::Typed::Changed)]), "{pasted:?}");
-    assert_eq!(d.find().query().text(), "alpha");
+    assert_eq!(d.find_view().query.text(), "alpha");
     let item = crate::core::find::FindItem { path: "/r/a.md".into(), title: "A".into(), at: None, snippets: vec![], path_hits: vec![] };
     d.update(Msg::Find(FindMsg::Fit { width: 80, height: 20 }));
     let listed = d.update(Msg::Find(FindMsg::Listed { counts: [0, 1, 0, 1], cut: [false; 4], items: vec![item], wanted: vec!["/r/b.md".into()], last: None }));

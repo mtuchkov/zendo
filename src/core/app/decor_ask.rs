@@ -31,7 +31,7 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
             out.extend(asks(d.kept(), near(seen.view().scroll())));
         }
     }
-    if let Some((kept, line)) = app.docs.find().preview_rows() {
+    if let Some((kept, line)) = app.docs.find_view().preview.and_then(|p| p.rows) {
         out.extend(asks(kept, near(kept.row_of_line(line))));
     }
     // The code of the messages of the chat: at the end of the thread that the session view that

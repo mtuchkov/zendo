@@ -5,14 +5,15 @@ use super::*;
 
 /// The panel shows its Symbols tab.
 pub(super) fn shows(app: &App) -> bool {
-    app.docs.find().view().symbols
+    app.docs.find_view().symbols
 }
 
 /// The query line of the tab: what code asked, as `uses of Store`, or the field of the query of
 /// the symbols of the project with `[deps]` at its end, whose area it returns (NAV-29, NAV-37).
 pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -> Option<Rect> {
-    let tab = app.docs.find().symbols()?;
-    if let Some(title) = tab.title() {
+    let find = app.docs.find_view();
+    let tab = find.tab?;
+    if let Some(title) = tab.title {
         let line = Line::from(vec![
             Span::styled("  ", Style::new()),
             Span::styled(
@@ -30,7 +31,7 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -
         );
         return None;
     }
-    let q = app.docs.find().query().clone();
+    let q = find.query;
     let hint = if q.is_empty() {
         "the name of a symbol"
     } else {
@@ -43,10 +44,10 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -
             width: boxr.width.saturating_sub(8),
             ..boxr
         },
-        &q,
+        q,
         Span::styled(hint, Style::new().fg(t.dim)),
     );
-    let (fg, on) = if tab.deps() {
+    let (fg, on) = if tab.deps {
         (t.acc, Modifier::BOLD)
     } else {
         (t.dim, Modifier::empty())
@@ -67,7 +68,7 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -
 /// The rows of the tab, each with the index of its symbol: first, while the server is in its first
 /// indexing, a line that says so (NAV-35).
 pub(super) fn lines(app: &App, t: &Theme, w: u16) -> Vec<(Line<'static>, Option<usize>)> {
-    let find = app.docs.find();
+    let find = app.docs.find_view();
     let reading = crate::core::app::code_nav::search::indexing(app).map(|name| {
         (
             Line::styled(
@@ -78,14 +79,14 @@ pub(super) fn lines(app: &App, t: &Theme, w: u16) -> Vec<(Line<'static>, Option<
         )
     });
     let rows = find
-        .symbols()
+        .tab
         .into_iter()
-        .flat_map(|tab| tab.rows().iter().enumerate());
+        .flat_map(|tab| tab.rows.iter().enumerate());
     reading
         .into_iter()
         .chain(rows.map(|(i, row)| {
             (
-                row_line(app, t, row, i == find.sel(), usize::from(w)),
+                row_line(app, t, row, i == find.sel, usize::from(w)),
                 Some(i),
             )
         }))
@@ -139,12 +140,12 @@ fn row_line(
 
 /// What the list of the tab says when it has no row.
 pub(super) fn empty(app: &App) -> &'static str {
-    let find = app.docs.find();
-    match find.symbols() {
-        Some(tab) if tab.title().is_none() && find.query().trim().is_empty() => {
+    let find = app.docs.find_view();
+    match find.tab {
+        Some(tab) if tab.title.is_none() && find.query.trim().is_empty() => {
             "Type the name of a symbol."
         }
-        Some(tab) if tab.waits() => "Searching…",
+        Some(tab) if tab.waits => "Searching…",
         _ => "Nothing found.",
     }
 }

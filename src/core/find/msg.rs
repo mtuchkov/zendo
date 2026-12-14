@@ -60,8 +60,19 @@ pub enum Msg {
     Regex,
     /// The order button or `list.sort`: the other order (FIND-59).
     Sort,
-    /// The row that searches more is opened: the order of the paths (FIND-64).
-    More,
+    /// `list.open`: the selected row opens: a file, a place of code, the row that searches more,
+    /// or after `?` in Notes the question to the agent (FIND-11, FIND-41, FIND-64, NAV-29).
+    Enter,
+    /// A click on the row `0`: it is selected and opens, as with `list.open` (FIND-78).
+    Pick(usize),
+    /// A key in the query line, with the edge of the line that its action of `[textbox]` goes to,
+    /// if any: the line of the places that code found takes no text, and its edges go to the first
+    /// and the last row (NAV-29).
+    LineKey {
+        edge: Option<bool>,
+    },
+    /// The active agent session is `0` now: a Symbols tab of another session leaves (NAV-7).
+    Session(usize),
     /// The query changed: the search runs again (FIND-37).
     Run,
     /// The note pane shows `path` now (FIND-6); at the start, the open document counts as seen.
@@ -72,12 +83,14 @@ pub enum Msg {
     /// What the runtime tells the panel (COMP-6).
     News(News),
     /// Make the lists of the query again, from the recent files, each with when the user opened it
-    /// and whether it is there, the documents of the library with their titles, and the open
-    /// document (FIND-2, FIND-4, FIND-7).
+    /// and whether it is there; the recent files whose last place is below `places` sort first by
+    /// their place; the documents of the library with their titles, and the open document
+    /// (FIND-2, FIND-4, FIND-7, FIND-61).
     List {
         recent: Vec<(PathBuf, chrono::DateTime<chrono::Local>, bool)>,
         notes: Vec<(PathBuf, String)>,
         open: Option<PathBuf>,
+        places: usize,
     },
     /// The lists of the query, made by the panel: the counts of every mode, the modes that a limit
     /// cut, the rows of this one, the files whose titles the rows lack, and the file of the last row,
@@ -143,6 +156,16 @@ pub enum Out {
         deps: bool,
         from: PathBuf,
     },
+    /// Ask the agent the question `0` about all notes (FIND-41).
+    Ask(String),
+    /// Open the file `path` in the note pane, at the line of its match (FIND-11).
+    Open { path: PathBuf, line: Option<usize> },
+    /// Open the place of the symbol (NAV-29, NAV-36).
+    OpenSymbol(crate::lsp::client::Symbol),
+    /// The query line took the key: it names what code found and takes no text (NAV-29).
+    Took,
+    /// Code opened the panel in another agent session than the active one (NAV-7).
+    Left,
 }
 
 impl Find {
@@ -160,10 +183,12 @@ impl Find {
                 recent,
                 notes,
                 open,
+                places,
             } => self.list(super::list::Library {
                 recent,
                 notes,
                 open,
+                places,
             }),
             Msg::Close => self.close(),
             Msg::Mode { back } => self.next_mode(back),
@@ -186,8 +211,10 @@ impl Find {
             // The Symbols tab has no order: the key changes nothing there (NAV-30).
             Msg::Sort if self.mode == FindMode::Symbols => Vec::new(),
             Msg::Sort => self.sort(self.order.other()),
-            Msg::More if self.on_more() => self.open_more(),
-            Msg::More => Vec::new(),
+            Msg::Enter => self.enter(),
+            Msg::Pick(row) => self.pick(row),
+            Msg::LineKey { edge } => self.line_key(edge),
+            Msg::Session(session) => self.left(session),
             Msg::Run => self.run(),
             Msg::Seen(path) => self.seen(path),
             Msg::Rules(rules) => {
@@ -223,8 +250,7 @@ impl Find {
 
     /// A paste into the query (TEXT-3).
     fn paste(&mut self, text: &str) -> Vec<Out> {
-        self.query.paste(text);
-        vec![Out::Typed(crate::text::field::Typed::Changed)]
+        vec![Out::Typed(self.query.paste(text))]
     }
 
     /// What the runtime told: the answers of the worker and the titles change the list only while

@@ -1220,6 +1220,10 @@ digraph app {
   subgraph "cluster_core::find::view" {
     label="core::find::view";
     "core::find::view::View" [label="View"];
+    "core::find::view::Row" [label="Row"];
+    "core::find::view::Match" [label="Match"];
+    "core::find::view::Preview" [label="Preview"];
+    "core::find::view::Tab" [label="Tab"];
   }
   subgraph "cluster_core::fonts" {
     label="core::fonts";
@@ -4790,7 +4794,6 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "lsp::client::Kind" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "lsp::client::Answer" [label="uses"];
-  "core::app::code_nav::search::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::find::fn" [label="uses"];
@@ -4869,8 +4872,6 @@ digraph app {
   "core::app::count::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::count::fn" -> "core::app::App" [label="reads"];
   "core::app::count::fn" -> "core::app::App" [label="uses"];
-  "core::app::count::fn" -> "core::app::overlays::Overlay" [label="uses"];
-  "core::app::count::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::count::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::count::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::count::fn" -> "core::shared::fn" [label="uses"];
@@ -5326,6 +5327,7 @@ digraph app {
   "core::app::find::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::find::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::find::fn" -> "core::docs::Cmd" [label="uses"];
+  "core::app::find::fn" -> "core::docs::Out" [label="uses"];
   "core::app::find::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::find::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::find::fn" -> "core::editor::Msg" [label="uses"];
@@ -7739,8 +7741,9 @@ digraph app {
   "core::docs::Docs" -> "core::editor::Out" [label="uses"];
   "core::docs::Docs" -> "core::editor::fn" [label="uses"];
   "core::docs::Docs" -> "core::find::msg::Msg" [label="uses"];
+  "core::docs::Docs" -> "core::find::view::View" [label="uses"];
   "core::docs::Docs" -> "core::find::Find" [label="has"];
-  "core::docs::Docs" -> "core::find::Find" [label="uses"];
+  "core::docs::Docs" -> "core::find::Find" [label="reads"];
   "core::docs::Docs" -> "core::logs::Logs" [label="has"];
   "core::docs::Docs" -> "core::logs::Logs" [label="uses"];
   "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
@@ -7985,6 +7988,7 @@ digraph app {
   "core::find::msg::News" -> "text::markdown::kept::Kept" [label="has"];
   "core::find::msg::Out" -> "core::find::cmd::Cmd" [label="has"];
   "core::find::msg::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::find::msg::Out" -> "lsp::symbols::Symbol" [label="has"];
   "core::find::msg::Out" -> "text::field::Typed" [label="has"];
   "core::find::query::fn" -> "docs::grep::fn" [label="uses"];
   "core::find::rank::Ranked" -> "core::find::rank::PathMatch" [label="has"];
@@ -7995,6 +7999,15 @@ digraph app {
   "core::find::symbols::Symbols" -> "lsp::symbols::Symbol" [label="has"];
   "core::find::symbols::Symbols" -> "lsp::symbols::Symbol" [label="uses"];
   "core::find::symbols::Msg" -> "lsp::symbols::Symbol" [label="has"];
+  "core::find::view::View" -> "core::find::mode::FindMode" [label="has"];
+  "core::find::view::View" -> "core::find::view::Row" [label="has"];
+  "core::find::view::View" -> "core::find::view::Preview" [label="has"];
+  "core::find::view::View" -> "core::find::view::Tab" [label="has"];
+  "core::find::view::View" -> "text::field::Field" [label="has"];
+  "core::find::view::Row" -> "core::find::view::Match" [label="has"];
+  "core::find::view::Preview" -> "docs::notes::Note" [label="has"];
+  "core::find::view::Preview" -> "text::markdown::kept::Kept" [label="has"];
+  "core::find::view::Tab" -> "lsp::symbols::Symbol" [label="has"];
   "core::find::FindItem" -> "docs::grep::Snippet" [label="has"];
   "core::find::Find" -> "core::find::cmd::Cmd" [label="uses"];
   "core::find::Find" -> "core::find::cmd::WorkerCmd" [label="uses"];
@@ -8018,6 +8031,10 @@ digraph app {
   "core::find::Find" -> "core::find::symbols::Symbols" [label="uses"];
   "core::find::Find" -> "core::find::symbols::Msg" [label="uses"];
   "core::find::Find" -> "core::find::view::View" [label="uses"];
+  "core::find::Find" -> "core::find::view::Row" [label="uses"];
+  "core::find::Find" -> "core::find::view::Match" [label="uses"];
+  "core::find::Find" -> "core::find::view::Preview" [label="uses"];
+  "core::find::Find" -> "core::find::view::Tab" [label="uses"];
   "core::find::Find" -> "core::find::FindItem" [label="has"];
   "core::find::Find" -> "core::find::FindItem" [label="uses"];
   "core::find::Find" -> "core::shared::latest::Latest" [label="has"];
@@ -8044,7 +8061,6 @@ digraph app {
   "core::find::Find" -> "text::field::Field" [label="has"];
   "core::find::Find" -> "text::field::Field" [label="reads"];
   "core::find::Find" -> "text::field::Field" [label="uses"];
-  "core::find::Find" -> "text::field::Typed" [label="uses"];
   "core::find::Find" -> "text::markdown::kept::Kept" [label="has"];
   "core::find::Find" -> "text::markdown::kept::Kept" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Font" [label="has"];
@@ -8940,8 +8956,8 @@ digraph app {
   "core::ui::find::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::find::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::find::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
-  "core::ui::find::fn" -> "core::find::FindItem" [label="reads"];
-  "core::ui::find::fn" -> "core::find::FindItem" [label="uses"];
+  "core::ui::find::fn" -> "core::find::view::Row" [label="reads"];
+  "core::ui::find::fn" -> "core::find::view::Row" [label="uses"];
   "core::ui::find::fn" -> "core::shared::At" [label="uses"];
   "core::ui::find::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::ui::find::fn" -> "core::ui::find_query::fn" [label="uses"];
@@ -8955,9 +8971,6 @@ digraph app {
   "core::ui::find::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::ui::find::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::find::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::find::fn" -> "docs::find_rules::Order" [label="uses"];
-  "core::ui::find::fn" -> "docs::grep::Snippet" [label="reads"];
-  "core::ui::find::fn" -> "docs::grep::Snippet" [label="uses"];
   "core::ui::find::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::find::fn" -> "text::decor::Decor" [label="uses"];
   "core::ui::find_query::fn" -> "core::app::info::fn" [label="uses"];
@@ -8969,7 +8982,6 @@ digraph app {
   "core::ui::find_query::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::find_query::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::find_query::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::find_query::fn" -> "docs::find_rules::Order" [label="uses"];
   "core::ui::find_query::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::app::code_nav::search::fn" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::app::info::fn" [label="uses"];
@@ -10244,8 +10256,10 @@ digraph app {
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Out" [label="uses"];
   "runtime::driver::Driver" -> "core::docs::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::docs::News" [label="uses"];
+  "runtime::driver::Driver" -> "core::docs::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::read::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::find::cmd::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::music::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::pointer::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::rekey::msg::Cmd" [label="uses"];

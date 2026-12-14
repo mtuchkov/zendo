@@ -120,11 +120,9 @@ fn record(app: &mut App, cmds: &mut Commands) {
 /// The work in the background that the user waits for: the walk and the search of the find
 /// panel, and the answer to each question of each thread.
 fn in_flight(app: &App) -> BTreeSet<Work> {
-    let f = &app.docs.find();
-    let walk = f
-        .walking(app.overlays.has(Overlay::Find))
-        .then_some(Work::Walk);
-    let search = f.searching().map(Work::Search);
+    let find = app.docs.find_view();
+    let walk = find.walking.then_some(Work::Walk);
+    let search = find.searching.map(Work::Search);
     let answers = app
         .agent
         .threads()

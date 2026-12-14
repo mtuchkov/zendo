@@ -62,13 +62,17 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     assert_eq!(
         (
             a.overlays.has(zendo::core::app::overlays::Overlay::Find),
-            a.docs.find().query().text()
+            a.docs.find_view().query.text()
         ),
         (true, "• item one⏎• item two")
     );
-    let item = a.docs.find().items().first().expect("a match");
+    let view = a.docs.find_view();
+    let item = view.rows.first().expect("a match");
     assert_eq!(
-        (item.path.clone(), item.snippets.first().map(|s| s.line)),
+        (
+            item.path.to_path_buf(),
+            item.snippets.first().map(|s| s.line)
+        ),
         (root.join(A), Some(5)),
         "not b.md: its text is one line"
     );
@@ -87,15 +91,15 @@ async fn a_wrapped_line_joins_with_a_space() {
     let (root, mut a) = open("find-sel-wrap");
     let first = row(&a, "This is a very long line");
     select_and_find(&mut a, first, first + 1);
-    let q = a.docs.find().query().text().to_string();
+    let q = a.docs.find_view().query.text().to_string();
     assert!(!q.contains('⏎') && q.ends_with("long enough."), "{q}");
     assert_eq!(
         a.docs
-            .find()
-            .items()
+            .find_view()
+            .rows
             .iter()
             .find(|i| !i.snippets.is_empty())
-            .map(|i| i.path.clone()),
+            .map(|i| i.path.to_path_buf()),
         Some(root.join(A))
     );
     cleanup(&root);
@@ -115,7 +119,7 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     assert_eq!(
         (
             a.overlays.has(zendo::core::app::overlays::Overlay::Find),
-            a.docs.find().query().text()
+            a.docs.find_view().query.text()
         ),
         (true, "- item one⏎- item two")
     );
@@ -130,7 +134,7 @@ async fn slash_without_a_selection_opens_an_empty_query() {
     assert_eq!(
         (
             a.overlays.has(zendo::core::app::overlays::Overlay::Find),
-            a.docs.find().query().text()
+            a.docs.find_view().query.text()
         ),
         (true, "")
     );
@@ -147,14 +151,14 @@ async fn a_heading_in_the_selection_is_no_tag() {
     a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 10 });
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     a.settle_find();
-    assert_eq!(a.docs.find().query().text(), "# Alpha⏎⏎First line");
+    assert_eq!(a.docs.find_view().query.text(), "# Alpha⏎⏎First line");
     assert_eq!(
         a.docs
-            .find()
-            .items()
+            .find_view()
+            .rows
             .iter()
             .find(|i| !i.snippets.is_empty())
-            .map(|i| i.path.clone()),
+            .map(|i| i.path.to_path_buf()),
         Some(root.join(A))
     );
     cleanup(&root);

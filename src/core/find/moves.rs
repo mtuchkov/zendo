@@ -115,4 +115,83 @@ impl Find {
         let n = isize::try_from(fit.count().max(1)).unwrap_or(isize::MAX);
         if down { n } else { -n }
     }
+
+    /// `list.open`: the row that searches more searches more; after `?` the agent is asked, only in
+    /// Notes; in the Symbols tab the place of the selected symbol opens; else the selected file, at
+    /// the line of its match (FIND-11, FIND-41, FIND-64, NAV-29).
+    pub(super) fn enter(&mut self) -> Vec<Out> {
+        if self.on_more() {
+            return self.open_more();
+        }
+        if let Some(q) = self.query.strip_prefix('?') {
+            let notes = self.mode == FindMode::Notes;
+            return notes
+                .then(|| Out::Ask(q.trim().to_string()))
+                .into_iter()
+                .collect();
+        }
+        if self.mode == FindMode::Symbols {
+            let row = self
+                .symbols
+                .as_ref()
+                .and_then(|tab| tab.rows().get(self.sel));
+            return row.cloned().map(Out::OpenSymbol).into_iter().collect();
+        }
+        let item = self.items.get(self.sel);
+        let open = item.map(|item| Out::Open {
+            path: item.path.clone(),
+            line: item.snippets.first().map(|s| s.line),
+        });
+        open.into_iter().collect()
+    }
+
+    /// A click on the row `row`: the selection goes there, and the row opens (FIND-78).
+    pub(super) fn pick(&mut self, row: usize) -> Vec<Out> {
+        let by = isize::try_from(row)
+            .unwrap_or(isize::MAX)
+            .saturating_sub_unsigned(self.sel);
+        let mut out = self.step(by);
+        out.extend(self.enter());
+        out
+    }
+
+    /// A key in the query line: the line of the places that code found takes it, and its edges go
+    /// to the first and the last row (NAV-29); any other query line leaves it to the field.
+    pub(super) fn line_key(&mut self, edge: Option<bool>) -> Vec<Out> {
+        let found = self.mode == FindMode::Symbols
+            && self
+                .symbols
+                .as_ref()
+                .is_some_and(|tab| tab.title().is_some());
+        if !found {
+            return Vec::new();
+        }
+        let by = match edge {
+            Some(end) => {
+                if end {
+                    isize::MAX / 2
+                } else {
+                    isize::MIN / 2
+                }
+            }
+            None => 0,
+        };
+        let mut out = if edge.is_some() {
+            self.step(by)
+        } else {
+            Vec::new()
+        };
+        out.push(Out::Took);
+        out
+    }
+
+    /// The active agent session is `session`: the Symbols tab of another session leaves (NAV-7).
+    pub(super) fn left(&self, session: usize) -> Vec<Out> {
+        self.symbols
+            .as_ref()
+            .filter(|tab| tab.session() != session)
+            .map(|_| Out::Left)
+            .into_iter()
+            .collect()
+    }
 }

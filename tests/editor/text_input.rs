@@ -192,12 +192,12 @@ async fn the_find_field_is_a_text_box() {
     press(&mut a, KeyCode::Left, KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);
     typ(&mut a, "/");
-    assert_eq!(a.docs.find().query().text(), "docs/zendo");
+    assert_eq!(a.docs.find_view().query.text(), "docs/zendo");
     press(&mut a, KeyCode::Home, KeyModifiers::NONE);
     press(&mut a, KeyCode::End, KeyModifiers::SHIFT);
     ctrl(&mut a, 'x');
     assert_eq!(
-        (a.docs.find().query().text(), a.clip()),
+        (a.docs.find_view().query.text(), a.clip()),
         ("", Some("docs/zendo"))
     );
     draw(&mut a, 120, 30);

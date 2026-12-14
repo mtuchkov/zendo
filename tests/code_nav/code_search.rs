@@ -66,24 +66,29 @@ fn g(a: &mut App, second: char) {
 
 /// The find panel shows its Symbols tab.
 fn symbols_tab(a: &App) -> bool {
-    a.overlays.has(Overlay::Find) && a.docs.find().mode() == FindMode::Symbols
+    a.overlays.has(Overlay::Find) && a.docs.find_view().mode == FindMode::Symbols
 }
 
 /// The rows of the Symbols tab: the name and the place of each.
 fn rows(a: &App) -> Vec<(String, String, usize)> {
-    let tab = a.docs.find().symbols().map(|t| t.rows().to_vec()).unwrap_or_default();
+    let tab = a.docs.find_view().tab.map(|t| t.rows.to_vec()).unwrap_or_default();
     tab.into_iter().map(|r| (r.name, r.place.path.file_name().unwrap().to_string_lossy().into_owned(), r.place.line)).collect()
+}
+
+/// The file of the preview of the find panel, and the line that its rows are rendered around.
+fn find_preview(a: &App) -> Option<(std::path::PathBuf, usize)> {
+    let preview = a.docs.find_view().preview?;
+    Some((preview.note.path.clone(), preview.rows?.1))
 }
 
 /// The preview of the find panel shows the place of the selected row: its file around its line.
 async fn previews(a: &mut App) {
     let wanted = |a: &App| {
-        let find = a.docs.find();
-        find.items().get(find.sel()).map(|i| (i.path.clone(), i.snippets[0].line))
+        let find = a.docs.find_view();
+        find.rows.get(find.sel).map(|i| (i.path.to_path_buf(), i.snippets[0].line))
     };
     let shown = |a: &App| {
-        let find = a.docs.find();
-        find.preview().map(|n| n.path.clone()).zip(find.preview_rows().map(|(_, line)| line))
+        find_preview(a)
     };
     until(a, "the preview of the selected result", |a| wanted(a).is_some() && shown(a) == wanted(a)).await;
 }
@@ -140,7 +145,7 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     until(&mut a, "the landing on the line 6", |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
     assert_eq!(read_cursor(&mut a), (5, 4), "the first call, in `main`");
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert!(a.overlays.has(Overlay::Find) && a.docs.find().symbols().is_none());
+    assert!(a.overlays.has(Overlay::Find) && a.docs.find_view().tab.is_none());
     let modes = draw(&mut a, 160, 30).into_iter().find(|r| r.contains("Notes")).unwrap_or_default();
     assert!(modes.contains("Docs") && modes.contains("Code") && modes.contains("All") && !modes.contains("Symbols"), "{modes}");
 }
@@ -334,15 +339,15 @@ async fn tab_leaves_the_symbols_tab_and_comes_back() {
     g(&mut a, 'r');
     until(&mut a, "the Symbols tab", symbols_tab).await;
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-    assert_eq!(a.docs.find().mode(), FindMode::All);
+    assert_eq!(a.docs.find_view().mode, FindMode::All);
     press(&mut a, KeyCode::BackTab, KeyModifiers::SHIFT);
     assert!(symbols_tab(&a) && rows(&a).len() == 3, "back with its rows");
     key(&mut a, KeyCode::Esc);
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert_eq!(a.docs.find().mode(), FindMode::Docs);
+    assert_eq!(a.docs.find_view().mode, FindMode::Docs);
     for _ in 0..4 {
         press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-        assert_ne!(a.docs.find().mode(), FindMode::Symbols, "the tab went with the panel");
+        assert_ne!(a.docs.find_view().mode, FindMode::Symbols, "the tab went with the panel");
     }
 }
 

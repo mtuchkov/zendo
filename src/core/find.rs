@@ -21,11 +21,11 @@ mod view;
 
 pub use cmd::{Cmd, WorkerCmd};
 pub use mode::FindMode;
-pub use msg::{Msg, News, Out};
+pub use msg::{FromCode, Msg, News, Out};
 #[cfg(test)]
 use query::default_ids;
 pub use symbols::Symbols;
-pub use view::View;
+pub use view::{Match, Preview, Row, Tab, View};
 
 /// One row of the find panel.
 #[derive(Clone, Debug)]
@@ -212,16 +212,6 @@ impl Find {
         self.rows
             .as_deref()
             .zip(self.previewed.as_ref().map(|(_, line)| *line))
-    }
-
-    /// The size of the preview on the screen that the panel knows.
-    pub(crate) fn preview_size(&self) -> Option<(usize, usize)> {
-        self.size
-    }
-
-    /// The walk of the files of an open panel has not ended.
-    pub(crate) fn walking(&self, open: bool) -> bool {
-        open && self.files.is_none()
     }
 }
 
