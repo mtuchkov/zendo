@@ -68,7 +68,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
         return;
     }
     // The text is made once, and each part that keeps it shares it (BUDGET-1).
-    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::SaveText));
+    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::SaveText), app.now);
     let Some((body, whole)) = outs.into_iter().find_map(|out| if let crate::core::docs::Out::Editor(crate::core::editor::Out::SaveText(saved)) = out { Some(saved) } else { None }) else { return };
     let text = body.start(body.len() - 1);
     let empty = text.trim().is_empty() || text.trim() == "#";
@@ -89,7 +89,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     crate::core::app::undo::keep_log(app, cmds, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: app.now.local }));
     // A new note does not take a file that is there (NOTE-35).
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: path.clone(), body: body.clone(), at: app.now.local, new });
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: path.clone(), body: body.clone(), new });
     // The editor's document is the open one, and a new note keeps its chat tool (TOOLS-5); a float's is not.
     if app.docs.writer().float().is_none() {
         crate::core::app::chip_keys::tools::first_save(app, cmds, new, &path);
@@ -101,7 +101,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
 /// Ask for the write of `body` to the document `path`. The list of the documents has the
 /// text at once; the command holds what the file had before (WRITE-13).
 pub(crate) fn write_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path, body: body.into(), at: app.now.local, new: false });
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path, body: body.into(), new: false });
 }
 
 /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
@@ -115,7 +115,7 @@ pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body
 /// did lets the steps that waited for it go on; a failed one is told once, and keeps its text in
 /// the editor, marked as not saved (WRITE-3, FAIL-1).
 pub(crate) fn writes_news(app: &mut App, cmds: &mut Commands, news: crate::core::docs::News) {
-    for out in app.docs.update(crate::core::docs::Msg::News(news, app.now.local)) {
+    for out in app.docs.update(crate::core::docs::Msg::News(news), app.now) {
         match out {
             crate::core::docs::Out::Writes(crate::core::writes::Out::Go(steps)) => written(app, cmds, steps),
             crate::core::docs::Out::Writes(crate::core::writes::Out::Failed { path, error, stopped }) => not_written(app, cmds, path, error, stopped),
@@ -203,7 +203,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
     };
     if (changed.follow || changed.worktree) && watched(app, cmds) {
         changed.follow = false;
-        super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::FollowAtLook));
         look_now(app, cmds);
         if std::mem::take(&mut changed.worktree) && app.state.tree {
             crate::core::app::info::scan_tree(app, cmds);
@@ -241,19 +241,11 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
     }
 }
 
-/// `project-structure.toml` as the runtime read it: the tree view follows it, and the next
-/// tick fills the tree again.
-pub(crate) fn structure_loaded(app: &mut App, cmds: &mut Commands, now: crate::docs::disk::StructureNow) {
-    let (saved, all) = (app.state.tree_view.clone(), app.state.tree_all);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Structure { now: Box::new(now), saved, all }));
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::ScanAgain);
-}
-
 /// The steps that follow the state and the time, after a message (`wake::after`).
 pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(app)));
     crate::core::app::version::peek_tick(app, cmds);
-    if app.state.tree && app.docs.files().tree_stale() {
+    if crate::core::app::tree::tree_stale(app, cmds) {
         crate::core::app::info::scan_tree(app, cmds);
         crate::core::app::work::mark_tree(app, cmds);
     }

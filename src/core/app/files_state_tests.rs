@@ -2,10 +2,8 @@
 use super::*;
 use std::time::Instant;
 use crate::docs::disk::{Seen, StructureNow};
-use crate::docs::structure;
 use super::disk::Changed;
-use crate::docs::tree::View;
-use crate::core::app::{FileOp, FilterKey, TreeAct};
+use crate::core::app::{FileOp, TreeAct};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// The action of a key in `pane` of the default keymap.
@@ -46,13 +44,6 @@ fn key(code: KeyCode) -> KeyEvent {
 fn typ(f: &mut Files, root: &Path, text: &str) -> Option<Effect> {
     text.chars().for_each(|c| assert_eq!(f.key_prompt(key(KeyCode::Char(c)), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char(c))), root), None));
     f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), root)
-}
-
-fn select(f: &mut Files, root: &Path, rel: &str) {
-    f.set_view(View::Text);
-    f.scan_wait(root, None, None);
-    f.reveal(Path::new(rel));
-    assert_eq!(f.tree_file().as_deref(), Some(Path::new(rel)), "the row of {rel}");
 }
 
 // ADR 0008: the files start with the notes of the store and an open document; a file outside the
@@ -156,8 +147,7 @@ fn a_delete_asks_the_runtime_and_gives_the_key() {
 #[test]
 fn a_new_file_and_a_new_folder_ask_the_runtime() {
     let (root, mut f) = repo("new");
-    select(&mut f, &root, "docs/a.md");
-    f.ask_new(false);
+    f.ask_new(false, "docs/".into());
     assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/".into())), "the folder of the selection");
     let path = root.join("docs/audit-log.md");
     assert_eq!(typ(&mut f, &root, "audit-log"), Some(Effect::Do(FileOp::Make { path: path.clone(), title: Some("Audit log".into()), template: None })));
@@ -167,8 +157,6 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
     assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Effect::flash("give a path inside the repository"));
     f.ask(FilePrompt::NewFolder("docs/de".into()));
     assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Some(Effect::Do(FileOp::MakeFolder { path: root.join("docs/de") })));
-    f.folder_made();
-    assert!(f.tree().view == View::Text, "the text view shows a new folder (FILES-17)");
     // FILES-18: the model asks once for the folders that the typed path can go on with, and
     // `tab` completes the path from the answer of the runtime.
     f.ask(FilePrompt::NewFile("docs/d".into()));
@@ -186,40 +174,24 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ADR 0008: the keys that only move in the tree are done in the files; the others are not.
-#[test]
-fn the_tree_moves_and_filters_without_the_app() {
-    let (root, mut f) = repo("tree");
-    select(&mut f, &root, "docs/a.md");
-    let at = f.tree().sel;
-    assert!(f.key_tree(crate::keys::TreeAct::of("down").unwrap()) && f.tree().sel == at + 1);
-    assert!(f.key_tree(crate::keys::TreeAct::of("up").unwrap()) && f.key_tree(crate::keys::TreeAct::of("top").unwrap()) && f.tree().sel == 0);
-    assert!(!f.key_tree(crate::keys::TreeAct::of("delete").unwrap()) && !f.key_tree(crate::keys::TreeAct::of("open").unwrap()), "the app does these");
-    assert!(f.key_tree(crate::keys::TreeAct::of("search").unwrap()) && f.tree().find.as_deref() == Some(""));
-    "b.md".chars().for_each(|c| assert!(matches!(f.key_filter(key(KeyCode::Char(c)), action_of::<crate::keys::ListAct>(key(KeyCode::Char(c)))), FilterKey::Done)));
-    assert_eq!(f.tree().find.as_deref(), Some("b.md"));
-    assert!(matches!(f.key_filter(key(KeyCode::Enter), action_of::<crate::keys::ListAct>(key(KeyCode::Enter))), FilterKey::Open(rel) if rel == Path::new("docs/b.md")));
-    assert!(f.tree().find.is_none());
-    select(&mut f, &root, "docs/b.md");
-    assert_eq!(f.activate(), tree_keys::Picked::File("docs/b.md".into()));
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // ADR 0008, FILES-37: in a worktree view, while the agent works, a popup asks before the action.
 #[test]
 fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     let (root, mut f) = repo("confirm");
     let act = || TreeAct::File(Some("docs/a.md".into()), 'd');
-    assert_eq!(f.tree_act(act(), true), None);
-    assert!(f.prompt().is_some() && f.confirm_text(0, "y").is_none(), "not a worktree view: no popup");
+    assert_eq!(f.tree_act(act(), false, String::new()), None);
+    assert!(f.prompt().is_some() && f.confirm_text(0, "y").is_none(), "no worktree view, or its agent is idle: no popup");
     f.key_prompt(key(KeyCode::Esc), action_of::<crate::keys::QuestionAct>(key(KeyCode::Esc)), &root);
-    f.set_view(View::Worktree);
-    assert_eq!(f.tree_act(act(), true), None);
+    assert_eq!(f.tree_act(act(), true, String::new()), None);
     assert!(f.prompt().is_none() && f.confirm_text(1, "y").is_some_and(|t| t.contains("session 2") && t.contains("delete")));
-    assert_eq!(f.key_confirm(false), None);
+    assert_eq!(f.key_confirm(false, String::new()), None);
     assert!(f.prompt().is_none() && f.confirm_text(1, "y").is_none());
-    f.tree_act(act(), true);
-    f.key_confirm(true);
+    f.tree_act(TreeAct::New { folder: false }, true, "docs/".into());
+    f.key_confirm(true, "docs/".into());
+    assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/".into())), "a new file starts in the folder of the selection");
+    f.key_prompt(key(KeyCode::Esc), action_of::<crate::keys::QuestionAct>(key(KeyCode::Esc)), &root);
+    f.tree_act(act(), true, String::new());
+    f.key_confirm(true, String::new());
     assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -278,95 +250,29 @@ fn a_named_path_is_there_until_a_look_says_no() {
 #[test]
 fn a_structure_that_does_not_parse_leaves_its_reason() {
     let (root, mut f) = repo("structure");
-    assert_eq!(f.structure_loaded(StructureNow::default(), "", false), None);
+    assert_eq!(f.structure_loaded(StructureNow::default()), None);
     assert!(f.structure().is_none() && f.structure_error().is_none());
-    assert!(f.tree().view == View::Docs);
     let changed = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(5));
     assert!(f.seen(Seen { structure: changed, ..Seen::default() }, 0).structure, "the file changed");
     let broken = StructureNow { structure: Some(Err("expected `]]`\nat line 1".into())), issues: 0, seen: changed };
-    assert!(matches!(f.structure_loaded(broken, "", false), Some(Effect::Flash(t)) if t.contains("does not parse")));
+    assert!(matches!(f.structure_loaded(broken), Some(Effect::Flash(t)) if t.contains("does not parse")));
     assert_eq!(f.structure_error(), Some("expected `]]`"));
     assert!(!f.seen(Seen { structure: changed, ..Seen::default() }, 0).structure, "the same file is no change");
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-2: the tree shows the structure view first when the repository has main materials, and
-// the docs view first when it does not; a saved structure view without main materials gives docs.
+// FILES-69, TICKET-1: the library marks the files that changed, as the newest answer told, and
+// counts the changes of its notes, so that the docs group gives them to the tree.
 #[test]
-fn the_first_view_is_the_structure_when_there_are_main_materials() {
-    let (root, mut f) = repo("first-view");
-    std::fs::write(root.join(structure::FILE), "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\n").unwrap();
-    f.structure_loaded(crate::docs::disk::load_structure(&root), "", false);
-    assert!(f.tree().view == View::Docs, "no main materials: docs first");
-    std::fs::write(root.join(structure::FILE), "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n").unwrap();
-    f.structure_loaded(crate::docs::disk::load_structure(&root), "", false);
-    assert!(f.tree().view == View::Structure, "main materials: the structure first");
-    std::fs::remove_file(root.join(structure::FILE)).unwrap();
-    f.structure_loaded(crate::docs::disk::load_structure(&root), "structure", false);
-    assert!(f.tree().view == View::Docs, "a saved structure view without main materials gives docs");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-// ADR 0008: the app changes the tree only through the methods of the files.
-#[test]
-fn the_tree_changes_through_the_files() {
-    let (root, mut f) = repo("tree-methods");
-    f.set_view(View::Text);
-    assert!(f.tree_stale(), "a tree that was never filled");
-    f.scan_wait(&root, None, None);
-    assert!(!f.tree_stale() && !f.tree().rows().is_empty());
-    f.scan_again();
-    assert!(f.tree_stale(), "the next tick fills it again");
-
-    f.reveal(Path::new("docs/b.md"));
-    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")));
-    // FILES-89: the wheel scrolls the rows alone; a new selection shows again.
-    f.select_row(0);
-    f.scroll_tree(false, 50);
-    let rows = f.tree().rows().len();
-    f.fit_tree(rows, 3);
-    assert_eq!((f.tree().sel, f.tree().scroll), (0, rows.saturating_sub(3)), "the rows scroll, the selection stays");
-    f.select_row(1);
-    f.fit_tree(rows, 3);
-    assert!(f.tree().sel >= f.tree().scroll && f.tree().sel < f.tree().scroll + 3, "a new selection shows");
-    f.scroll_tree(true, 50);
-    assert_eq!(f.tree().scroll, 0);
-
+fn the_library_gives_the_marks_and_the_notes_view() {
+    let (root, mut f) = repo("marks");
     let (ticket, _) = f.mark_ticket();
     f.mark_changed(ticket, [PathBuf::from("docs/a.md")].into());
     assert!(f.marked().contains(Path::new("docs/a.md")));
-
-    f.select_row(1);
-    let name = f.next_view(Instant::now());
-    assert_eq!((name, f.tree().sel, f.tree().scroll), (f.tree().view.name(), 0, 0), "the next view starts from its first row");
-    assert!(!f.filtering());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-// FILES-58: while the tree shows, it opens the folders above the open document and selects it:
-// when the document changes, and when the app asks again (the pane opens, the session changes, a
-// file opens). A document of the worktree shows at its place in the repository.
-#[test]
-fn the_tree_follows_the_open_document() {
-    let (root, mut f) = repo("follow");
-    f.set_view(View::Docs);
-    open_now(&mut f, root.join("docs/b.md"));
-    f.follow_current();
-    assert_eq!(f.tree().rows().len(), 0, "a tree that was never filled does nothing");
-    f.scan_wait(&root, None, None);
-    f.follow_current();
-    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")));
-    f.collapse_all();
-    f.follow_current();
-    assert_eq!(f.tree().rows().len(), 1, "the same document: the tree stays as the user left it");
-    f.follow_again();
-    f.follow_current();
-    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")), "the app asks again");
-    std::fs::create_dir_all(root.join(".worktrees/1/docs")).unwrap();
-    std::fs::write(root.join(".worktrees/1/docs/a.md"), "# A\n").unwrap();
-    open_now(&mut f, root.join(".worktrees/1/docs/a.md"));
-    f.follow_current();
-    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/a.md")), "the worktree file at its place in the repository");
+    let rev = f.notes_rev();
+    assert!(rev > 0, "the first load changed the notes");
+    f.update(crate::core::app::FilesMsg::NotesView);
+    assert_eq!(f.notes_rev(), rev + 1, "the Notes view lists them again, for the day of today");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -378,7 +284,7 @@ fn a_component_runs_alone() {
     let (root, mut f) = repo("alone");
     let path = root.join("docs/a.md");
     let act = crate::core::app::TreeAct::File(Some("docs/a.md".into()), 'd');
-    assert!(f.update(crate::core::app::FilesMsg::Tree { act, works: false }).is_empty(), "the question opens");
+    assert!(f.update(crate::core::app::FilesMsg::Tree { act, works: false, at: String::new() }).is_empty(), "the question opens");
     assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
     let yes = key(KeyCode::Char('y'));
     let out = f.update(crate::core::app::FilesMsg::Prompt { key: yes, act: action_of::<crate::keys::QuestionAct>(yes), root: root.clone() });
@@ -686,5 +592,19 @@ fn the_hash_of_a_saved_text_comes_from_the_runtime() {
     assert_eq!(note(&f), Some(None), "an answer for an equal text in another place");
     f.update(FilesMsg::Hashed { body, hash: hash.clone() });
     assert_eq!(note(&f), Some(Some(hash)));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-58: the library tells the tree where the open document is in the repository when it is a
+// file of a worktree, so that the views that are no worktree view show its row there; a file of
+// the repository has no such place.
+#[test]
+fn a_file_of_a_worktree_has_its_place_in_the_repository() {
+    let (root, mut f) = repo("place");
+    assert_eq!(f.open_in_repo(), None, "{:?}", f.current());
+    std::fs::create_dir_all(root.join(".worktrees/1/docs")).unwrap();
+    std::fs::write(root.join(".worktrees/1/docs/a.md"), "# A\n").unwrap();
+    open_now(&mut f, root.join(".worktrees/1/docs/a.md"));
+    assert_eq!(f.open_in_repo(), Some(PathBuf::from("docs/a.md")));
     let _ = std::fs::remove_dir_all(&root);
 }

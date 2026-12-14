@@ -336,6 +336,7 @@ async fn a_rename_keeps_the_recent_place() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some(PathBuf::from(A)), 'r'),
         works: false,
+        at: String::new(),
     });
     for _ in 0.."a.md".len() {
         key(&mut a, KeyCode::Backspace);

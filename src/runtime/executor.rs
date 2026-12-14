@@ -125,7 +125,9 @@ impl Executor {
         // So is a scan of the tree in the sequence of the source of the tree.
         let command = match command {
             Cmd::LookAtDisk(look) => return self.sources.borrow().look_now(look),
-            Cmd::ScanTree(scan) => return self.sources.borrow().scan_now(scan),
+            Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::ScanTree(scan))) => {
+                return self.sources.borrow().scan_now(scan);
+            }
             other => other,
         };
         if command.in_order() {

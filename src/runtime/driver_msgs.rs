@@ -2,7 +2,7 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::app::{App, ComposerMsg, ComposerOut, FilesMsg, TreeMsg};
+use crate::core::app::{App, ComposerMsg, ComposerOut, FilesMsg};
 use crate::core::docs::Msg as DocsMsg;
 
 impl Driver {
@@ -21,9 +21,11 @@ impl Driver {
         self.docs_msg(DocsMsg::Editor(msg));
     }
 
-    /// A message of the tree.
-    pub fn tree(&mut self, msg: TreeMsg) {
-        self.docs_msg(DocsMsg::Tree(msg));
+    /// A message of the tree, at the time of the step.
+    pub fn tree(&mut self, msg: crate::core::tree::Msg) {
+        self.step(|app, cmds| {
+            crate::core::app::files_apply::docs_msg(app, cmds, DocsMsg::Tree(msg))
+        });
     }
 
     /// A message of the library.

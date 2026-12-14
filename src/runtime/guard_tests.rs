@@ -210,9 +210,11 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
         matches!(&marks[..], [Msg::FilesMarked { .. }, _]),
         "{marks:?}"
     );
-    let structure = failed(Cmd::LoadStructure { root: "/r".into() });
+    let structure = failed(Cmd::Docs(crate::core::docs::Cmd::Tree(
+        crate::core::tree::Cmd::LoadStructure { root: "/r".into() },
+    )));
     assert!(
-        matches!(&structure[..], [Msg::StructureLoaded(now)] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))),
+        matches!(&structure[..], [Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Structure(now)))] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))),
         "{structure:?}"
     );
 }
@@ -257,12 +259,16 @@ fn a_look_and_a_scan_that_panic_send_their_failure() {
         notes: None,
         named: Vec::new(),
     };
-    caught(&sink, &Cmd::ScanTree(scan.clone()), || {
-        panic!("a defect in a scan")
-    });
+    caught(
+        &sink,
+        &Cmd::Docs(crate::core::docs::Cmd::Tree(
+            crate::core::tree::Cmd::ScanTree(scan.clone()),
+        )),
+        || panic!("a defect in a scan"),
+    );
     let (answer, failure) = (answers.try_recv(), answers.try_recv());
     assert!(
-        matches!(&answer, Ok(Msg::TreeScanned(found)) if found.scan == scan && matches!(&found.changes, Some(Err(error)) if error.contains("a defect in a scan"))),
+        matches!(&answer, Ok(Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(found)))) if found.scan == scan && matches!(&found.changes, Some(Err(error)) if error.contains("a defect in a scan"))),
         "{answer:?}"
     );
     assert!(matches!(

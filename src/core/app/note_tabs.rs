@@ -40,25 +40,46 @@ pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: TabsMsg) -> Tabs
 }
 
 /// A message of the tabs of agent session `session`; what the docs group tells of it.
-pub(super) fn session_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: TabsMsg) -> Vec<crate::core::docs::Out> {
-    crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Of { session, msg }))
+pub(super) fn session_msg(
+    app: &mut App,
+    cmds: &mut Commands,
+    session: usize,
+    msg: TabsMsg,
+) -> Vec<crate::core::docs::Out> {
+    crate::core::app::docs_calls::docs_update(
+        app,
+        cmds,
+        crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Of { session, msg }),
+    )
 }
 
 /// The tabs of the saved state replace the tabs of each session (TABS-13).
 pub(super) fn load_tabs(app: &mut App) {
-    app.docs.update(crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Loaded(app.state.session_tabs.clone())));
+    app.docs.update(
+        crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Loaded(
+            app.state.session_tabs.clone(),
+        )),
+        app.now,
+    );
 }
 
 /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
 /// file, follow it, and the state keeps them (TABS-14).
 pub(super) fn rename_tabs(app: &mut App, old: String, new: String, sessions: Vec<usize>) {
-    app.docs.update(crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Renamed { old, new, sessions }));
+    app.docs.update(
+        crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Renamed { old, new, sessions }),
+        app.now,
+    );
     keep_tabs(app);
 }
 
 /// The state has the tabs of each session as the model has them.
 pub(super) fn keep_tabs(app: &mut App) {
-    app.state.session_tabs = app.docs.all_tabs().map(|(session, tabs)| (session, tabs.saved())).collect();
+    app.state.session_tabs = app
+        .docs
+        .all_tabs()
+        .map(|(session, tabs)| (session, tabs.saved()))
+        .collect();
 }
 
 /// The active tab holds the document that the note pane shows, also a preview of the tree, with
@@ -67,19 +88,33 @@ pub(super) fn keep_tabs(app: &mut App) {
 pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
     // the document of the session that the user left, which is no tab of this one (TABS-3).
-    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.files().follows()) else { return };
+    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.files().follows()) else {
+        return;
+    };
     // A tab whose document is missing only in the checkout of this session stays: the document
     // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
-    if tabs(app).and_then(Tabs::active).is_some_and(|d| d.path != path && missing_here(app, &d.path)) {
+    if tabs(app)
+        .and_then(Tabs::active)
+        .is_some_and(|d| d.path != path && missing_here(app, &d.path))
+    {
         tabs_msg(app, cmds, TabsMsg::Open(path.clone()));
     }
-    let kept = tabs(app).and_then(Tabs::active).filter(|d| d.path == path).cloned();
-    let mut doc = kept.unwrap_or(LastDoc { path, ..LastDoc::default() });
+    let kept = tabs(app)
+        .and_then(Tabs::active)
+        .filter(|d| d.path == path)
+        .cloned();
+    let mut doc = kept.unwrap_or(LastDoc {
+        path,
+        ..LastDoc::default()
+    });
     if app.docs.writer().mode() == Mode::Read {
         let (view, open) = (app.docs.writer().view(), app.docs.files().current());
         (doc.scroll, doc.row, doc.col) = (view.scroll(), view.row(), view.col());
         // The place in the text, as the last document of a session has it (DOC-4).
-        doc.text = view.at().filter(|at| Some(&at.doc) == open && !at.in_head.0).map(|at| at.cursor);
+        doc.text = view
+            .at()
+            .filter(|at| Some(&at.doc) == open && !at.in_head.0)
+            .map(|at| at.cursor);
     }
     tabs_msg(app, cmds, TabsMsg::Sync(doc));
 }
@@ -89,11 +124,32 @@ pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
 /// TABS-16).
 pub(crate) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     let files = app.docs.files();
-    let Some(path) = files.opening().or(files.current()).map(|p| crate::core::app::version::doc_key(app, p)) else { return };
+    let Some(path) = files
+        .opening()
+        .or(files.current())
+        .map(|p| crate::core::app::version::doc_key(app, p))
+    else {
+        return;
+    };
     let other = |t: &&Tabs| t.active().is_none_or(|d| d.path != path);
-    let Some((i, d)) = tabs(app).filter(other).and_then(|t| t.docs().iter().enumerate().find(|(_, d)| d.path == path)).map(|(i, d)| (i, d.clone())) else { return };
+    let Some((i, d)) = tabs(app)
+        .filter(other)
+        .and_then(|t| t.docs().iter().enumerate().find(|(_, d)| d.path == path))
+        .map(|(i, d)| (i, d.clone()))
+    else {
+        return;
+    };
     tabs_msg(app, cmds, TabsMsg::Show(i));
-    crate::core::app::files::when_open(app, cmds, Place::At { scroll: d.scroll, row: d.row, col: d.col, text: d.text });
+    crate::core::app::files::when_open(
+        app,
+        cmds,
+        Place::At {
+            scroll: d.scroll,
+            row: d.row,
+            col: d.col,
+            text: d.text,
+        },
+    );
 }
 
 /// The document `path` is missing in the checkout of the session, as the last look found it, but
@@ -109,8 +165,14 @@ fn missing_here(app: &App, path: &str) -> bool {
 /// one that the model holds as open, with its text: no fact of a look decides (TABS-4).
 pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.files();
-    let shows = !app.picker.open() && app.docs.writer().seen(pass).float().is_none() && app.agent.cli().view().is_none() && files.peek().on().is_none() && files.opening().is_none();
-    let p = files.current().filter(|p| shows && files.body_of(p).is_some())?;
+    let shows = !app.picker.open()
+        && app.docs.writer().seen(pass).float().is_none()
+        && app.agent.cli().view().is_none()
+        && files.peek().on().is_none()
+        && files.opening().is_none();
+    let p = files
+        .current()
+        .filter(|p| shows && files.body_of(p).is_some())?;
     Some(crate::core::app::version::doc_key(app, p))
 }
 
@@ -137,8 +199,20 @@ pub(crate) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool
     if app.docs.writer().float().is_some() {
         return false;
     }
-    let close = p.find(|t| if let Target::TabClose(i) = t { Some(*i) } else { None });
-    let show = p.find(|t| if let Target::Tab(i) = t { Some(*i) } else { None });
+    let close = p.find(|t| {
+        if let Target::TabClose(i) = t {
+            Some(*i)
+        } else {
+            None
+        }
+    });
+    let show = p.find(|t| {
+        if let Target::Tab(i) = t {
+            Some(*i)
+        } else {
+            None
+        }
+    });
     let active = |i: usize| tabs(app).is_some_and(|t| t.index() == i);
     match (close, show) {
         // `×` of another tab: the document on the screen stays (TABS-20).
@@ -159,7 +233,9 @@ fn msg_of(app: &App, change: &TabChange) -> Option<TabsMsg> {
         TabChange::Step(by) => Some(TabsMsg::Step(*by)),
         TabChange::Close => Some(TabsMsg::Close),
         TabChange::Show(i) => Some(TabsMsg::Show(*i)),
-        TabChange::Open { path, .. } => Some(TabsMsg::Open(crate::core::app::version::doc_key(app, path))),
+        TabChange::Open { path, .. } => {
+            Some(TabsMsg::Open(crate::core::app::version::doc_key(app, path)))
+        }
         TabChange::Jump(_) => None,
     }
 }
@@ -189,7 +265,9 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
     }
     // The open document and its place go into the active tab before it changes (TABS-4, TABS-16).
     crate::core::app::find::track_recent(app, cmds);
-    let Some(msg) = msg_of(app, &change) else { return };
+    let Some(msg) = msg_of(app, &change) else {
+        return;
+    };
     let opens = matches!(change, TabChange::Open { .. });
     if tabs_msg(app, cmds, msg) == TabsOut::Same && !opens {
         return;
@@ -197,7 +275,11 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
     show_active_tab(app, cmds);
     if let TabChange::Open { line, .. } = change {
         if let Some(line) = line {
-            crate::core::app::files::when_open(app, cmds, Place::LinkLine(line.saturating_sub(1) as usize));
+            crate::core::app::files::when_open(
+                app,
+                cmds,
+                Place::LinkLine(line.saturating_sub(1) as usize),
+            );
         }
         app.focus = Focus::Note;
     }
@@ -208,16 +290,30 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
 /// keeps the new tabs (TABS-8, TABS-13). A file that is not there says so when the runtime
 /// answers.
 fn show_active_tab(app: &mut App, cmds: &mut Commands) {
-    let Some(doc) = tabs(app).and_then(Tabs::active).cloned() else { return };
+    let Some(doc) = tabs(app).and_then(Tabs::active).cloned() else {
+        return;
+    };
     let p = crate::core::app::version::session_path(app, &app.cfg.root.join(&doc.path));
     if app.docs.files().current() != Some(&p) || app.docs.files().opening().is_some() {
         crate::core::app::files::open_file(app, cmds, p.clone());
     }
     // The runtime tells whether the path is a file at this moment, with no read of its content:
     // the facts of the last look can be old (TABS-4).
-    cmds.push(Cmd::Read { why: Why::Tab(p.clone()), source: crate::docs::disk::Source::IsFile(p) });
+    cmds.push(Cmd::Read {
+        why: Why::Tab(p.clone()),
+        source: crate::docs::disk::Source::IsFile(p),
+    });
     if app.docs.writer().mode() == Mode::Read {
-        crate::core::app::files::when_open(app, cmds, Place::At { scroll: doc.scroll, row: doc.row, col: doc.col, text: doc.text });
+        crate::core::app::files::when_open(
+            app,
+            cmds,
+            Place::At {
+                scroll: doc.scroll,
+                row: doc.row,
+                col: doc.col,
+                text: doc.text,
+            },
+        );
     }
     crate::core::app::cmd::save_state(app, cmds);
 }
@@ -227,7 +323,10 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
 /// look found missing, is read again: the tab shows it as it is now (TABS-4).
 pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: bool) {
     let key = crate::core::app::version::doc_key(app, path);
-    if tabs(app).and_then(Tabs::active).is_none_or(|doc| doc.path != key) {
+    if tabs(app)
+        .and_then(Tabs::active)
+        .is_none_or(|doc| doc.path != key)
+    {
         return;
     }
     if !there {
@@ -240,13 +339,15 @@ pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: b
 /// A tab of a file outside the checkout of the session and outside the notes folder (TABS-6).
 pub fn tab_outside(app: &App, path: &str) -> bool {
     let p = crate::core::app::version::lexical(&app.cfg.root.join(path));
-    crate::core::app::version::doc_rel(app, &p).is_none() && !p.starts_with(&app.docs.files().store().dir)
+    crate::core::app::version::doc_rel(app, &p).is_none()
+        && !p.starts_with(&app.docs.files().store().dir)
 }
 
 /// The paths of the tabs of the active session and the active index; the active tab holds the
 /// document on the screen, also before the tick writes it (TABS-4).
 pub(crate) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
-    let crate::core::tabs::View { mut paths, active } = tabs(app).map(Tabs::view).unwrap_or_default();
+    let crate::core::tabs::View { mut paths, active } =
+        tabs(app).map(Tabs::view).unwrap_or_default();
     match (shown_tab(app, pass), paths.get_mut(active)) {
         (Some(live), Some(p)) => *p = live,
         (Some(live), None) => paths.push(live),
@@ -270,9 +371,15 @@ pub(crate) fn clean_keys(app: &App, state: &mut crate::setup::state::State) {
     };
     for tabs in state.session_tabs.values_mut() {
         tabs.docs.iter_mut().for_each(|d| key(&mut d.path));
-        tabs.history.places.iter_mut().for_each(|v| key(&mut v.place.path));
+        tabs.history
+            .places
+            .iter_mut()
+            .for_each(|v| key(&mut v.place.path));
     }
-    state.session_docs.values_mut().for_each(|d| key(&mut d.path));
+    state
+        .session_docs
+        .values_mut()
+        .for_each(|d| key(&mut d.path));
 }
 
 #[path = "tab_colors.rs"]

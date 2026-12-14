@@ -27,7 +27,11 @@ pub(super) struct Ask {
 
 /// A write whose name a held move goes to: its path, its text, its base, whether it waits on the
 /// write before it, and whether it is of a new note.
-pub(super) type HeldWrite = (PathBuf, crate::text::shared::Shared, (Option<crate::text::shared::Shared>, bool, bool));
+pub(super) type HeldWrite = (
+    PathBuf,
+    crate::text::shared::Shared,
+    (Option<crate::text::shared::Shared>, bool, bool),
+);
 
 /// A held write, with the move whose answer it waits for, as its old and new names, and the name
 /// under which the writes count it.
@@ -38,19 +42,33 @@ pub(super) type Waits = (HeldWrite, (PathBuf, PathBuf), PathBuf);
 /// B4B-93); the moves that the disk refused during a quit, for the words after the exit
 /// (B4B-90, B4B-95); and the moves of the tree that wait for their answers (B4B-221, B4B-222).
 #[derive(Default)]
-pub(super) struct Moves(pub(super) Vec<Ask>, pub(super) Vec<Waits>, pub(super) Vec<String>, pub(super) Vec<(PathBuf, PathBuf)>);
+pub(super) struct Moves(
+    pub(super) Vec<Ask>,
+    pub(super) Vec<Waits>,
+    pub(super) Vec<String>,
+    pub(super) Vec<(PathBuf, PathBuf)>,
+);
 
 impl Moves {
     /// The core asked for the move of `old` to `new`; it goes to the runtime now unless a waiting
     /// move goes to `old`.
     pub(super) fn asked(&mut self, old: &Path, new: &Path) {
         let sent = !self.goes_to(old);
-        self.0.push(Ask { old: old.to_path_buf(), new: new.to_path_buf(), sent, as_sent: (old.to_path_buf(), new.to_path_buf()) });
+        self.0.push(Ask {
+            old: old.to_path_buf(),
+            new: new.to_path_buf(),
+            sent,
+            as_sent: (old.to_path_buf(), new.to_path_buf()),
+        });
     }
 
     /// The runtime answered the move of `old` to `target`, done or refused: it waits no more.
     pub(super) fn answered(&mut self, old: &Path, target: &Path) {
-        if let Some(at) = self.0.iter().position(|ask| ask.old == old && ask.new == target) {
+        if let Some(at) = self
+            .0
+            .iter()
+            .position(|ask| ask.old == old && ask.new == target)
+        {
             self.0.remove(at);
         }
     }
@@ -72,7 +90,11 @@ impl Moves {
     /// of the asks after that move: each held move that leaves the name where the one before it
     /// goes, also a name that the chain had before (B4B-260).
     pub(super) fn held_after(&self, path: &Path) -> Vec<(PathBuf, PathBuf)> {
-        let start = self.0.iter().position(|ask| ask.sent && ask.new == path).map_or(0, |at| at + 1);
+        let start = self
+            .0
+            .iter()
+            .position(|ask| ask.sent && ask.new == path)
+            .map_or(0, |at| at + 1);
         let mut chain: Vec<(PathBuf, PathBuf)> = Vec::new();
         for ask in self.0[start..].iter().filter(|ask| !ask.sent) {
             if ask.old == chain.last().map_or(path, |(_, new)| new.as_path()) {
@@ -95,7 +117,11 @@ impl Moves {
     /// The last held move that goes to the name `path` or to a folder of it: a write there waits
     /// for its answer, or the file that it makes stops the move (B4B-82, B4B-92).
     pub(super) fn held_over(&self, path: &Path) -> Option<(PathBuf, PathBuf)> {
-        self.0.iter().rev().find(|ask| !ask.sent && path.starts_with(&ask.new)).map(|ask| (ask.old.clone(), ask.new.clone()))
+        self.0
+            .iter()
+            .rev()
+            .find(|ask| !ask.sent && path.starts_with(&ask.new))
+            .map(|ask| (ask.old.clone(), ask.new.clone()))
     }
 
     /// The write waits for the answer of the move `after`.
@@ -112,7 +138,9 @@ impl Moves {
     /// The move of `old` to `new` is done: the writes that waited for it go now, under their names
     /// (B4B-93).
     fn writes_after(&mut self, old: &Path, new: &Path) -> Vec<HeldWrite> {
-        let (now, later): (Vec<Waits>, Vec<Waits>) = std::mem::take(&mut self.1).into_iter().partition(|(_, after, _)| after.0 == old && after.1 == new);
+        let (now, later): (Vec<Waits>, Vec<Waits>) = std::mem::take(&mut self.1)
+            .into_iter()
+            .partition(|(_, after, _)| after.0 == old && after.1 == new);
         self.1 = later;
         now.into_iter().map(|(write, ..)| write).collect()
     }
@@ -121,13 +149,21 @@ impl Moves {
     /// where its file is now, `new` in its path changed to `old`; it waits again for a waiting move
     /// to that name, else it goes now (B4B-90). The writes that go, each with the name that it had.
     pub(super) fn writes_back(&mut self, old: &Path, new: &Path) -> Vec<(PathBuf, HeldWrite)> {
-        let (back, later): (Vec<Waits>, Vec<Waits>) = std::mem::take(&mut self.1).into_iter().partition(|(_, after, _)| after.0 == old && after.1 == new);
+        let (back, later): (Vec<Waits>, Vec<Waits>) = std::mem::take(&mut self.1)
+            .into_iter()
+            .partition(|(_, after, _)| after.0 == old && after.1 == new);
         self.1 = later;
         let mut go = Vec::new();
         for ((path, body, base), _, asked) in back {
             let at = under(old, path.strip_prefix(new).unwrap_or(&path));
             let write = (at.clone(), body, base);
-            match self.0.iter().rev().find(|ask| at.starts_with(&ask.new)).map(|ask| (ask.old.clone(), ask.new.clone())) {
+            match self
+                .0
+                .iter()
+                .rev()
+                .find(|ask| at.starts_with(&ask.new))
+                .map(|ask| (ask.old.clone(), ask.new.clone()))
+            {
                 Some(after) => self.1.push((write, after, asked)),
                 None => go.push((asked, write)),
             }
@@ -143,13 +179,18 @@ impl Moves {
     /// A waiting move goes to the name `path`, or to a name inside the folder `path`, or `path` is
     /// inside the name that a waiting move goes to (S76-40, S76-41).
     pub(super) fn goes_under(&self, path: &Path) -> bool {
-        self.0.iter().any(|ask| ask.new.starts_with(path) || path.starts_with(&ask.new))
+        self.0
+            .iter()
+            .any(|ask| ask.new.starts_with(path) || path.starts_with(&ask.new))
     }
 
     /// The name where the waiting moves take the file of `path`, one after the other; none when
     /// they take it nowhere else.
     pub(super) fn to(&self, path: &Path) -> Option<PathBuf> {
-        let at = self.0.iter().fold(path, |at, ask| if ask.old == at { &ask.new } else { at });
+        let at = self
+            .0
+            .iter()
+            .fold(path, |at, ask| if ask.old == at { &ask.new } else { at });
         (at != path).then(|| at.to_path_buf())
     }
 }
@@ -163,7 +204,10 @@ pub(super) fn files_said(docs: &mut Docs, effect: crate::core::app::Effect) -> V
 /// A held write whose move went back goes under the name where its file is: its writes follow it
 /// from the name `was` that they had (B4B-90).
 pub(super) fn send_back(docs: &mut Docs, was: PathBuf, write: HeldWrite) -> Out {
-    let said = docs.writes_update(crate::core::writes::Msg::Renamed { old: was, new: write.0.clone() });
+    let said = docs.writes_update(crate::core::writes::Msg::Renamed {
+        old: was,
+        new: write.0.clone(),
+    });
     debug_assert!(said.is_empty(), "a rename tells nothing: {said:?}");
     docs.send_held(write)
 }
@@ -187,8 +231,16 @@ impl Docs {
     /// The moves that wait for their answers, as their old and new names, in the order of their
     /// asks: the exit names them when it gives them up (S76-38). With `sent` false only the held
     /// ones, which never went to the runtime.
-    pub(crate) fn moves_waiting(&self, sent: bool) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
-        self.moving.0.iter().filter(|ask| sent || !ask.sent).map(|ask| (ask.old.clone(), ask.new.clone())).collect()
+    pub(crate) fn moves_waiting(
+        &self,
+        sent: bool,
+    ) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
+        self.moving
+            .0
+            .iter()
+            .filter(|ask| sent || !ask.sent)
+            .map(|ask| (ask.old.clone(), ask.new.clone()))
+            .collect()
     }
 
     /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
@@ -204,7 +256,10 @@ impl Docs {
     }
 
     /// The moves that wait for the move to `path`, in order (S76-34).
-    pub(crate) fn held_after(&self, path: &std::path::Path) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
+    pub(crate) fn held_after(
+        &self,
+        path: &std::path::Path,
+    ) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
         self.moving.held_after(path)
     }
 
@@ -218,13 +273,30 @@ impl Docs {
         // The writes that waited for the move that is done go now, on the file that it moved
         // (B4B-82, B4B-93).
         let done = match &effect {
-            crate::core::app::Effect::Followed { old, target } => self.moving.writes_after(old, target),
+            crate::core::app::Effect::Followed { old, target } => {
+                self.moving.writes_after(old, target)
+            }
             _ => Vec::new(),
         };
-        let writes: Vec<Out> = done.into_iter().map(|write| self.send_held(write)).collect();
+        let writes: Vec<Out> = done
+            .into_iter()
+            .map(|write| self.send_held(write))
+            .collect();
         let effect = self.moved(effect);
-        let moves = held.into_iter().map(|(old, target)| Out::Cmd(crate::core::app::Cmd::File(crate::core::app::FileOp::Move { old, target, done: None })));
-        loads::said(self, effect).into_iter().chain(moves).chain(writes).collect()
+        let moves = held.into_iter().map(|(old, target)| {
+            Out::Cmd(crate::core::app::Cmd::File(
+                crate::core::app::FileOp::Move {
+                    old,
+                    target,
+                    done: None,
+                },
+            ))
+        });
+        loads::said(self, effect)
+            .into_iter()
+            .chain(moves)
+            .chain(writes)
+            .collect()
     }
 
     /// A held write goes to the runtime: a request that the writes count, as a command in the part
@@ -264,19 +336,38 @@ impl Docs {
         if editors {
             self.follow_writes(old.clone(), new.clone());
         }
-        let said = self.work.update(crate::core::work::Msg::VisitMoved { old, new });
+        let said = self
+            .work
+            .update(crate::core::work::Msg::VisitMoved { old, new });
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 
     /// The editors and the writes that wait follow a moved file. They tell nothing for a move.
     fn follow_writes(&mut self, old: std::path::PathBuf, new: std::path::PathBuf) {
-        let mut said: Vec<Out> = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(super::editor_said).collect();
-        said.extend(self.writes_update(crate::core::writes::Msg::Renamed { old, new }).into_iter().map(Out::Writes));
+        let mut said: Vec<Out> = crate::core::editor::update(
+            &mut self.writer,
+            crate::core::editor::Msg::Moved {
+                old: old.clone(),
+                new: new.clone(),
+            },
+        )
+        .into_iter()
+        .map(super::editor_said)
+        .collect();
+        said.extend(
+            self.writes_update(crate::core::writes::Msg::Renamed { old, new })
+                .into_iter()
+                .map(Out::Writes),
+        );
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 }
 
 /// The path `rest` inside `base`; `base` itself for an empty `rest`, with no separator at its end.
 pub(super) fn under(base: &Path, rest: &Path) -> PathBuf {
-    if rest.as_os_str().is_empty() { base.to_path_buf() } else { base.join(rest) }
+    if rest.as_os_str().is_empty() {
+        base.to_path_buf()
+    } else {
+        base.join(rest)
+    }
 }

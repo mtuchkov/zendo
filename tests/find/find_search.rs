@@ -472,15 +472,14 @@ async fn the_tree_filter_takes_a_regex() {
     alt(&mut a, 'b');
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('`'));
-    assert!(a.docs.files().filtering());
+    assert!(a.docs.tree_view().filter.is_some());
     typ(&mut a, "-[0-9]");
-    assert!(a.docs.files().tree().rows().is_empty(), "words");
+    assert!(a.docs.tree_view().rows.is_empty(), "words");
     alt(&mut a, 'r');
     let rows: Vec<String> = a
         .docs
-        .files()
-        .tree()
-        .rows()
+        .tree_view()
+        .rows
         .iter()
         .map(|r| r.rel.display().to_string())
         .collect();
@@ -488,10 +487,7 @@ async fn the_tree_filter_takes_a_regex() {
     let screen = draw(&mut a, 140, 40);
     assert!(screen.iter().any(|l| l.contains("[.*]")), "the button");
     click_regex(&mut a);
-    assert!(
-        a.docs.files().tree().rows().is_empty(),
-        "a click turns it off"
-    );
+    assert!(a.docs.tree_view().rows.is_empty(), "a click turns it off");
     let _ = std::fs::remove_dir_all(&root);
 }
 

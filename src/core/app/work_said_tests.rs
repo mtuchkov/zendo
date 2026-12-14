@@ -150,10 +150,7 @@ fn the_root_does_what_the_docs_group_tells() {
     crate::core::app::files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::KeepLog {
-            rel: "a.md".into(),
-            at: chrono::Local::now(),
-        },
+        crate::core::docs::Msg::KeepLog { rel: "a.md".into() },
     );
     assert!(
         crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))
@@ -269,7 +266,7 @@ fn the_delta_reads_main_for_the_main_base() {
     crate::core::app::tree::tree(
         &mut app,
         &mut cmds,
-        crate::core::app::TreeMsg::SetBase {
+        crate::core::tree::Msg::SetBase {
             dir: ".worktrees/1".into(),
             name: "topic".into(),
         },

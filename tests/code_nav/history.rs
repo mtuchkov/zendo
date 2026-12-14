@@ -25,10 +25,20 @@ fn documents(root: &Path) {
 
 /// zendo with the notes in `notes`, the mock server of `p` ready.
 async fn ready_with_notes(p: &Mock) -> App {
-    let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n", p.command(), json!(p.root));
-    let cfg = zendo::core::app::Config { notes_dir: p.root.join("notes"), ..p.config_with(&lsp) };
+    let lsp = format!(
+        "[lsp.rust]\ncommand = {}\non = [{}]\n",
+        p.command(),
+        json!(p.root)
+    );
+    let cfg = zendo::core::app::Config {
+        notes_dir: p.root.join("notes"),
+        ..p.config_with(&lsp)
+    };
     let mut a = App::new(cfg).unwrap();
-    until(&mut a, "the server is ready", |a| rust(a, &a.cfg.root) == State::Ready).await;
+    until(&mut a, "the server is ready", |a| {
+        rust(a, &a.cfg.root) == State::Ready
+    })
+    .await;
     a
 }
 
@@ -47,7 +57,12 @@ async fn place(a: &mut App, root: &Path, doc: &str) -> (String, (usize, usize)) 
 // of `docs` and code, each to the place where the user left it.
 #[tokio::test]
 async fn back_and_forward_go_through_documents_notes_and_code() {
-    let p = mock("history-walk", |root| vec![("textDocument/definition", location(root, "src/store.rs", 6, 11))]);
+    let p = mock("history-walk", |root| {
+        vec![(
+            "textDocument/definition",
+            location(root, "src/store.rs", 6, 11),
+        )]
+    });
     documents(&p.root);
     let mut a = ready_with_notes(&p).await;
     a.open_file(p.root.join("notes/a.md"));
@@ -63,19 +78,41 @@ async fn back_and_forward_go_through_documents_notes_and_code() {
     key(&mut a, KeyCode::Char('g'));
     key(&mut a, KeyCode::Char('d'));
     let store = place(&mut a, &p.root, "src/store.rs").await;
-    assert_eq!(store, ("src/store.rs".to_string(), (6, 11)), "the definition");
+    assert_eq!(
+        store,
+        ("src/store.rs".to_string(), (6, 11)),
+        "the definition"
+    );
     let ctrl_o = |a: &mut App| press(a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     let alt_right = |a: &mut App| press(a, KeyCode::Right, KeyModifiers::ALT);
     ctrl_o(&mut a);
-    assert_eq!(place(&mut a, &p.root, "src/main.rs").await, ("src/main.rs".to_string(), name), "back at the name");
+    assert_eq!(
+        place(&mut a, &p.root, "src/main.rs").await,
+        ("src/main.rs".to_string(), name),
+        "back at the name"
+    );
     ctrl_o(&mut a);
-    assert_eq!(place(&mut a, &p.root, "docs/b.md").await, ("docs/b.md".to_string(), doc), "back at the link to the code");
+    assert_eq!(
+        place(&mut a, &p.root, "docs/b.md").await,
+        ("docs/b.md".to_string(), doc),
+        "back at the link to the code"
+    );
     ctrl_o(&mut a);
-    assert_eq!(place(&mut a, &p.root, "notes/a.md").await, ("notes/a.md".to_string(), note), "back at the link in the note");
+    assert_eq!(
+        place(&mut a, &p.root, "notes/a.md").await,
+        ("notes/a.md".to_string(), note),
+        "back at the link in the note"
+    );
     alt_right(&mut a);
-    assert_eq!(place(&mut a, &p.root, "docs/b.md").await, ("docs/b.md".to_string(), doc));
+    assert_eq!(
+        place(&mut a, &p.root, "docs/b.md").await,
+        ("docs/b.md".to_string(), doc)
+    );
     alt_right(&mut a);
-    assert_eq!(place(&mut a, &p.root, "src/main.rs").await, ("src/main.rs".to_string(), name));
+    assert_eq!(
+        place(&mut a, &p.root, "src/main.rs").await,
+        ("src/main.rs".to_string(), name)
+    );
 }
 
 /// The user puts the read cursor on the link `text` and follows it with a ctrl-click: the place of
@@ -97,8 +134,19 @@ fn session_key(a: &mut App, n: u8) {
 
 /// A repository of this test with the documents of the history, the notes in `notes`.
 fn repository(name: &str) -> (std::path::PathBuf, App) {
-    let root = repo(&format!("history-{name}"), &[("notes/a.md", NOTE), ("docs/b.md", DOC), ("src/main.rs", "fn main() {}\n")]);
-    let a = App::new(zendo::core::app::Config { notes_dir: root.join("notes"), ..config(&root) }).unwrap();
+    let root = repo(
+        &format!("history-{name}"),
+        &[
+            ("notes/a.md", NOTE),
+            ("docs/b.md", DOC),
+            ("src/main.rs", "fn main() {}\n"),
+        ],
+    );
+    let a = App::new(zendo::core::app::Config {
+        notes_dir: root.join("notes"),
+        ..config(&root)
+    })
+    .unwrap();
     (root, a)
 }
 
@@ -118,12 +166,20 @@ async fn each_session_has_its_own_history() {
     a.focus_on(Focus::Note);
     let before = (current(&a, &root), read_cursor(&mut a));
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!((current(&a, &root), read_cursor(&mut a)), before, "nothing moves in session 2");
+    assert_eq!(
+        (current(&a, &root), read_cursor(&mut a)),
+        before,
+        "nothing moves in session 2"
+    );
     session_key(&mut a, 1);
     a.focus_on(Focus::Note);
     shows(&mut a, &root, "docs/b.md").await;
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(place(&mut a, &root, "notes/a.md").await, ("notes/a.md".to_string(), link), "back to the link in session 1");
+    assert_eq!(
+        place(&mut a, &root, "notes/a.md").await,
+        ("notes/a.md".to_string(), link),
+        "back to the link in session 1"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -140,11 +196,18 @@ async fn the_history_stays_after_a_restart() {
     shows(&mut a, &root, "docs/b.md").await;
     a.tick();
     drop(a);
-    let mut a = App::new(zendo::core::app::Config { notes_dir: root.join("notes"), ..config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config {
+        notes_dir: root.join("notes"),
+        ..config(&root)
+    })
+    .unwrap();
     a.focus_on(Focus::Note);
     shows(&mut a, &root, "docs/b.md").await;
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
-    assert_eq!(place(&mut a, &root, "notes/a.md").await, ("notes/a.md".to_string(), link));
+    assert_eq!(
+        place(&mut a, &root, "notes/a.md").await,
+        ("notes/a.md".to_string(), link)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -162,7 +225,9 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from("docs/b.md")));
+    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
+        "docs/b.md",
+    )));
     key(&mut a, KeyCode::Enter);
     shows(&mut a, &root, "docs/b.md").await;
     for _ in 0..3 {
@@ -175,11 +240,25 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
     press(&mut a, KeyCode::Char(','), KeyModifiers::ALT);
     shows(&mut a, &root, "docs/b.md").await;
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(place(&mut a, &root, "notes/a.md").await, ("notes/a.md".to_string(), left), "back from the open of the tree");
+    assert_eq!(
+        place(&mut a, &root, "notes/a.md").await,
+        ("notes/a.md".to_string(), left),
+        "back from the open of the tree"
+    );
     press(&mut a, KeyCode::Right, KeyModifiers::ALT);
-    assert_eq!(place(&mut a, &root, "docs/b.md").await, ("docs/b.md".to_string(), b), "forward, where the user left it");
-    let (places, at) = zendo::core::app::note_tabs::tabs(&a).map(|t| (t.history().places().0.len(), t.history().places().1)).unwrap();
-    assert_eq!((places, at), (2, 1), "the change of the tab and the cursor moves added nothing");
+    assert_eq!(
+        place(&mut a, &root, "docs/b.md").await,
+        ("docs/b.md".to_string(), b),
+        "forward, where the user left it"
+    );
+    let (places, at) = zendo::core::app::note_tabs::tabs(&a)
+        .map(|t| (t.history().places().0.len(), t.history().places().1))
+        .unwrap();
+    assert_eq!(
+        (places, at),
+        (2, 1),
+        "the change of the tab and the cursor moves added nothing"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -187,7 +266,10 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
 /// line of the last look, with the end of its time; else 0. `seen` becomes the flash line of now.
 fn gone_said(a: &App, seen: &mut Option<(String, std::time::Instant)>) -> usize {
     let now = a.status.view().said.zip(a.status.ends_at());
-    let new = now != *seen && now.as_ref().is_some_and(|(text, _)| text.contains("is gone"));
+    let new = now != *seen
+        && now
+            .as_ref()
+            .is_some_and(|(text, _)| text.contains("is gone"));
     *seen = now;
     usize::from(new)
 }
@@ -211,8 +293,16 @@ async fn a_gone_document_is_skipped() {
     let (mut seen, mut said) = (a.status.view().said.zip(a.status.ends_at()), 0);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     said += gone_said(&a, &mut seen);
-    assert!(seen.as_ref().is_some_and(|(text, _)| text.contains("docs/b.md is gone")), "{seen:?}");
-    assert_eq!(place(&mut a, &root, "notes/a.md").await, ("notes/a.md".to_string(), link), "past the gone document");
+    assert!(
+        seen.as_ref()
+            .is_some_and(|(text, _)| text.contains("docs/b.md is gone")),
+        "{seen:?}"
+    );
+    assert_eq!(
+        place(&mut a, &root, "notes/a.md").await,
+        ("notes/a.md".to_string(), link),
+        "past the gone document"
+    );
     said += gone_said(&a, &mut seen);
     // Once: forward and back again pass no place of the gone document, and say nothing new.
     press(&mut a, KeyCode::Right, KeyModifiers::ALT);
@@ -243,9 +333,17 @@ async fn an_open_from_find_is_a_move() {
     key(&mut a, KeyCode::Enter);
     shows(&mut a, &root, "docs/b.md").await;
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(place(&mut a, &root, "notes/a.md").await, ("notes/a.md".to_string(), left), "back from the open of find");
+    assert_eq!(
+        place(&mut a, &root, "notes/a.md").await,
+        ("notes/a.md".to_string(), left),
+        "back from the open of find"
+    );
     press(&mut a, KeyCode::Right, KeyModifiers::ALT);
-    assert_eq!(place(&mut a, &root, "docs/b.md").await.0, "docs/b.md", "forward to the document of find");
+    assert_eq!(
+        place(&mut a, &root, "docs/b.md").await.0,
+        "docs/b.md",
+        "forward to the document of find"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -261,11 +359,16 @@ async fn an_open_from_the_notes_list_is_a_move() {
     let left = read_cursor(&mut a);
     key(&mut a, KeyCode::Char('o'));
     draw(&mut a, 120, 30);
-    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from("notes/a.md")));
+    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
+        "notes/a.md",
+    )));
     key(&mut a, KeyCode::Enter);
     shows(&mut a, &root, "notes/a.md").await;
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(place(&mut a, &root, "docs/b.md").await, ("docs/b.md".to_string(), left), "back from the open of the notes list");
+    assert_eq!(
+        place(&mut a, &root, "docs/b.md").await,
+        ("docs/b.md".to_string(), left),
+        "back from the open of the notes list"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
-

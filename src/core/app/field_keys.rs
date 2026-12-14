@@ -79,11 +79,7 @@ pub(crate) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -
             crate::core::app::find::run_again(app, cmds)
         }
         super::overlays::Panel::Overlay(_) => {}
-        super::overlays::Panel::Pane(_) => drop(super::tree::tree(
-            app,
-            cmds,
-            crate::core::app::TreeMsg::FilterChanged,
-        )),
+        super::overlays::Panel::Pane(_) => super::tree::filter_changed(app, cmds),
     }
     true
 }
@@ -148,7 +144,7 @@ fn field_now(app: &App) -> Option<FieldOf> {
         Panel::Overlay(Overlay::FilePrompt) => Some(FieldOf::Prompt),
         Panel::Overlay(Overlay::Find) => Some(FieldOf::Find),
         Panel::Pane(_)
-            if app.docs.files().filtering()
+            if app.docs.tree_view().filter.is_some()
                 && crate::core::app::input::key_pane(app) == crate::keys::Pane::Tree =>
         {
             Some(FieldOf::Filter)

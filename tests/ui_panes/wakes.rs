@@ -133,7 +133,7 @@ async fn a_tree_that_was_never_filled_is_scanned_at_a_wake() {
     a.arrange(|app| app.state.tree = true);
     assert!(timer(&a, "tree").is_some(), "the tree shows and has no rows");
     let (commands, _) = run_out(&mut a, "tree");
-    assert!(commands.iter().any(|c| matches!(c, Cmd::ScanTree(_))), "the wake asks for the scan: {commands:?}");
+    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(zendo::core::docs::Cmd::Tree(zendo::core::tree::Cmd::ScanTree(_))))), "the wake asks for the scan: {commands:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -7,7 +7,8 @@ use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::Focus;
 
 const STRUCTURE: &str = "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\ntemplate = \"docs/templates/spec.md\"\n";
-const TEMPLATE: &str = "---\nstatus: draft\n---\n\n# Title of the specification\n\n## Requirements\n";
+const TEMPLATE: &str =
+    "---\nstatus: draft\n---\n\n# Title of the specification\n\n## Requirements\n";
 
 fn files() -> Vec<(&'static str, &'static str)> {
     vec![
@@ -27,14 +28,23 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    let row = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
-    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
+    let row = a
+        .docs
+        .tree_view()
+        .rows
+        .iter()
+        .position(|r| r.rel.ends_with("docs/specs"))
+        .expect("the specs row");
+    a.tree(zendo::core::tree::Msg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
     let text = std::fs::read_to_string(root.join("docs/specs/audit-log.md")).unwrap();
     assert!(text.starts_with("---\nstatus: draft\n---"), "{text}");
-    assert!(text.contains("# Audit log\n") && text.contains("## Requirements"), "{text}");
+    assert!(
+        text.contains("# Audit log\n") && text.contains("## Requirements"),
+        "{text}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -46,15 +56,31 @@ async fn ctrl_t_suggests_only_templates() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 't');
-    let hits: Vec<String> = zendo::core::app::info::composer(&a).at().as_ref().expect("the suggestions").hits.iter().map(|p| p.display().to_string()).collect();
+    let hits: Vec<String> = zendo::core::app::info::composer(&a)
+        .at()
+        .as_ref()
+        .expect("the suggestions")
+        .hits
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect();
     assert_eq!(hits.len(), 2, "{hits:?}");
-    assert!(hits.iter().all(|h| h.starts_with("docs/templates/")), "{hits:?}");
+    assert!(
+        hits.iter().all(|h| h.starts_with("docs/templates/")),
+        "{hits:?}"
+    );
     typ(&mut a, "spec");
     key(&mut a, KeyCode::Tab);
     assert!(zendo::core::app::info::composer(&a).at().is_none());
-    let chip = zendo::core::app::info::composer(&a).chips().last().expect("a chip");
+    let chip = zendo::core::app::info::composer(&a)
+        .chips()
+        .last()
+        .expect("a chip");
     let ctx = chip.context.as_deref().unwrap_or_default();
-    assert!(ctx.contains("docs/templates/spec.md") && ctx.contains("docs/specs"), "{ctx}");
+    assert!(
+        ctx.contains("docs/templates/spec.md") && ctx.contains("docs/specs"),
+        "{ctx}"
+    );
     assert!(chip.attach.is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -69,14 +95,24 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    let row = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
-    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
+    let row = a
+        .docs
+        .tree_view()
+        .rows
+        .iter()
+        .position(|r| r.rel.ends_with("docs/specs"))
+        .expect("the specs row");
+    a.tree(zendo::core::tree::Msg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
     a.tick();
     let new = root.join("docs/specs/audit-log.md");
-    assert_eq!((a.docs.writer().mode(), a.docs.writer().path()), (zendo::core::editor::Mode::Write, Some(&new)), "write mode on the new file");
+    assert_eq!(
+        (a.docs.writer().mode(), a.docs.writer().path()),
+        (zendo::core::editor::Mode::Write, Some(&new)),
+        "write mode on the new file"
+    );
     assert_eq!(a.docs.files().current(), Some(&new));
     let _ = std::fs::remove_dir_all(&root);
 }

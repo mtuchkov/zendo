@@ -36,7 +36,7 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     crate::core::app::steps::drop_step_read(app, cmds);
     // The checkout of the session and its last document can be new or gone: the look tells,
     // and the screen follows the session with its answer (`disk_seen`).
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::FollowAtLook));
     crate::core::app::files::look_now(app, cmds);
     save_drafts(app, cmds);
     // The tree lists the checkout of the session at once, as the model knows it (FILES-32).
@@ -264,3 +264,16 @@ pub(crate) fn label_of(outs: Vec<crate::core::app::ComposerOut>) -> String {
 #[path = "chat_prompt.rs"]
 mod prompt;
 use prompt::prompt_text;
+
+/// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
+pub(crate) fn attach_tree_file(app: &mut App, cmds: &mut Commands, rel: Option<PathBuf>) {
+    let Some(rel) = rel else {
+        return crate::core::app::info::flash(app, "select a file first");
+    };
+    attach(app, cmds, Attachment::of(app.cfg.root.join(rel)));
+    let back = app.focus;
+    open_panel(app, cmds);
+    if app.agent.view().shown() {
+        app.focus = back;
+    }
+}

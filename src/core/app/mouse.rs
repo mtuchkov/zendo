@@ -155,13 +155,9 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
         crate::core::app::tree::fold_all(app, cmds, open);
     } else if let Some(to) = p.find(|t| if let Target::TreeMove(to) = t { Some(to.clone()) } else { None }) {
         // FILES-86: `[→]` selects and opens the new place of a move; `[←]` selects the old one.
-        let opens = !app.docs.files().tree().deleted.contains(&to);
-        super::tree::tree(app, cmds, crate::core::app::TreeMsg::Reveal(to));
-        if opens {
-            crate::core::app::tree::tree_activate(app, cmds, false);
-        }
+        crate::core::app::tree::go_to(app, cmds, to);
     } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
-        super::tree::tree(app, cmds, crate::core::app::TreeMsg::SelectRow(i));
+        super::tree::select_row(app, cmds, i);
         crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Tree, "preview");
         crate::core::app::tree::tree_activate(app, cmds, false);
     } else {
@@ -259,7 +255,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
     }
     crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
-        drop(super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scroll { up, n }));
+        super::tree::scroll(app, cmds, up, n);
         return;
     }
     match p.region().map(|(r, _)| r) {

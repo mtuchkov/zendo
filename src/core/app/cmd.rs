@@ -166,8 +166,6 @@ pub enum Cmd {
     LookAtDisk(crate::docs::disk::Look),
     /// A scan or a read of a byte range of a large document, off the loop (A6b draft).
     Large(crate::core::docs::large::LargeCmd),
-    /// Read `project-structure.toml` of `root`.
-    LoadStructure { root: PathBuf },
     /// Tell which files of `known` (path from `root`, hash of the text) have a different text now;
     /// the answer returns `ticket` (TICKET-4).
     HashFiles {
@@ -177,8 +175,6 @@ pub enum Cmd {
     },
     /// Make the hash of a text of the library, off the loop (BUDGET-1).
     HashNote { body: crate::text::shared::Shared },
-    /// Walk the files of the view of the file tree, or ask git for the changes of a worktree.
-    ScanTree(crate::docs::tree::Scan),
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).

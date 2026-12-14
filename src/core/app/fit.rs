@@ -8,7 +8,12 @@ use super::*;
 /// The result names the elements of the frame for the mouse: the runtime keeps them, and
 /// the model holds no place of a frame (MOUSE-2). A frame of another size than the model
 /// has stays empty: the message with the new size is on its way (LAYOUT-4).
-pub fn draw(app: &App, f: &mut ratatui::Frame, at: At, decor: &crate::text::decor::Decor) -> Vec<(Rect, Target)> {
+pub fn draw(
+    app: &App,
+    f: &mut ratatui::Frame,
+    at: At,
+    decor: &crate::text::decor::Decor,
+) -> Vec<(Rect, Target)> {
     if f.area().as_size() != app.screen {
         return Vec::new();
     }
@@ -28,7 +33,8 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     // A test changes the model with no message: the stack follows it before the draw.
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
-    app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
+    app.side
+        .update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
     // The heads of the notes that the fit and the draw lay take the rows of their recaps.
     crate::core::app::work::lay_recaps(app, cmds);
     // The screen is corrected with the note pane as its editor, also behind a float (FLOAT-8).
@@ -36,8 +42,16 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer().float().is_some() {
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         let rect = crate::core::ui::float_rect(app, &crate::core::ui::layout(app, Pass::Screen));
-        app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::FloatRect(rect)));
-        fit_write(app, cmds, Pass::Front, &crate::core::ui::layout(app, Pass::Front));
+        app.docs.update(
+            crate::core::docs::Msg::Editor(crate::core::editor::Msg::FloatRect(rect)),
+            app.now,
+        );
+        fit_write(
+            app,
+            cmds,
+            Pass::Front,
+            &crate::core::ui::layout(app, Pass::Front),
+        );
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a
     // float open (REKEY-30).
@@ -60,13 +74,20 @@ pub(crate) fn view_height(app: &App) -> usize {
 
 /// The panes on the screen, left to right.
 pub(crate) fn visible(app: &App) -> Vec<Focus> {
-    crate::core::ui::layout(app, Pass::Front).panes().iter().map(|(pane, _)| *pane).collect()
+    crate::core::ui::layout(app, Pass::Front)
+        .panes()
+        .iter()
+        .map(|(pane, _)| *pane)
+        .collect()
 }
 
 /// The width of the text of the chat input, for the moves up and down in it.
 pub(crate) fn input_width(app: &App) -> usize {
-    let chat = crate::core::ui::layout(app, Pass::Front).pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area));
-    chat.and_then(|places| places.rows).map_or(40, |rows| rows.in_w)
+    let chat = crate::core::ui::layout(app, Pass::Front)
+        .pane(Focus::Claude)
+        .map(|area| crate::core::ui::chat_places(app, area));
+    chat.and_then(|places| places.rows)
+        .map_or(40, |rows| rows.in_w)
 }
 
 /// Write mode of the editor as the screen has it now: its rows for the keys and the mouse.
@@ -75,35 +96,58 @@ pub(crate) fn written(app: &App, pass: Pass) -> crate::core::ui::WritePlan {
     crate::core::ui::write_plan(app, pass, lay.editor_area().unwrap_or_else(|| lay.main()))
 }
 
+#[path = "fit_chat.rs"]
+mod chat;
 #[path = "fit_model.rs"]
 mod model;
 #[path = "fit_place.rs"]
 mod place;
-#[path = "fit_chat.rs"]
-mod chat;
 pub(crate) use chat::{fit_shown, pane_height};
-use place::keep_text_place;
 pub(crate) use model::hold_document;
+use place::keep_text_place;
 
 /// Before a move of the cursor by `by` rows, the rows that it reaches are current, with half of the
 /// margin around them, so that the move counts the rows of the whole render; the model makes them
 /// current with the margin after them and a screen before them (DOC-25). In write mode the cursor is on the screen: the rows that it
 /// reaches are the screen moved by `by`.
 pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
-    let rows = |(lo, hi): (usize, usize), h: usize| (lo.saturating_sub(margin(h) / 2)..hi.saturating_add(margin(h) / 2), lo.saturating_sub(h)..hi.saturating_add(margin(h)));
+    let rows = |(lo, hi): (usize, usize), h: usize| {
+        (
+            lo.saturating_sub(margin(h) / 2)..hi.saturating_add(margin(h) / 2),
+            lo.saturating_sub(h)..hi.saturating_add(margin(h)),
+        )
+    };
     let scroll = app.docs.writer().view().scroll();
     if app.docs.writer().mode() == Mode::Write {
         let h = usize::from(written_column(app, Pass::Front).height);
-        let (check, rows) = rows((scroll.saturating_add_signed(by), (scroll + h).saturating_add_signed(by)), h);
+        let (check, rows) = rows(
+            (
+                scroll.saturating_add_signed(by),
+                (scroll + h).saturating_add_signed(by),
+            ),
+            h,
+        );
         model::written_rows_current(app, cmds, Pass::Front, check, rows);
         return;
     }
-    let Some(area) = crate::core::ui::layout(app, Pass::Front).note_area().filter(|_| app.sized) else { return };
+    let Some(area) = crate::core::ui::layout(app, Pass::Front)
+        .note_area()
+        .filter(|_| app.sized)
+    else {
+        return;
+    };
     let h = usize::from(crate::core::ui::read_area(app, area).1.height);
     let (check, rows) = rows(reached(app, by, h), h);
     if let Some(shown) = model::read_rows_current(app, cmds, Pass::Front, area, check, rows) {
         keep_text_place(app, cmds, Pass::Front, &shown);
-        reader(app, Pass::Front, crate::core::editor::read::Msg::Fit { rows: shown, height: h });
+        reader(
+            app,
+            Pass::Front,
+            crate::core::editor::read::Msg::Fit {
+                rows: shown,
+                height: h,
+            },
+        );
     }
 }
 
@@ -113,7 +157,9 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
 /// screen current before they move, as page keys to the end do (C5).
 fn reached(app: &App, by: isize, height: usize) -> (usize, usize) {
     let to = app.docs.writer().view().row().saturating_add_signed(by);
-    let last = app.docs.writer().document().map_or(usize::MAX, |d| (d.head_rows() + d.kept().totals().0).saturating_sub(1));
+    let last = app.docs.writer().document().map_or(usize::MAX, |d| {
+        (d.head_rows() + d.kept().totals().0).saturating_sub(1)
+    });
     match to {
         0 => (0, height),
         // The rows of the blocks at the end can grow as they render: the render goes on to the end.
@@ -144,7 +190,11 @@ pub fn text_width(app: &App) -> usize {
     let lay = crate::core::ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     let read = app.docs.writer().mode() != Mode::Write && app.docs.writer().float().is_none();
-    usize::from(if read { crate::core::ui::read_area(app, area).1.width } else { written_column(app, Pass::Front).width })
+    usize::from(if read {
+        crate::core::ui::read_area(app, area).1.width
+    } else {
+        written_column(app, Pass::Front).width
+    })
 }
 
 /// The words of the document on the screen, its word limit, and the row of the word after
@@ -156,7 +206,11 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
     }
     // The read view counts them from the blocks of the model (DOC-10).
     let lay = crate::core::ui::layout(app, Pass::Front);
-    let plan = crate::core::ui::read_plan(app, Pass::Front, lay.note_area().unwrap_or_else(|| lay.main()));
+    let plan = crate::core::ui::read_plan(
+        app,
+        Pass::Front,
+        lay.note_area().unwrap_or_else(|| lay.main()),
+    );
     (plan.word_count, plan.word_limit, plan.over_limit)
 }
 
@@ -164,10 +218,16 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
 /// and the width of read mode up to the screen and the margin (DOC-10): a switch from write mode
 /// renders no whole document. While the note pane does not show, they are made for the main area,
 /// the size that `shown` reads (DOC-9, BUDGET-1).
-pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> std::rc::Rc<crate::core::editor::Geometry> {
+pub(crate) fn read_model(
+    app: &mut App,
+    cmds: &mut Commands,
+) -> std::rc::Rc<crate::core::editor::Geometry> {
     let lay = crate::core::ui::layout(app, Pass::Front);
-    let area = app.sized.then(|| lay.note_area().unwrap_or_else(|| lay.main()));
-    area.and_then(|area| model::fit_document(app, cmds, Pass::Front, area)).unwrap_or_else(|| shown(app, Pass::Front))
+    let area = app
+        .sized
+        .then(|| lay.note_area().unwrap_or_else(|| lay.main()));
+    area.and_then(|area| model::fit_document(app, cmds, Pass::Front, area))
+        .unwrap_or_else(|| shown(app, Pass::Front))
 }
 
 /// The read view of the open document as the screen has it now: its rows for the keys and
@@ -182,11 +242,15 @@ pub fn shown(app: &App, pass: Pass) -> std::rc::Rc<crate::core::editor::Geometry
 fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
     // FILES-58: while the tree shows, it shows the open document, whatever changed it.
     if app.state.tree {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Tree(TreeMsg::FollowCurrent));
+        crate::core::app::tree::follow_current(app, cmds);
     }
     crate::core::app::work::review::drop_old_review(app, cmds);
     // The focus stays on a pane that is on the screen; the panes can depend on the focus.
-    let visible: Vec<Focus> = crate::core::ui::layout(app, pass).panes().iter().map(|(pane, _)| *pane).collect();
+    let visible: Vec<Focus> = crate::core::ui::layout(app, pass)
+        .panes()
+        .iter()
+        .map(|(pane, _)| *pane)
+        .collect();
     if !visible.is_empty() {
         crate::core::app::input::keep_focus_in(app, &visible);
     }
@@ -194,22 +258,40 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
     // The terminals have the size of their areas (TERM-40), once the size of the screen is
     // known: a terminal does not start in a size that the screen does not have.
     let (rows, cols) = lay.terminal_size();
-    let pane = lay.pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area).terminal);
+    let pane = lay
+        .pane(Focus::Claude)
+        .map(|area| crate::core::ui::chat_places(app, area).terminal);
     if app.sized {
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
-        pane.into_iter().for_each(|terminal| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
+        crate::core::app::events::agent_msg(
+            app,
+            cmds,
+            crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }),
+        );
+        pane.into_iter().for_each(|terminal| {
+            crate::core::app::events::agent_msg(
+                app,
+                cmds,
+                crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane {
+                    rows: terminal.height,
+                    cols: terminal.width,
+                }),
+            )
+        });
     }
     // Read mode: the note pane holds the open document (DOC-1).
     if app.docs.writer().seen(pass).mode() != Mode::Write {
         hold_document(app, cmds);
     }
     // A note pane that does not show keeps the rows of its window: no reader renders them whole.
-    if lay.note_area().is_none() && app.sized && app.docs.writer().seen(pass).mode() != Mode::Write {
+    if lay.note_area().is_none() && app.sized && app.docs.writer().seen(pass).mode() != Mode::Write
+    {
         model::fit_hidden(app, cmds, pass, lay.main());
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     // The blocks of the window that the view follows to are current before the draw (DOC-25).
-    if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer().seen(pass).mode() != Mode::Write)
+    if let Some(area) = lay
+        .note_area()
+        .filter(|_| app.sized && app.docs.writer().seen(pass).mode() != Mode::Write)
         && let Some(mut shown) = model::fit_document(app, cmds, pass, area)
     {
         let height = crate::core::ui::read_area(app, area).1.height;
@@ -217,7 +299,14 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
             keep_text_place(app, cmds, pass, &shown);
             // The next rows take the ones that stay from these, with no copy when none holds them:
             // the message takes them with it.
-            reader(app, pass, crate::core::editor::read::Msg::Fit { rows: std::mem::take(&mut shown), height: usize::from(height) });
+            reader(
+                app,
+                pass,
+                crate::core::editor::read::Msg::Fit {
+                    rows: std::mem::take(&mut shown),
+                    height: usize::from(height),
+                },
+            );
             match model::fit_read_window(app, cmds, pass, area) {
                 Some(more) => shown = more,
                 None => break,
@@ -250,11 +339,19 @@ fn fit_write(app: &mut App, cmds: &mut Commands, pass: Pass, lay: &crate::core::
 /// its rows, and the transcript freezes its rows while it has the keys and follows its
 /// cursor.
 fn fit_panes(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
-    if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::core::ui::tree_plan(app, area)).filter(|plan| !plan.rows.is_empty()) {
-        app.docs.update(crate::core::docs::Msg::Tree(TreeMsg::Fit { rows: plan.rows.len(), height: usize::from(plan.body.height) }));
+    if let Some(plan) = lay
+        .pane(Focus::Tree)
+        .map(|area| crate::core::ui::tree_plan(app, area))
+        .filter(|plan| !plan.rows.is_empty())
+    {
+        crate::core::app::tree::fit(app, plan.rows.len(), usize::from(plan.body.height));
     }
     // The rows of the last diff that came (VIEW-7): `update` makes no diff (ASYNC-4).
-    if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::core::ui::delta_plan(app, area)).filter(|plan| plan.rows.is_some()) {
+    if let Some(plan) = lay
+        .pane(Focus::Delta)
+        .map(|area| crate::core::ui::delta_plan(app, area))
+        .filter(|plan| plan.rows.is_some())
+    {
         crate::core::app::delta::fit(app, plan.max());
     }
     chat::fit_chat(app, pass, lay);
@@ -262,12 +359,16 @@ fn fit_panes(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
 
 /// A correction of the read view of the pass: it tells nothing.
 pub(super) fn reader(app: &mut App, pass: Pass, msg: crate::core::editor::read::Msg) {
-    app.docs.update(crate::core::docs::Msg::Reader(of_pass(pass, msg)));
+    app.docs
+        .update(crate::core::docs::Msg::Reader(of_pass(pass, msg)), app.now);
 }
 
 /// The message for the view of the pass: the one of the screen goes to the note pane, also while
 /// a float is open (FLOAT-8).
-pub(super) fn of_pass(pass: Pass, msg: crate::core::editor::read::Msg) -> crate::core::editor::read::Msg {
+pub(super) fn of_pass(
+    pass: Pass,
+    msg: crate::core::editor::read::Msg,
+) -> crate::core::editor::read::Msg {
     match pass {
         Pass::Screen => crate::core::editor::read::Msg::Screen(Box::new(msg)),
         Pass::Front => msg,
@@ -276,7 +377,17 @@ pub(super) fn of_pass(pass: Pass, msg: crate::core::editor::read::Msg) -> crate:
 
 /// The view of write mode follows the cursor of the editor.
 fn fit_editor(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
-    let Some(area) = lay.editor_area().filter(|_| app.sized) else { return };
+    let Some(area) = lay.editor_area().filter(|_| app.sized) else {
+        return;
+    };
     let plan = crate::core::ui::write_plan(app, pass, area);
-    reader(app, pass, crate::core::editor::read::Msg::Follow { vrow: plan.vrow, height: usize::from(plan.col.height), total: plan.shown.total });
+    reader(
+        app,
+        pass,
+        crate::core::editor::read::Msg::Follow {
+            vrow: plan.vrow,
+            height: usize::from(plan.col.height),
+            total: plan.shown.total,
+        },
+    );
 }

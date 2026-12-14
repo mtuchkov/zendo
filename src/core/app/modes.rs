@@ -1,12 +1,28 @@
 //! The modes of the screen: the notes list, search and the theme picker.
 use super::*;
 
+/// The tree pane opens with the saved view, a new scan and the open document, and takes the focus;
+/// or it closes.
+pub fn toggle_tree(app: &mut App, cmds: &mut Commands) {
+    app.state.tree = !app.state.tree;
+    crate::core::app::cmd::save_state(app, cmds);
+    if app.state.tree {
+        crate::core::app::tree::apply_tree_view(app, cmds);
+        crate::core::app::info::scan_tree(app, cmds);
+        crate::core::app::work::mark_tree(app, cmds);
+        crate::core::app::tree::follow_open_file(app, cmds);
+        app.focus = Focus::Tree;
+    } else if app.focus == Focus::Tree {
+        app.focus = Focus::Note;
+    }
+}
+
 /// `o`: the tree in the Notes view, with the focus in it (FILES-76).
 pub fn open_notes(app: &mut App, cmds: &mut Commands) {
     if !app.state.tree {
-        crate::core::app::tree::toggle_tree(app, cmds);
+        toggle_tree(app, cmds);
     }
-    crate::core::app::tree::show_tree_view(app, cmds, crate::docs::tree::View::Notes);
+    crate::core::app::tree::show_notes(app, cmds);
     app.focus = Focus::Tree;
 }
 

@@ -181,7 +181,7 @@ fn the_first_frame_does_not_wait() {
     // The documents have not come: the frame says that zendo reads them, not that there is none,
     // in the note pane and in the notes view of the tree.
     assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
-    zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree);
+    zendo::core::app::step::run(&mut core, zendo::core::app::modes::toggle_tree);
     zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Notes));
     let with_tree = frame(&mut core, at);
     assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");
@@ -325,14 +325,14 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     use zendo::core::app::{Cmd, Sub};
     use zendo::docs::tree::Scanned;
     let (mut core, at, _root) = bare("tree-source");
-    let scans = |commands: &[Cmd]| commands.iter().filter_map(|c| if let Cmd::ScanTree(scan) = c { Some(scan.clone()) } else { None }).collect::<Vec<_>>();
+    let scans = |commands: &[Cmd]| commands.iter().filter_map(|c| if let Cmd::Docs(zendo::core::docs::Cmd::Tree(zendo::core::tree::Cmd::ScanTree(scan))) = c { Some(scan.clone()) } else { None }).collect::<Vec<_>>();
     let closed = zendo::core::app::sub::subscriptions(&core);
     assert!(!closed.iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree is closed: no source");
-    let mut asked = scans(&zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree).1);
+    let mut asked = scans(&zendo::core::app::step::run(&mut core, zendo::core::app::modes::toggle_tree).1);
     asked.extend(scans(&zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
     let found = |files: &[&str]| Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None, made: Default::default(), against: None };
-    zendo::core::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md"]))), later(at, 20));
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Tree(zendo::core::tree::News::Scanned(Box::new(found(&["docs/notes/a.md"]))))), later(at, 20));
     assert!(zendo::core::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)), "the source scans what the tree shows");
     // A minute with no event: no timer of the tree, and no scan.
     let rest = later(at, 1000);
@@ -341,9 +341,9 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     let commands = zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 60_000));
     assert!(scans(&commands).is_empty() && zendo::core::app::wake::next_wake(&core).is_none(), "no timed scan: {commands:?}");
     // The source found one more file.
-    zendo::core::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
-    assert_eq!(core.docs.files().tree().files().len(), 2, "the answer of the source shows");
-    zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree);
+    zendo::core::app::step::update(&mut core, Msg::Docs(zendo::core::docs::News::Tree(zendo::core::tree::News::Scanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))))), later(at, 61_000));
+    assert_eq!(core.docs.tree_view().files.len(), 2, "the answer of the source shows");
+    zendo::core::app::step::run(&mut core, zendo::core::app::modes::toggle_tree);
     assert!(!zendo::core::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }
 
@@ -754,7 +754,7 @@ fn tree_on(name: &str, rel: &str) -> (std::path::PathBuf, App) {
 }
 
 fn select(a: &mut App, rel: &str) {
-    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(rel)));
+    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(rel)));
 }
 
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.
@@ -765,7 +765,7 @@ fn has_note(a: &App, root: &std::path::Path, rel: &str) -> bool {
 
 /// The tree shows the file `rel`.
 fn shows(a: &App, rel: &str) -> bool {
-    a.docs.files().tree().rows().iter().any(|row| row.rel == std::path::Path::new(rel))
+    a.docs.tree_view().rows.iter().any(|row| row.rel == std::path::Path::new(rel))
 }
 
 /// The delete key and the question of the delete.

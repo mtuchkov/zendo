@@ -101,6 +101,7 @@ fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some("docs/notes/2026-11-18-a.md".into()), 'm'),
         works: false,
+        at: String::new(),
     });
     let text = |a: &App| {
         a.docs

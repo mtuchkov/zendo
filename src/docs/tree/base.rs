@@ -68,6 +68,14 @@ impl Tree {
             .map(Found::short)
     }
 
+    /// The name of the base of each checkout that has a chosen base or a base that git counted
+    /// from (FILES-96, FILES-97).
+    pub fn base_names(&self) -> std::collections::BTreeMap<PathBuf, String> {
+        let dirs = self.git.bases.keys().chain(self.git.known.keys());
+        dirs.filter_map(|dir| Some((dir.clone(), self.base_name(dir)?.to_string())))
+            .collect()
+    }
+
     /// The base that the head of the tree names (FILES-96).
     pub fn shown_base(&self) -> Option<&str> {
         self.changes_dir().and_then(|dir| self.base_name(&dir))

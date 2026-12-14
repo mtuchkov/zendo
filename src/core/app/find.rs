@@ -85,7 +85,7 @@ fn line_took(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         Some(FieldAct::End) => Some(true),
         _ => None,
     };
-    let outs = app.docs.update(crate::core::docs::Msg::Find(FindMsg::LineKey { edge }));
+    let outs = app.docs.update(crate::core::docs::Msg::Find(FindMsg::LineKey { edge }), app.now);
     let took = outs.iter().any(|out| matches!(out, crate::core::docs::Out::Find(FindOut::Took)));
     outs.into_iter().for_each(|out| crate::core::app::files_apply::docs_said(app, cmds, out));
     took
@@ -131,7 +131,7 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
     } else if app.overlays.has(Overlay::Find) {
         toggle_find_regex(app, cmds);
     } else {
-        drop(super::tree::tree(app, cmds, crate::core::app::TreeMsg::FilterRegex));
+        super::tree::filter_regex(app, cmds);
     }
 }
 

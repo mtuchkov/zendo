@@ -186,7 +186,7 @@ async fn the_head_has_the_tags_of_a_new_text_before_the_model_takes_it() {
     assert!(screen.contains("#alpha"), "{screen}");
     let path = root.join(A);
     // The head as the fit of the model asks for it, after the new text and before the model.
-    a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(zendo::core::editor::Msg::Hold { path, text: "# Idea\n\nBBBB #bravo".into() })));
+    a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(zendo::core::editor::Msg::Hold { path, text: "# Idea\n\nBBBB #bravo".into() }), app.now));
     let head = head_now(&a);
     assert!(head.contains("#bravo") && !head.contains("#alpha"), "the head of the new text: {head}");
     let _ = std::fs::remove_dir_all(&root);
@@ -207,7 +207,7 @@ async fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
         draw(&mut a, 80, 30);
         let text = line.to_string();
         // The head as the fit of the model asks for it, after the edit and before the model.
-        a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(zendo::core::editor::Msg::Line { row: 2, text })));
+        a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(zendo::core::editor::Msg::Line { row: 2, text }), app.now));
         let head = head_now(&a);
         (a, head)
     };
@@ -1701,7 +1701,7 @@ async fn the_view_takes_no_live_block_of_another_cursor_line() {
     let shows = |rows: &[String], tag: &str| rows.iter().any(|r| r.trim() == tag);
     let rows = body_rows(&a);
     assert!(shows(&rows, "#one") && !shows(&rows, "#two"), "the cursor line shows its source: {rows:#?}");
-    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 4, col: 0 })));
+    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 4, col: 0 }), app.now));
     let rows = body_rows(&a);
     assert!(rows.iter().all(|r| r.trim().is_empty()), "before the fit, a placeholder: no row of the text: {rows:#?}");
     draw(&mut a, 80, 50);
@@ -1747,7 +1747,7 @@ async fn before_the_fit_the_view_renders_no_block() {
     let body = format!("# A\n\n{}", (0..1_000).map(|i| format!("paragraph {i} {words}\n\n")).collect::<String>());
     let (root, mut a) = write_mode_on("doc-text-around", &body, 2);
     let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
-    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 })));
+    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 }), app.now));
     let renders = a.docs.writer().renders();
     let plan = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
     assert_eq!(a.docs.writer().renders(), renders, "the view renders no block");

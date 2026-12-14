@@ -3,17 +3,13 @@
 //! lists the changes again, and to the delta, which reads its base again (WORK-16).
 use super::*;
 use crate::core::base_pick::{Label, Msg, Out};
-use crate::docs::tree::View;
 
 /// The name of the worktree changed view in the head of the tree, while the view shows.
 fn label(app: &App) -> Option<Label> {
-    let tree = app.docs.files().tree();
-    tree.changes_dir()
-        .filter(|_| tree.view == View::WorktreeChanged)
-        .map(|dir| Label {
-            root: app.cfg.root.clone(),
-            dir,
-        })
+    super::tree::changes_shown(app).map(|dir| Label {
+        root: app.cfg.root.clone(),
+        dir,
+    })
 }
 
 /// A click: on the name of the view, the first makes it a button and the second opens the window;
@@ -110,19 +106,11 @@ pub(crate) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
 /// changed, the delta reads its base again (WORK-16), and the recap of the worktree of the session
 /// is made again at the next check (FILES-100).
 fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
-    let outs = super::tree::tree(
-        app,
-        cmds,
-        TreeMsg::SetBase {
-            dir: dir.clone(),
-            name,
-        },
-    );
-    if !outs.iter().any(|o| matches!(o, TreeOut::BaseSet)) {
+    let Some(worktree) = super::tree::set_base(app, cmds, dir, name) else {
         return;
-    }
+    };
     crate::core::app::work::base_moved(app, cmds);
-    if app.docs.files().tree().worktree.as_ref() == Some(&dir) {
+    if worktree {
         crate::core::app::files_apply::docs_msg(
             app,
             cmds,
