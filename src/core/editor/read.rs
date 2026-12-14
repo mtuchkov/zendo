@@ -1,8 +1,9 @@
 //! The read view of the note pane and of the float as a component (COMP-1, COMP-4;
 //! docs/zendo/read.md): the read cursor, the selection and the scroll. The model is the writer;
 //! the active view takes the message (ACTIVE-2), and moves in the rows of the document that the
-//! model keeps (DOC-2). The parent maps the keys and counts the moves as work (COMP-7).
-use super::{Pos, Writer};
+//! model keeps (DOC-2). The parent maps the keys and counts the moves as work (COMP-7). The read
+//! view tells its parent with the out-messages of the editor (COMP-3).
+use super::{Out, Pos, Writer};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -46,6 +47,10 @@ pub enum Msg {
     /// A message for the view of the screen, the one of the note pane, also while a float is
     /// open: the fit of the screen behind the float sends it (FLOAT-8).
     Screen(Box<Msg>),
+    /// A click on the row `row` of the document of the note pane, past its head: on an annotation,
+    /// its source takes the message of the annotation, and the cursor does not go into it (DOC-22,
+    /// DOC-23).
+    Click(usize),
 }
 
 impl std::fmt::Debug for Msg {
@@ -54,19 +59,13 @@ impl std::fmt::Debug for Msg {
     }
 }
 
-/// What the read view tells its parent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Out {
-    /// The cursor moved over this many words or chars: they count as work.
-    Steps(u32),
-}
-
 /// The active read view of the writer after the message. A message that places or moves the
 /// cursor makes its place in the text new (DOC-4); a change of the selection keeps the place of
 /// the cursor, and the other end of the selection starts at it or ends.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     let msg = match msg {
         Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg)),
+        Msg::Click(row) => return click(writer, row),
         msg => msg,
     };
     let Some(msg) = corrected(writer.view_mut(), msg) else { return Vec::new() };
@@ -85,6 +84,16 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
         v.forget_place();
     }
     out
+}
+
+/// A click on the row `row` of the document, past its head: on an annotation, the message of the
+/// annotation goes to its source, and the parent keeps the cursor out of it (DOC-22, DOC-23).
+fn click(writer: &Writer, row: usize) -> Vec<Out> {
+    let Some(d) = writer.document() else { return Vec::new() };
+    let Some(click) = d.kept().annotation_at(row).map(|a| a.click) else { return Vec::new() };
+    // A reserved place whose content did not come yet gives no message (DOC-23).
+    let ask = click.map(|click| Out::Do(super::Cmd::Annotation { path: d.path().to_path_buf(), click }));
+    ask.into_iter().chain([Out::OnAnnotation]).collect()
 }
 
 /// The corrections of the view for the screen: they read no rows of the model, and the place of
@@ -121,7 +130,7 @@ fn apply<T: super::Texts + ?Sized>(v: &mut super::Reader, rows: &T, msg: Msg) ->
         Msg::Remember(at) => v.remember(at),
         Msg::PutBack { cursor, anchor } => v.put_back(cursor, anchor),
         // `corrected` and `update` take these.
-        Msg::Fit { .. } | Msg::Follow { .. } | Msg::RowsMoved { .. } | Msg::Screen(_) => {}
+        Msg::Fit { .. } | Msg::Follow { .. } | Msg::RowsMoved { .. } | Msg::Screen(_) | Msg::Click(_) => {}
     }
     Vec::new()
 }

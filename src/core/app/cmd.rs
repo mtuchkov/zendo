@@ -24,9 +24,6 @@ pub enum Cmd {
     /// link whose target is there (LINK-3, LINK-7), or give a web address to the program of the
     /// system that opens it (LINK-4).
     LinkOpen(crate::core::link_open::Cmd),
-    /// The user clicked an annotation of the document `path`: its source takes the message of the
-    /// annotation (DOC-23). No source of annotations runs yet.
-    Annotation { path: PathBuf, click: u64 },
     /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse
     /// and wrap as `wrap` says the part of its body that `visible` names, in one command, for a
     /// document of each size.
@@ -132,8 +129,6 @@ pub enum Cmd {
     HashFiles { ticket: Ticket, root: PathBuf, known: Vec<(String, String)> },
     /// Make the hash of a text of the library, off the loop (BUDGET-1).
     HashNote { body: crate::text::shared::Shared },
-    /// Make room for the text of a save of `bytes` bytes, with its pages, off the loop (BUDGET-1).
-    Spare { bytes: usize },
     /// Walk the files of the view of the file tree, or ask git for the changes of a worktree.
     ScanTree(crate::docs::tree::Scan),
     /// One operation on a file of the repository; the answer gives the operation back.

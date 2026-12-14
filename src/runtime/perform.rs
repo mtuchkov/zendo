@@ -132,7 +132,6 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
         Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
-        Cmd::Spare { bytes } => vec![Msg::Docs(crate::core::docs::News::Spare(crate::text::shared::spare(bytes)))],
         Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(super::tree_git::perform(scan)))],
         Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
@@ -144,7 +143,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 /// them before.
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
-        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) | Cmd::Annotation { .. } => Vec::new(),
+        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
         // The runtime takes these before `perform`: the loop writes the first two to its
         // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
         // defect, whose failure the guard gives to the core (COMMAND-2).
@@ -185,13 +184,24 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 }
 
 /// A command of a child of the docs group, for the one function of its owner (COMP-6): a command
-/// of a backup that waits, or the question of the tabs of a session whose files they show.
+/// of a backup that waits, the question of the tabs of a session whose files they show, a write, a
+/// command of the work or of the editor.
 fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
     match command {
         crate::core::docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
         crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
         crate::core::docs::Cmd::Writes(write) => files::write_note(context, write),
         crate::core::docs::Cmd::Work(ask) => vec![files::work(context, ask)],
+        crate::core::docs::Cmd::Editor(ask) => editor(ask),
+    }
+}
+
+/// A command of the editor: the room for the text of a save, made off the loop, comes back in the
+/// news of the docs group (BUDGET-1); the message of an annotation has no source yet (DOC-23).
+fn editor(ask: crate::core::editor::Cmd) -> Vec<Msg> {
+    match ask {
+        crate::core::editor::Cmd::Spare { bytes } => vec![Msg::Docs(crate::core::docs::News::Editor(crate::core::editor::News::Spare(crate::text::shared::spare(bytes))))],
+        crate::core::editor::Cmd::Annotation { .. } => Vec::new(),
     }
 }
 

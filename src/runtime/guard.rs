@@ -219,6 +219,9 @@ fn name_of(command: &Cmd) -> String {
         // The commands of the work keep the names that they had before the docs group: `Diff`,
         // `DeltaText`, and `Read` for the text of a base.
         Cmd::Docs(crate::core::docs::Cmd::Work(inner)) => write!(name, "{inner:?}"),
+        // The commands of the editor keep the names that they had before the docs group: `Spare`
+        // and `Annotation`.
+        Cmd::Docs(crate::core::docs::Cmd::Editor(inner)) => write!(name, "{inner:?}"),
         command => write!(name, "{command:?}"),
     };
     name.0

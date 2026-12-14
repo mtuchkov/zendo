@@ -6,7 +6,8 @@ use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
-use zendo::core::editor::{Annotated, Annotation, Geometry, Msg as EditorMsg, Pass};
+use zendo::core::docs::{Cmd as DocsCmd, News as DocsNews};
+use zendo::core::editor::{Annotated, Annotation, Cmd as EditorCmd, Geometry, Msg as EditorMsg, News as EditorNews, Pass};
 use zendo::text::ink::{Ink, Row};
 
 /// A code file with three methods, at the lines `METHODS`.
@@ -36,6 +37,12 @@ fn ask(a: &mut zendo::runtime::Driver, reserve: &[(usize, usize)]) {
     a.editor(EditorMsg::AskAnnotations(reserve.to_vec()));
 }
 
+/// The answer of a source of annotations, which the runtime gives to the docs group for the editor
+/// (COMP-6).
+fn annotated(answer: Box<Annotated>) -> Msg {
+    Msg::Docs(DocsNews::Editor(EditorNews::Annotated(answer)))
+}
+
 /// The annotations of the source line, text and click message of each.
 fn annotations(of: &[(usize, &str, u64)]) -> Vec<Annotation> {
     of.iter().map(|&(line, text, click)| Annotation::new(line, vec![Row::whole(text, Ink::default())], click)).collect()
@@ -45,7 +52,7 @@ fn annotations(of: &[(usize, &str, u64)]) -> Vec<Annotation> {
 fn answer(a: &mut zendo::runtime::Driver, of: &[(usize, &str, u64)]) {
     let (ticket, version) = a.docs.writer().annotations_asked().expect("the core asked");
     let path = a.docs.writer().document().expect("the document").path().to_path_buf();
-    a.send(Msg::Annotated(Box::new(Annotated { path, ticket, version, annotations: annotations(of) })));
+    a.send(annotated(Box::new(Annotated { path, ticket, version, annotations: annotations(of) })));
 }
 
 /// The author row of each method.
@@ -185,17 +192,17 @@ async fn a_click_on_an_annotation_gives_its_message() {
     let author = shown(&a).rows[METHODS[1]] - 1;
     let before = a.docs.writer().view().cursor();
     let cmds = a.commands_of(click_on(&a, author), zendo::runtime::clock::now());
-    let clicks: Vec<u64> = cmds.iter().filter_map(|c| if let Cmd::Annotation { click, .. } = c { Some(*click) } else { None }).collect();
+    let clicks: Vec<u64> = cmds.iter().filter_map(|c| if let Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { click, .. })) = c { Some(*click) } else { None }).collect();
     assert_eq!(clicks, [2], "the message of the author row of the second method");
     assert_eq!(a.docs.writer().view().cursor(), before, "the cursor stays out of the annotation");
     let text = shown(&a).rows[METHODS[1]];
     let cmds = a.commands_of(click_on(&a, text), zendo::runtime::clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, Cmd::Annotation { .. })), "a click on text gives no message of an annotation");
+    assert!(!cmds.iter().any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))), "a click on text gives no message of an annotation");
     // A2: a place that the structure reserved has no message before its answer.
     ask(&mut a, &[(10, 1)]);
     let place = shown(&a).rows[10] - 1;
     let cmds = a.commands_of(click_on(&a, place), zendo::runtime::clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, Cmd::Annotation { .. })), "a reserved place with no answer gives no message");
+    assert!(!cmds.iter().any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))), "a reserved place with no answer gives no message");
     assert!(!shown(&a).note[a.docs.writer().view().row()], "the cursor stays out of it");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -212,23 +219,23 @@ async fn an_answer_of_an_old_ask_or_text_is_dropped() {
     let old = a.docs.writer().annotations_asked().expect("the first ask");
     ask(&mut a, &[]);
     let path = root.join(FILE);
-    a.send(Msg::Annotated(Box::new(Annotated { path: path.clone(), ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
+    a.send(annotated(Box::new(Annotated { path: path.clone(), ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
     assert_eq!(rows(&a), plain, "the answer of an older ask is dropped");
     let (ticket, version) = a.docs.writer().annotations_asked().expect("the second ask");
     a.editor(EditorMsg::Hold { path: path.clone(), text: format!("// a new first line\n{THREE}") });
     a.tick();
     let plain = rows(&a);
-    a.send(Msg::Annotated(Box::new(Annotated { path: path.clone(), ticket, version, annotations: annotations(&AUTHORS) })));
+    a.send(annotated(Box::new(Annotated { path: path.clone(), ticket, version, annotations: annotations(&AUTHORS) })));
     assert_eq!(rows(&a), plain, "the answer for an older text is dropped");
     ask(&mut a, &[]);
     let (ticket, version) = a.docs.writer().annotations_asked().expect("the third ask");
     let other = root.join("src/other.rs");
-    a.send(Msg::Annotated(Box::new(Annotated { path: other, ticket, version, annotations: annotations(&AUTHORS) })));
+    a.send(annotated(Box::new(Annotated { path: other, ticket, version, annotations: annotations(&AUTHORS) })));
     assert_eq!(rows(&a), plain, "the answer for another file is dropped (D28-10)");
     let latest = Annotated { path: path.clone(), ticket, version, annotations: annotations(&AUTHORS) };
-    a.send(Msg::Annotated(Box::new(latest.clone())));
+    a.send(annotated(Box::new(latest.clone())));
     assert_eq!(rows(&a), plain + 3, "the answer of the latest ask for the text now applies");
-    a.send(Msg::Annotated(Box::new(Annotated { annotations: annotations(&[(2, "again", 4)]), ..latest })));
+    a.send(annotated(Box::new(Annotated { annotations: annotations(&[(2, "again", 4)]), ..latest })));
     assert_eq!(rows(&a), plain + 3, "an answer applies once");
     assert!(a.docs.writer().annotations_asked().is_none(), "no ask waits");
     let _ = std::fs::remove_dir_all(&root);
@@ -373,7 +380,7 @@ async fn an_answer_to_an_earlier_document_of_the_file_is_dropped() {
     let plain = rows(&a);
     let late = |a: &mut zendo::runtime::Driver| {
         let path = root.join(FILE);
-        a.send(Msg::Annotated(Box::new(Annotated { path, ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
+        a.send(annotated(Box::new(Annotated { path, ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
     };
     assert_eq!(a.docs.writer().document().map(|d| d.kept().edits()), Some(old.1), "the new text has the version of the old ask");
     late(&mut a);

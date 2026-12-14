@@ -14,10 +14,15 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
     match out {
         crate::core::docs::Out::Files(effect) => files_said(app, cmds, effect),
         crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => cmds.copy(text),
-        // The keys of write mode see the edits themselves (`write.rs`).
-        crate::core::docs::Out::Editor(_) => {}
-        // A move by words counts as work where the read keys move (`read.rs`).
-        crate::core::docs::Out::Reader(_) => {}
+        // The keys of write mode see the edits themselves, and do an action that no shared edit
+        // took (`write.rs`, `undo.rs`, `date_keys.rs`).
+        crate::core::docs::Out::Editor(crate::core::editor::Out::Edited | crate::core::editor::Out::Unused) => {}
+        // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
+        // where it asks for it (`files::save`).
+        crate::core::docs::Out::Editor(crate::core::editor::Out::History { .. } | crate::core::editor::Out::SaveText(_)) => {}
+        // A move by words counts as work where the read keys move (`read::move_word`), and a click
+        // keeps the cursor out of an annotation where the click is (`read::click_annotation`).
+        crate::core::docs::Out::Editor(crate::core::editor::Out::Steps(_) | crate::core::editor::Out::OnAnnotation) => {}
         crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
         crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
         crate::core::docs::Out::Work(out) => crate::core::app::work::work_said(app, cmds, out),
@@ -34,6 +39,10 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
         crate::core::docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
         crate::core::docs::Out::Large(out) => crate::core::app::write_large::told(app, cmds, out),
+        // The commands of the editor go with the commands of the root, in the order of the step,
+        // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
+        // (`docs::editor_said`), and one that comes unlifted goes the same way.
+        crate::core::docs::Out::Do(crate::core::docs::Cmd::Editor(cmd)) | crate::core::docs::Out::Editor(crate::core::editor::Out::Do(cmd)) => cmds.push(Cmd::Docs(crate::core::docs::Cmd::Editor(cmd))),
         crate::core::docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
         crate::core::docs::Out::Explain { ticket, prompt } => crate::core::app::conflict::ask_light(app, cmds, ticket, prompt),
     }

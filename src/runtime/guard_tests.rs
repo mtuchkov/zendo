@@ -208,6 +208,17 @@ fn a_question_of_the_tabs_that_panics_keeps_its_name() {
     assert!(matches!(&answers[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "TabsWhose"), "{answers:?}");
 }
 
+// COMMAND-2, FAIL-1, BUDGET-1, DOC-23, COMP-6: the commands of the editor keep the names that they
+// had before the docs group: a failure of the room of a save shows `Spare`, and of the message of
+// an annotation `Annotation`.
+#[test]
+fn the_commands_of_the_editor_keep_their_names() {
+    use crate::core::editor::Cmd as EditorCmd;
+    let spare = failed(Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Spare { bytes: 64 })));
+    assert!(matches!(&spare[..], [Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] if command == "Spare"), "{spare:?}");
+    assert_eq!(name_of(&Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Annotation { path: "/r/a.rs".into(), click: 7 }))), "Annotation");
+}
+
 // WORK-17, FAIL-1: a read of the base of the delta that panics answers its ticket with a missing
 // base and the failure, so that the delta says why and shows no new file.
 #[test]

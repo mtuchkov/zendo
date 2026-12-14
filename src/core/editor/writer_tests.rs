@@ -77,7 +77,7 @@ fn document_msg(path: &str, lines: &[&str]) -> crate::core::editor::Msg {
 // the version of the ask.
 #[test]
 fn a_change_to_another_file_ends_the_ask() {
-    use crate::core::editor::{Annotated, Annotation, Msg, update};
+    use crate::core::editor::{Annotated, Annotation, Msg, News, update};
     let mut w = Writer::default();
     let lines = ["fn one() {}", "fn two() {}"];
     update(&mut w, document_msg("/r/a.rs", &lines));
@@ -88,7 +88,7 @@ fn a_change_to_another_file_ends_the_ask() {
     assert_eq!(w.document().map(|d| d.kept().edits()), Some(version), "a.rs again, with the version of the ask");
     let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
     let late = Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![Annotation::new(1, row, 1)] };
-    update(&mut w, Msg::Annotated(Box::new(late)));
+    update(&mut w, Msg::News(News::Annotated(Box::new(late))));
     assert_eq!(w.document().map(|d| d.kept().annotations().len()), Some(0), "the late answer is dropped");
 }
 
