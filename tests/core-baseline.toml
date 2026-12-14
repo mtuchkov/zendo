@@ -12,7 +12,7 @@
 # pass that it draws (`Pass`), the screen behind a float or what is in front.
 view_takes_mut_app = 0
 
-# Lines of src/core/app and src/core/work that name the frame of the view, its places or the
+# Lines of the root, src/core/app, that name the frame of the view, its places or the
 # cache of a draw (MOUSE-2). Stage 4 took the frame out of the model; the three that are left are
 # the wrapper of the view, `fit::draw`, which gives the places of the frame to the runtime. Left by
 # design: the core draws the frame and names its places; the runtime only writes it.

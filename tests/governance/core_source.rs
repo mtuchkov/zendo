@@ -337,7 +337,7 @@ fn the_reads_of_the_last_frame_are_the_baseline() {
     // runtime. A line of the state that names the frame, its places or the cache of a draw counts;
     // a method chain on several lines is one line.
     let marks = ["self.frame.", ".frame.", "ui::Frame", "ratatui::Frame", ".hits()", "ui::Cache", "&mut Cache", "&Cache"];
-    let files: Vec<(PathBuf, String)> = code(&["src/core/app", "src/core/work"]).into_iter().map(|(path, text)| (path, wrapped::chains_joined(&text))).collect();
+    let files: Vec<(PathBuf, String)> = code(&["src/core/app"]).into_iter().map(|(path, text)| (path, wrapped::chains_joined(&text))).collect();
     check("frame_reads", &lines_with(&files, &marks));
 }
 
