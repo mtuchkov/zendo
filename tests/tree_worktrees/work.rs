@@ -3,7 +3,8 @@
 use crate::common;
 
 use common::until;
-use zendo::core::app::{Config, ENGAGED, Mode};
+use zendo::core::app::{Config, Mode};
+use zendo::core::work::ENGAGED;
 use zendo::runtime::Driver as App;
 use zendo::docs::delta;
 use std::time::{Duration, Instant};
@@ -38,13 +39,13 @@ async fn brief_open_does_not_count_but_work_does() {
     let root = repo("visit");
     let mut a = app(&root);
     a.sync_visit();
-    a.step(|app, cmds| zendo::core::work::interact(app, cmds, 3));
+    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, 3));
     a.open_find();
     a.sync_visit();
     assert!(!a.state.files.contains_key(REL), "a brief open must not count");
 
     a.on_key(ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Esc, ratatui::crossterm::event::KeyModifiers::NONE));
-    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
+    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
     a.open_find();
     a.sync_visit();
     let f = &a.state.files[REL];
@@ -58,10 +59,10 @@ async fn brief_open_does_not_count_but_work_does() {
     a.reload();
     a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
     // WORK-6: the last visit is the base after the base of the worktree.
-    a.step(zendo::core::app::modes::switch_base);
-    let (label, old) = zendo::core::work::delta_base(&a, zendo::core::editor::Pass::Front);
+    a.step(zendo::core::app::delta::switch_base);
+    let (label, old) = zendo::core::app::work::delta_base(&a, zendo::core::editor::Pass::Front);
     assert!(label.starts_with("since your last visit"), "{label}");
-    let d = delta::compute(&old, &zendo::core::work::note_text(&a, zendo::core::editor::Pass::Front).unwrap(), 2);
+    let d = delta::compute(&old, &zendo::core::app::work::note_text(&a, zendo::core::editor::Pass::Front).unwrap(), 2);
     assert_eq!((d.added, d.removed), (1, 0));
 }
 
@@ -84,7 +85,7 @@ async fn recaps_on_request_and_when_idle() {
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
 
     // On request.
-    a.step(zendo::core::work::recap::recap_now);
+    a.step(zendo::core::app::work::recap::recap_now);
     until(&mut a, "the recap of the note", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(!r.auto);
@@ -95,7 +96,7 @@ async fn recaps_on_request_and_when_idle() {
     assert!(a.agent.threads().values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
-    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
+    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
@@ -119,7 +120,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     let mut a = app(&root);
     a.step(zendo::core::app::chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
-    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
+    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
     // A recap starts in the step of a tick: the test counts the steps.
     for _ in 0..10 {
@@ -137,7 +138,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     let mut a = app(&root);
     a.step(zendo::core::app::chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
-    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
+    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
@@ -149,7 +150,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     assert!(a.agent.jobs().free());
     assert!(a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_none(), "no recap while idle");
 
-    a.step(zendo::core::work::recap::recap_now);
+    a.step(zendo::core::app::work::recap::recap_now);
     until(&mut a, "the recap on request", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     assert!(!a.state.files[REL].recap.as_ref().unwrap().auto, "the recap on request");
 }

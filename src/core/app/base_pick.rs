@@ -121,11 +121,7 @@ fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
     if !outs.iter().any(|o| matches!(o, TreeOut::BaseSet)) {
         return;
     }
-    crate::core::app::files_apply::docs_msg(
-        app,
-        cmds,
-        crate::core::docs::Msg::Work(WorkMsg::BaseMoved),
-    );
+    crate::core::app::work::base_moved(app, cmds);
     if app.docs.files().tree().worktree.as_ref() == Some(&dir) {
         crate::core::app::files_apply::docs_msg(
             app,

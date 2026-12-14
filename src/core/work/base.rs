@@ -31,7 +31,11 @@ impl Base {
     /// The commit whose text the delta reads: git HEAD also stands in for a last visit that is
     /// not saved yet.
     pub fn commit(self) -> Self {
-        if self == Self::LastVisit { Self::GitHead } else { self }
+        if self == Self::LastVisit {
+            Self::GitHead
+        } else {
+            self
+        }
     }
 
     /// The short name of the base, for the button of the delta (WORK-15).

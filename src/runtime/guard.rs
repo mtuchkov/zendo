@@ -36,6 +36,8 @@ enum Asked {
     Backup(PathBuf),
     Notes(Ticket),
     Read(Why),
+    /// The read of the text of `rel` at a base of the delta, for the ticket.
+    Head(String, Ticket),
     Open(u64, PathBuf),
     Preview(Ticket),
     Font(String, String),
@@ -104,7 +106,8 @@ impl Asked {
             Cmd::DroppedFiles { text } => Asked::Dropped(text.clone()),
             Cmd::FindMeta { .. } => Asked::Titles,
             Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
-            Cmd::Diff(ask) => Asked::Diff(ask.key),
+            Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Diff(ask))) => Asked::Diff(ask.key),
+            Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel, ticket, .. })) => Asked::Head(rel.clone(), *ticket),
             Cmd::Large(command) => Asked::Large(command.clone()),
             Cmd::AgentGroup(crate::core::agent::Cmd::Board(command)) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
             Cmd::AgentGroup(crate::core::agent::Cmd::Forks(crate::core::side_chats::Cmd::Number { ticket, .. } | crate::core::side_chats::Cmd::Dirty { ticket, .. })) => Asked::Forks(*ticket),
@@ -139,9 +142,10 @@ impl Asked {
             Asked::Hint(generation) => Msg::Rekey(crate::core::rekey::Msg::Answer { generation, text: None }),
             Asked::Base(ask) => Msg::Base(crate::core::base_pick::Msg::Answer(ask.failed(error))),
             // WORK-17: the delta says why it has no base, and shows no new file.
-            Asked::Read(crate::core::app::Why::DeltaHead(rel, ticket)) => {
+            Asked::Head(rel, ticket) => {
                 let said = crate::docs::tree::base::BaseSaid { base: None, missing: None, unread: Some(error) };
-                Msg::BaseRead { rel, ticket, read: Box::new(crate::docs::tree::base::AtBase { text: None, said }) }
+                let read = Box::new(crate::docs::tree::base::AtBase { text: None, said });
+                Msg::Docs(crate::core::docs::News::Work(crate::core::work::News::Read { rel, ticket, read }))
             }
             Asked::Api(question) => Msg::ApiAnswer { question, result: Err(error) },
             Asked::Chip(session, ticket, label) => Msg::ChipOpened { session, ticket, label, opened: crate::docs::disk::Opened::Failed(error) },
@@ -171,7 +175,7 @@ impl Asked {
             Asked::Dropped(text) => Msg::Dropped { text, files: None },
             Asked::Titles => Msg::FindMeta(Vec::new()),
             // The pane keeps the diff that it shows and asks again for the next input.
-            Asked::Diff(key) => Msg::DiffFailed(key),
+            Asked::Diff(key) => Msg::Docs(crate::core::docs::News::Work(crate::core::work::News::DiffFailed(key))),
             // No news of the journal, at the place where the link is: the link is free for its
             // next command, and reads the journal again from there. Of what the command asked,
             // only what the board takes twice goes again, as the choice of the user for a task;
@@ -212,6 +216,9 @@ fn name_of(command: &Cmd) -> String {
         Cmd::Docs(crate::core::docs::Cmd::Tabs { .. }) => write!(name, "TabsWhose"),
         // The write of a document keeps the name of the command that it was before the docs group.
         Cmd::Docs(crate::core::docs::Cmd::Writes(_)) => write!(name, "WriteNote"),
+        // The commands of the work keep the names that they had before the docs group: `Diff`,
+        // `DeltaText`, and `Read` for the text of a base.
+        Cmd::Docs(crate::core::docs::Cmd::Work(inner)) => write!(name, "{inner:?}"),
         command => write!(name, "{command:?}"),
     };
     name.0

@@ -149,7 +149,7 @@ pub fn attach_pasted_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     let free = |n: &usize| !crate::core::app::info::composer(app).chips().iter().any(|c| c.label == format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
     let n = (1..).find(free).expect("a free number");
     attach_as(app, cmds, format!("Image #{n}"), Attachment::Image(path.clone()));
-    crate::core::work::name_image(app, cmds, path);
+    crate::core::app::work::name_image(app, cmds, path);
 }
 
 /// Text pasted into the chat: the runtime tells whether it is dropped files, and the input

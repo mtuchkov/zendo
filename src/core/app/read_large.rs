@@ -72,7 +72,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize)
     by_hand(app, cmds);
     let height = height(app);
     send(app, cmds, large::Msg::Move { by, height });
-    crate::core::work::interact(app, cmds, 1);
+    crate::core::app::work::interact(app, cmds, 1);
     true
 }
 
@@ -90,7 +90,7 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> b
     by_hand(app, cmds);
     let height = height(app);
     send(app, cmds, large::Msg::Move { by: Move::Wheel { up, n }, height });
-    crate::core::work::interact(app, cmds, 1);
+    crate::core::app::work::interact(app, cmds, 1);
     true
 }
 

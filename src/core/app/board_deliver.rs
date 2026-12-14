@@ -71,7 +71,7 @@ fn board_send_cli(app: &mut App, cmds: &mut Commands, (n, key): (usize, &str), s
 }
 
 fn board_choice_title(app: &App, n: usize) -> String {
-    let name = crate::core::work::names::session_name(app, n).map(|s| format!(" · {s}")).unwrap_or_default();
+    let name = crate::core::app::work::names::session_name(app, n).map(|s| format!(" · {s}")).unwrap_or_default();
     format!("session {n}{name} · {}", crate::core::app::board::board_state_name(app, n))
 }
 

@@ -284,7 +284,7 @@ fn only_update_changes_the_model() {
         found.extend(files.iter().map(|file| (file.display().to_string(), changers_of(file, &models.found, home.clone(), file != &Path::new("src/core").join(format!("{component}.rs"))))));
         of_the_components.extend(models.found);
     }
-    // The models of the root (`src/core/app`, `src/core/work`) are no components of their own
+    // The models of the root (`src/core/app`) are no components of their own
     // files: the root functions around them are the code outside.
     let models: Vec<String> = root::models().into_iter().chain(of_the_components).collect();
     let of_the_root = root::modules().into_iter().flat_map(|(home, files)| {
@@ -630,7 +630,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 57] = [
+    let named: [(&str, &str); 54] = [
         ("Agent", event),
         ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the board link sends its next command only after the answer of the last one, but for the last command at the quit; and the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1)"),
         ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
@@ -640,9 +640,8 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Clipboard", once),
         ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)"),
         ("ConfigSet", change),
-        ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
-        ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered),
-        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names"),
+        ("DiskSeen", ordered),
+        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names; the answers of the work: a diff of the delta pane or its failure, matched by the key of the input that it names, the text of the changes of the note, the answer of one press of the key, which adds its own text to the question once, and the text of a base, with the ticket of its read, which the work takes only while it waits for it (TICKET-1)"),
         ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
         ("Focus", input), ("FoldersListed", keyed),

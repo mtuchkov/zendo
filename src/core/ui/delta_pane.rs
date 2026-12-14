@@ -51,10 +51,10 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
 
     // The diff of the cache: until the first one comes, the label of the model and no rows.
     let diff = plan.key.and_then(|key| fr.decor().diff(key));
-    let label = diff.map_or_else(|| crate::core::work::delta_base_of(app).0, |d| d.label.clone());
+    let label = diff.map_or_else(|| crate::core::app::work::delta_base_of(app).0, |d| d.label.clone());
     let stats = diff.map(|d| format!(" · +{} −{}", d.added, d.removed)).unwrap_or_default();
     // WORK-15: the label names the base of now; the button names the next one.
-    let base_btn = format!("{} vs {}", app.keys.first(crate::keys::Pane::Delta, "base"), app.docs.work().base().next().name());
+    let base_btn = format!("{} vs {}", app.keys.first(crate::keys::Pane::Delta, "base"), app.docs.work_view().base.next().name());
     let room = w.saturating_sub(base_btn.width() + 1);
     let mut sub_text = format!("{label}{stats}");
     if sub_text.width() > room {
@@ -75,7 +75,7 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     };
     // `update` kept the scroll in the rows (LAYOUT-3); only the rows that show get the colors of
     // the theme.
-    let start = app.docs.work().delta_scroll().min(rows.len().saturating_sub(body.height as usize));
+    let start = app.docs.work_view().scroll.min(rows.len().saturating_sub(body.height as usize));
     let view: Vec<Line> = rows.iter().skip(start).take(body.height as usize).map(|row| row.line(t)).collect();
     f.render_widget(Paragraph::new(view), body);
 }

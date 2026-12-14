@@ -7,7 +7,7 @@ pub(crate) fn review_lines(app: &App, note: &Note, width: usize, t: &Theme) -> V
     let dim = Style::new().fg(t.dim);
     let bar = Span::styled("▎ ", Style::new().fg(t.del));
     let reading = app.agent.jobs().job().is_some_and(|j| j.review && j.rel == rel) || app.agent.jobs().reviews().waits(&rel);
-    let Some(r) = crate::core::work::review::review_of(app, &rel) else {
+    let Some(r) = crate::core::app::work::review::review_of(app, &rel) else {
         return if reading { vec![Line::from(vec![bar, Span::styled("REVIEW · reading the file…", dim.add_modifier(Modifier::BOLD))]), Line::raw("")] } else { Vec::new() };
     };
     let n = r.lines.len();
@@ -28,7 +28,7 @@ pub(crate) fn review_lines(app: &App, note: &Note, width: usize, t: &Theme) -> V
 /// The screen rows of the confusing lines of the open file. `rows` has the first row of each source
 /// line from the line `line0`; `end` is the row after the last of them.
 pub(crate) fn confusing_rows(app: &App, rel: &str, rows: (usize, &[usize]), end: usize) -> Vec<usize> {
-    let Some(r) = crate::core::work::review::review_of(app, rel) else { return Vec::new() };
+    let Some(r) = crate::core::app::work::review::review_of(app, rel) else { return Vec::new() };
     confusing_in(r.lines.iter().map(|(l, _)| *l), rows, end)
 }
 

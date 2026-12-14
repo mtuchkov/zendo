@@ -8,7 +8,7 @@ pub fn toggle_tree(app: &mut App, cmds: &mut Commands) {
     if app.state.tree {
         apply_tree_view(app, cmds);
         crate::core::app::info::scan_tree(app, cmds);
-        crate::core::work::mark_tree(app, cmds);
+        crate::core::app::work::mark_tree(app, cmds);
         follow_open_file(app, cmds);
         app.focus = Focus::Tree;
     } else if app.focus == Focus::Tree {
@@ -90,7 +90,7 @@ pub(crate) fn key_tree(app: &mut App, cmds: &mut Commands, act: Option<TreeKey>)
         TreeKey::AddToChat => attach_tree_file(app, cmds),
         // FILES-69: `n` writes a new note in the Notes view.
         TreeKey::NewNote if app.docs.files().tree().view == crate::docs::tree::View::Notes => crate::core::app::float::open_float(app, cmds),
-        TreeKey::Delta => crate::core::work::toggle_delta(app, cmds),
+        TreeKey::Delta => crate::core::app::work::toggle_delta(app, cmds),
         TreeKey::Chat => crate::core::app::chat::toggle_chat(app, cmds),
         _ => {}
     }
@@ -144,7 +144,7 @@ pub(crate) fn tree_said(app: &mut App, cmds: &mut Commands, out: &TreeOut) {
             app.state.tree_view = (*name).to_string();
             crate::core::app::cmd::save_state(app, cmds);
         }
-        TreeOut::Changed => crate::core::work::mark_tree(app, cmds),
+        TreeOut::Changed => crate::core::app::work::mark_tree(app, cmds),
         // The caller reads them (`tree`).
         TreeOut::Picked(_) | TreeOut::Unused | TreeOut::Filter(_) | TreeOut::BaseSet => {}
         // The docs group gives a scan as a command (`Out::Cmd`).

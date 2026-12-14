@@ -29,13 +29,6 @@ pub enum Msg {
     FindPreview { ticket: Ticket, note: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>> },
     /// The cache of the view has new highlight of code: the screen draws it (DOC-6).
     Highlighted,
-    /// The cache of the view has the diff of the delta pane for an input: the model takes its rows
-    /// (VIEW-7).
-    Diffed(Box<crate::core::app::Diffed>, Vec<u64>),
-    /// The diff of the input with this key failed: the pane keeps the diff that it shows (FAIL-1).
-    DiffFailed(u64),
-    /// The text of the changes of the note for a question about them, with its label (WORK-8).
-    DeltaTold { label: String, diff: String },
     /// The writer wrote, at the time of this message, a frame that is not older than the frame
     /// with this number: the number of `Frame` messages before it (RESP-1, FRAME-7).
     Drawn { frame: u64 },
@@ -71,9 +64,6 @@ pub enum Msg {
     LinkOpen(crate::core::link_open::News),
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
-    /// The text of the file `rel` at a base of the delta for the read `ticket`, with what the base
-    /// was (WORK-15, WORK-17).
-    BaseRead { rel: String, ticket: Ticket, read: Box<crate::docs::tree::base::AtBase> },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
     /// the blocks of its body; no blocks: it could not be read (DOC-9). `refused`: why a file that
     /// is there could not be read, without its name (S71-21, S71-28).

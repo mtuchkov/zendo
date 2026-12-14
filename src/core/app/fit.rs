@@ -30,7 +30,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
     // The heads of the notes that the fit and the draw lay take the rows of their recaps.
-    crate::core::work::lay_recaps(app, cmds);
+    crate::core::app::work::lay_recaps(app, cmds);
     // The screen is corrected with the note pane as its editor, also behind a float (FLOAT-8).
     fit_screen(app, cmds, Pass::Screen);
     if app.docs.writer().float().is_some() {
@@ -184,7 +184,7 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
     if app.state.tree {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Tree(TreeMsg::FollowCurrent));
     }
-    crate::core::work::review::drop_old_review(app, cmds);
+    crate::core::app::work::review::drop_old_review(app, cmds);
     // The focus stays on a pane that is on the screen; the panes can depend on the focus.
     let visible: Vec<Focus> = crate::core::ui::layout(app, pass).panes().iter().map(|(pane, _)| *pane).collect();
     if !visible.is_empty() {
@@ -255,7 +255,7 @@ fn fit_panes(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
     }
     // The rows of the last diff that came (VIEW-7): `update` makes no diff (ASYNC-4).
     if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::core::ui::delta_plan(app, area)).filter(|plan| plan.rows.is_some()) {
-        app.docs.update(crate::core::docs::Msg::Work(WorkMsg::Fit(plan.max())));
+        crate::core::app::delta::fit(app, plan.max());
     }
     chat::fit_chat(app, pass, lay);
 }

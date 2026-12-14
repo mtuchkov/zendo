@@ -20,7 +20,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
         crate::core::docs::Out::Reader(_) => {}
         crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
         crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
-        crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
+        crate::core::docs::Out::Work(out) => crate::core::app::work::work_said(app, cmds, out),
         crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().view())) }),
         // The answers of the runtime to the writes go to `files::writes_news`, which reads what
         // the writes tell; a step that waits for a write reads it in `undo::when_written`; the

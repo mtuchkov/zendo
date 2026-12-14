@@ -21,7 +21,7 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
         return on_closed_side(app, cmds, e);
     }
     if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::core::images::IMAGE_PREFIX)) {
-        return crate::core::work::on_image_event(app, cmds, e);
+        return crate::core::app::work::on_image_event(app, cmds, e);
     }
     let msg = match e {
         Event::Ready { agent, can_image, can_fork, .. } => {
@@ -139,8 +139,8 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::Transcript(out) => from_transcript(app, cmds, out),
             AgentOut::Board(out) => super::board::board_said(app, cmds, out),
             AgentOut::Terms(out) => super::terminal::terms_said(app, cmds, out),
-            AgentOut::Names(out) => asked |= crate::core::work::names_said(app, cmds, out),
-            AgentOut::Titles(out) => asked |= crate::core::work::titles_said(app, cmds, out),
+            AgentOut::Names(out) => asked |= crate::core::app::work::names_said(app, cmds, out),
+            AgentOut::Titles(out) => asked |= crate::core::app::work::titles_said(app, cmds, out),
             // The only out of the view is a key that the transcript did not use: the caller of
             // the key reads it (`key_transcript`).
             AgentOut::View(_) => {}
@@ -164,10 +164,10 @@ fn jobs_said(app: &mut App, cmds: &mut Commands, out: crate::core::jobs::Out) ->
     use crate::core::jobs::Out;
     match out {
         // The group told the agent to forget the throwaway session already.
-        Out::Ended { job, .. } => crate::core::work::job_ended(app, cmds, *job),
-        Out::Recaps(out) => crate::core::work::recaps_said(app, cmds, out),
-        Out::Reviews(out) => return crate::core::work::reviews_said(app, cmds, out),
-        Out::Meta(out) => return crate::core::work::meta_said(app, cmds, out),
+        Out::Ended { job, .. } => crate::core::app::work::job_ended(app, cmds, *job),
+        Out::Recaps(out) => crate::core::app::work::recaps_said(app, cmds, out),
+        Out::Reviews(out) => return crate::core::app::work::reviews_said(app, cmds, out),
+        Out::Meta(out) => return crate::core::app::work::meta_said(app, cmds, out),
     }
     false
 }
@@ -256,7 +256,7 @@ fn on_recap_event(app: &mut App, cmds: &mut Commands, e: Event) {
         Event::Error { text, .. } => {
             agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Failed(text)));
         }
-        Event::TurnEnd { key, .. } => crate::core::work::recap_done(app, cmds, key),
+        Event::TurnEnd { key, .. } => crate::core::app::work::recap_done(app, cmds, key),
         _ => {}
     }
 }

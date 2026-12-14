@@ -103,7 +103,6 @@ src/core/app/cursor_map.rs
 src/core/app/cursor_map_tests.rs
 src/core/app/date_keys.rs
 src/core/app/decor_ask.rs
-src/core/app/delta_ask.rs
 src/core/app/docs_calls.rs
 src/core/app/effect.rs
 src/core/app/events.rs
@@ -158,7 +157,6 @@ src/core/app/link_open.rs
 src/core/app/link_tests.rs
 src/core/app/lsp.rs
 src/core/app/mod.rs
-src/core/app/modes.rs
 src/core/app/mouse.rs
 src/core/app/mouse_buttons.rs
 src/core/app/msg.rs
@@ -221,11 +219,6 @@ src/core/app/upgrade.rs
 src/core/app/version.rs
 src/core/app/version_tests.rs
 src/core/app/wake.rs
-src/core/app/work.rs
-src/core/app/work_base.rs
-src/core/app/work_msg.rs
-src/core/app/work_msg_tests.rs
-src/core/app/work_tests.rs
 src/core/app/worktree.rs
 src/core/app/worktree_tests.rs
 src/core/app/write.rs
@@ -451,14 +444,6 @@ src/core/ui/write_shown.rs
 src/core/ui/write_window.rs
 src/core/ui/write_window_tests.rs
 src/core/watch_limit_tests.rs
-src/core/work/image_names.rs
-src/core/work/meta.rs
-src/core/work/mod.rs
-src/core/work/names.rs
-src/core/work/recap.rs
-src/core/work/review.rs
-src/core/work/said_tests.rs
-src/core/work/title.rs
 src/docs/delta.rs
 src/docs/delta_tests.rs
 src/docs/disk.rs

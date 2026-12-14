@@ -107,12 +107,6 @@ pub enum Cmd {
     /// Highlight the code of a window of a document into the cache of the view, away from the
     /// loop (DOC-3, ASYNC-4); a result needs no ticket: its key is the hash of its input (TICKET-9).
     Highlight(Box<crate::text::decor::Highlight>),
-    /// Make the diff of the delta pane into the cache of the view, away from the loop (ASYNC-4,
-    /// VIEW-4); its key is the key of its input (TICKET-9).
-    Diff(Box<crate::text::decor::DiffAsk>),
-    /// Make the text of the changes of the note for a question about them, away from the loop
-    /// (ASYNC-4, WORK-8).
-    DeltaText(Box<crate::text::decor::DeltaText>),
     /// A command of the pointer for the loop of the program (COMP-6): read the text of a mouse
     /// selection from the cells of the last frame (MOUSE-2).
     Pointer(crate::core::pointer::Cmd),
@@ -194,8 +188,6 @@ pub enum PasteInto {
 pub enum Why {
     /// `m` or `u` held in read mode: the other version of the open document (FILES-45, FILES-47).
     Peek(version::Other, Ticket),
-    /// The delta pane: the file of this path in git HEAD.
-    DeltaHead(String, Ticket),
     /// A click on the file of a step in the transcript: the file opens at its line (INTER-9).
     /// The output that the step kept goes with it (INTER-15); only the latest click counts (S81-74).
     Step { place: String, line: Option<u32>, output: Option<StepOutput>, ticket: Ticket },

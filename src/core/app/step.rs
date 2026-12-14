@@ -81,7 +81,7 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::core::app::selection::clip_out(app, &mut cmds);
     crate::core::app::files::look_for_new_paths(app, &mut cmds);
     crate::core::app::at_keys::ask_folders(app, &mut cmds);
-    crate::core::work::ask_delta_head(app, &mut cmds);
+    crate::core::app::work::ask_delta_head(app, &mut cmds);
     crate::core::app::files_apply::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskHashes));
     settle_tree(app, &mut cmds);
     crate::core::app::lsp::follow(app, &mut cmds);
@@ -110,12 +110,9 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Frame => {
             crate::core::app::count::framed(app);
             crate::core::app::decor_ask::ask(app, cmds);
-            crate::core::app::delta_ask::ask(app, cmds);
+            crate::core::app::delta::ask_diff(app, cmds);
         }
         Msg::Highlighted => {}
-        Msg::Diffed(diffed, kept) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Diffed(*diffed, kept))),
-        Msg::DiffFailed(key) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::DiffFailed(key))),
-        Msg::DeltaTold { label, diff } => crate::core::work::delta_told(app, cmds, &label, &diff),
         Msg::Key(key) => {
             crate::core::app::base_pick::disarm(app);
             crate::core::app::undo::on_key(app, cmds, key);
@@ -157,7 +154,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
-        Msg::BaseRead { rel, ticket, read } => crate::core::work::head_read(app, cmds, (rel, ticket), *read),
         Msg::DocumentOpened { ticket, path, read, kept, refused } => match refused {
             None => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
             Some(why) => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),
@@ -174,7 +170,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Codex(msg) => crate::core::app::cli::codex_hooks::trust_msg(app, cmds, msg),
         Msg::FoldersListed { parent, names } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => crate::core::app::chip_keys::chip_msg(app, cmds, session, crate::core::chat_input::window::Msg::Opened { ticket, label, opened }),
-        Msg::RecapInput { auto, input } => crate::core::work::recap_input(app, cmds, auto, input.map(|input| *input)),
+        Msg::RecapInput { auto, input } => crate::core::app::work::recap_input(app, cmds, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => crate::core::app::files::disk_seen(app, cmds, *seen),
         Msg::StructureLoaded(now) => crate::core::app::files::structure_loaded(app, cmds, *now),
         Msg::FilesMarked { ticket, marks } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked { ticket, marks })),
@@ -185,6 +181,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
             news @ crate::core::docs::News::Tabs(_) => crate::core::app::note_tabs::colors::whose_found(app, cmds, news),
             news @ crate::core::docs::News::Writes(_) => crate::core::app::files::writes_news(app, cmds, news),
+            news @ crate::core::docs::News::Work(_) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
         },
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });
@@ -226,21 +223,19 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::TermFailed { n, error } => crate::core::app::cli::term_failed(app, cmds, n, &error),
         Msg::ApiFound { names, hints } => crate::core::app::new::api_found(app, cmds, names, hints),
         Msg::ApiChecked(api) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Api(api))),
-        Msg::ApiAnswer { question, result } => crate::core::work::names::api_answer(app, cmds, question, result),
+        Msg::ApiAnswer { question, result } => crate::core::app::work::names::api_answer(app, cmds, question, result),
         Msg::Lsp(news) => crate::core::app::lsp::lsp_news(app, cmds, news),
         other => return Some(other),
     }
     None
 }
 
-/// The text of a read, to what it was read for. The runtime answers the read of the head of the
-/// delta with `BaseRead`: a plain text of it has no handler, and goes to the fallback.
+/// The text of a read, to what it was read for.
 fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) {
     match why {
         Why::Peek(other, ticket) => crate::core::app::version::peeked(app, cmds, other, ticket, text),
         Why::Tab(path) => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),
         Why::Step { place, line, output, ticket } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
-        why @ Why::DeltaHead(..) => crate::core::app::unhandled::unhandled(app, cmds, &Msg::WasRead { why, text }),
     }
 }
 

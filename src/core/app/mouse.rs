@@ -211,7 +211,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
     if region == Region::Note && crate::core::app::tasks::click_task(app, cmds, dy, dx) {
         crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-        return crate::core::work::interact(app, cmds, 1);
+        return crate::core::app::work::interact(app, cmds, 1);
     }
     match region {
         Region::Panel if app.focus == Focus::Claude && app.agent.cli().pane().is_none() => {
@@ -221,7 +221,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         // A press in the hover starts a selection of its text (NAV-14).
         Region::Panel | Region::Hover => {}
         Region::Note if super::info::reads(app, Pass::Front) => place_reader(app, cmds, dy, dx),
-        _ => crate::core::work::interact(app, cmds, 1),
+        _ => crate::core::app::work::interact(app, cmds, 1),
     }
 }
 
@@ -238,7 +238,7 @@ fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 
 /// A click in the note in read mode: the cursor goes to the char under the pointer.
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
-    crate::core::work::interact(app, cmds, 1);
+    crate::core::app::work::interact(app, cmds, 1);
     let at = app.docs.writer().view().scroll() + dy;
     if crate::core::app::read::click_annotation(app, cmds, at) {
         return;
@@ -270,8 +270,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         }
         Some(Region::Panel) => crate::core::app::transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Scroll { up, n }));
-            crate::core::work::interact(app, cmds, 1);
+            crate::core::app::delta::scroll(app, cmds, up, n);
         }
         Some(Region::Note) if app.docs.writer().mode() == Mode::Write => {
             let width = crate::core::app::fit::text_width(app);

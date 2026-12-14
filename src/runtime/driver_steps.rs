@@ -218,8 +218,8 @@ settled! {
     fn open_find(&mut self) = crate::core::app::find::open_find;
     fn open_panel(&mut self) = crate::core::app::chat::open_panel;
     fn switch_session(&mut self, n: usize) = crate::core::app::chat::switch_session;
-    fn sync_visit(&mut self) = crate::core::work::sync_visit;
-    fn end_visit(&mut self) = crate::core::work::end_visit;
+    fn sync_visit(&mut self) = crate::core::app::work::sync_visit;
+    fn end_visit(&mut self) = crate::core::app::work::end_visit;
     fn reload(&mut self) = crate::core::app::files::reload;
     fn scan_tree(&mut self) = crate::core::app::info::scan_tree;
     fn load_structure(&mut self) = crate::core::app::tree::load_structure;

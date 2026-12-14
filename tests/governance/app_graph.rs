@@ -127,13 +127,13 @@ pub fn top(module: &[String]) -> &str {
 }
 
 /// The component of a module of `src/core`: its top-level component, a parent (`agent`, `docs`,
-/// `jobs`), or the root (`app`, `ui`, `work` and `core` itself).
+/// `jobs`), or the root (`app`, `ui` and `core` itself).
 pub fn component(module: &[String]) -> Option<&str> {
     if top(module) != "core" {
         return None;
     }
     match module.get(1).map(String::as_str) {
-        None | Some("app" | "ui" | "work") => Some("root"),
+        None | Some("app" | "ui") => Some("root"),
         Some(name) => Some(name),
     }
 }
