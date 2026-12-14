@@ -665,6 +665,7 @@ digraph app {
   subgraph "cluster_core::app::lsp" {
     label="core::app::lsp";
     "core::app::lsp::fn" [label="fn", shape=note];
+    "core::app::lsp::Asked" [label="Asked"];
   }
   subgraph "cluster_core::app::modes" {
     label="core::app::modes";
@@ -1303,6 +1304,7 @@ digraph app {
   }
   subgraph "cluster_core::lsp::shows" {
     label="core::lsp::shows";
+    "core::lsp::shows::View" [label="View"];
     "core::lsp::shows::Shows" [label="Shows"];
     "core::lsp::shows::fn" [label="fn", shape=note];
   }
@@ -4582,7 +4584,6 @@ digraph app {
   "core::app::code_nav::comments::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::lsp::msgs::Other" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::lsp::Lsp" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::nav::comments::Seen" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::nav::comments::Msg" [label="uses"];
@@ -4653,6 +4654,8 @@ digraph app {
   "core::app::code_nav::fn" -> "core::app::jumps::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::link_open::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::lsp::fn" [label="uses"];
+  "core::app::code_nav::fn" -> "core::app::lsp::Asked" [label="reads"];
+  "core::app::code_nav::fn" -> "core::app::lsp::Asked" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::App" [label="reads"];
   "core::app::code_nav::fn" -> "core::app::App" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::overlays::Overlay" [label="uses"];
@@ -5892,12 +5895,13 @@ digraph app {
   "core::app::lsp::fn" -> "core::app::code_nav::occurrences::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::lsp::fn" -> "core::app::info::fn" [label="uses"];
+  "core::app::lsp::fn" -> "core::app::lsp::Asked" [label="uses"];
   "core::app::lsp::fn" -> "core::app::App" [label="reads"];
   "core::app::lsp::fn" -> "core::app::App" [label="uses"];
   "core::app::lsp::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::sub::Sub" [label="uses"];
+  "core::app::lsp::fn" -> "core::app::unhandled::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::lsp::fn" -> "core::lsp::msgs::LspCmd" [label="uses"];
   "core::app::lsp::fn" -> "core::lsp::msgs::News" [label="uses"];
   "core::app::lsp::fn" -> "core::lsp::msgs::Seen" [label="uses"];
   "core::app::lsp::fn" -> "core::lsp::msgs::Held" [label="uses"];
@@ -5912,8 +5916,6 @@ digraph app {
   "core::app::lsp::fn" -> "core::lsp::Lsp" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::At" [label="reads"];
   "core::app::lsp::fn" -> "lsp::client::Kind" [label="uses"];
-  "core::app::lsp::fn" -> "lsp::client::Cmd" [label="uses"];
-  "core::app::lsp::fn" -> "lsp::client::Answer" [label="uses"];
   "core::app::lsp::fn" -> "lsp::entry::fn" [label="uses"];
   "core::app::lsp::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::lsp::fn" -> "setup::config::UserConfig" [label="reads"];
@@ -7954,6 +7956,8 @@ digraph app {
   "core::lsp::msgs::Msg" -> "lsp::client::Kind" [label="has"];
   "core::lsp::msgs::Out" -> "core::lsp::msgs::LspCmd" [label="has"];
   "core::lsp::msgs::Out" -> "core::lsp::Want" [label="has"];
+  "core::lsp::msgs::Out" -> "lsp::client::Answer" [label="has"];
+  "core::lsp::shows::View" -> "core::lsp::shows::Shows" [label="has"];
   "core::lsp::shows::fn" -> "lsp::entry::Language" [label="reads"];
   "core::lsp::shows::fn" -> "lsp::entry::Language" [label="uses"];
   "core::lsp::sync::fn" -> "core::lsp::State" [label="uses"];
@@ -7979,6 +7983,7 @@ digraph app {
   "core::lsp::Lsp" -> "core::lsp::msgs::Msg" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::msgs::Other" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::msgs::Out" [label="uses"];
+  "core::lsp::Lsp" -> "core::lsp::shows::View" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::shows::Shows" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::shows::fn" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::sync::fn" [label="uses"];
@@ -7998,7 +8003,6 @@ digraph app {
   "core::lsp::Lsp" -> "core::shared::latest::Latest" [label="has"];
   "core::lsp::Lsp" -> "core::shared::latest::Latest" [label="uses"];
   "core::lsp::Lsp" -> "lsp::client::Cmd" [label="uses"];
-  "core::lsp::Lsp" -> "lsp::client::Answer" [label="has"];
   "core::lsp::Lsp" -> "lsp::client::Answer" [label="uses"];
   "core::lsp::Lsp" -> "lsp::entry::Language" [label="has"];
   "core::lsp::Lsp" -> "lsp::entry::Language" [label="uses"];

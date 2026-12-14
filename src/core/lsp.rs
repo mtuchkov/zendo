@@ -97,7 +97,7 @@ static OFF: State = State::Off;
 
 /// The kind of answer that a request waits for: the places of a name or its calls, its hover, its
 /// occurrences in its file, the symbols of the project, or the semantic tokens of a file, which
-/// give the places of its comments of documentation (FILES-120). Each kind keeps only the answer of
+/// give the places of its comments of documentation (FILES-120). Each kind gives only the answer of
 /// its latest request (TICKET-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Want {
@@ -217,8 +217,9 @@ pub struct Lsp {
     counts: BTreeMap<Key, Count>,
     /// The languages whose failure the flash line told (LSP-4).
     told: BTreeSet<String>,
-    /// The latest answer of each kind, in the order of `Want::ALL`.
-    answers: [Latest<Option<Answer>>; 5],
+    /// The latest request of each kind, in the order of `Want::ALL`: only its answer goes to the
+    /// parent (TICKET-1).
+    tickets: [Latest<()>; 5],
     /// The free memory that the runtime told last (LSP-15), and when the core asked for it.
     memory: Option<u64>,
     measured: Option<Instant>,
@@ -257,22 +258,13 @@ impl Lsp {
         runs.map(|(key, s)| Wanted { run: Run { key: key.clone(), start: s.start }, command: command(&key.language), options: options(&key.language), limits: LIMITS }).collect()
     }
 
-    /// The latest answer of the kind `want`.
-    pub fn answer(&self, want: Want) -> Option<&Answer> {
-        self.latest(want).value().as_ref()
-    }
-
     /// A request of the kind `want` waits for its answer.
     pub fn waiting(&self, want: Want) -> bool {
-        self.latest(want).is_waiting()
+        self.tickets[want.index()].is_waiting()
     }
 
-    fn latest(&self, want: Want) -> &Latest<Option<Answer>> {
-        &self.answers[want.index()]
-    }
-
-    fn latest_mut(&mut self, want: Want) -> &mut Latest<Option<Answer>> {
-        &mut self.answers[want.index()]
+    fn latest_mut(&mut self, want: Want) -> &mut Latest<()> {
+        &mut self.tickets[want.index()]
     }
 
     fn lang(&self, name: &str) -> Option<&Language> {
@@ -284,7 +276,7 @@ mod life;
 mod msgs;
 pub use msgs::{Held, Looked, LspCmd, Msg, News, Other, Out, Seen};
 mod shows;
-pub use shows::{Shows, server_name};
+pub use shows::{Shows, View, server_name};
 mod sync;
 
 #[cfg(test)]

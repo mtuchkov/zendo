@@ -108,6 +108,9 @@ pub enum Out {
     Do(LspCmd),
     /// Say it in the flash line (LSP-4).
     Say(String),
-    /// The answer of the latest request of the kind came (`Lsp::answer`).
-    Answered(Want),
+    /// A request went to its server; `indexing` names the server while it is in its first
+    /// indexing, which holds the answer back (NAV-24).
+    Asked { indexing: Option<String> },
+    /// The answer of the latest request of the kind (TICKET-1, TICKET-2).
+    Answered(Want, Answer),
 }

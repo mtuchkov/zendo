@@ -449,7 +449,7 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     a.freeze();
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(zendo::core::app::Focus::Note);
-    let indexing = |a: &App| zendo::core::app::lsp::indexing(a);
+    let indexing = |a: &App| zendo::core::app::lsp::indexing(a, None);
     until(&mut a, "the works of the first indexing end", |a| rust(a, &a.cfg.root) == State::Ready && indexing(a).is_some()).await;
     a.pass(zendo::core::lsp::SETTLE);
     a.tick();

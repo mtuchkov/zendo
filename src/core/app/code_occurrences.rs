@@ -72,9 +72,9 @@ pub(crate) fn due_at(app: &App) -> Option<Instant> {
 }
 
 /// The answer of the server: the occurrences of the name where the cursor rests.
-pub(crate) fn answered(app: &mut App) {
-    let list = match crate::core::app::lsp::answer(app, Want::Occurrences) {
-        Some(Answer::Occurrences(list)) => list.clone(),
+pub(crate) fn answered(app: &mut App, answer: Answer) {
+    let list = match answer {
+        Answer::Occurrences(list) => list,
         _ => Vec::new(),
     };
     update(app, Msg::Answer(list));
