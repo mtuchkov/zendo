@@ -18,6 +18,8 @@ use super::telemetry::Telemetry;
 use super::watch::Watch;
 use super::{Event, Input};
 use crate::tea_demo::core::{self, Cmd, Model, Msg};
+use std::iter;
+use tokio::time;
 
 const DEBOUNCE: Duration = Duration::from_millis(300);
 /// How long the exit waits for the writes (WRITE-7).
@@ -45,11 +47,11 @@ pub async fn run_loop(
     runtime.draw(Cycle::start());
     loop {
         let first = match runtime.wake() {
-            Some(at) => tokio::time::timeout_at(at.into(), events.recv()).await.ok().flatten(),
+            Some(at) => time::timeout_at(at.into(), events.recv()).await.ok().flatten(),
             None => events.recv().await,
         };
         let mut cycle = Cycle::start();
-        for event in first.into_iter().chain(std::iter::from_fn(|| events.try_recv().ok())) {
+        for event in first.into_iter().chain(iter::from_fn(|| events.try_recv().ok())) {
             runtime.apply(event, &mut cycle);
         }
         let now = Instant::now();

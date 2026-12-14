@@ -2,6 +2,7 @@
 //! only when one is due, not at an interval.
 use super::Executor;
 use std::time::Instant;
+use crate::runtime::digest;
 
 impl Executor {
     /// The time of the next work of the services that write at their times: the log of the
@@ -16,7 +17,7 @@ impl Executor {
     /// The work that is due: the digest of a minute that ended goes to the log, and the log goes
     /// to its writer when its time came (TELEM-8, FRAME-10).
     pub fn housekeep(&self) {
-        let ended = self.minutes.borrow_mut().tick(crate::runtime::digest::minute_of(chrono::Utc::now()));
+        let ended = self.minutes.borrow_mut().tick(digest::minute_of(chrono::Utc::now()));
         ended.into_iter().for_each(|record| self.measure(record));
         self.services.borrow_mut().tick(Instant::now());
     }

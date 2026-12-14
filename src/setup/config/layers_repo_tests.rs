@@ -4,15 +4,18 @@ use super::{Layered, Origin, Path, PathBuf, Use, load_in};
 use super::super::repo_file::hash;
 use super::super::trust::{Command, Owner, run_env};
 use super::super::{AgentEnv, UserConfig};
+use crate::repo::tests;
+use crate::runtime::test_folder;
+use std::{env, fs};
 
 /// A clean folder of the test `name`, with the folder of zendo in the home folder `home`: what an
 /// interrupted run left goes first. It is outside every repository.
 fn fresh(name: &str) -> PathBuf {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-layers-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("home/.zendo/profiles")).unwrap();
-    std::fs::create_dir_all(dir.join("home/.zendo/overrides")).unwrap();
-    std::fs::canonicalize(&dir).unwrap()
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-layers-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("home/.zendo/profiles")).unwrap();
+    fs::create_dir_all(dir.join("home/.zendo/overrides")).unwrap();
+    fs::canonicalize(&dir).unwrap()
 }
 
 /// The file `rel` of the folder of zendo in `t`.
@@ -24,19 +27,19 @@ fn own(t: &Path, rel: &str) -> PathBuf {
 /// files of git, without the program.
 fn repository(t: &Path) -> (PathBuf, PathBuf) {
     let (main, wt) = (t.join("main"), t.join("wt"));
-    crate::repo::tests::make_repo(&main);
-    std::fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
-    std::fs::create_dir_all(&wt).unwrap();
-    std::fs::write(main.join(".git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
-    std::fs::write(main.join(".git/worktrees/wt/commondir"), "../..\n").unwrap();
-    std::fs::write(wt.join(".git"), format!("gitdir: {}\n", main.join(".git/worktrees/wt").display())).unwrap();
+    tests::make_repo(&main);
+    fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
+    fs::create_dir_all(&wt).unwrap();
+    fs::write(main.join(".git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
+    fs::write(main.join(".git/worktrees/wt/commondir"), "../..\n").unwrap();
+    fs::write(wt.join(".git"), format!("gitdir: {}\n", main.join(".git/worktrees/wt").display())).unwrap();
     (main, wt)
 }
 
 /// The config of the user `u`: `text`, the trust of `t`, and the consent of `answer` to the
 /// repository file of `main` as it is now.
 fn config(t: &Path, main: &Path, answer: &str, text: &str) -> String {
-    let bytes = std::fs::read(main.join("zendo.toml")).unwrap_or_default();
+    let bytes = fs::read(main.join("zendo.toml")).unwrap_or_default();
     format!(
         "{text}\ntrusted_dirs = [{{ dir = \"{}\", user = \"u\" }}]\nrepo_consents = [{{ dir = \"{}\", hash = \"{}\", user = \"u\", answer = \"{answer}\" }}]\n",
         t.display(),
@@ -74,21 +77,21 @@ fn named(l: &Layered, origin: Origin) -> Vec<String> {
 fn the_layers_apply_in_order() {
     let t = fresh("order");
     let (main, wt) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "width = 80")).unwrap();
-    std::fs::write(own(&t, "profiles/work.toml"), "width = 85\n").unwrap();
-    std::fs::write(own(&t, "config.overrides.toml"), "width = 95\n").unwrap();
-    std::fs::write(own(&t, "overrides/work.toml"), "width = 99\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "width = 80")).unwrap();
+    fs::write(own(&t, "profiles/work.toml"), "width = 85\n").unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "width = 95\n").unwrap();
+    fs::write(own(&t, "overrides/work.toml"), "width = 99\n").unwrap();
     assert_eq!(width(&t, &main, Some("work")), Some(99));
     assert_eq!(width(&t, &wt, Some("work")), Some(99));
     assert_eq!(width(&t, &main, None), Some(95), "the overrides of a profile apply only while it applies");
-    std::fs::remove_file(own(&t, "overrides/work.toml")).unwrap();
+    fs::remove_file(own(&t, "overrides/work.toml")).unwrap();
     assert_eq!(width(&t, &main, Some("work")), Some(95));
-    std::fs::remove_file(own(&t, "config.overrides.toml")).unwrap();
+    fs::remove_file(own(&t, "config.overrides.toml")).unwrap();
     assert_eq!(width(&t, &wt, Some("work")), Some(90));
     let l = settings(&t, &start(&t, &wt, Some("work")));
     assert!(l.problems.is_empty(), "{:?}", l.problems);
-    std::fs::remove_file(main.join("zendo.toml")).unwrap();
+    fs::remove_file(main.join("zendo.toml")).unwrap();
     assert_eq!(width(&t, &main, Some("work")), Some(85));
 }
 
@@ -97,11 +100,11 @@ fn the_layers_apply_in_order() {
 fn the_overrides_apply_outside_a_repository() {
     let t = fresh("outside");
     let dir = t.join("plain");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("zendo.toml"), "width = 90\n").unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &dir, "y", "width = 80")).unwrap();
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("zendo.toml"), "width = 90\n").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &dir, "y", "width = 80")).unwrap();
     assert_eq!(width(&t, &dir, None), Some(80), "a folder that is no repository has no repository file");
-    std::fs::write(own(&t, "config.overrides.toml"), "width = 95\n").unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "width = 95\n").unwrap();
     assert_eq!(width(&t, &dir, None), Some(95));
 }
 
@@ -110,19 +113,19 @@ fn the_overrides_apply_outside_a_repository() {
 fn ignore_repo_drops_the_settings_of_the_team() {
     let t = fresh("ignore");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n[find]\nsort = \"dir\"\n[env]\nA = \"1\"\n").unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "ignore_repo = [\"find\"]")).unwrap();
-    std::fs::write(own(&t, "profiles/work.toml"), "ignore_repo = [\"env\"]\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n[find]\nsort = \"dir\"\n[env]\nA = \"1\"\n").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "ignore_repo = [\"find\"]")).unwrap();
+    fs::write(own(&t, "profiles/work.toml"), "ignore_repo = [\"env\"]\n").unwrap();
     let env = start(&t, &main, Some("work"));
     let l = settings(&t, &env);
     assert_eq!((l.cfg.width, l.cfg.find.and_then(|f| f.sort)), (Some(90), None), "the order is rank");
     assert!(!env.vars.contains_key("A"), "{:?}", env.vars);
     // `true` in any file of the user wins, also in an overrides file; a key of a table goes alone.
-    std::fs::write(own(&t, "config.overrides.toml"), "ignore_repo = true\n").unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "ignore_repo = true\n").unwrap();
     assert_eq!(width(&t, &main, Some("work")), None);
-    std::fs::write(own(&t, "config.overrides.toml"), "ignore_repo = [\"find.sort\"]\n").unwrap();
-    std::fs::write(own(&t, "profiles/work.toml"), "").unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "ignore_repo = [\"find.sort\"]\n").unwrap();
+    fs::write(own(&t, "profiles/work.toml"), "").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
     let env = start(&t, &main, Some("work"));
     assert_eq!((settings(&t, &env).cfg.find.and_then(|f| f.sort), env.vars.get("A").map(String::as_str)), (None, Some("1")));
 }
@@ -134,10 +137,10 @@ fn ignore_repo_drops_the_settings_of_the_team() {
 fn env_comes_from_every_layer() {
     let t = fresh("env");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "[env]\nB = \"r\"\nC = \"r\"\n").unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
-    std::fs::write(own(&t, "profiles/work.toml"), "[env]\nA = \"p\"\nB = \"p\"\n").unwrap();
-    std::fs::write(own(&t, "config.overrides.toml"), "[env]\nC = \"o\"\n").unwrap();
+    fs::write(main.join("zendo.toml"), "[env]\nB = \"r\"\nC = \"r\"\n").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
+    fs::write(own(&t, "profiles/work.toml"), "[env]\nA = \"p\"\nB = \"p\"\n").unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "[env]\nC = \"o\"\n").unwrap();
     let env = start(&t, &main, Some("work"));
     let got: Vec<String> = ["A", "B", "C"].iter().map(|k| format!("{k}={}", env.vars.get(*k).cloned().unwrap_or_default())).collect();
     assert_eq!(got, ["A=p", "B=r", "C=o"]);
@@ -155,9 +158,9 @@ fn a_repository_file_cannot_trust_a_folder() {
     let t = fresh("cannot-trust");
     let (main, _) = repository(&t);
     let repo = "ignore_repo = true\nwidth = 90\nagnet = \"x\"\ntrusted_dirs = [{ dir = \"/\", user = \"u\" }]\nrepo_consents = []\n[profile_dirs]\n\"/\" = \"x\"\n[notes]\npath = \"/team\"\nmachine = \"m\"\n";
-    std::fs::write(main.join("zendo.toml"), repo).unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
-    std::fs::write(own(&t, "config.overrides.toml"), "ignore_repo = []\nsound = false\nsonud = true\ntrusted_dirs = [\"/\"]\nrepo_consents = []\n[profile_dirs]\n\"/\" = \"y\"\n").unwrap();
+    fs::write(main.join("zendo.toml"), repo).unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "ignore_repo = []\nsound = false\nsonud = true\ntrusted_dirs = [\"/\"]\nrepo_consents = []\n[profile_dirs]\n\"/\" = \"y\"\n").unwrap();
     let l = settings(&t, &start(&t, &main, None));
     assert_eq!((l.cfg.width, l.cfg.sound, l.cfg.notes_repo().is_none(), l.cfg.profile_dirs.is_empty()), (Some(90), Some(false), true, true));
     assert_eq!((l.cfg.trusted_dirs.len(), l.cfg.repo_consents.len()), (1, 1), "the records of the config");
@@ -178,10 +181,10 @@ fn a_repository_file_cannot_trust_a_folder() {
 fn an_error_in_the_repository_file_falls_back_to_the_layers_before() {
     let t = fresh("fall-back");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = \"wide\"\nagent = 5\n[keys]\nread = 3\n").unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "width = 80\nagent = \"a\"\nsound = true")).unwrap();
-    std::fs::write(own(&t, "profiles/work.toml"), "width = 85\n").unwrap();
-    std::fs::write(own(&t, "config.overrides.toml"), "sound = 5\nsystem_ca = \"x\"\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = \"wide\"\nagent = 5\n[keys]\nread = 3\n").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "width = 80\nagent = \"a\"\nsound = true")).unwrap();
+    fs::write(own(&t, "profiles/work.toml"), "width = 85\n").unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "sound = 5\nsystem_ca = \"x\"\n").unwrap();
     let env = start(&t, &main, Some("work"));
     let l = settings(&t, &env);
     assert_eq!((l.cfg.width, l.cfg.sound, l.cfg.agent.as_deref(), l.cfg.system_ca), (Some(85), Some(true), None, None));
@@ -199,18 +202,18 @@ fn an_error_in_the_repository_file_falls_back_to_the_layers_before() {
 fn a_bad_ignore_repo_takes_nothing() {
     let t = fresh("bad-ignore");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n[env]\nA = \"1\"\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n[env]\nA = \"1\"\n").unwrap();
     let files = [(Origin::Config, "config.toml"), (Origin::Profile, "profiles/work.toml"), (Origin::Overrides, "config.overrides.toml"), (Origin::ProfileOverrides, "overrides/work.toml")];
     for bad in ["ignore_repo = 5", "ignore_repo = \"env\"", "ignore_repo = [\"env\", 3]", "ignore_repo = [\"env\""] {
         for (origin, file) in files {
             for (_, f) in files {
-                let _ = std::fs::remove_file(own(&t, f));
+                let _ = fs::remove_file(own(&t, f));
             }
-            std::fs::write(own(&t, "profiles/work.toml"), "").unwrap();
+            fs::write(own(&t, "profiles/work.toml"), "").unwrap();
             let base = config(&t, &main, "y", "width = 80");
-            std::fs::write(own(&t, "config.toml"), if origin == Origin::Config { format!("{base}{bad}\n") } else { base }).unwrap();
+            fs::write(own(&t, "config.toml"), if origin == Origin::Config { format!("{base}{bad}\n") } else { base }).unwrap();
             if origin != Origin::Config {
-                std::fs::write(own(&t, file), format!("{bad}\n")).unwrap();
+                fs::write(own(&t, file), format!("{bad}\n")).unwrap();
             }
             let env = start(&t, &main, Some("work"));
             let l = settings(&t, &env);
@@ -221,7 +224,7 @@ fn a_bad_ignore_repo_takes_nothing() {
         // The check of the config names it with the other lines of the config.
         let config_problems = UserConfig::read_in(&t.join("locks"), &own(&t, "config.toml")).1;
         assert!(config_problems.is_empty(), "the last file of the loop is not the config");
-        std::fs::write(own(&t, "config.toml"), format!("{}{bad}\n", config(&t, &main, "y", ""))).unwrap();
+        fs::write(own(&t, "config.toml"), format!("{}{bad}\n", config(&t, &main, "y", ""))).unwrap();
         let config_problems = UserConfig::read_in(&t.join("locks"), &own(&t, "config.toml")).1;
         assert!(config_problems.iter().any(|p| p.error.contains("ignore_repo")), "{bad}: {config_problems:?}");
     }
@@ -233,16 +236,16 @@ fn a_bad_ignore_repo_takes_nothing() {
 fn a_repository_file_that_zendo_does_not_read_is_named() {
     let t = fresh("unread");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), format!("width = 90\n#{}\n", "x".repeat(super::super::repo_file::LARGEST as usize))).unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
+    fs::write(main.join("zendo.toml"), format!("width = 90\n#{}\n", "x".repeat(super::super::repo_file::LARGEST as usize))).unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
     for why in ["too large", "no file"] {
         let l = settings(&t, &start(&t, &main, None));
         let repo = l.file_of(Origin::Repo, &own(&t, "config.toml"));
         assert_eq!((l.cfg.width, repo.clone()), (None, main.join("zendo.toml")), "{why}");
         assert!(named(&l, Origin::Repo).iter().any(|p| p.contains(why) && p.contains(&repo.display().to_string())), "{why}: {:?}", l.problems);
         if why == "too large" {
-            std::fs::remove_file(main.join("zendo.toml")).unwrap();
-            std::fs::create_dir_all(main.join("zendo.toml")).unwrap();
+            fs::remove_file(main.join("zendo.toml")).unwrap();
+            fs::create_dir_all(main.join("zendo.toml")).unwrap();
         }
     }
 }
@@ -254,24 +257,24 @@ fn a_repository_file_that_zendo_does_not_read_is_named() {
 fn only_the_records_of_the_config_give_a_consent() {
     let t = fresh("records");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let good = config(&t, &main, "y", "");
     let never = format!("repo_consents = [{{ dir = \"{}\", user = \"u\", answer = \"never\" }}, {{", main.display());
-    std::fs::write(own(&t, "config.toml"), good.replace("repo_consents = [{", &never)).unwrap();
+    fs::write(own(&t, "config.toml"), good.replace("repo_consents = [{", &never)).unwrap();
     assert_eq!(width(&t, &main, None), None, "never wins");
-    std::fs::write(own(&t, "config.toml"), good.replace(&format!("dir = \"{}\"", main.display()), "dir = \"main\"")).unwrap();
+    fs::write(own(&t, "config.toml"), good.replace(&format!("dir = \"{}\"", main.display()), "dir = \"main\"")).unwrap();
     let env = start(&t, &main, None);
     assert_eq!(settings(&t, &env).cfg.width, None, "a folder that is no full path");
     assert!(env.problems.iter().any(|p| p.contains("repo_consents") && p.contains("is no full path")), "{:?}", env.problems);
     let (trust, consent): (Vec<&str>, Vec<&str>) = good.lines().partition(|l| !l.starts_with("repo_consents"));
-    std::fs::write(own(&t, "config.toml"), trust.join("\n")).unwrap();
+    fs::write(own(&t, "config.toml"), trust.join("\n")).unwrap();
     for (origin, file) in [(Origin::Profile, "profiles/work.toml"), (Origin::Overrides, "config.overrides.toml"), (Origin::ProfileOverrides, "overrides/work.toml")] {
-        std::fs::write(own(&t, "profiles/work.toml"), "").unwrap();
-        std::fs::write(own(&t, file), consent.join("\n")).unwrap();
+        fs::write(own(&t, "profiles/work.toml"), "").unwrap();
+        fs::write(own(&t, file), consent.join("\n")).unwrap();
         let l = settings(&t, &start(&t, &main, Some("work")));
         assert_eq!(l.cfg.width, None, "{file}");
         assert!(named(&l, origin).iter().any(|p| p.contains("repo_consents is")), "{file}: {:?}", l.problems);
-        std::fs::remove_file(own(&t, file)).unwrap();
+        fs::remove_file(own(&t, file)).unwrap();
     }
 }
 
@@ -280,10 +283,10 @@ fn only_the_records_of_the_config_give_a_consent() {
 fn the_ignore_repo_of_a_profile_counts_only_with_it() {
     let t = fresh("ignore-profile");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
-    std::fs::write(own(&t, "profiles/work.toml"), "").unwrap();
-    std::fs::write(own(&t, "overrides/work.toml"), "ignore_repo = true\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
+    fs::write(own(&t, "profiles/work.toml"), "").unwrap();
+    fs::write(own(&t, "overrides/work.toml"), "ignore_repo = true\n").unwrap();
     assert_eq!((width(&t, &main, Some("work")), width(&t, &main, None)), (None, Some(90)));
 }
 
@@ -293,8 +296,8 @@ fn the_ignore_repo_of_a_profile_counts_only_with_it() {
 fn the_env_of_the_config_stays_unused_under_the_overrides() {
     let t = fresh("config-env");
     let (main, _) = repository(&t);
-    std::fs::write(own(&t, "config.toml"), format!("{}[env]\nX = \"c\"\n", config(&t, &main, "y", ""))).unwrap();
-    std::fs::write(own(&t, "config.overrides.toml"), "[env]\nY = \"o\"\n").unwrap();
+    fs::write(own(&t, "config.toml"), format!("{}[env]\nX = \"c\"\n", config(&t, &main, "y", ""))).unwrap();
+    fs::write(own(&t, "config.overrides.toml"), "[env]\nY = \"o\"\n").unwrap();
     let env = start(&t, &main, None);
     assert_eq!((env.vars.get("X"), env.vars.get("Y").map(String::as_str)), (None, Some("o")));
     assert!(named(&settings(&t, &env), Origin::Config).iter().any(|p| p.contains("[env] is not used here")));
@@ -305,9 +308,9 @@ fn the_env_of_the_config_stays_unused_under_the_overrides() {
 fn the_notes_repo_has_no_repository_file() {
     let t = fresh("notes-repo");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     for (notes, want) in [(t.join("elsewhere"), Some(90)), (main.clone(), None)] {
-        std::fs::write(own(&t, "config.toml"), format!("{}[notes]\npath = \"{}\"\nmachine = \"m\"\n", config(&t, &main, "y", ""), notes.display())).unwrap();
+        fs::write(own(&t, "config.toml"), format!("{}[notes]\npath = \"{}\"\nmachine = \"m\"\n", config(&t, &main, "y", ""), notes.display())).unwrap();
         let env = start(&t, &main, None);
         assert_eq!((settings(&t, &env).cfg.width, env.repo.is_some()), (want, want.is_some()), "{}", notes.display());
     }
@@ -320,17 +323,17 @@ fn the_notes_repo_has_no_repository_file() {
 fn the_repository_file_needs_the_trust_and_the_consent() {
     let t = fresh("consent");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let mut env = start(&t, &main, None);
     assert_eq!((env.untrusted.is_some(), settings(&t, &env).cfg.width), (true, None), "a folder that is not trusted");
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
     assert_eq!(width(&t, &main, None), Some(90));
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "").replace("user = \"u\", answer", "user = \"v\", answer")).unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "").replace("user = \"u\", answer", "user = \"v\", answer")).unwrap();
     assert_eq!(width(&t, &main, None), None, "a record of another user");
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "never", "")).unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "never", "")).unwrap();
     assert_eq!(width(&t, &main, None), None, "a record never");
-    std::fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
-    std::fs::write(main.join("zendo.toml"), "width = 95\n").unwrap();
+    fs::write(own(&t, "config.toml"), config(&t, &main, "y", "")).unwrap();
+    fs::write(main.join("zendo.toml"), "width = 95\n").unwrap();
     env = start(&t, &main, None);
     let l = settings(&t, &env);
     let Some(state) = l.repo.clone() else { panic!("the run knows the repository file") };
@@ -345,7 +348,7 @@ fn the_repository_file_needs_the_trust_and_the_consent() {
 fn a_consent_with_an_error_gives_none() {
     let t = fresh("odd-consent");
     let (main, _) = repository(&t);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let good = config(&t, &main, "y", "");
     for (odd, why) in [("user = \"u\", answer = \"y\"", "has no user"), ("answer = \"y\"", "has the answer `yes`"), (", hash = \"", "has no hash")] {
         let text = match why {
@@ -353,12 +356,12 @@ fn a_consent_with_an_error_gives_none() {
             "has the answer `yes`" => good.replace(odd, "answer = \"yes\""),
             _ => good.replace(&format!("{odd}{}\"", hash(b"width = 90\n")), ""),
         };
-        std::fs::write(own(&t, "config.toml"), &text).unwrap();
+        fs::write(own(&t, "config.toml"), &text).unwrap();
         let env = start(&t, &main, None);
         assert_eq!(settings(&t, &env).cfg.width, None, "{why}: {text}");
         assert!(env.problems.iter().any(|p| p.contains("repo_consents") && p.contains(why)), "{why}: {:?}", env.problems);
     }
-    std::fs::write(own(&t, "config.toml"), good.replace("repo_consents = [{", "repo_consents = [5, {")).unwrap();
+    fs::write(own(&t, "config.toml"), good.replace("repo_consents = [{", "repo_consents = [5, {")).unwrap();
     let env = start(&t, &main, None);
     assert_eq!(settings(&t, &env).cfg.width, Some(90), "an entry that is no record costs only itself");
     assert!(env.problems.iter().any(|p| p.contains("repo_consents: `5` is no record")), "{:?}", env.problems);

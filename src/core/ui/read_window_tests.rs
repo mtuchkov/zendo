@@ -2,12 +2,17 @@
 //! that it has (DOC-2, DOC-10, DOC-17, BUDGET-1).
 use super::{Kept, Line, ReadOf, ReadShown, Style, plain_of, say_row, window};
 use crate::core::ui::review::confusing_in;
-use crate::text::markdown;
+use crate::text::{code, decor, markdown};
 use crate::core::app::cursor_map::source_to_shown_in;
 use crate::core::ui::ink::tests::styled_chars as cells;
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown::Mark;
 use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
+use crate::core::ui;
+use crate::core::ui::code_pane;
+use crate::text::decor::Decor;
+use std::{env, iter};
+use proptest::test_runner::RngSeed;
 
 /// Read mode of a whole note at a width: its rows, the oracle of the window.
 #[derive(Default)]
@@ -77,7 +82,7 @@ fn head_of(n: usize) -> Vec<Line<'static>> {
 fn whole(lines: &[String], head: &[Line<'static>], width: usize) -> ReadRows {
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let body = markdown::render(&src, width, &THEMES[0], true);
-    let code = std::iter::repeat_n(false, head.len()).chain(body.code.iter().copied()).collect();
+    let code = iter::repeat_n(false, head.len()).chain(body.code.iter().copied()).collect();
     let (lines, rows, words) = with_head(head.to_vec(), head.len(), body);
     let text = lines.iter().map(plain_of).collect();
     ReadRows { lines, text, rows, words, code }
@@ -104,7 +109,7 @@ fn check((before, lines, limit, scroll, height, width, head, word_limit, confusi
     kept.update(&before.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
     kept.update(&src, width, limit);
     let head = head_of(head);
-    let decor = crate::text::decor::filled(&kept);
+    let decor = decor::filled(&kept);
     let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit, decor: &decor }, &THEMES[0]);
     let all = whole(&lines, &head, width);
     let model: Vec<String> = head.iter().map(plain_of).chain(kept.text()).collect();
@@ -138,7 +143,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 256,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -161,22 +166,22 @@ proptest! {
     // not know, long lines, scrolls and widths.
     #[test]
     fn the_window_of_a_code_file_has_its_rows_and_line_numbers((lang, lines) in code_file(), scroll in 0usize..80, height in 1usize..16, width in 12usize..50, cursor in 0usize..16) {
-        let body = crate::text::code::render(&lines, lang, width, &THEMES[0]);
+        let body = code::render(&lines, lang, width, &THEMES[0]);
         let head = head_of(2);
-        let code = std::iter::repeat_n(false, 2).chain(body.code.iter().copied()).collect();
+        let code = iter::repeat_n(false, 2).chain(body.code.iter().copied()).collect();
         let (all, rows, words) = with_head(head.clone(), 2, body);
         let text = all.iter().map(plain_of).collect();
         let all = ReadRows { lines: all, text, rows, words, code };
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
-        let decor = crate::text::decor::filled(&kept);
+        let decor = decor::filled(&kept);
         let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit: 10, decor: &decor }, &THEMES[0]);
         let end = w.first + w.lines.len();
         prop_assert_eq!(w.total, all.lines.len());
         prop_assert_eq!(cells(&w.lines), cells(&all.lines[w.first..end]), "the rows and their colors");
         prop_assert!(w.first <= scroll.saturating_sub(height).min(w.total) && end >= (scroll + 2 * height).min(w.total));
         let cursor = Some(scroll + cursor % height);
-        let gutter = |rows: (usize, &[usize])| crate::core::ui::code_pane::gutter_rows(rows, scroll, height, cursor);
+        let gutter = |rows: (usize, &[usize])| code_pane::gutter_rows(rows, scroll, height, cursor);
         prop_assert_eq!(gutter((w.line0, &w.line_rows)), gutter((0, &all.rows)), "the line numbers on the screen");
     }
 }
@@ -190,16 +195,16 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
     let head = head_of(3);
-    let (renders, colored) = (kept.renders(), crate::core::ui::rows_colored());
-    let of = ReadOf { kept: &kept, head: &head, scroll: 990, height: 20, word_limit: 100 , decor: crate::text::decor::Decor::none()};
+    let (renders, colored) = (kept.renders(), ui::rows_colored());
+    let of = ReadOf { kept: &kept, head: &head, scroll: 990, height: 20, word_limit: 100 , decor: Decor::none()};
     let w = window(&of, &THEMES[0]);
-    let n = crate::core::ui::rows_colored() - colored;
+    let n = ui::rows_colored() - colored;
     assert!(n <= 60, "the rows of three screens are colored, not the 10,000 of the note: {n}");
     assert!(w.first <= 970 && w.first + w.lines.len() >= 1030 && w.lines.len() <= 60, "a screen above and below: {}..{}", w.first, w.first + w.lines.len());
     assert_eq!(w.total, 3 + 10_000);
-    let colored = crate::core::ui::rows_colored();
+    let colored = ui::rows_colored();
     let w = window(&ReadOf { scroll: 1_010, ..of }, &THEMES[0]);
-    let n = crate::core::ui::rows_colored() - colored;
+    let n = ui::rows_colored() - colored;
     assert!(n <= 60, "a scroll colors the rows of the window: {n}");
     assert!(w.first <= 990 && w.first + w.lines.len() >= 1050 && w.lines.len() <= 60, "a screen above and below: {}..{}", w.first, w.first + w.lines.len());
     assert_eq!(kept.renders(), renders, "no block renders again");
@@ -218,8 +223,8 @@ fn the_say_mark_and_the_word_limit_go_under_an_annotation() {
     let rows: Vec<usize> = (0..=6).map(|col| say_row(&kept, 2, (4, col))).collect();
     assert_eq!(rows, [2 + kept.rows()[4]; 7], "each char of the line is on its row");
     let mut kept = Kept::new(true);
-    kept.update(&crate::text::markdown::plain("one two\n\nthree four\n"), 40, None);
+    kept.update(&markdown::plain("one two\n\nthree four\n"), 40, None);
     kept.annotate(vec![by_ann(2)]);
-    let w = window(&ReadOf { kept: &kept, head: &head_of(1), scroll: 0, height: 20, word_limit: 2, decor: crate::text::decor::Decor::none() }, &THEMES[0]);
+    let w = window(&ReadOf { kept: &kept, head: &head_of(1), scroll: 0, height: 20, word_limit: 2, decor: Decor::none() }, &THEMES[0]);
     assert_eq!(w.over_limit, Some(1 + kept.rows()[2]), "the third word, on the row of its line");
 }

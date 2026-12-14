@@ -1,20 +1,26 @@
 //! The reads of the files of the hooks by the thread of a terminal.
 use super::{Arc, Duration, Hooks, Instant, Ordering, OwnedFd, READ_ANYWAY, Shared, State, Tell, Teller};
+use crate::runtime::test_folder;
+use crate::session::pty::Replies;
+use crate::testing::waits;
+use std::{fs, thread};
+use std::sync::Mutex;
+use std::time::SystemTime;
 
 // ATTN-1, ASYNC-1 (S81-54): a hook that writes a word of the same size within one tick of the
 // clock of the file system leaves the size and the time of the file as they were: the thread reads
 // the file at every tenth look too, so the new word still comes.
 #[test]
 fn a_word_of_the_same_size_at_the_same_time_still_comes() {
-    let dir = crate::runtime::test_folder::temp("zendo-teller-same");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::temp("zendo-teller-same");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     let state = dir.join("1.state");
-    let write = |word: &str, at: std::time::SystemTime| {
-        std::fs::write(&state, word).unwrap();
-        std::fs::File::options().write(true).open(&state).unwrap().set_modified(at).unwrap();
+    let write = |word: &str, at: SystemTime| {
+        fs::write(&state, word).unwrap();
+        fs::File::options().write(true).open(&state).unwrap().set_modified(at).unwrap();
     };
-    let at = std::time::SystemTime::now() - Duration::from_secs(60);
+    let at = SystemTime::now() - Duration::from_secs(60);
     write("works", at);
     let hooks = Hooks { state: state.clone(), inbox: None };
     let mut teller = Teller::new((false, Instant::now()), Tell::nowhere(), Some(hooks), None, Arc::default());
@@ -25,7 +31,7 @@ fn a_word_of_the_same_size_at_the_same_time_still_comes() {
         teller.hooks().0
     }).collect();
     assert!(words.contains(&Some(State::Waits)), "{words:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ASYNC-1, TERM-18, SESSIONS-6: a look that reads the screen says that it waits for it, so that
@@ -36,16 +42,16 @@ fn a_word_of_the_same_size_at_the_same_time_still_comes() {
 fn a_look_at_the_screen_lets_the_reader_give_way() {
     use std::num::NonZeroU16;
     let (rows, cols) = (NonZeroU16::new(4).unwrap(), NonZeroU16::new(20).unwrap());
-    let parser = vt100::Parser::new_with_callbacks(rows, cols, 0, crate::session::pty::Replies::default());
-    let screen = Arc::new(Shared { parser: std::sync::Mutex::new(parser), waiting: Default::default() });
-    let file: OwnedFd = std::fs::File::open("/dev/null").unwrap().into();
+    let parser = vt100::Parser::new_with_callbacks(rows, cols, 0, Replies::default());
+    let screen = Arc::new(Shared { parser: Mutex::new(parser), waiting: Default::default() });
+    let file: OwnedFd = fs::File::open("/dev/null").unwrap().into();
     let mut teller = Teller::new((true, Instant::now()), Tell::nowhere(), None, None, Arc::default());
     let looks = teller.looks();
     // The reader is in the middle of its output.
     let held = screen.parser.lock().unwrap();
     let seen = Arc::clone(&screen);
-    let look = std::thread::spawn(move || teller.look(&file, &seen, Instant::now()));
-    crate::testing::waits::wait_until("the look says that it waits for the screen", || {
+    let look = thread::spawn(move || teller.look(&file, &seen, Instant::now()));
+    waits::wait_until("the look says that it waits for the screen", || {
         screen.waiting.load(Ordering::SeqCst) == 1
     });
     drop(held);

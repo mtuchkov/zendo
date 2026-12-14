@@ -1,5 +1,6 @@
 //! Checks of the structure file: what zendo does not understand, and quick fixes.
 use super::{Path, Structure, is_glob};
+use std::collections::BTreeSet;
 
 // ----- checks and quick fixes --------------------------------------------------
 
@@ -79,7 +80,7 @@ pub fn check(text: &str, root: &Path) -> Report {
         issues.push(Issue { at: "[project]".into(), what: format!("the tag pattern `{p}` is not a valid regular expression: {first}") });
     }
     let raw_entries = raw.get("entry").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     for (i, e) in st.entries.iter().enumerate() {
         let at = format!("entry {} ({})", i + 1, if e.path().is_empty() { "no path".to_string() } else { e.paths_label() });
         if let Some(t) = raw_entries.get(i).and_then(|v| v.as_table()) {
@@ -105,7 +106,7 @@ pub fn check(text: &str, root: &Path) -> Report {
 }
 
 /// The problems of one location of an entry.
-fn path_issues(p: &str, main: bool, root: &Path, at: &str, seen: &mut std::collections::BTreeSet<String>) -> Vec<Issue> {
+fn path_issues(p: &str, main: bool, root: &Path, at: &str, seen: &mut BTreeSet<String>) -> Vec<Issue> {
     let mut out = Vec::new();
     let mut put = |what: &str| out.push(Issue { at: at.to_string(), what: what.to_string() });
     if clean_path(p) != p.trim() || p.split('/').any(|s| s == "..") {
@@ -122,7 +123,7 @@ fn path_issues(p: &str, main: bool, root: &Path, at: &str, seen: &mut std::colle
 
 /// Labels written in the file that another entry has too. Case does not matter (STRUCT-14).
 fn label_issues(st: &Structure) -> impl Iterator<Item = Issue> + '_ {
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     st.entries.iter().enumerate().filter_map(move |(i, e)| {
         let label = e.label.as_deref()?.trim();
         (!seen.insert(label.to_lowercase())).then(|| Issue {

@@ -7,6 +7,8 @@ use crate::core::shared::SESSIONS;
 use crate::session::{Command, FORK_SLOTS, Fact, Message, News, SLOTS, Snap, State, TERMINALS, agent, shell};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
+use std::mem;
+use std::collections::BTreeMap;
 
 /// A terminal that runs, as far as the model knows.
 #[derive(Clone, Debug)]
@@ -31,9 +33,9 @@ pub struct Terminals {
     /// The home directory of the shells; `None`: the one of the user.
     home: Option<PathBuf>,
     /// The variables of the agents over the environment of zendo (ENV-1).
-    env: std::collections::BTreeMap<String, String>,
+    env: BTreeMap<String, String>,
     /// The same for the shell of a terminal: without the system CA of the agents (ENV-5).
-    shell_env: std::collections::BTreeMap<String, String>,
+    shell_env: BTreeMap<String, String>,
     /// The terminals that the user viewed, the last one first (TERM-24).
     viewed: Vec<usize>,
     pub(super) slots: Vec<Option<Slot>>,
@@ -98,7 +100,7 @@ impl Terminals {
     /// zendo started at `at`.
     /// The terminals of a run that started at `at`, with the variables of the agents for a Claude
     /// Code session (`env`) and for a shell (`shell_env`; ENV-1, ENV-5).
-    pub fn of_run(at: Instant, env: std::collections::BTreeMap<String, String>, shell_env: std::collections::BTreeMap<String, String>) -> Self {
+    pub fn of_run(at: Instant, env: BTreeMap<String, String>, shell_env: BTreeMap<String, String>) -> Self {
         Terminals { born: Some(at), env, shell_env, ..Default::default() }
     }
 
@@ -266,17 +268,17 @@ impl Terminals {
     /// Take the sessions that ended since the last call: their numbers.
     pub(in crate::core::terms_io) fn tick(&mut self) -> Vec<usize> {
         self.close_ended();
-        std::mem::take(&mut self.ended)
+        mem::take(&mut self.ended)
     }
 
     /// The prompts and answers of each Claude Code session since the last call (CLIMSG-1).
     pub(in crate::core::terms_io) fn messages(&mut self) -> Vec<(usize, Message)> {
-        std::mem::take(&mut self.messages)
+        mem::take(&mut self.messages)
     }
 
     /// The sessions whose turn or command ended since the last call (ATTN-1).
     pub(in crate::core::terms_io) fn finished(&mut self) -> Vec<usize> {
-        std::mem::take(&mut self.finished)
+        mem::take(&mut self.finished)
     }
 
     /// Stop each session.

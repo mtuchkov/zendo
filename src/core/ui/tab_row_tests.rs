@@ -1,4 +1,7 @@
 use super::{Modifier, cut, server_text, tab_style, window};
+use crate::testing;
+use crate::core::ui::theme;
+use std::time::Duration;
 
 #[test]
 fn all_tabs_show_while_they_fit() {
@@ -33,7 +36,7 @@ fn a_name_is_cut_by_its_width_on_the_screen() {
 #[test]
 fn the_server_takes_at_most_half_of_the_tab_row() {
     use crate::core::lsp::Shows;
-    let now = crate::testing::now().instant;
+    let now = testing::now().instant;
     let reading = Shows::Reading {
         name: "rust-analyzer".into(),
         percent: Some(42),
@@ -46,7 +49,7 @@ fn the_server_takes_at_most_half_of_the_tab_row() {
     assert_eq!(server_text(&reading, now, 40).as_deref(), Some("·   42%"));
     let waits = Shows::Waits {
         name: "rust-analyzer".into(),
-        next: now + std::time::Duration::from_secs(42),
+        next: now + Duration::from_secs(42),
     };
     assert_eq!(
         server_text(&waits, now, 80).as_deref(),
@@ -61,7 +64,7 @@ fn the_server_takes_at_most_half_of_the_tab_row() {
 #[test]
 fn the_color_of_a_tab_tells_whose_file_it_holds() {
     use crate::core::tabs::whose::Whose;
-    let t = crate::core::ui::theme::THEMES[0];
+    let t = theme::THEMES[0];
     let colors = |active, whose| {
         let s = tab_style(&t, active, whose);
         (s.fg, s.bg)

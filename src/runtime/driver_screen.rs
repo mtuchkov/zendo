@@ -6,6 +6,8 @@ use super::Driver;
 use crate::core::app::{Focus, Target};
 use crate::runtime::pointer::Mouse;
 use crate::text::select::Region;
+use crate::core::rekey::{FloatButton, KeyTarget};
+use crate::docs::tree;
 
 /// The elements of the last frame of a test.
 pub struct Screen<'a>(&'a Mouse);
@@ -40,7 +42,7 @@ impl Screen<'_> {
         self.0.places(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None })
     }
 
-    pub fn view_buttons(&self) -> Vec<(Rect, crate::docs::tree::View)> {
+    pub fn view_buttons(&self) -> Vec<(Rect, tree::View)> {
         self.0.places(|t| if let Target::TreeView(view) = t { Some(*view) } else { None })
     }
 
@@ -62,12 +64,12 @@ impl Screen<'_> {
         self.0.place_of(&Target::FindOrder)
     }
 
-    pub fn key_targets(&self) -> Vec<(Rect, crate::core::rekey::KeyTarget)> {
+    pub fn key_targets(&self) -> Vec<(Rect, KeyTarget)> {
         self.0.places(|t| if let Target::Key(key) = t { Some(*key) } else { None })
     }
 
     /// The buttons of the key float.
-    pub fn key_float_buttons(&self) -> Vec<(Rect, crate::core::rekey::FloatButton)> {
+    pub fn key_float_buttons(&self) -> Vec<(Rect, FloatButton)> {
         self.0.places(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None })
     }
 

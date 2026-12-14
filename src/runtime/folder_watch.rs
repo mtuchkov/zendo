@@ -7,6 +7,11 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
 use notify::{RecursiveMode, Watcher};
+use crate::atomic;
+use notify::event::ModifyKind;
+use std::{fs, mem, thread};
+#[cfg(test)]
+use std::sync::{Mutex, PoisonError};
 
 /// A change wakes the look when its folder is quiet this long (S75-1, S75-5)...
 const QUIET: Duration = Duration::from_millis(100);
@@ -79,7 +84,7 @@ impl FolderWatch {
         let (tell, told) = channel();
         let folders = self.folders.clone();
         let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-            let went = |e: &&notify::Event| e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(notify::event::ModifyKind::Name(_)));
+            let went = |e: &&notify::Event| e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(ModifyKind::Name(_)));
             let gone = event.as_ref().ok().filter(went).is_some_and(|e| e.paths.iter().any(|p| folders.contains(p)));
             #[cfg(test)]
             let paths = event.as_ref().map(|e| e.paths.clone()).unwrap_or_default();
@@ -96,7 +101,7 @@ impl FolderWatch {
     /// Why a folder that is there could not be watched, once in the run (FAIL-1, S75-7).
     pub fn failure(&mut self) -> Option<String> {
         let why = self.failure.take()?;
-        (!std::mem::replace(&mut self.told, true)).then_some(why)
+        (!mem::replace(&mut self.told, true)).then_some(why)
     }
 
     /// A folder is watched.
@@ -111,7 +116,7 @@ impl FolderWatch {
     /// folders at their paths again (S75-8).
     pub fn wait(&mut self, most: Duration) -> bool {
         let Some((_, told)) = self.on.as_ref().filter(|_| !self.watched.is_empty()) else {
-            std::thread::sleep(most);
+            thread::sleep(most);
             return false;
         };
         match wake(&mut &*told, most, self.woke) {
@@ -209,18 +214,18 @@ fn wake(heard: &mut impl Heard, most: Duration, woke: Option<Instant>) -> Result
 /// The folders whose watch the system refuses in a test (`refuse`): the FSEvents of macOS refuse
 /// no folder that is there, so a test of a refused watch says which one.
 #[cfg(test)]
-static REFUSED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+static REFUSED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// The system refuses the watch of `folder` from now on, in this test process.
 #[cfg(test)]
 pub(super) fn refuse(folder: &Path) {
-    REFUSED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(folder.to_path_buf());
+    REFUSED.lock().unwrap_or_else(PoisonError::into_inner).push(folder.to_path_buf());
 }
 
 /// The refusal of the watch of `folder` that a test asked for.
 #[cfg(test)]
 fn refused(folder: &Path) -> Option<notify::Error> {
-    let refused = REFUSED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|f| f == folder);
+    let refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|f| f == folder);
     refused.then(|| notify::Error::generic("the test refuses the watch"))
 }
 
@@ -247,7 +252,7 @@ fn changes(event: notify::Result<notify::Event>) -> bool {
     use notify::event::{AccessKind, AccessMode, EventKind};
     let Ok(event) = event else { return true };
     let temporary = |name: &str| name.starts_with('.') && name.ends_with(".tmp") && name.contains(".zendo-");
-    let shown = |path: &PathBuf| !crate::atomic::is_backup(path) && !path.file_name().is_some_and(|name| temporary(&name.to_string_lossy()));
+    let shown = |path: &PathBuf| !atomic::is_backup(path) && !path.file_name().is_some_and(|name| temporary(&name.to_string_lossy()));
     let counts = !event.kind.is_access() || event.kind == EventKind::Access(AccessKind::Close(AccessMode::Write));
     counts && (event.need_rescan() || event.paths.is_empty() || event.paths.iter().any(shown))
 }
@@ -255,7 +260,7 @@ fn changes(event: notify::Result<notify::Event>) -> bool {
 /// The folders that the look of `notes` and the open document `open` watches.
 pub(super) fn folders_of(notes: &Path, open: Option<&Path>) -> Vec<PathBuf> {
     let mut folders = vec![notes.to_path_buf()];
-    let of_open = open.into_iter().flat_map(|open| [open.parent().map(Path::to_path_buf), std::fs::canonicalize(open).ok().and_then(|real| real.parent().map(Path::to_path_buf))]);
+    let of_open = open.into_iter().flat_map(|open| [open.parent().map(Path::to_path_buf), fs::canonicalize(open).ok().and_then(|real| real.parent().map(Path::to_path_buf))]);
     for folder in of_open.flatten() {
         if !folders.contains(&folder) {
             folders.push(folder);

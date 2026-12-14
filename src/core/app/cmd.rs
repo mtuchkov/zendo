@@ -1,6 +1,20 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, TermCmd, Ticket, version};
+use crate::agent::api;
+use crate::agent::api::Api;
+use crate::core::docs::large::LargeCmd;
+use crate::core::lsp::LspCmd;
+use crate::core::{
+    agent as core_agent, attention, background, base_pick, codex_trust, docs, fonts, link_open,
+    music, pointer, rekey, syntax_ask, tips,
+};
+use crate::docs::disk;
+use crate::setup::config;
+use crate::setup::config::layers;
+use crate::text::decor::Highlight;
+use crate::{agent as crate_agent, telemetry};
+use std::collections::BTreeMap;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
 /// (docs/milestones/tea-architecture.md) adds the commands of one kind of IO.
@@ -13,83 +27,80 @@ pub enum Cmd {
     NoteFollowed { asked: PathBuf },
     /// A command of a child of the docs group: a command of a backup `name~~` that waits goes in
     /// the queue of the path of its file (WRITE-23).
-    Docs(crate::core::docs::Cmd),
+    Docs(docs::Cmd),
     /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6, TICKET-7).
     Cancel(Task, Ticket),
     /// Read one text for `why`: a file, or a file in a commit of git.
-    Read {
-        why: Why,
-        source: crate::docs::disk::Source,
-    },
+    Read { why: Why, source: disk::Source },
     /// A command of the search of a link for the runtime (COMP-6): find the first candidate of a
     /// link whose target is there (LINK-3, LINK-7), or give a web address to the program of the
     /// system that opens it (LINK-4).
-    LinkOpen(crate::core::link_open::Cmd),
+    LinkOpen(link_open::Cmd),
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
     /// Find the light models on the machine: the one that names sessions and images, and the
     /// one of the key hints (NAMES-15, REKEY-6). They get the variables of the agents, `env`
     /// (ENV-1).
     FindApi {
-        kind: crate::setup::config::Kind,
+        kind: config::Kind,
         names: Option<String>,
         hints: Option<String>,
-        env: std::collections::BTreeMap<String, String>,
+        env: BTreeMap<String, String>,
     },
     /// Add the lines to the log of the repository, `.zendo/agent.log` (TRUST-10).
     Log(Vec<String>),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
     /// asks of its journal, and the questions about the checkouts of the forks (FORK-7, FORK-10,
     /// FORK-19, HISTORY-12).
-    AgentGroup(crate::core::agent::Cmd),
+    AgentGroup(core_agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
     /// of the recipe, which the loop writes to the terminal between two frames.
-    Fonts(crate::core::fonts::Cmd),
+    Fonts(fonts::Cmd),
     /// A command of the music for the player of the lofi music (COMP-6).
-    Music(crate::core::music::Cmd),
+    Music(music::Cmd),
     /// One event of an action of the user for the telemetry log (TELEM-1).
-    Record(crate::telemetry::Event),
+    Record(telemetry::Event),
     /// Put the text on the clipboard of the system.
     Copy(String),
     /// A command of the attention for the loop of the program (COMP-6): the bell of the terminal
     /// (ATTN-1).
-    Attention(crate::core::attention::Cmd),
+    Attention(attention::Cmd),
     /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).
     Tips {
-        ask: crate::core::tips::Cmd,
-        layers: crate::setup::config::layers::Sources,
+        ask: tips::Cmd,
+        layers: layers::Sources,
     },
     /// A command of the background processes for the runtime (COMP-6): the stop or the kill
     /// signal to a process group (BG-3, BG-9).
-    Background(crate::core::background::Cmd),
+    Background(background::Cmd),
     /// A command of the change of a key for the runtime (COMP-6): write the keys of one action and
     /// read the keymap again (REKEY-2), or ask the light model for free keys (REKEY-3).
     /// `layers`: with a write, the files of the run over the config, whose keymap it reads, which
     /// the root knows (REPO-1).
     Rekey {
-        ask: crate::core::rekey::Cmd,
-        layers: Option<crate::setup::config::layers::Sources>,
+        ask: rekey::Cmd,
+        layers: Option<layers::Sources>,
     },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
     Term(TermCmd),
     /// Start the process of the agent `command` in `root`, with its log in the file `log`.
     StartAgent {
         command: String,
-        env: std::collections::BTreeMap<String, String>,
+        env: BTreeMap<String, String>,
         root: PathBuf,
         log: PathBuf,
     },
     /// A command for the agent process.
-    Agent(crate::agent::Cmd),
+    Agent(crate_agent::Cmd),
     /// Check that the light model `api` can be used: the `claude` login (NAMES-21).
-    CheckApi(crate::agent::api::Api),
+    CheckApi(Api),
     /// One question to the light model.
     AskApi {
-        api: crate::agent::api::Api,
-        question: crate::agent::api::Question,
+        api: Api,
+        question: api::Question,
         prompt: String,
         image: Option<PathBuf>,
     },
@@ -99,20 +110,20 @@ pub enum Cmd {
     /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the
     /// plugin folder (SYNTAX-5).
     Syntax {
-        ask: crate::core::syntax_ask::Cmd,
-        layers: crate::setup::config::layers::Sources,
+        ask: syntax_ask::Cmd,
+        layers: layers::Sources,
     },
     /// A question of the machine: the trust of the hooks of zendo in the Codex config
     /// (CODEXCLI-6), or the font recipe (CMD-31).
-    Codex(crate::core::codex_trust::Cmd),
+    Codex(codex_trust::Cmd),
     /// Git for the base window of the worktree changed view (FILES-91 to FILES-95).
-    Base(crate::core::base_pick::Cmd),
+    Base(base_pick::Cmd),
     /// Highlight the code of a window of a document into the cache of the view, away from the
     /// loop (DOC-3, ASYNC-4); a result needs no ticket: its key is the hash of its input (TICKET-9).
-    Highlight(Box<crate::text::decor::Highlight>),
+    Highlight(Box<Highlight>),
     /// A command of the pointer for the loop of the program (COMP-6): read the text of a mouse
     /// selection from the cells of the last frame (MOUSE-2).
-    Pointer(crate::core::pointer::Cmd),
+    Pointer(pointer::Cmd),
     /// Tell whether `text`, pasted into the chat, is nothing but paths of files that are there.
     DroppedFiles { text: String },
     /// Read the clipboard of the system for a paste into `into`.
@@ -135,7 +146,7 @@ pub enum Cmd {
         auto: bool,
     },
     /// A scan or a read of a byte range of a large document, off the loop (A6b draft).
-    Large(crate::core::docs::large::LargeCmd),
+    Large(LargeCmd),
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
@@ -144,11 +155,11 @@ pub enum Cmd {
     /// run when it sets it, else to `config` (PROFILE-23).
     SetConfig {
         config: PathBuf,
-        layers: crate::setup::config::layers::Sources,
+        layers: layers::Sources,
         setting: Setting,
     },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
-    Lsp(crate::core::lsp::LspCmd),
+    Lsp(LspCmd),
 }
 
 /// Where the paste key puts the clipboard.
@@ -200,7 +211,7 @@ pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
 impl Cmd {
     /// The command of the root for the docs group: the command of one of its children, or of
     /// the group itself (COMP-5). The root names only its child, the group (COMP-2).
-    pub fn docs(cmd: impl Into<crate::core::docs::Cmd>) -> Self {
+    pub fn docs(cmd: impl Into<docs::Cmd>) -> Self {
         Cmd::Docs(cmd.into())
     }
 }

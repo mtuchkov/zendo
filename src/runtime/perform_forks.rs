@@ -5,6 +5,11 @@ use std::path::{Component, Path, PathBuf};
 use crate::board::ids;
 use crate::core::app::Msg;
 use crate::core::side_chats::{Cmd as Ask, Told};
+use crate::core::{agent, codex_trust as core_codex_trust, side_chats};
+use crate::setup::{answers, codex_trust as setup_codex_trust};
+use crate::setup::fonts::recipe;
+use std::{fs, process};
+use std::process::Stdio;
 
 /// The answer to `ask` in the repository `root`, for the side chats in the message of the agent
 /// group, which the root and the group give down to them (COMP-6).
@@ -26,21 +31,21 @@ pub fn perform(ask: Ask, root: &Path) -> Vec<Msg> {
 /// The answer `told` for the side chats, which the root and the agent group give down to them
 /// (COMP-6).
 pub(super) fn told_msg(told: Told) -> Msg {
-    Msg::AgentGroup(crate::core::agent::Msg::Sides(crate::core::side_chats::Msg::Told(told)))
+    Msg::AgentGroup(agent::Msg::Sides(side_chats::Msg::Told(told)))
 }
 
 /// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,
 /// CMD-32). A trust or a working recipe that a check finds is the memory of a yes: a no from before
 /// goes.
-pub fn codex(ask: crate::core::codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
+pub fn codex(ask: core_codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
     use crate::core::codex_trust::{Cmd as Ask, Question, Told};
     use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
     let answers = |path: Option<PathBuf>| path.map_or_else(Answers::none, |p| Answers::at(p, locks.to_path_buf()));
     let told = match ask {
         Ask::Check { config, needs_home: true, .. } if !config.parent().is_some_and(Path::is_dir) => Told::NoCodex,
         Ask::Check { config, answers: path, .. } => {
-            let text = std::fs::read_to_string(&config).unwrap_or_default();
-            let (trusted, state, kept) = (crate::setup::codex_trust::trusts(&text), crate::setup::codex_trust::state(&text), answers(path));
+            let text = fs::read_to_string(&config).unwrap_or_default();
+            let (trusted, state, kept) = (setup_codex_trust::trusts(&text), setup_codex_trust::state(&text), answers(path));
             if trusted {
                 let _ = kept.forget(CODEX_TRUST);
                 let _ = kept.drop_retry(CODEX_TRUST);
@@ -48,7 +53,7 @@ pub fn codex(ask: crate::core::codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
             Told::Checked { trusted, said_no: kept.said_no(CODEX_TRUST, &state), state }
         }
         Ask::Record { config, answers: path } => {
-            let error = crate::setup::codex_trust::record(locks, &config).err().map(|e| e.to_string());
+            let error = setup_codex_trust::record(locks, &config).err().map(|e| e.to_string());
             // A yes that did not persist comes again at the next start (CMD-33).
             let _ = if error.is_some() { answers(path).mark_retry(CODEX_TRUST) } else { answers(path).drop_retry(CODEX_TRUST) };
             Told::Recorded { error }
@@ -56,7 +61,7 @@ pub fn codex(ask: crate::core::codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
         Ask::Answered { answers: path, question, state, no } => {
             let (question, mark) = match question {
                 Question::Trust => (CODEX_TRUST, CODEX_TRUST.to_string()),
-                Question::Recipe(terminal) => (FONT_RECIPE, crate::setup::answers::recipe_mark(&terminal)),
+                Question::Recipe(terminal) => (FONT_RECIPE, answers::recipe_mark(&terminal)),
             };
             let kept = Answers::at(path, locks.to_path_buf());
             if no {
@@ -67,15 +72,15 @@ pub fn codex(ask: crate::core::codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
         }
         Ask::Recipe { answers: path, recipes, terminal } => {
             let (state, kept) = (fingerprint(&[&terminal]), answers(path));
-            let works = crate::setup::fonts::recipe::works(&recipes, &terminal);
+            let works = recipe::works(&recipes, &terminal);
             if works {
                 let _ = kept.forget(FONT_RECIPE);
-                let _ = kept.drop_retry(&crate::setup::answers::recipe_mark(&terminal));
+                let _ = kept.drop_retry(&answers::recipe_mark(&terminal));
             }
             Told::Recipe { works, said_no: kept.said_no(FONT_RECIPE, &state), state, terminal }
         }
     };
-    vec![Msg::Codex(crate::core::codex_trust::Msg::Told(told))]
+    vec![Msg::Codex(core_codex_trust::Msg::Told(told))]
 }
 
 /// The checkout at `dir` has changes of its files that are not committed; false when `dir` is no
@@ -86,10 +91,10 @@ pub fn uncommitted(dir: &Path) -> bool {
     if !dir.join(".git").exists() {
         return false;
     }
-    std::process::Command::new("git")
+    process::Command::new("git")
         .args(["status", "--porcelain", "--untracked-files=no"])
         .current_dir(dir)
-        .stderr(std::process::Stdio::null())
+        .stderr(Stdio::null())
         .output()
         .is_ok_and(|o| o.status.success() && !o.stdout.is_empty())
 }

@@ -2,6 +2,9 @@
 //! panel, the name filter of the tree, and the name or the folder of a question about a file. The
 //! group gives each to the child that types in it.
 
+use crate::core::library;
+use ratatui::crossterm::event::KeyEvent;
+
 /// The one-line fields of the docs group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldAt {
@@ -19,16 +22,16 @@ pub enum FieldMsg {
     /// A key, with its action of `[textbox]`, or none for typing.
     Key {
         act: Option<&'static str>,
-        key: ratatui::crossterm::event::KeyEvent,
+        key: KeyEvent,
     },
     /// A paste from the terminal.
     Paste(String),
 }
 
 /// A key or a paste in the field of the question about a file, as a message of the library.
-pub(super) fn field_of_library(msg: FieldMsg) -> crate::core::library::Msg {
+pub(super) fn field_of_library(msg: FieldMsg) -> library::Msg {
     match msg {
-        FieldMsg::Key { act, key } => crate::core::library::Msg::FieldKey { act, key },
-        FieldMsg::Paste(text) => crate::core::library::Msg::FieldPaste(text),
+        FieldMsg::Key { act, key } => library::Msg::FieldKey { act, key },
+        FieldMsg::Paste(text) => library::Msg::FieldPaste(text),
     }
 }

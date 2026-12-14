@@ -8,15 +8,19 @@
 //! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
 //! (WRITE-26, A6W-110).
 use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, PathBuf, Task};
-use crate::core::docs::large::{self, Edit, Move, News, Saved, Step, Waiting};
+use crate::core::app::read::large as read_large;
+use crate::core::app::{chat, conflict, files_apply, info, modes, work};
+use crate::core::docs::large::{self, CONFLICT, Edit, Large, Move, News, Saved, Step, Waiting};
+use crate::core::{docs, status};
+use crate::keys;
 use crate::keys::WriteAct;
 
 fn send(app: &mut App, cmds: &mut Commands, step: Step) {
-    let height = crate::core::app::read::large::height(app);
-    crate::core::app::files_apply::docs_msg(
+    let height = read_large::height(app);
+    files_apply::docs_msg(
         app,
         cmds,
-        crate::core::docs::Msg::Large(large::Msg::Write { step, height }),
+        docs::Msg::Large(large::Msg::Write { step, height }),
     );
 }
 
@@ -40,9 +44,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<
     if !writes(app) {
         return false;
     }
-    let page = crate::core::app::read::large::height(app)
-        .saturating_sub(2)
-        .max(1) as isize;
+    let page = read_large::height(app).saturating_sub(2).max(1) as isize;
     let edit = match act {
         Some(WriteAct::Done) => return done(app, cmds),
         Some(WriteAct::Up) => return moved(app, cmds, -1),
@@ -50,29 +52,29 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<
         Some(WriteAct::PageUp) => return moved(app, cmds, -page),
         Some(WriteAct::PageDown) => return moved(app, cmds, page),
         Some(WriteAct::ToggleTree) => {
-            crate::core::app::modes::toggle_tree(app, cmds);
+            modes::toggle_tree(app, cmds);
             return true;
         }
         Some(WriteAct::Chat) => {
             send(app, cmds, Step::Save);
-            crate::core::app::chat::toggle_chat(app, cmds);
+            chat::toggle_chat(app, cmds);
             return true;
         }
         Some(act) => match edit_of(act) {
             Some(edit) => edit,
             None => return refuse(app, act),
         },
-        None => match crate::keys::typed(k) {
+        None => match keys::typed(k) {
             Some(c) => Edit::Type(c),
             None => return true,
         },
     };
-    crate::core::app::read::large::by_hand(app, cmds);
+    read_large::by_hand(app, cmds);
     send(app, cmds, Step::Edit(edit));
     if !matches!(edit, Edit::Left | Edit::Right | Edit::Home | Edit::End) {
         app.wakes.large_edited = Some(app.now.instant);
     }
-    crate::core::app::work::interact(app, cmds, 1);
+    work::interact(app, cmds, 1);
     true
 }
 
@@ -102,7 +104,7 @@ fn refuse(app: &mut App, act: WriteAct) -> bool {
         .refused
         .unwrap_or_default()
         .to_string();
-    crate::core::app::info::flash(
+    info::flash(
         app,
         format!("{} does not work here: {why}", act.name().replace('_', " ")),
     );
@@ -111,17 +113,17 @@ fn refuse(app: &mut App, act: WriteAct) -> bool {
 
 /// The cursor `by` lines down, up when negative.
 fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
-    crate::core::app::read::large::by_hand(app, cmds);
-    let height = crate::core::app::read::large::height(app);
-    crate::core::app::files_apply::docs_msg(
+    read_large::by_hand(app, cmds);
+    let height = read_large::height(app);
+    files_apply::docs_msg(
         app,
         cmds,
-        crate::core::docs::Msg::Large(large::Msg::Move {
+        docs::Msg::Large(large::Msg::Move {
             by: Move::Lines(by),
             height,
         }),
     );
-    crate::core::app::work::interact(app, cmds, 1);
+    work::interact(app, cmds, 1);
     true
 }
 
@@ -144,14 +146,7 @@ fn done(app: &mut App, cmds: &mut Commands) -> bool {
             .is_some_and(|writing| writing.warned())
     {
         send(app, cmds, Step::Warn);
-        crate::core::app::info::flash(
-            app,
-            format!(
-                "{}: {}",
-                shown_name(app),
-                crate::core::docs::large::CONFLICT
-            ),
-        );
+        info::flash(app, format!("{}: {}", shown_name(app), CONFLICT));
         return true;
     }
     send(app, cmds, if stuck(app) { Step::Drop } else { Step::Save });
@@ -172,17 +167,12 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
             return true;
         }
         // A save that failed gets one more try, which the exit waits for (WRITE-7, A6W-202).
-        if app
-            .docs
-            .large()
-            .shown_owner()
-            .is_some_and(crate::core::docs::large::Large::retries)
-        {
+        if app.docs.large().shown_owner().is_some_and(Large::retries) {
             send(app, cmds, Step::Save);
             return true;
         }
         send(app, cmds, Step::Warn);
-        crate::core::app::info::flash(
+        info::flash(
             app,
             format!(
                 "{}: the edits are in no file: {why}; quit again to leave without them",
@@ -197,10 +187,7 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
 
 /// Why the edits of the large document of the note pane are in no file, when they are (WRITE-34).
 fn in_no_file(app: &App) -> Option<&'static str> {
-    app.docs
-        .large()
-        .shown_owner()
-        .and_then(crate::core::docs::large::Large::in_no_file)
+    app.docs.large().shown_owner().and_then(Large::in_no_file)
 }
 
 /// The name of the file of the large document of the note pane.
@@ -242,7 +229,7 @@ pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: large::Out) {
         large::Out::Cancel { doc, part, ticket } => {
             cmds.files.push(Cmd::Cancel(Task::Large(doc, part), ticket))
         }
-        large::Out::Flash(words) => crate::core::app::info::flash(app, words),
+        large::Out::Flash(words) => info::flash(app, words),
     }
 }
 
@@ -261,11 +248,7 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
         _ => None,
     };
     let (was, drops) = (in_no_file(app).is_some(), app.docs.large().drops());
-    crate::core::app::files_apply::docs_msg(
-        app,
-        cmds,
-        crate::core::docs::Msg::News(crate::core::docs::News::Large(msg)),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::News(docs::News::Large(msg)));
     let said = told.and_then(|told| saved_words(app, cmds, told));
     // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
     // scan after a save that fails (A6W-102, A6W-132, A6W-190).
@@ -275,16 +258,14 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
         .map(|why| format!("{}: the edits are in no file: {why}", shown_name(app)));
     let words = said.or(lost);
     if let Some(words) = &words {
-        crate::core::app::info::flash(app, words.clone());
+        info::flash(app, words.clone());
     }
     // A quit that waited for the answer stays once; the second quit leaves (WRITE-7, WRITE-34).
     if app.quit && (words.is_some() || app.docs.large().drops() > drops) {
         app.quit = false;
         send(app, cmds, Step::Warn);
         app.status.update(
-            crate::core::status::Msg::Append(
-                "zendo stays open: quit again to leave without the edits".into(),
-            ),
+            status::Msg::Append("zendo stays open: quit again to leave without the edits".into()),
             app.now.instant,
         );
     }
@@ -307,7 +288,7 @@ fn saved_words(
             backup_waits(app, cmds, &waiting);
             format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
         }
-        (Ok(false), None) => format!("{name}: {}", crate::core::docs::large::CONFLICT),
+        (Ok(false), None) => format!("{name}: {}", CONFLICT),
         (Err(error), None) => format!("{name}: not saved: {error}"),
     })
 }
@@ -315,7 +296,7 @@ fn saved_words(
 /// The backup of a save waits: its question shows with the bytes and the hashes of the two files
 /// (WRITE-26, A6W-110).
 fn backup_waits(app: &mut App, cmds: &mut Commands, waiting: &Waiting) {
-    crate::core::app::conflict::backup_found(app, cmds, waiting.path.clone(), waiting.found());
+    conflict::backup_found(app, cmds, waiting.path.clone(), waiting.found());
 }
 
 fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {

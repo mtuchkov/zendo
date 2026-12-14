@@ -6,6 +6,10 @@ use crate::common;
 use common::rekey::{app_with, click, find, frame, mods, open_float, press, screen, status_row};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{KeySeq, Pane};
+use std::fs;
+use std::time::Duration;
+use zendo::core::picker;
+use zendo::core::app::modes;
 
 fn key(s: &str) -> KeySeq {
     KeySeq::parse(s).unwrap()
@@ -42,7 +46,7 @@ fn a_free_key_goes_to_the_keymap_file_and_the_hints() {
     open_float(&mut a);
     press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
     assert!(a.rekey.float().is_none(), "the float closes");
-    let text = std::fs::read_to_string(root.join("keymap.toml")).unwrap();
+    let text = fs::read_to_string(root.join("keymap.toml")).unwrap();
     assert!(text.contains("toggle_tree = [\"alt-t\", \"ctrl-shift-b\"]  # file tree"), "{text}");
     assert!(text.starts_with("# my keys\n"), "{text}");
     assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
@@ -56,13 +60,13 @@ fn a_free_key_goes_to_the_keymap_file_and_the_hints() {
 #[test]
 fn a_clash_keeps_the_old_key() {
     let (root, mut a) = app_with("rekey-clash");
-    let before = std::fs::read_to_string(root.join("keymap.toml")).unwrap();
+    let before = fs::read_to_string(root.join("keymap.toml")).unwrap();
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     let f = a.rekey.float().expect("the float stays");
     assert!(f.message().is_some_and(|m| m.contains("next_pane")), "{:?}", f.message());
     assert!(!f.suggestions().is_empty(), "the rules suggest keys");
-    assert_eq!(std::fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
+    assert_eq!(fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
     let s = screen(&frame(&mut a));
     assert!(s.contains("next_pane"), "{s}");
 }
@@ -84,12 +88,12 @@ fn a_suggested_key_is_taken() {
 #[test]
 fn esc_does_not_change() {
     let (root, mut a) = app_with("rekey-esc");
-    let before = std::fs::read_to_string(root.join("keymap.toml")).unwrap();
+    let before = fs::read_to_string(root.join("keymap.toml")).unwrap();
     open_float(&mut a);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert!(a.rekey.float().is_none());
-    assert_eq!(std::fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
-    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    assert_eq!(fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
+    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
     frame(&mut a);
     assert!(a.screen().key_targets().iter().all(|(_, t)| t.key != key("esc")), "no target for esc");
 }
@@ -113,7 +117,7 @@ fn remove_takes_the_key_away_but_not_the_last_of_a_frequent_action() {
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
     assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree"), vec![key("ctrl-shift-b")]);
     // An hour passes: the message of the status bar is over.
-    a.pass(std::time::Duration::from_secs(3600));
+    a.pass(Duration::from_secs(3600));
     assert!(a.status.view().said.is_none(), "the flash is over, and no other waits");
     let buf = frame(&mut a);
     let at = find(&buf, "^⇧b", Some(status_row(&buf))).unwrap_or_else(|| panic!("{}", screen(&buf)));
@@ -161,7 +165,7 @@ fn the_float_takes_a_sequence_of_two_keys() {
     assert!(a.rekey.float().is_some() && s.contains("g … press the second key of the sequence"), "{s}");
     press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
     assert!(a.rekey.float().is_none(), "the float closes");
-    let text = std::fs::read_to_string(root.join("keymap.toml")).unwrap();
+    let text = fs::read_to_string(root.join("keymap.toml")).unwrap();
     assert!(text.contains("\"g t\""), "{text}");
     assert_eq!(a.keys.first(Pane::Read, "top"), "g t");
 }
@@ -171,7 +175,7 @@ fn the_float_takes_a_sequence_of_two_keys() {
 #[test]
 fn the_float_of_a_global_key_waits_for_no_second_key() {
     let (root, mut a) = app_with("rekey-global-sequence");
-    let before = std::fs::read_to_string(root.join("keymap.toml")).unwrap();
+    let before = fs::read_to_string(root.join("keymap.toml")).unwrap();
     open_float(&mut a);
     press(&mut a, KeyCode::Char('g'), KeyModifiers::NONE);
     let s = screen(&frame(&mut a));
@@ -179,5 +183,5 @@ fn the_float_of_a_global_key_waits_for_no_second_key() {
     assert!(!s.contains("press the second key"), "{s}");
     assert!(f.message().is_some_and(|m| m.contains("types text")), "{:?}", f.message());
     press(&mut a, KeyCode::Char('d'), KeyModifiers::NONE);
-    assert_eq!(std::fs::read_to_string(root.join("keymap.toml")).unwrap(), before, "no `g d` in the keymap file");
+    assert_eq!(fs::read_to_string(root.join("keymap.toml")).unwrap(), before, "no `g d` in the keymap file");
 }

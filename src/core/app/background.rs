@@ -1,8 +1,11 @@
 //! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md,
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
 use super::{App, Cmd, Commands, Duration, Instant, Item, SESSIONS, Sub, Thread, session_key};
+use crate::core::app::{events, info as app_info, side_info};
 pub use crate::core::background::{Background, Bg, ran};
 use crate::core::background::{Group, Msg as BgMsg, Out as BgOut};
+use crate::core::{agent, transcript};
+use crate::session::TERMINALS;
 
 /// A process that starts this soon after a step belongs to that step.
 const SLACK: Duration = Duration::from_secs(2);
@@ -44,7 +47,7 @@ pub(crate) fn background_sub(app: &App) -> Option<Sub> {
 
 /// The processes of the terminals of the user: their subtrees hold no background process.
 fn terminals(app: &App) -> Vec<u32> {
-    let slots = SESSIONS..SESSIONS + crate::session::TERMINALS;
+    let slots = SESSIONS..SESSIONS + TERMINALS;
     slots.filter_map(|n| app.agent.cli().pid(n)).collect()
 }
 
@@ -80,7 +83,7 @@ pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> 
             BgOut::Do(ask) => cmds.push(Cmd::Background(ask)),
             BgOut::Place(groups) => place(app, cmds, groups),
             BgOut::Info { key, text } => info(app, cmds, key, text),
-            BgOut::Flash(text) => crate::core::app::info::flash(app, text),
+            BgOut::Flash(text) => app_info::flash(app, text),
             BgOut::MayQuit(may) => {
                 app.quit &= may;
                 goes = may;
@@ -94,12 +97,12 @@ pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> 
 /// A line of the background processes in the chat of the thread `key` (BG-7, BG-8).
 fn info(app: &mut App, cmds: &mut Commands, key: String, text: String) {
     let now = app.now.instant;
-    let item = crate::core::transcript::Msg::Item {
+    let item = transcript::Msg::Item {
         key,
         item: Item::Info(text),
         now,
     };
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(item));
+    events::agent_msg(app, cmds, agent::Msg::Transcript(item));
 }
 
 /// The thread of a process: the Claude Code session that it runs under, or the agent session
@@ -118,7 +121,7 @@ fn owner(app: &App, under: u32, started: Instant) -> String {
         .map(session_key)
         .filter_map(|k| step(&k).map(|s| (k, s)))
         .max_by_key(|(_, s)| *s)
-        .map_or_else(|| crate::core::app::side_info::thread_key(app), |(k, _)| k)
+        .map_or_else(|| side_info::thread_key(app), |(k, _)| k)
 }
 
 #[cfg(test)]

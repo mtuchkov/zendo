@@ -5,6 +5,10 @@ use crate::text::highlight::{Carry, Rows};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, OnceLock};
+use crate::core::ui;
+use crate::text::highlight;
+use std::iter;
+use std::hash::{Hash, Hasher};
 
 /// The lines of a fence since the start of a block, at most.
 pub(super) const FENCE_RUN: usize = 32;
@@ -43,8 +47,8 @@ impl PartialEq for Fence {
 
 impl Eq for Fence {}
 
-impl std::hash::Hash for Fence {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+impl Hash for Fence {
+    fn hash<H: Hasher>(&self, h: &mut H) {
         self.hash.hash(h);
     }
 }
@@ -73,14 +77,14 @@ impl Fence {
         // The text of the state names each of its parts: equal states have equal texts.
         // The state names its load of the syntaxes too: after a reload, no key finds the old pieces
         // (SYNTAX-5).
-        let hash = crate::core::ui::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
+        let hash = ui::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
         Fence { lang, file, carry: carry.map(Arc::new), hash }
     }
 
     /// The fence that the line `head` opens, before its first line of code.
     pub(super) fn opened(head: &str) -> Fence {
         let (lang, file) = fence_info(head);
-        let carry = if lang.is_empty() { None } else { crate::text::highlight::start(&lang, file) };
+        let carry = if lang.is_empty() { None } else { highlight::start(&lang, file) };
         Fence::new(lang, file, carry)
     }
 
@@ -114,7 +118,7 @@ impl Fence {
     /// the cache when the same lines came from the same state before.
     fn piece(&self, body: &[String]) -> (Option<Rows>, Fence) {
         let Some(carry) = &self.carry else { return (None, self.clone()) };
-        let key = (self.hash, crate::core::ui::stamp(body));
+        let key = (self.hash, ui::stamp(body));
         let cache = CACHE.get_or_init(|| Mutex::new((HashMap::new(), 0)));
         let hit = cache.lock().ok().and_then(|c| c.0.get(&key).filter(|(at, ..)| at == self).map(|(_, rows, next)| (rows.clone(), next.clone())));
         if let Some((rows, next)) = hit {
@@ -147,7 +151,7 @@ fn pieces(body: &[String]) -> Vec<Range<usize>> {
     let mut cuts = Cuts::default();
     let starts: Vec<usize> = (0..body.len()).filter(|&i| cuts.cut(&body[i])).collect();
     let ends = starts.iter().copied().chain([body.len()]);
-    std::iter::once(0).chain(starts.iter().copied()).zip(ends).map(|(a, b)| a..b).collect()
+    iter::once(0).chain(starts.iter().copied()).zip(ends).map(|(a, b)| a..b).collect()
 }
 
 /// Where a block starts in the lines of a code fence (DOC-15): after a blank line, and after at

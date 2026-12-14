@@ -4,6 +4,10 @@ use crate::text::decor::fill;
 use crate::text::decor::fill::Filled;
 use crate::text::markdown::plain;
 use std::sync::Mutex;
+use crate::core::ui::theme;
+use crate::core::ui::ink::tests;
+use crate::text::{highlight, markdown};
+use ratatui::style::Style;
 
 /// A message of the agent with prose, a fence of rust of `n` lines, a fence of no language, and a
 /// fence of python.
@@ -14,16 +18,16 @@ fn message(n: usize) -> Vec<(String, Mark)> {
 
 /// The rows of `src` at the width `w` with the kinds of `decor`, as the view paints them.
 fn painted(src: &[(String, Mark)], w: usize, decor: &Decor) -> Vec<Row> {
-    let inked = crate::text::markdown::inked_light(src, w);
+    let inked = markdown::inked_light(src, w);
     let code = Code::of(src, &inked);
     let lit = code.lit(decor, 7, 0..inked.lines.len());
     inked.lines.iter().enumerate().map(|(k, row)| code.paint(&lit, k, row).unwrap_or_else(|| row.clone())).collect()
 }
 
 /// The cells of `rows` in the first theme.
-fn cells(rows: &[Row]) -> Vec<Vec<(char, ratatui::style::Style)>> {
-    let theme = &crate::core::ui::theme::THEMES[0];
-    crate::core::ui::ink::tests::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>())
+fn cells(rows: &[Row]) -> Vec<Vec<(char, Style)>> {
+    let theme = &theme::THEMES[0];
+    tests::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>())
 }
 
 // DOC-3, ASYNC-4 (B4C-1): the rows of a message have no colors of code and the same text as the
@@ -33,11 +37,11 @@ fn cells(rows: &[Row]) -> Vec<Vec<(char, ratatui::style::Style)>> {
 #[test]
 fn the_code_of_a_message_is_painted_as_the_whole_render() {
     let (src, w) = (message(150), 40);
-    let whole = crate::text::markdown::inked(&src, w, false);
+    let whole = markdown::inked(&src, w, false);
     let plain = painted(&src, w, Decor::none());
     assert_eq!(plain.iter().map(|r| &r.text).collect::<Vec<_>>(), whole.lines.iter().map(|r| &r.text).collect::<Vec<_>>(), "the same rows");
     assert!(plain.iter().all(|r| r.kinds.is_empty()), "no colors of code before the answer");
-    let inked = crate::text::markdown::inked_light(&src, w);
+    let inked = markdown::inked_light(&src, w);
     let code = Code::of(&src, &inked);
     let asks = code.asks(7, 0..inked.lines.len());
     assert_eq!(asks.iter().map(|a| a.lang.as_str()).collect::<Vec<_>>(), ["rust", "python"], "an ask for each fence with a language");
@@ -52,14 +56,14 @@ fn the_code_of_a_message_is_painted_as_the_whole_render() {
 fn a_growing_message_parses_the_chunk_of_its_new_line() {
     let decor = Mutex::new(Decor::default());
     let ask = |src: &[(String, Mark)]| {
-        let inked = crate::text::markdown::inked_light(src, 60);
+        let inked = markdown::inked_light(src, 60);
         Code::of(src, &inked).asks(7, 0..inked.lines.len()).remove(0)
     };
     let mut src = message(200);
     let _ = fill(&decor, &ask(&src));
     let at = src.iter().position(|(l, _)| l.starts_with("let x199")).expect("the last line of the fence");
     src.insert(at + 1, ("let y = 1; // a new line".to_string(), Mark::None));
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     assert_eq!(fill(&decor, &ask(&src)), Filled::New);
-    assert_eq!(crate::text::highlight::parsed() - parsed, 201 - 3 * CHUNK, "the last chunk only");
+    assert_eq!(highlight::parsed() - parsed, 201 - 3 * CHUNK, "the last chunk only");
 }

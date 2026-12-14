@@ -5,13 +5,16 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use crate::exceptions;
+use crate::exceptions::{Exception, LISTS};
+use std::fs;
 
 /// The files of `src` that start a program, the table `external_programs` of
 /// `tests/lists-baseline.toml`: the programs that each file names as a text (`programs`), and what
 /// zendo needs them for. A program without a name in the file, as the command of the agent, is in
 /// the reason only. Each has its end: the date of the approval of the user (issue #229).
-fn known() -> Vec<crate::exceptions::Exception> {
-    crate::exceptions::list(crate::exceptions::LISTS, "external_programs")
+fn known() -> Vec<Exception> {
+    exceptions::list(LISTS, "external_programs")
 }
 
 /// The calls that start a program: of the standard library and of tokio, of the terminal, of the
@@ -19,7 +22,7 @@ fn known() -> Vec<crate::exceptions::Exception> {
 const STARTS: [&str; 4] = ["Command::new(", "CommandBuilder::new(", "AcpAgent::from_str(", "run(\""];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
-    for e in std::fs::read_dir(dir).unwrap().flatten() {
+    for e in fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
         if p.is_dir() {
             sources(&p, out);
@@ -39,7 +42,7 @@ fn starters() -> Vec<String> {
     sources(&root().join("src"), &mut files);
     let mut out: Vec<String> = files
         .iter()
-        .filter(|p| STARTS.iter().any(|s| std::fs::read_to_string(p).unwrap().contains(s)))
+        .filter(|p| STARTS.iter().any(|s| fs::read_to_string(p).unwrap().contains(s)))
         .map(|p| p.strip_prefix(root()).unwrap().to_string_lossy().replace('\\', "/"))
         .collect();
     out.sort();
@@ -82,9 +85,9 @@ fn zendo_starts_only_the_known_programs() {
 // `[external_programs]` are the same.
 #[test]
 fn a_known_file_names_only_its_known_programs() {
-    let differs = |entry: &crate::exceptions::Exception| {
+    let differs = |entry: &Exception| {
         let file = &entry.name;
-        let found = named(&std::fs::read_to_string(root().join(file)).unwrap());
+        let found = named(&fs::read_to_string(root().join(file)).unwrap());
         let known: BTreeSet<String> = entry.strings("programs").into_iter().collect();
         (found != known).then(|| format!("{file}: the file names {found:?}, [external_programs] has {known:?}"))
     };

@@ -1,5 +1,6 @@
 //! Wrapping styled text to a width. The wrap reads no style: it carries the style of each piece.
 use super::{Ink, Piece, Row, UnicodeWidthChar, UnicodeWidthStr, piece, width_of};
+use std::mem;
 
 /// Word-wrap pieces of text, each with a style, to `width` columns: the pieces of each row. The
 /// first row starts with `first`, the others with `rest`, in the default style. A token wider than
@@ -30,7 +31,7 @@ struct Rows<'a, S> {
 impl<S: Copy + Default> Rows<'_, S> {
     /// The row is done; the next one starts with `rest`.
     fn next_row(&mut self) {
-        self.lines.push(std::mem::take(&mut self.cur));
+        self.lines.push(mem::take(&mut self.cur));
         self.cur.push((self.rest.to_string(), S::default()));
         self.cur_w = self.rest.width();
     }
@@ -48,7 +49,7 @@ impl<S: Copy + Default> Rows<'_, S> {
         for cluster in unicode_segmentation::UnicodeSegmentation::graphemes(tok, true) {
             let cw = cluster.width();
             if self.cur_w + cw > width {
-                self.cur.push((std::mem::take(&mut piece), style));
+                self.cur.push((mem::take(&mut piece), style));
                 self.next_row();
             }
             piece.push_str(cluster);
@@ -177,7 +178,7 @@ pub(super) fn hard_wrap(pieces: Vec<Piece>, width: usize) -> Vec<Vec<Piece>> {
             let cw = ch.width().unwrap_or(0);
             if w + cw > width {
                 if !buf.is_empty() {
-                    out.last_mut().expect("one row").push((std::mem::take(&mut buf), tone));
+                    out.last_mut().expect("one row").push((mem::take(&mut buf), tone));
                 }
                 out.push(vec![]);
                 w = 0;

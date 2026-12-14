@@ -1,10 +1,15 @@
 use super::{BTreeMap, Out, Path, PathBuf, Session, Step, agent_program, config, find_program, recipe_doctor, recipe_step};
 use std::os::unix::fs::PermissionsExt;
+use crate::runtime::test_folder;
+use crate::setup::answers;
+use crate::setup::answers::Answers;
+use std::{env, fs};
+use std::fs::Permissions;
 
 fn folder(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-font-session-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-font-session-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -12,19 +17,19 @@ fn folder(name: &str) -> PathBuf {
 fn mock(d: &Path, recipes: &Path, recipe: &str) -> PathBuf {
     let path = d.join("mock-agent");
     let script = format!("#!/bin/sh\nprintf '%s\\n---\\n' \"$1\" >> '{log}'\nprintf '%s\\n' '{recipe}' > '{out}'\n", log = d.join("log").display(), out = recipes.display());
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(&path, script).unwrap();
+    fs::set_permissions(&path, Permissions::from_mode(0o755)).unwrap();
     path
 }
 
 fn starts(d: &Path) -> Vec<String> {
-    std::fs::read_to_string(d.join("log")).unwrap_or_default().split("\n---\n").filter(|s| !s.trim().is_empty()).map(String::from).collect()
+    fs::read_to_string(d.join("log")).unwrap_or_default().split("\n---\n").filter(|s| !s.trim().is_empty()).map(String::from).collect()
 }
 
 /// No variables over the environment of zendo.
 static NO_ENV: BTreeMap<String, String> = BTreeMap::new();
 /// No answers are remembered.
-static NO_ANSWERS: crate::setup::answers::Answers = crate::setup::answers::Answers::none();
+static NO_ANSWERS: Answers = Answers::none();
 
 fn session<'a>(d: &'a Path, recipes: &'a Path) -> Session<'a> {
     Session { program: "claude", recipes, terminal: "test-term", cwd: d, env: &NO_ENV, answers: &NO_ANSWERS }
@@ -36,14 +41,14 @@ fn session<'a>(d: &'a Path, recipes: &'a Path) -> Session<'a> {
 fn the_agent_of_the_font_recipe_gets_the_agent_env() {
     let d = folder("env");
     let agent = d.join("probe");
-    std::fs::write(&agent, format!("#!/bin/sh\nprintf '%s' \"$CLAUDE_CONFIG_DIR\" > '{}'\n", d.join("seen").display())).unwrap();
-    std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(&agent, format!("#!/bin/sh\nprintf '%s' \"$CLAUDE_CONFIG_DIR\" > '{}'\n", d.join("seen").display())).unwrap();
+    fs::set_permissions(&agent, Permissions::from_mode(0o755)).unwrap();
     let env = BTreeMap::from([("CLAUDE_CONFIG_DIR".to_string(), "/of-work".to_string())]);
     let recipes = d.join("terminal-fonts.toml");
     let s = Session { env: &env, ..session(&d, &recipes) };
     s.start(&Out::new(), &|_| Some(agent.clone())).unwrap();
-    assert_eq!(std::fs::read_to_string(d.join("seen")).unwrap(), "/of-work");
-    let _ = std::fs::remove_dir_all(&d);
+    assert_eq!(fs::read_to_string(d.join("seen")).unwrap(), "/of-work");
+    let _ = fs::remove_dir_all(&d);
 }
 
 // FONT-22, FONT-26, FONT-27, FONT-28: no question and no agent without a terminal; no agent after
@@ -69,7 +74,7 @@ fn setup_fonts_starts_the_agent_for_the_recipe_after_yes() {
     }
     assert_eq!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &found), Step::Works, "a working recipe needs no session");
     assert_eq!(starts(&d).len(), 1);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // FONT-33: without the command of the agent on the PATH, no session starts.
@@ -79,7 +84,7 @@ fn a_missing_agent_names_how_to_install_it() {
     let recipes = d.join("terminal-fonts.toml");
     let s = session(&d, &recipes);
     assert_eq!(recipe_step(&Out::new(), &mut "y\n".as_bytes(), true, &s, &|_| None), Step::NoAgent);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // FONT-44: Codex gets `codex`, every other agent `claude`.
@@ -97,28 +102,28 @@ fn doctor_checks_the_recipe_and_repairs_it_with_claude() {
     let d = folder("doctor");
     let recipes = d.join("terminal-fonts.toml");
     let broken = format!("[test-term]\nfile = \"{}\"\nprefix = \"font\"\nline = \"font = {{font}}\"\n", d.join("gone.conf").display());
-    std::fs::write(&recipes, &broken).unwrap();
+    fs::write(&recipes, &broken).unwrap();
     let agent = mock(&d, &recipes, "[test-term]\nescape = \"x{font}\"");
     let s = session(&d, &recipes);
     let found = |_: &str| Some(agent.clone());
     assert!(!recipe_doctor(&Out::new(), &s, false, &found), "a broken recipe");
     assert!(starts(&d).is_empty(), "plain doctor starts no agent");
-    assert_eq!(std::fs::read_to_string(&recipes).unwrap(), broken, "plain doctor changes no file");
+    assert_eq!(fs::read_to_string(&recipes).unwrap(), broken, "plain doctor changes no file");
     assert!(recipe_doctor(&Out::new(), &s, true, &found), "the agent repaired it");
     assert_eq!(starts(&d).len(), 1);
     assert!(recipe_doctor(&Out::new(), &session(&d, &d.join("none.toml")), false, &found), "no recipe is no failure");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // ENV-1: zendo looks for the program of the agent on the PATH of the agent environment.
 #[test]
 fn the_program_of_the_agent_is_on_the_path_of_the_agent_env() {
     let d = folder("path");
-    std::fs::write(d.join("zendo-test-agent"), "").unwrap();
+    fs::write(d.join("zendo-test-agent"), "").unwrap();
     let env = BTreeMap::from([("PATH".to_string(), d.display().to_string())]);
     assert_eq!(find_program(&env, "zendo-test-agent"), Some(d.join("zendo-test-agent")));
     assert_eq!(find_program(&NO_ENV, "zendo-test-agent"), None);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // CMD-32, FONT-22: after a no for a terminal, the question of the recipe comes again only for
@@ -128,7 +133,7 @@ fn the_recipe_question_comes_again_only_for_another_terminal() {
     let d = folder("again");
     let recipes = d.join("terminal-fonts.toml");
     let agent = mock(&d, &recipes, "[test-term]\nescape = \"x{font}\"");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let answers = Answers::at(d.join("answers.json"), d.join("locks"));
     let s = Session { answers: &answers, ..session(&d, &recipes) };
     let found = |_: &str| Some(agent.clone());
     let o = Out::new();
@@ -138,7 +143,7 @@ fn the_recipe_question_comes_again_only_for_another_terminal() {
     let other = Session { terminal: "other-term", ..s };
     assert_eq!(recipe_step(&o, &mut "y\n".as_bytes(), true, &other, &found), Step::Broken("no recipe for other-term in ".to_string() + &recipes.display().to_string()), "another terminal: the question comes, and the agent starts");
     assert_eq!(starts(&d).len(), 1);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // CMD-32: a kept no for a terminal goes when its recipe works; when the recipe breaks again, the
@@ -148,18 +153,18 @@ fn a_working_recipe_forgets_the_no() {
     let d = folder("forget");
     let recipes = d.join("terminal-fonts.toml");
     let agent = mock(&d, &recipes, "[test-term]\nescape = \"x{font}\"");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let answers = Answers::at(d.join("answers.json"), d.join("locks"));
     let s = Session { answers: &answers, ..session(&d, &recipes) };
     let found = |_: &str| Some(agent.clone());
     let o = Out::new();
     assert_eq!(recipe_step(&o, &mut "n\n".as_bytes(), true, &s, &found), Step::Declined);
-    std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
+    fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
     assert_eq!(recipe_step(&o, &mut "".as_bytes(), true, &s, &found), Step::Works);
-    std::fs::remove_file(&recipes).unwrap();
+    fs::remove_file(&recipes).unwrap();
     assert_eq!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &found), Step::Works, "the no went: the question came, and the agent ran");
-    std::fs::remove_file(&recipes).unwrap();
+    fs::remove_file(&recipes).unwrap();
     assert_eq!(recipe_step(&o, &mut "n\n".as_bytes(), true, &s, &found), Step::Declined, "a yes is not kept: the question came");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // CMD-33: a yes after which the recipe of the terminal does not work leaves a mark, so that zendo
@@ -169,15 +174,15 @@ fn a_recipe_that_does_not_work_after_yes_leaves_a_mark() {
     let d = folder("mark");
     let recipes = d.join("terminal-fonts.toml");
     let agent = mock(&d, &recipes, "[other-term]\nescape = \"x{font}\"");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let answers = Answers::at(d.join("answers.json"), d.join("locks"));
     let s = Session { answers: &answers, ..session(&d, &recipes) };
     let o = Out::new();
     assert_ne!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &|_| Some(agent.clone())), Step::Works);
-    assert_eq!(answers.retries(), [crate::setup::answers::recipe_mark("test-term")]);
-    std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
+    assert_eq!(answers.retries(), [answers::recipe_mark("test-term")]);
+    fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
     assert_eq!(recipe_step(&o, &mut "".as_bytes(), true, &s, &|_| None), Step::Works);
     assert!(answers.retries().is_empty());
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // CMD-33: a no to the question of the recipe is an answer to its mark: the mark goes.
@@ -185,10 +190,10 @@ fn a_recipe_that_does_not_work_after_yes_leaves_a_mark() {
 fn a_no_to_the_recipe_drops_the_mark() {
     let d = folder("no-drops");
     let recipes = d.join("terminal-fonts.toml");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
-    answers.mark_retry(&crate::setup::answers::recipe_mark("test-term")).unwrap();
+    let answers = Answers::at(d.join("answers.json"), d.join("locks"));
+    answers.mark_retry(&answers::recipe_mark("test-term")).unwrap();
     let s = Session { answers: &answers, ..session(&d, &recipes) };
     assert_eq!(recipe_step(&Out::new(), &mut "n\n".as_bytes(), true, &s, &|_| None), Step::Declined);
     assert!(answers.retries().is_empty());
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }

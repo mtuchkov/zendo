@@ -1,7 +1,10 @@
 //! A click on the box of a task checks it, or opens it again, in read mode and in write mode
 //! (TEXT-14).
 use super::{App, Commands, Mode, Pass};
-use crate::text::markdown::{task_box, toggle_task};
+use crate::text::markdown::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
+use crate::core::{docs, editor, ui};
+use crate::core::app::{files, files_apply, fit, info};
+use crate::text::select;
 
 /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
 pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) -> bool {
@@ -9,25 +12,25 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     if app.docs.writer().mode() == Mode::Write {
         return click_task_in_write(app, cmds, at, dx);
     }
-    let row = crate::core::app::fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
-    let under = row.chars().nth(crate::text::select::col_at(&row, dx));
-    if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
+    let row = fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
+    let under = row.chars().nth(select::col_at(&row, dx));
+    if !under.is_some_and(|c| c == TASK_OPEN || c == TASK_DONE) {
         return false;
     }
-    let Some(note) = crate::core::app::info::note(app) else { return false };
-    let (path, mut lines) = (note.path.clone(), crate::core::ui::doc_lines(app, Pass::Front, note).into_owned());
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let Some(note) = info::note(app) else { return false };
+    let (path, mut lines) = (note.path.clone(), ui::doc_lines(app, Pass::Front, note).into_owned());
+    let shown = fit::shown(app, Pass::Front);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
     lines[i] = toggle_task(&lines[i]).unwrap_or_default();
-    crate::core::app::files::write_doc(app, cmds, path, format!("{}\n", lines.join("\n").trim_end()));
+    files::write_doc(app, cmds, path, format!("{}\n", lines.join("\n").trim_end()));
     true
 }
 
 /// Write mode: the box is where the row of the task starts; on the cursor row the source shows,
 /// and the box is the `[ ]` after the bullet.
 fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize) -> bool {
-    let plan = crate::core::app::fit::written(app, Pass::Front);
+    let plan = fit::written(app, Pass::Front);
     let spans = &plan.shown.spans;
     let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
     let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);
@@ -41,7 +44,7 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
         return false;
     }
     let text = toggle_task(&app.docs.writer().editor().lines[line]).unwrap_or_default();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Line { row: line, text }));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Line { row: line, text }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch(app.now.instant)));
     true
 }

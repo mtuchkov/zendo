@@ -1,6 +1,7 @@
 //! The sequences of keys as a component (COMP-4): a model and its messages, and what each key is.
 use super::{Key, KeyCode, KeyEvent, KeySeq, Keymap, Msg, Pane, Seq};
 use ratatui::crossterm::event::KeyModifiers;
+use crate::keys::KeyConfig;
 
 fn press(c: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
@@ -55,7 +56,7 @@ fn the_layer_code_comes_first_in_a_sequence() {
 // it; a sequence that waits in another pane drops, and the key goes on there.
 #[test]
 fn a_key_alone_of_the_layer_wins_and_a_sequence_stays_in_its_pane() {
-    let cfg: crate::keys::KeyConfig = toml::from_str("[code]\nreferences = [\"g\"]\n").unwrap();
+    let cfg: KeyConfig = toml::from_str("[code]\nreferences = [\"g\"]\n").unwrap();
     let (keys, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(run(&keys, Pane::Read, true, &[press('g')]), [Seq::None], "`g` of `code` alone");
@@ -77,8 +78,8 @@ fn in_write_mode_a_key_that_types_starts_no_sequence() {
 // code file: no sequence of `code` waits for it.
 #[test]
 fn a_key_alone_of_the_user_in_read_mode_works_in_a_code_file() {
-    let cfg: crate::keys::KeyConfig = toml::from_str("[read]\ntop = [\"g\", \"home\"]\n").unwrap();
-    let (keys, _) = Keymap::new(Some(&cfg), &crate::keys::KeyConfig::new());
+    let cfg: KeyConfig = toml::from_str("[read]\ntop = [\"g\", \"home\"]\n").unwrap();
+    let (keys, _) = Keymap::new(Some(&cfg), &KeyConfig::new());
     assert_eq!(run(&keys, Pane::Read, true, &[press('g')]), [Seq::None]);
     assert_eq!(keys.local(Pane::Read, &press('g')), Some("top"));
 }
@@ -97,7 +98,7 @@ fn the_layer_code_is_the_one_of_the_second_key() {
 // its second key alone would type: the layer took the sequence at its first key.
 #[test]
 fn a_sequence_of_code_that_starts_with_a_key_that_types_nothing_runs_in_write_mode() {
-    let cfg: crate::keys::KeyConfig = toml::from_str("[code]\ndefinition = \"ctrl-k d\"\n").unwrap();
+    let cfg: KeyConfig = toml::from_str("[code]\ndefinition = \"ctrl-k d\"\n").unwrap();
     let (keys, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
     let mut seqs = KeySeq::default();

@@ -5,7 +5,12 @@
 //! upgrade of the top bar, the questions that it skipped come in popups (CMD-31). The component
 //! `codex_trust` decides; the root gives it its messages and does what it tells (COMP-3, COMP-5).
 use super::{App, Cmd, Commands, PathBuf};
+use crate::core::agent;
+use crate::core::app::{events, info};
 use crate::core::codex_trust::{Msg as TrustMsg, Out as TrustOut};
+use crate::core::terms_io::choice;
+use crate::session::codex_hooks;
+use std::path::Path;
 
 /// Codex of slot `n` waits for the answer whether its config trusts the hooks of zendo; each start
 /// that comes while the trust is checked or asked for waits too. Without a Codex config, zendo
@@ -46,7 +51,7 @@ pub(crate) fn trust_msg(app: &mut App, cmds: &mut Commands, msg: TrustMsg) {
 
 /// `zendo setup fonts` for `terminal` in the `F5` terminal, whose shell has a terminal of its own
 /// (CMD-31).
-fn setup_fonts(app: &mut App, cmds: &mut Commands, terminal: &str, zendo: &std::path::Path) {
+fn setup_fonts(app: &mut App, cmds: &mut Commands, terminal: &str, zendo: &Path) {
     let line = format!(
         "ZENDO_TERMINAL={} {} setup fonts",
         quote(terminal),
@@ -57,7 +62,7 @@ fn setup_fonts(app: &mut App, cmds: &mut Commands, terminal: &str, zendo: &std::
 
 /// Start Codex of slot `n`, with the hooks of zendo or without them.
 fn start_codex(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>, hooks: bool) {
-    let Some(mut cmd) = crate::core::app::info::handoff_cli(app) else {
+    let Some(mut cmd) = info::handoff_cli(app) else {
         return;
     };
     cmd.codex = Some(hooks);
@@ -71,8 +76,8 @@ fn quote(s: &str) -> String {
 
 /// Run `command` in the `F5` terminal.
 fn put(app: &mut App, cmds: &mut Commands, command: String) {
-    let put = crate::core::terms_io::choice::Msg::Put { command, run: true };
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(put));
+    let put = choice::Msg::Put { command, run: true };
+    events::agent_msg(app, cmds, agent::Msg::Terms(put));
 }
 
 /// Codex with the hooks of zendo in the `F5` terminal: it shows its review of the hooks, where the
@@ -80,10 +85,10 @@ fn put(app: &mut App, cmds: &mut Commands, command: String) {
 /// another agent, as Claude after an upgrade, it is `codex` (CMD-31). Its hooks run without zendo
 /// there, so their files are none. One message says `before`, as why, and what to do there.
 fn review_in_codex(app: &mut App, cmds: &mut Commands, before: &str) {
-    let program = crate::core::app::info::handoff_cli(app)
+    let program = info::handoff_cli(app)
         .filter(|cmd| cmd.codex.is_some())
         .map_or_else(|| "codex".to_string(), |cmd| cmd.program);
-    let hooks = crate::session::codex_hooks::args();
+    let hooks = codex_hooks::args();
     let line = [
         "ZENDO_STATE=/dev/null".to_string(),
         "ZENDO_MESSAGES=/dev/null".to_string(),
@@ -94,7 +99,7 @@ fn review_in_codex(app: &mut App, cmds: &mut Commands, before: &str) {
     .collect::<Vec<_>>()
     .join(" ");
     put(app, cmds, line);
-    crate::core::app::info::flash(
+    info::flash(
         app,
         format!(
             "{before}Codex shows its review of the hooks in F5: trust the hooks of zendo there, then quit Codex"

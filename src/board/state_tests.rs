@@ -5,6 +5,7 @@ use super::super::tools::call;
 use super::super::{Event, End, HEARTBEAT_MS};
 use std::sync::atomic::Ordering;
 use serde_json::json;
+use std::fs;
 
 fn posts(c: &super::super::tools::Ctx) -> serde_json::Value {
     call(c, "posts", &json!({})).unwrap().unwrap()
@@ -25,7 +26,7 @@ fn a_post_shows_in_another_repository() {
     assert_eq!(v["posts"][0]["lease_live"], true);
     let again = super::super::Journal::at(a.journal.dir()).state();
     assert_eq!(again.live_posts().count(), 1, "a restart reads the same journal");
-    let _ = std::fs::remove_dir_all(a.journal.dir());
+    let _ = fs::remove_dir_all(a.journal.dir());
 }
 
 // BOARD-15, BOARD-16: release moves a post to the history; two sessions can post one resource.
@@ -41,7 +42,7 @@ fn release_moves_a_post_to_the_history_and_two_posts_both_show() {
     assert_eq!(v["posts"].as_array().unwrap().len(), 1);
     assert_eq!(v["history"][0]["ended"], "Released");
     assert!(call(&a, "release", &json!({ "resource": "docker:foo" })).unwrap().is_err());
-    let _ = std::fs::remove_dir_all(a.journal.dir());
+    let _ = fs::remove_dir_all(a.journal.dir());
 }
 
 // BOARD-15: the end of the thread of the author moves its posts to the history.
@@ -51,7 +52,7 @@ fn the_end_of_the_thread_ends_its_posts() {
     call(&a, "post", &json!({ "resource": "port:1", "text": "x" })).unwrap().unwrap();
     a.journal.append(&[Event::ThreadEnd { repo: "/r".into(), session: 2 }]).unwrap();
     assert_eq!(a.journal.state().history().next().unwrap().end, Some(End::ThreadEnded));
-    let _ = std::fs::remove_dir_all(a.journal.dir());
+    let _ = fs::remove_dir_all(a.journal.dir());
 }
 
 // BOARD-31, BOARD-32: while no zendo of the repository beats, the lease is expired, and `posts`
@@ -64,7 +65,7 @@ fn a_lease_without_a_heartbeat_is_expired_with_its_age() {
     let v = posts(&a);
     assert_eq!(v["posts"][0]["lease_live"], false, "no zendo beats");
     assert_eq!(v["posts"][0]["expired_for_seconds"], 7, "since the post");
-    let _ = std::fs::remove_dir_all(a.journal.dir());
+    let _ = fs::remove_dir_all(a.journal.dir());
 }
 
 // BOARD-31, BOARD-32: the lease is live while the last heartbeat is at most `HEARTBEAT_MS` old, and
@@ -81,7 +82,7 @@ fn a_lease_expires_when_the_heartbeat_is_too_old() {
     let v = posts(&a);
     assert_eq!(v["posts"][0]["lease_live"], false, "a heartbeat older than the limit");
     assert_eq!(v["posts"][0]["expired_for_seconds"], 6, "since the heartbeat");
-    let _ = std::fs::remove_dir_all(a.journal.dir());
+    let _ = fs::remove_dir_all(a.journal.dir());
 }
 
 // BOARD-33, BOARD-34, BOARD-35: a live lease refuses a tombstone; an expired one takes it, and a
@@ -99,7 +100,7 @@ fn a_dead_post_can_be_tombstoned() {
     let st = a.journal.state();
     assert_eq!(st.post(&p).unwrap().end, Some(End::Tombstone { repo: "/r".into(), session: 1 }));
     assert_eq!(st.live_posts().count(), 0);
-    let _ = std::fs::remove_dir_all(a.journal.dir());
+    let _ = fs::remove_dir_all(a.journal.dir());
 }
 
 // BOARD-30: an expiry, then a renewal after a restart: the lease is live again.
@@ -112,5 +113,5 @@ fn a_renewal_after_an_expiry_makes_the_lease_live() {
     assert!(!a.journal.state().post(&p).unwrap().lease(T0, Some(T0)).live);
     a.journal.append(&[Event::Renewed { post: p.clone() }]).unwrap();
     assert!(a.journal.state().post(&p).unwrap().lease(T0, Some(T0)).live);
-    let _ = std::fs::remove_dir_all(a.journal.dir());
+    let _ = fs::remove_dir_all(a.journal.dir());
 }

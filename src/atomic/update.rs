@@ -4,6 +4,8 @@
 //! from a text that a second zendo changes, and write over the change of the second zendo.
 use std::io;
 use std::path::Path;
+#[cfg(test)]
+use std::{cell, thread};
 
 /// Changes the file `path` under its lock in `locks`: `edit` gets the bytes of the file (none when
 /// it is not there), read under the lock, and gives the new bytes, or none for no write. The write
@@ -33,7 +35,7 @@ pub(crate) fn meet_halfway<T: Send>(locks: &Path, path: &Path, partial: Option<&
     let (go, started) = channel();
     let (met, meets) = channel::<()>();
     let (free, freed) = channel::<()>();
-    std::thread::scope(|s| {
+    thread::scope(|s| {
         let locked = super::lock(locks, path).expect("the lock of the second zendo");
         let old = locked.read().expect("the read of the second zendo");
         let run = s.spawn(move || {
@@ -50,7 +52,7 @@ pub(crate) fn meet_halfway<T: Send>(locks: &Path, path: &Path, partial: Option<&
         // The closure owns `go`: a write that fails before its put ends the wait of the writer.
         // Only the first put waits for the writer: a put that restores the file after a failed one
         // does not.
-        let meets = std::cell::Cell::new(Some(meets));
+        let meets = cell::Cell::new(Some(meets));
         let disk = move |step: Step| match step {
             Step::Put(file, content) => {
                 if let Some(part) = partial {

@@ -2,6 +2,9 @@
 //! 0037; part of NAV-2: the place of a name).
 
 use super::{Encoding, from_server, path_of, to_server, uri};
+use std::path::Path;
+#[cfg(unix)]
+use std::ffi::OsStr;
 
 /// A line with chars of one to four bytes, and of one and two UTF-16 units.
 const LINE: &str = "aé漢😀b";
@@ -49,12 +52,12 @@ fn a_column_inside_a_char_is_the_start_of_the_char() {
 
 #[test]
 fn a_path_and_its_uri_go_both_ways() {
-    let path = std::path::Path::new("/home/a b/src/é#1%.rs");
+    let path = Path::new("/home/a b/src/é#1%.rs");
     let uri = uri(path);
     assert_eq!(uri, "file:///home/a%20b/src/%C3%A9%231%25.rs");
     assert_eq!(path_of(&uri).as_deref(), Some(path));
-    assert_eq!(path_of("file:///a/b%2Fc.rs").as_deref(), Some(std::path::Path::new("/a/b/c.rs")));
-    assert_eq!(path_of("file://localhost/x.rs").as_deref(), Some(std::path::Path::new("/x.rs")));
+    assert_eq!(path_of("file:///a/b%2Fc.rs").as_deref(), Some(Path::new("/a/b/c.rs")));
+    assert_eq!(path_of("file://localhost/x.rs").as_deref(), Some(Path::new("/x.rs")));
     assert_eq!(path_of("untitled:x"), None);
 }
 
@@ -62,7 +65,7 @@ fn a_path_and_its_uri_go_both_ways() {
 #[test]
 fn a_path_that_is_no_utf8_keeps_its_bytes() {
     use std::os::unix::ffi::OsStrExt;
-    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(b"/r/a\xffb.rs"));
+    let path = Path::new(OsStr::from_bytes(b"/r/a\xffb.rs"));
     assert_eq!(uri(path), "file:///r/a%FFb.rs");
     assert_eq!(path_of("file:///r/a%FFb.rs").as_deref(), Some(path));
 }

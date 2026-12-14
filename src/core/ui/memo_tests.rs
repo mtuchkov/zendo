@@ -1,11 +1,12 @@
 //! The cache of the view alone.
 use super::{GENERATION, WEIGHT, bytes_hashed, memo, stamp, stamp_text};
 use crate::core::ui::memo::MEMO;
+use std::cell;
 
 #[test]
 fn a_result_is_made_one_time_for_one_input() {
     // VIEW-6: the result is under the hash of its input; a different input has its own result.
-    let made = std::cell::Cell::new(0);
+    let made = cell::Cell::new(0);
     let make = |text: &str| {
         let key = stamp(("memo-test", text));
         memo("memo-test", key, 1, || {
@@ -45,7 +46,7 @@ fn an_old_result_goes_when_the_cache_is_full() {
     let first = stamp("memo-full-first");
     memo("memo-full", first, 1, || 0_usize);
     (1..=2 * GENERATION + 2).for_each(|n| drop(memo("memo-full", stamp(("memo-full", n)), 1, || n)));
-    let made = std::cell::Cell::new(false);
+    let made = cell::Cell::new(false);
     memo("memo-full", first, 1, || {
         made.set(true);
         0_usize
@@ -63,7 +64,7 @@ fn the_cache_holds_a_bounded_weight() {
     let held = MEMO.with_borrow(|memo| memo.new.len() + memo.old.len());
     assert!(held <= 2 * (WEIGHT / weight) + 2, "the cache holds {held} heavy results");
     // A result that is heavier than a whole generation is kept too, for the second use.
-    let made = std::cell::Cell::new(0);
+    let made = cell::Cell::new(0);
     let huge = || memo("memo-huge", stamp("memo-huge"), 3 * WEIGHT, || made.set(made.get() + 1));
     huge();
     huge();
@@ -72,7 +73,7 @@ fn the_cache_holds_a_bounded_weight() {
 
 /// One pass of a frame: the heavy results of `heavy`, then 20 messages; how many messages it made.
 fn frame_pass(heavy: &[(&'static str, usize)], messages: &'static str) -> usize {
-    let made = std::cell::Cell::new(0);
+    let made = cell::Cell::new(0);
     heavy.iter().for_each(|(kind, weight)| drop(memo(kind, stamp(*kind), *weight, || 0_u8)));
     (0..20).for_each(|n| drop(memo(messages, stamp((messages, n)), 2000, || made.set(made.get() + 1))));
     made.get()

@@ -6,17 +6,23 @@ use crate::core::editor::Pass;
 use super::thread_ink::{agent_inked, question_of, user_inked};
 #[cfg(test)]
 use crate::core::app::Item;
-use crate::core::app::Shown;
+use crate::core::app::{Shown, info};
 
 #[cfg(test)]
 pub(crate) use crate::core::transcript::lay::{Blocks, MessageChips, PLAY};
+use crate::core::app;
+use crate::text::decor::Decor;
+#[cfg(test)]
+use crate::core::app::after;
+#[cfg(test)]
+use crate::text::ink;
 
 /// The last `n` rows of the thread of the chat in the session view that waits, from the laid rows
 /// of its model and the rows after its items, which the fit laid at the width of the view
 /// (MODEL-7, HANDOFF-1); the draw fills their places at `now` (VIEW-8, KEYMAP-11), and paints their
 /// code from the cache of the view `decor` (DOC-3).
-pub(crate) fn panel_tail(app: &App, t: &Theme, (now, decor): (crate::core::app::At, &crate::text::decor::Decor), n: usize) -> Vec<Line<'static>> {
-    let key = crate::core::app::info::key(app);
+pub(crate) fn panel_tail(app: &App, t: &Theme, (now, decor): (app::At, &Decor), n: usize) -> Vec<Line<'static>> {
+    let key = info::key(app);
     let rows = app.agent.view().tail(&key, app.agent.threads(), now).keyed(&app.keys).lit(decor);
     rows.window(rows.len().saturating_sub(n)..rows.len(), |row| row.line(t)).lines
 }
@@ -24,20 +30,20 @@ pub(crate) fn panel_tail(app: &App, t: &Theme, (now, decor): (crate::core::app::
 /// The rows after the items as the view draws them, for a test: laid by the core at the width `w`,
 /// in the colors of `t`, with their places filled at `now` and from the keymap.
 #[cfg(test)]
-fn after_lines(app: &App, rows: &[crate::text::ink::Row], t: &Theme, now: crate::core::app::At) -> Vec<Line<'static>> {
+fn after_lines(app: &App, rows: &[ink::Row], t: &Theme, now: app::At) -> Vec<Line<'static>> {
     Shown::lines(rows, Some(now)).keyed(&app.keys).window(0..rows.len(), |row| row.line(t)).lines
 }
 
 /// The rows after the items of the thread of the chat, for a test.
 #[cfg(test)]
-pub(crate) fn thread_after(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
-    after_lines(app, &crate::core::app::after::thread_after(app, pass, w), t, now)
+pub(crate) fn thread_after(app: &App, pass: Pass, t: &Theme, w: usize, now: app::At) -> Vec<Line<'static>> {
+    after_lines(app, &after::thread_after(app, pass, w), t, now)
 }
 
 /// The rows after the items of the thread of the chat pane, for a test.
 #[cfg(test)]
-pub(crate) fn transcript_after(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
-    after_lines(app, &crate::core::app::after::transcript_after(app, pass, w), t, now)
+pub(crate) fn transcript_after(app: &App, pass: Pass, t: &Theme, w: usize, now: app::At) -> Vec<Line<'static>> {
+    after_lines(app, &after::transcript_after(app, pass, w), t, now)
 }
 
 /// A message of the agent with a play button on each shell block, and the rows of the blocks.
@@ -63,7 +69,7 @@ fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Messag
 
 /// The window of the thread from its row `start`, of the rows `rows`. While the transcript has
 /// the keys, the view follows its cursor, and the cursor row and the selection show.
-pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, (window, rows): (crate::core::app::Rows, &Shown), (w, start): (usize, usize)) {
+pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, (window, rows): (app::Rows, &Shown), (w, start): (usize, usize)) {
     let h = body.height as usize;
     let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
     let tr = app.agent.view().transcript();

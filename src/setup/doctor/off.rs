@@ -2,6 +2,9 @@
 //! (docs/zendo/profile-errors.md).
 use super::{IsTerminal, Out, Path, Paths, config};
 use crate::setup::config::trust::Terminal;
+use crate::setup::answers;
+use crate::setup::answers::{Answers, PROFILE_ENV};
+use std::io;
 
 /// The fix of a strict setting with an error.
 fn fix(k: &str) -> &'static str {
@@ -54,28 +57,28 @@ pub(super) fn check_layer_files(env: &config::AgentEnv, locks: &Path, config: &P
 /// asks in `terminal` whether to start the agents of its checks without the variables of the
 /// profile, and they start only after `y` (PROFILE-21); with an error in `agent`, nothing starts.
 /// An answer in `answers` for the same profile and error counts in place of the question (CMD-32).
-pub fn agents_off(env: &config::AgentEnv, doctor: bool, terminal: Option<Terminal>, answers: &crate::setup::answers::Answers) -> Option<String> {
+pub fn agents_off(env: &config::AgentEnv, doctor: bool, terminal: Option<Terminal>, answers: &Answers) -> Option<String> {
     let (k, said) = env.agents_error()?;
     if k == "agent" {
         return Some(said.clone());
     }
     let Some(t) = terminal.filter(|_| doctor) else { return Some(said.clone()) };
     let profile = env.profile.as_deref().unwrap_or("");
-    let state = crate::setup::answers::fingerprint(&[profile, said]);
-    if let Some(yes) = answers.get(crate::setup::answers::PROFILE_ENV, &state) {
+    let state = answers::fingerprint(&[profile, said]);
+    if let Some(yes) = answers.get(PROFILE_ENV, &state) {
         return (!yes).then(|| said.clone());
     }
     let _ = write!(t.out, "zendo: {said}\n  Start the agents of the checks without the variables of the profile {profile}? [y/N] ");
     let _ = t.out.flush();
     let mut answer = String::new();
     let yes = t.input.read_line(&mut answer).is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes");
-    let _ = answers.remember(crate::setup::answers::PROFILE_ENV, &state, yes);
+    let _ = answers.remember(PROFILE_ENV, &state, yes);
     (!yes).then(|| said.clone())
 }
 
 /// `agents_off` with the terminal of zendo, when it has one: stdin and stderr.
-pub fn agents_off_here(env: &config::AgentEnv, doctor: bool, answers: &crate::setup::answers::Answers) -> Option<String> {
-    let (stdin, mut err) = (std::io::stdin(), std::io::stderr());
+pub fn agents_off_here(env: &config::AgentEnv, doctor: bool, answers: &Answers) -> Option<String> {
+    let (stdin, mut err) = (io::stdin(), io::stderr());
     let mut input = stdin.lock();
     let terminal = (stdin.is_terminal() && err.is_terminal()).then_some(Terminal { input: &mut input, out: &mut err });
     agents_off(env, doctor, terminal, answers)

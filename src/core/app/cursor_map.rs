@@ -3,7 +3,9 @@
 use super::{App, Commands, Pass};
 use crate::text::align::{align, joined_source, joined_view, split, to_shown, to_source};
 
-use crate::core::editor::{Flags, LineRows, Texts};
+use crate::core::editor::{Flags, LineRows, Texts, read};
+use crate::core::{docs, editor, ui};
+use crate::core::app::{files_apply, fit, info};
 
 /// The rows of the first `n` source lines, of the rows of a view, of their marks.
 type View<'a, T, R, F, G> = (&'a T, (&'a R, usize), (&'a F, &'a G));
@@ -111,19 +113,19 @@ where
 /// Read → write: the editor cursor on the char of the read cursor.
 /// The lines of the editor are read in place: no copy of the note (BUDGET-1).
 pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let shown = fit::shown(app, Pass::Front);
     let src = &app.docs.writer().editor().lines;
     let (line, col) = shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), src, app.docs.writer().view().cursor());
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Cursor { row: line, col }));
 }
 
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
 pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
-    let shown = crate::core::app::fit::read_model(app, cmds);
-    let Some(note) = crate::core::app::info::note(app) else { return };
-    let src = crate::core::ui::doc_lines(app, Pass::Front, note);
+    let shown = fit::read_model(app, cmds);
+    let Some(note) = info::note(app) else { return };
+    let src = ui::doc_lines(app, Pass::Front, note);
     let (row, col) = source_to_shown_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], (app.docs.writer().editor().row, app.docs.writer().editor().col));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row, col }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
 }
 
 

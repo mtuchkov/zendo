@@ -8,6 +8,12 @@ use crate::agent::Attachment;
 use ratatui::crossterm::event::KeyEvent;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+use crate::agent;
+use crate::core::shared::Chip;
+use crate::keys::ChatAct;
+use crate::setup::state::InputDraft;
+use crate::text::edit;
+use crate::text::editor::DateKey;
 
 /// A message of the chat input.
 #[derive(Debug)]
@@ -35,19 +41,19 @@ pub enum Msg {
     /// The file suggestions follow the text; the files came; a key in them; templates only.
     UpdateAt(Vec<PathBuf>),
     FilesListed { files: Vec<PathBuf>, named: Vec<PathBuf> },
-    KeyAt { key: KeyEvent, act: Option<crate::keys::ChatAct>, take: bool },
+    KeyAt { key: KeyEvent, act: Option<ChatAct>, take: bool },
     PickTemplate,
     /// The draft that the state kept comes back: the text, the chips and the context
     /// (CLAUDE-45).
-    Load(crate::setup::state::InputDraft),
+    Load(InputDraft),
     /// The slash commands of the agent; the suggestions follow them at the next `UpdateSlash`.
-    Commands(Vec<crate::agent::Command>),
+    Commands(Vec<agent::Command>),
     /// The chip `old` gets a free label made from `base`: the name of a pasted image came
     /// (CLAUDE-38).
     RenameChip { old: String, base: String },
     /// The slash commands follow the text; a key in them.
     UpdateSlash,
-    KeySlash { key: KeyEvent, act: Option<crate::keys::ChatAct>, take: bool },
+    KeySlash { key: KeyEvent, act: Option<ChatAct>, take: bool },
     /// The question, the message for Claude Code, the context or the files of the input go out.
     TakeQuestion(BTreeSet<PathBuf>),
     TakeMessage,
@@ -60,7 +66,7 @@ pub enum Msg {
     /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
     Selected { cut: bool },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
-    Date(crate::text::editor::DateKey),
+    Date(DateKey),
 }
 
 /// What the chat input tells its parent.
@@ -79,7 +85,7 @@ pub enum Out {
     Slash,
     /// What a question takes out.
     Question(super::Question),
-    Message(String, Vec<crate::core::shared::Chip>),
+    Message(String, Vec<Chip>),
     Context(Option<String>),
     Attach(Vec<Attachment>),
     /// The selected text, to copy.
@@ -105,8 +111,8 @@ impl Composer {
             }
             Msg::TakeContext => Some(Out::Context(self.take_context())),
             Msg::TakeAttach => Some(Out::Attach(self.take_attach())),
-            Msg::Selected { cut } => crate::text::edit::selected(self.input_mut(), cut).map(Out::Copied),
-            Msg::Date(key) => crate::text::edit::date(self.input_mut(), key).then_some(Out::Took),
+            Msg::Selected { cut } => edit::selected(self.input_mut(), cut).map(Out::Copied),
+            Msg::Date(key) => edit::date(self.input_mut(), key).then_some(Out::Took),
             other => {
                 self.change(other);
                 None

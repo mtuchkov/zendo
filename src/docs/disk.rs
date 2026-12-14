@@ -7,6 +7,11 @@ use super::tree::worktree;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use crate::atomic;
+use crate::docs::tree::base::Rev;
+use crate::setup::{doctor, state};
+use std::{fs, io, process};
+use std::process::Stdio;
 
 /// What to look at.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -80,17 +85,17 @@ pub struct StructureNow {
 
 pub fn load_structure(root: &Path) -> StructureNow {
     let structure = Structure::load(root);
-    let issues = match (&structure, crate::setup::doctor::structure_problem(root)) {
-        (Some(Ok(_)), Some(crate::setup::doctor::Problem::Issues(list))) => list.len(),
+    let issues = match (&structure, doctor::structure_problem(root)) {
+        (Some(Ok(_)), Some(doctor::Problem::Issues(list))) => list.len(),
         _ => 0,
     };
-    StructureNow { structure, issues, seen: std::fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok() }
+    StructureNow { structure, issues, seen: fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok() }
 }
 
 /// The files of `known`, relative to `root`, whose text has a different hash now; read under the
 /// locks in `locks` (WRITE-17).
 pub fn changed_files(root: &Path, locks: &Path, known: &[(String, String)]) -> BTreeSet<PathBuf> {
-    let differs = |rel: &str, hash: &str| text_of(locks, &root.join(rel)).is_some_and(|text| crate::setup::state::hash(&text) != hash);
+    let differs = |rel: &str, hash: &str| text_of(locks, &root.join(rel)).is_some_and(|text| state::hash(&text) != hash);
     known.iter().filter(|(rel, hash)| differs(rel, hash)).map(|(rel, _)| PathBuf::from(rel)).collect()
 }
 
@@ -106,13 +111,13 @@ pub enum Source {
     /// The document `doc`, from the root, in the last commit of `main` (FILES-48).
     Main { root: PathBuf, doc: String },
     /// The file `rel`, from the root, in the commit `rev` of its checkout (WORK-6, WORK-14).
-    At { root: PathBuf, rel: String, rev: crate::docs::tree::base::Rev },
+    At { root: PathBuf, rel: String, rev: Rev },
 }
 
 /// The text of the file `path`, read under its lock in `locks`, so that a write of zendo is not
 /// halfway (WRITE-17); none when it cannot be read or is not UTF-8.
 fn text_of(locks: &Path, path: &Path) -> Option<String> {
-    String::from_utf8(crate::atomic::read(locks, path).ok()?).ok()
+    String::from_utf8(atomic::read(locks, path).ok()?).ok()
 }
 
 /// The text of `source`; none when there is no such file or commit. Git runs as a process; a file
@@ -139,7 +144,7 @@ pub(crate) fn show(dir: &Path, spec: &str) -> Option<String> {
     if spec.starts_with('-') {
         return None;
     }
-    let out = std::process::Command::new("git").args(["show", spec]).current_dir(dir).stderr(std::process::Stdio::null()).output().ok()?;
+    let out = process::Command::new("git").args(["show", spec]).current_dir(dir).stderr(Stdio::null()).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
@@ -150,10 +155,10 @@ pub fn last_commit(root: &Path, rel: &str, max: usize) -> Option<String> {
         Some((wt, rest)) => (root.join(wt), rest),
         None => (root.to_path_buf(), rel),
     };
-    let out = std::process::Command::new("git")
+    let out = process::Command::new("git")
         .args(["log", "-1", "--date=short", "--format=%h %ad %s%n%b", "-p", "--", rel])
         .current_dir(dir)
-        .stderr(std::process::Stdio::null())
+        .stderr(Stdio::null())
         .output()
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
@@ -194,7 +199,7 @@ pub fn recap_input(root: &Path, locks: &Path, candidates: &[(String, Option<Stri
 pub fn repo_files(root: &Path) -> Vec<PathBuf> {
     let walk = ignore::WalkBuilder::new(root).hidden(true).git_ignore(true).require_git(false).build();
     walk.flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !crate::atomic::is_backup(e.path()))
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !atomic::is_backup(e.path()))
         .filter_map(|e| e.path().strip_prefix(root).ok().map(Path::to_path_buf))
         .take(20_000)
         .collect()
@@ -202,7 +207,7 @@ pub fn repo_files(root: &Path) -> Vec<PathBuf> {
 
 /// The names of the folders in the folder `parent` of the repository, without the hidden ones.
 pub fn folders_in(root: &Path, parent: &str) -> Vec<PathBuf> {
-    let Ok(dir) = std::fs::read_dir(root.join(parent)) else { return Vec::new() };
+    let Ok(dir) = fs::read_dir(root.join(parent)) else { return Vec::new() };
     let names = dir.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| PathBuf::from(e.file_name()));
     names.filter(|name| !name.to_string_lossy().starts_with('.')).collect()
 }
@@ -223,9 +228,9 @@ const MOST: u64 = 1 << 20;
 
 /// Open the file of a chip: its text, or, for an image and a file that is not text, the program
 /// of the system through `outside`.
-pub fn open_chip(path: &Path, image: bool, outside: fn(&Path) -> std::io::Result<()>) -> Opened {
+pub fn open_chip(path: &Path, image: bool, outside: fn(&Path) -> io::Result<()>) -> Opened {
     use std::io::Read;
-    let failed = |error: std::io::Error| Opened::Failed(format!("{} does not open: {error}", path.display()));
+    let failed = |error: io::Error| Opened::Failed(format!("{} does not open: {error}", path.display()));
     let in_system = || outside(path).map_or_else(failed, |()| Opened::Outside);
     if !path.exists() {
         return Opened::Failed(format!("{} is gone", path.display()));
@@ -234,7 +239,7 @@ pub fn open_chip(path: &Path, image: bool, outside: fn(&Path) -> std::io::Result
         return in_system();
     }
     let mut bytes = Vec::new();
-    match std::fs::File::open(path).and_then(|file| file.take(MOST).read_to_end(&mut bytes)) {
+    match fs::File::open(path).and_then(|file| file.take(MOST).read_to_end(&mut bytes)) {
         Err(error) => failed(error),
         Ok(_) if bytes.contains(&0) => in_system(),
         Ok(_) => String::from_utf8(bytes).map_or_else(|_| in_system(), Opened::Text),

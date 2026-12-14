@@ -2,6 +2,8 @@
 use super::ChatView;
 use crate::core::app::{At, Refreeze, Threads};
 use crate::text::ink::Row;
+use std::ops::Range;
+use std::time::Instant;
 
 /// A message of the view of the chat pane.
 #[derive(Clone, Debug)]
@@ -33,7 +35,7 @@ pub enum Msg {
     Unpin,
     /// A timer message at `now`: the scroll to the end moves, in a view of `height` rows
     /// (PANES-60, PANES-65).
-    Follow { height: usize, now: std::time::Instant },
+    Follow { height: usize, now: Instant },
     /// The view shows the end of the thread at once, with the rows that come before the next fit
     /// (PANES-66).
     ToEnd,
@@ -63,7 +65,7 @@ pub enum Msg {
     /// The cursor of the transcript goes to row `row`, char `col`.
     Place { row: usize, col: usize },
     /// The action `act` of the transcript, with `page` rows a page, at `now`.
-    Key { act: &'static str, page: isize, now: std::time::Instant },
+    Key { act: &'static str, page: isize, now: Instant },
     /// The next draw freezes the rows again (PANES-54, PANES-56).
     Refreeze(Refreeze),
 }
@@ -75,7 +77,7 @@ pub enum Out {
     Unused,
     /// Lay the items with a row in `rows` of the thread `key`, then send `Settled` (MODEL-7,
     /// COMP-3).
-    Settle { key: String, rows: std::ops::Range<usize> },
+    Settle { key: String, rows: Range<usize> },
 }
 
 impl ChatView {

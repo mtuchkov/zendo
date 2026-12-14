@@ -6,8 +6,12 @@
 //! file actions are in `ops.rs` and `new.rs`, what it gives the tree in `structure.rs`.
 use crate::core::shared::{At, Latest, Place, Ticket};
 use crate::docs::notes::{Note, Store};
+use crate::docs::structure::Structure;
 use peek::Peek;
 use prompt::FilePrompt;
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap};
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use worktree::WorktreeUi;
@@ -30,7 +34,7 @@ pub struct Library {
     /// Library opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
     /// The files that changed since the last visit that counted: the marks of the tree (Δ).
-    marks: Latest<std::collections::BTreeSet<PathBuf>>,
+    marks: Latest<BTreeSet<PathBuf>>,
     /// The number of the changes of the notes and of the day, for the Notes view (FILES-69).
     notes_rev: u64,
     /// `delete`, `f2` or `m` on a file: the question in the status bar; the last question that got
@@ -43,7 +47,7 @@ pub struct Library {
     /// The worktree views: the popup before a file action, the recap timer.
     worktree: WorktreeUi,
     /// The project structure, and why `project-structure.toml` does not parse, if it does not.
-    structure: Option<crate::docs::structure::Structure>,
+    structure: Option<Structure>,
     structure_error: Option<String>,
     /// The last load of the documents failed, and the user saw it (FAIL-1).
     load_failed: bool,
@@ -53,14 +57,14 @@ pub struct Library {
     /// The active agent session, as the root told it last: a look follows its checkout (SESSIONS-23).
     session: usize,
     /// The agent sessions whose worktree is there (SESSIONS-23).
-    worktrees: std::collections::BTreeSet<usize>,
+    worktrees: BTreeSet<usize>,
     /// The branch of the checkout of each path that a look named; none: no branch, or not told
     /// yet (FILES-65).
-    branches: std::collections::HashMap<PathBuf, Option<String>>,
+    branches: HashMap<PathBuf, Option<String>>,
     /// The open document, while its file is not there (FILES-40).
     missing: Option<PathBuf>,
     /// The paths that the screen names and that the last look did not find.
-    absent: std::collections::BTreeSet<PathBuf>,
+    absent: BTreeSet<PathBuf>,
     /// The answer of the look with this number, or of a later one, makes the screen follow the
     /// active agent session.
     follow: Option<u64>,
@@ -71,7 +75,7 @@ pub struct Library {
     /// The text of the prompt file of the repository, as the last look found it.
     first_words: Option<String>,
     /// The paths that a look was asked about.
-    asked: std::collections::BTreeSet<PathBuf>,
+    asked: BTreeSet<PathBuf>,
     /// What the looks told of the notes folder, and the files whose read was busy (WRITE-24).
     disk: disk::Watch,
     /// The day of the message that `update` handles: the Notes view groups the notes by their
@@ -213,7 +217,7 @@ impl Library {
             .collect();
         loaded.retain(|n| !mine.iter().any(|m| m.path == n.path));
         loaded.extend(mine);
-        loaded.sort_by_key(|n| std::cmp::Reverse(n.modified));
+        loaded.sort_by_key(|n| Reverse(n.modified));
         if !self.notes.resolve(ticket, loaded) {
             return false;
         }
@@ -224,8 +228,7 @@ impl Library {
             .retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
         self.notes_changed();
         // An open that waits gives the first document itself.
-        let first =
-            std::mem::take(&mut self.first) && self.current.is_none() && self.opening.is_none();
+        let first = mem::take(&mut self.first) && self.current.is_none() && self.opening.is_none();
         let known =
             |p: &PathBuf| self.extra.contains(p) || self.notes().iter().any(|n| &n.path == p);
         if first || self.current.as_ref().is_some_and(|p| !known(p)) {
@@ -241,7 +244,7 @@ impl Library {
         if !self.notes.resolve(ticket, kept) {
             return Vec::new();
         }
-        let news = !std::mem::replace(&mut self.load_failed, true);
+        let news = !mem::replace(&mut self.load_failed, true);
         let said = news
             .then(|| Out::flash(format!("the notes stay as they were: {error}")))
             .flatten();

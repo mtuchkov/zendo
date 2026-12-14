@@ -3,6 +3,8 @@
 use super::{
     App, Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
 };
+use crate::core::app::info;
+use crate::keys::Pane;
 
 /// The columns of the order button and the space before it.
 const ORDER: u16 = 7;
@@ -19,13 +21,10 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
         None => "recent files".to_string(),
         Some('?') if find.notes => format!(
             "{}asks {}",
-            app.keys.hint(crate::keys::Pane::List, "open", " "),
-            crate::core::app::info::names(app).agent
+            app.keys.hint(Pane::List, "open", " "),
+            info::names(app).agent
         ),
-        Some('?') => format!(
-            "? asks {} in Notes",
-            crate::core::app::info::names(app).agent
-        ),
+        Some('?') => format!("? asks {} in Notes", info::names(app).agent),
         Some(_) => String::new(),
     };
     // The hint ends before `[.*]` and the order button at the end of the line.

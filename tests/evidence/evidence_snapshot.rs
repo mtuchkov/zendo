@@ -7,13 +7,15 @@ use evidence::snapshot::{self, Frame};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::{env, fs, process};
+use zendo::runtime::test_folder;
 
 /// A folder of the test, empty: an interrupted run left nothing in it.
 fn folder(name: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-snap-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-snap-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -42,9 +44,9 @@ fn a_snapshot_reads_back_as_it_was_written() {
 #[test]
 #[ignore = "a_changed_frame_fails_its_snapshot runs it in a child process"]
 fn the_snapshot_of_a_child() {
-    let dir = PathBuf::from(std::env::var("ZENDO_SNAPSHOT_TEST_DIR").expect("the folder of the parent test"));
+    let dir = PathBuf::from(env::var("ZENDO_SNAPSHOT_TEST_DIR").expect("the folder of the parent test"));
     let mut frame = sample();
-    if std::env::var("ZENDO_SNAPSHOT_TEST_CHANGED").is_ok() {
+    if env::var("ZENDO_SNAPSHOT_TEST_CHANGED").is_ok() {
         frame.buffer[(0, 2)].set_symbol("E");
     }
     if let Err(e) = evidence::check_in(&dir, "menu", &[frame], evidence::updating()) {
@@ -54,8 +56,8 @@ fn the_snapshot_of_a_child() {
 
 /// Run `the_snapshot_of_a_child` on `dir`, with a changed cell and with the update when asked: its
 /// success and its output.
-fn child(dir: &std::path::Path, changed: bool, update: bool) -> (bool, String) {
-    let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+fn child(dir: &Path, changed: bool, update: bool) -> (bool, String) {
+    let mut c = process::Command::new(env::current_exe().unwrap());
     c.args(["--ignored", "--exact", "evidence_snapshot::the_snapshot_of_a_child", "--nocapture"]).env("ZENDO_SNAPSHOT_TEST_DIR", dir);
     c.env_remove("ZENDO_UPDATE_SNAPSHOTS").env_remove("ZENDO_SNAPSHOT_TEST_CHANGED");
     if changed {
@@ -83,7 +85,7 @@ fn a_changed_frame_fails_its_snapshot() {
     assert!(!ok && out.contains("the scenario menu") && out.contains("|End  "), "{out}");
     assert!(child(&dir, true, true).0);
     assert!(child(&dir, true, false).0);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // EVID-6: a snapshot that holds a path of the machine fails, also with the update.
@@ -91,11 +93,11 @@ fn a_changed_frame_fails_its_snapshot() {
 fn a_machine_path_fails_also_the_update() {
     let dir = folder("machine");
     let mut frame = sample();
-    let temp = std::env::temp_dir();
+    let temp = env::temp_dir();
     frame.buffer = Buffer::empty(Rect::new(0, 0, 60, 1));
     frame.buffer.set_string(0, 0, temp.join("x").to_string_lossy(), Style::new());
     let err = evidence::check_in(&dir, "path", &[frame], true).unwrap_err();
     assert!(err.contains("EVID-6"), "{err}");
     assert!(!dir.join("path.frames").exists());
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }

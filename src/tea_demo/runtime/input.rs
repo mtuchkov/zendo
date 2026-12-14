@@ -6,9 +6,10 @@ use ratatui::layout::{Position, Size};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::{Event, Input};
+use std::thread;
 
 pub fn spawn(events: UnboundedSender<Event>) {
-    std::thread::spawn(move || {
+    thread::spawn(move || {
         while let Ok(term) = event::read() {
             let input = match term {
                 Term::Key(key) if key.kind == KeyEventKind::Press => Input::Key(key),

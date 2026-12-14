@@ -3,11 +3,20 @@
 
 use crate::common;
 use common::{app, config, draw, key, repo, typ, until};
+use proptest::prelude::ProptestConfig;
+use proptest::test_runner::RngSeed;
+use proptest::{collection, sample};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::path::Path;
-use zendo::core::app::Focus;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{env, fs};
+use tokio::runtime::Builder;
+use zendo::core::app::{Focus, Mode, SPEC_BUTTON};
 use zendo::core::find::FindMode;
-use zendo::runtime::Driver as App;
+use zendo::core::{app as core_app, editor};
+use zendo::runtime::{Driver as App, test_folder};
+use zendo::setup::config::NotesRepo;
 
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
@@ -39,9 +48,9 @@ fn query(a: &mut App, q: &str) {
 }
 
 /// The repository with `files`, and `rules` in the config of the test app.
-fn with_rules(name: &str, files: &[(&str, &str)], rules: &str) -> (std::path::PathBuf, App) {
+fn with_rules(name: &str, files: &[(&str, &str)], rules: &str) -> (PathBuf, App) {
     let root = repo(name, files);
-    std::fs::write(root.join("zendo-config.toml"), rules).unwrap();
+    fs::write(root.join("zendo-config.toml"), rules).unwrap();
     let a = app(&root);
     (root, a)
 }
@@ -69,7 +78,7 @@ async fn include_and_exclude_change_a_mode() {
         listed(&a, &root).is_empty(),
         "the excluded file not by path either"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-52: `[find] exclude` hides a file in every mode, also in the recent files.
@@ -115,7 +124,7 @@ async fn a_global_exclude_hides_a_file_in_every_mode() {
             );
         }
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-53, FIND-54: a markdown file that an include of Code names is in Docs and in Code, and All
@@ -137,7 +146,7 @@ async fn a_file_in_two_modes_shows_in_each_and_once_in_all() {
         }
         to_mode(&mut a, FindMode::Docs);
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-55: the first rule that matches wins: `[find] exclude`, the exclude of the mode, the include
@@ -163,7 +172,7 @@ async fn the_first_rule_wins() {
         ["c.rs", "d.dat"],
         "the include of d.dat, not a.lock or b.avsc"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-56: an `ext` of a rule matches the longest end of the name, and a glob the whole path from
@@ -189,26 +198,25 @@ async fn a_rule_matches_a_long_extension_and_a_note() {
         ["b.txt", "src/deep.rs"],
         "`*` stays in one folder"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     // A note of a notes repo outside the repository.
     let root = repo("find-rules-match-notes", &[("docs/a.md", "# A\n")]);
-    std::fs::write(
+    fs::write(
         root.join("zendo-config.toml"),
         "[find.notes]\nexclude = { glob = [\"notes/x/**\"] }\n",
     )
     .unwrap();
-    let notes = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-ui-find-rules-notes-{}",
-        zendo::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&notes);
-    std::fs::create_dir_all(notes.join("x")).unwrap();
-    std::fs::write(notes.join("x/2026-12-11-a.md"), "# A\n\nzebra\n").unwrap();
-    std::fs::write(notes.join("2026-12-11-b.md"), "# B\n\nzebra\n").unwrap();
+    let notes = test_folder::own(
+        env::temp_dir().join(format!("zendo-ui-find-rules-notes-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&notes);
+    fs::create_dir_all(notes.join("x")).unwrap();
+    fs::write(notes.join("x/2026-12-11-a.md"), "# A\n\nzebra\n").unwrap();
+    fs::write(notes.join("2026-12-11-b.md"), "# B\n\nzebra\n").unwrap();
     let mut cfg = config(&root);
     (cfg.notes_dir, cfg.notes_repo) = (
         notes.clone(),
-        Some(zendo::setup::config::NotesRepo {
+        Some(NotesRepo {
             path: notes.clone(),
             machine: "m".into(),
             sync_seconds: 15,
@@ -232,8 +240,8 @@ async fn a_rule_matches_a_long_extension_and_a_note() {
             "{q}: notes/x/** leaves out x/2026-12-11-a.md"
         );
     }
-    let _ = std::fs::remove_dir_all(&notes);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&notes);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-57: the panel reads the rules of `[find]` again at each open.
@@ -245,7 +253,7 @@ async fn a_new_rule_counts_at_the_next_open() {
     query(&mut a, "zebra");
     assert_eq!(listed(&a, &root), ["a.rs"]);
     key(&mut a, KeyCode::Esc);
-    std::fs::write(
+    fs::write(
         root.join("zendo-config.toml"),
         "[find]\nexclude = { ext = [\"rs\"] }\n",
     )
@@ -254,7 +262,7 @@ async fn a_new_rule_counts_at_the_next_open() {
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "zebra");
     assert!(listed(&a, &root).is_empty(), "the new exclude counts");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-58: a file that an include puts in Notes mode is no note: the notes by age do not list it,
@@ -295,12 +303,10 @@ async fn an_included_file_is_not_a_note() {
             .is_some_and(|n| n.path == root.join("ideas/i.md"))
     })
     .await;
-    a.editor(zendo::core::editor::Msg::Mode(zendo::core::app::Mode::Read));
+    a.editor(editor::Msg::Mode(Mode::Read));
     let screen = draw(&mut a, 120, 40);
     assert!(
-        !screen
-            .iter()
-            .any(|l| l.contains(zendo::core::app::SPEC_BUTTON)),
+        !screen.iter().any(|l| l.contains(SPEC_BUTTON)),
         "no note to spec:\n{}",
         screen.join("\n")
     );
@@ -310,10 +316,10 @@ async fn an_included_file_is_not_a_note() {
         .threads()
         .values()
         .flat_map(|t| t.items.iter())
-        .any(|i| matches!(i, zendo::core::app::Item::User(_)));
+        .any(|i| matches!(i, core_app::Item::User(_)));
     assert!(!asked, "`s` sends no task for the included file");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The modes of the list, the files of each.
@@ -332,15 +338,15 @@ fn lists(a: &mut App, root: &Path) -> Vec<(FindMode, Vec<String>)> {
     .collect()
 }
 
-static CASE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static CASE: AtomicUsize = AtomicUsize::new(0);
 
 proptest::proptest! {
     // Each case starts an app: a few cases with a fixed seed; `PROPTEST_SEED=<n>` tries others.
-    #![proptest_config(proptest::prelude::ProptestConfig {
+    #![proptest_config(ProptestConfig {
         cases: 6,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
-        ..proptest::prelude::ProptestConfig::default()
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
     })]
 
     // FIND-53, FIND-54: for any files, rules, query and order, each mode shows the files that its
@@ -348,32 +354,32 @@ proptest::proptest! {
     // time. The page and the limits of rank are above the number of files, so both orders show all.
     #[test]
     fn a_file_in_two_modes_shows_once_in_all(
-        files in proptest::collection::btree_set(proptest::sample::select(FILES.to_vec()), 1..6),
-        rules in proptest::collection::vec(proptest::sample::select(RULES.to_vec()), 0..3),
-        q in proptest::sample::select(vec!["zebra", "a", "md"]),
-        order in proptest::sample::select(vec!["dir", "rank"]),
+        files in collection::btree_set(sample::select(FILES.to_vec()), 1..6),
+        rules in collection::vec(sample::select(RULES.to_vec()), 0..3),
+        q in sample::select(vec!["zebra", "a", "md"]),
+        order in sample::select(vec!["dir", "rank"]),
     ) {
-        let mut tables = std::collections::BTreeSet::new();
+        let mut tables = BTreeSet::new();
         let rules: Vec<&str> = rules.into_iter().filter(|r| tables.insert(r.split(']').next().unwrap_or(""))).collect();
         let toml = with_order(&rules, order);
         let files: Vec<(&str, &str)> = files.iter().map(|f| (*f, "# T\n\nzebra\n")).collect();
-        let n = CASE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        let n = CASE.fetch_add(1, Ordering::SeqCst);
+        let rt = Builder::new_multi_thread().enable_all().build().unwrap();
         let lists = rt.block_on(async {
             let (root, mut a) = with_rules(&format!("find-rules-prop-{n}"), &files, &toml);
             alt(&mut a, '/');
             query(&mut a, q);
             let sorted = a.docs.find_view().order;
             let lists = lists(&mut a, &root);
-            let _ = std::fs::remove_dir_all(&root);
+            let _ = fs::remove_dir_all(&root);
             (sorted, lists)
         });
         let (sorted, lists) = lists;
         proptest::prop_assert_eq!(sorted, order, "the order of the settings");
-        let set = |m: usize| -> std::collections::BTreeSet<String> { files.iter().map(|(f, _)| *f).filter(|f| shown(f, m, &rules, q)).map(str::to_string).collect() };
-        let union: std::collections::BTreeSet<String> = (0..3).flat_map(set).collect();
+        let set = |m: usize| -> BTreeSet<String> { files.iter().map(|(f, _)| *f).filter(|f| shown(f, m, &rules, q)).map(str::to_string).collect() };
+        let union: BTreeSet<String> = (0..3).flat_map(set).collect();
         for (m, list) in &lists {
-            let got: std::collections::BTreeSet<String> = list.iter().cloned().collect();
+            let got: BTreeSet<String> = list.iter().cloned().collect();
             proptest::prop_assert_eq!(got.len(), list.len(), "{:?} lists each file one time: {:?}", m, lists);
             let want = if *m == FindMode::All { union.clone() } else { set(FindMode::ALL.iter().position(|x| x == m).unwrap()) };
             proptest::prop_assert_eq!(got, want, "{:?} {:?} {:?}", m, rules, q);

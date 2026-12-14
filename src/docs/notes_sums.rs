@@ -5,6 +5,8 @@ use super::Note;
 use crate::text::shared::Shared;
 use chrono::{DateTime, Local, NaiveDate};
 use std::path::{Path, PathBuf};
+use crate::setup::state;
+use std::cell;
 
 /// The hash of the text of a note, or why there is none yet.
 #[derive(Clone, Debug)]
@@ -17,8 +19,8 @@ pub(super) enum TextHash {
 }
 
 thread_local! {
-    static READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    static DIGESTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static READ: cell::Cell<usize> = const { cell::Cell::new(0) };
+    static DIGESTED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The SHA-256 of the bytes of a file, as the base of a write keeps it (WRITE-13).
@@ -43,7 +45,7 @@ pub fn bytes_read() -> usize {
 /// The hash of the text of a note, as the recap keeps it of the text that it read.
 pub fn hash_text(text: &str) -> String {
     READ.set(READ.get() + text.len());
-    crate::setup::state::hash(text)
+    state::hash(text)
 }
 
 impl Note {

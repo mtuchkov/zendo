@@ -7,9 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use super::items::{absolute, flat, item_name, use_names};
+use super::items::{absolute, flat, item_name, use_names, value_name};
 use super::text::{Edit, Offsets};
+use super::tokens::TEXT_MACROS;
 use super::wraps;
+use syn::visit;
 
 /// An absolute path of at least three names: its scope, the conditions of the `#[cfg]` around
 /// it, its names, and the byte range of each name.
@@ -41,6 +43,9 @@ pub struct Scope {
     pub module: Vec<String>,
     /// Each name that an item or a `use` item of the scope brings, also in a function.
     pub taken: BTreeSet<String>,
+    /// The names of the functions, constants and statics of the scope: a path of a crate with
+    /// such a name is no value.
+    pub values: BTreeSet<String>,
     /// The path from `crate` (or from a crate) of each name of the `use` items of the scope with
     /// no `#[cfg]`, and the name.
     pub imports: BTreeMap<Vec<String>, String>,
@@ -106,6 +111,7 @@ impl<'a> Scan<'a> {
         };
         for item in items {
             scope.taken.extend(item_name(item));
+            scope.values.extend(value_name(item));
             if let syn::Item::Use(used) = item {
                 self.top_use(&mut scope, used);
             }
@@ -244,11 +250,20 @@ impl<'a> Scan<'a> {
 
     /// The wraps in the arguments of `mac`, when they parse as expressions.
     pub(super) fn macro_wraps(&mut self, mac: &syn::Macro) {
+        let name = mac
+            .path
+            .segments
+            .last()
+            .map(|s| s.ident.to_string())
+            .unwrap_or_default();
+        if TEXT_MACROS.contains(&name.as_str()) {
+            return;
+        }
         struct Calls<'s, 'a>(&'s mut Scan<'a>);
         impl<'ast> Visit<'ast> for Calls<'_, '_> {
             fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
                 self.0.wrap(call);
-                syn::visit::visit_expr_call(self, call);
+                visit::visit_expr_call(self, call);
             }
             fn visit_macro(&mut self, mac: &'ast syn::Macro) {
                 self.0.macro_wraps(mac);

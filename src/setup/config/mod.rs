@@ -45,6 +45,12 @@ pub use settings_read::{held_notices, untold_notices};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use crate::{atomic, keys, lsp};
+use crate::docs::find_rules::FindConfig;
+use crate::keys::KeyConfig;
+use crate::text::highlight;
+use std::{env, fs, io};
+use std::io::ErrorKind;
 
 pub const ADAPTER: &str = CLAUDE.package;
 pub const ADAPTER_VERSION: &str = CLAUDE.version;
@@ -77,13 +83,13 @@ pub struct UserConfig {
     pub keymap: Option<String>,
     /// Other keys for the actions of a pane: `[keys.read] add_to_chat = ["+", "m"]`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub keys: crate::keys::KeyConfig,
+    pub keys: KeyConfig,
     /// Code highlighting: the languages that are on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub highlight: Option<crate::text::highlight::Config>,
+    pub highlight: Option<highlight::Config>,
     /// The rules of the find panel (docs/zendo/find-code.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub find: Option<crate::docs::find_rules::FindConfig>,
+    pub find: Option<FindConfig>,
     /// The width of the text column, in chars: read mode wraps at it, and write mode breaks a
     /// line that is longer. Default 76; `alt-=` and `alt--` change it for a repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -125,19 +131,19 @@ pub struct UserConfig {
     /// The language servers: an entry for each language, over the built-in entries, with the
     /// choice of each repository (docs/zendo/language-servers.md, LSP-2, LSP-8).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub lsp: BTreeMap<String, crate::lsp::Entry>,
+    pub lsp: BTreeMap<String, lsp::Entry>,
 }
 
 const CONFIG_HEAD: &str = "# zendo config. `zendo setup` writes it, and you can edit it.\n\n";
 
 impl UserConfig {
     /// The keymap file of the user, when the config names one; `~/` is the home folder.
-    pub fn keymap_file(&self) -> Result<Option<crate::keys::KeyConfig>, String> {
-        self.keymap_file_in(&crate::atomic::user_locks())
+    pub fn keymap_file(&self) -> Result<Option<KeyConfig>, String> {
+        self.keymap_file_in(&atomic::user_locks())
     }
 
     /// As `keymap_file`, read under the shared lock of zendo in `locks` (WRITE-17, A3R-21).
-    pub fn keymap_file_in(&self, locks: &Path) -> Result<Option<crate::keys::KeyConfig>, String> {
+    pub fn keymap_file_in(&self, locks: &Path) -> Result<Option<KeyConfig>, String> {
         let Some(path) = self.keymap_path() else { return Ok(None) };
         let bytes = read_settings(locks, &path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
         let text = String::from_utf8(bytes).map_err(|e| format!("keymap {}: {e}", path.display()))?;
@@ -151,8 +157,8 @@ impl UserConfig {
     }
 
     /// The keymap of the user: the keymap file, then `[keys]`. Also what is wrong in them.
-    pub fn keymap(&self) -> (crate::keys::Keymap, Vec<String>) {
-        self.keymap_in(&crate::atomic::user_locks())
+    pub fn keymap(&self) -> (keys::Keymap, Vec<String>) {
+        self.keymap_in(&atomic::user_locks())
     }
     /// The model that names the agent sessions of an agent of `kind`: the one of `[name_models]`,
     /// else `haiku` for Claude and `luna` for Codex (NAMES-12, NAMES-13).
@@ -188,14 +194,14 @@ impl UserConfig {
     /// The config in `path`, and the lines with an error (CMD-17, CMD-18). A file that zendo cannot
     /// read is one problem without a line.
     pub fn read_from(path: &Path) -> (Self, Vec<Problem>) {
-        Self::read_in(&crate::atomic::user_locks(), path)
+        Self::read_in(&atomic::user_locks(), path)
     }
 
     /// As `read_from`, read under the shared lock of zendo in `locks`: a write of a second zendo
     /// that is halfway ends first, with a brief wait (WRITE-17, A3R-10, A3R-20).
     pub fn read_in(locks: &Path, path: &Path) -> (Self, Vec<Problem>) {
         match read_settings(locks, path) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Self::default(), Vec::new()),
+            Err(e) if e.kind() == ErrorKind::NotFound => (Self::default(), Vec::new()),
             Err(e) => (Self::default(), vec![Problem { line: None, error: e.to_string() }]),
             Ok(bytes) => read::read_text(&String::from_utf8_lossy(&bytes)),
         }
@@ -243,12 +249,12 @@ impl UserConfig {
 
     /// Write the whole file, in place under its lock in `locks` (ADR 0029): only for a new file. To
     /// change a file of the user, use `update` or `save_changes` (CMD-19).
-    pub fn save_to(&self, locks: &Path, path: &Path) -> std::io::Result<()> {
+    pub fn save_to(&self, locks: &Path, path: &Path) -> io::Result<()> {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            fs::create_dir_all(dir)?;
         }
-        let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
-        crate::atomic::in_place(locks, path, format!("{CONFIG_HEAD}{text}"))
+        let text = toml::to_string_pretty(self).map_err(io::Error::other)?;
+        atomic::in_place(locks, path, format!("{CONFIG_HEAD}{text}"))
     }
 }
 
@@ -279,7 +285,7 @@ impl Source {
 pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source) {
     let (value, source) = if let Some(a) = flag {
         (a, Source::Flag)
-    } else if let Ok(a) = std::env::var("ZENDO_AGENT") {
+    } else if let Ok(a) = env::var("ZENDO_AGENT") {
         (a, Source::Env)
     } else if let Some(a) = &cfg.agent {
         (a.clone(), Source::Config)

@@ -1,26 +1,30 @@
 use super::{Moved, Path, move_profiles, profile_file};
 use crate::setup::config::layers::load;
+use crate::atomic;
+use crate::runtime::test_folder;
+use std::fs;
+use std::path::PathBuf;
 
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
-fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
+fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> PathBuf {
     // A folder of the project, not of the system (the test writes no file outside the project).
-    let dir = crate::runtime::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("profiles")).unwrap();
-    std::fs::write(dir.join("config.toml"), config).unwrap();
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("profiles")).unwrap();
+    fs::write(dir.join("config.toml"), config).unwrap();
     for (p, text) in profiles {
-        std::fs::write(dir.join(format!("profiles/{p}.toml")), text).unwrap();
+        fs::write(dir.join(format!("profiles/{p}.toml")), text).unwrap();
     }
     dir.join("config.toml")
 }
 
 /// The folder of the lock files of the writes of the test, beside its config (WRITE-17).
-fn locks(config: &Path) -> std::path::PathBuf {
+fn locks(config: &Path) -> PathBuf {
     config.with_file_name("locks")
 }
 
 fn read(path: &Path) -> String {
-    std::fs::read_to_string(path).unwrap()
+    fs::read_to_string(path).unwrap()
 }
 
 // PROFILE-18: the tables `[profiles.<name>]` of an older config move into `[env]` of their profile
@@ -58,8 +62,8 @@ fn a_table_that_cannot_move_as_it_is_stays() {
 #[test]
 fn a_table_stays_when_its_file_cannot_be_written() {
     let config = files("nomove", "[profiles.work]\r\nA = \"1\"\r\n", &[]);
-    std::fs::remove_dir_all(config.with_file_name("profiles")).unwrap();
-    std::fs::write(config.with_file_name("profiles"), "").unwrap();
+    fs::remove_dir_all(config.with_file_name("profiles")).unwrap();
+    fs::write(config.with_file_name("profiles"), "").unwrap();
     let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1));
     assert_eq!(read(&config), "[profiles.work]\r\nA = \"1\"\r\n");
@@ -172,10 +176,10 @@ fn a_table_that_cannot_move_as_it_is_on_every_system_stays() {
     assert_eq!(read(&config), text);
     let config = files("bytes", "", &[]);
     let bytes = b"[profiles.work]\nA = \"caf\xe9\"\n".to_vec();
-    std::fs::write(&config, &bytes).unwrap();
+    fs::write(&config, &bytes).unwrap();
     let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
-    assert_eq!(std::fs::read(&config).unwrap(), bytes);
+    assert_eq!(fs::read(&config).unwrap(), bytes);
     let config = files("nan", "[profiles.work]\nA = nan\n", &[]);
     assert_eq!(move_profiles(&locks(&config), &config).moved, ["work"]);
 }
@@ -210,12 +214,12 @@ fn names_that_may_be_one_file_stay() {
     let config = files("stem", "[profiles.work]\nA = \"1\"\n", &[("Work", "width = 90\n")]);
     assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
     let config = files("suffix", "[profiles.work]\nA = \"1\"\n", &[]);
-    std::fs::write(config.with_file_name("profiles").join("Work.TOML"), "width = 90\n").unwrap();
+    fs::write(config.with_file_name("profiles").join("Work.TOML"), "width = 90\n").unwrap();
     assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
     let config = files("target-bytes", "[profiles.work]\nA = \"1\"\n", &[]);
-    std::fs::write(profile_file(&config, "work"), b"# caf\xe9\nwidth = 90\n").unwrap();
+    fs::write(profile_file(&config, "work"), b"# caf\xe9\nwidth = 90\n").unwrap();
     assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
-    assert_eq!(std::fs::read(profile_file(&config, "work")).unwrap(), b"# caf\xe9\nwidth = 90\n");
+    assert_eq!(fs::read(profile_file(&config, "work")).unwrap(), b"# caf\xe9\nwidth = 90\n");
 }
 
 // ADR 0029, WRITE-5, WRITE-17, PROFILE-18, FAIL-6: the config without the moved table is written
@@ -226,8 +230,8 @@ fn names_that_may_be_one_file_stay() {
 fn the_config_of_a_move_is_written_in_place_under_the_lock() {
     let config = files("in-place", "sound = true\n[profiles.work]\nA = \"1\"\n", &[]);
     let link = config.with_file_name("second.toml");
-    std::fs::hard_link(&config, &link).unwrap();
-    let held = crate::atomic::lock(&locks(&config), &config).unwrap();
+    fs::hard_link(&config, &link).unwrap();
+    let held = atomic::lock(&locks(&config), &config).unwrap();
     let m = move_profiles(&locks(&config), &config);
     assert!(m.moved.is_empty() && m.kept.len() == 1 && m.kept[0].1.contains("config.toml"), "{m:?}");
     assert!(m.kept[0].1.contains("a second zendo holds its lock") && m.kept[0].1.contains("then try again"), "the reason and the step: {m:?}");
@@ -246,7 +250,7 @@ fn the_config_of_a_move_is_written_in_place_under_the_lock() {
 fn a_move_keeps_a_change_of_a_config_written_halfway() {
     let config = files("halfway", "width = 80\n[profiles.work]\nA = \"1\"\n", &[]);
     let theirs = b"width = 80\nsound = false\n[profiles.work]\nA = \"1\"\n";
-    let m = crate::atomic::meet_halfway(&locks(&config), &config, Some(b"width = 80\n"), theirs, || move_profiles(&locks(&config), &config));
+    let m = atomic::meet_halfway(&locks(&config), &config, Some(b"width = 80\n"), theirs, || move_profiles(&locks(&config), &config));
     assert_eq!(m.moved, ["work"], "{m:?}");
     assert_eq!(read(&config), "width = 80\nsound = false\n");
     assert!(read(&profile_file(&config, "work")).contains("A = \"1\""));

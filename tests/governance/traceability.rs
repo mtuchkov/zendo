@@ -3,6 +3,8 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::fs;
+use std::cmp::Ordering;
 
 /// The kinds of acceptance test that do not run in `cargo test`.
 const MANUAL: [&str; 3] = ["terminal check", "browser check", "real Claude"];
@@ -158,9 +160,9 @@ Not used: TERM-6 (a proposal).
 fn ratchet(what: &str, gaps: &[String], allowed: usize) -> Result<(), String> {
     let head = format!("{what}: {} gaps, {allowed} allowed", gaps.len());
     match gaps.len().cmp(&allowed) {
-        std::cmp::Ordering::Equal => Ok(()),
-        std::cmp::Ordering::Greater => Err(format!("{head}. Close the new gaps:\n{}", gaps.join("\n"))),
-        std::cmp::Ordering::Less => Err(format!("{head}. Lower the baseline in tests/traceability-baseline.toml: {what} = {}", gaps.len())),
+        Ordering::Equal => Ok(()),
+        Ordering::Greater => Err(format!("{head}. Close the new gaps:\n{}", gaps.join("\n"))),
+        Ordering::Less => Err(format!("{head}. Lower the baseline in tests/traceability-baseline.toml: {what} = {}", gaps.len())),
     }
 }
 
@@ -203,7 +205,7 @@ fn the_report_finds_each_kind_of_gap() {
 }
 
 fn files(dir: &Path, keep: &dyn Fn(&str) -> bool, out: &mut Vec<PathBuf>) {
-    for e in std::fs::read_dir(dir).unwrap().flatten() {
+    for e in fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
         if p.is_dir() {
             files(&p, keep, out);
@@ -218,7 +220,7 @@ fn files(dir: &Path, keep: &dyn Fn(&str) -> bool, out: &mut Vec<PathBuf>) {
 fn text(dir: &str, keep: &dyn Fn(&str) -> bool) -> String {
     let mut all = Vec::new();
     files(&Path::new(env!("CARGO_MANIFEST_DIR")).join(dir), keep, &mut all);
-    all.iter().map(|p| std::fs::read_to_string(p).unwrap()).collect::<Vec<_>>().join("\n")
+    all.iter().map(|p| fs::read_to_string(p).unwrap()).collect::<Vec<_>>().join("\n")
 }
 
 #[test]
@@ -226,14 +228,14 @@ fn the_specifications_and_the_tests_agree() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut docs = Vec::new();
     files(&root.join("docs/zendo"), &|p| p.ends_with(".md"), &mut docs);
-    let specs: Vec<Spec> = docs.iter().map(|p| spec(&p.strip_prefix(root).unwrap().to_string_lossy(), &std::fs::read_to_string(p).unwrap())).collect();
+    let specs: Vec<Spec> = docs.iter().map(|p| spec(&p.strip_prefix(root).unwrap().to_string_lossy(), &fs::read_to_string(p).unwrap())).collect();
     assert!(specs.iter().any(|s| !s.asr.is_empty()), "the check found no requirement in docs/zendo");
     // This file is not read: its sample texts hold IDs that no specification has.
     let tests = text("tests", &|p| p.ends_with(".rs") && !p.ends_with("traceability.rs")) + &text("src", &|p| p.ends_with("_tests.rs"));
     let code = text("src", &|p| p.ends_with(".rs") && !p.ends_with("_tests.rs"));
     let r = report(&specs, &tests, &code);
     println!("Specifications that wait for the review of the user:\n{}", r.waits_for_review.join("\n"));
-    let base: Baseline = toml::from_str(&std::fs::read_to_string(root.join("tests/traceability-baseline.toml")).unwrap()).unwrap();
+    let base: Baseline = toml::from_str(&fs::read_to_string(root.join("tests/traceability-baseline.toml")).unwrap()).unwrap();
     assert!(r.unknown_ids.is_empty(), "IDs in the tests or the code that no specification has:\n{}", r.unknown_ids.join("\n"));
     let checks = [
         ratchet("asr_without_test", &r.asr_without_test, base.asr_without_test),

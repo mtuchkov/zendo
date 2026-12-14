@@ -7,6 +7,9 @@ use super::{W, block};
 use crate::core::shared::{Item, Items};
 use crate::core::transcript::lay::item_inked;
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert_eq, prop_oneof, proptest};
+use std::env;
+use proptest::collection;
+use proptest::test_runner::RngSeed;
 
 #[derive(Clone, Debug)]
 enum Op {
@@ -63,7 +66,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 96,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -72,7 +75,7 @@ proptest! {
     // with a limit of 0 to 40 rows: after each of them the state of the laid rows holds, a place
     // keeps its row of its item, and no event lays an item.
     #[test]
-    fn the_laid_rows_hold_after_any_events_and_cycles(spare in 0usize..40, budget in prop_oneof![Just(0usize), Just(200), Just(COUNT_BYTES)], ops in proptest::collection::vec(op(), 1..80)) {
+    fn the_laid_rows_hold_after_any_events_and_cycles(spare in 0usize..40, budget in prop_oneof![Just(0usize), Just(200), Just(COUNT_BYTES)], ops in collection::vec(op(), 1..80)) {
         let mut items = Items::new(1);
         let mut laid = Laid { budget, ..Laid::default() };
         laid.memory.spare = spare;

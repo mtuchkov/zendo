@@ -1,10 +1,14 @@
 //! The keys of every one-line text field: find, search, the tree filter, a file name. The field
 //! does the text; the app does the clipboard (TEXT-1, TEXT-2, TEXT-3).
 use super::{App, Cmd, Commands, KeyEvent, Mode, Overlay, PasteInto, PathBuf, held};
+use crate::core::app::{chat, count, docs_calls, files_apply, find, info, input, pointer, undo};
+use crate::core::docs::{FieldAt, FieldMsg};
+use crate::core::{docs, editor};
+use crate::keys::{FieldAct, Pane};
 use crate::text::field::Typed;
 
 /// The field that a key goes to.
-pub(crate) type FieldOf = crate::core::docs::FieldAt;
+pub(crate) type FieldOf = FieldAt;
 
 /// A key in a field: the keys of `[textbox]`, then typing, deleting and the arrows.
 /// `Some(changed)` when the field took the key; `None` when the view of the field does it.
@@ -28,10 +32,10 @@ pub(crate) fn field_action(
     k: &KeyEvent,
     field: FieldOf,
 ) -> Option<bool> {
-    let act = app.keys.get::<crate::keys::FieldAct>(k)?.name();
+    let act = app.keys.get::<FieldAct>(k)?.name();
     let typed = field_typed(app, cmds, field, Some(act), k)?;
     if typed != Typed::Not {
-        crate::core::app::count::did(app, cmds, crate::keys::Pane::Field, act);
+        count::did(app, cmds, Pane::Field, act);
     }
     match typed {
         Typed::Not => None,
@@ -66,18 +70,16 @@ pub(crate) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -
     let Some(at) = field_now(app) else {
         return false;
     };
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         app,
         cmds,
-        crate::core::docs::Msg::Field {
+        docs::Msg::Field {
             at,
-            msg: crate::core::docs::FieldMsg::Paste(text.to_string()),
+            msg: FieldMsg::Paste(text.to_string()),
         },
     );
     match super::overlays::active(app) {
-        super::overlays::Panel::Overlay(Overlay::Find) => {
-            crate::core::app::find::run_again(app, cmds)
-        }
+        super::overlays::Panel::Overlay(Overlay::Find) => find::run_again(app, cmds),
         super::overlays::Panel::Overlay(_) => {}
         super::overlays::Panel::Pane(_) => super::tree::filter_changed(app, cmds),
     }
@@ -95,44 +97,35 @@ pub(crate) fn clipboard(
     files: Option<Vec<PathBuf>>,
 ) {
     let own = text.is_none();
-    let text = crate::core::app::pointer::paste_text(app, cmds, text);
+    let text = pointer::paste_text(app, cmds, text);
     match (into, image, text) {
         // An image on the clipboard is an attachment; text may be dropped files.
-        (PasteInto::Chat, Some(path), _) => {
-            crate::core::app::chat::attach_pasted_image(app, cmds, path)
-        }
+        (PasteInto::Chat, Some(path), _) => chat::attach_pasted_image(app, cmds, path),
         // The text that zendo copied itself: the runtime tells whether it names files.
-        (PasteInto::Chat, None, Some(text)) if own => {
-            crate::core::app::chat::paste_into_chat(app, cmds, text)
-        }
-        (PasteInto::Chat, None, Some(text)) => {
-            crate::core::app::chat::pasted_into_chat(app, cmds, &text, files)
-        }
+        (PasteInto::Chat, None, Some(text)) if own => chat::paste_into_chat(app, cmds, text),
+        (PasteInto::Chat, None, Some(text)) => chat::pasted_into_chat(app, cmds, &text, files),
         (PasteInto::Chat, None, None) => {}
         // After write mode ended, a paste has no text to go into (DOC-1).
         (PasteInto::Editor, _, Some(_))
             if app.docs.writer().mode() != Mode::Write && app.docs.writer().float().is_none() => {}
         (PasteInto::Editor, _, Some(text)) => {
-            crate::core::app::files_apply::docs_msg(
+            files_apply::docs_msg(
                 app,
                 cmds,
-                crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(text.to_string())),
+                docs::Msg::Editor(editor::Msg::TypeStr(text.to_string())),
             );
-            crate::core::app::files_apply::docs_msg(
+            files_apply::docs_msg(
                 app,
                 cmds,
-                crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)),
+                docs::Msg::Editor(editor::Msg::Touch(app.now.instant)),
             );
         }
         (PasteInto::Field, _, Some(text)) => drop(paste_into_field(app, cmds, &text)),
-        (_, _, None) => crate::core::app::info::flash(
-            app,
-            "the clipboard is empty, or zendo cannot read it here",
-        ),
+        (_, _, None) => info::flash(app, "the clipboard is empty, or zendo cannot read it here"),
     }
-    crate::core::app::undo::commit_edits(app, cmds);
+    undo::commit_edits(app, cmds);
     if matches!(app.held.update(held::Ask::Answered), held::Told::Play) {
-        crate::core::app::held::play_held(app, cmds);
+        held::play_held(app, cmds);
     }
 }
 
@@ -144,8 +137,7 @@ fn field_now(app: &App) -> Option<FieldOf> {
         Panel::Overlay(Overlay::FilePrompt) => Some(FieldOf::Prompt),
         Panel::Overlay(Overlay::Find) => Some(FieldOf::Find),
         Panel::Pane(_)
-            if app.docs.tree_view().filter.is_some()
-                && crate::core::app::input::key_pane(app) == crate::keys::Pane::Tree =>
+            if app.docs.tree_view().filter.is_some() && input::key_pane(app) == Pane::Tree =>
         {
             Some(FieldOf::Filter)
         }
@@ -161,16 +153,16 @@ fn field_typed(
     act: Option<&'static str>,
     k: &KeyEvent,
 ) -> Option<Typed> {
-    let outs = crate::core::app::docs_calls::docs_update(
+    let outs = docs_calls::docs_update(
         app,
         cmds,
-        crate::core::docs::Msg::Field {
+        docs::Msg::Field {
             at,
-            msg: crate::core::docs::FieldMsg::Key { act, key: *k },
+            msg: FieldMsg::Key { act, key: *k },
         },
     );
     outs.into_iter().find_map(|o| {
-        if let crate::core::docs::Out::Typed(t) = o {
+        if let docs::Out::Typed(t) = o {
             Some(t)
         } else {
             None

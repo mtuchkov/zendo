@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use syntect::parsing::{SyntaxDefinition, SyntaxReference, SyntaxSet};
+use crate::text::syntax_refs;
 
 pub(crate) struct Engine {
     pub(crate) set: SyntaxSet,
@@ -52,7 +53,7 @@ pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinitio
     let plugin_names: Vec<String> = defs.iter().map(|(_, def)| def.name.clone()).collect();
     let set = builder.build();
     for (path, def) in defs {
-        let missing = crate::text::syntax_refs::missing(def, &set);
+        let missing = syntax_refs::missing(def, &set);
         problems.extend(missing.into_iter().map(|m| format!("{}: refers to {m}, which zendo does not have", path.display())));
     }
     let wanted: Vec<String> = cfg.and_then(|c| c.languages.clone()).unwrap_or_else(|| DEFAULT_LANGUAGES.iter().map(|s| s.to_string()).collect());

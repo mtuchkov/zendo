@@ -87,6 +87,16 @@ pub fn item_name(item: &syn::Item) -> Option<String> {
     Some(ident.to_string())
 }
 
+/// The name of a function, a constant or a static, which names a value.
+pub fn value_name(item: &syn::Item) -> Option<String> {
+    match item {
+        syn::Item::Fn(i) => Some(i.sig.ident.to_string()),
+        syn::Item::Const(i) => Some(i.ident.to_string()),
+        syn::Item::Static(i) => Some(i.ident.to_string()),
+        _ => None,
+    }
+}
+
 /// The attributes of an item.
 pub fn item_attrs(item: &syn::Item) -> &[syn::Attribute] {
     match item {

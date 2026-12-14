@@ -2,6 +2,9 @@
 //! chat (ASIDE-1, ASIDE-2, ASIDE-6, ASIDE-17).
 use super::{Agent, Arc, Cmd, Event, HashMap, SessionId, Shared, close_session};
 use agent_client_protocol::v1::schema::{ForkSessionRequest, SessionModeState, SetSessionModeRequest};
+use agent_client_protocol::v1::ConnectionTo;
+use crate::mcp;
+use std::path::Path;
 
 /// What `Cmd::Fork` asks for.
 pub(super) struct Fork {
@@ -20,7 +23,7 @@ pub(super) struct Fork {
 pub(super) struct Can<'a> {
     pub fork: bool,
     pub close: bool,
-    pub cwd: &'a std::path::Path,
+    pub cwd: &'a Path,
 }
 
 /// The mode of a read-only fork: `read-only` of Codex, else `plan` of Claude Code; none when the
@@ -33,14 +36,14 @@ pub(super) fn read_only_mode(modes: Option<&SessionModeState>) -> Option<&'stati
 /// Fork the session `f.from` for the thread `f.key`. A read-only fork gets its mode before anything
 /// else goes to it; a fork that cannot be read-only is closed at once. Each failure shows in the
 /// thread of the fork.
-pub(super) async fn fork(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Arc<Shared>, can: Can<'_>, f: Fork) -> Option<SessionId> {
+pub(super) async fn fork(cx: &ConnectionTo<Agent>, shared: &Arc<Shared>, can: Can<'_>, f: Fork) -> Option<SessionId> {
     let fail = |text: String| shared.emit(Event::Error { key: Some(f.key.clone()), text });
     let refuse = |text: &str| shared.emit(Event::Refused { key: f.key.clone(), text: text.into() });
     if !can.fork {
         refuse("this agent cannot copy a session, so it has no side chats or forks");
         return None;
     }
-    let req = ForkSessionRequest::new(SessionId::new(f.from.clone()), can.cwd.to_path_buf()).mcp_servers(crate::mcp::acp_servers(&f.servers_of));
+    let req = ForkSessionRequest::new(SessionId::new(f.from.clone()), can.cwd.to_path_buf()).mcp_servers(mcp::acp_servers(&f.servers_of));
     let r = match cx.send_request(req).block_task().await {
         Ok(r) => r,
         Err(e) => {
@@ -65,7 +68,7 @@ pub(super) async fn fork(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, sh
 
 /// Fork as `f` asks and keep the fork as the session of its key; a session that the key had before
 /// is closed (ASIDE-1).
-pub(super) async fn adopt(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Arc<Shared>, sessions: &mut HashMap<String, SessionId>, can: Can<'_>, f: Fork) {
+pub(super) async fn adopt(cx: &ConnectionTo<Agent>, shared: &Arc<Shared>, sessions: &mut HashMap<String, SessionId>, can: Can<'_>, f: Fork) {
     let (key, close) = (f.key.clone(), can.close);
     let Some(id) = fork(cx, shared, can, f).await else { return };
     if let Some(old) = sessions.insert(key, id) {
@@ -89,7 +92,7 @@ pub(super) fn gone(shared: &Shared, key: &str) {
 /// Put the fork `id` into the read-only mode of the agent; why not, when the agent has none or
 /// refuses it. While it is read-only, zendo answers no to each of its permission requests
 /// (ASIDE-2).
-async fn read_only(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Shared, id: &SessionId, modes: Option<&SessionModeState>) -> Result<(), &'static str> {
+async fn read_only(cx: &ConnectionTo<Agent>, shared: &Shared, id: &SessionId, modes: Option<&SessionModeState>) -> Result<(), &'static str> {
     let Some(mode) = read_only_mode(modes) else { return Err("this agent has no read-only mode, so it has no side chats") };
     // Marked first: a permission that comes while the mode changes gets no.
     shared.read_only.lock().unwrap().insert(id.0.to_string());

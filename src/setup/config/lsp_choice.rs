@@ -4,11 +4,12 @@
 //! `lsp::Listed::choice`, which reads no disk.
 use crate::lsp::{Choice, Entry, Language, expand};
 use std::path::{Path, PathBuf};
+use std::fs;
 
 /// The real folder of `path`, through each link; the path as it is, without `.`, where the disk
 /// does not know it.
 pub fn real(path: &Path) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| path.components().collect())
+    fs::canonicalize(path).unwrap_or_else(|_| path.components().collect())
 }
 
 /// The choice of the repository whose main checkout is `main` for `lang`, with the real folders of
@@ -27,7 +28,7 @@ fn same(listed: &str, main: &Path, home: &Path) -> bool {
 
 /// The path as the config names it: `~/` for a path under the home folder.
 pub fn tilde(path: &Path, home: &Path) -> String {
-    let homes = [Some(home.to_path_buf()), std::fs::canonicalize(home).ok()];
+    let homes = [Some(home.to_path_buf()), fs::canonicalize(home).ok()];
     let under = homes.into_iter().flatten().find_map(|h| path.strip_prefix(h).ok().map(Path::to_path_buf));
     match under {
         Some(rest) if rest.as_os_str().is_empty() => "~".into(),

@@ -3,9 +3,15 @@
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::fs;
+use std::path::Path;
 use zendo::agent::Event;
-use zendo::core::app::{Focus, Mode};
+use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
+use zendo::core::editor::read;
 use zendo::core::library::prompt::FilePrompt;
+use zendo::core::{editor, tree};
+use zendo::runtime::Driver;
+use zendo::setup::state::Recap;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 
@@ -22,12 +28,12 @@ fn files() -> Vec<(&'static str, &'static str)> {
 
 /// An app with the file tree open and in focus, every folder open (FILES-57), and the row of
 /// `rel` selected.
-fn in_tree(root: &std::path::Path, rel: &str) -> zendo::runtime::Driver {
+fn in_tree(root: &Path, rel: &str) -> Driver {
     let mut a = app(root);
     a.toggle_tree();
     draw(&mut a, 140, 30);
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::tree::Msg::ExpandAll);
+    a.tree(tree::Msg::ExpandAll);
     let at = a
         .docs
         .tree_view()
@@ -35,7 +41,7 @@ fn in_tree(root: &std::path::Path, rel: &str) -> zendo::runtime::Driver {
         .iter()
         .position(|r| r.rel.ends_with(rel))
         .unwrap_or_else(|| panic!("{rel} in the tree"));
-    a.tree(zendo::core::tree::Msg::SelectRow(at));
+    a.tree(tree::Msg::SelectRow(at));
     a
 }
 
@@ -59,7 +65,7 @@ fn m_moves_a_file_to_a_folder() {
     typ(&mut a, "docs/old");
     key(&mut a, KeyCode::Enter);
     assert!(root.join("docs/old/notes.md").is_file() && !root.join("docs/zendo/notes.md").exists());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-18: `f4` starts with the folder of the selection; `tab` completes a folder name.
@@ -81,7 +87,7 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
         a.docs.library_view().prompt.cloned(),
         Some(FilePrompt::NewFile("docs/zendo/".into()))
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-11: `esc` in the name filter shows the tree with the match selected.
@@ -96,7 +102,7 @@ fn esc_in_the_filter_keeps_the_match_selected() {
     key(&mut a, KeyCode::Esc);
     assert!(a.docs.tree_view().filter.is_none());
     assert_eq!(a.docs.tree_view().rows[a.docs.tree_view().sel].rel, picked);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-15: `a` in the tree adds the file to the chat; the focus stays in the tree.
@@ -107,20 +113,17 @@ async fn a_in_the_tree_adds_the_file_to_the_chat() {
     key(&mut a, KeyCode::Char('a'));
     assert_eq!(a.focus, Focus::Tree);
     assert!(
-        zendo::core::app::info::composer(&a)
+        info::composer(&a)
             .chips()
             .last()
             .is_some_and(|c| c.attach.is_some())
     );
     assert!(
-        zendo::core::app::info::composer(&a)
-            .input()
-            .text()
-            .contains("endo/zendo.md"),
+        info::composer(&a).input().text().contains("endo/zendo.md"),
         "{}",
-        zendo::core::app::info::composer(&a).input().text()
+        info::composer(&a).input().text()
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-22: the width keys change the text column and keep it for the repository.
@@ -128,18 +131,18 @@ async fn a_in_the_tree_adds_the_file_to_the_chat() {
 fn the_width_keys_change_the_text_column() {
     let root = repo("flow-width", &files());
     let mut a = app(&root);
-    let w = zendo::core::app::info::column_width(&a);
+    let w = info::column_width(&a);
     a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
-    assert_eq!(zendo::core::app::info::column_width(&a), w + 4);
+    assert_eq!(info::column_width(&a), w + 4);
     a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
     a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
-    assert_eq!(zendo::core::app::info::column_width(&a), w - 4);
+    assert_eq!(info::column_width(&a), w - 4);
     assert_eq!(
-        zendo::core::app::info::column_width(&app(&root)),
+        info::column_width(&app(&root)),
         w - 4,
         "kept for the repository"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CLAUDE-22, CLAUDE-23: `@` and a part of a name add a file chip; the arrows and backspace take it whole.
@@ -151,28 +154,28 @@ async fn at_adds_a_file_chip_that_moves_and_goes_as_one() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "see @zend");
     assert!(
-        zendo::core::app::info::composer(&a)
+        info::composer(&a)
             .at()
             .as_ref()
             .is_some_and(|p| p.hits[0].ends_with("zendo/zendo.md")),
         "{:?}",
-        zendo::core::app::info::composer(&a).at()
+        info::composer(&a).at()
     );
     key(&mut a, KeyCode::Tab);
-    let text = zendo::core::app::info::composer(&a).input().text();
+    let text = info::composer(&a).input().text();
     assert!(text.starts_with("see ⟦endo/zendo.md⟧ "), "{text}");
     key(&mut a, KeyCode::Left);
     key(&mut a, KeyCode::Left);
     assert_eq!(
-        zendo::core::app::info::composer(&a).input().col,
+        info::composer(&a).input().col,
         4,
         "one left over the space, one over the whole chip"
     );
     key(&mut a, KeyCode::Right);
     key(&mut a, KeyCode::Backspace);
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "see  ");
-    assert!(zendo::core::app::info::composer(&a).chips().is_empty());
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(info::composer(&a).input().text(), "see  ");
+    assert!(info::composer(&a).chips().is_empty());
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CLAUDE-42, CLAUDE-41, CLAUDE-61: a paste of many lines is a chip that starts with the text and
@@ -186,10 +189,10 @@ async fn a_pasted_text_is_a_chip_that_starts_with_its_text() {
     typ(&mut a, "why");
     a.on_paste("fn main() {\n    panic!(\"no\");\n}\n".into());
     assert_eq!(
-        zendo::core::app::info::composer(&a).input().text(),
+        info::composer(&a).input().text(),
         "why ⟦fn main() { pan… · 3 lines⟧ "
     );
-    let ctx = zendo::core::app::info::composer(&a).chips()[0]
+    let ctx = info::composer(&a).chips()[0]
         .context
         .clone()
         .unwrap_or_default();
@@ -201,15 +204,12 @@ async fn a_pasted_text_is_a_chip_that_starts_with_its_text() {
     key(&mut a, KeyCode::Backspace);
     key(&mut a, KeyCode::Backspace);
     assert!(
-        zendo::core::app::info::composer(&a).chips().is_empty(),
+        info::composer(&a).chips().is_empty(),
         "backspace removes the chip as one unit"
     );
     a.on_paste("short".into());
-    assert_eq!(
-        zendo::core::app::info::composer(&a).input().text(),
-        "why short"
-    );
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(info::composer(&a).input().text(), "why short");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // NOTE-25, NOTE-27: ctrl-shift-s shows the arrow and puts the chip of the place in the input; the end of the answer removes it.
@@ -218,20 +218,20 @@ async fn say_marks_the_place_until_the_answer_ends() {
     let root = repo("flow-say", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front)
+    let at = fit::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
+    a.reader(read::Msg::Place { row: at, col: 0 });
     ctrl_shift(&mut a, 's');
     assert_eq!(
-        zendo::core::app::info::composer(&a).input().text(),
+        info::composer(&a).input().text(),
         "⟦write here :3⟧ ",
         "a chip with the line of the mark"
     );
     assert!(
-        zendo::core::app::info::composer(&a).chips()[0]
+        info::composer(&a).chips()[0]
             .context
             .as_deref()
             .is_some_and(|c| c.contains("line 3"))
@@ -256,7 +256,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
     assert!(a.docs.writer().say().is_none(), "esc in the note");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // NOTE-28, NOTE-30: write mode keeps the char of the cursor, shows only its line as source, and a
@@ -266,13 +266,13 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let root = repo("flow-write", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front)
+    let row = fit::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The second bold"))
         .unwrap();
     let col = "The second ".len();
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), Mode::Write);
     let line = &a.docs.writer().editor().lines[a.docs.writer().editor().row];
@@ -302,7 +302,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
             .unwrap(),
         a.docs.writer().editor().col,
     );
-    a.editor(zendo::core::editor::Msg::Cursor { row, col });
+    a.editor(editor::Msg::Cursor { row, col });
     let screen = draw(&mut a, 120, 30);
     assert!(
         screen.iter().any(|r| r.contains("| one | two |"))
@@ -317,19 +317,18 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
         .iter()
         .position(|l| l.starts_with("The second"))
         .unwrap();
-    a.editor(zendo::core::editor::Msg::Cursor {
+    a.editor(editor::Msg::Cursor {
         row,
         col: "The second **".len(),
     });
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
     assert_eq!(
-        &zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text
-            [a.docs.writer().view().row()]
+        &fit::shown(&a, editor::Pass::Front).text[a.docs.writer().view().row()]
             [a.docs.writer().view().col()..a.docs.writer().view().col() + 4],
         "bold"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // NOTE-29: typing past the text column breaks the line at a word, in the file.
@@ -338,15 +337,15 @@ fn typing_past_the_column_breaks_the_line() {
     let root = repo("flow-wrap", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front)
+    let at = fit::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
+    a.reader(read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    a.editor(zendo::core::editor::Msg::Cursor {
+    a.editor(editor::Msg::Cursor {
         row: a.docs.writer().editor().row,
         col: usize::MAX,
     });
@@ -355,15 +354,15 @@ fn typing_past_the_column_breaks_the_line() {
         " And it goes on with more words, so many that the line is longer than the text column.",
     );
     key(&mut a, KeyCode::Esc);
-    let text = std::fs::read_to_string(root.join(NOTE)).unwrap();
+    let text = fs::read_to_string(root.join(NOTE)).unwrap();
     let longest = text.lines().map(|l| l.chars().count()).max().unwrap();
     assert!(
-        longest <= zendo::core::app::fit::text_width(&a),
+        longest <= fit::text_width(&a),
         "{longest} > {}: {text}",
-        zendo::core::app::fit::text_width(&a)
+        fit::text_width(&a)
     );
     assert!(text.contains("The first paragraph of the idea. And it goes on"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // NOTE-31: write mode wraps a paragraph as read mode does, and keeps the head of the note (title,
@@ -373,7 +372,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     let long = "# Wrap\n\nA zendo is the hall where Zen practitioners sit for zazen, seated meditation.\nDeep thinking about the architecture of a project feels much the same: you sit\nwith a problem until it settles. zendo is a minimal, distraction-free place for\nthat work.\n";
     let root = repo("flow-wrap-same", &[("docs/notes/2026-11-12-wrap.md", long)]);
     let rel = "docs/notes/2026-11-12-wrap.md";
-    let recap = zendo::setup::state::Recap {
+    let recap = Recap {
         text: "- Decides: the hall.".into(),
         of_hash: String::new(),
         of_text: String::new(),
@@ -383,12 +382,12 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     common::saved(&root, |s| s.file(rel).recap = Some(recap));
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front)
+    let row = fit::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("A zendo is"))
         .unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
+    a.reader(read::Msg::Place { row, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
     let trim = |s: &Vec<String>| {
@@ -421,10 +420,10 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
         "{:#?}",
         after(&write)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
-fn ctrl_shift(app: &mut zendo::runtime::Driver, c: char) {
+fn ctrl_shift(app: &mut Driver, c: char) {
     app.on_key(KeyEvent::new(
         KeyCode::Char(c.to_ascii_uppercase()),
         KeyModifiers::CONTROL | KeyModifiers::SHIFT,
@@ -437,22 +436,22 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     let root = repo("flow-write-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front)
+    let at = fit::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
+    a.reader(read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     ctrl_shift(&mut a, 's');
     assert!(
-        zendo::core::app::info::composer(&a)
+        info::composer(&a)
             .input()
             .text()
             .starts_with("⟦write here :3⟧"),
         "{}",
-        zendo::core::app::info::composer(&a).input().text()
+        info::composer(&a).input().text()
     );
     a.focus_on(Focus::Note);
     let screen = draw(&mut a, 120, 30);
@@ -464,11 +463,11 @@ async fn say_and_add_to_chat_work_in_write_mode() {
         row.find('→').unwrap() < row.find("The first").unwrap(),
         "the arrow in write mode: {row}"
     );
-    a.editor(zendo::core::editor::Msg::EndSay);
-    a.composer(zendo::core::app::ComposerMsg::TakeText);
-    a.composer(zendo::core::app::ComposerMsg::ClearChips);
+    a.editor(editor::Msg::EndSay);
+    a.composer(ComposerMsg::TakeText);
+    a.composer(ComposerMsg::ClearChips);
     ctrl_shift(&mut a, 'a');
-    let chip = zendo::core::app::info::composer(&a)
+    let chip = info::composer(&a)
         .chips()
         .last()
         .expect("the line as a chip");
@@ -479,7 +478,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
             .unwrap_or_default()
             .contains("> The first paragraph of the idea.")
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // The status bar names the four cursor keys and the four select keys at once.
@@ -487,7 +486,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
 fn the_status_bar_names_hjkl() {
     let root = repo("flow-hints", &files());
     // With a structure file: no warning takes the room of the hints.
-    std::fs::write(
+    fs::write(
         root.join("project-structure.toml"),
         "[project]\nname = \"x\"\n",
     )
@@ -509,7 +508,7 @@ fn the_status_bar_names_hjkl() {
     for hint in ["^g chat", "alt-a to chat", "alt-s say here", "alt-b files"] {
         assert!(bar.contains(hint), "{hint}: {bar}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // NOTE-17: alt-shift and h or l selects a word in read mode, and in the chat input.
@@ -518,13 +517,13 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     let root = repo("flow-words", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front)
+    let row = fit::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
     let col = 0;
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
@@ -544,13 +543,10 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     typ(&mut a, "one two");
     a.on_key(KeyEvent::new(KeyCode::Char('H'), alt_shift));
     assert_eq!(
-        zendo::core::app::info::composer(&a)
-            .input()
-            .selected_text()
-            .as_deref(),
+        info::composer(&a).input().selected_text().as_deref(),
         Some("two")
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // NOTE-18, PANES: ctrl-shift-c or ctrl-g in write mode saves and opens the chat pane beside the text.
@@ -575,11 +571,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, Focus::Note, "esc goes back to the text");
-    assert_eq!(
-        a.docs.writer().mode(),
-        zendo::core::app::Mode::Write,
-        "still writing"
-    );
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "still writing");
     assert!(
         !a.agent.view().shown(),
         "esc with an empty input closes the chat"
@@ -589,5 +581,5 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
         a.agent.view().shown() && a.focus == Focus::Claude,
         "ctrl-g opens it in any terminal"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

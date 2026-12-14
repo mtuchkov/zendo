@@ -5,7 +5,8 @@
 use crate::common;
 use common::repo;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::Mode;
+use zendo::core::app::{Mode, modes, overlays};
+use zendo::core::{library, picker};
 use zendo::runtime::Driver as App;
 
 const KEYS: &str = r#"
@@ -46,9 +47,7 @@ fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
 #[test]
 fn the_theme_list_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-theme");
-    a.step(|app, cmds| {
-        zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open)
-    });
+    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
     let first = a.picker.view().theme;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert_eq!(a.picker.view().theme, first, "j is not the key any more");
@@ -60,9 +59,7 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
         (false, first),
         "esc is fixed"
     );
-    a.step(|app, cmds| {
-        zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open)
-    });
+    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     assert!(!a.picker.open());
@@ -87,7 +84,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
     assert_eq!(a.docs.find_view().sel, 1);
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
     assert!(
-        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        a.overlays.has(overlays::Overlay::Find),
         "enter is not the key any more"
     );
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
@@ -98,7 +95,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
 #[test]
 fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some("docs/notes/2026-11-18-a.md".into()),
         what: 'm',
         works: false,

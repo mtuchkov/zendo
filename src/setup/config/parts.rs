@@ -5,6 +5,8 @@ use super::UserConfig;
 use super::read::{Problem, Raw};
 use super::repo_file::IGNORE;
 use std::collections::BTreeMap;
+use crate::lsp;
+use crate::docs::find_rules;
 
 /// The file of the settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,7 +132,7 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
             (_, "env") => env(v).map(toml::Value::Table).map_err(|(e, var)| (e, at.get(&format!("env.{var}")).copied())),
             // A part of `[find]` with an error costs only itself, and zendo names it (CMD-17).
             (_, "find") if v.is_table() => {
-                problems.extend(crate::docs::find_rules::problems(&v).into_iter().map(&named));
+                problems.extend(find_rules::problems(&v).into_iter().map(&named));
                 Ok(v)
             }
             _ => check(&k, v).map_err(|e| (e, None)),
@@ -166,7 +168,7 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
 pub(super) fn check(k: &str, v: toml::Value) -> Result<toml::Value, String> {
     let one = toml::Table::from_iter([(k.to_string(), v.clone())]);
     let cfg = toml::Value::Table(one).try_into::<UserConfig>().map_err(|e| e.message().trim().to_string())?;
-    crate::lsp::problem(&cfg.lsp).map_or(Ok(v), Err)
+    lsp::problem(&cfg.lsp).map_or(Ok(v), Err)
 }
 
 /// A variable of the agents: a text, or a number or `true` or `false` as its text.

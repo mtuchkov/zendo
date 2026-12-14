@@ -3,27 +3,17 @@
 
 use syn::visit::Visit;
 
-use super::items::{expr_attrs, item_attrs, item_name, use_names};
+use super::items::{expr_attrs, item_attrs, item_name, use_names, value_name};
 use super::scan::Scan;
-use super::tokens;
-
-/// The macros whose tokens are text, not code.
-const TEXT_MACROS: [&str; 9] = [
-    "macro_rules",
-    "stringify",
-    "concat",
-    "include",
-    "include_str",
-    "include_bytes",
-    "env",
-    "option_env",
-    "module_path",
-];
+use super::tokens::{self, TEXT_MACROS};
+use std::mem;
+use syn::visit;
 
 impl<'ast> Visit<'ast> for Scan<'_> {
     fn visit_item(&mut self, item: &'ast syn::Item) {
         if self.depth > 0 {
             self.scopes[self.scope].taken.extend(item_name(item));
+            self.scopes[self.scope].values.extend(value_name(item));
         }
         self.gated(item_attrs(item), |scan| match item {
             syn::Item::Mod(inner) if inner.content.is_some() => scan.inline(inner),
@@ -34,7 +24,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                     .taken
                     .extend(named.into_iter().map(|(name, _)| name));
             }
-            _ => syn::visit::visit_item(scan, item),
+            _ => visit::visit_item(scan, item),
         });
     }
 
@@ -67,17 +57,17 @@ impl<'ast> Visit<'ast> for Scan<'_> {
         if path.leading_colon.is_none() {
             self.record(&path.segments.iter().map(|s| &s.ident).collect::<Vec<_>>());
         }
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
         self.wrap(call);
-        syn::visit::visit_expr_call(self, call);
+        visit::visit_expr_call(self, call);
     }
 
     fn visit_block(&mut self, block: &'ast syn::Block) {
         self.depth += 1;
-        syn::visit::visit_block(self, block);
+        visit::visit_block(self, block);
         self.depth -= 1;
     }
 
@@ -85,10 +75,27 @@ impl<'ast> Visit<'ast> for Scan<'_> {
         if let syn::GenericParam::Type(t) = param {
             self.scopes[self.scope].taken.insert(t.ident.to_string());
         }
-        syn::visit::visit_generic_param(self, param);
+        visit::visit_generic_param(self, param);
     }
 
-    fn visit_attribute(&mut self, _: &'ast syn::Attribute) {}
+    /// The code in the arguments of an attribute, as `#[default(crate::a::B::C)]`; a condition,
+    /// a doc comment and a path of a file are no code.
+    fn visit_attribute(&mut self, attr: &'ast syn::Attribute) {
+        let syn::Meta::List(list) = &attr.meta else {
+            return;
+        };
+        if ["cfg", "cfg_attr", "doc", "path"]
+            .iter()
+            .any(|name| list.path.is_ident(name))
+        {
+            return;
+        }
+        let mut runs = Vec::new();
+        tokens::paths(list.tokens.clone(), self.roots, &mut runs);
+        for run in runs {
+            self.record(&run.iter().collect::<Vec<_>>());
+        }
+    }
 
     fn visit_visibility(&mut self, _: &'ast syn::Visibility) {}
 
@@ -100,7 +107,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             syn::ImplItem::Macro(m) => &m.attrs,
             _ => &[],
         };
-        self.gated(attrs, |scan| syn::visit::visit_impl_item(scan, item));
+        self.gated(attrs, |scan| visit::visit_impl_item(scan, item));
     }
 
     fn visit_trait_item(&mut self, item: &'ast syn::TraitItem) {
@@ -111,21 +118,19 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             syn::TraitItem::Macro(m) => &m.attrs,
             _ => &[],
         };
-        self.gated(attrs, |scan| syn::visit::visit_trait_item(scan, item));
+        self.gated(attrs, |scan| visit::visit_trait_item(scan, item));
     }
 
     fn visit_field(&mut self, field: &'ast syn::Field) {
-        self.gated(&field.attrs, |scan| syn::visit::visit_field(scan, field));
+        self.gated(&field.attrs, |scan| visit::visit_field(scan, field));
     }
 
     fn visit_variant(&mut self, variant: &'ast syn::Variant) {
-        self.gated(&variant.attrs, |scan| {
-            syn::visit::visit_variant(scan, variant)
-        });
+        self.gated(&variant.attrs, |scan| visit::visit_variant(scan, variant));
     }
 
     fn visit_arm(&mut self, arm: &'ast syn::Arm) {
-        self.gated(&arm.attrs, |scan| syn::visit::visit_arm(scan, arm));
+        self.gated(&arm.attrs, |scan| visit::visit_arm(scan, arm));
     }
 
     fn visit_stmt(&mut self, stmt: &'ast syn::Stmt) {
@@ -135,7 +140,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             syn::Stmt::Expr(expr, _) => expr_attrs(expr),
             syn::Stmt::Item(_) => &[],
         };
-        self.gated(attrs, |scan| syn::visit::visit_stmt(scan, stmt));
+        self.gated(attrs, |scan| visit::visit_stmt(scan, stmt));
     }
 }
 
@@ -151,7 +156,7 @@ impl Scan<'_> {
             .cloned()
             .chain([inner.ident.to_string()])
             .collect();
-        let saved = (self.scope, std::mem::take(&mut self.gates), self.depth);
+        let saved = (self.scope, mem::take(&mut self.gates), self.depth);
         self.scope = self.enter(module, items);
         self.depth = 0;
         items.iter().for_each(|item| self.visit_item(item));

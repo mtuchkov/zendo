@@ -7,9 +7,17 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Cmd, Focus, Msg};
-use zendo::runtime::Driver as App;
+use zendo::core::app::{Cmd, Focus, Msg, ViewMsg, fit, info};
+use zendo::runtime::{Driver as App, clock};
 use zendo::text::decor::Decor;
+use ratatui::style::Modifier;
+use std::{fs, iter};
+use std::path::PathBuf;
+use std::time::Instant;
+use zendo::agent as zendo_agent;
+use zendo::core::{agent as core_agent, app as core_app, editor, transcript};
+use zendo::core::editor::Mode;
+use zendo::text::{decor, highlight};
 
 const CODE: &str = "src/long.rs";
 const NOTE: &str = "docs/notes/2026-11-20-fences.md";
@@ -27,7 +35,7 @@ fn fences() -> String {
 }
 
 /// The app of a repository with `path` holding `body`, open in read mode on a screen of 100 by 50.
-fn opened(name: &str, path: &str, body: &str) -> (std::path::PathBuf, App) {
+fn opened(name: &str, path: &str, body: &str) -> (PathBuf, App) {
     let root = repo(name, &[(path, body)]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 50 });
@@ -40,7 +48,7 @@ fn opened(name: &str, path: &str, body: &str) -> (std::path::PathBuf, App) {
 /// The cells of a draw of the view alone, with the cache of the view `decor`.
 fn cells(a: &App, decor: &Decor) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(100, 50)).unwrap();
-    term.draw(|f| drop(zendo::core::app::fit::draw(a, f, zendo::runtime::clock::now(), decor))).unwrap();
+    term.draw(|f| drop(fit::draw(a, f, clock::now(), decor))).unwrap();
     term.backend().buffer().clone()
 }
 
@@ -54,8 +62,8 @@ type Geometry = (Vec<String>, Vec<Option<(usize, usize)>>, (usize, usize));
 
 /// The geometry of the open document in the model.
 fn geometry(a: &App) -> Geometry {
-    let seen = a.docs.writer().seen(zendo::core::editor::Pass::Front);
-    let d = if seen.mode() == zendo::core::editor::Mode::Write { seen.written_document() } else { seen.document() };
+    let seen = a.docs.writer().seen(editor::Pass::Front);
+    let d = if seen.mode() == Mode::Write { seen.written_document() } else { seen.document() };
     let d = d.expect("the model keeps the rows");
     (d.kept().text(), d.kept().starts(), d.kept().totals())
 }
@@ -84,7 +92,7 @@ fn the_highlight_moves_nothing() {
             assert_eq!(text(&lit), text(&plain), "{path} after {code:?}: the same rows with the highlight and without it");
             assert_ne!(lit, plain, "{path} after {code:?}: the highlight colors the code");
         }
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root);
     }
 }
 
@@ -94,16 +102,16 @@ fn the_highlight_moves_nothing() {
 #[test]
 fn the_code_is_plain_until_its_highlight_comes() {
     let (root, mut a) = opened("decor-plain-first", CODE, &long_rust(600));
-    let italic = |buf: &Buffer| buf.content().iter().filter(|c| c.modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    let italic = |buf: &Buffer| buf.content().iter().filter(|c| c.modifier.contains(Modifier::ITALIC)).count();
     let plain = cells(&a, &a.decor().lock().unwrap());
     assert_eq!(italic(&plain), 0, "no comment has its color before the answer");
-    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    let frame = a.commands_of(Msg::Frame, clock::now());
     assert!(frame.iter().any(|c| matches!(c, Cmd::Highlight(_))), "the frame asks for the highlight: {frame:?}");
     a.perform_now(frame);
     let lit = cells(&a, &a.decor().lock().unwrap());
     assert!(italic(&lit) > 10, "the comments have their color after the answer");
     assert_eq!(text(&lit), text(&plain), "the same rows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASYNC-4, DOC-3, BUDGET-1 (R2C-11): a heavy calculation is a command: the open of a code file of
@@ -112,22 +120,22 @@ fn the_code_is_plain_until_its_highlight_comes() {
 // for the highlight of its window, which the command makes.
 #[test]
 fn a_heavy_calculation_is_a_command() {
-    let parsed = zendo::text::highlight::parsed();
+    let parsed = highlight::parsed();
     let (root, mut a) = opened("decor-heavy-command", CODE, &long_rust(5_000));
-    assert_eq!(zendo::text::highlight::parsed(), parsed, "the open highlights no line");
+    assert_eq!(highlight::parsed(), parsed, "the open highlights no line");
     for code in [KeyCode::PageDown, KeyCode::Char('G'), KeyCode::Char('i'), KeyCode::Char('{'), KeyCode::Up] {
-        let (parsed, now) = (zendo::text::highlight::parsed(), zendo::runtime::clock::now());
+        let (parsed, now) = (highlight::parsed(), clock::now());
         let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), now);
         let frame = a.commands_of(Msg::Frame, now);
         assert!(frame.iter().any(|c| matches!(c, Cmd::Highlight(_))), "{code:?}: the frame asks for the highlight");
         let _ = cells(&a, &a.decor().lock().unwrap());
-        assert_eq!(zendo::text::highlight::parsed(), parsed, "{code:?}: the loop highlights no line");
+        assert_eq!(highlight::parsed(), parsed, "{code:?}: the loop highlights no line");
         cmds.extend(frame);
         a.perform_now(cmds);
         let moved = matches!(code, KeyCode::PageDown | KeyCode::Char('G') | KeyCode::Char('{'));
-        assert!(zendo::text::highlight::parsed() > parsed || !moved, "{code:?}: the command highlights the new window");
+        assert!(highlight::parsed() > parsed || !moved, "{code:?}: the command highlights the new window");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-3, TICKET-9: a key in a fence of a note highlights in the command the chunk of its line and
@@ -140,11 +148,11 @@ fn a_key_in_a_fence_highlights_its_chunk() {
         key(&mut a, KeyCode::Down);
     }
     draw(&mut a, 100, 50);
-    let parsed = zendo::text::highlight::parsed();
+    let parsed = highlight::parsed();
     key_drawn(&mut a, KeyCode::Char('x'));
-    let n = zendo::text::highlight::parsed() - parsed;
-    assert!((1..=zendo::text::decor::CHUNK).contains(&n), "the chunk of the line: {n}");
-    let _ = std::fs::remove_dir_all(&root);
+    let n = highlight::parsed() - parsed;
+    assert!((1..=decor::CHUNK).contains(&n), "the chunk of the line: {n}");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-7, DOC-6: a key in code shows the last kinds of its chunk until the new ones come: at the
@@ -156,7 +164,7 @@ fn a_key_in_code_keeps_the_kinds_of_its_chunk_until_the_new_ones_come() {
     key_drawn(&mut a, KeyCode::Char('i'));
     key_drawn(&mut a, KeyCode::Down);
     let before = cells(&a, &a.decor().lock().unwrap());
-    let now = zendo::runtime::clock::now();
+    let now = clock::now();
     let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('{'), KeyModifiers::NONE)), now);
     cmds.extend(a.commands_of(Msg::Frame, now));
     assert!(cmds.iter().any(|c| matches!(c, Cmd::Highlight(_))), "the key asks for the new kinds");
@@ -172,7 +180,7 @@ fn a_key_in_code_keeps_the_kinds_of_its_chunk_until_the_new_ones_come() {
     a.perform_now(cmds);
     let lit = cells(&a, &a.decor().lock().unwrap());
     assert_eq!(text(&lit), is, "the same rows after the answer");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A rust file of `n` lines with a comment on every other line.
@@ -192,12 +200,12 @@ fn another_file_shows_no_kinds_of_the_file_before() {
     a.open_file(root.join(CODE));
     a.tick();
     draw(&mut a, 100, 50);
-    let italic = |buf: &Buffer| buf.content().iter().filter(|c| c.modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    let italic = |buf: &Buffer| buf.content().iter().filter(|c| c.modifier.contains(Modifier::ITALIC)).count();
     assert!(italic(&cells(&a, &a.decor().lock().unwrap())) > 20, "the comments of the first file have their color");
     a.open_file(root.join("src/b.rs"));
     a.tick();
     assert_eq!(italic(&cells(&a, &a.decor().lock().unwrap())), 0, "the second file shows no comment of the first before its answer");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-7 (D24-6): a line inserted in code moves the lines below it, and each of them keeps its own
@@ -211,7 +219,7 @@ fn an_inserted_line_keeps_the_colors_of_each_line_below() {
     }
     draw(&mut a, 100, 50);
     let before = cells(&a, &a.decor().lock().unwrap());
-    let now = zendo::runtime::clock::now();
+    let now = clock::now();
     let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), now);
     cmds.extend(a.commands_of(Msg::Frame, now));
     let after = cells(&a, &a.decor().lock().unwrap());
@@ -225,7 +233,7 @@ fn an_inserted_line_keeps_the_colors_of_each_line_below() {
         assert_eq!(styles(&after, y + 1), styles(&before, y), "the line of the row {y} keeps its colors on its new row");
     }
     a.perform_now(cmds);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-7, DOC-6 (B4C-2): the line that a key edits keeps the last kinds of its place until its
@@ -235,11 +243,11 @@ fn an_inserted_line_keeps_the_colors_of_each_line_below() {
 fn the_edited_line_keeps_its_colors_until_the_new_ones_come() {
     let (root, mut a) = opened("decor-edited-line", CODE, &commented(600));
     key_drawn(&mut a, KeyCode::Char('i'));
-    let italic = |buf: &Buffer, y: usize| (0..buf.area.width).filter(|x| buf[(*x, y as u16)].modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    let italic = |buf: &Buffer, y: usize| (0..buf.area.width).filter(|x| buf[(*x, y as u16)].modifier.contains(Modifier::ITALIC)).count();
     let before = cells(&a, &a.decor().lock().unwrap());
     let y = text(&before).iter().position(|row| row.contains("// a comment 0")).expect("the first line shows");
     assert!(italic(&before, y) > 10, "the comment has its color before the key");
-    let now = zendo::runtime::clock::now();
+    let now = clock::now();
     let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), now);
     cmds.extend(a.commands_of(Msg::Frame, now));
     let after = cells(&a, &a.decor().lock().unwrap());
@@ -248,7 +256,7 @@ fn the_edited_line_keeps_its_colors_until_the_new_ones_come() {
     a.perform_now(cmds);
     let lit = cells(&a, &a.decor().lock().unwrap());
     assert!(italic(&lit, y) > 10, "the edited line has its colors after the answer");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The cells of the rows of `buf` whose text has `part`, and the italic ones of them: the
@@ -256,7 +264,7 @@ fn the_edited_line_keeps_its_colors_until_the_new_ones_come() {
 fn italic_in(buf: &Buffer, part: &str) -> (usize, usize) {
     let rows = text(buf);
     let ys: Vec<u16> = (0..buf.area.height).filter(|y| rows[*y as usize].contains(part)).collect();
-    let italic = ys.iter().flat_map(|y| (0..buf.area.width).map(move |x| (x, *y))).filter(|at| buf[*at].modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    let italic = ys.iter().flat_map(|y| (0..buf.area.width).map(move |x| (x, *y))).filter(|at| buf[*at].modifier.contains(Modifier::ITALIC)).count();
     (ys.len(), italic)
 }
 
@@ -276,9 +284,9 @@ fn the_code_of_the_float_and_behind_it_gets_its_colors() {
     // The float covers the file behind it but its first chars: the `/` of each comment.
     let left = buf.content().iter().enumerate().filter(|(k, c)| (*k as u16 % buf.area.width) < 11 && c.symbol() == "/").map(|(_, c)| c).collect::<Vec<_>>();
     assert!(left.len() > 10, "the comments behind the float show their first char: {}", left.len());
-    let italic = left.iter().filter(|c| c.modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    let italic = left.iter().filter(|c| c.modifier.contains(Modifier::ITALIC)).count();
     assert_eq!(italic, left.len(), "the comments behind the float have their color");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-3, DOC-6, FIND-3 (B4C-4): the frame asks for the highlight of the preview of the find panel:
@@ -299,7 +307,7 @@ fn the_code_of_the_find_preview_gets_its_colors() {
     let (rows, italic) = italic_in(&cells(&a, &a.decor().lock().unwrap()), "// a comment");
     assert!(rows > 5, "the preview shows the file: {rows} rows\n{}", text(&cells(&a, &a.decor().lock().unwrap())).join("\n"));
     assert!(italic > 50, "the comments of the preview have their color: {italic} cells");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-3, VIEW-7 (B4C-4): the asks of a frame cover a screen above and below the window: after a
@@ -310,24 +318,24 @@ fn a_screen_down_shows_colored_code_before_a_new_answer() {
     let (root, mut a) = opened("decor-near", CODE, &commented(600));
     draw(&mut a, 100, 50);
     (0..92).for_each(|_| key(&mut a, KeyCode::Down));
-    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    let frame = a.commands_of(Msg::Frame, clock::now());
     assert!(frame.iter().any(|c| matches!(c, Cmd::Highlight(_))), "the frame asks: {frame:?}");
     let buf = cells(&a, &a.decor().lock().unwrap());
     let rows = text(&buf);
     assert!(rows.iter().any(|r| r.contains("// a comment 90")), "the page moved past the first chunk\n{}", rows.join("\n"));
-    let plain: Vec<&String> = (0..buf.area.height).filter(|y| rows[*y as usize].contains("// a comment")).filter(|y| (0..buf.area.width).all(|x| !buf[(x, *y)].modifier.contains(ratatui::style::Modifier::ITALIC))).map(|y| &rows[y as usize]).collect();
+    let plain: Vec<&String> = (0..buf.area.height).filter(|y| rows[*y as usize].contains("// a comment")).filter(|y| (0..buf.area.width).all(|x| !buf[(x, *y)].modifier.contains(Modifier::ITALIC))).map(|y| &rows[y as usize]).collect();
     assert!(plain.is_empty(), "each comment has its color: {} plain, the first {:?}", plain.len(), plain.first());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// An app with the chat open on a screen of 100 by 50, and a question in its thread.
-fn chat(name: &str) -> (std::path::PathBuf, App) {
+fn chat(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[(NOTE, "# N\n\nA note.\n")]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 50 });
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
-    let key = zendo::core::app::info::key(&a);
-    a.transcript(zendo::core::transcript::Msg::Item { key, item: zendo::core::app::Item::User("a question".into()), now: std::time::Instant::now() });
+    a.agent_msg(core_agent::Msg::View(ViewMsg::Show));
+    let key = info::key(&a);
+    a.transcript(transcript::Msg::Item { key, item: core_app::Item::User("a question".into()), now: Instant::now() });
     draw(&mut a, 100, 50);
     (root, a)
 }
@@ -336,7 +344,7 @@ fn chat(name: &str) -> (std::path::PathBuf, App) {
 /// event.
 fn streamed(n: usize) -> Vec<String> {
     let lines = (0..n).map(|i| if i % 2 == 0 { format!("// the comment {i}\n") } else { format!("let x{i} = \"s\";\n") });
-    std::iter::once("Here is the code:\n\n```rust\n".to_string()).chain(lines).collect()
+    iter::once("Here is the code:\n\n```rust\n".to_string()).chain(lines).collect()
 }
 
 // ASYNC-4, DOC-3, BUDGET-1 (B4C-1): the code of the chat is decoration too: while the agent
@@ -345,26 +353,26 @@ fn streamed(n: usize) -> Vec<String> {
 #[test]
 fn a_streamed_fence_highlights_no_line_in_the_loop() {
     let (root, mut a) = chat("decor-chat-stream");
-    let key = zendo::core::app::info::key(&a);
+    let key = info::key(&a);
     let mut asked = false;
     for text in streamed(40) {
-        let (parsed, now) = (zendo::text::highlight::parsed(), zendo::runtime::clock::now());
-        let mut cmds = a.commands_of(Msg::Agent(zendo::agent::Event::Text { key: key.clone(), text }), now);
+        let (parsed, now) = (highlight::parsed(), clock::now());
+        let mut cmds = a.commands_of(Msg::Agent(zendo_agent::Event::Text { key: key.clone(), text }), now);
         let frame = a.commands_of(Msg::Frame, now);
         asked |= frame.iter().any(|c| matches!(c, Cmd::Highlight(_)));
         let _ = cells(&a, &a.decor().lock().unwrap());
-        assert_eq!(zendo::text::highlight::parsed(), parsed, "the loop highlights no line");
+        assert_eq!(highlight::parsed(), parsed, "the loop highlights no line");
         cmds.extend(frame);
         a.perform_now(cmds);
     }
     assert!(asked, "the frames ask for the highlight");
-    let _ = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
-    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    let _ = a.commands_of(Msg::Frame, clock::now());
+    let frame = a.commands_of(Msg::Frame, clock::now());
     a.perform_now(frame);
     let (rows, italic) = italic_in(&cells(&a, &a.decor().lock().unwrap()), "// the comment");
     assert!(rows > 10, "the chat shows the fence: {rows} rows\n{}", text(&cells(&a, &a.decor().lock().unwrap())).join("\n"));
     assert!(italic > 100, "the comments of the fence have their color: {italic} cells");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASYNC-4, BUDGET-1 (B4C-10): a message of the agent that starts with `---` is no front matter in
@@ -372,17 +380,17 @@ fn a_streamed_fence_highlights_no_line_in_the_loop() {
 #[test]
 fn a_streamed_message_with_a_rule_first_highlights_no_line_in_the_loop() {
     let (root, mut a) = chat("decor-chat-rule");
-    let key = zendo::core::app::info::key(&a);
-    let events = std::iter::once("---\n".to_string()).chain((0..40).map(|i| format!("key{i}: \"value {i}\" # a note\n")));
+    let key = info::key(&a);
+    let events = iter::once("---\n".to_string()).chain((0..40).map(|i| format!("key{i}: \"value {i}\" # a note\n")));
     for text in events {
-        let (parsed, now) = (zendo::text::highlight::parsed(), zendo::runtime::clock::now());
-        let mut cmds = a.commands_of(Msg::Agent(zendo::agent::Event::Text { key: key.clone(), text }), now);
+        let (parsed, now) = (highlight::parsed(), clock::now());
+        let mut cmds = a.commands_of(Msg::Agent(zendo_agent::Event::Text { key: key.clone(), text }), now);
         cmds.extend(a.commands_of(Msg::Frame, now));
         let _ = cells(&a, &a.decor().lock().unwrap());
-        assert_eq!(zendo::text::highlight::parsed(), parsed, "the loop highlights no line");
+        assert_eq!(highlight::parsed(), parsed, "the loop highlights no line");
         a.perform_now(cmds);
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-7, DOC-6 (B4C-12): a line that a paste puts above other lines has no colors of the line that
@@ -391,8 +399,8 @@ fn a_streamed_message_with_a_rule_first_highlights_no_line_in_the_loop() {
 fn a_pasted_line_takes_no_colors_of_the_line_below() {
     let (root, mut a) = opened("decor-pasted-line", CODE, &commented(600));
     key_drawn(&mut a, KeyCode::Char('i'));
-    let italic = |buf: &Buffer, y: usize| (0..buf.area.width).filter(|x| buf[(*x, y as u16)].modifier.contains(ratatui::style::Modifier::ITALIC)).count();
-    let now = zendo::runtime::clock::now();
+    let italic = |buf: &Buffer, y: usize| (0..buf.area.width).filter(|x| buf[(*x, y as u16)].modifier.contains(Modifier::ITALIC)).count();
+    let now = clock::now();
     let mut cmds = a.commands_of(Msg::Paste("let fresh_value_here = 2;\n".into()), now);
     cmds.extend(a.commands_of(Msg::Frame, now));
     let after = cells(&a, &a.decor().lock().unwrap());
@@ -402,7 +410,7 @@ fn a_pasted_line_takes_no_colors_of_the_line_below() {
     assert_eq!(italic(&after, y), 0, "the pasted line shows plain before its answer");
     assert!(italic(&after, y + 1) > 10, "the line that moved keeps its colors");
     a.perform_now(cmds);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A note with a front matter of `n` lines.
@@ -416,18 +424,18 @@ fn long_front(n: usize) -> String {
 // for its highlight, and after the answer its comments have their color, with the same rows.
 #[test]
 fn a_key_in_the_front_matter_highlights_no_line_in_the_loop() {
-    let parsed = zendo::text::highlight::parsed();
+    let parsed = highlight::parsed();
     let (root, mut a) = opened("decor-front-key", NOTE, &long_front(300));
-    assert_eq!(zendo::text::highlight::parsed(), parsed, "the open highlights no line");
+    assert_eq!(highlight::parsed(), parsed, "the open highlights no line");
     key_drawn(&mut a, KeyCode::Char('i'));
     key_drawn(&mut a, KeyCode::Down);
     for code in [KeyCode::Char('x'), KeyCode::Char('y'), KeyCode::Backspace] {
-        let (parsed, now) = (zendo::text::highlight::parsed(), zendo::runtime::clock::now());
+        let (parsed, now) = (highlight::parsed(), clock::now());
         let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), now);
         let frame = a.commands_of(Msg::Frame, now);
         assert!(frame.iter().any(|c| matches!(c, Cmd::Highlight(_))), "{code:?}: the frame asks for the highlight");
         let plain = cells(&a, &a.decor().lock().unwrap());
-        assert_eq!(zendo::text::highlight::parsed(), parsed, "{code:?}: the loop highlights no line");
+        assert_eq!(highlight::parsed(), parsed, "{code:?}: the loop highlights no line");
         cmds.extend(frame);
         a.perform_now(cmds);
         let lit = cells(&a, &a.decor().lock().unwrap());
@@ -435,5 +443,5 @@ fn a_key_in_the_front_matter_highlights_no_line_in_the_loop() {
     }
     let (rows, italic) = italic_in(&cells(&a, &a.decor().lock().unwrap()), "# a note");
     assert!(rows > 10 && italic > 100, "the comments of the front matter have their color: {italic} cells on {rows} rows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

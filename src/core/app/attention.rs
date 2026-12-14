@@ -2,7 +2,10 @@
 //! user sees a slot, and makes its call a chime in the music or the bell (COMP-3, COMP-7).
 use super::{App, Cmd, Commands, Mode, SESSIONS, Setting};
 use crate::core::app::side_info::{id_of_key, key_of_id};
+use crate::core::app::{events, files, music as app_music, side_info, terminal};
 use crate::core::attention::{Msg as AttentionMsg, Out as AttentionOut};
+use crate::core::{agent, music as core_music, terms_io, ui};
+use std::time::Instant;
 
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
 /// the terminal has the focus (ATTN-11).
@@ -25,13 +28,13 @@ pub(crate) fn sees(app: &App, n: usize) -> bool {
 /// and no session view covers it (ASIDE-5).
 fn chat_shown(app: &App) -> Option<usize> {
     let chat = app.agent.view().shown() && app.agent.cli().view().is_none();
-    chat.then(|| crate::core::app::side_info::side_session(app))
+    chat.then(|| side_info::side_session(app))
 }
 
 /// The zendo session of the terminal of slot `n` past the sessions and the terminals: a fork,
 /// if one has the slot (FORK-20).
 fn fork_of_slot(app: &App, n: usize) -> Option<usize> {
-    (n >= crate::core::app::terminal::slots()).then(|| app.agent.cli().zendo_id(n))
+    (n >= terminal::slots()).then(|| app.agent.cli().zendo_id(n))
 }
 
 /// The fork of the thread `key`, if it is the thread of a fork.
@@ -60,7 +63,7 @@ pub(crate) fn sees_fork(app: &App, fork: usize) -> bool {
 
 /// Since when the button of slot `n` blinks: for an end of its own, or for a fork of it while
 /// the chat of the parent is not on the screen (ATTN-2, ATTN-13).
-pub fn button_since(app: &App, n: usize) -> Option<std::time::Instant> {
+pub fn button_since(app: &App, n: usize) -> Option<Instant> {
     let hidden = chat_shown(app) != Some(n);
     let fork = || app.attention.forks_since(n).filter(|_| hidden);
     app.attention.since(n).or_else(fork)
@@ -68,7 +71,7 @@ pub fn button_since(app: &App, n: usize) -> Option<std::time::Instant> {
 
 /// Since when the tab `key` of the second row blinks: the tab of a fork that blinks, while the
 /// chat of its parent is on the screen (ATTN-13).
-pub fn tab_since(app: &App, key: &str) -> Option<std::time::Instant> {
+pub fn tab_since(app: &App, key: &str) -> Option<Instant> {
     let (parent, fork) = (app.agent.sides().session_of(key)?, fork_of_key(key)?);
     (chat_shown(app) == Some(parent))
         .then(|| app.attention.fork_since(fork))
@@ -78,7 +81,7 @@ pub fn tab_since(app: &App, key: &str) -> Option<std::time::Instant> {
 /// The slots whose buttons blink, for the top line while the buttons are not on the screen: a
 /// fork shows as its parent, never by its id (ATTN-10, ATTN-13).
 pub fn blinks(app: &App) -> Vec<usize> {
-    let slots = 0..crate::core::app::terminal::slots();
+    let slots = 0..terminal::slots();
     slots.filter(|n| button_since(app, *n).is_some()).collect()
 }
 
@@ -88,9 +91,7 @@ pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
     for out in app.attention.update(msg) {
         match out {
             // The music chimes, or gives the call back as the bell (LOFI-13).
-            AttentionOut::Call => {
-                crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Call)
-            }
+            AttentionOut::Call => app_music::music_msg(app, cmds, core_music::Msg::Call),
             AttentionOut::Save { config, on } => cmds.push(Cmd::SetConfig {
                 config,
                 layers: app.cfg.agent_env.sources(),
@@ -104,7 +105,7 @@ pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
 
 /// The pulse of the button of slot `n`, 0 to 1, while it blinks (ATTN-3).
 pub fn blink(app: &App, n: usize) -> Option<f32> {
-    crate::core::ui::blink(app, n, app.now)
+    ui::blink(app, n, app.now)
 }
 
 /// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see
@@ -158,11 +159,7 @@ pub(crate) fn chat_turn_ended(
 /// Each tick: the turns that ended, and the end of the blink of each session and each fork that
 /// the user sees, and of each fork that closed (ATTN-4, ATTN-13).
 pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::events::agent_msg(
-        app,
-        cmds,
-        crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Finished),
-    );
+    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Finished));
     let seen: Vec<usize> = app.attention.blinks().filter(|n| sees(app, *n)).collect();
     if !seen.is_empty() {
         attention_msg(app, cmds, AttentionMsg::Seen(seen));
@@ -183,9 +180,9 @@ pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
 /// loglet (UNDO-15).
 pub(crate) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     attention_msg(app, cmds, AttentionMsg::Focus(focused));
-    crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Focus(focused));
+    app_music::music_msg(app, cmds, core_music::Msg::Focus(focused));
     if focused && app.docs.writer().mode() == Mode::Write {
-        crate::core::app::files::reload(app, cmds);
+        files::reload(app, cmds);
     }
 }
 

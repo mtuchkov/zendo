@@ -5,7 +5,17 @@
 use super::Control;
 use super::synth::Synth;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::env;
+use std::thread::Builder;
+#[cfg(any(not(target_os = "macos"), target_os = "macos"))]
+use std::thread;
+#[cfg(not(target_os = "macos"))]
+use std::process::{Child, ChildStdin};
+#[cfg(target_os = "macos")]
+use std::mem;
+#[cfg(target_os = "macos")]
+use std::time::Instant;
 
 /// How often the output thread looks at the commands while it does not play.
 const POLL: Duration = Duration::from_millis(50);
@@ -16,12 +26,12 @@ const FADE: Duration = Duration::from_secs(3);
 
 /// Over SSH the sound would play on the other machine, or nowhere.
 fn ssh() -> bool {
-    std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some()
+    env::var_os("SSH_CONNECTION").is_some() || env::var_os("SSH_TTY").is_some()
 }
 
 /// A seed that differs at each start, so the music differs too.
 fn seed() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64)
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64)
 }
 
 /// The output that the music would use, without playing: for `zendo doctor` (ADR 0006).
@@ -40,8 +50,8 @@ fn probe_system() -> Result<String, String> {
 
 #[cfg(not(target_os = "macos"))]
 fn probe_system() -> Result<String, String> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let found = |p: &&(&str, &[&str])| std::env::split_paths(&path).any(|d| d.join(p.0).is_file());
+    let path = env::var_os("PATH").unwrap_or_default();
+    let found = |p: &&(&str, &[&str])| env::split_paths(&path).any(|d| d.join(p.0).is_file());
     PLAYERS.iter().find(found).map(|p| p.0.to_string()).ok_or_else(|| "no audio player: paplay, aplay or pw-cat".into())
 }
 
@@ -52,7 +62,7 @@ pub(super) fn start(control: Arc<Control>) {
         return control.report(false);
     }
     let thread = control.clone();
-    if std::thread::Builder::new().name("zendo-music".into()).spawn(move || run(thread)).is_err() {
+    if Builder::new().name("zendo-music".into()).spawn(move || run(thread)).is_err() {
         control.report(false);
     }
 }
@@ -113,15 +123,15 @@ fn open_stream(control: Arc<Control>) -> Result<cpal::Stream, String> {
 #[cfg(target_os = "macos")]
 fn keep(control: &Control, stream: &cpal::Stream) {
     use cpal::traits::StreamTrait;
-    let (mut off, mut resting) = (None::<std::time::Instant>, false);
+    let (mut off, mut resting) = (None::<Instant>, false);
     while !control.failed() {
-        std::thread::sleep(POLL);
+        thread::sleep(POLL);
         if control.playing() {
             off = None;
-            if std::mem::take(&mut resting) && stream.play().is_err() {
+            if mem::take(&mut resting) && stream.play().is_err() {
                 control.report(false);
             }
-        } else if !resting && off.get_or_insert_with(std::time::Instant::now).elapsed() >= FADE {
+        } else if !resting && off.get_or_insert_with(Instant::now).elapsed() >= FADE {
             resting = stream.pause().is_ok();
         }
     }
@@ -143,10 +153,10 @@ const PLAYERS: [(&str, &[&str]); 3] = [
 
 /// Start a player; None when it does not start, or ends at once, as without a sound server.
 #[cfg(not(target_os = "macos"))]
-fn player((program, args): &(&str, &[&str])) -> Option<std::process::Child> {
+fn player((program, args): &(&str, &[&str])) -> Option<Child> {
     use std::process::{Command, Stdio};
     let mut child = Command::new(program).args(*args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;
-    std::thread::sleep(Duration::from_millis(150));
+    thread::sleep(Duration::from_millis(150));
     match child.try_wait() {
         Ok(None) => Some(child),
         _ => None,
@@ -169,7 +179,7 @@ fn run(control: Arc<Control>) {
 /// Write the music into the pipe of the player until the player goes away. The pipe blocks while
 /// the player is full, so the music keeps its pace; while the music is silent, nothing goes.
 #[cfg(not(target_os = "macos"))]
-fn feed(control: &Control, mut pipe: std::process::ChildStdin) {
+fn feed(control: &Control, mut pipe: ChildStdin) {
     use std::io::Write;
     let mut synth = Synth::new(RATE, seed());
     let (mut chimes, mut stereo, mut block) = (control.chimes(), vec![0.0f32; 2048], vec![0.0f32; 2048]);
@@ -177,7 +187,7 @@ fn feed(control: &Control, mut pipe: std::process::ChildStdin) {
     loop {
         super::follow(control, &mut synth, &mut chimes);
         if !control.playing() && synth.silent() {
-            std::thread::sleep(POLL);
+            thread::sleep(POLL);
             continue;
         }
         fill(&mut synth, &mut stereo, &mut block, 2);

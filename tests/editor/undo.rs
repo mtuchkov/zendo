@@ -4,7 +4,10 @@
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Focus, Mode};
+use std::fs;
+use std::path::{Path, PathBuf};
+use zendo::core::app::{Focus, Mode, info, overlays};
+use zendo::core::editor;
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime::Driver as App;
 
@@ -18,13 +21,13 @@ fn files() -> Vec<(&'static str, &'static str)> {
 }
 
 /// Write mode in a new paragraph at the end of the note.
-fn writing(root: &std::path::Path) -> App {
+fn writing(root: &Path) -> App {
     let mut a = app(root);
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    a.editor(zendo::core::editor::Msg::Cursor {
+    a.editor(editor::Msg::Cursor {
         row: usize::MAX,
         col: usize::MAX,
     });
@@ -37,12 +40,12 @@ fn text(a: &App) -> String {
     a.docs.writer().editor().text()
 }
 
-fn log_file(root: &std::path::Path) -> std::path::PathBuf {
+fn log_file(root: &Path) -> PathBuf {
     root.join(".zendo/db.log.json")
 }
 
-fn disk(root: &std::path::Path) -> String {
-    std::fs::read_to_string(root.join(NOTE)).unwrap()
+fn disk(root: &Path) -> String {
+    fs::read_to_string(root.join(NOTE)).unwrap()
 }
 
 // UNDO-1, UNDO-16: ctrl-z undoes the last save in write mode, ctrl-y does it again; the file
@@ -63,7 +66,7 @@ async fn undo_and_redo_in_write_mode() {
     ctrl(&mut a, 'z');
     ctrl(&mut a, 'z');
     assert_eq!(text(&a), "# Undo\n\nThe first paragraph.");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-3: a new change after undo trims the tail: the undone save does not come back.
@@ -78,7 +81,7 @@ async fn a_new_change_after_undo_trims_the_tail() {
     typ(&mut a, "x");
     ctrl(&mut a, 'y');
     assert!(text(&a).ends_with("alphax"), "{}", text(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-4: the loglet of a note is in `.zendo/db.log.json`; undo works after a restart.
@@ -89,11 +92,11 @@ async fn undo_works_after_a_restart() {
     typ(&mut a, "added");
     key(&mut a, KeyCode::Esc);
     assert!(
-        std::fs::read_to_string(root.join(NOTE))
+        fs::read_to_string(root.join(NOTE))
             .unwrap()
             .contains("added")
     );
-    let log = std::fs::read_to_string(log_file(&root)).expect("db.log.json");
+    let log = fs::read_to_string(log_file(&root)).expect("db.log.json");
     assert!(log.contains(NOTE), "{log}");
     drop(a);
     let mut b = writing(&root);
@@ -102,7 +105,7 @@ async fn undo_works_after_a_restart() {
     ctrl(&mut b, 'z');
     ctrl(&mut b, 'z');
     assert!(!text(&b).contains("added"), "{}", text(&b));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-1, UNDO-5: the chat input and a text field undo their own changes, and keep no loglet on disk.
@@ -114,36 +117,30 @@ async fn undo_in_the_chat_input_and_a_field() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello world");
     ctrl(&mut a, 'z');
-    assert_eq!(
-        zendo::core::app::info::composer(&a).input().text(),
-        "hello "
-    );
+    assert_eq!(info::composer(&a).input().text(), "hello ");
     ctrl(&mut a, 'y');
-    assert_eq!(
-        zendo::core::app::info::composer(&a).input().text(),
-        "hello world"
-    );
+    assert_eq!(info::composer(&a).input().text(), "hello world");
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
+    assert!(a.overlays.has(overlays::Overlay::Find));
     typ(&mut a, "zen");
     ctrl(&mut a, 'z');
     assert_eq!(a.docs.find_view().query.text(), "");
     ctrl(&mut a, 'y');
     assert_eq!(a.docs.find_view().query.text(), "zen");
     assert!(!log_file(&root).exists(), "no document changed");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// Write mode where the user typed `mine` and zendo saved it; then the agent writes `theirs` at
 /// the start of the file, and zendo sees the change.
-fn agent_wrote(name: &str) -> (std::path::PathBuf, App) {
+fn agent_wrote(name: &str) -> (PathBuf, App) {
     let root = repo(name, &files());
     let mut a = writing(&root);
     typ(&mut a, "mine");
     a.save();
-    let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
-    std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
+    let disk = fs::read_to_string(root.join(NOTE)).unwrap();
+    fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
     assert!(
         text(&a).starts_with("theirs") && text(&a).ends_with("mine"),
@@ -176,7 +173,7 @@ async fn the_undo_of_an_external_change_asks_first() {
         text(&a)
     );
     assert!(!disk(&root).contains("theirs"), "the file follows the undo");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-14: `n` keeps the change of the agent and undoes the change of the user before it; `esc`
@@ -202,7 +199,7 @@ async fn undo_keeps_the_change_of_the_agent() {
         !a.docs.writer().asks_external(),
         "the change of the agent is no question any more"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-13: the text that is not saved yet moves over a change of the agent; the save keeps both.
@@ -211,16 +208,16 @@ async fn an_external_change_merges_with_unsaved_text() {
     let root = repo("undo-merge", &files());
     let mut a = writing(&root);
     typ(&mut a, "unsaved");
-    let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
-    std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
+    let disk = fs::read_to_string(root.join(NOTE)).unwrap();
+    fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
     a.save();
-    let saved = std::fs::read_to_string(root.join(NOTE)).unwrap();
+    let saved = fs::read_to_string(root.join(NOTE)).unwrap();
     assert!(
         saved.starts_with("theirs") && saved.trim_end().ends_with("unsaved"),
         "{saved}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-15: a change while the note was closed is one external operation when the note opens again.
@@ -230,8 +227,8 @@ async fn a_change_while_the_note_was_closed() {
     let mut a = writing(&root);
     typ(&mut a, "mine");
     key(&mut a, KeyCode::Esc);
-    let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
-    std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
+    let disk = fs::read_to_string(root.join(NOTE)).unwrap();
+    fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), Mode::Write);
@@ -243,7 +240,7 @@ async fn a_change_while_the_note_was_closed() {
         "{}",
         text(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-8: undo and redo put the cursor at the end of the change.
@@ -258,7 +255,7 @@ async fn undo_moves_the_cursor_to_the_change() {
     ctrl(&mut a, 'z');
     let e = a.docs.writer().editor();
     assert_eq!((e.col, e.lines[e.row].as_str()), (5, "alpha"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-10: the keys of undo and redo are in the keymap of every input and in the help.
@@ -277,7 +274,7 @@ fn undo_keys_are_in_the_keymap() {
     key(&mut a, KeyCode::F(1));
     let screen = draw(&mut a, 200, 70).join("\n");
     assert!(screen.contains("undo the last change"), "{screen}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-15, WRITE-25: back in the terminal, write mode looks at the file at once; the watch of the
@@ -288,8 +285,8 @@ async fn the_focus_brings_the_external_change() {
     let mut a = writing(&root);
     typ(&mut a, "mine");
     a.save();
-    let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
-    std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
+    let disk = fs::read_to_string(root.join(NOTE)).unwrap();
+    fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.on_focus(false);
     a.on_focus(true);
     assert!(
@@ -297,5 +294,5 @@ async fn the_focus_brings_the_external_change() {
         "{}",
         text(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

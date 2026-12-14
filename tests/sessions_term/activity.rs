@@ -5,12 +5,17 @@ use crate::common;
 use common::{app, ask_slow, config, draw, key, repo, typ, until};
 use std::time::Duration;
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::core::app::{Focus, session_key};
-use zendo::runtime::Driver as App;
+use zendo::core::app::{Focus, attention, session_key, wake};
+use zendo::runtime::{Driver as App, clock};
+use ratatui::backend::TestBackend;
+use std::fs;
+use std::path::PathBuf;
+use zendo::agent;
+use zendo::core::app as core_app;
 
 /// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the
 /// app only when the test takes them, so the turn runs on.
-fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
+fn busy_chat(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n")]);
     let mut a = app(&root);
     a.open_panel();
@@ -47,7 +52,7 @@ async fn the_status_line_names_the_step_that_runs() {
     let s = screen(&mut a);
     assert!(!s.contains("reading docs/a.md ·"), "{s}");
     assert!(s.contains("thinking · 0 s"), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-1: a step without a file names its tool title.
@@ -57,7 +62,7 @@ async fn a_step_without_a_file_names_its_title() {
     a.on_agent(tool("s1", "grep parse", "search", ToolState::Pending, None, None));
     let s = screen(&mut a);
     assert!(s.contains("searching grep parse · 0 s"), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-2: after 1 min without news the status line says so and counts up; the next news removes it.
@@ -74,7 +79,7 @@ async fn a_quiet_turn_shows_the_time_since_the_last_update() {
     a.on_agent(Event::Text { key: session_key(0), text: "Still here.".into() });
     let s = screen(&mut a);
     assert!(!s.contains("no news"), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-8: a failed step is marked, with the first line of its error.
@@ -86,7 +91,7 @@ async fn a_failed_step_shows_its_error() {
     let s = screen(&mut a);
     assert!(s.contains("✗ Edit docs/a.md: old_string not found"), "{s}");
     assert!(!s.contains("more details"), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-4, ACT-5: a question of the agent waits with `waits for your answer`; the arrows pick a
@@ -111,7 +116,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     let s = screen(&mut a);
     assert!(s.contains(r#"You answered: {"question_0":"no"}"#), "{s}");
     assert!(s.contains("→ No") && !s.contains("waits for your answer"), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-4: an own answer goes to the field of the own answer.
@@ -129,20 +134,20 @@ async fn an_own_answer_goes_to_the_agent() {
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the turn", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
     assert!(screen(&mut a).contains(r#"{"question_0_custom":"maybe later"}"#));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-11: a question of an agent session that the user does not see rings and blinks.
 #[tokio::test]
 async fn a_question_away_rings_and_blinks() {
     let root = repo("act-question-away", &[]);
-    let mut a = App::new(zendo::core::app::Config { user_config: root.join("config.toml"), ..config(&root) }).unwrap();
+    let mut a = App::new(core_app::Config { user_config: root.join("config.toml"), ..config(&root) }).unwrap();
     a.switch_session(1);
-    let q = zendo::agent::Question { field: "question_0".into(), text: "Go on?".into(), choices: vec![("yes".into(), "Yes".into())], ..Default::default() };
+    let q = agent::Question { field: "question_0".into(), text: "Go on?".into(), choices: vec![("yes".into(), "Yes".into())], ..Default::default() };
     a.on_agent(Event::Question { key: session_key(0), request: 1, questions: vec![q] });
     assert_eq!(a.attention.bells(), 1, "the bell");
-    assert!(zendo::core::app::attention::blink(&a, 0).is_some(), "the blink of its button");
-    let _ = std::fs::remove_dir_all(&root);
+    assert!(attention::blink(&a, 0).is_some(), "the blink of its button");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-2, ACT-1 (S81-62): in a narrow chat a long step gives way: the time since the last update
@@ -157,7 +162,7 @@ async fn the_time_without_news_shows_whole_beside_a_long_step() {
     let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
     assert!(line.contains("· 230 s · no news for 3 min"), "{line}");
     assert!(line.contains("rea") && line.contains('…'), "the step gives way: {line}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-2, ACT-1: in a chat too narrow for the step and the times, the step goes first, and the time
@@ -170,7 +175,7 @@ async fn a_very_narrow_chat_drops_the_step_before_the_time_without_news() {
     let rows = draw(&mut a, 160, 40);
     let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
     assert!(line.contains("· no news for 3 min") || line.contains("· quiet 3 min"), "the time since the last update shows whole: {line}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-2 (S81-80): a turn of more than 999 s with no news for 100 min or more still shows the time
@@ -184,7 +189,7 @@ async fn a_long_quiet_turn_shows_its_time_whole() {
     let rows = draw(&mut a, 400, 40);
     let line = rows.iter().find(|row| row.contains("6100 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
     assert!(line.contains("· 6100 s · no news for 101 min"), "{line}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-2, VIEW-11 (S81-102): a turn that stays quiet for hours wakes when the room of the digits
@@ -201,15 +206,15 @@ async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
     let end = start + Duration::from_secs(10_161);
     // The loop of the program with no input: a timer message at each wake before the end.
     for _ in 0..200 {
-        let Some(wake) = zendo::core::app::wake::next_wake(&a).filter(|wake| *wake <= end) else { break };
+        let Some(wake) = wake::next_wake(&a).filter(|wake| *wake <= end) else { break };
         let at = wake.max(a.now.instant);
-        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at));
+        a.send_at(core_app::Msg::Tick, clock::at(at));
     }
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(400, 40)).unwrap();
-    term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::at(end)))).unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(400, 40)).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, clock::at(end)))).unwrap();
     let buf = term.backend().buffer().clone();
     let rows: Vec<String> = (0..40).map(|y| (0..400).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
     let line = rows.iter().find(|row| row.contains("10161 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
     assert!(line.contains("· 10161 s · no news for 169 min"), "{line}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

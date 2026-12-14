@@ -2,8 +2,11 @@
 //! (docs/zendo/notes-repo.md, PROFILE-22).
 
 use super::UserConfig;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::path::{Path, PathBuf};
+use crate::setup::sync;
+use crate::setup::sync::{DEFAULT_SECONDS, Location};
+use std::{env, io};
 
 /// The setting `notes`: a notes repo, or `notes = false`, which a profile file uses to turn off the
 /// notes repo of the config (PROFILE-22).
@@ -26,7 +29,7 @@ impl<'de> Deserialize<'de> for Notes {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match toml::Value::deserialize(d)? {
             toml::Value::Boolean(false) => Ok(Notes::Off),
-            v => NotesRepo::deserialize(v).map(Notes::Repo).map_err(serde::de::Error::custom),
+            v => NotesRepo::deserialize(v).map(Notes::Repo).map_err(de::Error::custom),
         }
     }
 }
@@ -62,21 +65,21 @@ pub struct NotesRepo {
 }
 
 fn default_sync_seconds() -> u64 {
-    crate::setup::sync::DEFAULT_SECONDS
+    DEFAULT_SECONDS
 }
 
 impl NotesRepo {
     /// The notes folder of `root` on this machine.
     pub fn location(&self, root: &Path) -> PathBuf {
-        let home = std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
-        crate::setup::sync::location_dir(&self.path, &self.machine, root, home.as_deref())
+        let home = env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
+        sync::location_dir(&self.path, &self.machine, root, home.as_deref())
     }
 
     /// Make the folder and write its location file: machine, path, git origin.
-    pub fn prepare(&self, root: &Path) -> std::io::Result<PathBuf> {
+    pub fn prepare(&self, root: &Path) -> io::Result<PathBuf> {
         let dir = self.location(root);
-        let loc = crate::setup::sync::Location { machine: self.machine.clone(), path: root.display().to_string(), origin: crate::setup::sync::origin_of(root) };
-        crate::setup::sync::prepare(&dir, &loc)?;
+        let loc = Location { machine: self.machine.clone(), path: root.display().to_string(), origin: sync::origin_of(root) };
+        sync::prepare(&dir, &loc)?;
         Ok(dir)
     }
 }

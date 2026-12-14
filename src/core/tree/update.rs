@@ -2,11 +2,13 @@
 //! (COMP-1, COMP-3).
 use super::{Cmd, FileTree, FilterKey, Msg, News, Out, Picked};
 use crate::docs::tree::View;
+use crate::keys::TreeAct;
+use std::time::Instant;
 
 impl FileTree {
     /// The message `msg`, at the time `now` that the message of the root brought (MSG-3): the tree
     /// changes, and tells its parent what occurred (COMP-1, COMP-3).
-    pub fn update(&mut self, msg: Msg, now: std::time::Instant) -> Vec<Out> {
+    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
         let open = self.open.clone();
         let open = open.as_ref();
         let out = match msg {
@@ -158,7 +160,7 @@ impl FileTree {
 
     /// A key of the tree that the tree does not do itself: what the parent does with the selected
     /// file, else the key is unused.
-    fn key_said(&mut self, act: crate::keys::TreeAct) -> Option<Out> {
+    fn key_said(&mut self, act: TreeAct) -> Option<Out> {
         use crate::keys::TreeAct as Key;
         if self.key_tree(act) {
             return None;

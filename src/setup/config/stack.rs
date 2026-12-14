@@ -6,6 +6,7 @@ use super::layers::{Layered, Off};
 use super::parts::{OWN, Origin, check, parts, used_in};
 use super::read::{Problem, Raw};
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 
 /// Put the setting `v` of a file over `into`: a table key by key, any other value in its place
 /// (PROFILE-11, REPO-1).
@@ -58,7 +59,7 @@ impl Stack {
             let below = if OWN.contains(&k.as_str()) { self.good.get(k) } else { self.raw.get(k) };
             if let (Some(below @ toml::Value::Table(_)), toml::Value::Table(_)) = (below, &*v) {
                 let mut t = toml::Table::from_iter([(k.clone(), below.clone())]);
-                lay(&mut t, k.clone(), std::mem::replace(v, toml::Value::Boolean(false)));
+                lay(&mut t, k.clone(), mem::replace(v, toml::Value::Boolean(false)));
                 *v = t.remove(k).unwrap_or(toml::Value::Boolean(false));
             }
         }

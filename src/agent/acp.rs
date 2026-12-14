@@ -1,5 +1,9 @@
 //! The ACP connection: one background task that talks to the agent process.
 use super::{AcpAgent, Agent, Answer, Arc, AtomicU64, AvailableCommandInput, AvailableCommandsUpdate, BTreeMap, CancelNotification, Choice, Client, Cmd, Command, ContentBlock, DiffView, Event, FromStr, HashMap, InitializeRequest, Mutex, Ordering, PathBuf, PermissionOptionKind, PromptRequest, ProtocolVersion, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionId, SessionNotification, SessionUpdate, ToolCallContent, ToolKind, UnboundedReceiver, UnboundedSender, Write, blocks, close_session, model_session, open_session};
+use agent_client_protocol::v1::ConnectionTo;
+use agent_client_protocol::v1::schema::{ClientCapabilities, CreateElicitationRequest, ElicitationCapabilities, ElicitationFormCapabilities, PermissionOptionId};
+use std::collections::{HashSet, hash_map};
+use std::fs::OpenOptions;
 
 pub(super) struct Shared {
     pub(super) events: UnboundedSender<Event>,
@@ -19,9 +23,9 @@ pub(super) struct Shared {
     /// The settings of the last session that the agent opened: zendo lists commands for them.
     pub(super) listed: Mutex<Vec<super::settings::Setting>>,
     /// The read-only forks, also closed ones: zendo answers no to each of their permissions (ASIDE-2).
-    pub(super) read_only: Mutex<std::collections::HashSet<String>>,
+    pub(super) read_only: Mutex<HashSet<String>>,
     /// The thread keys of forks: a fork that is gone never comes back as a new session (ASIDE-2).
-    pub(super) forks: Mutex<std::collections::HashSet<String>>,
+    pub(super) forks: Mutex<HashSet<String>>,
 }
 
 impl Shared {
@@ -51,7 +55,7 @@ pub(super) async fn run(
 ) -> Result<(), agent_client_protocol::Error> {
     let mut agent = AcpAgent::new(AcpAgent::from_str(&command)?.into_config().envs(env));
     if let Some(path) = log {
-        let file = Arc::new(Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(path).ok()));
+        let file = Arc::new(Mutex::new(OpenOptions::new().create(true).append(true).open(path).ok()));
         agent = agent.with_debug(move |line, dir| {
             if let Some(f) = file.lock().unwrap().as_mut() {
                 // The local time of each line dates a stuck turn.
@@ -97,13 +101,13 @@ pub(super) async fn run(
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |req: agent_client_protocol::v1::schema::CreateElicitationRequest, responder, _cx| {
+            async move |req: CreateElicitationRequest, responder, _cx| {
                 super::questions::ask(&on_form, req, move |r| drop(responder.respond(r)));
                 Ok(())
             },
             agent_client_protocol::on_receive_request!(),
         )
-        .connect_with(agent, async move |cx: agent_client_protocol::v1::ConnectionTo<Agent>| serve(cx, shared, cmds, cwd).await)
+        .connect_with(agent, async move |cx: ConnectionTo<Agent>| serve(cx, shared, cmds, cwd).await)
         .await
 }
 
@@ -159,7 +163,7 @@ fn commands_of(u: AvailableCommandsUpdate) -> Vec<Command> {
         .collect()
 }
 
-fn outcome(option: Option<agent_client_protocol::v1::schema::PermissionOptionId>) -> RequestPermissionOutcome {
+fn outcome(option: Option<PermissionOptionId>) -> RequestPermissionOutcome {
     match option {
         Some(id) => RequestPermissionOutcome::Selected(SelectedPermissionOutcome::new(id)),
         None => RequestPermissionOutcome::Cancelled,
@@ -167,7 +171,7 @@ fn outcome(option: Option<agent_client_protocol::v1::schema::PermissionOptionId>
 }
 
 /// The option that rejects the request, once or always.
-fn reject_option(req: &RequestPermissionRequest) -> Option<agent_client_protocol::v1::schema::PermissionOptionId> {
+fn reject_option(req: &RequestPermissionRequest) -> Option<PermissionOptionId> {
     [PermissionOptionKind::RejectOnce, PermissionOptionKind::RejectAlways].iter().find_map(|k| req.options.iter().find(|o| o.kind == *k).map(|o| o.option_id.clone()))
 }
 
@@ -197,16 +201,16 @@ fn choices_of(req: &RequestPermissionRequest) -> Vec<Choice> {
 
 /// What zendo tells the agent that it can show: questions with choices, and the output and the exit
 /// code of a command (ADR 0014, ACT-4, ACT-6).
-fn capabilities() -> agent_client_protocol::v1::schema::ClientCapabilities {
+fn capabilities() -> ClientCapabilities {
     let mut meta = serde_json::Map::new();
     meta.insert("terminal_output".into(), serde_json::Value::Bool(true));
-    let form = agent_client_protocol::v1::schema::ElicitationCapabilities::new().form(agent_client_protocol::v1::schema::ElicitationFormCapabilities::new());
-    agent_client_protocol::v1::schema::ClientCapabilities::new().elicitation(form).meta(meta)
+    let form = ElicitationCapabilities::new().form(ElicitationFormCapabilities::new());
+    ClientCapabilities::new().elicitation(form).meta(meta)
 }
 
 /// The connection: the handshake, then the commands of zendo until it closes.
 /// A turn runs beside the commands of zendo; its end, or its error, goes to the app.
-fn start_turn(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Arc<Shared>, key: String, req: PromptRequest) -> Result<(), agent_client_protocol::Error> {
+fn start_turn(cx: &ConnectionTo<Agent>, shared: &Arc<Shared>, key: String, req: PromptRequest) -> Result<(), agent_client_protocol::Error> {
     let (cx2, s) = (cx.clone(), shared.clone());
     cx.spawn(async move {
         match cx2.send_request(req).block_task().await {
@@ -222,7 +226,7 @@ fn start_turn(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Arc<
 
 /// The handshake: what the agent can do, which the app gets in `Event::Ready`. Returns whether it
 /// loads, takes images, closes and forks sessions.
-async fn handshake(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Shared) -> Result<(bool, bool, bool, bool), agent_client_protocol::Error> {
+async fn handshake(cx: &ConnectionTo<Agent>, shared: &Shared) -> Result<(bool, bool, bool, bool), agent_client_protocol::Error> {
     let init = cx.send_request(InitializeRequest::new(ProtocolVersion::V1).client_capabilities(capabilities())).block_task().await?;
     let (caps, sessions) = (&init.agent_capabilities, &init.agent_capabilities.session_capabilities);
     let (can_load, can_image, can_fork) = (caps.load_session, caps.prompt_capabilities.image, sessions.fork.is_some());
@@ -231,7 +235,7 @@ async fn handshake(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: 
     Ok((can_load, can_image, sessions.close.is_some(), can_fork))
 }
 
-async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<Shared>, mut cmds: UnboundedReceiver<Cmd>, cwd: PathBuf) -> Result<(), agent_client_protocol::Error> {
+async fn serve(cx: ConnectionTo<Agent>, shared: Arc<Shared>, mut cmds: UnboundedReceiver<Cmd>, cwd: PathBuf) -> Result<(), agent_client_protocol::Error> {
     let (can_load, can_image, can_close, can_fork) = handshake(&cx, &shared).await?;
 
     let mut sessions: HashMap<String, SessionId> = HashMap::new();
@@ -257,7 +261,7 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
                 }
             }
             Cmd::Open { key, known } => {
-                if let std::collections::hash_map::Entry::Vacant(e) = sessions.entry(key) {
+                if let hash_map::Entry::Vacant(e) = sessions.entry(key) {
                     let id = open_session(&cx, &shared, e.key(), known, can_load, &cwd).await?;
                     e.insert(id);
                 }

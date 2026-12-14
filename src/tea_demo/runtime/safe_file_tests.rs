@@ -1,6 +1,6 @@
 //! The writes of a file of the user, each test in a folder of its own.
 
-use std::fs;
+use std::{fs, thread};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::{Put, SafeFile, hash, write_synced};
 use crate::tea_demo::runtime::disk::{Disk, Taken, Written};
 use crate::tea_demo::runtime::test_folder;
+use std::sync::mpsc;
 
 /// A clean folder for one test: what an interrupted run left goes first.
 fn folder(name: &str) -> PathBuf {
@@ -71,8 +72,8 @@ fn the_write_holds_the_lock() {
     held.lock().unwrap();
     let path = dir.join("state.toml");
     // The write stops at its first pause between two tries of the lock, until the test lets it go.
-    let ((tell, paused), (go, gate)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
-    let writer = std::thread::spawn(move || {
+    let ((tell, paused), (go, gate)) = (mpsc::channel(), mpsc::channel());
+    let writer = thread::spawn(move || {
         super::on_first_pause(tell, gate);
         SafeFile::new(path).write("one", None).unwrap()
     });
@@ -265,7 +266,7 @@ fn stops_halfway(target: &Path, times: usize) -> Put {
 }
 
 /// The state file with the text "one", on a disk whose writes of `target` stop halfway.
-fn file_on_a_full_disk(name: &str, target: fn(&SafeFile) -> std::path::PathBuf, times: usize) -> (PathBuf, SafeFile) {
+fn file_on_a_full_disk(name: &str, target: fn(&SafeFile) -> PathBuf, times: usize) -> (PathBuf, SafeFile) {
     let dir = folder(name);
     let path = dir.join("state.toml");
     SafeFile::new(path.clone()).write("one", None).unwrap();

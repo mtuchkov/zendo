@@ -2,12 +2,14 @@
 //! whose text the runtime makes. The loglets share the texts of the documents, so the loop copies
 //! no text of a document into the command (BUDGET-1).
 
+use crate::text::loglets::Loglets;
+
 /// What a write of a file of zendo holds.
 #[derive(Debug)]
 pub enum OwnText {
     Made(String),
     /// The loglets as the model has them: their file is their JSON.
-    Logs(Box<crate::text::loglets::Loglets>),
+    Logs(Box<Loglets>),
 }
 
 impl OwnText {

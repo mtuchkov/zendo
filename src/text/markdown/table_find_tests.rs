@@ -1,5 +1,6 @@
 //! The forms of a table that the reader finds (NOTE-47 to NOTE-50).
 use super::{Finder, Model, Part, find};
+use std::iter;
 
 fn model(text: &str) -> Option<Model> {
     let lines: Vec<&str> = text.lines().collect();
@@ -191,7 +192,7 @@ fn an_open_multiline_table_holds_no_lines() {
 // 256 lines below its top is no table: the read of a stray row of dashes stops there.
 #[test]
 fn a_table_closes_within_256_lines_of_its_top() {
-    let table = |rows: usize| std::iter::once("------- ------".to_string()).chain((0..rows).map(|i| format!("  {i:<5} x"))).chain(["------- ------".to_string()]).collect::<Vec<_>>();
+    let table = |rows: usize| iter::once("------- ------".to_string()).chain((0..rows).map(|i| format!("  {i:<5} x"))).chain(["------- ------".to_string()]).collect::<Vec<_>>();
     assert!(find(&table(255)[..], 0, false).is_some(), "the closing row 256 lines below the top");
     assert!(find(&table(256)[..], 0, false).is_none(), "257 lines below");
     let mut multi = vec!["-----------".to_string(), " Key   What".to_string(), "------ ----".to_string()];

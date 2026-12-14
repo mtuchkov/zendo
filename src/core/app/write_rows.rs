@@ -2,6 +2,9 @@
 //! the end of one source line and the start of the next; the row with the cursor shows its span as
 //! source, so the wrap of the paragraph stays as in read mode.
 use super::{App, Commands, Pass};
+use crate::core::docs;
+use crate::core::app::{files_apply, fit};
+use crate::text::editor;
 
 /// One row on the screen and the source chars on it. The end of a source line inside the row is a
 /// space at the position after its last char.
@@ -56,14 +59,14 @@ impl RowSpan {
 
     /// The column of a source position on the row.
     pub fn x_of(&self, pos: (usize, usize)) -> usize {
-        self.indent + self.chars.iter().take_while(|(p, _)| *p < pos).map(|(_, ch)| crate::text::editor::char_width(*ch)).sum::<usize>()
+        self.indent + self.chars.iter().take_while(|(p, _)| *p < pos).map(|(_, ch)| editor::char_width(*ch)).sum::<usize>()
     }
 
     /// The source position of the char at a column that is no space; none past the end of the row.
     pub(crate) fn char_at(&self, x: usize) -> Option<(usize, usize)> {
         let mut w = self.indent;
         let at = self.chars.iter().find(|(_, ch)| {
-            w += crate::text::editor::char_width(*ch);
+            w += editor::char_width(*ch);
             w > x
         });
         at.filter(|(_, ch)| !ch.is_whitespace() && x >= self.indent).map(|(p, _)| *p)
@@ -73,7 +76,7 @@ impl RowSpan {
     pub(crate) fn at_x(&self, x: usize) -> (usize, usize) {
         let mut w = self.indent;
         for (p, ch) in &self.chars {
-            let cw = crate::text::editor::char_width(*ch);
+            let cw = editor::char_width(*ch);
             if w + cw > x {
                 return *p;
             }
@@ -96,7 +99,7 @@ pub fn cursor_span(spans: &[RowSpan], pos: (usize, usize)) -> Option<usize> {
 /// screen has none yet.
 pub(crate) fn write_vertical(app: &mut App, cmds: &mut Commands, delta: isize) {
     use crate::core::editor::Msg as Edit;
-    let plan = crate::core::app::fit::written(app, Pass::Front);
+    let plan = fit::written(app, Pass::Front);
     let (spans, width) = (&plan.shown.spans, usize::from(plan.col.width));
     let e = app.docs.writer().editor();
     let msg = match cursor_span(spans, (e.row, e.col)) {
@@ -108,7 +111,7 @@ pub(crate) fn write_vertical(app: &mut App, cmds: &mut Commands, delta: isize) {
             Edit::Place { row, col, want_x }
         }
     };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(msg));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(msg));
 }
 
 

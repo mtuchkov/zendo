@@ -1,4 +1,7 @@
 use super::{Problem, headers, read_raw, read_text};
+use crate::testing;
+use crate::setup::config::trust::Trust;
+use std::time::{Duration, Instant};
 
 fn lines_of(problems: &[Problem]) -> Vec<usize> {
     problems.iter().filter_map(|p| p.line).collect()
@@ -140,12 +143,12 @@ fn a_long_file_with_many_typos_is_read_fast() {
 /// The config `text`, whose notes repo is `/n`, reads within 2 s. A bound on the time of a run:
 /// the first of at most three runs within it counts (AGENTS.md, Tests).
 fn read_fast(text: &str) {
-    crate::testing::within_three_runs_now(|| {
-        let start = std::time::Instant::now();
+    testing::within_three_runs_now(|| {
+        let start = Instant::now();
         let (cfg, _) = read_text(text);
         let took = start.elapsed();
         assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
-        crate::testing::over("the read", took, std::time::Duration::from_secs(2))
+        testing::over("the read", took, Duration::from_secs(2))
     });
 }
 
@@ -184,7 +187,7 @@ fn many_open_lists_read_fast() {
 fn a_list_in_a_list_keeps_its_size_after_a_typo() {
     for text in ["trusted_dirs = [\n  [\"b\"]\n]\noops\n", "trusted_dirs = [\n  \"/a\",\n  [\"b\"]\n]\noops\n", "oops = [1,\ntrusted_dirs = [\n  [\"b\"]\n]\n"] {
         let (cfg, problems) = read_text(text);
-        assert_eq!(cfg.trusted_dirs.last().map(|r| matches!(r, crate::setup::config::trust::Trust::Other(_))), Some(true), "{text}: {problems:?}");
+        assert_eq!(cfg.trusted_dirs.last().map(|r| matches!(r, Trust::Other(_))), Some(true), "{text}: {problems:?}");
     }
 }
 
@@ -219,10 +222,10 @@ fn many_open_lists_with_quotes_read_and_write_fast() {
 fn a_long_line_reads_fast() {
     for text in [format!("x = \"\"\"\n{}\n\"\"\"\n", "A".repeat(30_000)), format!("x = 1 {}\noops\n", " ".repeat(30_000))] {
         // A bound on the time of a run: the first of at most three runs within it counts.
-        crate::testing::within_three_runs_now(|| {
-            let start = std::time::Instant::now();
+        testing::within_three_runs_now(|| {
+            let start = Instant::now();
             let _ = read_text(&text);
-            crate::testing::over("the read of a long line", start.elapsed(), std::time::Duration::from_secs(1))
+            testing::over("the read of a long line", start.elapsed(), Duration::from_secs(1))
         });
     }
 }

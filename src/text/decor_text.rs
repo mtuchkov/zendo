@@ -3,6 +3,9 @@
 //! has no other text: a parse takes the lines of each chunk from the snapshot of its ask, and puts
 //! its kinds under the hash of the same chunk of the same snapshot.
 use super::{Arc, CHUNK, Mark, Range};
+use crate::core::ui;
+use std::fmt;
+use std::fmt::{Debug, Formatter};
 
 /// The text of a run as chunks of `CHUNK` lines, a snapshot that the model and its asks share
 /// (DOC-3, ASYNC-4): the hash of the lines of each chunk, and the lines themselves, each chunk in one
@@ -17,8 +20,8 @@ pub struct Chunks {
 /// The text of a run that an ask carries, shared.
 pub type Text = Arc<Chunks>;
 
-impl std::fmt::Debug for Chunks {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for Chunks {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "Chunks({})", self.hashes.len())
     }
 }
@@ -38,7 +41,7 @@ fn joined(lines: &[(String, Mark)]) -> String {
 /// that the ask made (D26-20).
 pub(super) fn chunk_text(lines: &[(String, Mark)]) -> (String, u64) {
     let text = joined(lines);
-    let hash = crate::core::ui::stamp_text(&text);
+    let hash = ui::stamp_text(&text);
     (text, hash)
 }
 

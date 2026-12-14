@@ -14,17 +14,19 @@ use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::agent::{self, AgentHandle, Cmd, Event};
 use zendo::core::app::session_key;
+use std::{env, fs, process};
+use tokio::time;
 
 /// A folder of its own for each test, with `.zendo` for the records of the mock agent.
 fn tmpdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-test-side-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join(".zendo")).unwrap();
+    let d = env::temp_dir().join(format!("zendo-test-side-{name}-{}", process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(d.join(".zendo")).unwrap();
     d
 }
 
 async fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-    tokio::time::timeout(WITHIN, rx.recv()).await.expect("not within WITHIN: the next event of the agent").expect("closed")
+    time::timeout(WITHIN, rx.recv()).await.expect("not within WITHIN: the next event of the agent").expect("closed")
 }
 
 /// The events up to the first that `done` takes, that one last.
@@ -59,7 +61,7 @@ async fn open(h: &AgentHandle, rx: &mut UnboundedReceiver<Event>, key: &str) -> 
 
 /// A record of the mock agent in `.zendo`, or an empty list.
 fn record(dir: &Path, name: &str) -> Vec<Value> {
-    std::fs::read_to_string(dir.join(".zendo").join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    fs::read_to_string(dir.join(".zendo").join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
 // ASIDE-1: a copy is a new session of the agent with the history of the thread; the thread gets no
@@ -89,7 +91,7 @@ async fn a_copy_is_a_new_session_of_the_agent() {
     let prompts = record(&dir, "mock-prompts.json");
     assert_eq!(prompts.len(), 1, "only the copy gets a prompt: {prompts:?}");
     assert_eq!(prompts[0]["session"], id.as_str());
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ASIDE-2, ASIDE-17: a read-only copy is in the read-only mode of the agent before its first
@@ -99,7 +101,7 @@ async fn a_copy_is_a_new_session_of_the_agent() {
 async fn a_read_only_copy_answers_no_to_each_permission() {
     let dir = tmpdir("read-only");
     let note = dir.join("2026-12-03-x.md");
-    std::fs::write(&note, "# X\n\n- a\n").unwrap();
+    fs::write(&note, "# X\n\n- a\n").unwrap();
     let (h, mut rx, _) = start(&dir, &[("ZENDO_MOCK_RECORD_PROMPTS", "1")]).await;
     let parent = open(&h, &mut rx, "x").await;
     h.send(Cmd::Fork { key: "x side".into(), from: parent, servers_of: "x".into(), read_only: true });
@@ -112,12 +114,12 @@ async fn a_read_only_copy_answers_no_to_each_permission() {
     let seen = until(&mut rx, |e| matches!(e, Event::TurnEnd { key, .. } if key == "x side")).await;
     assert!(!seen.iter().any(|e| matches!(e, Event::Permission { .. })), "no question reaches the app: {seen:?}");
     assert!(seen.iter().any(|e| matches!(e, Event::Blocked { key, title } if key == "x side" && title.contains("Edit"))), "{seen:?}");
-    assert_eq!(std::fs::read_to_string(&note).unwrap(), "# X\n\n- a\n");
+    assert_eq!(fs::read_to_string(&note).unwrap(), "# X\n\n- a\n");
     let prompts = record(&dir, "mock-prompts.json");
     assert_eq!(prompts.len(), 1, "{prompts:?}");
     assert_eq!(prompts[0]["session"], id.as_str());
     assert_eq!(prompts[0]["mode"], "read-only", "the mode is set before the question");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ASIDE-6: an agent that cannot copy a session, or that has no read-only mode, gives no copy, and
@@ -132,7 +134,7 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "y side")).await;
     assert!(matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("cannot copy")), "{seen:?}");
     assert!(record(&dir, "mock-forks.json").is_empty());
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 
     let dir = tmpdir("no-modes");
     let (h, mut rx, can_fork) = start(&dir, &[("ZENDO_MOCK_NO_MODES", "1")]).await;
@@ -144,7 +146,7 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks.len(), 1, "{forks:?}");
     assert_eq!(forks[0]["closed"], true, "the copy is closed: {forks:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ASIDE-6, ASIDE-17: an agent that refuses the read-only mode gives no side chat; its fork is
@@ -159,7 +161,7 @@ async fn an_agent_that_refuses_the_read_only_mode_gives_no_side_chat() {
     assert!(matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("read-only mode")), "{seen:?}");
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks[0]["closed"], true, "{forks:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ASIDE-2, ASIDE-4: a closed side chat ends its fork, and a later question for it opens no new
@@ -178,7 +180,7 @@ async fn a_closed_side_chat_does_not_come_back_as_a_session() {
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks.len(), 1, "{forks:?}");
     assert_eq!(forks[0]["closed"], true, "{forks:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ---- The side chats of the app (ASIDE, side-chats.md and side-chats-tabs.md) ----
@@ -193,7 +195,7 @@ fn side_app(name: &str, env: &[(&str, &str)]) -> (PathBuf, App) {
     for (k, v) in env {
         cfg.agent_env.vars.insert(k.to_string(), v.to_string());
     }
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
     (root, App::new(cfg).unwrap())
 }
 
@@ -254,7 +256,7 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
     assert!(last["text"].as_str().unwrap().contains("what does the parser do?"));
     assert_eq!(prompts.iter().filter(|p| p["session"] == parent.as_str()).count(), 2, "the thread got only its own questions");
     assert_eq!(a.agent.threads().get(CHAT_KEY).unwrap().items.len(), before, "the chat of the thread does not change");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-2, ASIDE-17: an edit that the agent of a side chat asks for gets no; the file stays.
@@ -266,16 +268,16 @@ async fn a_side_chat_answers_no_to_each_permission() {
     a.open_panel();
     select_open_document(&mut a);
     ask_thread(&mut a, "first").await;
-    let text = std::fs::read_to_string(root.join(NOTE)).unwrap();
+    let text = fs::read_to_string(root.join(NOTE)).unwrap();
     send(&mut a, "/side add a line");
     let side = info::key(&a);
     common::until(&mut a, "the blocked step and the end of the turn", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Blocked(_))))).await;
-    assert_eq!(std::fs::read_to_string(root.join(NOTE)).unwrap(), text, "the file does not change");
+    assert_eq!(fs::read_to_string(root.join(NOTE)).unwrap(), text, "the file does not change");
     let prompts = record(&root, "mock-prompts.json");
     assert_eq!(prompts.last().unwrap()["mode"], "read-only", "{prompts:?}");
     let note = root.join(NOTE).display().to_string();
     assert!(prompts.last().unwrap()["text"].as_str().is_some_and(|t| t.contains(&format!("Note file: {note}"))), "the side question names the selected document: {prompts:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-3, TOOLS-13: a side question from an input where the user did not select the open
@@ -292,7 +294,7 @@ async fn a_side_question_goes_without_the_document_that_is_not_selected() {
     let prompts = record(&root, "mock-prompts.json");
     let text = prompts.last().and_then(|p| p["text"].as_str()).unwrap_or_default().to_string();
     assert!(text.contains("what is it?") && !text.contains("Note file:"), "{prompts:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-4, ASIDE-19: closing the tab of a side chat ends its fork and shows the thread.
@@ -308,7 +310,7 @@ async fn closing_a_side_chat_ends_its_session() {
     assert_eq!(info::key(&a), CHAT_KEY);
     assert!(a.agent.sides().of(0).is_empty());
     common::until(&mut a, "the closed fork in the record of the mock", |_| record(&root, "mock-forks.json").first().is_some_and(|f| f["closed"] == true)).await;
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-5, ASIDE-9: the second row shows the thread, the side chats and the forks of the active
@@ -326,7 +328,7 @@ async fn side_chats_stand_in_a_second_row() {
     a.switch_session(1);
     let screen = draw(&mut a, 120, 40);
     assert!(!screen.iter().any(|r| r.contains("side 1")), "{screen:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-5, ASIDE-10, ASIDE-11, ASIDE-19: a click chooses a tab, and `×` closes the side chat.
@@ -348,7 +350,7 @@ async fn the_second_row_chooses_and_closes() {
     assert_eq!(info::key(&a), CHAT_KEY);
     let screen = draw(&mut a, 120, 40);
     assert!(!screen.iter().any(|r| r.contains("side 1")), "the second row is gone: {screen:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-6: an agent that cannot fork a session gets no side chat, and the chat says why.
@@ -361,7 +363,7 @@ async fn an_agent_without_a_copy_gets_no_side_chat() {
     common::until(&mut a, "the error of no side chats", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Error(e) if e.contains("no side chats"))))).await;
     assert!(a.agent.sides().of(0).is_empty());
     assert_eq!(info::key(&a), CHAT_KEY);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-20: a question of the agent of a side chat marks its tab and the button of its session.
@@ -377,7 +379,7 @@ async fn a_question_in_a_side_chat_marks_its_tab_and_session() {
     let row = screen.iter().find(|r| r.contains("side 1")).unwrap_or_else(|| panic!("{screen:#?}"));
     assert!(row.contains("side 1 ask me!"), "{row}");
     assert!(screen.iter().any(|r| r.contains("F6") && r.contains('!')), "{screen:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-2, ASIDE-24: when the agent stops, a side chat stays; its next question goes to a new
@@ -409,7 +411,7 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     let last = prompts.last().unwrap();
     assert!(last["text"].as_str().is_some_and(|t| t.ends_with("and now")), "the question goes to the new fork: {prompts:?}");
     assert_eq!(last["mode"], "read-only", "{prompts:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-24: a new thread ends the side chats of the old one.
@@ -422,7 +424,7 @@ async fn a_new_thread_closes_its_side_chats() {
     assert_eq!(a.agent.sides().of(0).len(), 1);
     ctrl(&mut a, 'n');
     assert!(a.agent.sides().of(0).is_empty());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-18: a fork that fails shows the error in the side chat and keeps its question in its input.
@@ -436,7 +438,7 @@ async fn a_failed_fork_keeps_the_question() {
     common::until(&mut a, "the error and the end of the turn", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Error(_))))).await;
     assert_eq!(info::key(&a), side, "the side chat stays");
     assert_eq!(info::composer(&a).input().text(), "why");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-12, ASIDE-15, ASIDE-22: a side chat has its own input, no terminal and no new thread, and a
@@ -469,7 +471,7 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     assert_eq!(a.agent.sides().of(0).len(), 5);
     assert_eq!(info::composer(&a).input().text(), "/side one more", "what the user sent stays in the input");
     assert!(flash(&a).contains("5 side chats"), "{}", flash(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ASIDE-3, ASIDE-18: an error of no thread does not take the first question of a side chat, which
@@ -481,11 +483,11 @@ async fn other_errors_while_the_fork_is_made() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side why now");
     let side = info::key(&a);
-    a.on_agent(zendo::agent::Event::Error { key: None, text: "something else".into() });
+    a.on_agent(Event::Error { key: None, text: "something else".into() });
     common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
     let prompts = record(&root, "mock-prompts.json");
     let to_side: Vec<&Value> = prompts.iter().filter(|p| p["text"].as_str().is_some_and(|t| t.contains("why now"))).collect();
     assert_eq!(to_side.len(), 1, "{prompts:?}");
     assert!(to_side[0]["text"].as_str().unwrap().starts_with("This is a side conversation"), "{prompts:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

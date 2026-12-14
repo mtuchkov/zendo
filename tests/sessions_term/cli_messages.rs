@@ -9,16 +9,19 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
+use std::fs;
+use std::path::{Path, PathBuf};
+use zendo::core::{app, transcript};
 
 fn mock() -> Command {
     Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 /// The chat on agent session 1, with its Claude Code session running and on the full screen.
-fn running(name: &str) -> (std::path::PathBuf, App) {
+fn running(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let mut a = App::new(app::Config { programs: app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
@@ -51,9 +54,9 @@ fn answered(a: &App, text: &str) -> bool {
     items(a).iter().any(|i| matches!(i, Item::Agent(s) if s == text))
 }
 
-fn done(root: &std::path::Path, a: &mut App) {
+fn done(root: &Path, a: &mut App) {
     a.stop_all();
-    let _ = std::fs::remove_dir_all(root);
+    let _ = fs::remove_dir_all(root);
 }
 
 // CLIMSG-1, CLIMSG-2, CLIMSG-3: a prompt typed in Claude Code and its answer show in the chat after

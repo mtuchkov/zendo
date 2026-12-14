@@ -4,6 +4,7 @@
 use super::find_rules::{FindRules, Verdict};
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
+use std::array;
 
 /// The index of All after Notes, Docs and Code.
 pub const ALL: usize = 3;
@@ -28,7 +29,7 @@ pub fn kind(notes: &[PathBuf], p: &Path) -> usize {
 pub fn modes_of(rules: &FindRules, code: &CodeKinds, notes: &[PathBuf], p: &Path, shown: &str) -> [Option<bool>; 3] {
     let kind = kind(notes, p);
     let verdicts = rules.verdicts(shown);
-    std::array::from_fn(|m| match verdicts[m] {
+    array::from_fn(|m| match verdicts[m] {
         Verdict::Out => None,
         Verdict::In => Some(true),
         Verdict::Default => (m == kind).then(|| m != 2 || is_md(p) || code.is_code(p)),

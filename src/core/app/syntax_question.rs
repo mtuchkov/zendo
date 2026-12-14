@@ -3,10 +3,14 @@
 //! SYNTAX-4). `esc` gives no answer: the question comes again at the next start.
 use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Pass, PathBuf, Setting};
 use crate::core::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
+use crate::core::app::{chat, info};
+use crate::core::app::target::Pointed;
+use crate::core::chat_input::composer;
+use crate::setup::config::UserConfig;
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for
 /// them: the start looks only with the agent (SYNTAX-1).
-pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &crate::setup::config::UserConfig) {
+pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
     let declined = user.highlight.as_ref().and_then(|h| h.declined.clone()).unwrap_or_default();
     // The search names the file of a decline by the key of its setting (REPO-3).
     let key = Setting::Declined(Vec::new()).key();
@@ -60,13 +64,13 @@ pub(crate) fn after_step(app: &mut App, cmds: &mut Commands, input: bool) {
 /// A new chat of the agent: the transcript shows `shown`, a short question that names the
 /// extensions, and the agent gets `text`, the instructions (SYNTAX-3).
 fn ask_agent(app: &mut App, cmds: &mut Commands, shown: String, text: String) {
-    crate::core::app::chat::open_panel(app, cmds);
+    chat::open_panel(app, cmds);
     if !app.agent.view().shown() || app.cfg.offline {
-        return crate::core::app::info::flash(app, "syntax colors: the chat of the agent does not open now; the question comes again at the next start");
+        return info::flash(app, "syntax colors: the chat of the agent does not open now; the question comes again at the next start");
     }
     let (shown, text) = (format!("/new {shown}"), format!("/new {text}"));
-    let scope = crate::core::app::info::scope(app, Pass::Front);
-    crate::core::app::chat::ask_question(app, cmds, crate::core::chat_input::composer::Question { shown, text, ..Default::default() }, scope);
+    let scope = info::scope(app, Pass::Front);
+    chat::ask_question(app, cmds, composer::Question { shown, text, ..Default::default() }, scope);
 }
 
 /// A key of the popup: `yes` and `ok` say yes, `no` says no, `esc` closes it with no answer.
@@ -83,7 +87,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
 }
 
 /// A click on an answer of the popup.
-pub(crate) fn click(app: &mut App, cmds: &mut Commands, p: &crate::core::app::target::Pointed) {
+pub(crate) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     use crate::core::app::target::Target;
     if let Some(yes) = p.find(|t| if let Target::SyntaxAnswer(yes) = t { Some(*yes) } else { None }) {
         syntax_msg(app, cmds, SyntaxMsg::Answer(Some(yes)));

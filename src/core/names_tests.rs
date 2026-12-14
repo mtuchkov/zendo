@@ -1,5 +1,7 @@
 use super::{Asked, Item, Items, MESSAGES, MESSAGE_CHARS, Msg, Names, Out, STEP_TIME, content, conversation, due, pick, told};
 use std::time::{Duration, Instant};
+use crate::core::app::ToolUse;
+use crate::core::shared::items;
 
 fn taken(names: &[&str]) -> Vec<String> {
     names.iter().map(|s| s.to_string()).collect()
@@ -17,7 +19,7 @@ fn pick_takes_the_first_free_word() {
 }
 
 fn tools(titles: &[&str]) -> Item {
-    let uses = titles.iter().map(|t| crate::core::app::ToolUse { id: t.to_string(), title: t.to_string(), kind: "read".into(), ..Default::default() }).collect();
+    let uses = titles.iter().map(|t| ToolUse { id: t.to_string(), title: t.to_string(), kind: "read".into(), ..Default::default() }).collect();
     Item::Tools { uses, started: Instant::now(), took: None }
 }
 
@@ -119,7 +121,7 @@ fn the_conversation_is_the_one_of_a_walk_of_all_items() {
         }
     }
     let items: Items = (0..4000).map(item).collect();
-    let before = crate::core::shared::items::items_walked();
+    let before = items::items_walked();
     conversation(&items);
-    assert!(crate::core::shared::items::items_walked() - before < 40, "the first and the last items only");
+    assert!(items::items_walked() - before < 40, "the first and the last items only");
 }

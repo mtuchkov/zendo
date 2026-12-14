@@ -3,6 +3,10 @@
 //! or the units of UTF-16. A file is a path for zendo and a `file://` URI for the server.
 
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::ffi::OsString;
+#[cfg(unix)]
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
 /// The position encoding of a server: zendo asks for UTF-8, and a server that does not say uses
 /// UTF-16, the default of the protocol.
@@ -74,7 +78,7 @@ pub fn path_of(uri: &str) -> Option<PathBuf> {
 
 #[cfg(unix)]
 fn bytes_of(path: &Path) -> Vec<u8> {
-    std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).to_vec()
+    OsStrExt::as_bytes(path.as_os_str()).to_vec()
 }
 
 #[cfg(not(unix))]
@@ -84,7 +88,7 @@ fn bytes_of(path: &Path) -> Vec<u8> {
 
 #[cfg(unix)]
 fn path_from(bytes: Vec<u8>) -> Option<PathBuf> {
-    Some(PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(bytes)))
+    Some(PathBuf::from(<OsString as OsStringExt>::from_vec(bytes)))
 }
 
 #[cfg(not(unix))]

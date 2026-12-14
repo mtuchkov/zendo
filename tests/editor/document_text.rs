@@ -3,20 +3,32 @@
 
 use crate::common;
 use common::{app, ctrl, draw, key, open_step, read_view_is, repo, saved, typ, until};
-use ratatui::crossterm::event::KeyCode;
-use zendo::core::app::{Focus, Msg};
-use zendo::core::editor::Msg as EditorMsg;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use zendo::core::app::{Focus, Mode, Msg, files, fit, info, wake};
+use zendo::core::editor::{Msg as EditorMsg, read};
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event;
+use std::{array, fs, iter};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use zendo::core::{app as core_app, docs, editor, library, ui};
+use zendo::core::ui::theme;
+use zendo::runtime::{Driver, clock, perform};
+use zendo::setup::state::Recap;
+use zendo::text::markdown;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-20-b.md";
 
-fn rows(a: &zendo::runtime::Driver) -> Vec<String> {
-    zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text.to_vec()
+fn rows(a: &Driver) -> Vec<String> {
+    fit::shown(a, editor::Pass::Front).text.to_vec()
 }
 
 /// The blocks that the models rendered so far, also the live blocks of write mode: the view
 /// renders none (MODEL-7).
-fn blocks_made(a: &zendo::runtime::Driver) -> usize {
+fn blocks_made(a: &Driver) -> usize {
     a.docs.writer().renders() + a.docs.writer().live_renders()
 }
 
@@ -31,7 +43,7 @@ async fn read_mode_shows_the_held_text() {
     a.editor(EditorMsg::Hold { path: root.join(A), text: "# A\n\nthe held text".into() });
     a.send(Msg::Tick);
     assert!(rows(&a).iter().any(|row| row == "the held text"), "{:#?}", rows(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-1, BUDGET-1: the note pane holds the open document in read mode, with a version; write mode
@@ -53,7 +65,7 @@ async fn write_mode_goes_on_from_the_held_version() {
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().editor().version(), held, "write mode keeps the version of read mode");
     assert!(a.docs.writer().editor().anchor.is_none(), "no selection");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-1, UNDO-6: a change of the file in read mode is the new text of the held document, with a
@@ -73,7 +85,7 @@ async fn a_change_of_the_file_in_read_mode_is_the_new_held_text() {
     a.editor(EditorMsg::External { path: root.join(A), text: "# A\n\nnew".into() });
     assert_eq!(a.docs.writer().editor().version(), changed, "the same text: no new version");
     assert!(rows(&a).iter().any(|row| row == "new"), "{:#?}", rows(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-1, FAIL-1 (D1-1 of review part 1): `esc` after an empty last line in write mode, then a
@@ -91,9 +103,9 @@ async fn esc_after_an_empty_last_line_draws() {
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 80, 30);
-    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
+    let shown = fit::shown(&a, editor::Pass::Front);
     assert_eq!(shown.rows.len(), a.docs.writer().editor().lines.len(), "a row for each line of the held text");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-6, UNDO-12, DOC-1: the save trims the end of the text; write mode again goes on from the
@@ -115,7 +127,7 @@ async fn a_trimmed_save_is_no_change_of_another_writer() {
     assert!(!a.docs.writer().editor().external_next(), "the next undo is the edit of the user");
     ctrl(&mut a, 'z');
     assert!(!a.docs.writer().asks_external(), "no question about another writer");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-2: the key of the rows names the model that holds the text: a second start in the same
@@ -128,7 +140,7 @@ async fn a_second_start_shows_its_own_text() {
     first.open_file(root.join(A));
     first.send(Msg::Tick);
     assert!(draw(&mut first, 80, 30).iter().any(|row| row.contains("first run")));
-    std::fs::write(root.join(A), "# A\n\nsecond run\n").unwrap();
+    fs::write(root.join(A), "# A\n\nsecond run\n").unwrap();
     let mut second = app(&root);
     second.send(Msg::Resize { width: 80, height: 30 });
     second.open_file(root.join(A));
@@ -136,7 +148,7 @@ async fn a_second_start_shows_its_own_text() {
     assert_eq!(second.docs.writer().editor().version(), first.docs.writer().editor().version(), "the same version");
     let screen = draw(&mut second, 80, 30);
     assert!(screen.iter().any(|row| row.contains("second run")), "{}", screen.join("\n"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-6, DOC-2: the rows of write mode name the model that holds the text: two apps in one
@@ -162,14 +174,14 @@ async fn two_apps_in_write_mode_draw_their_own_rows() {
     assert_ne!(second.docs.writer().editor().text(), first.docs.writer().editor().text());
     assert!(screen.contains("BBBB") && !screen.contains("AAAA"), "{screen}");
     assert!(screen.contains("#bravo") && !screen.contains("#alpha"), "the tags of its own text: {screen}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The head of the note pane of `a` as the key of read mode has it now, with no fit.
-fn head_now(a: &zendo::runtime::Driver) -> String {
-    let note = zendo::core::app::info::note(a).expect("the note").clone();
-    let area = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).note_area().expect("the note pane");
-    zendo::core::ui::read_key(a, zendo::core::editor::Pass::Front, &note, usize::from(zendo::core::ui::read_area(a, area).1.width)).1.join("\n")
+fn head_now(a: &Driver) -> String {
+    let note = info::note(a).expect("the note").clone();
+    let area = ui::layout(a, editor::Pass::Front).note_area().expect("the note pane");
+    ui::read_key(a, editor::Pass::Front, &note, usize::from(ui::read_area(a, area).1.width)).1.join("\n")
 }
 
 // DOC-2, BUDGET-1 (D21-4): the head takes the tags of the model only while the model is of the
@@ -186,10 +198,10 @@ async fn the_head_has_the_tags_of_a_new_text_before_the_model_takes_it() {
     assert!(screen.contains("#alpha"), "{screen}");
     let path = root.join(A);
     // The head as the fit of the model asks for it, after the new text and before the model.
-    a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(zendo::core::editor::Msg::Hold { path, text: "# Idea\n\nBBBB #bravo".into() }), app.now));
+    a.alone(|app, _| docs::Docs::update(&mut app.docs, docs::Msg::Editor(EditorMsg::Hold { path, text: "# Idea\n\nBBBB #bravo".into() }), app.now));
     let head = head_now(&a);
     assert!(head.contains("#bravo") && !head.contains("#alpha"), "the head of the new text: {head}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-6, DOC-2 (D21-3): while the model is of an earlier version of the text of write mode, the
@@ -207,7 +219,7 @@ async fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
         draw(&mut a, 80, 30);
         let text = line.to_string();
         // The head as the fit of the model asks for it, after the edit and before the model.
-        a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(zendo::core::editor::Msg::Line { row: 2, text }), app.now));
+        a.alone(|app, _| docs::Docs::update(&mut app.docs, docs::Msg::Editor(EditorMsg::Line { row: 2, text }), app.now));
         let head = head_now(&a);
         (a, head)
     };
@@ -216,7 +228,7 @@ async fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
     let (second, head) = write("BBBB #bravo");
     assert_eq!(second.docs.writer().editor().version(), first.docs.writer().editor().version(), "the same version");
     assert!(head.contains("#bravo") && !head.contains("#alpha"), "the tags of its own text: {head}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-6, FLOAT-1: two floats opened at the same time each show their own text: the rows of write
@@ -229,7 +241,7 @@ async fn two_floats_opened_at_one_time_show_their_own_text() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let at = a.now.local;
-    let float = |a: &mut zendo::runtime::Driver, typed: &str| {
+    let float = |a: &mut Driver, typed: &str| {
         a.editor(EditorMsg::OpenFloat { at, error: None });
         typ(a, typed);
         let screen = draw(a, 80, 30).join("\n");
@@ -239,7 +251,7 @@ async fn two_floats_opened_at_one_time_show_their_own_text() {
     assert!(float(&mut a, "AAAA").contains("AAAA"));
     let screen = float(&mut a, "BBBB");
     assert!(screen.contains("BBBB") && !screen.contains("AAAA"), "{screen}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-1, TEXT-2: a paste whose text comes after write mode ended changes no text of read mode.
@@ -255,11 +267,11 @@ async fn a_late_paste_changes_no_text_of_read_mode() {
     a.send(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None });
     assert_eq!(a.docs.writer().editor().text(), before, "read mode keeps its text");
     assert!(!rows(&a).iter().any(|row| row.contains("PASTED")));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A click at `x`, `y` of the screen.
-fn click(a: &mut zendo::runtime::Driver, x: u16, y: u16) {
+fn click(a: &mut Driver, x: u16, y: u16) {
     use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
         a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
@@ -279,8 +291,8 @@ async fn the_task_click_takes_the_held_text() {
     let y = screen.iter().position(|row| row.contains('☐')).expect("the box of the task");
     let x = screen[y].chars().position(|c| c == '☐').unwrap();
     click(&mut a, x as u16, y as u16);
-    assert_eq!(std::fs::read_to_string(root.join(A)).unwrap(), "# A\n\nheld line\n\n- [x] milk\n", "the task of the held text");
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(fs::read_to_string(root.join(A)).unwrap(), "# A\n\nheld line\n\n- [x] milk\n", "the task of the held text");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-1: write mode starts on the text that read mode shows.
@@ -294,7 +306,7 @@ async fn write_mode_starts_on_the_held_text() {
     a.editor(EditorMsg::Hold { path: root.join(A), text: "# A\n\nthe held text".into() });
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().editor().text(), "# A\n\nthe held text");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // UNDO-6, DOC-1: a document that opens while write mode runs saves it; the note pane then holds
@@ -314,7 +326,7 @@ async fn an_open_in_write_mode_holds_the_saved_text() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert!(!a.docs.writer().editor().external_next(), "the next undo is the edit of the user");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: `the_cursor_stays_on_its_symbol_after_a_resize`: the cursor on a symbol in the third row
@@ -332,8 +344,8 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
     let first = shown.iter().position(|row| row.starts_with("w0 ")).expect("the paragraph");
     let row = first + 2;
     let col = shown[row].find("w").expect("a word in the third row") + 1;
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
-    let symbol = |a: &zendo::runtime::Driver| {
+    a.reader(read::Msg::Place { row, col });
+    let symbol = |a: &Driver| {
         let (row, col) = (a.docs.writer().view().row(), a.docs.writer().view().col());
         let text = &rows(a)[row];
         let start = text[..text.char_indices().nth(col).map_or(text.len(), |(i, _)| i)].rfind(' ').map_or(0, |i| i + 1);
@@ -343,7 +355,7 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
     a.send(Msg::Resize { width: 60, height: 40 });
     assert_ne!(rows(&a)[a.docs.writer().view().row()], shown[row], "the wrap changed");
     assert_eq!(symbol(&a), before, "the cursor is on the same word");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4, NOTE-31: `esc` after an edit puts the read cursor where the write cursor was: the new
@@ -356,7 +368,7 @@ async fn esc_after_an_edit_keeps_the_place_of_write_mode() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let first = rows(&a).iter().position(|row| row.starts_with("first")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 2 });
+    a.reader(read::Msg::Place { row: first, col: 2 });
     key(&mut a, KeyCode::Char('i'));
     (0..4).for_each(|_| key(&mut a, KeyCode::Down));
     key(&mut a, KeyCode::Home);
@@ -364,7 +376,7 @@ async fn esc_after_an_edit_keeps_the_place_of_write_mode() {
     key(&mut a, KeyCode::Esc);
     let row = a.docs.writer().view().row();
     assert!(rows(&a)[row].starts_with("Xthird"), "the read cursor is on the edit: {:?}", rows(&a)[row]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: the selection keeps its text after a resize, and a cursor on the title of the head keeps
@@ -378,22 +390,22 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let first = rows(&a).iter().position(|row| row.starts_with("w0 ")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 4 });
-    a.reader(zendo::core::editor::read::Msg::Select);
-    a.reader(zendo::core::editor::read::Msg::Place { row: first + 2, col: 6 });
-    let words = |a: &zendo::runtime::Driver| a.docs.writer().view().selection_text(&rows(a), &[]).split_whitespace().collect::<Vec<_>>().join(" ");
+    a.reader(read::Msg::Place { row: first, col: 4 });
+    a.reader(read::Msg::Select);
+    a.reader(read::Msg::Place { row: first + 2, col: 6 });
+    let words = |a: &Driver| a.docs.writer().view().selection_text(&rows(a), &[]).split_whitespace().collect::<Vec<_>>().join(" ");
     let selected = words(&a);
     a.send(Msg::Resize { width: 60, height: 40 });
     assert_eq!(words(&a), selected, "the same text is selected");
-    a.reader(zendo::core::editor::read::Msg::Unselect);
-    a.reader(zendo::core::editor::read::Msg::Place { row: 0, col: 0 });
+    a.reader(read::Msg::Unselect);
+    a.reader(read::Msg::Place { row: 0, col: 0 });
     a.send(Msg::Resize { width: 100, height: 40 });
     assert_eq!(a.docs.writer().view().row(), 0, "the cursor on the title stays on it");
-    a.reader(zendo::core::editor::read::Msg::Select);
-    a.reader(zendo::core::editor::read::Msg::Place { row: first + 1, col: 2 });
+    a.reader(read::Msg::Select);
+    a.reader(read::Msg::Place { row: first + 1, col: 2 });
     a.send(Msg::Resize { width: 60, height: 40 });
     assert_eq!(a.docs.writer().view().anchor().map(|(row, _)| row), Some(0), "the other end on the title stays on it");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: a placement that puts the read cursor on the rows position of its old place is a move
@@ -407,7 +419,7 @@ async fn a_placement_on_the_old_position_is_a_move() {
     a.focus_on(Focus::Note);
     // A line added in a paragraph: the lines after it move, their rows do not.
     let short = rows(&a).iter().position(|row| row.starts_with("short")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: short, col: 2 });
+    a.reader(read::Msg::Place { row: short, col: 2 });
     key(&mut a, KeyCode::Char('i'));
     a.editor(EditorMsg::Cursor { row: 2, col: 3 });
     key(&mut a, KeyCode::Enter);
@@ -417,7 +429,7 @@ async fn a_placement_on_the_old_position_is_a_move() {
     key(&mut a, KeyCode::Esc);
     let row = a.docs.writer().view().row();
     assert!(rows(&a)[row].starts_with("short"), "the read cursor is on the line of the write cursor: {:?}", rows(&a)[row]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: `+` with no selection opens the chat, and the note gets narrower in the same update: the
@@ -432,13 +444,13 @@ async fn the_cursor_keeps_its_word_when_the_chat_opens() {
     a.focus_on(Focus::Note);
     let row = rows(&a).iter().position(|row| row.contains("w42 ")).unwrap();
     let col = rows(&a)[row].chars().collect::<String>().find("w42 ").unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
-    let word = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
+    a.reader(read::Msg::Place { row, col });
+    let word = |a: &Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
     assert_eq!(word(&a), "w42");
     key(&mut a, KeyCode::Char('+'));
     assert!(a.docs.writer().view().anchor().is_none(), "no selection");
     assert_eq!(word(&a), "w42", "the cursor stays on its word");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: `+` with a selection adds it to the chat and ends it while the note gets narrower: the
@@ -451,20 +463,20 @@ async fn an_ended_selection_stays_ended_when_the_chat_opens() {
     a.send(Msg::Resize { width: 90, height: 40 });
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    let at = |a: &zendo::runtime::Driver, word: &str| {
+    let at = |a: &Driver, word: &str| {
         let row = rows(a).iter().position(|row| row.contains(&format!("{word} "))).unwrap();
         (row, rows(a)[row].find(&format!("{word} ")).unwrap())
     };
     let (row, col) = at(&a, "w30");
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
-    a.reader(zendo::core::editor::read::Msg::Select);
+    a.reader(read::Msg::Place { row, col });
+    a.reader(read::Msg::Select);
     let (row, col) = at(&a, "w42");
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('+'));
     assert_eq!(a.docs.writer().view().anchor(), None, "the selection ended");
     let word = rows(&a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
     assert_eq!(word, "w42", "the cursor stays on its word");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4, FILES-54: the place where the user left a document is a place in its text: the next
@@ -473,7 +485,7 @@ async fn an_ended_selection_stays_ended_when_the_chat_opens() {
 async fn the_left_place_is_a_place_in_the_text() {
     let words: String = (0..80).map(|n| format!("w{n} ")).collect();
     let root = repo("doc-text-left-place", &[(A, &format!("# A\n\n{}\n", words.trim_end()))]);
-    let word = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
+    let word = |a: &Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
     {
         let mut a = app(&root);
         a.send(Msg::Resize { width: 100, height: 40 });
@@ -481,7 +493,7 @@ async fn the_left_place_is_a_place_in_the_text() {
         a.focus_on(Focus::Note);
         let row = rows(&a).iter().position(|row| row.contains("w42 ")).unwrap();
         let col = rows(&a)[row].find("w42 ").unwrap();
-        a.reader(zendo::core::editor::read::Msg::Place { row, col });
+        a.reader(read::Msg::Place { row, col });
         a.tick();
         a.tick();
         assert_eq!(word(&a), "w42");
@@ -492,7 +504,7 @@ async fn the_left_place_is_a_place_in_the_text() {
     a.tick();
     a.send(Msg::Resize { width: 60, height: 40 });
     assert_eq!(word(&a), "w42", "the same word in another width");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4, FILES-54: across a start in another width, the read cursor keeps its row on the screen
@@ -502,9 +514,9 @@ async fn the_left_place_is_a_place_in_the_text() {
 async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     let words: String = (0..600).map(|n| format!("w{n} ")).collect();
     let root = repo("doc-text-left-row", &[(A, &format!("# A\n\n{}\n", words.trim_end())), (B, "# B\n\nbee\n")]);
-    let word = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
-    let y = |a: &zendo::runtime::Driver| a.docs.writer().view().row() - a.docs.writer().view().scroll();
-    let start = |root: &std::path::Path, width: u16| {
+    let word = |a: &Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
+    let y = |a: &Driver| a.docs.writer().view().row() - a.docs.writer().view().scroll();
+    let start = |root: &Path, width: u16| {
         let mut a = app(root);
         a.tick();
         a.send(Msg::Resize { width, height: 30 });
@@ -516,8 +528,8 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
         a.focus_on(Focus::Note);
         let row = rows(&a).iter().position(|row| row.contains("w300 ")).unwrap();
         let col = rows(&a)[row].find("w300 ").unwrap();
-        a.reader(zendo::core::editor::read::Msg::Jump(row));
-        a.reader(zendo::core::editor::read::Msg::Place { row, col });
+        a.reader(read::Msg::Jump(row));
+        a.reader(read::Msg::Place { row, col });
         (0..2).for_each(|_| a.tick());
         assert!(y(&a) < 10, "the cursor near the top of the screen: {}", y(&a));
         a.quit();
@@ -526,14 +538,14 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     };
     let mut a = start(&root, 34);
     assert_eq!((word(&a), y(&a)), ("w300".to_string(), left), "the word on the same row of the screen");
-    a.reader(zendo::core::editor::read::Msg::Place { row: 0, col: 0 });
+    a.reader(read::Msg::Place { row: 0, col: 0 });
     (0..2).for_each(|_| a.tick());
     a.quit();
     assert!(a.settle_quit());
     let mut a = start(&root, 100);
     assert_eq!(a.docs.writer().view().row(), 0, "the cursor on the title stays on it");
     let row = rows(&a).iter().position(|row| row.contains("w300 ")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
+    a.reader(read::Msg::Place { row, col: 0 });
     (0..2).for_each(|_| a.tick());
     a.open_file(root.join(B));
     a.quit();
@@ -541,7 +553,7 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     let a = start(&root, 100);
     assert_eq!(a.docs.library_view().current, Some(root.join(B)).as_ref());
     assert_eq!(a.docs.writer().view().row(), 0, "B takes no place of A");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: a new text of the document keeps the read cursor on its line where the line is still
@@ -554,13 +566,13 @@ async fn a_new_text_keeps_the_cursor_on_its_line() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let row = rows(&a).iter().position(|row| row == "gamma").unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row, col: 2 });
+    a.reader(read::Msg::Place { row, col: 2 });
     a.send(Msg::Tick);
     a.editor(EditorMsg::External { path: root.join(A), text: "# A\n\nnew\n\nlines\n\nalpha\n\nbeta\n\ngamma".into() });
     a.send(Msg::Tick);
     assert_eq!(rows(&a)[a.docs.writer().view().row()], "gamma", "the cursor moved with its line");
     assert_eq!(a.docs.writer().view().col(), 2);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: a read cursor on the bullet of an item keeps it after a new wrap.
@@ -572,13 +584,13 @@ async fn a_cursor_on_a_bullet_keeps_it_after_a_resize() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let row = rows(&a).iter().position(|row| row.contains("second")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
+    a.reader(read::Msg::Place { row, col: 0 });
     a.send(Msg::Tick);
     a.send(Msg::Resize { width: 60, height: 30 });
     let row = a.docs.writer().view().row();
     assert!(rows(&a)[row].contains("second"), "{:?}", rows(&a)[row]);
     assert_eq!(a.docs.writer().view().col(), 0, "on the bullet");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: a cursor on the indent of a wrapped item keeps its word over new wraps: the decoration
@@ -592,15 +604,15 @@ async fn a_cursor_on_the_indent_of_a_wrapped_item_keeps_its_word() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let first = rows(&a).iter().position(|row| row.contains("i0 ")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: first + 1, col: 0 });
+    a.reader(read::Msg::Place { row: first + 1, col: 0 });
     a.send(Msg::Tick);
-    let next = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).skip_while(|c| !c.is_alphanumeric()).take_while(|c| *c != ' ').collect::<String>();
+    let next = |a: &Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).skip_while(|c| !c.is_alphanumeric()).take_while(|c| *c != ' ').collect::<String>();
     let word = next(&a);
     for width in [110, 90, 130, 70] {
         a.send(Msg::Resize { width, height: 30 });
         assert_eq!(next(&a), word, "at {width} columns");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-4: a selection from the bullet of an item keeps its other end on that bullet over a new
@@ -613,17 +625,17 @@ async fn the_other_end_on_a_bullet_goes_with_its_item() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let item = rows(&a).iter().position(|row| row.contains("second")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: item, col: 0 });
-    a.reader(zendo::core::editor::read::Msg::Select);
+    a.reader(read::Msg::Place { row: item, col: 0 });
+    a.reader(read::Msg::Select);
     let after = rows(&a).iter().position(|row| row.starts_with("after")).unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row: after, col: 4 });
+    a.reader(read::Msg::Place { row: after, col: 4 });
     a.send(Msg::Tick);
     a.editor(EditorMsg::External { path: root.join(A), text: "# A\n\nnew\n\nlines\n\n- the first item\n- the second item\n\nafter the list".into() });
     a.send(Msg::Resize { width: 60, height: 30 });
     let anchor = a.docs.writer().view().anchor().expect("the selection stays");
     assert!(rows(&a)[anchor.0].contains("second"), "the other end on its item: {:?}", rows(&a)[anchor.0]);
     assert_eq!(anchor.1, 0, "on the bullet");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // NOTE-28, NOTE-31: the read cursor on a bar of a wrapped code line goes to that bar in write mode:
@@ -641,11 +653,11 @@ async fn the_cursor_on_a_bar_of_code_keeps_it_in_write_mode() {
     let bar_rows: Vec<usize> = rows(&a).iter().enumerate().filter(|(_, row)| row.starts_with(' ') && row.trim_start().starts_with('│')).map(|(i, _)| i).collect();
     let row = *bar_rows.get(1).unwrap_or_else(|| panic!("a wrapped row that starts with spaces and a bar: {:#?}", rows(&a)));
     let col = rows(&a)[row].chars().position(|c| c == '│').unwrap();
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
     let e = a.docs.writer().editor();
     assert_eq!(e.lines[e.row].chars().nth(e.col), Some('│'), "the write cursor on the bar: {}, {}", e.row, e.col);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-7, BUDGET-1: a move of the cursor to another line in write mode renders again only the
@@ -668,7 +680,7 @@ async fn a_line_move_in_write_mode_renders_two_blocks() {
     let before = blocks_made(&a);
     a.send(Msg::Tick);
     assert_eq!(blocks_made(&a), before, "a tick renders no block");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-7, MODEL-7, BUDGET-1: the rows of write mode come from the model: each ask of the same text,
@@ -678,7 +690,7 @@ async fn a_line_move_in_write_mode_renders_two_blocks() {
 async fn the_rows_of_write_mode_are_found_with_no_render() {
     let (root, mut a) = long_note_in_write_mode("doc-text-write-memo");
     typ(&mut a, "x");
-    let written = |a: &zendo::runtime::Driver| zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows"));
+    let written = |a: &Driver| ui::write_plan(a, editor::Pass::Front, ui::layout(a, editor::Pass::Front).editor_area().expect("write mode shows"));
     let made = blocks_made(&a);
     let plan = written(&a);
     draw(&mut a, 80, 50);
@@ -688,7 +700,7 @@ async fn the_rows_of_write_mode_are_found_with_no_render() {
     assert_eq!(again.vx + 1, plan.vx, "the cursor moved in its row");
     typ(&mut a, "y");
     assert!(blocks_made(&a) > made, "a new version renders its block");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BUDGET-1, DOC-7: a found result of write mode, and a move of the cursor, hash no line of the
@@ -701,10 +713,10 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
     typ(&mut a, "x #tag");
     draw(&mut a, 80, 50);
     let size = a.docs.writer().editor().text().len();
-    let (lines, bytes) = (zendo::core::ui::lines_hashed(), zendo::core::ui::bytes_hashed());
-    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
-    let _ = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
-    let small = |what: &str| assert!(zendo::core::ui::bytes_hashed() - bytes < size / 8, "{what} hashes no text of the size of the note");
+    let (lines, bytes) = (ui::lines_hashed(), ui::bytes_hashed());
+    let area = ui::layout(&a, editor::Pass::Front).editor_area().expect("write mode shows");
+    let _ = ui::write_plan(&a, editor::Pass::Front, area);
+    let small = |what: &str| assert!(ui::bytes_hashed() - bytes < size / 8, "{what} hashes no text of the size of the note");
     small("a found result");
     for code in [KeyCode::Left, KeyCode::Left, KeyCode::Right] {
         key(&mut a, code);
@@ -715,8 +727,8 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
         key(&mut a, code);
         draw(&mut a, 80, 50);
     }
-    assert_eq!(zendo::core::ui::lines_hashed(), lines, "the moves and their draws hash no line of the editor");
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(ui::lines_hashed(), lines, "the moves and their draws hash no line of the editor");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-9, DOC-12: `a_document_of_each_size_opens_through_one_command`: with a note open, the open of
@@ -733,12 +745,12 @@ async fn a_document_of_each_size_opens_through_one_command() {
         a.send(Msg::Resize { width: 80, height: 30 });
         a.open_file(root.join(A));
         a.tick();
-        a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(BIG)));
+        a.alone(|app, cmds| files::open_file(app, cmds, root.join(BIG)));
         let opens: Vec<(String, bool)> = a
             .waiting()
             .iter()
             .filter_map(|c| match c {
-                zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { path, text, .. })) => Some((path.display().to_string(), text.is_none())),
+                core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { path, text, .. })) => Some((path.display().to_string(), text.is_none())),
                 _ => None,
             })
             .collect();
@@ -750,7 +762,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
             a.tick();
             assert_eq!(a.docs.library_view().current, Some(&root.join(BIG)), "the answer opens B");
         }
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root);
     }
     assert_eq!(asked, [1, 1], "the same command for each size");
 }
@@ -771,10 +783,10 @@ async fn an_open_wraps_each_block_once() {
             a.open_file(root.join(file));
             a.tick();
             assert_eq!(a.docs.library_view().current, Some(&root.join(file)));
-            let mut fresh = if is_code { zendo::text::markdown::Kept::code("rs") } else { zendo::text::markdown::Kept::new(true) };
-            fresh.update(&zendo::text::markdown::plain(&text), 40, None);
+            let mut fresh = if is_code { markdown::Kept::code("rs") } else { markdown::Kept::new(true) };
+            fresh.update(&markdown::plain(&text), 40, None);
             assert_eq!(a.docs.writer().renders(), fresh.renders(), "{file} at {width}: each block once");
-            let _ = std::fs::remove_dir_all(&root);
+            let _ = fs::remove_dir_all(&root);
         }
     }
 }
@@ -809,7 +821,7 @@ async fn a_key_in_a_code_file_renders_only_its_line() {
     draw(&mut a, 120, 50);
     assert_eq!(a.docs.writer().renders() - renders, 1, "the model renders the changed line only");
     assert_eq!(a.docs.writer().live_renders() - lives, 1, "and the changed line live once");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-9, BUDGET-1: an open at a line of the file puts the cursor there from the rows of the
@@ -826,7 +838,7 @@ async fn an_open_at_a_line_renders_no_rows_on_the_loop() {
     a.tick();
     assert_eq!(a.docs.library_view().current, Some(&root.join("other/b.md")));
     assert!(a.docs.writer().view().row() > 20, "the cursor at the line: {}", a.docs.writer().view().row());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-9: the blocks that the open built come to the model, and the model wraps no block of them
@@ -838,24 +850,24 @@ async fn the_model_takes_the_blocks_of_the_open() {
     a.send(Msg::Resize { width: 80, height: 30 });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
+    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
     let (ticket, width) = a
         .waiting()
         .iter()
         .find_map(|c| match c {
-            zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket, wrap, .. })) => Some((*ticket, wrap.width(""))),
+            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, wrap, .. })) => Some((*ticket, wrap.width(""))),
             _ => None,
         })
         .expect("the open asks for one command");
-    let body = std::fs::read_to_string(root.join(B)).unwrap();
-    let mut kept = zendo::text::markdown::Kept::new(true);
-    kept.update(&zendo::text::markdown::plain(&body), width / 2, None);
-    kept.update(&zendo::text::markdown::plain(&body), width, None);
+    let body = fs::read_to_string(root.join(B)).unwrap();
+    let mut kept = markdown::Kept::new(true);
+    kept.update(&markdown::plain(&body), width / 2, None);
+    kept.update(&markdown::plain(&body), width, None);
     let made = kept.renders();
-    a.send(Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Opened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)), refused: None })));
+    a.send(Msg::docs(library::News::Opened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)), refused: None }));
     assert_eq!(a.docs.library_view().current, Some(&root.join(B)), "the answer opens B");
     assert_eq!(a.docs.writer().renders(), made, "no block is wrapped again");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-12: write mode that starts while another file opens is on the document that shows, and the
@@ -868,18 +880,18 @@ async fn write_mode_while_a_file_opens_keeps_the_shown_document() {
     a.open_file(root.join(A));
     a.tick();
     a.focus_on(Focus::Note);
-    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
+    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
     key(&mut a, KeyCode::Char('i'));
     a.tick();
     assert_eq!((a.docs.writer().path(), a.docs.library_view().current), (Some(&root.join(A)), Some(&root.join(A))), "write mode and the open document are A");
     assert_eq!(a.docs.library_view().opening, None, "the open of B is dropped");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The screen at `after` the time of the model, as text, and its buffer.
-fn screen_at(a: &mut zendo::runtime::Driver, after: std::time::Duration) -> (String, ratatui::buffer::Buffer) {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-    let at = zendo::runtime::clock::at(a.now.instant + after);
+fn screen_at(a: &mut Driver, after: Duration) -> (String, Buffer) {
+    let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    let at = clock::at(a.now.instant + after);
     term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
     let buffer = term.backend().buffer().clone();
     (buffer.content().iter().map(|c| c.symbol()).collect(), buffer)
@@ -895,24 +907,24 @@ async fn the_name_of_a_document_that_loads_shimmers() {
     a.send(Msg::Resize { width: 100, height: 30 });
     a.open_file(root.join(A));
     a.tick();
-    a.step(|app, _| zendo::core::app::info::flash(app, "a message"));
-    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(BIG)));
-    let ms = std::time::Duration::from_millis;
+    a.step(|app, _| info::flash(app, "a message"));
+    a.alone(|app, cmds| files::open_file(app, cmds, root.join(BIG)));
+    let ms = Duration::from_millis;
     assert!(!screen_at(&mut a, ms(50)).0.contains(BIG), "no name before 100 ms");
     assert!(screen_at(&mut a, ms(150)).0.contains(&format!("{BIG} · a message")), "the name shows before a message");
     let ((first, one), (second, two)) = (screen_at(&mut a, ms(150)), screen_at(&mut a, ms(330)));
     assert!(first.contains(BIG), "the name after 100 ms");
     assert_eq!(first, second, "the same text");
     assert_ne!(one, two, "the style moves with the time");
-    assert!(zendo::core::app::wake::frame_wait(&a).is_some(), "frames while it loads");
+    assert!(wake::frame_wait(&a).is_some(), "frames while it loads");
     for after in [99, 150] {
-        let _ = a.commands_of(Msg::Tick, zendo::runtime::clock::at(a.now.instant + ms(after)));
-        assert_eq!(zendo::core::app::wake::frame_wait(&a), Some(ms(60)), "a frame each 60 ms after a message at {after} ms, not a loop");
+        let _ = a.commands_of(Msg::Tick, clock::at(a.now.instant + ms(after)));
+        assert_eq!(wake::frame_wait(&a), Some(ms(60)), "a frame each 60 ms after a message at {after} ms, not a loop");
     }
     a.tick();
     assert_eq!(a.docs.library_view().opening, None, "the answer came");
-    assert!(zendo::core::app::wake::frame_wait(&a).is_none(), "no frames after the answer");
-    let _ = std::fs::remove_dir_all(&root);
+    assert!(wake::frame_wait(&a).is_none(), "no frames after the answer");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-14, BUDGET-1: a new width while a document loads asks for a new wrap, with a new ticket,
@@ -927,32 +939,32 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     a.send(Msg::Resize { width: 120, height: 30 });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(LOADS)));
-    let open = |cmds: &[zendo::core::app::Cmd]| cmds.iter().find_map(|c| if let zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket, wrap, .. })) = c { Some((*ticket, wrap.width(""))) } else { None });
+    a.alone(|app, cmds| files::open_file(app, cmds, root.join(LOADS)));
+    let open = |cmds: &[core_app::Cmd]| cmds.iter().find_map(|c| if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, wrap, .. })) = c { Some((*ticket, wrap.width(""))) } else { None });
     let (first, wide) = open(a.waiting()).expect("the open");
     let start = a.now.instant;
-    let at = |ms: u64| zendo::runtime::clock::at(start + std::time::Duration::from_millis(ms));
+    let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let asked: Vec<_> = [(90u16, 10u64), (80, 20), (70, 30)].into_iter().filter_map(|(width, ms)| open(&a.commands_of(Msg::Resize { width, height: 30 }, at(ms)))).collect();
     assert!(asked.is_empty(), "no ask while the width changes: {asked:?}");
     assert_eq!(open(&a.commands_of(Msg::Resize { width: 70, height: 20 }, at(60))), None, "another height asks for no wrap");
     let (again, narrow) = open(&a.commands_of(Msg::Tick, at(200))).expect("one new wrap once the width stays");
     assert!(again > first && narrow < wide, "a new ticket at the new width: {first} {wide} → {again} {narrow}");
-    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.to_vec();
+    let shown = fit::shown(&a, editor::Pass::Front).text.to_vec();
     let row = a.docs.writer().view().row();
     key(&mut a, KeyCode::Down);
     assert_eq!(a.docs.library_view().current, Some(&root.join(A)), "the answer of the old wrap does not open it");
     assert_eq!(a.docs.writer().view().row(), row + 1, "the cursor moves on the rows that show");
     let scroll = a.docs.writer().view().scroll();
     assert!(shown[scroll..(scroll + 20).min(shown.len())].iter().all(|r| r.chars().count() <= narrow + 4), "the rows that show have the new width");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The rows of a new parse of the text of the editor at the width of write mode, with no line as
 /// source.
-fn fresh_rows(a: &zendo::runtime::Driver) -> Vec<String> {
-    let src = zendo::text::markdown::plain(&a.docs.writer().editor().lines.join("\n"));
-    let width = zendo::core::app::fit::text_width(a);
-    let r = zendo::text::markdown::render_live(&src, width, &zendo::core::ui::theme::THEMES[0], None);
+fn fresh_rows(a: &Driver) -> Vec<String> {
+    let src = markdown::plain(&a.docs.writer().editor().lines.join("\n"));
+    let width = fit::text_width(a);
+    let r = markdown::render_live(&src, width, &theme::THEMES[0], None);
     r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect()
 }
 
@@ -982,7 +994,7 @@ async fn write_mode_keeps_the_rows_in_the_model() {
     a.send(Msg::Resize { width: 60, height: 30 });
     let (rows, fresh) = (kept(&a).text.to_vec(), fresh_rows(&a));
     assert_eq!(rows[..screen], fresh[..screen], "the rows of the screen at the new width");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-14, BUDGET-1: a code file that loads in a pane wider than its code width asks for no new
@@ -994,18 +1006,18 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     a.send(Msg::Resize { width: 220, height: 30 });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("src/x.rs")));
+    a.alone(|app, cmds| files::open_file(app, cmds, root.join("src/x.rs")));
     let start = a.now.instant;
-    let at = |ms: u64| zendo::runtime::clock::at(start + std::time::Duration::from_millis(ms));
+    let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let _ = a.commands_of(Msg::Resize { width: 200, height: 30 }, at(10));
     let asked = a.commands_of(Msg::Tick, at(400));
-    assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { .. })))), "the same code column asks nothing");
-    let _ = std::fs::remove_dir_all(&root);
+    assert!(!asked.iter().any(|c| matches!(c, core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. })))), "the same code column asks nothing");
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A note of 10,000 lines of short paragraphs, in write mode on a screen of 50 rows, with the
 /// cursor on the blank line in the fifth row of the screen.
-fn long_note_in_write_mode(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn long_note_in_write_mode(name: &str) -> (PathBuf, Driver) {
     let paragraphs: String = (0..5000).map(|i| format!("paragraph {i}\n\n")).collect();
     let root = repo(name, &[(A, &format!("# A\n\n{paragraphs}"))]);
     let mut a = app(&root);
@@ -1026,16 +1038,16 @@ fn long_note_in_write_mode(name: &str) -> (std::path::PathBuf, zendo::runtime::D
 
 /// The rows of the document that the model keeps: the geometry of read mode, the rows of the blocks
 /// of write mode, which has no geometry.
-fn kept(a: &zendo::runtime::Driver) -> std::rc::Rc<zendo::core::editor::Geometry> {
+fn kept(a: &Driver) -> Rc<editor::Geometry> {
     let d = a.docs.writer().document().expect("the model keeps the rows");
-    if a.docs.writer().mode() != zendo::core::app::Mode::Write {
-        return std::rc::Rc::clone(d.geometry());
+    if a.docs.writer().mode() != Mode::Write {
+        return Rc::clone(d.geometry());
     }
     let head = d.head_rows();
     let text = d.head().iter().cloned().chain(d.kept().text()).collect();
     let rows = d.kept().rows().iter().map(|r| r + head).collect();
-    let code = std::iter::repeat_n(false, head).chain(d.kept().code_rows()).collect();
-    std::rc::Rc::new(zendo::core::editor::Geometry { text, rows, code, head, ..Default::default() })
+    let code = iter::repeat_n(false, head).chain(d.kept().code_rows()).collect();
+    Rc::new(editor::Geometry { text, rows, code, head, ..Default::default() })
 }
 
 // DOC-10: a code fence opened in the fifth row of the screen makes the rows of the screen code;
@@ -1046,7 +1058,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
     let before = a.docs.writer().renders();
     typ(&mut a, "``");
     let at = a.now;
-    let cmds = a.commands_of(Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('`'), ratatui::crossterm::event::KeyModifiers::NONE)), at);
+    let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('`'), event::KeyModifiers::NONE)), at);
     let row = a.docs.writer().editor().row;
     assert_eq!(a.docs.writer().editor().lines[row], "```");
     let made = a.docs.writer().renders() - before;
@@ -1059,7 +1071,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
     for page in 0..3 {
         let before = a.docs.writer().renders();
         let at = a.now;
-        let cmds = a.commands_of(Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::PageDown, ratatui::crossterm::event::KeyModifiers::NONE)), at);
+        let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::PageDown, event::KeyModifiers::NONE)), at);
         assert!(cmds.is_empty(), "page {page}: no command: {cmds:?}");
         let made = a.docs.writer().renders() - before;
         assert!(made <= 60, "page {page}: the blocks that come into the screen and the margin: {made}");
@@ -1068,7 +1080,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
         assert!(d.kept().current_in(body.clone()), "page {page}: the rows of the screen are current: {body:?}");
         assert!(kept(&a).code.to_vec()[body].iter().all(|c| *c), "page {page}: the rows of the screen are code");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-17, DOC-18, DOC-26: a code fence opened, and closed again under its opener, renders no block
@@ -1096,7 +1108,7 @@ async fn a_closed_fence_keeps_the_rows_of_the_tail() {
     let tail = shown.text.len() - 200;
     assert_eq!(rows.text.to_vec()[rows.text.len() - tail..], shown.text.to_vec()[shown.text.len() - tail..], "the tail has the rows of before");
     assert_eq!(rows.text, fresh_rows(&a), "the rows of a new parse");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-2, DOC-7, BUDGET-1: in write mode no reader takes the rows of the whole document: typed
@@ -1116,7 +1128,7 @@ async fn a_key_in_write_mode_makes_no_geometry() {
     draw(&mut a, 80, 50);
     read_view_is(&a, &kept(&a).text.to_vec(), "read mode has the rows that the read view draws");
     assert!(a.docs.writer().geometries() > before, "read mode makes its geometry");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-2, DOC-17 (D16-2): a code fence opened in write mode, then `esc`: read mode keeps the rows of
@@ -1129,16 +1141,16 @@ async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
     a.tick();
     let model = a.docs.writer().document().expect("the model keeps the rows").geometry().text.to_vec();
     read_view_is(&a, &model, "the rows that the read view draws");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A note of 10,000 lines of short paragraphs in read mode on a screen of 50 rows, with a recap
 /// in its head or not.
-fn long_note_with_recap(name: &str, recap: bool) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn long_note_with_recap(name: &str, recap: bool) -> (PathBuf, Driver) {
     let paragraphs: String = (0..5000).map(|i| format!("paragraph {i}\n\n")).collect();
     let root = repo(name, &[(A, &format!("# A\n\n{paragraphs}"))]);
     if recap {
-        let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+        let recap = Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
         saved(&root, |s| s.file(A).recap = Some(recap));
     }
     let mut a = app(&root);
@@ -1169,22 +1181,22 @@ async fn write_mode_renders_and_reads_only_the_window() {
     }
     draw(&mut a, 80, 50);
     let size = a.docs.writer().editor().text().len();
-    let (made, bytes) = (blocks_made(&a), zendo::core::ui::bytes_hashed());
+    let (made, bytes) = (blocks_made(&a), ui::bytes_hashed());
     typ(&mut a, "x");
     let screen = draw(&mut a, 80, 50);
     assert!(screen.iter().any(|row| row.contains("RECAP")), "the head has the recap: {screen:#?}");
     let row = a.docs.writer().editor().row;
     let line = a.docs.writer().editor().lines[row].clone();
     assert!(line.starts_with("xparagraph "), "the char typed at the start of a paragraph: {line}");
-    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
-    let plan = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
+    let area = ui::layout(&a, editor::Pass::Front).editor_area().expect("write mode shows");
+    let plan = ui::write_plan(&a, editor::Pass::Front, area);
     let y = usize::from(plan.col.y) + plan.vrow - a.docs.writer().view().scroll();
     assert!(screen[y].contains(&line), "the typed text on the row of the cursor {y}: {screen:#?}");
     let made = blocks_made(&a) - made;
     assert!(made <= 2, "the block of the cursor line, and its live render: {made}");
-    let bytes = zendo::core::ui::bytes_hashed() - bytes;
+    let bytes = ui::bytes_hashed() - bytes;
     assert!(bytes < size / 8, "the hashes read the window, not the note: {bytes} of {size}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-10, BUDGET-1: read mode of a note of 10,000 lines draws the window from the blocks of the
@@ -1201,21 +1213,21 @@ async fn read_mode_draws_only_the_window() {
     assert!(screen.contains("paragraph 1"), "the note shows: {screen}");
     let opened = blocks_made(&a) - made;
     assert!(opened <= 80, "the blocks of three screens of 50 rows, two rows each: {opened}");
-    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
-    let plan = zendo::core::ui::read_plan(&a, zendo::core::editor::Pass::Front, area);
+    let area = ui::layout(&a, editor::Pass::Front).note_area().expect("the note pane shows");
+    let plan = ui::read_plan(&a, editor::Pass::Front, area);
     let shown = plan.shown.expect("the read view shows the note");
     assert!(shown.lines.len() <= 3 * usize::from(plan.col.height), "the rows of the window: {}", shown.lines.len());
     read_view_is(&a, &kept(&a).text.to_vec(), "the window has the rows of the model");
     assert!(screen.contains("RECAP"), "the head has the recap: {screen}");
-    let colored = zendo::core::ui::rows_colored();
+    let colored = ui::rows_colored();
     view_alone(&a, 80, 50);
-    let colored = zendo::core::ui::rows_colored() - colored;
+    let colored = ui::rows_colored() - colored;
     assert!(colored <= 3 * 50, "a draw colors the rows of the window, not the 10,000 of the note: {colored}");
-    let (made, bytes, size) = (blocks_made(&a), zendo::core::ui::bytes_hashed(), a.docs.writer().editor().text().len());
+    let (made, bytes, size) = (blocks_made(&a), ui::bytes_hashed(), a.docs.writer().editor().text().len());
     key(&mut a, KeyCode::Down);
     draw(&mut a, 80, 50);
     assert_eq!(blocks_made(&a), made, "a move of the cursor renders no block");
-    let bytes = zendo::core::ui::bytes_hashed() - bytes;
+    let bytes = ui::bytes_hashed() - bytes;
     assert!(bytes < size / 8, "a move and its draw hash no text in the size of the note: {bytes} of {size}");
     for _ in 0..3 {
         let (made, scroll) = (blocks_made(&a), a.docs.writer().view().scroll());
@@ -1228,7 +1240,7 @@ async fn read_mode_draws_only_the_window() {
         let first = model[a.docs.writer().view().scroll()..].iter().find(|row| !row.is_empty()).expect("a row of text");
         assert!(screen.iter().any(|row| row.contains(first.as_str())), "the screen of the scroll shows {first}: {screen:#?}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-7, DOC-10, BUDGET-1: a move of the cursor to another line in the window renders at most two
@@ -1240,21 +1252,21 @@ async fn a_move_in_the_window_renders_at_most_two_blocks() {
     draw(&mut a, 80, 50);
     let size = a.docs.writer().editor().text().len();
     for _ in 0..12 {
-        let (before, bytes) = (blocks_made(&a), zendo::core::ui::bytes_hashed());
+        let (before, bytes) = (blocks_made(&a), ui::bytes_hashed());
         key(&mut a, KeyCode::Down);
         draw(&mut a, 80, 50);
         let made = blocks_made(&a) - before;
         assert!(made <= 2, "a move renders two blocks at most: {made}");
-        let bytes = zendo::core::ui::bytes_hashed() - bytes;
+        let bytes = ui::bytes_hashed() - bytes;
         assert!(bytes < size / 8, "a move hashes the window, not the note: {bytes} of {size}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The view alone draws the screen of `a`, with no message and no fit before it.
-fn view_alone(a: &zendo::runtime::Driver, w: u16, h: u16) -> Vec<String> {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(w, h)).unwrap();
-    term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::at(std::time::Instant::now())))).unwrap();
+fn view_alone(a: &Driver, w: u16, h: u16) -> Vec<String> {
+    let mut term = ratatui::Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, clock::at(Instant::now())))).unwrap();
     let buf = term.backend().buffer();
     (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
 }
@@ -1267,14 +1279,14 @@ async fn a_draw_in_write_mode_renders_nothing() {
     let (root, mut a) = long_note_in_write_mode("doc-text-draw-renders-nothing");
     for keys in [&[KeyCode::Char('x')][..], &[KeyCode::Down, KeyCode::Down], &[KeyCode::Enter], &[KeyCode::Char('`'), KeyCode::Char('`'), KeyCode::Char('`')]] {
         keys.iter().for_each(|k| key(&mut a, *k));
-        let (made, colored) = (blocks_made(&a), zendo::core::ui::rows_colored());
+        let (made, colored) = (blocks_made(&a), ui::rows_colored());
         let screen = view_alone(&a, 80, 50);
         assert_eq!(blocks_made(&a), made, "the draw after {keys:?} renders no block");
-        let colored = zendo::core::ui::rows_colored() - colored;
+        let colored = ui::rows_colored() - colored;
         assert!(colored <= 50, "the draw after {keys:?} colors the rows of the screen: {colored}");
         assert!(screen.iter().any(|row| row.contains("paragraph")), "the note shows: {screen:#?}");
     }
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('n'), ratatui::crossterm::event::KeyModifiers::ALT));
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), event::KeyModifiers::ALT));
     assert!(a.docs.writer().float().is_some(), "the float is open");
     typ(&mut a, "Title");
     key(&mut a, KeyCode::Down);
@@ -1284,7 +1296,7 @@ async fn a_draw_in_write_mode_renders_nothing() {
     assert_eq!(blocks_made(&a), made, "the draw of the float renders no block");
     assert!(screen.iter().any(|row| row.contains("**float**")), "the float shows its text: {screen:#?}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-26, MODEL-7: a code fence opened in write mode, and closed again by the enter after it
@@ -1308,18 +1320,18 @@ async fn a_fence_opened_and_closed_again_finds_its_styled_blocks() {
     assert_eq!(a.docs.writer().editor().lines[row - 1..=row + 1], ["```", "", "```"], "the fence is closed");
     let made = made(&a) - before;
     assert!(made <= 3, "the blocks of the fence, no block of the screen after it: {made}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// Write mode of the whole text of the editor at the width of the column, rendered block by block
 /// from the start as the view rendered it before the window: the rows of the text as plain text,
 /// the words of each row, and the row of each source line.
-fn whole_write(a: &zendo::runtime::Driver, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
+fn whole_write(a: &Driver, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
     use zendo::text::markdown::{Mark, render_block, render_live_blocks};
     let e = a.docs.writer().editor();
     let src: Vec<(String, Mark)> = e.lines.iter().map(|l| (l.clone(), Mark::None)).collect();
-    let t = &zendo::core::ui::theme::THEMES[0];
-    let r = render_live_blocks(&src, Some(e.row), |part, at, raw| std::rc::Rc::new(render_block(part, width, t, at, raw)));
+    let t = &theme::THEMES[0];
+    let r = render_live_blocks(&src, Some(e.row), |part, at, raw| Rc::new(render_block(part, width, t, at, raw)));
     (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.words, r.rows)
 }
 
@@ -1327,10 +1339,10 @@ fn whole_write(a: &zendo::runtime::Driver, width: usize) -> (Vec<String>, Vec<us
 /// the row of the line of the cursor, and the words and the row of the word after the limit of the
 /// whole (DOC-10, DOC-17, DOC-25). The rows above the window that are not rendered count as their
 /// source lines, so the rows of the screen are the ones of the whole moved by the same rows.
-fn write_screen_is_whole(a: &mut zendo::runtime::Driver, when: &str) {
+fn write_screen_is_whole(a: &mut Driver, when: &str) {
     let screen = draw(a, a.screen.width, 50);
-    let area = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
-    let plan = zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, area);
+    let area = ui::layout(a, editor::Pass::Front).editor_area().expect("write mode shows");
+    let plan = ui::write_plan(a, editor::Pass::Front, area);
     let (rows, words, line_rows) = whole_write(a, usize::from(plan.col.width));
     let (head, scroll, height) = (plan.shown.head.len(), a.docs.writer().view().scroll(), usize::from(plan.col.height));
     let cursor = a.docs.writer().editor().row;
@@ -1356,7 +1368,7 @@ fn write_screen_is_whole(a: &mut zendo::runtime::Driver, when: &str) {
 }
 
 /// A note `body` in write mode on a screen of 80 by 50, with the cursor on the line `row`.
-fn write_mode_on(name: &str, body: &str, row: usize) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn write_mode_on(name: &str, body: &str, row: usize) -> (PathBuf, Driver) {
     let root = repo(name, &[(A, body)]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 50 });
@@ -1380,7 +1392,7 @@ async fn a_line_set_in_write_mode_shows_at_the_next_draw() {
     a.editor(EditorMsg::Line { row: 6, text: "a line that the app set".into() });
     let screen = draw(&mut a, 80, 50);
     assert!(screen.iter().any(|r| r.contains("a line that the app set")) && !screen.iter().any(|r| r.contains("paragraph 2 of")), "{screen:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-10, DOC-17, DOC-25 (D18-1, D18-2): a paste longer than the margin shows styled, wrapped rows
@@ -1395,12 +1407,12 @@ async fn a_long_paste_shows_styled_rows_and_the_words() {
     write_screen_is_whole(&mut a, "after the paste");
     let screen = draw(&mut a, 80, 50);
     assert!(!screen.iter().any(|row| row.contains("## Pasted") || row.contains("**bold**")), "no row of source: {screen:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     let (root, mut a) = write_mode_on("doc-text-paste-in-fence", "# A\n\n```\nstart\n```\n\nthe end\n", 3);
     let code: String = (0..400).map(|k| format!("let x{k} = some words of code {k};\n")).collect();
     a.send(Msg::Paste(code));
     write_screen_is_whole(&mut a, "after the paste into the fence");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-17, DOC-25 (D18-1, D18-2): a resize from 80 to 70 columns keeps the blocks after the margin
@@ -1418,7 +1430,7 @@ async fn a_resize_and_page_downs_show_styled_rows() {
         let screen = draw(&mut a, 70, 50);
         assert!(screen.iter().filter(|row| row.contains("## Head")).count() <= 1, "page down {k}: no row of source but the cursor line: {screen:#?}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-17 (D18-2): a fence typed at the top of a note of 10,000 words makes the rest code: the word
@@ -1430,7 +1442,7 @@ async fn a_fence_at_the_top_gives_the_words_of_the_whole() {
     write_screen_is_whole(&mut a, "before the fence");
     typ(&mut a, "```");
     write_screen_is_whole(&mut a, "after the fence");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-25 (D18-1, D16-8): a jump to the end of a note after a fence opened at the top renders the
@@ -1444,7 +1456,7 @@ async fn a_jump_after_a_fence_at_the_top_shows_the_rows_of_the_whole() {
     let last = a.docs.writer().editor().lines.len() - 1;
     a.editor(EditorMsg::Cursor { row: last, col: 0 });
     write_screen_is_whole(&mut a, "after the jump");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-8, DOC-10, BUDGET-1 (D20-1): `esc` after an edit of a rust file of 10,000 lines, also after a
@@ -1473,7 +1485,7 @@ async fn esc_after_an_edit_of_a_long_code_file_renders_the_window() {
         let renders = a.docs.writer().renders() - renders;
         assert!(renders <= 100, "after {typed}: the lines of the screen and the margin: {renders}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-10, DOC-25, BUDGET-1 (D19-2): read mode of a note of 10,000 lines renders the screen and
@@ -1498,18 +1510,18 @@ async fn read_mode_renders_the_window_after_esc_and_a_resize() {
     let screen = draw(&mut a, 60, 50);
     assert!(screen.iter().any(|row| row.contains("paragraph 4999")), "the end of the note shows: {screen:#?}");
     read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The counts of the work of a key: the lines that the models compared or copied, the lines and
 /// the bytes that the hashes read, and the scans of the tags.
 fn work() -> [usize; 4] {
-    [zendo::text::markdown::lines_read(), zendo::core::ui::lines_hashed(), zendo::core::ui::bytes_hashed(), zendo::core::ui::made("tags")]
+    [markdown::lines_read(), ui::lines_hashed(), ui::bytes_hashed(), ui::made("tags")]
 }
 
 /// Write mode on the file `file` of `text` in the middle of a screen of 50 rows, after a typed key:
 /// the first key of write mode compares the text with the one of read mode.
-fn write_mode_in(name: &str, file: &str, text: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn write_mode_in(name: &str, file: &str, text: &str) -> (PathBuf, Driver) {
     let root = repo(name, &[(A, "# A\n\nthe first note\n"), (file, text)]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 120, height: 50 });
@@ -1541,7 +1553,7 @@ async fn a_key_reads_only_its_lines_and_the_window() {
         let before = work();
         typ(&mut a, "y");
         let screen = draw(&mut a, 120, 50);
-        let [lines, hashed, bytes, tags] = std::array::from_fn(|i| work()[i] - before[i]);
+        let [lines, hashed, bytes, tags] = array::from_fn(|i| work()[i] - before[i]);
         assert!(lines <= 2, "{file}: the model compares and copies the changed line only: {lines}");
         assert_eq!(hashed, 0, "{file}: no hash of the lines of the editor");
         assert!(bytes < text.len() / 8, "{file}: the hashes read the window, not the text: {bytes}");
@@ -1555,7 +1567,7 @@ async fn a_key_reads_only_its_lines_and_the_window() {
             let screen = draw(&mut a, 120, 50);
             assert!(screen.iter().any(|r| r.contains("#fresh")), "a typed tag shows in the head: {screen:#?}");
         }
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root);
     }
 }
 
@@ -1567,18 +1579,18 @@ fn ten_thousand_lines() -> String {
 
 /// The blocks of the body `body` of the open note of `a`, all rendered at the width of its read
 /// view.
-fn whole_read(a: &zendo::runtime::Driver, body: &str) -> zendo::text::markdown::Kept {
-    let area = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).note_area().expect("the note pane");
-    let width = usize::from(zendo::core::ui::read_area(a, area).1.width);
-    let mut whole = zendo::text::markdown::Kept::new(true);
-    whole.update(&zendo::text::markdown::plain(body), width, None);
+fn whole_read(a: &Driver, body: &str) -> markdown::Kept {
+    let area = ui::layout(a, editor::Pass::Front).note_area().expect("the note pane");
+    let width = usize::from(ui::read_area(a, area).1.width);
+    let mut whole = markdown::Kept::new(true);
+    whole.update(&markdown::plain(body), width, None);
     whole
 }
 
 /// The rows of the body of the read view of `a` on the screen of 50 rows are the rows of `whole`
 /// from the row of the first line of the screen, and the words of the note are the ones of `whole`
 /// (DOC-9, DOC-25). The rows above the screen that are not rendered count as their source lines.
-fn screen_is_whole(a: &mut zendo::runtime::Driver, whole: &zendo::text::markdown::Kept, when: &str) {
+fn screen_is_whole(a: &mut Driver, whole: &markdown::Kept, when: &str) {
     draw(a, 80, 50);
     let d = a.docs.writer().document().expect("the model");
     let (scroll, head) = (a.docs.writer().view().scroll(), d.head_rows());
@@ -1606,20 +1618,20 @@ async fn an_open_renders_only_the_visible_part() {
     a.send(Msg::Resize { width: 80, height: 50 });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
+    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
     let open = a.waiting().iter().find_map(|c| match c {
-        zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket, path, text, wrap, visible })) => Some(zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(zendo::core::library::Cmd::OpenDocument { ticket: *ticket, path: path.clone(), text: text.clone(), wrap: *wrap, visible: *visible }))),
+        core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, path, text, wrap, visible })) => Some(core_app::Cmd::docs(library::Cmd::OpenDocument { ticket: *ticket, path: path.clone(), text: text.clone(), wrap: *wrap, visible: *visible })),
         _ => None,
     });
-    let answer = zendo::runtime::perform::perform(open.expect("the open"), &zendo::runtime::perform::Context::new(root.clone()));
-    let made = answer.iter().find_map(|m| if let Msg::Docs(zendo::core::docs::News::Library(zendo::core::library::News::Opened { kept: Some(k), .. })) = m { Some(k.renders()) } else { None });
+    let answer = perform::perform(open.expect("the open"), &perform::Context::new(root.clone()));
+    let made = answer.iter().find_map(|m| if let Msg::Docs(docs::News::Library(library::News::Opened { kept: Some(k), .. })) = m { Some(k.renders()) } else { None });
     assert!(made.is_some_and(|n| n <= 40), "the runtime renders the blocks of the screen and the margin: {made:?}");
     a.tick();
     assert_eq!(a.docs.library_view().current, Some(&root.join(B)), "the answer opens B");
     let whole = whole_read(&a, &body);
     screen_is_whole(&mut a, &whole, "the first draw");
     assert!(a.docs.writer().renders() <= 40, "the loop renders no block: {}", a.docs.writer().renders());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-9, DOC-17: the open at a line far down of a note of 10,000 lines renders the blocks of the
@@ -1640,7 +1652,7 @@ async fn an_open_at_a_line_renders_only_the_screen_there() {
     assert!(a.docs.writer().renders() <= 80, "the blocks of the screen there: {}", a.docs.writer().renders());
     let whole = whole_read(&a, &body);
     screen_is_whole(&mut a, &whole, "the open at a line");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-25, BUDGET-1 (D16-8): `G` after the open of a note of 10,000 lines renders the blocks of the
@@ -1663,7 +1675,7 @@ async fn a_jump_to_the_end_after_an_open_renders_only_the_last_screen() {
     assert!(made <= 60, "the blocks of the last screen and the margin: {made}");
     let whole = whole_read(&a, &body);
     screen_is_whole(&mut a, &whole, "after G");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-10, BUDGET-1 (D16-8): after a fence typed at the top of a note of 10,000 lines, a jump to a
@@ -1681,7 +1693,7 @@ async fn an_edit_far_below_a_fence_renders_only_its_window() {
     let made = a.docs.writer().renders() - before;
     assert!(made <= 70, "the blocks of the screen there and the margin: {made}");
     write_screen_is_whole(&mut a, "after the edit far below");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-7, DOC-10, VIEW-7 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no
@@ -1692,22 +1704,22 @@ async fn an_edit_far_below_a_fence_renders_only_its_window() {
 async fn the_view_takes_no_live_block_of_another_cursor_line() {
     let body = format!("# A\n\n#one\n\n#two\n\n{}", (0..2_000).map(|i| format!("paragraph {i}\n\n")).collect::<String>());
     let (root, mut a) = write_mode_on("doc-text-other-live", &body, 2);
-    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
-    let body_rows = |a: &zendo::runtime::Driver| {
-        let plan = zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, area);
+    let area = ui::layout(&a, editor::Pass::Front).editor_area().expect("write mode shows");
+    let body_rows = |a: &Driver| {
+        let plan = ui::write_plan(a, editor::Pass::Front, area);
         let head = plan.shown.head.len();
         (head..head + 12).map(|i| plan.shown.row(i).spans.iter().map(|s| s.content.to_string()).collect::<String>()).collect::<Vec<_>>()
     };
     let shows = |rows: &[String], tag: &str| rows.iter().any(|r| r.trim() == tag);
     let rows = body_rows(&a);
     assert!(shows(&rows, "#one") && !shows(&rows, "#two"), "the cursor line shows its source: {rows:#?}");
-    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 4, col: 0 }), app.now));
+    let _ = a.alone(|app, _| docs::Docs::update(&mut app.docs, docs::Msg::Editor(EditorMsg::Cursor { row: 4, col: 0 }), app.now));
     let rows = body_rows(&a);
     assert!(rows.iter().all(|r| r.trim().is_empty()), "before the fit, a placeholder: no row of the text: {rows:#?}");
     draw(&mut a, 80, 50);
     let rows = body_rows(&a);
     assert!(shows(&rows, "#two") && !shows(&rows, "#one"), "after the fit, the new cursor line shows its source, the old one nothing: {rows:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-4, VIEW-6, BUDGET-1 (D24-1, S81-121): the model lays the recap in the head of a note once
@@ -1717,7 +1729,7 @@ async fn the_view_takes_no_live_block_of_another_cursor_line() {
 async fn the_recap_is_laid_once_for_its_text_and_width() {
     let root = repo("doc-text-recap-once", &[(A, "# A\n\nfirst paragraph\n\nsecond paragraph\n")]);
     let text: String = (0..40).map(|i| format!("- Decides {i}: the **hall** and `code` with a [link](http://x.y).\n")).collect();
-    let recap = zendo::setup::state::Recap { text, of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+    let recap = Recap { text, of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
     saved(&root, |s| s.file(A).recap = Some(recap));
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 50 });
@@ -1735,7 +1747,7 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
     a.send(Msg::Resize { width: 50, height: 50 });
     draw(&mut a, 50, 50);
     assert!(a.docs.work().recaps_laid() > laid, "a new width lays it again");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-4, VIEW-7, BUDGET-1 (D24-2, D24-5): before the fit of a jump of the cursor far down, the view
@@ -1746,15 +1758,15 @@ async fn before_the_fit_the_view_renders_no_block() {
     let words = "words that wrap ".repeat(14);
     let body = format!("# A\n\n{}", (0..1_000).map(|i| format!("paragraph {i} {words}\n\n")).collect::<String>());
     let (root, mut a) = write_mode_on("doc-text-around", &body, 2);
-    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
-    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 }), app.now));
+    let area = ui::layout(&a, editor::Pass::Front).editor_area().expect("write mode shows");
+    let _ = a.alone(|app, _| docs::Docs::update(&mut app.docs, docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 }), app.now));
     let renders = a.docs.writer().renders();
-    let plan = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
+    let plan = ui::write_plan(&a, editor::Pass::Front, area);
     assert_eq!(a.docs.writer().renders(), renders, "the view renders no block");
     assert_eq!(plan.shown.total, plan.shown.head.len(), "a placeholder: the head over an empty text");
     let screen = draw(&mut a, 80, 50);
     assert!(screen.iter().any(|r| r.contains("paragraph 499")), "the fit shows the rows of the cursor line: {screen:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BUDGET-1 (6.4.5): the key of the rows of read mode of a held text that an edit changed, with no
@@ -1764,14 +1776,14 @@ async fn the_read_key_of_an_edited_text_hashes_no_line() {
     let note: String = (0..5000).map(|i| format!("paragraph {i} of the note\n\n")).collect();
     let (root, mut a) = write_mode_in("doc-text-read-key-no-hash", "docs/notes/2026-11-21-b.md", &format!("# B\n\n{note}"));
     typ(&mut a, "y");
-    let before = zendo::core::ui::lines_hashed();
-    let open = zendo::core::app::info::note(&a).expect("the note is open");
-    let (key, _) = zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, open, 80);
-    assert_eq!(zendo::core::ui::lines_hashed(), before, "the key hashes no line of the editor");
+    let before = ui::lines_hashed();
+    let open = info::note(&a).expect("the note is open");
+    let (key, _) = ui::read_key(&a, editor::Pass::Front, open, 80);
+    assert_eq!(ui::lines_hashed(), before, "the key hashes no line of the editor");
     typ(&mut a, "z");
-    let open = zendo::core::app::info::note(&a).expect("the note is open");
-    assert_ne!(zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, open, 80).0, key, "a new version has a new key");
-    let _ = std::fs::remove_dir_all(&root);
+    let open = info::note(&a).expect("the note is open");
+    assert_ne!(ui::read_key(&a, editor::Pass::Front, open, 80).0, key, "a new version has a new key");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-2, VIEW-6 (D27-5): two apps on one thread share the cache of the view: with the same note at
@@ -1794,9 +1806,9 @@ async fn two_apps_with_one_version_of_other_texts_have_other_read_keys() {
     let (ea, eb) = (a.docs.writer().editor(), b.docs.writer().editor());
     assert_eq!(ea.version(), eb.version(), "the same version");
     assert_ne!(ea.text(), eb.text(), "other texts");
-    let key = |a: &zendo::runtime::Driver| zendo::core::ui::read_key(a, zendo::core::editor::Pass::Front, zendo::core::app::info::note(a).expect("the note is open"), 80).0;
+    let key = |a: &Driver| ui::read_key(a, editor::Pass::Front, info::note(a).expect("the note is open"), 80).0;
     assert_ne!(key(&a), key(&b), "other keys");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // MODEL-7: a draw of a large markdown file in read mode makes no block of the model; the unit
@@ -1812,11 +1824,11 @@ async fn a_draw_in_read_mode_makes_no_block() {
     let screen = view_alone(&a, 80, 50);
     assert_eq!(blocks_made(&a), made, "the draw renders no block");
     assert!(screen.iter().any(|row| row.contains("paragraph")), "the note shows: {screen:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The rows of the head of the read view: the title, the date and tags, the recap.
-fn head_rows(a: &zendo::runtime::Driver) -> Vec<String> {
+fn head_rows(a: &Driver) -> Vec<String> {
     let g = kept(a);
     g.text.range(0..g.head).cloned().collect()
 }
@@ -1843,7 +1855,7 @@ async fn a_new_head_or_width_at_the_end_reads_no_line() {
         assert!(screen.iter().any(|row| row.contains("paragraph 4999")), "the end of the note shows: {screen:#?}");
         read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BUDGET-1, DOC-1, DOC-7 (A6R-6): at the end of a long note, a typed key and Esc back to read mode
@@ -1875,7 +1887,7 @@ async fn the_way_back_from_write_mode_at_the_end_reads_its_lines_only() {
     assert!(made <= 80, "Esc renders the blocks of the window: {made}");
     assert!(screen.iter().any(|row| row.contains("paragraph 4999x")), "the typed char at the end: {screen:#?}");
     read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The lines that `key` makes the models compare, copy and hash at the end of a note of `n`
@@ -1901,7 +1913,7 @@ fn write_mode_work_at_the_end(n: usize) -> Vec<(&'static str, usize, usize)> {
             assert!(screen.iter().any(|row| row.contains(&format!("paragraph {}", n - 1))), "{name}: the end of the note shows: {screen:#?}");
         }
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     work_of
 }
 

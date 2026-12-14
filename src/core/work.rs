@@ -3,7 +3,11 @@
 //! that counts as work. The parent reads the file, keeps the visits in the state, and moves the
 //! focus (COMP-7). The jobs of the agent are `crate::core::jobs`.
 use crate::core::shared::{Latest, Ticket};
-use std::path::PathBuf;
+use crate::docs::tree::base::{AtBase, BaseSaid};
+use crate::text::{ink, markdown};
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
 
 mod base;
 mod label;
@@ -34,7 +38,7 @@ pub struct Work {
     visit: Option<Visit>,
     /// The file of the delta pane in a commit, git HEAD or `main`: the commit, its path, and its
     /// text there; none: a new file.
-    head: Latest<Option<(Of, String, crate::docs::tree::base::AtBase)>>,
+    head: Latest<Option<(Of, String, AtBase)>>,
     /// The commit and the path whose text the model asked for last.
     head_asked: Option<(Of, String)>,
     /// The commit of the last ask, whose ticket is the one that waits.
@@ -52,7 +56,7 @@ pub struct Work {
     diff_failed: Option<u64>,
     /// The rows of the recaps of notes with no theme, under the key of their text and width, the
     /// newest last: the head of a note takes them, and the view renders none (VIEW-4, S81-121).
-    recaps: Vec<(u64, Vec<crate::text::ink::Row>)>,
+    recaps: Vec<(u64, Vec<ink::Row>)>,
     /// The recaps that the model laid so far: a test sees that a key lays none (BUDGET-1).
     recaps_laid: usize,
 }
@@ -62,9 +66,9 @@ const RECAPS: usize = 8;
 
 /// The key of the rows of the recap `text` at `width`.
 fn recap_key(text: &str, width: usize) -> u64 {
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    std::hash::Hash::hash(&(text, width), &mut h);
-    std::hash::Hasher::finish(&h)
+    let mut h = DefaultHasher::new();
+    Hash::hash(&(text, width), &mut h);
+    Hasher::finish(&h)
 }
 
 /// The diffs that the model names: the last one of the document that shows, and of the one before.
@@ -81,7 +85,7 @@ pub struct Diffed {
 
 impl Work {
     /// The rows of the recap `text` at `width`, when the model laid them.
-    pub fn recap_rows(&self, text: &str, width: usize) -> Option<&[crate::text::ink::Row]> {
+    pub fn recap_rows(&self, text: &str, width: usize) -> Option<&[ink::Row]> {
         let key = recap_key(text, width);
         self.recaps
             .iter()
@@ -96,11 +100,7 @@ impl Work {
             return;
         }
         // No highlight in `update`: the code of a recap shows plain (ASYNC-4).
-        let rows = crate::text::markdown::inked_light(
-            &crate::text::markdown::plain(text),
-            width.saturating_sub(2),
-        )
-        .lines;
+        let rows = markdown::inked_light(&markdown::plain(text), width.saturating_sub(2)).lines;
         self.recaps.push((recap_key(text, width), rows));
         self.recaps_laid += 1;
         if self.recaps.len() > RECAPS {
@@ -131,11 +131,11 @@ impl Work {
 
     /// What the runtime told about the base of `rel` with its text: its name, or why it is missing
     /// (WORK-15, WORK-17).
-    fn head_said(&self, rel: &str) -> Option<&crate::docs::tree::base::BaseSaid> {
+    fn head_said(&self, rel: &str) -> Option<&BaseSaid> {
         self.head_read_of(rel).map(|read| &read.said)
     }
 
-    fn head_read_of(&self, rel: &str) -> Option<&crate::docs::tree::base::AtBase> {
+    fn head_read_of(&self, rel: &str) -> Option<&AtBase> {
         let commit = self.of();
         self.head
             .value()
@@ -191,7 +191,7 @@ impl Work {
         self.head_asked = None;
     }
 
-    fn head_read(&mut self, ticket: Ticket, rel: String, read: crate::docs::tree::base::AtBase) {
+    fn head_read(&mut self, ticket: Ticket, rel: String, read: AtBase) {
         if self
             .head
             .resolve(ticket, Some((self.head_commit, rel, read)))
@@ -207,7 +207,7 @@ impl Work {
     }
 
     /// The last diff of the document `path` that came.
-    pub fn diffed(&self, path: &std::path::Path) -> Option<&Diffed> {
+    pub fn diffed(&self, path: &Path) -> Option<&Diffed> {
         self.diffs.iter().rev().find(|d| d.path == path)
     }
 
@@ -272,7 +272,7 @@ impl Work {
     }
 
     /// The document of the visit that runs.
-    pub fn visit_path(&self) -> Option<&std::path::Path> {
+    pub fn visit_path(&self) -> Option<&Path> {
         self.visit.as_ref().map(|v| v.path.as_path())
     }
 
@@ -298,7 +298,7 @@ impl Work {
 
     /// The visit that ends, for the app to keep when it counted.
     /// The document of the visit has a new path: the visit goes on under it.
-    fn visit_moved(&mut self, old: &std::path::Path, new: &std::path::Path) {
+    fn visit_moved(&mut self, old: &Path, new: &Path) {
         if let Some(visit) = self.visit.as_mut().filter(|visit| visit.path == old) {
             visit.path = new.to_path_buf();
         }

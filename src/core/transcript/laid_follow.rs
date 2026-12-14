@@ -11,6 +11,7 @@ use crate::core::transcript::lay;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
+use std::cmp::Ordering;
 
 /// The bytes of the items that one cycle counts: about a millisecond.
 pub const COUNT_BYTES: usize = 16 * 1024;
@@ -144,9 +145,9 @@ impl Laid {
         let (old, mut len, mut changed) = (self.entries.len(), self.entries.len(), Vec::new());
         for i in changes {
             match i.cmp(&len) {
-                std::cmp::Ordering::Less => changed.push(i),
-                std::cmp::Ordering::Equal => len += 1,
-                std::cmp::Ordering::Greater => return false,
+                Ordering::Less => changed.push(i),
+                Ordering::Equal => len += 1,
+                Ordering::Greater => return false,
             }
         }
         if len != items.len() {

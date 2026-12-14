@@ -3,9 +3,11 @@
 
 use super::{Frames, Item, MAX_HEADER, frame, pump};
 use serde_json::json;
+use std::iter;
+use tokio::sync::mpsc;
 
 fn all(frames: &mut Frames) -> Vec<Item> {
-    std::iter::from_fn(|| frames.next_item()).collect()
+    iter::from_fn(|| frames.next_item()).collect()
 }
 
 #[test]
@@ -63,9 +65,9 @@ async fn the_pump_sends_each_message_and_ends_with_its_input() {
     let mut bytes = frame(&json!({"id": 1}));
     bytes.extend(b"Content-Length: 1\r\n\r\n}");
     bytes.extend(frame(&json!({"id": 2})));
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let (tx, mut rx) = mpsc::unbounded_channel();
     pump(&bytes[..], tx).await;
-    let got: Vec<Item> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+    let got: Vec<Item> = iter::from_fn(|| rx.try_recv().ok()).collect();
     assert_eq!(got.len(), 3);
     assert_eq!((&got[0], got[1].is_err(), &got[2]), (&Ok(json!({"id": 1})), true, &Ok(json!({"id": 2}))));
 }

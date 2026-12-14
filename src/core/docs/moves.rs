@@ -3,6 +3,10 @@
 //! move from a name that a waiting move goes to waits for that answer: it goes to the runtime when
 //! the move before it is done, and goes back with it when the runtime refuses it (S76-34, S76-35).
 use super::{Docs, Out, loads};
+use crate::core::app::FileOp;
+use crate::core::{app, editor, library, work, writes};
+use crate::text::shared;
+use std::mem;
 use std::path::{Path, PathBuf};
 
 /// How the docs group follows a move of a file.
@@ -29,8 +33,8 @@ pub(super) struct Ask {
 /// write before it, and whether it is of a new note.
 pub(super) type HeldWrite = (
     PathBuf,
-    crate::text::shared::Shared,
-    (Option<crate::text::shared::Shared>, bool, bool),
+    shared::Shared,
+    (Option<shared::Shared>, bool, bool),
 );
 
 /// A held write, with the move whose answer it waits for, as its old and new names, and the name
@@ -138,7 +142,7 @@ impl Moves {
     /// The move of `old` to `new` is done: the writes that waited for it go now, under their names
     /// (B4B-93).
     fn writes_after(&mut self, old: &Path, new: &Path) -> Vec<HeldWrite> {
-        let (now, later): (Vec<Waits>, Vec<Waits>) = std::mem::take(&mut self.1)
+        let (now, later): (Vec<Waits>, Vec<Waits>) = mem::take(&mut self.1)
             .into_iter()
             .partition(|(_, after, _)| after.0 == old && after.1 == new);
         self.1 = later;
@@ -149,7 +153,7 @@ impl Moves {
     /// where its file is now, `new` in its path changed to `old`; it waits again for a waiting move
     /// to that name, else it goes now (B4B-90). The writes that go, each with the name that it had.
     pub(super) fn writes_back(&mut self, old: &Path, new: &Path) -> Vec<(PathBuf, HeldWrite)> {
-        let (back, later): (Vec<Waits>, Vec<Waits>) = std::mem::take(&mut self.1)
+        let (back, later): (Vec<Waits>, Vec<Waits>) = mem::take(&mut self.1)
             .into_iter()
             .partition(|(_, after, _)| after.0 == old && after.1 == new);
         self.1 = later;
@@ -197,14 +201,14 @@ impl Moves {
 
 /// What the library said goes on, in the docs group (S76-35). The parent calls these functions
 /// of its own module; no code outside it reaches the children this way (COMP-11).
-pub(super) fn library_said(docs: &mut Docs, effect: crate::core::library::Out) -> Vec<Out> {
+pub(super) fn library_said(docs: &mut Docs, effect: library::Out) -> Vec<Out> {
     docs.library_said(effect)
 }
 
 /// A held write whose move went back goes under the name where its file is: its writes follow it
 /// from the name `was` that they had (B4B-90).
 pub(super) fn send_back(docs: &mut Docs, was: PathBuf, write: HeldWrite) -> Out {
-    let said = docs.writes_update(crate::core::writes::Msg::Renamed {
+    let said = docs.writes_update(writes::Msg::Renamed {
         old: was,
         new: write.0.clone(),
     });
@@ -219,7 +223,7 @@ pub(super) fn follow(docs: &mut Docs, old: PathBuf, new: PathBuf, editors: bool)
 
 impl Docs {
     /// A move of `path` that the core asked for waits for its answer (S76-30).
-    pub(crate) fn moves_from(&self, path: &std::path::Path) -> bool {
+    pub(crate) fn moves_from(&self, path: &Path) -> bool {
         self.moving.from(path)
     }
 
@@ -231,10 +235,7 @@ impl Docs {
     /// The moves that wait for their answers, as their old and new names, in the order of their
     /// asks: the exit names them when it gives them up (S76-38). With `sent` false only the held
     /// ones, which never went to the runtime.
-    pub(crate) fn moves_waiting(
-        &self,
-        sent: bool,
-    ) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
+    pub(crate) fn moves_waiting(&self, sent: bool) -> Vec<(PathBuf, PathBuf)> {
         self.moving
             .0
             .iter()
@@ -244,38 +245,33 @@ impl Docs {
     }
 
     /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
-    pub(crate) fn moves_into(&self, path: &std::path::Path) -> bool {
+    pub(crate) fn moves_into(&self, path: &Path) -> bool {
         self.moving.goes_to(path)
     }
 
     /// A move that the core asked for goes to `path`, into the folder `path`, or to a name that
     /// holds `path`, and waits for its answer: a file or a folder operation there would make it
     /// fail (S76-37, S76-40, S76-41).
-    pub(crate) fn moves_under(&self, path: &std::path::Path) -> bool {
+    pub(crate) fn moves_under(&self, path: &Path) -> bool {
         self.moving.goes_under(path)
     }
 
     /// The moves that wait for the move to `path`, in order (S76-34).
-    pub(crate) fn held_after(
-        &self,
-        path: &std::path::Path,
-    ) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
+    pub(crate) fn held_after(&self, path: &Path) -> Vec<(PathBuf, PathBuf)> {
         self.moving.held_after(path)
     }
 
     /// What the library said goes on; a move that is done sends the moves that waited for it
     /// (S76-35).
-    fn library_said(&mut self, effect: crate::core::library::Out) -> Vec<Out> {
+    fn library_said(&mut self, effect: library::Out) -> Vec<Out> {
         let held = match &effect {
-            crate::core::library::Out::Followed { target, .. } => self.moving.release(target),
+            library::Out::Followed { target, .. } => self.moving.release(target),
             _ => Vec::new(),
         };
         // The writes that waited for the move that is done go now, on the file that it moved
         // (B4B-82, B4B-93).
         let done = match &effect {
-            crate::core::library::Out::Followed { old, target } => {
-                self.moving.writes_after(old, target)
-            }
+            library::Out::Followed { old, target } => self.moving.writes_after(old, target),
             _ => Vec::new(),
         };
         let writes: Vec<Out> = done
@@ -284,13 +280,11 @@ impl Docs {
             .collect();
         let effect = self.moved(effect);
         let moves = held.into_iter().map(|(old, target)| {
-            Out::Cmd(crate::core::app::Cmd::File(
-                crate::core::app::FileOp::Move {
-                    old,
-                    target,
-                    done: None,
-                },
-            ))
+            Out::Cmd(app::Cmd::File(FileOp::Move {
+                old,
+                target,
+                done: None,
+            }))
         });
         loads::said(self, effect)
             .into_iter()
@@ -303,7 +297,7 @@ impl Docs {
     /// of the library, after the moves of the same step.
     fn send_held(&mut self, (path, body, base): HeldWrite) -> Out {
         match loads::write(self, path, body, base) {
-            Out::Write(write) => Out::Cmd(crate::core::app::Cmd::Docs(write)),
+            Out::Write(write) => Out::Cmd(app::Cmd::Docs(write)),
             other => other,
         }
     }
@@ -311,17 +305,17 @@ impl Docs {
     /// A file that moved: an editor that holds the document follows it, so its next save goes
     /// there; a write that waits and the visit follow it too. A save that the model asked for
     /// before this answer the runtime gave to the file under its new name already (FILES-13).
-    fn moved(&mut self, effect: crate::core::library::Out) -> crate::core::library::Out {
+    fn moved(&mut self, effect: library::Out) -> library::Out {
         match &effect {
             // The waiting moves asked before the answer take the file or the folder where it is now
             // (B4B-190).
-            crate::core::library::Out::Moved { old, target, .. } => {
+            library::Out::Moved { old, target, .. } => {
                 self.moving.rebase(old, target);
                 self.follow(old.clone(), target.clone(), true);
             }
             // The visit followed at the ask; the editors and the writes follow now (S76-26). The
             // waiting moves have the names of this move since its ask (B4B-220).
-            crate::core::library::Out::Followed { old, target } => {
+            library::Out::Followed { old, target } => {
                 self.moving.answered(old, target);
                 self.follow_writes(old.clone(), target.clone());
             }
@@ -332,21 +326,19 @@ impl Docs {
 
     /// The visit follows a moved file; with `editors`, the editors and the writes that wait too.
     /// These children tell nothing for a move.
-    fn follow(&mut self, old: std::path::PathBuf, new: std::path::PathBuf, editors: bool) {
+    fn follow(&mut self, old: PathBuf, new: PathBuf, editors: bool) {
         if editors {
             self.follow_writes(old.clone(), new.clone());
         }
-        let said = self
-            .work
-            .update(crate::core::work::Msg::VisitMoved { old, new });
+        let said = self.work.update(work::Msg::VisitMoved { old, new });
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 
     /// The editors and the writes that wait follow a moved file. They tell nothing for a move.
-    fn follow_writes(&mut self, old: std::path::PathBuf, new: std::path::PathBuf) {
-        let mut said: Vec<Out> = crate::core::editor::update(
+    fn follow_writes(&mut self, old: PathBuf, new: PathBuf) {
+        let mut said: Vec<Out> = editor::update(
             &mut self.writer,
-            crate::core::editor::Msg::Moved {
+            editor::Msg::Moved {
                 old: old.clone(),
                 new: new.clone(),
             },
@@ -355,7 +347,7 @@ impl Docs {
         .map(super::editor_said)
         .collect();
         said.extend(
-            self.writes_update(crate::core::writes::Msg::Renamed { old, new })
+            self.writes_update(writes::Msg::Renamed { old, new })
                 .into_iter()
                 .map(Out::Writes),
         );

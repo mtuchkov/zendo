@@ -1,12 +1,13 @@
 //! The rows of the items of a chat thread with no theme (MODEL-7): the layout of a message, of a
 //! run of tools and of a question reads no theme and no clock. The view gives the rows their
 //! colors and the time of a run.
-use crate::core::shared::Item;
+use crate::core::shared::{Item, Items};
 use crate::text::ink::{Hue, Ink, Piece, Row, piece, width_of};
-use crate::text::markdown;
+use crate::text::{markdown, shell};
 use crate::text::decor::{Code, Lit};
 use chips::{chip_inks, chip_places, message_pieces};
 use std::borrow::Cow;
+use crate::core::ui;
 
 /// The shell blocks of a thread: their first row, the row after them, their command.
 pub(crate) type Blocks = Vec<(usize, usize, String)>;
@@ -42,9 +43,9 @@ impl ItemInks {
 /// The identity of the item `i` of the items `items` of a thread for the last kinds of its code
 /// (VIEW-7): the number of the list of its thread and its place there, which an item that goes before
 /// the first one does not change.
-pub fn chat_doc(items: Option<&crate::core::shared::Items>, i: usize) -> u64 {
+pub fn chat_doc(items: Option<&Items>, i: usize) -> u64 {
     let (number, fronts) = items.map_or((0, 0), |items| (items.number(), items.fronts()));
-    crate::core::ui::stamp(("chat", number, i as i64 - fronts as i64))
+    ui::stamp(("chat", number, i as i64 - fronts as i64))
 }
 
 /// The rows of an item at the width `w`. The row of a run of tools keeps a place for its time.
@@ -133,7 +134,7 @@ pub(crate) fn agent_laid(s: &str, w: usize) -> (Vec<Row>, Blocks, Code) {
     let n = rows.len();
     let row = |i: usize| r.rows.get(i).copied().unwrap_or(n);
     let mut blocks = Blocks::new();
-    for b in crate::text::shell::blocks(src) {
+    for b in shell::blocks(src) {
         let (first, end) = (row(b.fence), row(b.close).max(row(b.fence) + 1));
         if let Some(l) = rows.get_mut(first) {
             put_play(l, w);

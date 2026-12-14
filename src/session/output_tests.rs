@@ -1,4 +1,5 @@
 use super::{Recorder, plain};
+use std::time::{Duration, Instant};
 
 fn marks(r: &mut Recorder, chunks: &[&[u8]]) {
     chunks.iter().for_each(|c| r.feed(c));
@@ -54,7 +55,7 @@ fn without_marks_the_quiet_time_starts_at_the_free_terminal() {
     r.enter("sleep 1; echo first");
     // The times count from the enter: a loaded machine can pass a while before it.
     let t0 = r.waits_since().expect("the command waits");
-    let ms = |n| t0 + std::time::Duration::from_millis(n);
+    let ms = |n| t0 + Duration::from_millis(n);
     r.feed(b"sleep 1; echo first\r\n");
     r.poll_free(false, ms(5), ms(10));
     r.poll_free(true, ms(5), ms(500));
@@ -76,7 +77,7 @@ fn without_marks_a_free_quiet_terminal_ends_the_command() {
     let mut r = Recorder::default();
     r.enter("echo second");
     let t0 = r.waits_since().expect("the command waits");
-    let ms = |n| t0 + std::time::Duration::from_millis(n);
+    let ms = |n| t0 + Duration::from_millis(n);
     r.feed(b"echo second\r\nsecond\r\n# ");
     r.poll_free(true, ms(5), ms(400));
     assert!(r.waits(), "busy");
@@ -110,7 +111,7 @@ fn marks_without_c_end_a_quiet_command_and_a_late_d_gives_the_exit_code() {
     r.feed(&sh_prompt(0));
     r.run("while :; do :; done; echo first");
     let t0 = r.waits_since().expect("the command waits");
-    let ms = |n| t0 + std::time::Duration::from_millis(n);
+    let ms = |n| t0 + Duration::from_millis(n);
     r.feed(b"while :; do :; done; echo first\r\nfirst\r\n");
     r.poll_free(false, ms(5), ms(10));
     r.poll_free(false, ms(5), ms(400));
@@ -177,10 +178,10 @@ fn fish_without_marks_keeps_the_output() {
 
 /// Feed `bytes`, then a free terminal that is quiet for longer than the quiet time.
 fn quiet_end(r: &mut Recorder, bytes: &[u8]) {
-    let t0 = std::time::Instant::now();
+    let t0 = Instant::now();
     r.feed(bytes);
-    r.poll_free(false, t0, t0 + std::time::Duration::from_millis(1));
-    r.poll_free(false, t0, t0 + std::time::Duration::from_millis(400));
+    r.poll_free(false, t0, t0 + Duration::from_millis(1));
+    r.poll_free(false, t0, t0 + Duration::from_millis(400));
 }
 
 // TERM-27, TERM-76: vte.sh sends C from preexec, and a prompt of the user (oh-my-zsh) dropped D:

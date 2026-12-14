@@ -6,8 +6,13 @@
 //! the modules that do IO (CORE-1). `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md`
 //! and the full graph `tests/app-graph.dot`.
 
+use crate::core_source::paths;
+use crate::exceptions::{COUNT, Exception};
+use crate::{core_source, core_update, exceptions};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::{env, fs};
+use syn::visit;
 
 #[path = "app_graph/delegations.rs"]
 mod delegations;
@@ -111,8 +116,8 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
 /// The models: each type with a method `update`, or that a free `update` changes.
 fn models(index: &Index, sources: &[Source]) -> BTreeSet<usize> {
     let of = |source: &Source| {
-        let mut models = crate::core_update::Models::default();
-        syn::visit::Visit::visit_file(&mut models, &source.tree);
+        let mut models = core_update::Models::default();
+        visit::Visit::visit_file(&mut models, &source.tree);
         let found = models.found.into_iter();
         found
             .filter_map(|name| index.resolve(&source.module, &[name], None))
@@ -267,20 +272,18 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
 }
 
 /// The paths of the source files of `src/`, without the unit tests (`*_tests.rs`), sorted.
-fn files() -> Vec<std::path::PathBuf> {
+fn files() -> Vec<PathBuf> {
     let mut files = Vec::new();
-    crate::core_source::sources(Path::new("src"), &mut files);
+    core_source::sources(Path::new("src"), &mut files);
     files.sort();
     files
 }
 
 /// The source file `file`, with its module from `crate`.
 fn source(file: &Path) -> Source {
-    let module = crate::core_source::paths::module_of(file)
-        .into_iter()
-        .skip(1);
+    let module = paths::module_of(file).into_iter().skip(1);
     let module: Vec<String> = module.filter(|_| !file.ends_with("src/lib.rs")).collect();
-    let tree = crate::core_update::parse(file);
+    let tree = core_update::parse(file);
     Source {
         file: file.display().to_string(),
         module,
@@ -295,8 +298,8 @@ fn sources() -> Vec<Source> {
 
 /// The unit tests of the core: the files `*_tests.rs` of `src/core`, sorted.
 fn tests() -> Vec<Source> {
-    fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
-        for path in std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        for path in fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
             if path.is_dir() {
                 walk(&path, out);
             } else if path.to_string_lossy().ends_with("_tests.rs") {
@@ -335,7 +338,7 @@ fn gated(items: &[syn::Item], module: &[String]) -> Vec<Vec<String>> {
                 .chain([declared.ident.to_string()])
                 .collect();
             match &declared.content {
-                _ if crate::core_update::of_tests(&declared.attrs) => vec![child],
+                _ if core_update::of_tests(&declared.attrs) => vec![child],
                 Some((_, inner)) => gated(inner, &child),
                 None => Vec::new(),
             }
@@ -345,7 +348,7 @@ fn gated(items: &[syn::Item], module: &[String]) -> Vec<Vec<String>> {
 
 /// `ZENDO_UPDATE_GRAPH=1` asks to write the report and the full graph.
 fn updating() -> bool {
-    std::env::var("ZENDO_UPDATE_GRAPH").is_ok_and(|v| v == "1")
+    env::var("ZENDO_UPDATE_GRAPH").is_ok_and(|v| v == "1")
 }
 
 // COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each key
@@ -354,16 +357,16 @@ fn updating() -> bool {
 // `governance_exceptions` is the count of the exceptions of the governance checks.
 #[test]
 fn the_numbers_of_the_graph_of_the_app_only_go_down() {
-    let table: toml::Table = std::fs::read_to_string(BASELINE).unwrap().parse().unwrap();
+    let table: toml::Table = fs::read_to_string(BASELINE).unwrap().parse().unwrap();
     let mut graph = graph(&sources(), &tests());
     graph.kept = failure::kept(&table);
     let mut keys = keys(&graph);
-    keys.push((crate::exceptions::COUNT, exception_items()));
+    keys.push((COUNT, exception_items()));
     let summary = report::summary(&keys);
-    let before = std::fs::read_to_string("tests/app-graph.md").unwrap_or_default();
+    let before = fs::read_to_string("tests/app-graph.md").unwrap_or_default();
     if updating() {
-        std::fs::write("tests/app-graph.md", report::markdown(&graph, &keys)).unwrap();
-        std::fs::write("tests/app-graph.dot", report::dot(&graph)).unwrap();
+        fs::write("tests/app-graph.md", report::markdown(&graph, &keys)).unwrap();
+        fs::write("tests/app-graph.dot", report::dot(&graph)).unwrap();
     }
     // A type has no free code: an edge `has` or `implements` into it is a wrong resolution.
     let into_free = graph.edges.keys().filter(|edge| {
@@ -385,7 +388,7 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
     );
     let failures = failure::check(&table, &keys, &graph, &report::listed(&before));
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
-    let written = std::fs::read_to_string("tests/app-graph.md").unwrap_or_default();
+    let written = fs::read_to_string("tests/app-graph.md").unwrap_or_default();
     assert_eq!(
         report::summary_of(&written),
         Some(summary.as_str()),
@@ -397,13 +400,13 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
 /// The exceptions of the governance checks, each an item of the key `governance_exceptions`
 /// (issue #229): its file, its table and name, and its end.
 fn exception_items() -> Vec<Item> {
-    let item = |e: &crate::exceptions::Exception| Item {
+    let item = |e: &Exception| Item {
         at: e.file.clone(),
         what: format!("{}.{}", e.table, e.name),
         detail: e.end(),
         fix: String::new(),
     };
-    crate::exceptions::all().iter().map(item).collect()
+    exceptions::all().iter().map(item).collect()
 }
 
 /// The graph of fixture files, each a module (`core::app`) with its text.
@@ -761,6 +764,58 @@ fn a_glob_an_alias_and_a_type_below_name_the_declared_type() {
         "core::a::x::X → core::a::A",
     ];
     assert_eq!(edges_of(&graph, EdgeKind::Has), has);
+}
+
+// COMP-2, issue #304: a method under `#[cfg(test)]` in an `impl` of the program is a part of the
+// unit tests, as a function under it is: it names nothing.
+#[test]
+fn a_method_of_the_unit_tests_in_an_impl_is_skipped() {
+    let a = "pub struct A;\nimpl A {\n    pub fn n(&self) -> crate::core::c::C { crate::core::c::C }\n    #[cfg(test)]\n    pub fn t(&self) -> crate::core::b::B { crate::core::b::B }\n}\n";
+    let graph = fixture(&[
+        ("core::a", a),
+        ("core::b", "pub struct B;\n"),
+        ("core::c", "pub struct C;\n"),
+    ]);
+    assert_eq!(
+        edges_of(&graph, EdgeKind::Uses),
+        ["core::a::A → core::c::C"]
+    );
+}
+
+// COMP-2, issue #304: a `use` of a name that is a module and a function as well
+// (`use super::layout;`) names the function where the code calls it.
+#[test]
+fn a_use_of_a_function_named_as_a_module_names_the_function() {
+    let ui = "mod find;\nmod layout;\nmod screen;\npub use screen::layout;\n";
+    let find = "use super::layout;\npub fn draw() { layout(); }\n";
+    let graph = fixture(&[
+        ("core::ui", ui),
+        ("core::ui::find", find),
+        ("core::ui::layout", "pub struct Rows;\n"),
+        ("core::ui::screen", "pub fn layout() {}\n"),
+    ]);
+    assert_eq!(
+        edges_of(&graph, EdgeKind::Uses),
+        ["core::ui::find::fn → core::ui::screen::fn"]
+    );
+}
+
+// COMP-2, issue #304: a name that a `use` brings from another crate (`use ratatui::Frame;`)
+// names no type of the code, also where a module below declares a type of that name.
+#[test]
+fn a_name_of_another_crate_names_no_type_below() {
+    let ui = "mod frame;\nmod pane;\nuse frame::Frame as Cache;\nuse ratatui::Frame;\n";
+    let pane =
+        "use super::{Cache, Frame};\npub struct Held { c: Cache }\npub struct Pane { f: Frame }\n";
+    let graph = fixture(&[
+        ("core::ui", ui),
+        ("core::ui::frame", "pub struct Frame;\n"),
+        ("core::ui::pane", pane),
+    ]);
+    assert_eq!(
+        edges_of(&graph, EdgeKind::Has),
+        ["core::ui::pane::Held → core::ui::frame::Frame"]
+    );
 }
 
 // COMP-2: the report lists the items of each key as `A → B (kinds)`, with no place in the code,

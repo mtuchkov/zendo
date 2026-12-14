@@ -2,6 +2,8 @@ use super::{
     BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, Instant, MOST, Msg, Out, Outgoing, SESSIONS, Side,
     SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
 };
+use crate::agent;
+use crate::board::ids;
 use std::time::Duration;
 
 /// Open a side chat of session `s`: its key.
@@ -16,7 +18,7 @@ fn open_fork(sides: &mut SideChats, s: usize, n: usize, show: bool) -> Option<St
     match sides
         .update(Msg::OpenFork {
             session: s,
-            id: crate::board::ids::fork(s, n),
+            id: ids::fork(s, n),
             show,
         })
         .pop()
@@ -149,7 +151,7 @@ fn forks_are_tabs_by_their_ids() {
         .map(|n| open_fork(&mut s, 0, n, n == 0).unwrap())
         .collect();
     assert_eq!(keys[0], "(fork 0-0)");
-    assert_eq!(fork_id(&keys[1]), Some(crate::board::ids::fork(0, 1)));
+    assert_eq!(fork_id(&keys[1]), Some(ids::fork(0, 1)));
     assert_eq!(open_fork(&mut s, 0, 9, false), None);
     assert!(open(&mut s, 0).is_some(), "side chats count apart");
     s.update(Msg::Forking {
@@ -245,7 +247,7 @@ fn the_notices_wait_for_their_thread() {
 /// A permission request of the agent of fork `0-1` for request 4, with choices to allow always,
 /// to allow once and to reject.
 fn fork_edit() -> Box<ForkEdit> {
-    let choice = |id: &str, allow, always| crate::agent::Choice {
+    let choice = |id: &str, allow, always| agent::Choice {
         id: id.into(),
         name: format!("{id} name"),
         allow,

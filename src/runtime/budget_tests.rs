@@ -1,5 +1,6 @@
 //! The budget of the core with the times that a test gives.
 use super::{Budget, Duration, Edge, Instant, TRIES, end, measured, next, stall_free, stalled, start, wait_of, without, without_stalls};
+use std::{cell, fs, thread};
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
@@ -145,7 +146,7 @@ fn the_wait_for_a_cpu_is_read_from_the_statistics_of_the_thread() {
     assert_eq!(wait_of(""), Duration::ZERO);
     if cfg!(target_os = "linux") {
         let (before, now_wait) = (stalled(), stalled());
-        assert!(std::fs::read_to_string("/proc/thread-self/schedstat").is_ok_and(|text| text.split_whitespace().count() == 3) && now_wait >= before);
+        assert!(fs::read_to_string("/proc/thread-self/schedstat").is_ok_and(|text| text.split_whitespace().count() == 3) && now_wait >= before);
     }
 }
 
@@ -216,7 +217,7 @@ fn an_end_never_goes_back_and_a_start_is_never_lifted() {
 #[test]
 fn the_last_time_is_the_latest_one() {
     let c = Clock(Instant::now());
-    let last = std::cell::Cell::new(None);
+    let last = cell::Cell::new(None);
     let (mut clock, mut wait) = reads(&c, &[(0, 60, 0), (0, 50, 0), (0, 55, 0)]);
     let times = [Edge::End, Edge::Start, Edge::End].map(|edge| next(edge, &last, &mut clock, &mut wait));
     assert_eq!(times, [c.at(60), c.at(50), c.at(60)]);
@@ -226,11 +227,11 @@ fn the_last_time_is_the_latest_one() {
 // BUDGET-2, TCK-2: `without_stalls` turns the clock without stalls on for its own thread only.
 #[test]
 fn the_clock_without_stalls_is_on_only_for_the_thread_that_asks() {
-    std::thread::spawn(|| {
+    thread::spawn(|| {
         assert!(stall_free(Edge::Start).is_none(), "off on a new thread");
         without_stalls();
         assert!(stall_free(Edge::Start).is_some() && stall_free(Edge::End).is_some(), "on after the ask");
-        std::thread::spawn(|| assert!(stall_free(Edge::End).is_none(), "off on another thread")).join().unwrap();
+        thread::spawn(|| assert!(stall_free(Edge::End).is_none(), "off on another thread")).join().unwrap();
     })
     .join()
     .unwrap();

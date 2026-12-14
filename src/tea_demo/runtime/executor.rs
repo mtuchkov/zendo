@@ -19,6 +19,7 @@ use super::disk::{Disk, Taken, Written};
 use crate::tea_demo::core::file::FileText;
 use crate::tea_demo::core::store::{self, Resolution};
 use crate::tea_demo::core::{Msg, Save, Seed, Ticket, board, status_bar};
+use tokio::{task, time};
 
 pub struct Executor {
     disk: Arc<dyn Disk>,
@@ -40,7 +41,7 @@ impl Executor {
                 let (events, delay) = (self.events.clone(), self.seed_delay);
                 let task = tokio::spawn(async move {
                     // The delay makes the wait visible, so that a second click shows the cancel.
-                    tokio::time::sleep(delay).await;
+                    time::sleep(delay).await;
                     send(&events, Event::Msg(wrap(board::Msg::Seeded { ticket, seed: new_seed() })));
                 });
                 self.seeds.retain(|_, task| !task.is_finished());
@@ -70,7 +71,7 @@ impl Executor {
         let status_bar::Cmd::Wait(time) = cmd;
         let events = self.events.clone();
         tokio::spawn(async move {
-            tokio::time::sleep(time).await;
+            time::sleep(time).await;
             send(&events, Event::Msg(wrap(status_bar::Msg::TimeOver)));
         });
     }
@@ -95,7 +96,7 @@ impl Executor {
 
     fn blocking(&self, work: impl FnOnce() -> Event + Send + 'static) {
         let events = self.events.clone();
-        tokio::task::spawn_blocking(move || send(&events, work()));
+        task::spawn_blocking(move || send(&events, work()));
     }
 
     /// A blocking call that changes the file. Its answer wakes the loop after the count went

@@ -7,6 +7,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::process;
 
 mod backup;
 mod in_place;
@@ -74,7 +75,7 @@ fn temp_beside(target: &Path) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let name = target.file_name().map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    target.with_file_name(format!(".{name}.zendo-{}-{n}.tmp", std::process::id()))
+    target.with_file_name(format!(".{name}.zendo-{}-{n}.tmp", process::id()))
 }
 
 /// A file that is not there is an answer, not a failure.

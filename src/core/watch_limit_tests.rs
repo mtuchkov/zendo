@@ -1,9 +1,10 @@
 use super::{Answer, Ask, GRACE, Instant, Msg, Out, Shown, WatchLimit, new_limit};
+use std::sync::OnceLock;
 
 /// The time of the messages of a test: the question opened at `T0`, and the answers come after
 /// its grace.
 fn t0() -> Instant {
-    static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    static T0: OnceLock<Instant> = OnceLock::new();
     *T0.get_or_init(Instant::now)
 }
 

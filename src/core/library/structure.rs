@@ -5,7 +5,7 @@ use super::{Library, Out, TreeAct};
 use crate::core::shared::Ticket;
 use crate::docs::structure::Structure;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl Library {
     /// The project structure, as the last read of `project-structure.toml` gave it: the chat, the
@@ -25,7 +25,7 @@ impl Library {
 
     /// The rules of the structure for the file `rel` of the repository: the project rules first,
     /// then each folder; empty with no structure (STRUCT-1).
-    pub fn rules_for(&self, rel: &std::path::Path) -> String {
+    pub fn rules_for(&self, rel: &Path) -> String {
         self.structure
             .as_ref()
             .map(|s| s.rules_for(rel))
@@ -33,7 +33,7 @@ impl Library {
     }
 
     /// The word limit of the file `rel` of the repository that the structure sets (LENGTH-1).
-    pub fn words_for(&self, rel: &std::path::Path) -> Option<usize> {
+    pub fn words_for(&self, rel: &Path) -> Option<usize> {
         self.structure.as_ref().and_then(|s| s.words_for(rel))
     }
 
@@ -85,10 +85,10 @@ impl Library {
     }
 
     /// The path `path` from the root of the repository, when it is in the repository.
-    pub fn in_root(&self, path: &std::path::Path) -> Option<PathBuf> {
+    pub fn in_root(&self, path: &Path) -> Option<PathBuf> {
         path.strip_prefix(&self.store.root)
             .ok()
-            .map(std::path::Path::to_path_buf)
+            .map(Path::to_path_buf)
     }
 
     /// The notes changed, or the day: the Notes view of the tree lists them again (FILES-69).

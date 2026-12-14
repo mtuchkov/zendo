@@ -1,8 +1,9 @@
 //! The key float over the screen, and the keys that a click can change: in the status bar and in
 //! the help (docs/zendo/panes/key-change.md, REKEY-1, REKEY-26).
 use super::{App, Cache, Frame, Rect, Span, Style, Theme, UnicodeWidthStr};
+use crate::core::app::info;
 use crate::core::rekey::{KeyTarget, Look};
-use crate::keys::{KeySeq, Pane};
+use crate::keys::{KEYS_APART, KeySeq, Pane};
 use ratatui::crossterm::event::KeyCode;
 
 /// A target for a key of an action, but not for `esc` (REKEY-28).
@@ -66,11 +67,8 @@ pub(super) fn help_keys(
     let mut spans = Vec::new();
     for (i, k) in app.keys.keys_of(pane, action).into_iter().enumerate() {
         if i > 0 {
-            spans.push(Span::styled(
-                crate::keys::KEYS_APART,
-                Style::new().fg(t.dim),
-            ));
-            cx += crate::keys::KEYS_APART.width() as u16;
+            spans.push(Span::styled(KEYS_APART, Style::new().fg(t.dim)));
+            cx += KEYS_APART.width() as u16;
         }
         let label = k.label();
         let rect = Rect {
@@ -118,7 +116,7 @@ pub(crate) fn draw_key_float(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
         del: t.del,
         panel: t.panel,
     };
-    let names = crate::core::app::info::names(app);
+    let names = info::names(app);
     let buttons = app
         .rekey
         .draw(f, r, &look, &app.keys, &names, fr.now().instant);

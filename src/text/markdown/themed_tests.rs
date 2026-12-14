@@ -2,8 +2,12 @@
 //! theme, are the render in that theme.
 use super::{Inked, Mark, Rendered, inked, inked_blocks, inked_live, raw_inked, raw_rows, render, render_blocks, render_live};
 use crate::core::ui::ink::tests::assert_cells;
-use crate::core::ui::theme::THEMES;
+use crate::core::ui::theme::{THEMES, Theme};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
+use crate::core::ui::ink;
+use crate::text::code;
+use std::env;
+use proptest::test_runner::RngSeed;
 
 /// The lines of a text: each kind that markdown reads in its own way, with the inline marks, wide
 /// chars, long words, tables with code in a cell, fences with a language and with none.
@@ -30,7 +34,7 @@ fn text() -> impl Strategy<Value = Vec<(String, Mark)>> {
     (any::<bool>(), prop::collection::vec((line(), mark), 0..30)).prop_map(|(front, lines)| front.then(|| ("---".to_string(), Mark::None)).into_iter().chain(lines).collect())
 }
 
-fn assert_same(got: &Inked, want: &Rendered, t: &crate::core::ui::theme::Theme, what: &str) {
+fn assert_same(got: &Inked, want: &Rendered, t: &Theme, what: &str) {
     assert_cells(&got.lines, &want.lines, t, what);
     assert_eq!((&got.rows, &got.words, &got.starts, &got.code), (&want.rows, &want.words, &want.starts, &want.code), "the rows of the lines, the words, the starts, the code, {what}");
 }
@@ -39,7 +43,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 60,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -52,13 +56,13 @@ proptest! {
         let raw = (!src.is_empty()).then(|| raw.index(src.len()));
         let code: Vec<String> = src.iter().map(|l| l.0.clone()).collect();
         for width in [widths.0, widths.1, widths.2] {
-            let (read, live, parts, file) = (inked(&src, width, skip), inked_live(&src, width, raw), inked_blocks(&src, width, skip), crate::text::code::inked(&code, "rs", width));
+            let (read, live, parts, file) = (inked(&src, width, skip), inked_live(&src, width, raw), inked_blocks(&src, width, skip), code::inked(&code, "rs", width));
             for t in &THEMES {
                 assert_same(&read, &render(&src, width, t, skip), t, "read mode");
                 assert_same(&live, &render_live(&src, width, t, raw), t, "write mode");
                 assert_same(&parts, &render_blocks(&src, width, t, skip), t, "the blocks");
-                assert_same(&file, &crate::text::code::render(&code, "rs", width, t), t, "a file of code");
-                prop_assert_eq!(crate::core::ui::ink::lines(&raw_inked(&code.concat(), width), t), raw_rows(&code.concat(), width, t));
+                assert_same(&file, &code::render(&code, "rs", width, t), t, "a file of code");
+                prop_assert_eq!(ink::lines(&raw_inked(&code.concat(), width), t), raw_rows(&code.concat(), width, t));
             }
         }
     }

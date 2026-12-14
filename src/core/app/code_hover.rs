@@ -15,7 +15,12 @@ use super::{
     writes_code,
 };
 use crate::core::app::write_rows::cursor_span;
+use crate::core::app::{cursor_map, fit, info, lsp, pointer};
 use crate::core::nav::hover::{Here, Msg, Name, Out, Shown};
+use crate::core::ui;
+use crate::core::ui::code_hover;
+use crate::text::{editor, select};
+use ratatui::crossterm::event::KeyEventKind;
 #[path = "code_hover_lay.rs"]
 mod lay;
 
@@ -39,7 +44,7 @@ fn here(app: &App) -> Here {
     Here {
         spot,
         scroll: app.docs.writer().view().scroll(),
-        width: crate::core::app::fit::text_width(app),
+        width: fit::text_width(app),
     }
 }
 
@@ -55,7 +60,7 @@ fn update(app: &mut App, msg: Msg) -> Out {
 fn hover_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Out {
     let out = update(app, msg);
     if matches!(out, Out::Cancelled | Out::Closed { cancelled: true }) {
-        crate::core::app::lsp::cancel(app, cmds, Want::Hover);
+        lsp::cancel(app, cmds, Want::Hover);
     }
     out
 }
@@ -123,7 +128,7 @@ fn name_of(text: &str, line: usize, column: usize, row: usize, x: u16) -> Option
         .chars()
         .skip(from)
         .take(column - from)
-        .map(crate::text::editor::char_width)
+        .map(editor::char_width)
         .sum();
     Some(Name {
         line,
@@ -164,14 +169,14 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
 /// The source line, the char and the text of the line under the cell `x` of the row `row` of read
 /// mode. None while the rows of the model are of another text.
 fn read_place(app: &App, row: usize, x: usize) -> Option<(usize, usize, String)> {
-    let note = crate::core::app::info::note(app)?;
-    let src = crate::core::ui::doc_lines(app, Pass::Front, note);
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let note = info::note(app)?;
+    let src = ui::doc_lines(app, Pass::Front, note);
+    let shown = fit::shown(app, Pass::Front);
     if src.is_empty() || shown.rows.len() != src.len() {
         return None;
     }
-    let i = crate::text::select::char_at(shown.text.get(row)?, x)?;
-    let (line, column) = crate::core::app::cursor_map::shown_to_source_in(
+    let i = select::char_at(shown.text.get(row)?, x)?;
+    let (line, column) = cursor_map::shown_to_source_in(
         &shown.text,
         &shown.rows,
         (&shown.code, &shown.note),
@@ -197,13 +202,13 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
 fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let (_, text, line, column) = reader_at(app)?;
     let (row, i) = app.docs.writer().view().cursor();
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let shown = fit::shown(app, Pass::Front);
     let x: usize = shown
         .text
         .get(row)?
         .chars()
         .take(i)
-        .map(crate::text::editor::char_width)
+        .map(editor::char_width)
         .sum();
     name_of(&text, line, column, row, x as u16).map(|name| (name, (line, column)))
 }
@@ -211,7 +216,7 @@ fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
 /// The name under the cursor of write mode, and the line and the char of the cursor.
 fn write_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let e = app.docs.writer().editor();
-    let plan = crate::core::app::fit::written(app, Pass::Front);
+    let plan = fit::written(app, Pass::Front);
     let span = &plan.shown.spans[cursor_span(&plan.shown.spans, (e.row, e.col))?];
     name_of(
         e.lines.get(e.row)?,
@@ -232,9 +237,7 @@ fn ask(
     (line, column): (usize, usize),
     pointer: bool,
 ) {
-    if crate::core::app::lsp::ready(app)
-        && crate::core::app::lsp::send(app, cmds, Kind::Hover, line, column).is_some()
-    {
+    if lsp::ready(app) && lsp::send(app, cmds, Kind::Hover, line, column).is_some() {
         let at = here(app);
         update(app, Msg::Asked { name, pointer, at });
     }
@@ -247,7 +250,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
         go_on(app, cmds);
     }
     if app.nav.hover().shown().is_none() {
-        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
+        pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
     }
 }
 
@@ -271,7 +274,7 @@ pub(crate) fn answered(app: &mut App, answer: Answer) {
         Answer::Hover(Some(text)) => lay::lay(
             &text,
             &lang(app),
-            crate::core::ui::code_hover::text_size(at.width as u16, 0).0,
+            code_hover::text_size(at.width as u16, 0).0,
         ),
         _ => None,
     };
@@ -289,7 +292,7 @@ fn lang(app: &App) -> String {
 /// A key closes the hover; `esc` does nothing else while a hover shows (NAV-14). True when the key
 /// is done.
 pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
-    if k.kind == ratatui::crossterm::event::KeyEventKind::Release {
+    if k.kind == KeyEventKind::Release {
         return false;
     }
     let closed = matches!(hover_msg(app, cmds, Msg::Close), Out::Closed { .. });
@@ -315,14 +318,14 @@ pub(crate) fn pressed(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// it.
 pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool, n: usize) -> bool {
     if let Some(at) = p.under.iter().find(|u| u.target == Target::Hover) {
-        let (_, height) = crate::core::ui::code_hover::text_size(at.width, at.height);
+        let (_, height) = code_hover::text_size(at.width, at.height);
         if update(
             app,
             Msg::Scroll(if up { -(n as isize) } else { n as isize }, height),
         ) == Out::Scrolled
         {
             // A selection in the hover holds cells, whose text the scroll changes.
-            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
+            pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
             return true;
         }
     }

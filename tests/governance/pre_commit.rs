@@ -5,6 +5,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::{env, fs};
+use zendo::runtime::test_folder;
 
 const HOOKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks");
 
@@ -38,30 +40,29 @@ fn git_ok(dir: &Path, args: &[&str]) {
 /// and a copy of each hook of the checkout in `.githooks`, as in a clone. `commit-msg` stays out:
 /// it needs the skill `git-commit`, and the test checks `pre-commit`.
 fn repo(name: &str) -> PathBuf {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-pre-commit-{name}-{}",
-        zendo::runtime::test_folder::tag()
-    )));
-    std::fs::create_dir_all(dir.join(".githooks")).unwrap();
-    let hooks = std::fs::read_dir(HOOKS)
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-pre-commit-{name}-{}", test_folder::tag())),
+    );
+    fs::create_dir_all(dir.join(".githooks")).unwrap();
+    let hooks = fs::read_dir(HOOKS)
         .unwrap()
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.is_file() && p.file_name().is_some_and(|n| n != "commit-msg"));
     hooks.for_each(|hook| {
-        std::fs::copy(&hook, dir.join(".githooks").join(hook.file_name().unwrap())).unwrap();
+        fs::copy(&hook, dir.join(".githooks").join(hook.file_name().unwrap())).unwrap();
     });
-    std::fs::write(
+    fs::write(
         dir.join("Cargo.toml"),
         "[package]\nname = \"zendo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
     )
     .unwrap();
-    std::fs::write(
+    fs::write(
         dir.join("Cargo.lock"),
         "version = 4\n\n[[package]]\nname = \"zendo\"\nversion = \"0.1.0\"\n",
     )
     .unwrap();
-    std::fs::write(dir.join("README.md"), "# zendo\n").unwrap();
+    fs::write(dir.join("README.md"), "# zendo\n").unwrap();
     git_ok(&dir, &["init", "-q", "-b", "main"]);
     git_ok(&dir, &["add", "-A"]);
     git_ok(&dir, &["commit", "-q", "--no-verify", "-m", "chore: start"]);
@@ -96,7 +97,7 @@ fn passes(out: &Output, what: &str) {
 #[test]
 fn a_commit_with_no_version_change_passes_the_hook() {
     let dir = repo("no-version");
-    std::fs::write(dir.join("README.md"), "# zendo\n\nA quiet terminal app.\n").unwrap();
+    fs::write(dir.join("README.md"), "# zendo\n\nA quiet terminal app.\n").unwrap();
     git_ok(&dir, &["add", "README.md"]);
     passes(
         &commit(&dir, "docs: describe zendo"),
@@ -108,7 +109,7 @@ fn a_commit_with_no_version_change_passes_the_hook() {
 #[test]
 fn a_change_of_cargo_toml_that_keeps_the_version_passes_the_hook() {
     let dir = repo("same-version");
-    std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"zendo\"\nversion = \"0.1.0\"\nedition = \"2024\"\ndescription = \"A quiet terminal app.\"\n").unwrap();
+    fs::write(dir.join("Cargo.toml"), "[package]\nname = \"zendo\"\nversion = \"0.1.0\"\nedition = \"2024\"\ndescription = \"A quiet terminal app.\"\n").unwrap();
     git_ok(&dir, &["add", "Cargo.toml"]);
     passes(
         &commit(&dir, "chore: describe the package"),

@@ -2,9 +2,10 @@
 //! red and green rows, and the changed words in a stronger color.
 
 use crate::text::ink::{Hue, Ink, Piece, piece, width_of};
-use crate::text::markdown;
+use crate::text::{ink, markdown};
 use ratatui::style::Color;
 use similar::{Algorithm, ChangeTag, TextDiff};
+use std::cell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tag {
@@ -38,7 +39,7 @@ impl Delta {
 
 thread_local! {
     /// The diffs that `compute` made on this thread.
-    static COMPUTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static COMPUTED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The diffs that `compute` made on this thread so far: a test sees that the loop of the UI makes
@@ -51,7 +52,7 @@ pub fn computed() -> usize {
 pub fn compute(old: &str, new: &str, context: usize) -> Delta {
     COMPUTED.set(COMPUTED.get() + 1);
     #[cfg(test)]
-    crate::text::markdown::rendered();
+    markdown::rendered();
     let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_lines(old, new);
     let mut rows = Vec::new();
     let (mut added, mut removed) = (0, 0);
@@ -109,15 +110,15 @@ pub const ADD_EM: f32 = 0.40;
 
 /// The rows of the delta at `width` columns, with no theme (MODEL-7): line numbers, full-width
 /// rows of the removed and the added lines, and the changed words in a stronger color (WORK-5).
-pub fn rows(d: &Delta, width: usize) -> Vec<crate::text::ink::Row> {
+pub fn rows(d: &Delta, width: usize) -> Vec<ink::Row> {
     #[cfg(test)]
-    crate::text::markdown::rendered();
+    markdown::rendered();
     let num_w = d.rows.iter().filter_map(|r| r.new.or(r.old)).max().unwrap_or(1).to_string().len().max(3);
     let text_w = width.saturating_sub(num_w + 3).max(10);
     let mut out = Vec::new();
     for r in &d.rows {
         if r.tag == Tag::Gap {
-            out.push(crate::text::ink::Row::of(vec![piece(format!("{:>w$}  ⋯", "", w = num_w), Ink::of(Hue::Dim))]));
+            out.push(ink::Row::of(vec![piece(format!("{:>w$}  ⋯", "", w = num_w), Ink::of(Hue::Dim))]));
             continue;
         }
         out.extend(line_rows(r, num_w, text_w + num_w + 3, width));
@@ -126,7 +127,7 @@ pub fn rows(d: &Delta, width: usize) -> Vec<crate::text::ink::Row> {
 }
 
 /// The rows of one line of the delta, wrapped to `wrap` columns and padded to `width`.
-fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<crate::text::ink::Row> {
+fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<ink::Row> {
     let (sign, bg, em) = match r.tag {
         Tag::Del => ("-", Hue::DelBg, Hue::DelEm),
         Tag::Add => ("+", Hue::AddBg, Hue::AddEm),
@@ -146,7 +147,7 @@ fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<crate::tex
             let used = width_of(&pieces);
             pieces.push(piece(" ".repeat(width.saturating_sub(used)), Ink::default().bg(bg)));
         }
-        crate::text::ink::Row::of(pieces)
+        ink::Row::of(pieces)
     };
     markdown::wrap_with(parts, wrap, &first, &rest).into_iter().map(row).collect()
 }
@@ -154,7 +155,7 @@ fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<crate::tex
 /// A unified diff as text, for prompts.
 pub fn unified(old: &str, new: &str, label: &str) -> String {
     #[cfg(test)]
-    crate::text::markdown::rendered();
+    markdown::rendered();
     TextDiff::from_lines(old, new).unified_diff().context_radius(2).header(&format!("{label} (before)"), &format!("{label} (now)")).to_string()
 }
 

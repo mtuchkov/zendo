@@ -2,7 +2,9 @@
 //! part, or with a typo or two (edit distance).
 use super::Composer;
 use crate::core::shared::rank::rank;
+use crate::keys;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use std::mem;
 use std::path::PathBuf;
 
 /// The open suggestions: what follows `@`, the matches, and the selected one.
@@ -84,7 +86,7 @@ impl Composer {
             at,
             templates,
         });
-        self.at_files.is_none() && !std::mem::replace(&mut self.at_asked, true)
+        self.at_files.is_none() && !mem::replace(&mut self.at_asked, true)
     }
 
     /// The files of the repository came: the open suggestions take them.
@@ -108,7 +110,7 @@ impl Composer {
     pub(in crate::core::chat_input) fn key_at(
         &mut self,
         k: &KeyEvent,
-        act: Option<crate::keys::ChatAct>,
+        act: Option<keys::ChatAct>,
         take: bool,
     ) -> AtKey {
         use crate::keys::ChatAct;

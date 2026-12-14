@@ -3,6 +3,10 @@
 //! still waits for it (ADR 0009, ADR 0028, FILES-79).
 use super::worktree::Change;
 use super::{Instant, Kind, Made, Path, PathBuf, Row, Tree, View};
+use std::{fs, mem, str};
+use std::cmp::Reverse;
+#[cfg(test)]
+use crate::runtime::tree_git;
 
 /// What the tree needs from the disk for its view.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -162,7 +166,7 @@ impl Tree {
                 self.drop_changes();
                 self.deleted.clear();
                 // The worktree view has no folders (`ask`); `made` has no tree of the folders.
-                let dirs = std::mem::take(self.listing.dirs_mut());
+                let dirs = mem::take(self.listing.dirs_mut());
                 self.listing.set_made(files, dirs, made);
             }
             Want::Changes { worktree, base } => {
@@ -187,7 +191,7 @@ impl Tree {
     #[cfg(test)]
     pub fn scan_wait(&mut self, root: &Path) {
         if let Some(scan) = self.scan(root) {
-            self.scanned(crate::runtime::tree_git::perform(scan), Instant::now());
+            self.scanned(tree_git::perform(scan), Instant::now());
         }
     }
 
@@ -222,13 +226,13 @@ impl Tree {
         }
         let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
         let lower = self.listing.lower();
-        let mut hits: Vec<(std::cmp::Reverse<usize>, &PathBuf)> = self
+        let mut hits: Vec<(Reverse<usize>, &PathBuf)> = self
             .listing
             .files()
             .iter()
             .zip(lower.iter())
             .filter(|(_, (path, _))| words.iter().all(|w| path.contains(w.as_str())))
-            .map(|(f, (_, name))| (std::cmp::Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()), f))
+            .map(|(f, (_, name))| (Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()), f))
             .collect();
         hits.sort();
         hits.into_iter().map(|(_, f)| Row { rel: f.clone(), name: f.display().to_string(), depth: 0, kind: Kind::File, section: false }).collect()
@@ -241,9 +245,9 @@ const TEXT_MAX: u64 = 2 << 20;
 /// A text file: not too large, and its head is UTF-8 without a NUL byte.
 pub fn is_text(p: &Path) -> bool {
     use std::io::Read;
-    let small = std::fs::metadata(p).is_ok_and(|m| m.len() <= TEXT_MAX);
+    let small = fs::metadata(p).is_ok_and(|m| m.len() <= TEXT_MAX);
     let mut head = Vec::with_capacity(4096);
-    let read = small && std::fs::File::open(p).and_then(|f| f.take(4096).read_to_end(&mut head)).is_ok();
+    let read = small && fs::File::open(p).and_then(|f| f.take(4096).read_to_end(&mut head)).is_ok();
     // A char may be cut at the end of the head: that is no error.
-    read && !head.contains(&0) && std::str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
+    read && !head.contains(&0) && str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
 }

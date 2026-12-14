@@ -3,7 +3,8 @@
 //! the module of each file.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::iter;
+use std::path::{Component, Path};
 
 /// The knowledge of the checkout that the rewrite of one file needs.
 #[derive(Default)]
@@ -71,7 +72,7 @@ pub fn roots(cargo_toml: &str) -> BTreeSet<String> {
         .and_then(toml::Value::as_table)
         .into_iter()
         .flat_map(|t| t.values());
-    let tables = std::iter::once(&table).chain(targets.filter_map(toml::Value::as_table));
+    let tables = iter::once(&table).chain(targets.filter_map(toml::Value::as_table));
     let deps = tables
         .flat_map(|t| kinds.iter().filter_map(|k| t.get(*k)?.as_table()))
         .flat_map(|t| t.keys());
@@ -212,7 +213,7 @@ pub fn loaded(files: &[(String, String)]) -> BTreeMap<String, (String, String)> 
 /// `path` with each `..` taken away with the folder before it, as text.
 fn normal(path: &Path) -> String {
     let parts = path.components().fold(Vec::new(), |mut out, part| {
-        if part == std::path::Component::ParentDir {
+        if part == Component::ParentDir {
             out.pop();
         } else {
             out.push(part.as_os_str().to_string_lossy().into_owned());
@@ -249,7 +250,7 @@ pub fn module_of(rel: &str, loaded: &BTreeMap<String, (String, String)>) -> Vec<
         ["tests", ..] => &parts[2..],
         _ => &parts[1..],
     };
-    std::iter::once("crate".to_string())
+    iter::once("crate".to_string())
         .chain(inner.iter().cloned())
         .filter(|p| p != "mod")
         .collect()

@@ -3,6 +3,7 @@
 use super::worktree::{Change, ChangeKind};
 use super::{Path, PathBuf, Scan, Tree, Want};
 use std::collections::BTreeMap;
+use std::mem;
 
 /// The moves that zendo keeps, the last ones: enough for the moves of a session.
 const OWN_MOVES: usize = 200;
@@ -33,9 +34,9 @@ impl Tree {
     /// Forget git: the view is another one now, or the session has no worktree.
     pub(super) fn drop_changes(&mut self) {
         self.git = Changes {
-            own: std::mem::take(&mut self.git.own),
-            bases: std::mem::take(&mut self.git.bases),
-            known: std::mem::take(&mut self.git.known),
+            own: mem::take(&mut self.git.own),
+            bases: mem::take(&mut self.git.bases),
+            known: mem::take(&mut self.git.known),
             ..Changes::default()
         };
     }
@@ -97,7 +98,7 @@ impl Tree {
             .collect();
         if answered {
             // The moves since the last answer for this folder are fresh no more; the others stay.
-            let (seen, other): (Vec<PathBuf>, Vec<PathBuf>) = std::mem::take(&mut self.git.fresh)
+            let (seen, other): (Vec<PathBuf>, Vec<PathBuf>) = mem::take(&mut self.git.fresh)
                 .into_iter()
                 .partition(|p| within(p, &wt));
             self.git.fresh = other;

@@ -1,11 +1,15 @@
 use super::{Duration, EVERY, Event, Instant, Path, PathBuf, Telemetry, Trigger, Utc, log, read};
 use crate::keys::Pane;
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, mpsc};
+use crate::testing;
+use crate::runtime::test_folder;
+use crate::testing::waits;
+use std::{env, fs, io};
 
 /// A data folder of one test, empty: what an interrupted earlier run left is removed.
 fn data(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-telemetry-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-telemetry-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
     d
 }
 
@@ -20,12 +24,12 @@ fn event(action: &'static str, ms: Option<u64>) -> Event {
 fn finish(t: &mut Telemetry) {
     t.finish();
     if let Some(w) = t.writer.as_mut() {
-        w.settle(Instant::now() + crate::testing::waits::WITHIN);
+        w.settle(Instant::now() + waits::WITHIN);
     }
 }
 
 fn names(dir: &Path) -> Vec<String> {
-    let mut n: Vec<String> = std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
+    let mut n: Vec<String> = fs::read_dir(dir).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
     n.sort();
     n
 }
@@ -41,7 +45,7 @@ fn the_log_stays_in_the_data_folder() {
     assert_eq!(names(&dir), ["telemetry"], "nothing else in the data folder");
     assert_eq!(t.dir(), Some(dir.join("telemetry").as_path()));
     assert_eq!(read(&dir).len(), 2);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-5: the events stay in memory and a thread of their own writes them: a write that does not
@@ -49,10 +53,10 @@ fn the_log_stays_in_the_data_folder() {
 #[test]
 fn a_slow_write_does_not_delay_the_screen() {
     let (hold_tx, hold) = mpsc::channel::<()>();
-    let hold = std::sync::Arc::new(std::sync::Mutex::new(hold));
+    let hold = Arc::new(Mutex::new(hold));
     // The bound on the time of a run: the first of three runs within it counts.
-    crate::testing::within_three_runs_now(|| {
-        let hold = std::sync::Arc::clone(&hold);
+    testing::within_three_runs_now(|| {
+        let hold = Arc::clone(&hold);
         let mut t = Telemetry::writing(&data("slow"), 1, move |_, _| {
             let _ = hold.lock().unwrap().recv();
             Ok(())
@@ -65,7 +69,7 @@ fn a_slow_write_does_not_delay_the_screen() {
         assert_eq!(t.waiting().len(), 1, "the next event is in memory");
         t.tick(t0 + EVERY * 2);
         t.finish();
-        crate::testing::over("the writes held the events", begin.elapsed(), Duration::from_secs(3))
+        testing::over("the writes held the events", begin.elapsed(), Duration::from_secs(3))
     });
     drop(hold_tx);
 }
@@ -82,7 +86,7 @@ fn an_event_is_one_line_of_json() {
     assert_eq!(keys, ["action", "at", "os", "pane", "pid", "trigger", "wait_ms", "zendo"], "{line}");
     assert_eq!((v["pane"].as_str(), v["action"].as_str(), v["trigger"].as_str(), v["wait_ms"].as_u64(), v["pid"].as_u64()), (Some("read"), Some("add_to_chat"), Some("key"), Some(12), Some(4711)));
     assert_eq!(v["zendo"].as_str(), Some(env!("CARGO_PKG_VERSION")));
-    assert!(!line.contains('/') && !line.contains(&std::env::var("USER").unwrap_or_else(|_| "\u{0}".into())), "no path and no user name: {line}");
+    assert!(!line.contains('/') && !line.contains(&env::var("USER").unwrap_or_else(|_| "\u{0}".into())), "no path and no user name: {line}");
     let none: serde_json::Value = serde_json::from_str(&event("send", None).line(1)).unwrap();
     assert!(none.get("wait_ms").is_none(), "no time: {none}");
 }
@@ -103,7 +107,7 @@ fn the_events_reach_the_disk_within_15_seconds() {
     t.tick(t0 + Duration::from_secs(40));
     finish(&mut t);
     assert_eq!(names(&dir.join("telemetry")).len(), 1, "no event, no new file");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-9: the exit writes the waiting events.
@@ -114,7 +118,7 @@ fn the_exit_writes_the_events() {
     t.record(event("open", None));
     finish(&mut t);
     assert_eq!(read(&dir).len(), 1);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-10: each process writes only files of its own.
@@ -130,30 +134,30 @@ fn two_processes_write_two_files() {
     assert_eq!(files.len(), 2, "{files:?}");
     for f in &files {
         let pid: u64 = f.split('-').nth(1).and_then(|p| p.parse().ok()).expect("the process id in the name");
-        let text = std::fs::read_to_string(dir.join("telemetry").join(f)).unwrap();
+        let text = fs::read_to_string(dir.join("telemetry").join(f)).unwrap();
         let v: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
         assert_eq!(v["pid"].as_u64(), Some(pid), "{f}: the events of its process");
     }
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-11: a write that fails says nothing and keeps the events for the next write.
 #[test]
 fn a_failed_write_keeps_the_events() {
     let dir = data("fail");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("telemetry"), "a file where the folder goes").unwrap();
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("telemetry"), "a file where the folder goes").unwrap();
     let mut t = Telemetry::start(&dir, 1);
     let t0 = Instant::now();
     t.record(event("copy", Some(2)));
     t.tick(t0 + EVERY);
     finish(&mut t);
     assert!(read(&dir).is_empty(), "the write failed");
-    std::fs::remove_file(dir.join("telemetry")).unwrap();
+    fs::remove_file(dir.join("telemetry")).unwrap();
     t.record(event("copy", Some(3)));
     finish(&mut t);
     assert_eq!(read(&dir).len(), 2, "the next write has the kept events");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-12: off (`stats = false`): no event and no file.
@@ -172,12 +176,12 @@ fn off_records_nothing_and_writes_nothing() {
 fn the_old_summaries_go_at_the_start() {
     let dir = data("old");
     for f in ["usage/2026-11-14-1.toml", "responsiveness/2026-11-19-1.toml", "fonts-named.txt"] {
-        std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
-        std::fs::write(dir.join(f), "x").unwrap();
+        fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
+        fs::write(dir.join(f), "x").unwrap();
     }
     let _t = Telemetry::start(&dir, 1);
     assert_eq!(names(&dir), ["fonts-named.txt"], "only the summaries go");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // BUDGET-7, TELEM-6, FRAME-8: a record of a measurement is one event of the log, with the fields of
@@ -197,7 +201,7 @@ fn a_measurement_is_one_event_with_its_kind() {
     let mut off = Telemetry::default();
     off.measure(serde_json::json!({ "kind": "slow_frame_write" }));
     assert!(off.measured.is_empty());
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-8, ASYNC-1 (8.5): the log tells when its events are due to the writer, so that the loop
@@ -213,8 +217,8 @@ fn the_log_tells_when_its_events_are_due() {
     let due = t.due().expect("the event is due");
     assert!(before + EVERY <= due && due <= after + EVERY, "one interval after the start of the log");
     t.tick(due);
-    crate::testing::waits::wait_until("the event went to the writer, and its write ended", || t.due().is_none());
-    let _ = std::fs::remove_dir_all(&dir);
+    waits::wait_until("the event went to the writer, and its write ended", || t.due().is_none());
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-8, TELEM-11 (S81-50): a write that runs or failed keeps the log due, so that a loop that
@@ -222,24 +226,24 @@ fn the_log_tells_when_its_events_are_due() {
 #[test]
 fn a_failed_write_stays_due() {
     let dir = data("due-failed");
-    let (tried, tries) = std::sync::mpsc::channel();
+    let (tried, tries) = mpsc::channel();
     let mut t = Telemetry::writing(&dir, 4, move |_, _| {
         let _ = tried.send(());
-        Err(std::io::Error::other("no room"))
+        Err(io::Error::other("no room"))
     });
     let t0 = Instant::now();
     t.record(event("copy", Some(2)));
     t.tick(t0 + EVERY);
     assert!(t.due().is_some(), "a write runs");
-    tries.recv_timeout(crate::testing::waits::WITHIN).expect("the write ran");
+    tries.recv_timeout(waits::WITHIN).expect("the write ran");
     // The test takes the answer of the failed write, as a later `due` or `tick` does.
-    t.writer.as_mut().expect("the log is on").settle(Instant::now() + crate::testing::waits::WITHIN);
+    t.writer.as_mut().expect("the log is on").settle(Instant::now() + waits::WITHIN);
     assert!(t.writer.as_ref().is_some_and(log::Writer::lost), "the writer answered that the write failed");
     assert!(t.due().is_some(), "the write failed: its events wait");
     let again = t.due().unwrap_or(t0) + EVERY;
     t.tick(again);
-    tries.recv_timeout(crate::testing::waits::WITHIN).expect("the kept events went to the writer again");
-    let _ = std::fs::remove_dir_all(&dir);
+    tries.recv_timeout(waits::WITHIN).expect("the kept events went to the writer again");
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-8, ASYNC-1 (S81-55): a write that stays open longer than the interval keeps the log due
@@ -263,7 +267,7 @@ fn a_write_that_hangs_is_due_in_the_future() {
     let due = t.due().expect("the open write keeps the log due");
     assert!(due >= asked, "due {:?} before the ask", asked.saturating_duration_since(due));
     drop(hold_tx);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // TELEM-8, ASYNC-1 (S81-55): a writer whose thread is gone makes the log due no more.
@@ -274,8 +278,8 @@ fn a_gone_writer_is_not_due() {
     let t0 = Instant::now();
     t.record(event("copy", Some(2)));
     t.tick(t0 + EVERY);
-    crate::testing::waits::wait_until("the gone writer keeps nothing due", || t.due().is_none());
+    waits::wait_until("the gone writer keeps nothing due", || t.due().is_none());
     t.record(event("copy", Some(3)));
     assert_eq!(t.due(), None, "the log is off: a new event waits for no writer");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }

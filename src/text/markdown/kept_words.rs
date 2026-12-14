@@ -4,6 +4,7 @@
 //! it, the split and the width stay. A fence opened above makes them code, with no words.
 use super::{Block, Kept, Mark, Parse, work};
 use crate::text::markdown::split::words_from;
+use std::{iter, mem};
 
 /// The words of the parts that start in a block, under the state `at` and the split state `fenced`
 /// at its start; the states at the end of its last part, and whether that part ends where the block
@@ -146,8 +147,8 @@ impl Kept {
         for b in &self.blocks[stale..] {
             carry += b.count();
             if b.height() > 0 {
-                out.push(std::mem::take(&mut carry));
-                out.extend(std::iter::repeat_n(0, b.height() - 1));
+                out.push(mem::take(&mut carry));
+                out.extend(iter::repeat_n(0, b.height() - 1));
             }
         }
         if let Some(last) = out.last_mut() {

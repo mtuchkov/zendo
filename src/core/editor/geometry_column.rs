@@ -3,6 +3,8 @@
 //! them.
 use std::borrow::Cow;
 use std::ops::{Index, Range};
+use std::{fmt, mem};
+use std::fmt::{Debug, Formatter};
 
 /// The rows of a chunk; a chunk with more than twice as many is split.
 const CHUNK: usize = 1024;
@@ -129,7 +131,7 @@ impl<T> Column<T> {
         }
         // Each row moves once: a split of the rest after each chunk would move the rows after it
         // again, in the square of the rows (BUDGET-1).
-        let mut rest = std::mem::take(&mut self.chunks[c]).into_iter().peekable();
+        let mut rest = mem::take(&mut self.chunks[c]).into_iter().peekable();
         let mut parts = Vec::new();
         while rest.peek().is_some() {
             parts.push(rest.by_ref().take(CHUNK).collect::<Vec<T>>());
@@ -187,8 +189,8 @@ impl<T: PartialEq> PartialEq<Vec<T>> for Column<T> {
     }
 }
 
-impl<T: std::fmt::Debug> std::fmt::Debug for Column<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: Debug> Debug for Column<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.iter()).finish()
     }
 }

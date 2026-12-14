@@ -9,22 +9,26 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::PathBuf;
 use std::time::Duration;
-use zendo::core::app::Msg;
+use zendo::core::app::{Msg, watch_limit as app_watch_limit};
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
+use std::fs;
+use zendo::core::{agent, app, watch_limit as core_watch_limit};
+use zendo::core::terms_io::choice;
+use zendo::core::watch_limit::GRACE;
 
 /// An app with `/bin/sh` for the terminals, a home folder of its own, and the limit of the watches
 /// told: 10,474 folders over a limit of 8,192.
 fn asked(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let home = root.join(".home");
-    std::fs::create_dir_all(&home).unwrap();
-    let programs = zendo::core::app::Programs { shell: Some("/bin/sh".into()), home: Some(home), ..Default::default() };
-    let mut a = App::new(zendo::core::app::Config { programs, ..common::config(&root) }).unwrap();
-    a.send(Msg::WatchLimit(zendo::core::watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
+    fs::create_dir_all(&home).unwrap();
+    let programs = app::Programs { shell: Some("/bin/sh".into()), home: Some(home), ..Default::default() };
+    let mut a = App::new(app::Config { programs, ..common::config(&root) }).unwrap();
+    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
     // The keys of the first second answer nothing (FILES-105): the second passes on the clock of
     // the driver.
-    a.pass(zendo::core::watch_limit::GRACE + Duration::from_millis(100));
+    a.pass(GRACE + Duration::from_millis(100));
     (root, a)
 }
 
@@ -50,7 +54,7 @@ fn the_question_shows_its_numbers_and_answers() {
     for answer in ["[ until restart · y ]", "[ permanent · p ]", "[ not now · n ]"] {
         assert!(text.contains(answer), "{answer}:\n{text}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-107: `permanent` types the command that writes the limit to /etc/sysctl.d into the F5
@@ -59,7 +63,7 @@ fn the_question_shows_its_numbers_and_answers() {
 async fn permanent_types_the_command_in_f5() {
     let (root, mut a) = asked("watch-limit-permanent");
     a.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
-    assert!(zendo::core::app::watch_limit::limit_question(&a).is_none(), "the question closes");
+    assert!(app_watch_limit::limit_question(&a).is_none(), "the question closes");
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal shows");
     wait(&mut a, "the command in the F5 terminal", |a| a.terminal_text(shell(0)).contains("90-zendo-inotify.conf"));
     let text = a.terminal_text(shell(0));
@@ -72,7 +76,7 @@ async fn permanent_types_the_command_in_f5() {
     let one_line = text.lines().any(|l| l.contains("90-zendo-inotify.conf #typed-after"));
     assert!(one_line && !text.contains("[sudo]") && !a.agent.cli().busy(0), "typed, not run:\n{text}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-106: a click on `until restart` types `sysctl -w` into the F5 terminal.
@@ -87,7 +91,7 @@ async fn a_click_on_until_restart_types_sysctl() {
     }
     wait(&mut a, "sysctl -w in the F5 terminal", |a| a.terminal_text(shell(0)).contains("sudo sysctl -w fs.inotify.max_user_watches=32768"));
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-108: not now closes the question, types nothing, and a second stop asks no more.
@@ -95,10 +99,10 @@ async fn a_click_on_until_restart_types_sysctl() {
 fn not_now_closes_and_asks_no_more() {
     let (root, mut a) = asked("watch-limit-not-now");
     a.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    assert!(zendo::core::app::watch_limit::limit_question(&a).is_none() && a.agent.cli().pane().is_none());
-    a.send(Msg::WatchLimit(zendo::core::watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
+    assert!(app_watch_limit::limit_question(&a).is_none() && a.agent.cli().pane().is_none());
+    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
     assert!(!screen(&mut a).contains("Raise it to"), "no second question");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-105: a key right after the question opens answers nothing: it was typed for the text
@@ -107,10 +111,10 @@ fn not_now_closes_and_asks_no_more() {
 fn a_key_typed_as_the_question_opens_answers_nothing() {
     let root = repo("watch-limit-early", &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let mut a = App::new(common::config(&root)).unwrap();
-    a.send(Msg::WatchLimit(zendo::core::watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
+    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard { folders: 10_474, limit: Some(8_192) }));
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
-    assert!(zendo::core::app::watch_limit::limit_question(&a).is_some() && a.agent.cli().pane().is_none());
-    let _ = std::fs::remove_dir_all(&root);
+    assert!(app_watch_limit::limit_question(&a).is_some() && a.agent.cli().pane().is_none());
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-106: with every terminal busy, the command shows in the status bar, to run by hand.
@@ -119,12 +123,12 @@ async fn busy_terminals_show_the_command() {
     let (root, mut a) = asked("watch-limit-busy");
     for i in 0..5 {
         // A command that runs until its input ends: the stop at the end of the test.
-        a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "cat >/dev/null".into(), run: true }));
+        a.agent_msg(agent::Msg::Terms(choice::Msg::Put { command: "cat >/dev/null".into(), run: true }));
         wait(&mut a, "the terminal runs its command", |a| a.agent.cli().busy(i));
     }
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     let flash = a.status.view().said.unwrap_or_default();
     assert!(flash.contains("run: sudo sysctl -w fs.inotify.max_user_watches=32768"), "{flash}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

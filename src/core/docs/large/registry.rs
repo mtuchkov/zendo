@@ -5,7 +5,7 @@
 //! the read view of the large document that the note pane shows (A6b stage 3a, `view`): a key
 //! moves the view over the line index and asks the owner for its lines, and never waits for the
 //! disk.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::PathBuf;
 
@@ -64,7 +64,7 @@ pub struct LargeDocs {
     view: Option<View>,
     /// The documents that the note pane left while their save ran: each stays, with its draft,
     /// until its saves and the scans after them end (A6W-131); the exit waits for them (WRITE-7).
-    leaving: std::collections::BTreeSet<u64>,
+    leaving: BTreeSet<u64>,
     drops: u64,
 }
 

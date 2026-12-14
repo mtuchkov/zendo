@@ -9,13 +9,15 @@ use evidence::snapshot::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::{env, fs, io};
+use zendo::runtime::test_folder;
 
 /// A folder of the test, empty: an interrupted run left nothing in it.
 fn folder(name: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-render-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-render-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -57,7 +59,7 @@ const SAMPLE_PNG: u64 = 8_233_378_139_499_712_427;
 fn a_frame_renders_without_a_terminal() {
     let (one, two) = (picture::png(&render::draw(&sample(), None).unwrap()), picture::png(&render::draw(&sample(), None).unwrap()));
     assert_eq!(one, two);
-    let decoder = png::Decoder::new(std::io::Cursor::new(&one));
+    let decoder = png::Decoder::new(io::Cursor::new(&one));
     let info = decoder.read_info().expect("a valid PNG").info().clone();
     assert_eq!((info.width, info.height), ((80 + 2 * MARGIN) * CELL_W, (24 + 2 * MARGIN) * CELL_H));
     assert_eq!(checksum(&one), SAMPLE_PNG, "the bytes of the PNG of the sample changed");
@@ -66,8 +68,8 @@ fn a_frame_renders_without_a_terminal() {
 // EVID-2: the crates of the renderer are dev-dependencies, and no code of zendo reaches them.
 #[test]
 fn the_renderer_is_test_code_only() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
     let dev = manifest.split("[dev-dependencies]").nth(1).expect("dev-dependencies");
     let dev = dev.split("\n[").next().unwrap();
     let main = manifest.split("[dev-dependencies]").next().unwrap();
@@ -77,12 +79,12 @@ fn the_renderer_is_test_code_only() {
     }
     let mut stack = vec![root.join("src")];
     while let Some(dir) = stack.pop() {
-        for entry in std::fs::read_dir(dir).unwrap().map(Result::unwrap) {
+        for entry in fs::read_dir(dir).unwrap().map(Result::unwrap) {
             let path = entry.path();
             if path.is_dir() {
                 stack.push(path);
             } else if path.extension().is_some_and(|e| e == "rs") {
-                let text = std::fs::read_to_string(&path).unwrap();
+                let text = fs::read_to_string(&path).unwrap();
                 let used = ["dejavu::", "ab_glyph", "png::", "evidence::render", "evidence::picture"].into_iter().find(|n| text.contains(n));
                 assert_eq!(used, None, "{} reaches the renderer", path.display());
             }
@@ -97,11 +99,11 @@ fn a_picture_goes_to_the_named_folder() {
     let path = picture::save(&dir, "menu-after", &sample(), None).unwrap();
     assert_eq!(path, dir.join("menu-after.png"));
     assert!(path.exists());
-    let inside = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let inside = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let err = picture::save(&inside, "menu-after", &sample(), None).unwrap_err();
     assert!(err.contains("EVID-4"), "{err}");
     assert!(!inside.join("menu-after.png").exists(), "the working tree has no new file");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 /// The pixels of the cells `(x0..=x1, y0..=y1)` of a picture.
@@ -161,8 +163,8 @@ fn an_oversized_frame_writes_no_file() {
     let dir = folder("oversized");
     let err = picture::save(&dir, "big", &blank(201, 60), None).unwrap_err();
     assert!(err.contains("EVID-15"), "{err}");
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "the folder has no file");
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "the folder has no file");
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // EVID-12: the largest frame with text in each cell gives a PNG of at most 300 KB, 1,600 px wide

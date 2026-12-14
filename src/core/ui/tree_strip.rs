@@ -4,6 +4,7 @@ use super::{
     App, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr,
 };
 use crate::docs::tree::View;
+use ratatui::buffer::Buffer;
 
 /// The width of the strip: one column of letters and one empty column.
 pub(crate) const STRIP_W: u16 = 2;
@@ -112,7 +113,7 @@ pub(crate) fn draw_strip(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
 }
 
 /// The cells under the hint at 20%: each color four fifths of the way to the background of the tree.
-fn veil(buf: &mut ratatui::buffer::Buffer, area: Rect, t: &Theme) {
+fn veil(buf: &mut Buffer, area: Rect, t: &Theme) {
     let mix = |c: Color| match (c, t.panel) {
         (Color::Rgb(r, g, b), Color::Rgb(pr, pg, pb)) => {
             let m = |v: u8, p: u8| ((v as u16 + 4 * p as u16) / 5) as u8;

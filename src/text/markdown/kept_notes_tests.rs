@@ -1,6 +1,12 @@
 //! The annotations of a document are rows of its blocks (DOC-19, DOC-21).
 use super::{Annotation, Kept, Mark, Row};
 use crate::text::ink::Ink;
+use crate::text::markdown;
+use proptest::{collection, prelude, sample, strategy};
+use proptest::prelude::ProptestConfig;
+use proptest::test_runner::RngSeed;
+use std::{env, iter};
+use std::collections::BTreeSet;
 
 /// A code file of `n` lines, each a block (DOC-8), at a width where no line wraps.
 fn code(n: usize) -> Kept {
@@ -10,7 +16,7 @@ fn code(n: usize) -> Kept {
 }
 
 fn lines(n: usize, first: &str) -> Vec<(String, Mark)> {
-    std::iter::once(first.to_string()).filter(|l| !l.is_empty()).chain((0..n).map(|i| format!("line {i}"))).map(|l| (l, Mark::None)).collect()
+    iter::once(first.to_string()).filter(|l| !l.is_empty()).chain((0..n).map(|i| format!("line {i}"))).map(|l| (l, Mark::None)).collect()
 }
 
 fn note(line: usize, texts: &[&str], click: u64) -> Annotation {
@@ -132,7 +138,7 @@ fn an_ask_keeps_a_filled_place() {
 #[test]
 fn an_annotation_of_a_note_is_above_its_block() {
     let mut k = Kept::new(true);
-    k.update(&crate::text::markdown::plain("# A\n\nfirst line\nsecond line\n\nnext\n"), 40, None);
+    k.update(&markdown::plain("# A\n\nfirst line\nsecond line\n\nnext\n"), 40, None);
     let before = k.rows();
     k.annotate(vec![note(3, &[""], 0)]);
     let reserved = k.rows();
@@ -153,11 +159,11 @@ fn an_annotation_of_a_note_is_above_its_block() {
 fn an_edit_renders_up_to_the_rows_with_the_annotations() {
     let text: String = (0..200).map(|i| format!("paragraph {i}\n\n")).collect();
     let mut k = Kept::new(false);
-    k.update(&crate::text::markdown::plain(&text), 40, None);
+    k.update(&markdown::plain(&text), 40, None);
     k.annotate((0..200).map(|i| note(2 * i, &["a"; 8], 0)).collect());
     let before = k.renders();
     // A fence that opens on the first line changes the state of each block after it.
-    k.update(&crate::text::markdown::plain(&format!("```\n{text}")), 40, Some(40));
+    k.update(&markdown::plain(&format!("```\n{text}")), 40, Some(40));
     let rendered = k.renders() - before;
     assert!(rendered <= 8, "the blocks of 40 rows, ten rows each with their blank line: {rendered}");
 }
@@ -178,7 +184,7 @@ fn a_delete_of_an_annotated_line_takes_its_annotation_away() {
     k.update(&src, 40, None);
     assert!(k.annotations().is_empty(), "the annotation of the last line went with it");
     let mut k = Kept::new(true);
-    let note_src = |text: &str| crate::text::markdown::plain(text);
+    let note_src = |text: &str| markdown::plain(text);
     k.update(&note_src("a\n\nb\n\nc\n\nd\n"), 40, None);
     k.annotate(vec![note(2, &["by Ann"], 1)]);
     let src = note_src("a\n\nc\n\nd\n");
@@ -327,7 +333,7 @@ enum Edit {
 /// A few kinds of lines, so that blocks of equal lines come often (D27-7).
 const KINDS: [&str; 6] = ["", "", "a", "b", "fn main() {}", "- an item"];
 
-fn edit() -> impl proptest::strategy::Strategy<Value = Edit> {
+fn edit() -> impl strategy::Strategy<Value = Edit> {
     use proptest::prelude::{Strategy, any, prop_oneof};
     prop_oneof![
         (any::<usize>(), 1usize..4).prop_map(|(i, n)| Edit::Delete(i, n)),
@@ -349,7 +355,7 @@ fn step(k: &mut Kept, src: &mut Vec<(String, Mark)>, e: &Edit) -> bool {
         }
         Edit::Insert(i, n, l) => {
             let i = at(i, src.len() + 1);
-            src.splice(i..i, std::iter::repeat_n(line(l), n));
+            src.splice(i..i, iter::repeat_n(line(l), n));
         }
         Edit::Change(i, l) if !src.is_empty() => {
             let i = at(i, src.len());
@@ -370,11 +376,11 @@ fn step(k: &mut Kept, src: &mut Vec<(String, Mark)>, e: &Edit) -> bool {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig {
+    #![proptest_config(ProptestConfig {
         cases: 400,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
-        ..proptest::prelude::ProptestConfig::default()
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
     })]
 
     // DOC-2, DOC-19, DOC-20 (D28-1, D28-2): after each delete, insert and edit of lines and each
@@ -382,9 +388,9 @@ proptest::proptest! {
     // annotations, in a note and in a code file.
     #[test]
     fn the_rows_with_annotations_are_the_rows_of_a_new_document(
-        first in proptest::collection::vec(0..KINDS.len(), 0..40),
-        edits in proptest::collection::vec(edit(), 1..10),
-        is_code in proptest::prelude::any::<bool>(),
+        first in collection::vec(0..KINDS.len(), 0..40),
+        edits in collection::vec(edit(), 1..10),
+        is_code in prelude::any::<bool>(),
         width in 8usize..40,
     ) {
         let mut src: Vec<(String, Mark)> = first.iter().map(|&l| (KINDS[l].to_string(), Mark::None)).collect();
@@ -401,7 +407,7 @@ proptest::proptest! {
 
 /// A note of `n` paragraphs of one line, each a block with the blank line after it.
 fn paragraphs(n: usize) -> Vec<(String, Mark)> {
-    crate::text::markdown::plain(&(0..n).map(|i| format!("paragraph {i}\n\n")).collect::<String>())
+    markdown::plain(&(0..n).map(|i| format!("paragraph {i}\n\n")).collect::<String>())
 }
 
 // DOC-19, DOC-25 (D28-2): the render of a window after a new width counts the rows of the
@@ -446,7 +452,7 @@ enum Place {
     Reverse { at: usize, len: usize },
 }
 
-fn place() -> impl proptest::strategy::Strategy<Value = Place> {
+fn place() -> impl strategy::Strategy<Value = Place> {
     use proptest::prelude::{Strategy, any, prop_oneof};
     prop_oneof![
         (any::<usize>(), 0usize..3, 0usize..3).prop_map(|(at, gone, new)| Place::Splice { at, gone, new }),
@@ -480,11 +486,11 @@ fn change_at(src: &mut Vec<(String, Mark)>, p: &Place, fresh: &mut usize) {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig {
+    #![proptest_config(ProptestConfig {
         cases: 400,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
-        ..proptest::prelude::ProptestConfig::default()
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
     })]
 
     // DOC-19 (D28-15, D28-16): one update that changes the text in several places, with moves,
@@ -494,13 +500,13 @@ proptest::proptest! {
     #[test]
     fn the_annotations_stay_with_their_lines_through_changes_in_several_places(
         count in 4usize..40,
-        noted in proptest::collection::vec(proptest::prelude::any::<proptest::sample::Index>(), 1..8),
-        places in proptest::collection::vec(place(), 2..6),
+        noted in collection::vec(prelude::any::<sample::Index>(), 1..8),
+        places in collection::vec(place(), 2..6),
     ) {
         let mut src: Vec<(String, Mark)> = (0..count).map(|i| (format!("line {i}"), Mark::None)).collect();
         let mut k = Kept::code("rs");
         k.update(&src, 40, None);
-        k.annotate(noted.iter().map(|i| i.index(count)).collect::<std::collections::BTreeSet<_>>().into_iter().map(|l| note(l, &["by"], l as u64)).collect());
+        k.annotate(noted.iter().map(|i| i.index(count)).collect::<BTreeSet<_>>().into_iter().map(|l| note(l, &["by"], l as u64)).collect());
         let mut fresh_line = 0;
         places.iter().for_each(|p| change_at(&mut src, p, &mut fresh_line));
         k.update(&src, 40, None);

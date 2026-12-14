@@ -5,13 +5,14 @@
 
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::fs;
 
 const BOOK: &str = "docs/book";
 
 /// The files of the book that hold a review: every Markdown file except the rules for agents.
 fn book_files() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(BOOK);
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+    let mut files: Vec<PathBuf> = fs::read_dir(&dir)
         .unwrap()
         .flatten()
         .map(|e| e.path())
@@ -99,7 +100,7 @@ fn each_book_file_has_a_review_of_its_current_text() {
     let problems: Vec<String> = files
         .iter()
         .filter_map(|p| {
-            let text = std::fs::read_to_string(p).unwrap();
+            let text = fs::read_to_string(p).unwrap();
             problem(&text).map(|why| format!("{}: {why}", p.display()))
         })
         .collect();

@@ -3,11 +3,17 @@ use super::{CAP, Ended, FolderWatch, GAP, Heard, Path, PathBuf, QUIET, Told, cha
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
 use std::time::{Duration, Instant};
+use crate::runtime::test_folder;
+use std::{fs, slice, thread};
+use std::collections::VecDeque;
+use std::fs::{OpenOptions, Permissions};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::JoinHandle;
 
 fn folder(name: &str) -> PathBuf {
-    let dir = crate::runtime::test_folder::temp(&format!("zendo-folder-watch-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::temp(&format!("zendo-folder-watch-{name}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     dir
 }
 
@@ -25,9 +31,9 @@ fn watching(dir: &Path) -> FolderWatch {
 /// look later in the test. Each call writes a file of its own, `settle-<n>.md`, which stays: a
 /// change of an earlier one, told again, is no change of this one.
 fn settled(watch: &mut FolderWatch, dir: &Path) {
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let mark = dir.join(format!("settle-{}.md", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
-    std::fs::write(&mark, "settle\n").unwrap();
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let mark = dir.join(format!("settle-{}.md", NEXT.fetch_add(1, Ordering::Relaxed)));
+    fs::write(&mark, "settle\n").unwrap();
     let end = Instant::now() + WITHIN;
     while !watch.heard_paths.contains(&mark) {
         assert!(Instant::now() < end, "not within {WITHIN:?}: the watch hears {}", mark.display());
@@ -45,7 +51,7 @@ fn nothing_before(watch: &mut FolderWatch, marker: &Path) {
 
 /// As `nothing_before`: true when the next wake heard the marker and nothing else.
 fn quiet_before(watch: &mut FolderWatch, marker: &Path) -> bool {
-    std::fs::write(marker, "marker\n").unwrap();
+    fs::write(marker, "marker\n").unwrap();
     assert!(watch.wait(WITHIN), "not within {WITHIN:?}: the marker wakes the look");
     watch.heard_paths.iter().any(|path| path == marker) && watch.heard_paths.iter().all(|path| path == marker)
 }
@@ -64,10 +70,10 @@ fn gone(watch: &mut FolderWatch) {
 #[test]
 fn a_rename_that_replaces_a_file_wakes_the_look() {
     let dir = folder("rename");
-    std::fs::write(dir.join("a.md"), "one\n").unwrap();
-    std::fs::write(dir.join("new"), "two\n").unwrap();
+    fs::write(dir.join("a.md"), "one\n").unwrap();
+    fs::write(dir.join("new"), "two\n").unwrap();
     let mut watch = watching(&dir);
-    std::fs::rename(dir.join("new"), dir.join("a.md")).unwrap();
+    fs::rename(dir.join("new"), dir.join("a.md")).unwrap();
     assert!(watch.wait(WITHIN), "the rename woke the look");
     // One change wakes it once.
     nothing_before(&mut watch, &dir.join("z.md"));
@@ -77,11 +83,11 @@ fn a_rename_that_replaces_a_file_wakes_the_look() {
 #[test]
 fn a_backup_wakes_nothing() {
     let dir = folder("backup");
-    std::fs::write(dir.join("a.md"), "one\n").unwrap();
+    fs::write(dir.join("a.md"), "one\n").unwrap();
     let mut watch = watching(&dir);
-    std::fs::write(dir.join("a.md~~"), "one\n").unwrap();
-    std::fs::write(dir.join(".a.md.zendo-1-1.tmp"), "one\n").unwrap();
-    std::fs::remove_file(dir.join("a.md~~")).unwrap();
+    fs::write(dir.join("a.md~~"), "one\n").unwrap();
+    fs::write(dir.join(".a.md.zendo-1-1.tmp"), "one\n").unwrap();
+    fs::remove_file(dir.join("a.md~~")).unwrap();
     nothing_before(&mut watch, &dir.join("z.md"));
 }
 
@@ -91,20 +97,20 @@ fn with_no_watch_the_look_keeps_its_interval() {
     let dir = folder("none");
     let mut watch = FolderWatch::default();
     watch.follow(&[dir.join("not there")]);
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     assert!(!watch.wait(Duration::from_millis(200)));
     assert!(start.elapsed() >= Duration::from_millis(200), "the poll waits its interval");
 }
 
 /// Writes the file `path` each `every` for `long`, in a thread of its own; the thread gives the
 /// time after its last write.
-fn writes(path: PathBuf, every: Duration, long: Duration) -> std::thread::JoinHandle<Instant> {
-    std::thread::spawn(move || {
+fn writes(path: PathBuf, every: Duration, long: Duration) -> JoinHandle<Instant> {
+    thread::spawn(move || {
         let (end, mut last) = (Instant::now() + long, Instant::now());
         while Instant::now() < end {
-            std::fs::write(&path, "x").unwrap();
+            fs::write(&path, "x").unwrap();
             last = Instant::now();
-            std::thread::sleep(every);
+            thread::sleep(every);
         }
         last
     })
@@ -122,7 +128,7 @@ fn keeps_the_rule(watch: &FolderWatch, woke: Instant) {
 /// thread and no wait, so that the rule of the wake is checked on an idle and a busy machine alike.
 struct Script {
     now: Instant,
-    changes: std::collections::VecDeque<Instant>,
+    changes: VecDeque<Instant>,
 }
 
 impl Script {
@@ -206,19 +212,19 @@ fn a_folder_that_comes_later_is_watched() {
     let both = [dir.clone(), notes.clone()];
     watch.follow(&both);
     settled(&mut watch, &dir);
-    std::fs::create_dir_all(&notes).unwrap();
+    fs::create_dir_all(&notes).unwrap();
     assert!(watch.wait(WITHIN), "the folder beside it is watched");
     watch.follow(&both);
     settled(&mut watch, &notes);
-    std::fs::write(notes.join("a.md"), "one\n").unwrap();
+    fs::write(notes.join("a.md"), "one\n").unwrap();
     assert!(watch.wait(WITHIN), "the new folder is watched");
-    watch.follow(std::slice::from_ref(&notes));
-    std::fs::remove_dir_all(&notes).unwrap();
+    watch.follow(slice::from_ref(&notes));
+    fs::remove_dir_all(&notes).unwrap();
     gone(&mut watch);
-    std::fs::create_dir_all(&notes).unwrap();
-    watch.follow(std::slice::from_ref(&notes));
+    fs::create_dir_all(&notes).unwrap();
+    watch.follow(slice::from_ref(&notes));
     settled(&mut watch, &notes);
-    std::fs::write(notes.join("b.md"), "two\n").unwrap();
+    fs::write(notes.join("b.md"), "two\n").unwrap();
     assert!(watch.wait(WITHIN), "the folder made again is watched again");
 }
 
@@ -228,7 +234,7 @@ fn a_folder_that_comes_later_is_watched() {
 fn a_hidden_document_wakes_the_look() {
     let dir = folder("hidden");
     let mut watch = watching(&dir);
-    std::fs::write(dir.join(".env"), "A=1\n").unwrap();
+    fs::write(dir.join(".env"), "A=1\n").unwrap();
     assert!(watch.wait(WITHIN));
 }
 
@@ -236,18 +242,18 @@ fn a_hidden_document_wakes_the_look() {
 /// ended; an error when the machine made a quiet in the write (`keeps_the_rule`).
 fn a_slow_write_in(dir: &Path) -> Result<(), String> {
     use std::io::Write;
-    std::fs::create_dir_all(dir).unwrap();
-    std::fs::write(dir.join("a.md"), "one\n").unwrap();
+    fs::create_dir_all(dir).unwrap();
+    fs::write(dir.join("a.md"), "one\n").unwrap();
     let mut watch = watching(dir);
-    let writer = std::thread::spawn({
+    let writer = thread::spawn({
         let path = dir.join("a.md");
         move || {
-            let mut file = std::fs::OpenOptions::new().write(true).truncate(true).open(&path).unwrap();
+            let mut file = OpenOptions::new().write(true).truncate(true).open(&path).unwrap();
             for part in ["half ", "and ", "whole\n"] {
-                std::thread::sleep(Duration::from_millis(60));
+                thread::sleep(Duration::from_millis(60));
                 file.write_all(part.as_bytes()).unwrap();
             }
-            std::thread::sleep(Duration::from_millis(60));
+            thread::sleep(Duration::from_millis(60));
             drop(file);
             Instant::now()
         }
@@ -275,9 +281,9 @@ fn a_slow_write_wakes_the_look_after_it_ends() {
 #[test]
 fn a_read_wakes_nothing() {
     let dir = folder("read");
-    std::fs::write(dir.join("a.md"), "one\n").unwrap();
+    fs::write(dir.join("a.md"), "one\n").unwrap();
     let mut watch = watching(&dir);
-    assert_eq!(std::fs::read_to_string(dir.join("a.md")).unwrap(), "one\n");
+    assert_eq!(fs::read_to_string(dir.join("a.md")).unwrap(), "one\n");
     nothing_before(&mut watch, &dir.join("z.md"));
 }
 
@@ -304,14 +310,14 @@ fn a_watch_that_does_not_start_is_told_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("refused");
     let shut = dir.join("shut");
-    std::fs::create_dir_all(&shut).unwrap();
-    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+    fs::create_dir_all(&shut).unwrap();
+    fs::set_permissions(&shut, Permissions::from_mode(0o000)).unwrap();
     let mut watch = FolderWatch::default();
-    watch.follow(std::slice::from_ref(&shut));
+    watch.follow(slice::from_ref(&shut));
     let told = watch.failure();
-    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&shut, Permissions::from_mode(0o755)).unwrap();
     assert!(told.is_some_and(|why| !why.is_empty()), "the reason");
-    watch.follow(std::slice::from_ref(&shut));
+    watch.follow(slice::from_ref(&shut));
     assert!(watch.failure().is_none(), "once");
 }
 
@@ -321,12 +327,12 @@ fn a_watch_that_does_not_start_is_told_once() {
 fn a_refused_watch_is_told_once() {
     let dir = folder("refused-by-test");
     let shut = dir.join("shut");
-    std::fs::create_dir_all(&shut).unwrap();
+    fs::create_dir_all(&shut).unwrap();
     refuse(&shut);
     let mut watch = FolderWatch::default();
-    watch.follow(std::slice::from_ref(&shut));
+    watch.follow(slice::from_ref(&shut));
     assert!(watch.failure().is_some_and(|why| why.contains("the test refuses the watch")), "the reason");
-    watch.follow(std::slice::from_ref(&shut));
+    watch.follow(slice::from_ref(&shut));
     assert!(watch.failure().is_none(), "once");
 }
 
@@ -336,12 +342,12 @@ fn a_refused_watch_is_told_once() {
 fn the_failure_of_a_refused_watch_names_the_folder_once() {
     let dir = folder("named-by-test");
     let shut = dir.join("shut");
-    std::fs::create_dir_all(&shut).unwrap();
+    fs::create_dir_all(&shut).unwrap();
     refuse(&shut);
     let mut open = FolderWatch::default();
     open.follow(&[dir.clone(), shut.clone()]);
     let mut notes = FolderWatch::default();
-    notes.follow(std::slice::from_ref(&shut));
+    notes.follow(slice::from_ref(&shut));
     let (open, notes) = (open.failure().unwrap_or_default(), notes.failure().unwrap_or_default());
     let path = shut.display().to_string();
     assert!(open.starts_with(&format!("the folder of the open document {path} (")) && open.matches(&path).count() == 1, "{open}");
@@ -354,18 +360,18 @@ fn the_failure_of_a_refused_watch_names_the_folder_once() {
 fn a_folder_renamed_away_is_watched_again_at_its_path() {
     let dir = folder("renamed");
     let notes = dir.join("notes");
-    std::fs::create_dir_all(&notes).unwrap();
+    fs::create_dir_all(&notes).unwrap();
     let mut watch = FolderWatch::default();
-    watch.follow(std::slice::from_ref(&notes));
+    watch.follow(slice::from_ref(&notes));
     assert!(watch.is_on());
-    std::fs::rename(&notes, dir.join("notes.old")).unwrap();
-    std::fs::create_dir_all(&notes).unwrap();
+    fs::rename(&notes, dir.join("notes.old")).unwrap();
+    fs::create_dir_all(&notes).unwrap();
     gone(&mut watch);
-    watch.follow(std::slice::from_ref(&notes));
+    watch.follow(slice::from_ref(&notes));
     settled(&mut watch, &notes);
-    std::fs::write(notes.join("a.md"), "one\n").unwrap();
+    fs::write(notes.join("a.md"), "one\n").unwrap();
     assert!(watch.wait(WITHIN), "the new folder at the path is watched");
-    std::fs::write(dir.join("notes.old").join("b.md"), "two\n").unwrap();
+    fs::write(dir.join("notes.old").join("b.md"), "two\n").unwrap();
     // The moved folder wakes nothing.
     nothing_before(&mut watch, &notes.join("z.md"));
 }
@@ -380,12 +386,12 @@ fn a_watcher_whose_thread_ended_starts_again() {
     let idle = notify::recommended_watcher(|_: notify::Result<notify::Event>| {}).unwrap();
     watch.on = Some((idle, closed));
     assert!(!watch.wait(Duration::from_millis(200)));
-    watch.follow(std::slice::from_ref(&dir));
+    watch.follow(slice::from_ref(&dir));
     settled(&mut watch, &dir);
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     assert!(!watch.wait(Duration::from_millis(300)), "no change");
     assert!(start.elapsed() >= Duration::from_millis(300), "the look waits, it does not spin: {:?}", start.elapsed());
-    std::fs::write(dir.join("a.md"), "one\n").unwrap();
+    fs::write(dir.join("a.md"), "one\n").unwrap();
     assert!(watch.wait(WITHIN), "the new watcher sees the change");
 }
 
@@ -407,13 +413,13 @@ fn the_failure_names_the_folder_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("named");
     let shut = dir.join("shut");
-    std::fs::create_dir_all(&shut).unwrap();
-    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+    fs::create_dir_all(&shut).unwrap();
+    fs::set_permissions(&shut, Permissions::from_mode(0o000)).unwrap();
     let mut open = FolderWatch::default();
     open.follow(&[dir.clone(), shut.clone()]);
     let mut notes = FolderWatch::default();
-    notes.follow(std::slice::from_ref(&shut));
-    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+    notes.follow(slice::from_ref(&shut));
+    fs::set_permissions(&shut, Permissions::from_mode(0o755)).unwrap();
     let (open, notes) = (open.failure().unwrap_or_default(), notes.failure().unwrap_or_default());
     let path = shut.display().to_string();
     assert!(open.starts_with(&format!("the folder of the open document {path} (")) && open.matches(&path).count() == 1, "{open}");
@@ -424,10 +430,10 @@ fn the_failure_names_the_folder_once() {
 fn wakes_while_written(dir: &Path, every: Duration, long: Duration) -> usize {
     let mut watch = watching(dir);
     let writer = writes(dir.join("a.md"), every, long);
-    let end = std::time::Instant::now() + long;
+    let end = Instant::now() + long;
     let mut wakes = 0;
-    while std::time::Instant::now() < end {
-        wakes += usize::from(watch.wait(end.saturating_duration_since(std::time::Instant::now())));
+    while Instant::now() < end {
+        wakes += usize::from(watch.wait(end.saturating_duration_since(Instant::now())));
     }
     writer.join().unwrap();
     wakes
@@ -445,12 +451,12 @@ fn a_writer_with_pauses_wakes_the_look_about_once_a_second() {
             (2..=5).contains(&wakes).then_some(()).ok_or_else(|| format!("a write each {every} ms for 4 s: {wakes} wakes"))?;
         }
         let mut watch = watching(&dir);
-        std::fs::write(dir.join("b.md"), "zero\n").unwrap();
+        fs::write(dir.join("b.md"), "zero\n").unwrap();
         assert!(watch.wait(WITHIN));
         // The last wake was a second ago.
         watch.woke = watch.woke.and_then(|woke| woke.checked_sub(GAP));
-        let start = std::time::Instant::now();
-        std::fs::write(dir.join("b.md"), "one\n").unwrap();
+        let start = Instant::now();
+        fs::write(dir.join("b.md"), "one\n").unwrap();
         assert!(watch.wait(WITHIN));
         over("a single change shows at once", start.elapsed(), Duration::from_millis(400))
     });
@@ -469,8 +475,8 @@ fn a_watcher_that_ends_in_the_gap_does_not_spin() {
         tell.send(Told::Change { paths: Vec::new() }).unwrap();
         drop(tell);
         let idle = notify::recommended_watcher(|_: notify::Result<notify::Event>| {}).unwrap();
-        (watch.on, watch.woke) = (Some((idle, closed)), Some(std::time::Instant::now()));
-        let start = std::time::Instant::now();
+        (watch.on, watch.woke) = (Some((idle, closed)), Some(Instant::now()));
+        let start = Instant::now();
         assert!(watch.wait(WITHIN), "the change in the channel");
         let took = start.elapsed();
         assert!(watch.on.is_none(), "the watcher is started again at the next follow");

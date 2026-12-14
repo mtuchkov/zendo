@@ -17,6 +17,8 @@ use walk::Stop;
 use words::Light;
 pub use live::Live;
 pub use view::{BlockState, BlockView};
+use crate::text::decor;
+use std::mem;
 
 #[path = "kept_walk.rs"]
 mod walk;
@@ -147,7 +149,7 @@ pub struct Kept {
     /// made again for the chunks that a change touched, and the identity of the document, for the
     /// highlight (DOC-3): each ask of the highlight shares the text.
     lang: String,
-    text: crate::text::decor::Text,
+    text: decor::Text,
     id: u64,
     width: usize,
     blocks: Vec<Block>,
@@ -237,8 +239,8 @@ impl Kept {
         self.refence(&change, &lines);
         self.src.splice(change.same()..change.old_end, lines);
         self.rehash(&change);
-        let src = std::mem::take(&mut self.src);
-        let mut out = std::mem::take(&mut self.blocks);
+        let src = mem::take(&mut self.src);
+        let mut out = mem::take(&mut self.blocks);
         self.begin(out.len(), width != self.width);
         self.pass.owned = owned;
         self.skim_before(&walked);

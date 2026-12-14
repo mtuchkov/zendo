@@ -1,5 +1,7 @@
 //! The lines that an annotation follows through a change (DOC-19).
 use super::{Mark, follow_all, increasing};
+use crate::testing;
+use std::time::{Duration, Instant};
 
 fn lines(texts: &[&str]) -> Vec<(String, Mark)> {
     texts.iter().map(|t| (t.to_string(), Mark::None)).collect()
@@ -45,15 +47,15 @@ fn the_run_of_pairs_in_order_is_one_pass() {
     let mut moved = in_order.clone();
     moved[0].1 = 300_000;
     let time = |pairs: &Vec<(usize, usize)>| {
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         let run = increasing(pairs.clone());
         (start.elapsed(), run)
     };
     // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
     // Tests). Each run takes the shortest of three of each, one after the other, so that a burst
     // of load meets both.
-    crate::testing::within_three_runs_now(|| {
-        let (mut pass, mut search) = (std::time::Duration::MAX, std::time::Duration::MAX);
+    testing::within_three_runs_now(|| {
+        let (mut pass, mut search) = (Duration::MAX, Duration::MAX);
         for _ in 0..3 {
             let (took, run) = time(&in_order);
             assert_eq!(run, in_order);

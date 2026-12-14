@@ -1,4 +1,5 @@
 use super::{Proc, alive, group_exists, groups, may_stop};
+use std::process;
 
 /// The processes of a fixture, one a line as `ps -o pid=,ppid=,pgid=,stat=,etime=,args=` prints
 /// them. A zombie runs no more: it does not count.
@@ -104,7 +105,7 @@ fn the_kernel_knows_a_running_group() {
     use std::os::unix::process::CommandExt;
     // A group of the test's own: the leader of the group that the test runs in can be gone, as
     // in a run from a shell that ended.
-    let mut child = std::process::Command::new("sleep").arg("60").process_group(0).spawn().expect("sleep starts");
+    let mut child = process::Command::new("sleep").arg("60").process_group(0).spawn().expect("sleep starts");
     let group = child.id();
     let runs = group_exists(group);
     child.kill().unwrap();

@@ -1,5 +1,10 @@
 //! `zendo setup`: install the agent adapter, check the login, set the notes repo.
 use super::{BTreeMap, Duration, Out, Path, PathBuf, Paths, SYSTEM_CA, UserConfig, apply, checks, config, fonts, is_tls_error, lsp, move_notes, npm_errors, run, tls_hints, user_changes, user_files, with_system_ca};
+use crate::repo;
+use crate::setup::sync;
+use crate::setup::sync::DEFAULT_SECONDS;
+use std::{env, fs, io};
+use std::io::Write;
 
 pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option<String>) -> bool {
     let mut o = Out::new();
@@ -45,7 +50,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     let ok = checks(paths, None, false, true, &lsp::Place::of(paths), &mut o).await;
     // 5. The notes repo is new: Claude moves the notes of this repo into it.
     let mut moved = true;
-    if ok && turned_on && crate::repo::is_repo(&paths.root) && !crate::setup::sync::notes_in(&paths.repo_notes).is_empty() {
+    if ok && turned_on && repo::is_repo(&paths.root) && !sync::notes_in(&paths.repo_notes).is_empty() {
         let n = cfg.notes_repo().cloned().expect("set above");
         moved = move_notes(paths, None, &n, &mut o).await;
     }
@@ -168,7 +173,7 @@ pub(super) fn set_notes_repo(cfg: &mut UserConfig, spec: Option<&str>, profile: 
 /// registries do not answer it, but install works through them.
 async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, String>, system_ca: bool, cfg: &mut UserConfig, o: &mut Out) -> bool {
     let dir = profile.install_dir();
-    let _ = std::fs::create_dir_all(&dir);
+    let _ = fs::create_dir_all(&dir);
     let pkg = format!("{}@{}", profile.package, profile.version);
     let dir_s = dir.display().to_string();
     let install = |env: BTreeMap<String, String>| {
@@ -178,7 +183,7 @@ async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, Strin
     };
     if o.color {
         print!("  … {:<11}installing {pkg}", "adapter");
-        let _ = std::io::Write::flush(&mut std::io::stdout());
+        let _ = Write::flush(&mut io::stdout());
     }
     let mut r = install(env.clone()).await;
     // A certificate error: try the system CA store once, and keep it when it works.
@@ -230,36 +235,36 @@ pub(super) fn use_notes_repo(spec: &str, old: Option<&config::NotesRepo>) -> Res
     let url = spec.contains("://") || (spec.contains('@') && spec.contains(':') && !Path::new(spec).exists());
     let path = if url {
         let dest = config::data_dir().join("notes");
-        if !crate::repo::is_repo(&dest) {
-            let _ = std::fs::create_dir_all(config::data_dir());
+        if !repo::is_repo(&dest) {
+            let _ = fs::create_dir_all(config::data_dir());
             let d = dest.display().to_string();
-            crate::setup::sync::git(&config::data_dir(), &["clone", "-q", spec, &d], Duration::from_secs(300)).map_err(|e| format!("cannot clone {spec}: {e}"))?;
-        } else if crate::setup::sync::origin_of(&dest).as_deref() != Some(&crate::setup::sync::normalize_origin(spec)) {
+            sync::git(&config::data_dir(), &["clone", "-q", spec, &d], Duration::from_secs(300)).map_err(|e| format!("cannot clone {spec}: {e}"))?;
+        } else if sync::origin_of(&dest).as_deref() != Some(&sync::normalize_origin(spec)) {
             return Err(format!("{} holds another repo; move it away or give its folder", dest.display()));
         }
         dest
     } else {
-        let p = spec.strip_prefix("~/").map(|r| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(r)).unwrap_or_else(|| PathBuf::from(spec));
+        let p = spec.strip_prefix("~/").map(|r| PathBuf::from(env::var("HOME").unwrap_or_default()).join(r)).unwrap_or_else(|| PathBuf::from(spec));
         let p = p.canonicalize().map_err(|_| format!("{spec} does not exist"))?;
-        if !crate::setup::sync::is_work_tree(&p) {
+        if !sync::is_work_tree(&p) {
             return Err(format!("{} is not a git repository (git init, or clone your notes repo there)", p.display()));
         }
         p
     };
     Ok(config::NotesRepo {
         path,
-        machine: old.map(|o| o.machine.clone()).unwrap_or_else(crate::setup::sync::machine_name),
-        sync_seconds: old.map_or(crate::setup::sync::DEFAULT_SECONDS, |o| o.sync_seconds),
+        machine: old.map(|o| o.machine.clone()).unwrap_or_else(sync::machine_name),
+        sync_seconds: old.map_or(DEFAULT_SECONDS, |o| o.sync_seconds),
     })
 }
 
 pub(super) fn notes_repo_check(n: &config::NotesRepo, o: &mut Out) {
-    if !crate::setup::sync::is_work_tree(&n.path) {
+    if !sync::is_work_tree(&n.path) {
         o.fail("notes repo", format!("{} is not a git repository", n.path.display()));
         o.hint("Run `zendo setup --notes-repo <folder or git URL>`, or `zendo setup --notes-repo off`.");
         return;
     }
-    let remote = crate::setup::sync::origin_of(&n.path);
+    let remote = sync::origin_of(&n.path);
     o.ok("notes repo", format!("{} · {} · sync every {} s", n.path.display(), remote.as_deref().unwrap_or("no remote"), n.sync_seconds));
     if remote.is_none() {
         o.warn("notes sync", "no remote: the notes stay on this machine");
@@ -269,11 +274,11 @@ pub(super) fn notes_repo_check(n: &config::NotesRepo, o: &mut Out) {
         o.hint(format!("Finish it in {}: git status, then git rebase --continue or --abort.", n.path.display()));
     }
     // NOTESREP-18: who syncs now, and an index.lock that a killed git left.
-    let lock = crate::setup::sync::lock_path();
-    if let Some(who) = crate::setup::sync::holder(&lock) {
+    let lock = sync::lock_path();
+    if let Some(who) = sync::holder(&lock) {
         o.ok("notes sync", format!("syncing now: {who}"));
     }
-    if crate::setup::sync::stale_index_lock(&n.path, &lock) {
+    if sync::stale_index_lock(&n.path, &lock) {
         o.fail("notes sync", ".git/index.lock is older than a minute and no zendo syncs: every commit fails");
         o.hint(format!("Check that no git runs in {}, then remove {}.", n.path.display(), n.path.join(".git/index.lock").display()));
     }

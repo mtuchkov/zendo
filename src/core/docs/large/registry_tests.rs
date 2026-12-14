@@ -1,5 +1,9 @@
 use super::{LargeDocs, Msg, News, Out, Shape, Step};
+use crate::core::app::new::tests;
+use crate::core::app::step;
 use crate::core::docs::large::{LargeCmd, Part, Scan};
+use crate::core::{app, docs};
+use crate::testing;
 use crate::text::windows::LineIndex;
 
 const SHAPE: Shape = Shape {
@@ -118,10 +122,10 @@ fn the_large_documents_ask_with_their_own_out_messages() {
 // reads.
 #[test]
 fn an_answer_goes_through_the_step_to_its_owner() {
-    let at = crate::testing::now();
-    let mut app = crate::core::app::new::tests::app();
+    let at = testing::now();
+    let mut app = tests::app();
     let open = app.docs.update(
-        crate::core::docs::Msg::Large(Msg::Open {
+        docs::Msg::Large(Msg::Open {
             path: "/docs/big.md".into(),
             shape: SHAPE,
         }),
@@ -130,19 +134,19 @@ fn an_answer_goes_through_the_step_to_its_owner() {
     let scan = open
         .into_iter()
         .find_map(|out| {
-            if let crate::core::docs::Out::Large(Out::Do(ask @ LargeCmd::Index { .. })) = out {
+            if let docs::Out::Large(Out::Do(ask @ LargeCmd::Index { .. })) = out {
                 Some(ask)
             } else {
                 None
             }
         })
         .expect("the scan");
-    let answer = crate::core::app::Msg::Docs(crate::core::docs::News::Large(indexed(&scan, 7)));
-    let cmds = crate::core::app::step::update(&mut app, answer, at);
+    let answer = app::Msg::docs(indexed(&scan, 7));
+    let cmds = step::update(&mut app, answer, at);
     assert!(
         cmds.iter().any(|cmd| matches!(
             cmd,
-            crate::core::app::Cmd::Large(LargeCmd::Read {
+            app::Cmd::Large(LargeCmd::Read {
                 part: Part::Head,
                 ..
             })

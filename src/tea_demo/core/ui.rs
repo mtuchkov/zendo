@@ -6,6 +6,7 @@
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
+use std::mem::take;
 
 /// The message of a click, from the position inside the element (MOUSE-6).
 pub type OnClick<M> = Box<dyn Fn(Position) -> M>;
@@ -33,7 +34,7 @@ impl<M: 'static> Ui<M> {
     /// A child draws into the same frame, after what is drawn already, and names its own
     /// messages. `wrap` makes a message of this level from each of them.
     pub fn child<C: 'static>(&mut self, wrap: impl Fn(C) -> M + Clone + 'static, draw: impl FnOnce(&mut Ui<C>)) {
-        let mut child = Ui { buffer: std::mem::take(&mut self.buffer), hits: Vec::new() };
+        let mut child = Ui { buffer: take(&mut self.buffer), hits: Vec::new() };
         draw(&mut child);
         self.buffer = child.buffer;
         self.hits.extend(child.hits.into_iter().map(|hit| {

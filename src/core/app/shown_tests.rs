@@ -1,8 +1,15 @@
 //! The rows of the transcript from the laid rows of the model (MODEL-7, VIEW-1, VIEW-4).
 use super::{Item, Items, Laid, Line, Row, Rows, Shown};
 use crate::core::shared::ToolUse;
-use crate::core::transcript::Frozen;
+use crate::core::transcript::{Frozen, FrozenMsg};
 use std::time::{Duration, Instant};
+use crate::testing;
+use crate::core::ui::theme;
+use crate::text::{decor, ink};
+use crate::text::decor::Decor;
+use crate::text::ink::Ink;
+use ratatui::style::Modifier;
+use std::sync::Mutex;
 
 impl Shown<'_> {
     /// The rows that the items of these rows hold in the model, for a test.
@@ -35,7 +42,7 @@ pub(crate) fn numbered(n: usize, rows: usize) -> Frozen {
 }
 
 fn after(texts: &[&str]) -> Vec<Row> {
-    texts.iter().map(|t| Row::of(vec![crate::text::ink::piece(*t, crate::text::ink::Ink::default())])).collect()
+    texts.iter().map(|t| Row::of(vec![ink::piece(*t, Ink::default())])).collect()
 }
 
 fn texts(rows: &Rows) -> Vec<String> {
@@ -119,10 +126,10 @@ fn the_clock_of_a_run_shows_at_the_read() {
     let started = Instant::now();
     let run = |took| Item::Tools { uses: vec![ToolUse { id: "t".into(), kind: "read".into(), ..Default::default() }], started, took };
     let f = Frozen::laid_by([run(None), run(Some(Duration::from_secs(7)))].into_iter().collect(), 40, usize::MAX / 2);
-    let now = crate::testing::at(started + Duration::from_secs(3));
+    let now = testing::at(started + Duration::from_secs(3));
     let rows = Shown::new(f.laid(), f.items(), &[], Some(now));
     assert_eq!((rows.text(0).as_deref(), rows.text(2).as_deref()), (Some("read · 3 s"), Some("read · 7 s")));
-    let later = Shown::new(f.laid(), f.items(), &[], Some(crate::testing::at(started + Duration::from_secs(5))));
+    let later = Shown::new(f.laid(), f.items(), &[], Some(testing::at(started + Duration::from_secs(5))));
     assert_eq!(later.window(0..1, |row| Line::raw(row.text.clone())).lines[0].to_string(), "read · 5 s");
     assert_eq!(f.laid().rows_of(0).map(|r| r.rows[0].text.as_str()), Some("read · "), "the model holds the place of the clock");
 }
@@ -136,7 +143,7 @@ fn the_rows_that_wait_do_not_count_the_counts_that_arrive() {
     let mut more = items;
     more.push(block("new", 2));
     let mut live = Frozen::laid_by(more.into_iter().collect(), W, 0);
-    live.update(crate::core::transcript::FrozenMsg::Settle(0..usize::MAX));
+    live.update(FrozenMsg::Settle(0..usize::MAX));
     let (old, live) = (Shown::new(old.laid(), old.items(), &[], None), Shown::new(live.laid(), live.items(), &[], None));
     assert_ne!(old.len() + 3, live.len(), "the guesses of the frozen rows are no counts of the live ones");
     assert_eq!(live.new_below(&old), 3, "the two rows of the new item and the empty row after it");
@@ -176,16 +183,16 @@ fn the_view_keeps_the_code_of_each_thread_apart() {
     }
     let (asked_one, asked_two) = (shown(&one).asks(0..10), shown(&two).asks(0..10));
     assert_ne!(asked_one[0].doc, asked_two[0].doc, "the asks of two threads");
-    let decor = std::sync::Mutex::new(crate::text::decor::Decor::default());
+    let decor = Mutex::new(Decor::default());
     asked_one.iter().for_each(|ask| {
-        let _ = crate::text::decor::fill(&decor, ask);
+        let _ = decor::fill(&decor, ask);
     });
     let decor = decor.into_inner().unwrap_or_default();
-    let theme = &crate::core::ui::theme::THEMES[0];
+    let theme = &theme::THEMES[0];
     let italic = |f: &Frozen| {
         let rows = shown(f).lit(&decor);
         let lines = rows.window(0..rows.len(), |row| row.line(theme)).lines;
-        lines.iter().flat_map(|l| &l.spans).filter(|s| s.style.add_modifier.contains(ratatui::style::Modifier::ITALIC)).count()
+        lines.iter().flat_map(|l| &l.spans).filter(|s| s.style.add_modifier.contains(Modifier::ITALIC)).count()
     };
     assert!(italic(&one) > 0, "the comment of the first thread has its color");
     let edited = thread_of(1, "```rust\n// the comment!\n```");

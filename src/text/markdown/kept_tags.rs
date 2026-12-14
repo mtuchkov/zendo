@@ -4,6 +4,7 @@
 //! fence comes or goes.
 use super::{Block, Kept, Mark};
 use crate::docs::notes::{add_tag, line_tags};
+use std::mem;
 
 /// The tags of the lines of a block, as `tags_in` finds them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,7 +51,7 @@ impl Kept {
 
     /// The tags of the blocks `blocks`, when a block with tags or a fence came or went.
     pub(super) fn tags_from(&mut self, blocks: &[Block]) {
-        if !std::mem::take(&mut self.tags_stale) {
+        if !mem::take(&mut self.tags_stale) {
             return;
         }
         let mut fence = false;

@@ -9,9 +9,14 @@
 use crate::core::ui::theme::Theme;
 use ratatui::style::{Modifier, Style};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 use syntect::parsing::{ParseState, ScopeStack, SyntaxSet};
+use std::cell;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+#[cfg(test)]
+use crate::text::markdown;
 
 pub const DEFAULT_LANGUAGES: [&str; 7] = ["sh", "rust", "java", "python", "go", "yaml", "json"];
 
@@ -40,7 +45,7 @@ pub type Rows = Vec<Vec<(Kind, String)>>;
 impl Config {
     /// Add `exts` to `declined`, each once, in order (SYNTAX-4).
     pub fn decline(&mut self, exts: &[String]) {
-        let mut all: std::collections::BTreeSet<String> = self.declined.take().unwrap_or_default().into_iter().collect();
+        let mut all: BTreeSet<String> = self.declined.take().unwrap_or_default().into_iter().collect();
         all.extend(exts.iter().map(|e| e.trim_start_matches('.').to_lowercase()));
         self.declined = Some(all.into_iter().collect());
     }
@@ -125,12 +130,12 @@ impl Syntaxes {
     /// file, where every language is on. None when the language is off or unknown.
     pub(crate) fn pieces(&self, lang: &str, lines: &[String], every: bool) -> Option<Rows> {
         #[cfg(test)]
-        crate::text::markdown::rendered();
+        markdown::rendered();
         let e = self.engine();
         let syntax = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name))?;
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(lines, &mut h);
-        let key = (syntax.name.clone(), e.generation, std::hash::Hasher::finish(&h));
+        let mut h = DefaultHasher::new();
+        Hash::hash(lines, &mut h);
+        let key = (syntax.name.clone(), e.generation, Hasher::finish(&h));
         let cache = self.cache.get_or_init(|| Mutex::new(HashMap::new()));
         if let Some(v) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
             return Some(v);
@@ -240,13 +245,13 @@ impl Carry {
 
 thread_local! {
     /// The lines that the highlight parsed on this thread: a test counts the work of a render.
-    static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static PARSED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The lines that the highlight parsed on this thread so far: a test sees that the loop of the UI
 /// parses none (ASYNC-4).
 pub fn parsed() -> usize {
-    PARSED.with(std::cell::Cell::get)
+    PARSED.with(cell::Cell::get)
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::Event;
 use super::watch::Watch;
 use crate::tea_demo::core::{Msg, Sub, store};
+use std::thread;
 
 pub struct Sources {
     sender: UnboundedSender<Event>,
@@ -42,7 +43,7 @@ impl Sources {
 /// A watch that does not start is a failure for the core (MSG-7).
 fn start(watch: Arc<dyn Watch>, events: UnboundedSender<Event>, wrap: fn(store::Msg) -> Msg) -> Sender<()> {
     let (stop, stopped) = channel::<()>();
-    std::thread::spawn(move || {
+    thread::spawn(move || {
         // A closed queue means the loop has ended; nothing listens any more.
         let tell = {
             let events = events.clone();

@@ -8,6 +8,7 @@ use super::lay::ItemInks;
 use std::collections::VecDeque;
 use std::ops::Range;
 use std::rc::Rc;
+use crate::core::shared::Items;
 
 /// A row as its item and the row in it: it stays when the counts of other items change, and when
 /// an item goes before the first one.
@@ -146,7 +147,7 @@ impl Laid {
     /// The items `items` laid at the width `w` by one cycle that counts `budget` bytes: the rows
     /// of a thread for the tests of their readers.
     #[cfg(test)]
-    pub(crate) fn cycled(items: &crate::core::shared::Items, w: usize, budget: usize) -> Laid {
+    pub(crate) fn cycled(items: &Items, w: usize, budget: usize) -> Laid {
         let mut laid = Laid { budget, ..Laid::default() };
         laid.fit(w, items);
         laid
@@ -192,7 +193,7 @@ impl Laid {
 
     /// The row after the item of `row`, and a guess of the rows of the items after it by their
     /// texts alone, the same whatever was counted; none when that item is the last one (PANES-65).
-    pub fn ahead(&self, row: usize, items: &crate::core::shared::Items) -> Option<(usize, usize)> {
+    pub fn ahead(&self, row: usize, items: &Items) -> Option<(usize, usize)> {
         let next = self.item_of(row)? + 1;
         let guess = (next..items.len()).filter_map(|i| items.get(i)).map(|it| follow::guessed(it, self.width)).sum();
         (next < items.len()).then(|| (self.first(next), guess))

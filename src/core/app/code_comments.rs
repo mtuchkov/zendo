@@ -6,8 +6,12 @@
 //! FILES-120). While the server does not run, every comment shows as it is. The screen holds to the
 //! text of its top row when the places come (FILES-124).
 use super::{Answer, App, Commands, Mode, NavMsg, NavOut, Pass};
+use crate::core::app::read::large;
+use crate::core::app::{cursor_map, files_apply, fit, info, lsp as app_lsp};
 use crate::core::editor::Comments;
 use crate::core::nav::comments::{Msg, Out, Seen};
+use crate::core::{docs, editor, lsp as core_lsp, ui};
+use crate::text::{code, link_ref, select};
 use std::ops::Range;
 
 /// A message of the comments, through navigation, which holds them.
@@ -26,12 +30,12 @@ fn seen(app: &App) -> Seen {
     let plain = writer.float().is_none()
         && files.opening.is_none()
         && files.peek.is_none()
-        && crate::core::app::read::large::lines(app).is_none();
+        && large::lines(app).is_none();
     let Some((path, editor)) = writer.held().filter(|(p, _)| {
         plain
             && writer.mode() == Mode::Read
             && files.current.is_some_and(|c| c == p)
-            && crate::text::code::is_code(p)
+            && code::is_code(p)
     }) else {
         return Seen::default();
     };
@@ -63,14 +67,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 fn route(app: &mut App, cmds: &mut Commands, out: Out) {
     match out {
         Out::Ask(text) => {
-            if crate::core::app::lsp::other(
-                app,
-                cmds,
-                text.0.clone(),
-                crate::core::lsp::Other::Tokens,
-            )
-            .is_some()
-            {
+            if app_lsp::other(app, cmds, text.0.clone(), core_lsp::Other::Tokens).is_some() {
                 update(app, Msg::Asked(text));
             }
         }
@@ -117,8 +114,8 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
 }
 
 fn give(app: &mut App, cmds: &mut Commands, comments: Comments) {
-    let msg = crate::core::editor::Msg::Comments(Box::new(comments));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(msg));
+    let msg = editor::Msg::Comments(Box::new(comments));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(msg));
 }
 
 /// The char of the name of a link to a name under the char `col` of the line `line`, `text`, in a
@@ -126,7 +123,7 @@ fn give(app: &mut App, cmds: &mut Commands, comments: Comments) {
 pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Option<usize> {
     let d = app.docs.writer().document()?;
     let shown = d.kept().shows_comment(line) && app.lsp.serves(d.path());
-    crate::text::link_ref::name_at(text, col).filter(|_| shown)
+    link_ref::name_at(text, col).filter(|_| shown)
 }
 
 /// The source text of the selection from `a` to `b` of read mode, a row and a char each, both
@@ -134,20 +131,17 @@ pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Optio
 /// with its marks, so that a paste into code stays valid, and a line of code from or to the end of
 /// the selection (FILES-123). With `a` at `b`, the line under the cursor.
 pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Option<String> {
-    let (note, d) = (
-        crate::core::app::info::note(app)?,
-        app.docs.writer().document()?,
-    );
+    let (note, d) = (info::note(app)?, app.docs.writer().document()?);
     let (src, shown, kept) = (
-        crate::core::ui::doc_lines(app, Pass::Front, note),
-        crate::core::app::fit::shown(app, Pass::Front),
+        ui::doc_lines(app, Pass::Front, note),
+        fit::shown(app, Pass::Front),
         d.kept(),
     );
     if shown.rows.len() != src.len() {
         return None;
     }
     let to_source = |p| {
-        crate::core::app::cursor_map::shown_to_source_in(
+        cursor_map::shown_to_source_in(
             &shown.text,
             &shown.rows,
             (&shown.code, &shown.note),
@@ -199,13 +193,13 @@ pub(crate) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
         anchor,
         head,
     } = cells;
-    let reads = note && crate::core::app::info::reads(app, Pass::Front);
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let reads = note && info::reads(app, Pass::Front);
+    let shown = fit::shown(app, Pass::Front);
     let at = |(x, y): (u16, u16)| {
         let row = app.docs.writer().view().scroll() + usize::from(y.saturating_sub(origin.1));
         (
             row,
-            crate::text::select::col_at(
+            select::col_at(
                 shown.text.get(row).map_or("", String::as_str),
                 usize::from(x.saturating_sub(origin.0)),
             ),
@@ -218,11 +212,11 @@ pub(crate) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
 /// The rows of read mode that must be current: the screen, the margin after it, and a screen
 /// above it (DOC-10).
 fn window(app: &App) -> Range<usize> {
-    let lay = crate::core::ui::layout(app, Pass::Front);
+    let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    let height = usize::from(crate::core::ui::read_area(app, area).1.height);
+    let height = usize::from(ui::read_area(app, area).1.height);
     let scroll = app.docs.writer().view().scroll();
-    scroll.saturating_sub(height)..scroll + height + crate::core::app::fit::margin(height)
+    scroll.saturating_sub(height)..scroll + height + fit::margin(height)
 }
 
 #[cfg(test)]

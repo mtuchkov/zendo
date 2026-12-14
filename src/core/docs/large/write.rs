@@ -12,6 +12,7 @@
 use super::editing::Told;
 use super::{Draft, Scan, Written};
 use crate::core::shared::{Latest, Ticket};
+use std::mem;
 
 /// One change of the lines of the edited document: the lines `at..at + removed.len()` became the
 /// lines `added`.
@@ -236,7 +237,7 @@ impl Writing {
             Saving::Idle if !self.draft.edits().edited() => *self = Self { on: self.on, col: self.col, ..Self::new(scan) },
             Saving::Idle => (self.over, self.conflict) = (false, true),
         }
-        self.due = self.saving == Saving::Idle && std::mem::take(&mut self.again) && self.changed_since_save();
+        self.due = self.saving == Saving::Idle && mem::take(&mut self.again) && self.changed_since_save();
     }
 
     /// The draft over the scan of the file that the save wrote, with the ops made since. A scan

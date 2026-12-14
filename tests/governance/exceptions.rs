@@ -8,8 +8,10 @@
 //! This check needs no network: `.githooks/exception-issues.sh` asks GitHub in CI whether the
 //! issue of an exception is closed, from the same tables.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::{env, fs};
+use zendo::runtime::test_folder;
 
 /// The baseline of the named lists that hold no number.
 pub const LISTS: &str = "tests/lists-baseline.toml";
@@ -111,7 +113,7 @@ fn root() -> &'static Path {
 
 /// The baseline files of `tests/`, from the root of the crate, sorted.
 pub fn files() -> Vec<String> {
-    let entries = std::fs::read_dir(root().join("tests")).unwrap().flatten();
+    let entries = fs::read_dir(root().join("tests")).unwrap().flatten();
     let names = entries.filter_map(|e| e.file_name().to_str().map(str::to_string));
     let mut files: Vec<String> = names
         .filter(|n| n.ends_with("-baseline.toml"))
@@ -157,7 +159,7 @@ pub fn all() -> Vec<Exception> {
 
 /// The text of the file `file` of the crate.
 fn read(file: &str) -> String {
-    std::fs::read_to_string(root().join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
+    fs::read_to_string(root().join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
 }
 
 /// The items of the table `table` of the baseline `file`, none when it has no such table; the
@@ -198,28 +200,28 @@ pub fn problems(file: &str, text: &str) -> Vec<String> {
 
 /// A run of the script with `args` in `dir`, with `gh` from `path` first.
 fn run(dir: &Path, path: &Path, args: &[&str]) -> Output {
-    let paths = std::env::var_os("PATH").unwrap_or_default();
+    let paths = env::var_os("PATH").unwrap_or_default();
     let mut all = vec![path.to_path_buf()];
-    all.extend(std::env::split_paths(&paths));
+    all.extend(env::split_paths(&paths));
     Command::new("sh")
         .arg(SCRIPT)
         .args(args)
         .current_dir(dir)
-        .env("PATH", std::env::join_paths(all).unwrap())
+        .env("PATH", env::join_paths(all).unwrap())
         .output()
         .unwrap()
 }
 
 /// A folder of its own for a test of the script, empty at its start: a repository with one
 /// baseline of exceptions, and a `gh` that calls each issue of `closed` closed.
-fn scratch(name: &str, baseline: &str, closed: &[i64]) -> std::path::PathBuf {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+fn scratch(name: &str, baseline: &str, closed: &[i64]) -> PathBuf {
+    let dir = test_folder::own(env::temp_dir().join(format!(
         "zendo-exception-issues-{name}-{}",
-        zendo::runtime::test_folder::tag()
+        test_folder::tag()
     )));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("repo/tests")).unwrap();
-    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("repo/tests")).unwrap();
+    fs::create_dir_all(dir.join("bin")).unwrap();
     let git = |args: &[&str]| {
         let out = Command::new("git")
             .arg("-C")
@@ -229,7 +231,7 @@ fn scratch(name: &str, baseline: &str, closed: &[i64]) -> std::path::PathBuf {
         assert!(out.unwrap().status.success(), "git {args:?}");
     };
     git(&["init", "-q", "-b", "main"]);
-    std::fs::write(dir.join("repo/tests/a-baseline.toml"), baseline).unwrap();
+    fs::write(dir.join("repo/tests/a-baseline.toml"), baseline).unwrap();
     let cases: String = closed
         .iter()
         .map(|n| format!("  *\" {n} \"*) echo CLOSED ;;\n"))
@@ -237,7 +239,7 @@ fn scratch(name: &str, baseline: &str, closed: &[i64]) -> std::path::PathBuf {
     let gh = format!(
         "#!/bin/sh\ncase \" $* \" in\n{cases}  *\" 404 \"*) echo 'not found' >&2; exit 1 ;;\n  *) echo OPEN ;;\nesac\n"
     );
-    std::fs::write(dir.join("bin/gh"), gh).unwrap();
+    fs::write(dir.join("bin/gh"), gh).unwrap();
     let chmod = Command::new("chmod")
         .arg("+x")
         .arg(dir.join("bin/gh"))
@@ -266,7 +268,7 @@ const SAMPLE: &str = "# A.\nold = 2\n\n[numbers]\nold = { reason = \"r\", issue 
 fn each_exception_names_its_issue_or_its_approval() {
     let found: Vec<String> = files()
         .iter()
-        .flat_map(|file| problems(file, &std::fs::read_to_string(root().join(file)).unwrap()))
+        .flat_map(|file| problems(file, &fs::read_to_string(root().join(file)).unwrap()))
         .collect();
     assert!(found.is_empty(), "{}", found.join("\n"));
     assert!(

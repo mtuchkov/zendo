@@ -4,6 +4,8 @@
 use crate::common;
 use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use std::fs;
+use std::path::Path;
 use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 
@@ -65,9 +67,9 @@ fn the_tree_opens_closed_at_the_open_document() {
     );
     assert_eq!(
         a.docs.tree_view().file.as_deref(),
-        Some(std::path::Path::new("docs/adr/0001-x.md"))
+        Some(Path::new("docs/adr/0001-x.md"))
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-57: `[+]` opens every folder, `[-]` closes every folder; the keys do the same.
@@ -101,7 +103,7 @@ fn the_head_buttons_open_and_close_every_folder() {
     assert_eq!(rows(&mut a), all);
     key(&mut a, KeyCode::Char('_'));
     assert_eq!(rows(&mut a), vec!["docs"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-58: while the tree shows, it follows each file that opens, also one that was open before.
@@ -116,7 +118,7 @@ fn the_tree_follows_each_file_that_opens() {
     assert!(rows(&mut a).contains(&"    howto.md".to_string()));
     assert_eq!(
         a.docs.tree_view().file.as_deref(),
-        Some(std::path::Path::new("docs/guides/howto.md"))
+        Some(Path::new("docs/guides/howto.md"))
     );
     click(&mut a, false);
     draw(&mut a, 140, 30);
@@ -126,5 +128,5 @@ fn the_tree_follows_each_file_that_opens() {
         rows(&mut a).contains(&"    howto.md".to_string()),
         "the same file opens again"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

@@ -3,6 +3,7 @@
 //! indentation, list and heading marks and blank lines do not count.
 use crate::docs::notes::Note;
 use crate::docs::search::{Group, NEW_LINE, Snippet, find_all};
+use std::iter;
 
 /// The notes whose text has the query across lines, with the first lines of the matches.
 pub(crate) fn search(notes: &[Note], q: &str) -> Vec<Group> {
@@ -66,7 +67,7 @@ fn starts(hay: &[(char, usize)], needle: &[char]) -> Vec<usize> {
 fn flat(text: &str) -> Vec<(char, usize)> {
     let chars = text.lines().enumerate().flat_map(|(ln, l)| {
         let body = unmark(l.trim()).chars().flat_map(char::to_lowercase);
-        std::iter::once(('\n', ln)).chain(body.map(move |c| (c, ln)))
+        iter::once(('\n', ln)).chain(body.map(move |c| (c, ln)))
     });
     let mut out: Vec<(char, usize)> = Vec::new();
     let mut gap = None;

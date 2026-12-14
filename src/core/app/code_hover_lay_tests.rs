@@ -2,13 +2,16 @@
 //! a note in read mode.
 use super::{fenced, lay};
 use crate::core::ui::theme::THEMES;
+use crate::core::ui::ink;
+use crate::text::markdown::FILE_FENCE;
+use std::collections::HashSet;
 
 // NAV-11: a fence that names no language gets the language of the file; each fence gets the
 // colors of a whole file; the documentation stays as it is.
 #[test]
 fn a_fence_with_no_language_takes_the_language_of_the_file() {
     let text = "```\npub struct Store\n```\n\nThe store.\n\n````python\nx = 1\n````";
-    let file = crate::text::markdown::FILE_FENCE;
+    let file = FILE_FENCE;
     assert_eq!(fenced(text, "rs"), format!("```rs {file}\npub struct Store\n```\n\nThe store.\n\n````python {file}\nx = 1\n````"));
 }
 
@@ -20,8 +23,8 @@ fn the_signature_has_the_colors_of_its_language_and_the_documentation_is_rendere
     let text: Vec<&str> = rows.iter().map(|r| r.text.trim_end()).collect();
     assert_eq!(text, ["  pub struct Store", "", "The store of the notes."]);
     assert_eq!(width, "The store of the notes.".len(), "as wide as its widest row");
-    let sig = crate::core::ui::ink::lines(&rows[..1], &THEMES[0]).remove(0);
-    let colors: std::collections::HashSet<_> = sig.spans.iter().filter(|s| !s.content.trim().is_empty()).map(|s| s.style.fg).collect();
+    let sig = ink::lines(&rows[..1], &THEMES[0]).remove(0);
+    let colors: HashSet<_> = sig.spans.iter().filter(|s| !s.content.trim().is_empty()).map(|s| s.style.fg).collect();
     assert!(colors.len() > 1, "the keywords and the name have their own colors: {sig:?}");
 }
 

@@ -1,6 +1,7 @@
 use super::super::tests::fresh;
 use super::super::{Event, How, Kind, Line, Msg, Post, State, now_ms};
 use super::keep;
+use std::{fs, thread};
 
 const H: u64 = 3600 * 1000;
 const NOW: u64 = 1_000 * 24 * H;
@@ -96,7 +97,7 @@ fn a_compaction_keeps_what_the_sessions_see() {
 fn writes_during_compactions_are_not_lost() {
     let c = fresh("compact-race", 3);
     let j = c.journal.clone().with_limit(4_000);
-    std::thread::scope(|s| {
+    thread::scope(|s| {
         for t in 0..4 {
             let j = j.clone();
             s.spawn(move || {
@@ -108,7 +109,7 @@ fn writes_during_compactions_are_not_lost() {
         }
     });
     assert_eq!(j.state().msgs.len(), 160, "every message is there");
-    let _ = std::fs::remove_dir_all(c.journal.dir());
+    let _ = fs::remove_dir_all(c.journal.dir());
 }
 
 // ADR 0021: a compaction makes a new file, and the stamp shows it.
@@ -120,5 +121,5 @@ fn a_compaction_makes_a_new_file() {
     c.journal.compact(now_ms()).unwrap();
     assert_ne!(c.journal.stamp().0, before.0);
     assert_eq!(c.journal.state().live_posts().count(), 1);
-    let _ = std::fs::remove_dir_all(c.journal.dir());
+    let _ = fs::remove_dir_all(c.journal.dir());
 }

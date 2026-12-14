@@ -7,6 +7,7 @@ use crate::docs::find_member;
 use crate::docs::find_rules::Order;
 use crate::docs::grep::{self, Ask, Hit};
 use std::cmp::Reverse;
+use std::mem;
 use std::path::{Path, PathBuf};
 
 /// A file whose path matches the query of the list: the modes that take it, and whether it may be
@@ -230,7 +231,7 @@ impl Find {
     fn kinds_changed(&mut self) {
         self.rank_paths();
         if self.order == Order::Rank {
-            let hits = std::mem::take(&mut self.hits);
+            let hits = mem::take(&mut self.hits);
             self.rank_hits(hits);
         }
     }

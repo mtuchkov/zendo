@@ -1,4 +1,5 @@
 use super::{Ask, Path, PathBuf, first_words, shown_of};
+use crate::docs::search::NEW_LINE;
 
 // FIND-20: the first line of a query across lines gives its words without the marks of lists and
 // numbered lists, also for words that end with a letter outside ASCII.
@@ -24,7 +25,7 @@ fn the_walk_names_a_note_of_the_notes_repo_as_notes() {
 // is text.
 #[test]
 fn the_ask_gives_the_path_query_and_the_text() {
-    let lines = Ask::Lines(format!("#zebra{}x", crate::docs::search::NEW_LINE));
+    let lines = Ask::Lines(format!("#zebra{}x", NEW_LINE));
     assert!(lines.text() && lines.path_query().is_some());
     let id = Ask::Id { word: "FIND-1".into(), patterns: Vec::new() };
     assert!(!id.text() && id.path_query().is_none() && !Ask::Tag("t".into()).text());

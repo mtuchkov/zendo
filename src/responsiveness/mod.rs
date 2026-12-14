@@ -10,6 +10,7 @@ use crate::telemetry::{Event, Trigger};
 use chrono::Utc;
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
+use std::mem;
 
 /// The longest wait for a result: after it, the event of the action has no time (RESP-9).
 const LONGEST: Duration = Duration::from_secs(512);
@@ -102,7 +103,7 @@ impl Responsiveness {
     /// The actions of the last input wait for the work that started since that input (RESP-1).
     fn close(&mut self, now: &BTreeSet<Work>) {
         let started: BTreeSet<Work> = now.difference(&self.seen).cloned().collect();
-        let mine = std::mem::take(&mut self.waiting).into_iter().map(|run| Held { run, works: started.clone(), frame: None });
+        let mine = mem::take(&mut self.waiting).into_iter().map(|run| Held { run, works: started.clone(), frame: None });
         self.held.extend(mine);
         self.seen = now.clone();
     }
@@ -142,7 +143,7 @@ impl Responsiveness {
     /// longer than 512 seconds (RESP-1, RESP-9, FRAME-7).
     pub fn drawn(&mut self, at: Stamp, frame: u64) {
         let waited = |h: &Held| at.instant.saturating_duration_since(h.run.from);
-        let (done, held): (Vec<Held>, Vec<Held>) = std::mem::take(&mut self.held).into_iter().partition(|h| h.frame.is_some_and(|f| f <= frame) || waited(h) > LONGEST);
+        let (done, held): (Vec<Held>, Vec<Held>) = mem::take(&mut self.held).into_iter().partition(|h| h.frame.is_some_and(|f| f <= frame) || waited(h) > LONGEST);
         let events = done.iter().map(|h| h.run.event(Some(waited(h)).filter(|w| *w <= LONGEST), at));
         self.ready.extend(events);
         self.held = held;
@@ -152,13 +153,13 @@ impl Responsiveness {
     pub fn end(&mut self, now: Stamp) {
         let seen = self.seen.clone();
         self.close(&seen);
-        let events = std::mem::take(&mut self.held).into_iter().map(|h| h.run.event(None, now));
+        let events = mem::take(&mut self.held).into_iter().map(|h| h.run.event(None, now));
         self.ready.extend(events);
     }
 
     /// The events of the runs that ended, for the log.
     pub fn take(&mut self) -> Vec<Event> {
-        std::mem::take(&mut self.ready)
+        mem::take(&mut self.ready)
     }
 }
 

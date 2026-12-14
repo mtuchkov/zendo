@@ -1,22 +1,27 @@
 //! What a draw leaves behind for the mouse: the panes, the buttons, and the texts that it drew,
 //! with their places. `ui` builds a new frame in each draw and names its elements (`hits`); the
 //! runtime keeps them, and the model holds no place of a frame (MOUSE-2).
-use crate::core::app::Focus;
+use crate::core::app::{Focus, overlays};
 use crate::text::select::Region;
 use ratatui::layout::Rect;
+use crate::core::{app, codex_trust, editor, watch_limit};
+use crate::core::rekey::{FloatButton, KeyTarget};
+use crate::docs::tree;
+use crate::text::decor::Decor;
+use std::path::PathBuf;
 
 /// The places of one draw, and the cache of the view that it reads (VIEW-4). Only `ui` writes and
 /// reads the fields.
 #[derive(Default)]
 pub struct Frame<'d> {
     /// The highlight of code that the runtime made (DOC-3): none in a draw of `update`.
-    pub(super) decor: Option<&'d crate::text::decor::Decor>,
+    pub(super) decor: Option<&'d Decor>,
     /// The time of the frame: the view takes it as a parameter, and the model keeps the time of
     /// its last message (VIEW-1, VIEW-8). None in a frame that no draw made.
-    now: Option<crate::core::app::At>,
+    now: Option<app::At>,
     /// The pass that draws into the frame: the screen, with the note pane as its editor, then
     /// what is in front, the float (FLOAT-8). The view reads the editor of its pass.
-    pub(super) pass: crate::core::editor::Pass,
+    pub(super) pass: editor::Pass,
     pub(super) visible: Vec<Focus>,
     pub(super) pane_rects: Vec<(Focus, Rect)>,
     pub(super) regions: Vec<(Region, Rect)>,
@@ -24,9 +29,9 @@ pub struct Frame<'d> {
     /// `[+]` and `[-]` in the head of the tree: true opens every folder (FILES-57).
     pub(super) tree_fold: Vec<(Rect, bool)>,
     /// `[→]` and `[←]` of the moved files, with the place each one leads to (FILES-84, FILES-85).
-    pub(super) tree_moves: Vec<(Rect, std::path::PathBuf)>,
+    pub(super) tree_moves: Vec<(Rect, PathBuf)>,
     /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
-    pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
+    pub(super) view_buttons: Vec<(Rect, tree::View)>,
     /// The name of the worktree changed view in the head of the tree, and the rows of the base
     /// window (FILES-91, FILES-92).
     pub(super) tree_base: Option<Rect>,
@@ -74,9 +79,9 @@ pub struct Frame<'d> {
     /// The order button of the find panel (FIND-59).
     pub(super) find_order: Option<Rect>,
     pub(super) music_answers: Option<(Rect, Rect)>,
-    pub(super) watch_limit_answers: Option<Vec<(Rect, crate::core::watch_limit::Answer)>>,
+    pub(super) watch_limit_answers: Option<Vec<(Rect, watch_limit::Answer)>>,
     /// The answers of the popup of the trust of the hooks of zendo in Codex (CODEXCLI-6).
-    pub(super) codex_answers: Vec<(Rect, crate::core::codex_trust::Answer)>,
+    pub(super) codex_answers: Vec<(Rect, codex_trust::Answer)>,
     /// The answers of the popup of the font recipe (CMD-31).
     pub(super) recipe_answers: Option<(Rect, Rect)>,
     /// The answers of the question about the syntaxes (SYNTAX-2).
@@ -94,30 +99,30 @@ pub struct Frame<'d> {
     pub(super) screen: Rect,
     /// The layers that the view drew, from the bottom up, with their areas (LAYOUT-5); a click
     /// off the top one is a click off its overlay (PANES-47).
-    pub(super) layers: Vec<(crate::core::app::overlays::Overlay, Rect)>,
+    pub(super) layers: Vec<(overlays::Overlay, Rect)>,
     /// The float with a new note.
     pub(super) float: Option<Rect>,
     /// The option and `[OK]` of the tip menu (TIPS-3, TIPS-5).
     pub(super) tip_buttons: Option<(Rect, Rect)>,
     /// The keys of the status bar and of the help, for a click that changes one (REKEY-1).
-    pub(super) key_targets: Vec<(Rect, crate::core::rekey::KeyTarget)>,
+    pub(super) key_targets: Vec<(Rect, KeyTarget)>,
     /// The choices, `[remove]` and the suggested keys of the key float (REKEY-12, REKEY-25).
-    pub(super) float_buttons: Vec<(Rect, crate::core::rekey::FloatButton)>,
+    pub(super) float_buttons: Vec<(Rect, FloatButton)>,
 }
 
 impl<'d> Frame<'d> {
     /// The cache of the view that the draw reads (DOC-3).
-    pub(super) fn decor(&self) -> &'d crate::text::decor::Decor {
-        self.decor.unwrap_or(crate::text::decor::Decor::none())
+    pub(super) fn decor(&self) -> &'d Decor {
+        self.decor.unwrap_or(Decor::none())
     }
 
     /// The frame before the first draw: the height of the view and the width of the text.
-    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: crate::core::app::At) -> Self {
+    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: app::At) -> Self {
         Self { now: Some(now), view_height, text_width, word_limit, input_width: 40, ..Self::default() }
     }
 
     /// The time of the draw that made the frame.
-    pub(crate) fn now(&self) -> crate::core::app::At {
+    pub(crate) fn now(&self) -> app::At {
         self.now.expect("a draw makes the frame with its time")
     }
 

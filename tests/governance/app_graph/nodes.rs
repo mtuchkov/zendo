@@ -366,7 +366,18 @@ impl Index {
             .iter()
             .find(|(name, _)| *name == path[0])
         {
-            return self.absolute(&[full.as_deref()?, &path[1..]].concat(), seen);
+            let full = full.as_deref()?;
+            // A `use` of a name that is a module and a free item of the same parent
+            // (`use super::layout;`) names the free item where the code writes the name alone
+            // (issue #304).
+            if let [parent @ .., last] = full
+                && path.len() == 1
+                && !parent.is_empty()
+                && self.modules.contains(full)
+            {
+                return self.lookup(parent, last, true, seen);
+            }
+            return self.absolute(&[full, &path[1..]].concat(), seen);
         }
         if self.modules.contains(&child(module, &path[0])) {
             return self.absolute(&[module, path].concat(), seen);
@@ -382,14 +393,19 @@ impl Index {
     }
 
     /// A path from `crate`: its modules, then the name of a type or of a free item; what follows
-    /// it (a variant, a method) does not matter.
+    /// it (a variant, a method) does not matter. A name that a `use` brings from another crate
+    /// names no type below (issue #304).
     fn absolute(&self, path: &[String], seen: &mut BTreeSet<Place>) -> Option<usize> {
         let depth = (0..path.len())
             .take_while(|&n| self.modules.contains(&path[..=n]))
             .count();
         let (module, name) = (&path[..depth], path.get(depth)?);
+        let foreign = self
+            .uses_of(module)
+            .iter()
+            .any(|(alias, full)| alias == name && full.is_none());
         self.lookup(module, name, depth + 1 == path.len(), seen)
-            .or_else(|| self.below(module, name))
+            .or_else(|| (!foreign).then(|| self.below(module, name)).flatten())
     }
 
     /// The type `name` that `module` declares, or its free code when `name` is a free item of it,

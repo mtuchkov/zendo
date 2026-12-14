@@ -4,7 +4,11 @@
 use crate::common;
 use common::lsp::{click_on, location, mock, read_cursor, ready, shows};
 use common::{app, draw, key, repo, status_bar};
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+use std::fs;
+use std::path::PathBuf;
+use zendo::core::app::{Focus, note_tabs};
+use zendo::runtime::Driver;
 
 // NAV-18, NAV-19, HIST-5: the acceptance test of code-keys.md. In `src/main.rs`, whose server is on,
 // `g` waits and the status bar shows it with the keys that can follow; `d` opens the definition.
@@ -12,10 +16,10 @@ use ratatui::crossterm::event::KeyCode;
 #[tokio::test]
 async fn g_d_opens_the_definition_only_where_the_server_is_on() {
     let p = mock("code-keys", |root| vec![("textDocument/definition", location(root, "src/store.rs", 6, 11))]);
-    std::fs::create_dir_all(p.root.join("notes")).unwrap();
-    std::fs::write(p.root.join("notes/a.md"), "# A\n\nfirst\n\nsecond\n\nthird\n").unwrap();
+    fs::create_dir_all(p.root.join("notes")).unwrap();
+    fs::write(p.root.join("notes/a.md"), "# A\n\nfirst\n\nsecond\n\nthird\n").unwrap();
     let mut a = ready(&p, "").await;
-    click_on(&mut a, "Store::new", 2, ratatui::crossterm::event::KeyModifiers::NONE);
+    click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('g'));
     let bar = status_bar(&draw(&mut a, 220, 30));
     for hint in ["g then", "d definition", "y type definition", "i implementations", "r references", "g top", "esc cancel"] {
@@ -23,7 +27,7 @@ async fn g_d_opens_the_definition_only_where_the_server_is_on() {
     }
     key(&mut a, KeyCode::Char('d'));
     shows(&mut a, &p.root, "src/store.rs").await;
-    let tab = zendo::core::app::note_tabs::tabs(&a).and_then(|t| t.active()).map(|d| d.path.clone());
+    let tab = note_tabs::tabs(&a).and_then(|t| t.active()).map(|d| d.path.clone());
     assert_eq!((tab.as_deref(), read_cursor(&mut a)), (Some("src/store.rs"), (6, 11)), "a tab of src/store.rs on line 7");
     a.open_file(p.root.join("notes/a.md"));
     a.tick();
@@ -40,21 +44,21 @@ async fn g_d_opens_the_definition_only_where_the_server_is_on() {
 }
 
 /// A note with two links, in read mode with the cursor on the link to `docs/b.md`.
-fn on_a_link(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn on_a_link(name: &str) -> (PathBuf, Driver) {
     let files = [("docs/a.md", "# A\n\nsee docs/b.md here\n\nand docs/c.md there\n"), ("docs/b.md", "# B\n"), ("docs/c.md", "# C\n")];
     let root = repo(&format!("code-keys-{name}"), &files);
     let mut a = app(&root);
     a.open_file(root.join("docs/a.md"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     a.tick();
-    click_on(&mut a, "docs/b.md", 2, ratatui::crossterm::event::KeyModifiers::NONE);
+    click_on(&mut a, "docs/b.md", 2, KeyModifiers::NONE);
     (root, a)
 }
 
 /// The documents of the history of the tabs, the first first: each move adds the document where it
 /// lands (HIST-2).
-fn visited(a: &zendo::runtime::Driver) -> Vec<String> {
-    let tabs = zendo::core::app::note_tabs::tabs(a);
+fn visited(a: &Driver) -> Vec<String> {
+    let tabs = note_tabs::tabs(a);
     tabs.map(|t| t.history().places().0.iter().map(|v| v.place.path.clone()).collect()).unwrap_or_default()
 }
 
@@ -73,14 +77,14 @@ async fn the_help_and_a_click_drop_the_sequence() {
     key(&mut a, KeyCode::Char('d'));
     key(&mut a, KeyCode::Char('d'));
     key(&mut a, KeyCode::Char('g'));
-    click_on(&mut a, "docs/b.md", 2, ratatui::crossterm::event::KeyModifiers::NONE);
+    click_on(&mut a, "docs/b.md", 2, KeyModifiers::NONE);
     assert!(!status_bar(&draw(&mut a, 220, 30)).contains("SEQUENCE"), "the click dropped it");
     key(&mut a, KeyCode::Char('d'));
     key(&mut a, KeyCode::Char('d'));
-    click_on(&mut a, "docs/c.md", 2, ratatui::crossterm::event::KeyModifiers::NONE);
+    click_on(&mut a, "docs/c.md", 2, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('g'));
     key(&mut a, KeyCode::Char('d'));
     shows(&mut a, &root, "docs/c.md").await;
     assert_eq!(visited(&a), ["docs/a.md", "docs/c.md"], "`g d` opened docs/c.md, and no link opened after F1 or the click");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

@@ -8,6 +8,8 @@ use std::time::Instant;
 use super::perform_board::Cursor;
 use crate::core::app::Msg;
 use crate::core::board_link::Cmd as Ask;
+use std::iter;
+use std::thread::Builder;
 
 pub(super) struct JournalWorker {
     /// The asks for the thread; none after the exit closed it.
@@ -32,11 +34,7 @@ impl JournalWorker {
             let _ = end.send(());
         };
         // A thread that does not start drops `end`: the exit does not wait for it.
-        drop(
-            std::thread::Builder::new()
-                .name("zendo-board".into())
-                .spawn(run),
-        );
+        drop(Builder::new().name("zendo-board".into()).spawn(run));
         Self {
             asks: Some(asks),
             ended,
@@ -64,7 +62,7 @@ impl JournalWorker {
 /// None: the exit closed the channel, and no ask waits.
 fn next_batch(waiting: &mpsc::Receiver<Ask>) -> Option<Vec<Ask>> {
     let first = waiting.recv().ok()?;
-    Some(std::iter::once(first).chain(waiting.try_iter()).collect())
+    Some(iter::once(first).chain(waiting.try_iter()).collect())
 }
 
 #[cfg(test)]

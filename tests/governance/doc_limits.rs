@@ -3,12 +3,13 @@
 //! `tests/doc-limits-baseline.toml`: a new one fails, and a closed one lowers its number.
 
 use std::path::{Path, PathBuf};
+use std::fs;
 
 const WORDS: usize = 1000;
 const FOLDERS: [&str; 2] = ["docs/zendo", "docs/milestones"];
 
 fn documents(dir: &Path, out: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+    for entry in fs::read_dir(dir).unwrap().flatten() {
         let path = entry.path();
         if path.is_dir() {
             documents(&path, out);
@@ -51,7 +52,7 @@ fn wrong_pattern(line: &str) -> Option<String> {
 }
 
 fn baseline(key: &str) -> usize {
-    let text = std::fs::read_to_string("tests/doc-limits-baseline.toml").unwrap();
+    let text = fs::read_to_string("tests/doc-limits-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     usize::try_from(table[key].as_integer().unwrap()).unwrap()
 }
@@ -60,7 +61,7 @@ fn all() -> Vec<(PathBuf, String)> {
     let mut paths = Vec::new();
     FOLDERS.iter().for_each(|folder| documents(Path::new(folder), &mut paths));
     paths.sort();
-    paths.into_iter().map(|path| (path.clone(), std::fs::read_to_string(path).unwrap())).collect()
+    paths.into_iter().map(|path| (path.clone(), fs::read_to_string(path).unwrap())).collect()
 }
 
 #[test]

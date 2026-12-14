@@ -4,6 +4,9 @@
 use super::UserConfig;
 use super::read::read_text;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_assume, prop_oneof, proptest};
+use std::env;
+use std::collections::HashSet;
+use proptest::test_runner::RngSeed;
 
 /// A setting or a table of a generated file: its lines, without the line end of its last line.
 type Item = String;
@@ -76,7 +79,7 @@ fn root() -> impl Strategy<Value = Vec<Item>> {
     ];
     prop::collection::vec(prop_oneof![known, unknown()], 0..6).prop_map(|items| {
         // A setting of zendo once: the first of a name stays.
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         items.into_iter().filter(|i| seen.insert(i.split(" = ").next().unwrap_or("").to_string())).collect()
     })
 }
@@ -95,7 +98,7 @@ fn tables() -> impl Strategy<Value = Vec<Item>> {
     let notes = (basic(), basic(), prop::option::of(unknown())).prop_map(|(p, m, e)| format!("[notes]\npath = {p}\nmachine = {m}{}", e.map(|e| format!("\n{e}")).unwrap_or_default()));
     let name = prop_oneof![key(), basic()];
     let profile = (name, prop::collection::vec((key(), basic()), 0..3)).prop_map(|(p, vars)| {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let vars: Vec<String> = vars.into_iter().filter(|(k, _)| seen.insert(k.clone())).map(|(k, v)| format!("{k} = {v}")).collect();
         format!("[profiles.{p}]\n{}", vars.join("\n"))
     });
@@ -179,7 +182,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 2000,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 

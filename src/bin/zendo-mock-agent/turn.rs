@@ -1,6 +1,12 @@
 //! One turn of the mock agent: the scripted tasks, a blocked shell command, or an answer that
 //! proposes one line for the note.
 use super::{ContentBlock, Cx, Diff, Duration, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, Result, SessionNotification, SessionUpdate, StopReason, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind, fix_structure, model_of, move_notes, prompt_text, propose, setting_of, stream};
+use agent_client_protocol::v1::schema::SessionId;
+use std::{env, fs, path, process as std_process, time as std_time};
+use std::os::unix::process as unix_process;
+use std::path::Path;
+use std::process::Stdio;
+use tokio::time as tokio_time;
 
 pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
     let sid = p.session_id.clone();
@@ -34,7 +40,7 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
             sid.clone(),
             SessionUpdate::ToolCall(ToolCall::new(id, format!("Read {}", path.display())).kind(ToolKind::Read).status(ToolCallStatus::Completed)),
         ))?;
-        tokio::time::sleep(Duration::from_millis(150)).await;
+        tokio_time::sleep(Duration::from_millis(150)).await;
     }
     if question.to_lowercase().contains("shell") {
         return ask_shell(&cx, &sid, n).await;
@@ -59,7 +65,7 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
 
 /// The tasks of zendo that need no note: fix the structure, metadata, a session name, move notes,
 /// a recap.
-async fn scripted(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, text: &str) -> Result<Option<StopReason>> {
+async fn scripted(cx: &Cx, sid: &SessionId, text: &str) -> Result<Option<StopReason>> {
     if text.contains("You are fixing the project structure file") {
         return fix_structure(cx, sid, text).await.map(Some);
     }
@@ -108,7 +114,7 @@ async fn scripted(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, t
 }
 
 /// A slow question: one message, a tool call, and seconds of work before the end of the turn.
-async fn slow(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, n: u64) -> Result<StopReason> {
+async fn slow(cx: &Cx, sid: &SessionId, n: u64) -> Result<StopReason> {
     stream(cx, sid, "I start with the parser of the project. ").await?;
     cx.send_notification(SessionNotification::new(
         sid.clone(),
@@ -123,20 +129,20 @@ async fn slow(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, n: u6
 /// test ends the turn when it lets it. The wait also ends when the folder of the file is gone or
 /// the process that started the agent ended, so that a failed test leaves no agent behind.
 async fn work() {
-    let Some(go) = std::env::var_os("ZENDO_MOCK_SLOW_UNTIL") else { return tokio::time::sleep(Duration::from_secs(8)).await };
-    let (go, parent) = (std::path::PathBuf::from(go), std::os::unix::process::parent_id());
-    let folder = go.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
-    while !go.exists() && folder.is_dir() && std::os::unix::process::parent_id() == parent {
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    let Some(go) = env::var_os("ZENDO_MOCK_SLOW_UNTIL") else { return tokio_time::sleep(Duration::from_secs(8)).await };
+    let (go, parent) = (path::PathBuf::from(go), unix_process::parent_id());
+    let folder = go.parent().map(Path::to_path_buf).unwrap_or_default();
+    while !go.exists() && folder.is_dir() && unix_process::parent_id() == parent {
+        tokio_time::sleep(Duration::from_millis(20)).await;
     }
 }
 
 /// `background 6101 6102`: a step for each number starts `sleep <number>` in a shell, in a process group of
 /// its own and leaves it running, as Claude Code does with a command in the background (BG-1).
-async fn background(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, n: u64, secs: &str) -> Result<()> {
+async fn background(cx: &Cx, sid: &SessionId, n: u64, secs: &str) -> Result<()> {
     use std::os::unix::process::CommandExt;
     for (i, s) in secs.split_whitespace().filter(|s| s.parse::<u32>().is_ok()).enumerate() {
-        let _ = std::process::Command::new("sh").args(["-c", &format!("sleep {s}; :")]).process_group(0).stdout(std::process::Stdio::null()).spawn();
+        let _ = std_process::Command::new("sh").args(["-c", &format!("sleep {s}; :")]).process_group(0).stdout(Stdio::null()).spawn();
         let call = ToolCall::new(format!("bg-{n}-{i}"), format!("sleep {s}")).kind(ToolKind::Execute).status(ToolCallStatus::Completed);
         cx.send_notification(SessionNotification::new(sid.clone(), SessionUpdate::ToolCall(call)))?;
     }
@@ -145,7 +151,7 @@ async fn background(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId,
 
 /// `ask me`: the mock asks the user to choose `yes` or `no`, as the Claude adapter asks a question
 /// of Claude (ACT-4), and says what came back.
-async fn ask_user(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId) -> Result<StopReason> {
+async fn ask_user(cx: &Cx, sid: &SessionId) -> Result<StopReason> {
     use agent_client_protocol::v1::schema::{CreateElicitationRequest, ElicitationAction, ElicitationFormMode, ElicitationSessionScope};
     let schema = serde_json::from_value(serde_json::json!({
         "type": "object",
@@ -166,7 +172,7 @@ async fn ask_user(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId) -
 }
 
 /// A question about the shell: the mock asks to run a command, and zendo must reject it.
-async fn ask_shell(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, n: u64) -> Result<StopReason> {
+async fn ask_shell(cx: &Cx, sid: &SessionId, n: u64) -> Result<StopReason> {
     stream(cx, sid, "I want to check the git log first. ").await?;
     let call = ToolCallUpdate::new(format!("bash-{n}"), ToolCallUpdateFields::new().title("git log --oneline -5".to_string()).kind(ToolKind::Execute));
     let options = vec![
@@ -180,7 +186,7 @@ async fn ask_shell(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, 
 }
 
 /// The text of the answer: what came attached, then the scripted reply or the mock text.
-async fn answer(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, p: &PromptRequest, question: &str) -> Result<()> {
+async fn answer(cx: &Cx, sid: &SessionId, p: &PromptRequest, question: &str) -> Result<()> {
     let attached: Vec<String> = p
         .prompt
         .iter()
@@ -194,11 +200,11 @@ async fn answer(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, p: 
         stream(cx, sid, &format!("I got {}. ", attached.join(", "))).await?;
     }
     // For demos: ZENDO_MOCK_REPLY is the scripted answer, in place of the mock text.
-    match std::env::var("ZENDO_MOCK_REPLY") {
+    match env::var("ZENDO_MOCK_REPLY") {
         Ok(reply) => {
             for chunk in reply.split_inclusive(' ') {
                 stream(cx, sid, chunk).await?;
-                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                tokio_time::sleep(std_time::Duration::from_millis(25)).await;
             }
         }
         Err(_) => stream(cx, sid, &format!("You asked: \"{question}\". I am the mock agent, so I cannot think, but I can show the flow. ")).await?,
@@ -207,10 +213,10 @@ async fn answer(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, p: 
 }
 
 /// Propose one line as an edit, and write it only when zendo allows it.
-async fn propose_edit(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, path: &std::path::Path, n: u64) -> Result<StopReason> {
-    let old = std::fs::read_to_string(path).unwrap_or_default();
+async fn propose_edit(cx: &Cx, sid: &SessionId, path: &Path, n: u64) -> Result<StopReason> {
+    let old = fs::read_to_string(path).unwrap_or_default();
     let new = propose(&old);
-    if std::env::var("ZENDO_MOCK_REPLY").is_err() {
+    if env::var("ZENDO_MOCK_REPLY").is_err() {
         stream(cx, sid, "I propose one line for the note:").await?;
     }
     let id = format!("edit-{n}");
@@ -230,7 +236,7 @@ async fn propose_edit(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionI
         .await?;
     let allowed = matches!(&r.outcome, RequestPermissionOutcome::Selected(s) if s.option_id.0.as_ref() == "allow");
     if allowed {
-        std::fs::write(path, &new).map_err(agent_client_protocol::Error::into_internal_error)?;
+        fs::write(path, &new).map_err(agent_client_protocol::Error::into_internal_error)?;
         cx.send_notification(SessionNotification::new(
             sid.clone(),
             SessionUpdate::ToolCallUpdate(ToolCallUpdate::new(id, ToolCallUpdateFields::new().status(ToolCallStatus::Completed))),

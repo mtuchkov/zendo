@@ -1,7 +1,7 @@
 //! A core with a runtime on the calling thread: a message goes into `update`, and its commands
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
 
@@ -10,7 +10,16 @@ use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 use super::clock;
 use super::perform::{Context, perform};
 use crate::agent::Event;
-use crate::core::app::{App, At, Cmd, Config, Msg};
+use crate::core::app::{App, At, Cmd, Commands, Config, Msg, TermCmd, fit, lsp, new, step, sub};
+use crate::core::{agent, app, docs, find, library, pointer, rekey};
+use crate::runtime::syntax_load;
+use crate::setup::config::layers;
+use std::{mem, thread};
+use std::sync::PoisonError;
+use std::time::{Duration, Instant};
+use tokio::time;
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 pub struct Driver {
     app: App,
@@ -18,14 +27,14 @@ pub struct Driver {
     services: super::services::Services,
     /// The messages of the services and of the commands that take long: the events of the
     /// agent, the answers of the light model.
-    inbox: tokio::sync::mpsc::UnboundedReceiver<Msg>,
-    sink: tokio::sync::mpsc::UnboundedSender<Msg>,
+    inbox: UnboundedReceiver<Msg>,
+    sink: UnboundedSender<Msg>,
     /// When the driver scanned the process tree last, and since when the core wants the scans:
     /// the driver has no source threads. It scans at a tick, at most once a second and first a
     /// second after the subscription came, as the source of the program does.
-    scanned: Option<std::time::Instant>,
+    scanned: Option<Instant>,
     /// The time at which the input thread read the next input event, when a test gives it.
-    read: Option<std::time::Instant>,
+    read: Option<Instant>,
     /// The source of the board, which the driver steps at a tick.
     board: super::sources::BoardEye,
     /// The place in the journal of the board: the driver does each ask at once, as a batch.
@@ -42,13 +51,13 @@ pub struct Driver {
     /// A step of the core alone changed the model with no message: the next draw corrects it.
     touched: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
-    ended: std::collections::HashMap<PathBuf, u64>,
+    ended: HashMap<PathBuf, u64>,
     /// The files whose title the find panel asked the runtime for, in the order of the asks.
     pub(super) titles: Vec<PathBuf>,
     /// The time that a test let pass: the clock of the driver only moves forward (S81-60).
-    pub(super) passed: std::time::Duration,
+    pub(super) passed: Duration,
     /// The time of the last message: a test sends no message before it (S81-84).
-    pub(super) last: Option<std::time::Instant>,
+    pub(super) last: Option<Instant>,
     /// The clock of the machine when a test stopped the clock of the driver: then only `pass`
     /// moves it.
     pub(super) frozen: Option<At>,
@@ -64,15 +73,15 @@ impl Driver {
 
     /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
     /// gets them from the system. The settings are read under the locks of the context (A3R-82).
-    pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
+    pub fn on_machine(config: Config, machine: app::Machine) -> anyhow::Result<Self> {
         // No rule of the global gitignore of the machine changes a test (TABS-22).
         let context = Context { global_ignore: false, ..Context::new(config.root.clone()) };
-        let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
-        crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
+        let user = layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
+        syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
         let at = clock::now();
-        let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
-        let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), titles: Vec::new(), passed: std::time::Duration::ZERO, last: None, frozen: None };
+        let (app, first) = new::init(config, &user, app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
+        let (sink, inbox) = mpsc::unbounded_channel();
+        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), titles: Vec::new(), passed: Duration::ZERO, last: None, frozen: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -90,8 +99,8 @@ impl Driver {
     pub fn send_at(&mut self, msg: Msg, at: At) {
         self.went_to(at);
         self.sent = true;
-        let mut commands = std::mem::take(&mut self.waiting);
-        commands.extend(crate::core::app::step::update(&mut self.app, msg, at));
+        let mut commands = mem::take(&mut self.waiting);
+        commands.extend(step::update(&mut self.app, msg, at));
         self.perform(commands, at);
     }
 
@@ -102,7 +111,7 @@ impl Driver {
     }
 
     fn settle_at(&mut self, at: At) {
-        self.finish_at(crate::core::app::Commands::default(), at);
+        self.finish_at(Commands::default(), at);
     }
 
     /// Each command at once, and the messages of its result, until none is left. The results
@@ -119,43 +128,43 @@ impl Driver {
             let command = match self.terminal.take(command) {
                 Err(command) => *command,
                 Ok(answer) => {
-                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| crate::core::app::step::update(&mut self.app, msg, at)).collect();
+                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| step::update(&mut self.app, msg, at)).collect();
                     waiting.extend(commands);
                     continue;
                 }
             };
             // The facts of the terminals for the quit come at once, not through the inbox.
-            if matches!(command, Cmd::Term(crate::core::app::TermCmd::Tell)) {
+            if matches!(command, Cmd::Term(TermCmd::Tell)) {
                 let told = self.services.tell_terms();
-                waiting.extend(crate::core::app::step::update(&mut self.app, told, at));
+                waiting.extend(step::update(&mut self.app, told, at));
                 continue;
             }
             // An ask of the board is done at once, in place of the journal worker (ADR 0021).
-            if let Cmd::AgentGroup(crate::core::agent::Cmd::Board(ask)) = command {
+            if let Cmd::AgentGroup(agent::Cmd::Board(ask)) = command {
                 let answers = self.journal.batch(vec![ask]);
-                waiting.extend(answers.into_iter().flat_map(|msg| crate::core::app::step::update(&mut self.app, msg, at)));
+                waiting.extend(answers.into_iter().flat_map(|msg| step::update(&mut self.app, msg, at)));
                 continue;
             }
             let Some(command) = self.services.take(command) else { continue };
             // A question to the light model takes its time: its answer comes later, as in the
             // program, and the step that asked does not wait (REKEY-4).
-            if matches!(command, Cmd::AskApi { .. } | Cmd::CheckApi(_) | Cmd::Rekey { ask: crate::core::rekey::Cmd::Ask { .. }, .. }) {
+            if matches!(command, Cmd::AskApi { .. } | Cmd::CheckApi(_) | Cmd::Rekey { ask: rekey::Cmd::Ask { .. }, .. }) {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
-                std::thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
+                thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
                 continue;
             }
-            if let Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Titles { paths })) = &command {
+            if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { paths })) = &command {
                 self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);
             for msg in perform(command, &self.context).into_iter().chain(ended) {
-                waiting.extend(crate::core::app::step::update(&mut self.app, msg, at));
+                waiting.extend(step::update(&mut self.app, msg, at));
             }
         }
         // The language servers follow the model after its commands, as after a step of the loop
         // (SUB-2); their events come through the inbox.
         self.services
-            .servers(&crate::core::app::lsp::subs(&self.app).collect::<Vec<_>>());
+            .servers(&lsp::subs(&self.app).collect::<Vec<_>>());
     }
 
     /// One frame, at the time of now.
@@ -167,11 +176,11 @@ impl Driver {
     /// messages, `Frame` (MSG-8), then the draw. A step of the core alone that changed the model
     /// with no message gets the corrections of `update` first.
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
-        if std::mem::take(&mut self.touched) {
+        if mem::take(&mut self.touched) {
             self.settle_at(at);
         }
         // A terminal that printed wakes the loop, and its screen comes before the frame.
-        self.ptys.sync(&crate::core::app::sub::subscriptions(&self.app), &mut self.services);
+        self.ptys.sync(&sub::subscriptions(&self.app), &mut self.services);
         if let Some(msg) = self.services.screens() {
             self.send_at(msg, at);
         }
@@ -179,12 +188,12 @@ impl Driver {
         if self.app.screen != area.as_size() {
             self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
-        if std::mem::take(&mut self.sent) {
+        if mem::take(&mut self.sent) {
             self.send_at(Msg::Frame, at);
             self.sent = false;
         }
-        let decor = self.context.decor.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let hits = crate::core::app::fit::draw(&self.app, frame, at, &decor);
+        let decor = self.context.decor.lock().unwrap_or_else(PoisonError::into_inner);
+        let hits = fit::draw(&self.app, frame, at, &decor);
         drop(decor);
         self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());
@@ -232,10 +241,10 @@ impl Driver {
     /// The subscription of the process scans, as the source of the program serves it: no scan
     /// in the first second, then one each second.
     fn scan_if_due(&mut self) {
-        let groups = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Procs(groups) = sub { Some(groups) } else { None });
-        let (Some(groups), now) = (groups, std::time::Instant::now()) else { return self.scanned = None };
+        let groups = sub::subscriptions(&self.app).into_iter().find_map(|sub| if let app::Sub::Procs(groups) = sub { Some(groups) } else { None });
+        let (Some(groups), now) = (groups, Instant::now()) else { return self.scanned = None };
         let since = *self.scanned.get_or_insert(now);
-        if now.duration_since(since) >= std::time::Duration::from_secs(1) {
+        if now.duration_since(since) >= Duration::from_secs(1) {
             self.scanned = Some(now);
             self.send(super::sources::scan(&groups));
         }
@@ -243,7 +252,7 @@ impl Driver {
 
     /// The source of the board looks now, as its thread does in the program.
     fn look_at_board(&mut self) {
-        let watch = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Board(watch) = sub { Some(watch) } else { None });
+        let watch = sub::subscriptions(&self.app).into_iter().find_map(|sub| if let app::Sub::Board(watch) = sub { Some(watch) } else { None });
         if let Some(msg) = watch.and_then(|watch| self.board.look(&watch)) {
             self.send(msg);
         }
@@ -253,16 +262,16 @@ impl Driver {
     /// does not wait for the next look of the source.
     pub fn look(&mut self) {
         self.settle();
-        let look = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Disk(look) = sub { Some(look) } else { None });
+        let look = sub::subscriptions(&self.app).into_iter().find_map(|sub| if let app::Sub::Disk(look) = sub { Some(look) } else { None });
         if let Some(look) = look {
-            self.send(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(Box::new(super::disk_look::look(&look))))));
+            self.send(Msg::docs(library::News::Seen(Box::new(super::disk_look::look(&look)))));
         }
     }
 
     /// Take what is new in the terminals, and the screens that changed, as the loop does.
     pub fn poll_terminals(&mut self) {
         // The screens follow the subscriptions of the model, as after each step of the loop.
-        self.ptys.sync(&crate::core::app::sub::subscriptions(&self.app), &mut self.services);
+        self.ptys.sync(&sub::subscriptions(&self.app), &mut self.services);
         let news = [self.services.term_news(), self.services.screens()];
         news.into_iter().flatten().for_each(|msg| self.send(msg));
     }
@@ -276,8 +285,8 @@ impl Driver {
 
     /// Wait at most `wait` for the next message of a service, an event of the agent, and give
     /// it to the core. False when none came.
-    pub async fn next_message(&mut self, wait: std::time::Duration) -> bool {
-        match tokio::time::timeout(wait, self.inbox.recv()).await {
+    pub async fn next_message(&mut self, wait: Duration) -> bool {
+        match time::timeout(wait, self.inbox.recv()).await {
             Ok(Some(msg)) => {
                 self.send(msg);
                 true
@@ -292,7 +301,7 @@ impl Driver {
     }
 
     pub fn edge_scroll(&mut self) {
-        self.send(Msg::Mouse(crate::core::pointer::Msg::Pulse));
+        self.send(Msg::Mouse(pointer::Msg::Pulse));
     }
 }
 

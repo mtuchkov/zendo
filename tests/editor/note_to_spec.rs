@@ -6,8 +6,12 @@ use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::crossterm::event::KeyEvent;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{Focus, Item, Mode, session_key, spec_question};
+use zendo::core::app::{Chip, ComposerMsg, ComposerOut, Focus, Item, Mode, files, info, session_key, spec_question, version};
 use zendo::runtime::Driver as App;
+use std::{fs, slice};
+use zendo::session;
+use zendo::core::{agent, app as core_app, editor, library, titles, transcript};
+use zendo::core::terms_io::choice;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";
 const DESIGN: &str = "docs/design.md";
@@ -31,7 +35,7 @@ fn click(a: &mut App, x: u16, y: u16) {
 
 /// `s` on the open note in read mode.
 fn s_on_note(a: &mut App) {
-    a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
+    a.editor(editor::Msg::Mode(Mode::Read));
     a.focus_on(Focus::Note);
     key(a, KeyCode::Char('s'));
 }
@@ -44,7 +48,7 @@ fn last_question(root: &Path) -> String {
 
 /// The same, when the agent got a question.
 fn question_in_log(root: &Path) -> Option<String> {
-    let log = std::fs::read_to_string(root.join(".zendo/agent.log")).unwrap_or_default();
+    let log = fs::read_to_string(root.join(".zendo/agent.log")).unwrap_or_default();
     log.lines().rfind(|l| l.contains("session/prompt") && l.contains("Question: ")).map(str::to_string)
 }
 
@@ -73,7 +77,7 @@ async fn s_and_the_button_send_the_note_to_spec() {
     assert_eq!(q.len(), 1, "one task: {q:?}");
     assert!(q[0].contains(NOTE) && q[0].contains("specifications"), "{q:?}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-1, SPEC-9: the task goes to the free agent session with the lowest id: a session with a
@@ -100,11 +104,11 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     assert_eq!(a.agent.chat().composer(1).input().text(), "draft", "the draft of session 1 stays");
     assert_eq!(a.docs.library_view().current, Some(&root.join(NOTE)), "the note stays open");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// An earlier run gave each of the five agent sessions a session ID: no session is free (SPEC-9).
-fn no_session_is_free(root: &std::path::Path) {
+fn no_session_is_free(root: &Path) {
     let agent = common::config(root).agent;
     common::saved(root, |s| (0..5).for_each(|n| s.set_session(&agent, &session_key(n), format!("mock-old-{n}"))));
 }
@@ -121,37 +125,37 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     a.open_panel();
     typ(&mut a, "draft");
     let float = chrono::Local::now();
-    a.agent_msg(zendo::core::agent::Msg::Titles(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
+    a.agent_msg(agent::Msg::Titles(titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
     s_on_note(&mut a);
     assert!(a.agent.titles().keeps_name(float), "the task in the input names the file: it keeps its name");
     assert_eq!(a.state.session, 0, "the active session");
-    let text = zendo::core::app::info::composer(&a).input().text();
+    let text = info::composer(&a).input().text();
     assert!(text.starts_with(&format!("/new {}", spec_question(NOTE))) && text.ends_with("\ndraft"), "{text:?}");
-    let chips = zendo::core::app::info::composer(&a).chips().to_vec();
+    let chips = info::composer(&a).chips().to_vec();
     assert_eq!(chips.len(), 1, "the instructions are one chip: {chips:?}");
     assert!(text.contains(&chips[0].label) && chips[0].context.as_deref().is_some_and(|c| c.contains("Do not change the note")), "{chips:?}");
-    assert!(!zendo::core::app::info::composer(&a).has_context(), "no context apart from the task");
+    assert!(!info::composer(&a).has_context(), "no context apart from the task");
     assert_eq!(a.focus, Focus::Claude, "the chat input has the focus");
     assert!(asked(&a).is_empty(), "nothing goes to the agent: {:?}", asked(&a));
     s_on_note(&mut a);
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), text, "the task is in the input one time");
+    assert_eq!(info::composer(&a).input().text(), text, "the task is in the input one time");
     // The user takes `/new` away to ask in this thread: `s` still adds no second task.
-    let [zendo::core::app::ComposerOut::Text(text)] = &a.composer(zendo::core::app::ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
-    a.composer(zendo::core::app::ComposerMsg::TypeStr(text.chars().skip(5).collect()));
-    let without_new = zendo::core::app::info::composer(&a).input().text();
+    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
+    a.composer(ComposerMsg::TypeStr(text.chars().skip(5).collect()));
+    let without_new = info::composer(&a).input().text();
     assert!(without_new.starts_with(&spec_question(NOTE)), "{without_new:?}");
     s_on_note(&mut a);
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), without_new, "the task is in the input one time, also without `/new`");
+    assert_eq!(info::composer(&a).input().text(), without_new, "the task is in the input one time, also without `/new`");
     // The user takes the task away: the session is free of it, and nothing of it goes later.
-    a.composer(zendo::core::app::ComposerMsg::TakeText);
-    assert!(zendo::core::app::info::composer(&a).is_blank(), "an input without the task is empty");
+    a.composer(ComposerMsg::TakeText);
+    assert!(info::composer(&a).is_blank(), "an input without the task is empty");
     a.focus_on(Focus::Claude);
     typ(&mut a, "another question");
-    let [zendo::core::app::ComposerOut::Question(q)] = &a.composer(zendo::core::app::ComposerMsg::TakeQuestion(Default::default()))[..] else { panic!("the question") };
+    let [ComposerOut::Question(q)] = &a.composer(ComposerMsg::TakeQuestion(Default::default()))[..] else { panic!("the question") };
     let q = q.clone();
-    assert!(q.text == "another question" && !zendo::core::app::info::composer(&a).has_context(), "the next question goes alone: {q:?}");
+    assert!(q.text == "another question" && !info::composer(&a).has_context(), "the next question goes alone: {q:?}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-12, SESSIONS-4: while Claude Code runs in the active session, its chat input goes to Claude
@@ -160,25 +164,25 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     let root = repo("note-to-spec-cli", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
     no_session_is_free(&root);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "mock-old-0".into(), resumed: false });
+    let mut a = App::new(core_app::Config { programs: core_app::Programs { handoff: Some(session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    a.transcript(transcript::Msg::Session { key: session_key(0), id: "mock-old-0".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
+    a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
-    a.agent_msg(zendo::core::agent::Msg::Titles(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
+    a.agent_msg(agent::Msg::Titles(titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
     s_on_note(&mut a);
     assert!(!a.agent.titles().keeps_name(float), "no task names the file: a title can still rename it");
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "", "no task in the input of Claude Code");
-    assert!(zendo::core::app::info::composer(&a).is_blank());
+    assert_eq!(info::composer(&a).input().text(), "", "no task in the input of Claude Code");
+    assert!(info::composer(&a).is_blank());
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
     let said = a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli"))));
     assert!(said, "zendo says why");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The task for a note of the main checkout went to agent session 1, which has a worktree with an
@@ -186,7 +190,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
 async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     let old = format!(".worktrees/1/{NOTE}");
     let root = repo(name, &[(NOTE, "# Tea\n\nGreen tea is calm.\n"), (&old, "# Tea\n\nAn old version.\n"), (DESIGN, "# Design\n")]);
-    std::fs::write(root.join(".worktrees/1/.git"), "gitdir: ../../.git\n").unwrap();
+    fs::write(root.join(".worktrees/1/.git"), "gitdir: ../../.git\n").unwrap();
     let agent = common::config(&root).agent;
     common::saved(&root, |s| s.set_session(&agent, &session_key(0), "mock-old-0".into()));
     let mut a = app(&root);
@@ -209,14 +213,14 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     key(&mut a, KeyCode::Esc);
     assert!(a.docs.writer().float().is_none(), "the float is closed");
     assert_eq!(a.docs.library_view().current, Some(&note), "the screen behind the float shows the note again");
-    assert_eq!(zendo::core::app::version::session_path(&a, &note), note, "a question still names the note of the user");
+    assert_eq!(version::session_path(&a, &note), note, "a question still names the note of the user");
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
-    std::fs::rename(&note, &moved).unwrap();
-    a.files(zendo::core::library::Msg::Moved { old: note.clone(), new: moved.clone() });
+    fs::rename(&note, &moved).unwrap();
+    a.files(library::Msg::Moved { old: note.clone(), new: moved.clone() });
     assert_eq!(a.docs.library_view().current, Some(&moved));
-    assert_eq!(zendo::core::app::version::session_path(&a, &moved), moved, "the note of the user under its new name");
+    assert_eq!(version::session_path(&a, &moved), moved, "the note of the user under its new name");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-1, SPEC-11: the task for a session with a checkout of its own names and attaches the file of the
@@ -244,7 +248,7 @@ async fn the_task_names_the_note_where_it_is() {
     a.open_file(root.join(NOTE));
     assert_eq!(a.docs.library_view().current, Some(&root.join(&old)), "the version of the session");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A float over the design document, with one line of text in its new note.
@@ -266,7 +270,7 @@ fn click_spec_in_the_float(a: &mut App) -> PathBuf {
 
 /// The note has the title of the mock name model.
 fn titled(note: &Path) -> bool {
-    std::fs::read_to_string(note).is_ok_and(|t| t.starts_with("# Mock title of 1 lines"))
+    fs::read_to_string(note).is_ok_and(|t| t.starts_with("# Mock title of 1 lines"))
 }
 
 // SPEC-6, SPEC-7, SPEC-8: the float shows `[ → spec ]` after the first save; a click closes the
@@ -286,12 +290,12 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
     let q = asked(&a);
     assert!(q.len() == 1 && q[0].contains(&rel), "the task goes at the click, with the name of the file: {q:?}");
     until(&mut a, "the title of the note", |_| titled(&note)).await;
-    let notes: Vec<_> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
-    assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
+    let notes: Vec<_> = fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
+    assert_eq!(notes, slice::from_ref(&note), "the file keeps its name");
     assert_eq!(a.docs.library_view().current, Some(&note), "the note pane shows the note");
     assert_eq!(asked(&a).len(), 1, "one task: {:?}", asked(&a));
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-1, SPEC-6, FLOAT-14: `[ → spec ]` in a float over a session or a terminal on the full screen
@@ -306,15 +310,15 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     let screen = draw(&mut a, 120, 40);
     let (x, y) = find(&screen, BUTTON).unwrap_or_else(|| panic!("the button in the float:\n{}", screen.join("\n")));
     // A terminal in the chat pane, on the full screen (TERM-37, FLOAT-14).
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(Some(0))));
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Pane(Some(0))));
+    a.agent_msg(agent::Msg::Terms(choice::Msg::View(Some(0))));
+    a.agent_msg(agent::Msg::Terms(choice::Msg::Pane(Some(0))));
     click(&mut a, x + 3, y);
     assert!(a.docs.writer().float().is_none(), "the float is closed");
     assert_eq!(a.agent.cli().view(), None, "the full screen is closed");
     assert_eq!(a.agent.cli().pane(), None, "the chat shows, not the terminal in its place");
     assert_eq!(asked(&a).len(), 1, "the task went");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-7: the title that comes after the click changes only the note, also when another document
@@ -333,7 +337,7 @@ async fn a_late_title_changes_only_the_note() {
     assert_eq!((a.state.session, a.docs.writer().mode(), asked(&a).len()), before, "the session, the mode and the chat stay");
     assert_eq!(a.focus, Focus::Note, "the focus stays");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-7: the title that comes while the user edits the note goes into the editor too, and the
@@ -345,7 +349,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     float_with_a_line(&mut a, &root);
     let note = click_spec_in_the_float(&mut a);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| files::start_write(app, cmds, false));
     for _ in 0..5 {
         key(&mut a, KeyCode::Down);
     }
@@ -355,7 +359,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     let text = a.docs.writer().editor().text();
     assert!(text.starts_with("# Mock title of 1 lines") && text.trim_end().ends_with("Only one line. More."), "the title and the text of the user: {text:?}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-7, FLOAT-20: a note keeps the name of its file also when it goes to spec after `esc` closed
@@ -373,10 +377,10 @@ async fn a_note_that_goes_to_spec_after_esc_keeps_its_name() {
     s_on_note(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
     until(&mut a, "the title of the note", |_| titled(&note)).await;
-    let notes: Vec<_> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
-    assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
+    let notes: Vec<_> = fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
+    assert_eq!(notes, slice::from_ref(&note), "the file keeps its name");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-7: a note that went to spec with a title keeps that title: a title that comes later goes in
@@ -399,10 +403,10 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
     let titling = |a: &App| a.agent.jobs().job().is_some_and(|j| j.title.is_some());
     until(&mut a, "the title runs", titling).await;
     until(&mut a, "the end of the title", |a| !titling(a)).await;
-    let text = std::fs::read_to_string(&note).unwrap();
+    let text = fs::read_to_string(&note).unwrap();
     assert!(text.starts_with("# Mock title of 3 lines"), "the title of the click stays: {text:?}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-10, HISTORY-8: `enter` on the task of the chat input starts a new thread, and the task goes
@@ -421,9 +425,9 @@ async fn enter_sends_the_task_of_the_input_to_a_new_thread() {
     assert!(prompt.contains("Do not change the note") && prompt.contains(&spec_question(NOTE)), "the task and its instructions go:\n{prompt}");
     assert!(!prompt.contains("/new"), "zendo does `/new` itself:\n{prompt}");
     assert!(!prompt.contains("mock-old-0"), "the task goes to a new thread:\n{prompt}");
-    assert!(zendo::core::app::info::composer(&a).is_blank(), "the input is empty after the task went");
+    assert!(info::composer(&a).is_blank(), "the input is empty after the task went");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SPEC-10: a line of the task that lost its chip has no instructions: `s` puts the task into the
@@ -435,14 +439,14 @@ async fn a_task_without_its_instructions_is_put_again() {
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
-    let label = zendo::core::app::info::composer(&a).chips()[0].label.clone();
-    let [zendo::core::app::ComposerOut::Text(text)] = &a.composer(zendo::core::app::ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
+    let label = info::composer(&a).chips()[0].label.clone();
+    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
     let bare = text.replace(&label, "");
-    a.composer(zendo::core::app::ComposerMsg::TypeStr(bare));
+    a.composer(ComposerMsg::TypeStr(bare));
     s_on_note(&mut a);
-    let text = zendo::core::app::info::composer(&a).input().text();
-    let with_rules = |c: &zendo::core::app::Chip| text.contains(c.label.as_str()) && c.context.as_deref().is_some_and(|x| x.contains("Do not change the note"));
-    assert!(zendo::core::app::info::composer(&a).chips().iter().any(with_rules), "the task has its instructions again: {text:?}");
+    let text = info::composer(&a).input().text();
+    let with_rules = |c: &Chip| text.contains(c.label.as_str()) && c.context.as_deref().is_some_and(|x| x.contains("Do not change the note"));
+    assert!(info::composer(&a).chips().iter().any(with_rules), "the task has its instructions again: {text:?}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

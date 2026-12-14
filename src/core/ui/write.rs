@@ -3,6 +3,11 @@ use super::{App, Cache, Focus, Frame, HEAD_ROWS, Line, Mark, Paragraph, Pass, Re
 use crate::core::app::write_rows::RowSpan;
 pub use write_shown::WriteRows;
 use write_shown::write_shown;
+use crate::core::app::{DEFAULT_WORDS, info, spec};
+use crate::core::app::code_nav::occurrences;
+use crate::text::decor::Decor;
+use crate::text::select::Region;
+use std::rc::Rc;
 
 pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
@@ -10,8 +15,8 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     let w = col.width as usize;
     fr.text_width = w;
-    fr.regions.push((crate::text::select::Region::Note, col));
-    let shown = std::rc::Rc::clone(&plan.shown);
+    fr.regions.push((Region::Note, col));
+    let shown = Rc::clone(&plan.shown);
     let (head, title, spans) = (shown.head.len(), shown.title, &shown.spans);
     let (cur, vrow, vx) = (plan.cur, plan.vrow, plan.vx);
     // The cursor row shows the source of its own words: the rows around it keep their wrap. Code
@@ -31,12 +36,12 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     }
     let head_rows: Vec<String> = (0..head.min(HEAD_ROWS).min(shown.total)).map(|i| line_at(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let lit = selected_rows(app, pass, spans, cur);
-    let rel = app.docs.writer().seen(pass).file().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
+    let rel = app.docs.writer().seen(pass).file().map(|p| info::rel(app, p)).unwrap_or_default();
     let marks = confusing_rows(app, &rel, (shown.line0, &shown.line_rows), shown.first + shown.body.len());
     let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
     // The occurrences of the name under the cursor have their backgrounds, by the cells of their
     // rows (NAV-28).
-    let occurrences = crate::core::app::code_nav::occurrences::write_marks(app, spans);
+    let occurrences = occurrences::write_marks(app, spans);
     let view: Vec<Line> = (scroll..shown.total)
         .take(h)
         .map(|i| (i, line_at(i)))
@@ -52,11 +57,11 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let wide = Rect { width: (area.x + area.width).saturating_sub(col.x).min(col.width + 12), ..col };
     f.render_widget(Paragraph::new(view), wide);
     // The button of the note on the line of its date, as in read mode (SPEC-1).
-    if let Some(n) = crate::core::app::info::note(app).filter(|n| app.docs.writer().seen(pass).float().is_none() && app.docs.writer().seen(pass).path() == Some(&n.path)) {
+    if let Some(n) = info::note(app).filter(|n| app.docs.writer().seen(pass).float().is_none() && app.docs.writer().seen(pass).path() == Some(&n.path)) {
         draw_spec_button(f, app, fr, t, col, n, &head_rows);
     }
     // The button in the float, after the first save of a note (SPEC-6, SPEC-8).
-    if let Some(date) = app.docs.writer().seen(pass).float().filter(|_| app.docs.writer().seen(pass).path().is_some_and(|p| crate::core::app::spec::is_note(app, p))).map(|fl| float_date_label(fl.opened)) {
+    if let Some(date) = app.docs.writer().seen(pass).float().filter(|_| app.docs.writer().seen(pass).path().is_some_and(|p| spec::is_note(app, p))).map(|fl| float_date_label(fl.opened)) {
         spec_button_on(f, app, fr, t, col, &date, &head_rows);
     }
     if code {
@@ -87,7 +92,7 @@ pub struct WritePlan {
     pub gut: Rect,
     pub col: Rect,
     pub code: bool,
-    pub shown: std::rc::Rc<WriteRows>,
+    pub shown: Rc<WriteRows>,
     /// The span of the cursor, its row, and its column.
     pub cur: usize,
     pub vrow: usize,
@@ -100,23 +105,23 @@ pub struct WritePlan {
 /// The gutter and the column of write mode in `area`, and whether the text is code: with no rows.
 pub fn write_columns(app: &App, pass: Pass, area: Rect) -> (Rect, Rect, bool) {
     if app.docs.writer().seen(pass).file().is_some_and(code::is_code) {
-        let (gut, col) = code_column(area, crate::core::app::info::code_width(app), app.docs.writer().seen(pass).editor().lines.len());
+        let (gut, col) = code_column(area, info::code_width(app), app.docs.writer().seen(pass).editor().lines.len());
         return (gut, col, true);
     }
-    (Rect::default(), column(area, crate::core::app::info::column_width(app)), false)
+    (Rect::default(), column(area, info::column_width(app)), false)
 }
 
 pub fn write_plan(app: &App, pass: Pass, area: Rect) -> WritePlan {
-    write_plan_lit(app, pass, area, crate::text::decor::Decor::none())
+    write_plan_lit(app, pass, area, Decor::none())
 }
 
 /// The write plan with the highlight of code from the cache of the view `decor` (DOC-3).
-pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &crate::text::decor::Decor) -> WritePlan {
+pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -> WritePlan {
     // The float has a background of its own, and its ink (FLOAT-16).
-    let t = if app.docs.writer().seen(pass).float().is_some() { crate::core::app::info::theme(app).on_float() } else { *crate::core::app::info::theme(app) };
+    let t = if app.docs.writer().seen(pass).float().is_some() { info::theme(app).on_float() } else { *info::theme(app) };
     let editor = app.docs.writer().seen(pass).editor();
     let (gut, col, code) = write_columns(app, pass, area);
-    let word_limit = app.docs.writer().seen(pass).path().map_or(crate::core::app::DEFAULT_WORDS, |p| crate::core::app::info::word_limit_for(app, p));
+    let word_limit = app.docs.writer().seen(pass).path().map_or(DEFAULT_WORDS, |p| info::word_limit_for(app, p));
     let shown = write_shown(app, pass, (&t, decor), col, word_limit);
     let at = (editor.row, editor.col);
     let cur = shown.cursor_span(at);

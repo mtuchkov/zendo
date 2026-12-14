@@ -3,7 +3,11 @@
 //! `PROGRAMS`, and each file of a program is a module of it (issue #183, plan of issue #177).
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use crate::exceptions;
+use crate::exceptions::LISTS;
+use std::{env, fs};
+use zendo::runtime::test_folder;
 
 /// The folders of `tests/` that are a test program, with a `main.rs`. The list only grows: a new
 /// program goes into it, and a folder with no `main.rs` (`common`, `snapshots`) is no program.
@@ -12,13 +16,13 @@ const PROGRAMS: [&str; 10] = ["chat", "cli_ops", "code_nav", "editor", "evidence
 /// The programs that stay alone, the table `alone_programs` of `tests/lists-baseline.toml`, each
 /// with its reason (issue #229).
 fn alone() -> BTreeSet<String> {
-    crate::exceptions::list(crate::exceptions::LISTS, "alone_programs").into_iter().map(|e| e.name).collect()
+    exceptions::list(LISTS, "alone_programs").into_iter().map(|e| e.name).collect()
 }
 
 /// The stems of the `.rs` files at the top of `tests/`.
 fn top_level() -> BTreeSet<String> {
     let dir = tests_dir();
-    std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "rs")).filter_map(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned())).collect()
+    fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "rs")).filter_map(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned())).collect()
 }
 
 /// The folder `tests/` of the checkout.
@@ -40,7 +44,7 @@ fn the_top_of_tests_holds_only_the_listed_files() {
 
 /// The folders of `tests` that hold a `main.rs` and are not in `known`.
 fn unknown_programs(tests: &Path, known: &[&str]) -> Vec<String> {
-    let mut found: Vec<String> = std::fs::read_dir(tests).unwrap().flatten().map(|e| e.path()).filter(|p| p.join("main.rs").is_file()).filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned())).filter(|name| !known.contains(&name.as_str())).collect();
+    let mut found: Vec<String> = fs::read_dir(tests).unwrap().flatten().map(|e| e.path()).filter(|p| p.join("main.rs").is_file()).filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned())).filter(|name| !known.contains(&name.as_str())).collect();
     found.sort();
     found
 }
@@ -71,7 +75,7 @@ fn undeclared(program: &Path) -> Vec<PathBuf> {
 
 /// The `.rs` files of `dir` and of its child folders.
 fn rs_files(dir: &Path) -> Vec<PathBuf> {
-    let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}; a program of PROGRAMS needs its folder tests/<program>/ with a main.rs", dir.display()));
+    let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}; a program of PROGRAMS needs its folder tests/<program>/ with a main.rs", dir.display()));
     entries.flatten().map(|e| e.path()).flat_map(|p| if p.is_dir() { rs_files(&p) } else { vec![p] }).filter(|p| p.extension().is_some_and(|x| x == "rs")).collect()
 }
 
@@ -97,7 +101,7 @@ fn declared_by(file: &Path, decls: &[Decl], by_path: bool) -> Vec<PathBuf> {
 /// The modules that the `mod <name>;` lines of `file` declare. A `#[path = "..."]` gives its path,
 /// relative to the folder of `file`, to the next `mod`; an inline `mod <name> {` takes it.
 fn declarations(file: &Path) -> Vec<Decl> {
-    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let text = fs::read_to_string(file).unwrap_or_default();
     let dir = file.parent().unwrap();
     let mut pending = None;
     text.lines().filter_map(|line| {
@@ -146,7 +150,7 @@ fn parse_line(line: &str) -> (Vec<&str>, Option<Item<'_>>) {
 /// `path` with each `..` taken away with the folder before it.
 fn normal(path: &Path) -> PathBuf {
     path.components().fold(PathBuf::new(), |mut out, part| {
-        if part == std::path::Component::ParentDir {
+        if part == Component::ParentDir {
             out.pop();
         } else {
             out.push(part);
@@ -157,12 +161,12 @@ fn normal(path: &Path) -> PathBuf {
 
 /// A folder of its own for a fixture of the test `name`.
 fn fixture(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-test-binaries-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-test-binaries-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
     for (path, text) in files {
         let path = dir.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
     }
     dir
 }

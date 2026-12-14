@@ -4,6 +4,7 @@
 //! document of write mode hides them.
 use super::{Change, Kept, Mark, Remade, Row};
 use std::ops::Range;
+use std::{iter, mem};
 
 /// An annotation: rows with no source above the source line `line`, with no theme (DOC-19), and
 /// the message that a click on it gives, as data of its source (DOC-23): none for a place that
@@ -107,11 +108,11 @@ impl Notes {
 
     /// `put` of many annotations: one pass over the annotations of before.
     fn merge(&mut self, new: Vec<Annotation>) -> Vec<(usize, isize)> {
-        let mut old = std::mem::take(&mut self.all).into_iter().peekable();
+        let mut old = mem::take(&mut self.all).into_iter().peekable();
         let mut changed = Vec::new();
         for n in new {
             let line = n.line;
-            self.all.extend(std::iter::from_fn(|| old.next_if(|o| o.line < line)));
+            self.all.extend(iter::from_fn(|| old.next_if(|o| o.line < line)));
             let (a, gained) = Annotation::settle(old.next_if(|o| o.line == line), n);
             self.all.extend(a);
             changed.extend(gained.map(|g| (line, g)));
@@ -152,7 +153,7 @@ impl Kept {
     pub fn note_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = bool> + '_ {
         self.blocks[blocks.clone()].iter().zip(self.offsets.range(blocks)).flat_map(|(b, (line, _, _))| {
             let above = self.notes_of(line, b.src.len());
-            std::iter::repeat_n(true, above).chain(std::iter::repeat_n(false, b.height()))
+            iter::repeat_n(true, above).chain(iter::repeat_n(false, b.height()))
         })
     }
 

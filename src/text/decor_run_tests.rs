@@ -8,6 +8,7 @@ use crate::text::markdown::Kept;
 use std::sync::Arc;
 use crate::text::decor::tests::{ask_at, kept, rust};
 use std::cell::Cell;
+use crate::text::highlight;
 
 /// The frames of the loop of the UI with the asks `frame(i)` of its frame `i`: one that starts the
 /// parses, one right after it, one before each check of a parse while fewer than `busy` frames
@@ -50,10 +51,10 @@ fn windows(rows: &[usize]) -> (Vec<(Filled, usize)>, usize, bool) {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(40 * CHUNK));
     let asks: Vec<Ask> = rows.iter().map(|row| ask_at(&k, *row)).collect();
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     let answers = loop_of_ui(&decor, &|_| asks.clone(), 1_000);
     let covered = asks.iter().all(|a| decor.lock().unwrap().covers(a));
-    (answers, crate::text::highlight::parsed() - parsed, covered)
+    (answers, highlight::parsed() - parsed, covered)
 }
 
 // TICKET-10, DOC-3, BUDGET-1 (D26-10): one window at the end of a file, with a frame of the same
@@ -94,10 +95,10 @@ fn a_scroll_while_the_parse_runs_gets_its_colors() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(40 * CHUNK));
     let at = |i: usize| ask_at(&k, 39 * CHUNK - 8 * i.min(100));
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     let answers = loop_of_ui(&decor, &|i| vec![at(i)], 100);
     assert!(!answers.is_empty() && answers.iter().all(|(filled, fills)| *filled == Filled::New && *fills <= 14), "{answers:?}");
-    assert!(crate::text::highlight::parsed() - parsed <= 40 * CHUNK, "no line twice");
+    assert!(highlight::parsed() - parsed <= 40 * CHUNK, "no line twice");
     assert!(decor.lock().unwrap().covers(&at(100)), "the window where the scroll stops has its colors");
 }
 

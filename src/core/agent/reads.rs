@@ -2,6 +2,10 @@
 //! message changes them (COMP-11).
 use super::Agent;
 use crate::core::app::{AgentLink, BoardLink, ChatPane, ChatView, Hold, Terminals, Threads};
+use crate::core::jobs::Jobs;
+use crate::core::names;
+use crate::core::side_chats::SideChats;
+use crate::core::titles::Titles;
 
 impl Agent {
     /// The connection to the agent.
@@ -40,22 +44,22 @@ impl Agent {
     }
 
     /// The questions for the names of the agent sessions (NAMES-10).
-    pub fn names(&self) -> &crate::core::names::Names {
+    pub fn names(&self) -> &names::Names {
         &self.names
     }
 
     /// The closed floats and the questions for their titles (FLOAT-19).
-    pub fn titles(&self) -> &crate::core::titles::Titles {
+    pub fn titles(&self) -> &Titles {
         &self.titles
     }
 
     /// The job of the agent in the background, and what waits for it.
-    pub fn jobs(&self) -> &crate::core::jobs::Jobs {
+    pub fn jobs(&self) -> &Jobs {
         &self.jobs
     }
 
     /// The side chats and the forks of the agent sessions (ASIDE, FORK).
-    pub fn sides(&self) -> &crate::core::side_chats::SideChats {
+    pub fn sides(&self) -> &SideChats {
         &self.sides
     }
 }

@@ -2,14 +2,16 @@ use super::{Buffer, Color, Rect, Region, Selection, base64, char_at, col_at, dro
 use ratatui::text::Line;
 use ratatui::crossterm::event::KeyModifiers;
 use ratatui::widgets::{Paragraph, Widget};
+use crate::runtime::test_folder;
+use std::{env, fs, iter};
 
 #[test]
 fn dropped_files_are_paths_and_nothing_else() {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-drop-{}", crate::runtime::test_folder::tag())));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-drop-{}", test_folder::tag())));
+    fs::create_dir_all(&dir).unwrap();
     let (a, b) = (dir.join("shot 1.png"), dir.join("notes.md"));
-    std::fs::write(&a, b"png").unwrap();
-    std::fs::write(&b, b"# n").unwrap();
+    fs::write(&a, b"png").unwrap();
+    fs::write(&b, b"# n").unwrap();
     let (sa, sb) = (a.display().to_string(), b.display().to_string());
     assert_eq!(dropped_files(&sa), Some(vec![a.clone()]), "one path with a space");
     assert_eq!(dropped_files(&format!("{} {sb}", sa.replace(' ', "\\ "))), Some(vec![a.clone(), b.clone()]), "escaped space, two files");
@@ -18,22 +20,22 @@ fn dropped_files_are_paths_and_nothing_else() {
     assert_eq!(dropped_files("look at notes.md please"), None, "text stays text");
     assert_eq!(dropped_files(&format!("{sb} and more")), None, "a path and words is text");
     assert_eq!(dropped_files("/no/such/file.png"), None);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // CLAUDE-16: macOS names a screenshot `Screenshot … at 9.12.18\u{202f}PM.png`. A terminal escapes
 // the spaces of a dropped path but not the narrow no-break space, so it is part of the name.
 #[test]
 fn a_dropped_macos_screenshot_is_one_file() {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-drop-nbsp-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-drop-nbsp-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     let shot = dir.join("Screenshot 2026-11-14 at 9.12.18\u{202f}PM.png");
-    std::fs::write(&shot, b"png").unwrap();
+    fs::write(&shot, b"png").unwrap();
     let escaped = shot.display().to_string().replace(' ', "\\ ");
     assert_eq!(dropped_files(&escaped), Some(vec![shot.clone()]), "escaped spaces, a narrow no-break space");
     assert_eq!(dropped_files(&format!("{escaped} ")), Some(vec![shot.clone()]), "with the space a terminal adds");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -69,7 +71,7 @@ const TABLE: [&str; 6] = [
 fn table_buffer() -> (Rect, Buffer) {
     let area = Rect::new(0, 0, 30, 7);
     let mut buf = Buffer::empty(area);
-    let lines: Vec<Line> = std::iter::once("text before").chain(TABLE).map(Line::raw).collect();
+    let lines: Vec<Line> = iter::once("text before").chain(TABLE).map(Line::raw).collect();
     Paragraph::new(lines).render(area, &mut buf);
     (area, buf)
 }

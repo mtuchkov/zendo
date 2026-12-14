@@ -1,6 +1,7 @@
 //! The jobs of the agent without an app (COMP-4, ADR 0008).
 use super::{Jobs, Msg, Out, RecapJob, meta, recaps, reviews};
 use std::time::Instant;
+use crate::docs::disk::RecapInput;
 
 fn job(rel: &str) -> RecapJob {
     RecapJob { rel: rel.into(), ..RecapJob::default() }
@@ -35,7 +36,7 @@ fn the_input_of_a_recap_holds_the_work() {
     j.update(Msg::Recaps(recaps::Msg::Next(now)));
     assert!(!j.free() && j.recaps().waits("a.md") && !j.recaps().waits("b.md"));
     j.update(ask("b.md"));
-    let input = crate::docs::disk::RecapInput { rel: "a.md".into(), ..Default::default() };
+    let input = RecapInput { rel: "a.md".into(), ..Default::default() };
     assert!(j.update(Msg::Recaps(recaps::Msg::Read { auto: false, input: Some(input), free: false, now })).is_empty());
     assert!(j.free());
     let next = j.update(Msg::Recaps(recaps::Msg::Next(now)));

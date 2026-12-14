@@ -1,6 +1,12 @@
 use super::{Layered, Path, Problem, Sources, UserConfig, file_for_in, layer, load, off_messages, profile_file, profile_is_there, save_into, settings_file};
 use super::super::parts::Origin;
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
+use crate::atomic;
+use crate::runtime::test_folder;
+use std::{env, fs, path, thread};
+use std::path::PathBuf;
+use std::sync::mpsc;
+use proptest::test_runner::RngSeed;
 
 /// A setting in a file: there with a value, there with some keys of its table, not there, with a
 /// value of a wrong type, or with a line that does not read.
@@ -126,7 +132,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 3000,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -265,14 +271,14 @@ fn a_table_lies_over_key_by_key() {
 }
 
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
-fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
+fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> PathBuf {
     // A folder of the project, not of the system (the test writes no file outside the project).
-    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/layers-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("profiles")).unwrap();
-    std::fs::write(dir.join("config.toml"), config).unwrap();
+    let dir = test_folder::own(path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/layers-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("profiles")).unwrap();
+    fs::write(dir.join("config.toml"), config).unwrap();
     for (p, text) in profiles {
-        std::fs::write(dir.join(format!("profiles/{p}.toml")), text).unwrap();
+        fs::write(dir.join(format!("profiles/{p}.toml")), text).unwrap();
     }
     dir.join("config.toml")
 }
@@ -307,7 +313,7 @@ fn setup_writes_the_settings_into_the_profile_file() {
     let before = cfg.copy();
     cfg.notes = Some(super::super::Notes::Repo(super::super::NotesRepo { path: "/work".into(), machine: "m".into(), sync_seconds: 15 }));
     save_into(&config.with_file_name("locks"), &settings_file(&config, Some("work")), &before, &cfg).unwrap();
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", "the config stays");
+    assert_eq!(fs::read_to_string(&config).unwrap(), "# mine\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", "the config stays");
     let l = load(&config, Some("work"));
     assert_eq!((l.cfg.notes_repo().cloned().map(|n| n.path.display().to_string()), l.env.map(|e| e["A"].clone())), (Some("/work".into()), Some("1".into())));
     assert_eq!(load(&config, None).cfg.notes_repo().cloned().map(|n| n.path.display().to_string()), Some("/all".into()));
@@ -323,7 +329,7 @@ fn setup_writes_notes_false_into_a_new_profile_file() {
     let before = cfg.copy();
     cfg.notes = Some(super::super::Notes::Off);
     save_into(&config.with_file_name("locks"), &file, &before, &cfg).unwrap();
-    let text = std::fs::read_to_string(&file).unwrap();
+    let text = fs::read_to_string(&file).unwrap();
     assert!(text.starts_with("# zendo config.") && text.trim_end().ends_with("notes = false"), "{text}");
     assert!(load(&config, Some("work")).cfg.notes_repo().is_none());
     assert!(load(&config, None).cfg.notes_repo().is_some());
@@ -359,7 +365,7 @@ fn a_torn_table_changes_as_a_whole() {
         let before = cfg.copy();
         cfg.notes = Some(super::super::Notes::Off);
         save_into(&config.with_file_name("locks"), &file, &before, &cfg).unwrap();
-        let after = std::fs::read_to_string(&file).unwrap();
+        let after = fs::read_to_string(&file).unwrap();
         let (read, problems) = super::super::read::read_text(&after);
         assert!(matches!(read.notes, Some(super::super::Notes::Off)) && problems.is_empty(), "{after}: {problems:?}");
         assert_eq!(after.starts_with('\u{feff}'), text.starts_with('\u{feff}'), "{after:?}");
@@ -379,9 +385,9 @@ fn a_setup_save_keeps_the_settings_of_a_config_written_halfway() {
     cfg.music = Some(false);
     let locks = config.with_file_name("locks");
     let theirs = b"# mine\nwidth = 80\nsound = false\n";
-    let saved = crate::atomic::meet_halfway(&locks, &config, Some(b"# mine\n"), theirs, || save_into(&locks, &config, &before, &cfg));
+    let saved = atomic::meet_halfway(&locks, &config, Some(b"# mine\n"), theirs, || save_into(&locks, &config, &before, &cfg));
     assert_eq!(saved, Ok(()));
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\nwidth = 80\nsound = false\nmusic = false\n");
+    assert_eq!(fs::read_to_string(&config).unwrap(), "# mine\nwidth = 80\nsound = false\nmusic = false\n");
 }
 
 // PROFILE-23, WRITE-17, A3R-31: a second zendo holds the profile file of the run, and this run read
@@ -391,9 +397,9 @@ fn a_setup_save_keeps_the_settings_of_a_config_written_halfway() {
 fn a_change_does_not_choose_the_config_for_a_held_profile_file() {
     let config = files("file-for-held", "sound = true\n", &[("work", "music = false\n")]);
     let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
-    let held = crate::atomic::lock(&locks, &profile).unwrap();
-    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
-    std::fs::write(&profile, "mus").unwrap();
+    let held = atomic::lock(&locks, &profile).unwrap();
+    fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    fs::write(&profile, "mus").unwrap();
     let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "music");
     drop(held);
     assert_eq!(file, profile);
@@ -407,18 +413,18 @@ fn a_change_does_not_choose_the_config_for_a_held_profile_file() {
 fn a_change_is_refused_while_the_profile_file_is_held_unread() {
     let config = files("set-held", "sound = true\n", &[("work", "music = false\n")]);
     let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
-    let held = crate::atomic::lock(&locks, &profile).unwrap();
-    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
-    std::fs::write(&profile, "mus").unwrap();
+    let held = atomic::lock(&locks, &profile).unwrap();
+    fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    fs::write(&profile, "mus").unwrap();
     // The second zendo ends its write as soon as the file is chosen: during the update, or before
     // it; the change is refused either way, with no time in the test (A3R-50, A3R-52).
-    let (chosen, go) = std::sync::mpsc::channel();
-    let refused = std::thread::scope(|s| {
+    let (chosen, go) = mpsc::channel();
+    let refused = thread::scope(|s| {
         let profile = &profile;
         s.spawn(move || {
             go.recv().unwrap();
-            std::fs::write(profile, "music = false\n").unwrap();
-            std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
+            fs::write(profile, "music = false\n").unwrap();
+            fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
             drop(held);
         });
         let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound");
@@ -426,11 +432,11 @@ fn a_change_is_refused_while_the_profile_file_is_held_unread() {
         UserConfig::update(&locks, &file, |u| u.sound = Some(false))
     });
     assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
-    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
+    assert_eq!(fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
     let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound");
     assert_eq!(file, config);
     assert_eq!(UserConfig::update(&locks, &file, |u| u.sound = Some(false)), Ok(()));
-    assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
+    assert!(fs::read_to_string(&config).unwrap().contains("sound = false"));
 }
 
 // PROFILE-23, WRITE-17, A3R-52: the profile file was chosen while a second zendo held it, with no
@@ -440,16 +446,16 @@ fn a_change_is_refused_while_the_profile_file_is_held_unread() {
 fn a_profile_freed_after_a_blind_choice_does_not_get_the_change() {
     let config = files("set-blind", "sound = true\n", &[("work", "music = false\n")]);
     let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
-    let held = crate::atomic::lock(&locks, &profile).unwrap();
-    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
-    std::fs::write(&profile, "mus").unwrap();
+    let held = atomic::lock(&locks, &profile).unwrap();
+    fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    fs::write(&profile, "mus").unwrap();
     let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound");
-    std::fs::write(&profile, "music = false\n").unwrap();
-    std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
+    fs::write(&profile, "music = false\n").unwrap();
+    fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
     drop(held);
     let refused = UserConfig::update(&locks, &file, |u| u.sound = Some(false));
     assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
-    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
+    assert_eq!(fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
     assert_eq!(file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound"), config, "the next choice reads the profile");
 }
 
@@ -460,15 +466,15 @@ fn a_profile_freed_after_a_blind_choice_does_not_get_the_change() {
 fn a_config_freed_after_the_start_takes_a_change() {
     let config = files("set-freed", "sound = true\n", &[]);
     let locks = config.with_file_name("locks");
-    let held = crate::atomic::lock(&locks, &config).unwrap();
-    std::fs::write(config.with_file_name("config.toml~~"), "sound = true\n").unwrap();
-    std::fs::write(&config, "sou").unwrap();
+    let held = atomic::lock(&locks, &config).unwrap();
+    fs::write(config.with_file_name("config.toml~~"), "sound = true\n").unwrap();
+    fs::write(&config, "sou").unwrap();
     assert_eq!(UserConfig::read_in(&locks, &config).0.sound, None, "unread at the start");
-    std::fs::write(&config, "sound = true\n").unwrap();
-    std::fs::remove_file(config.with_file_name("config.toml~~")).unwrap();
+    fs::write(&config, "sound = true\n").unwrap();
+    fs::remove_file(config.with_file_name("config.toml~~")).unwrap();
     drop(held);
     assert_eq!(UserConfig::update(&locks, &config, |u| u.sound = Some(false)), Ok(()));
-    assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
+    assert!(fs::read_to_string(&config).unwrap().contains("sound = false"));
 }
 
 // PROFILE-11, LSP-2, LSP-8: a profile sets `[lsp]` key by key: its entry lies over the entry of the
@@ -501,7 +507,7 @@ fn an_entry_without_its_keys_turns_lsp_off() {
     let l = layer("width = 80\n[lsp.go]\ncommand = [\"gopls\"]\n", None);
     assert_eq!(l.problems, vec![(Origin::Config, Problem { line: Some(2), error: "lsp.go has no extensions, detect: a language needs command, extensions and detect".into() })]);
     assert!(l.cfg.lsp.is_empty() && l.cfg.width == Some(80));
-    let said = off_messages(&l, std::path::Path::new("/c.toml"));
+    let said = off_messages(&l, path::Path::new("/c.toml"));
     assert_eq!(said["lsp"], "/c.toml line 2: lsp.go has no extensions, detect: a language needs command, extensions and detect: no language server starts");
     // A profile that gives the keys that the config lacks makes the entry whole (PROFILE-11).
     let l = layer("[lsp.go]\ncommand = [\"gopls\"]\n", Some("[lsp.go]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\n"));

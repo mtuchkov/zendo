@@ -3,6 +3,8 @@
 //! FORK-3, FORK-18, FORK-20).
 use super::{App, SESSIONS, session_key};
 use crate::core::side_chats::fork_key;
+use crate::core::side_chats;
+use crate::core::app::work::names;
 
 /// The thread of the active agent session, also while one of its tabs shows.
 pub fn thread_key(app: &App) -> String {
@@ -36,7 +38,7 @@ pub fn key_of_id(id: usize) -> String {
 
 /// The zendo session of the thread `key`: an agent session or a fork.
 pub fn id_of_key(key: &str) -> Option<usize> {
-    (0..SESSIONS).find(|n| session_key(*n) == key).or_else(|| crate::core::side_chats::fork_id(key))
+    (0..SESSIONS).find(|n| session_key(*n) == key).or_else(|| side_chats::fork_id(key))
 }
 
 /// The zendo sessions of this zendo: the agent sessions and their open forks (FORK-3, FORK-18).
@@ -47,7 +49,7 @@ pub fn zendo_ids(app: &App) -> Vec<usize> {
 /// The name of zendo session `id`: of its agent session, or the first words of a fork.
 pub fn zendo_name(app: &App, id: usize) -> Option<String> {
     if id < SESSIONS {
-        return crate::core::app::work::names::session_name(app, id);
+        return names::session_name(app, id);
     }
     app.agent.sides().forks().find(|(_, x)| x.fork() == Some(id)).and_then(|(_, x)| x.name().map(str::to_string))
 }

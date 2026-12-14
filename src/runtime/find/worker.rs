@@ -10,6 +10,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 use tokio::sync::Notify;
+use crate::runtime::syntax_load;
+use crate::setup::config::layers;
+use std::thread;
 
 /// The search starts when the user stops typing for this long.
 const DEBOUNCE: Duration = Duration::from_millis(100);
@@ -20,7 +23,7 @@ const DEBOUNCE: Duration = Duration::from_millis(100);
 pub struct Settings {
     pub locks: PathBuf,
     pub config: PathBuf,
-    pub layers: crate::setup::config::layers::Sources,
+    pub layers: layers::Sources,
 }
 
 enum Job {
@@ -58,7 +61,7 @@ impl Worker {
         let (tx, out) = mpsc::channel();
         let (seq, fill) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
         let (g, f) = (seq.clone(), fill.clone());
-        std::thread::spawn(move || run(&rx, &tx, (&g, &f), (&wake, walk)));
+        thread::spawn(move || run(&rx, &tx, (&g, &f), (&wake, walk)));
         Self { jobs, out, seq, fill }
     }
 
@@ -113,7 +116,7 @@ pub type Walk = fn(&[PathBuf]) -> Vec<PathBuf>;
 
 /// The rules of `[find]` of the layers of the settings, read again at each walk (FIND-57).
 fn find_rules(s: &Settings) -> FindRules {
-    FindRules::of(&crate::setup::config::layers::load_in(&s.locks, &s.config, &s.layers).cfg.find.unwrap_or_default())
+    FindRules::of(&layers::load_in(&s.locks, &s.config, &s.layers).cfg.find.unwrap_or_default())
 }
 
 /// What the worker keeps between its jobs: the files of the last walk and how the search reads
@@ -146,7 +149,7 @@ impl State {
         // The search by path does not wait for the syntaxes.
         out.send(Out::Files { open, files: Arc::clone(&self.files), lower })?;
         wake.notify_one();
-        self.text.code = CodeKinds::known(&crate::runtime::syntax_load::load_plugins(&plugins).0);
+        self.text.code = CodeKinds::known(&syntax_load::load_plugins(&plugins).0);
         out.send(Out::Code { open, code: self.text.code.clone() })
     }
 

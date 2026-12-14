@@ -1,20 +1,25 @@
 //! The open of a document (DOC-9, DOC-12): one command reads it, parses and wraps it; the current
 //! document stays on the screen until its answer comes.
 use super::{App, CHAT_MARK, Cmd, Commands, Mode, Pass, Path, PathBuf, Place, StepOutput, cursor_map};
+use crate::core::{agent, app, docs, shared, ui};
+use crate::core::app::{ViewMsg, Visible, chip_keys, delta, events, files, files_apply, fit, info, library, side_info, tree};
+use crate::core::app::read::large;
+use crate::core::chat_input::window;
+use crate::core::editor::{JUMP_LEAD, TextPlace, read};
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
 /// rows of its screen at the place of the open.
 pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>) {
-    crate::core::app::read::large::opens(app, cmds, &path);
+    large::opens(app, cmds, &path);
     let (wrap, visible) = (wrap_of(app, &path), visible_of(app));
     // The library asks for the open with its command, after the commands of the root (DOC-9).
-    crate::core::app::library::ask_open(app, cmds, (ticket, path, text), (wrap, visible));
+    library::ask_open(app, cmds, (ticket, path, text), (wrap, visible));
 }
 
 /// The reader goes to `place` when the document that opens comes: its open renders the screen
 /// there, also when it was asked for already (DOC-9).
-pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: crate::core::shared::Place) {
-    crate::core::app::library::when_open(app, cmds, place);
+pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: shared::Place) {
+    library::when_open(app, cmds, place);
     let (now, opening) = (visible_of(app), app.docs.library_view().opening.cloned());
     for cmd in &mut cmds.files {
         if let (Cmd::Docs(cmd), Some(opening)) = (cmd, &opening) {
@@ -26,18 +31,18 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: crate::core::
 /// The screen of the read view of the note pane, at the source line of the place of the open: the
 /// text of a place, else its row, which stands for a line of a document that opens; with the rows
 /// of the screen above it, as the place puts the view.
-fn visible_of(app: &App) -> crate::core::app::Visible {
+fn visible_of(app: &App) -> Visible {
     use crate::core::shared::Place;
-    let lay = crate::core::ui::layout(app, Pass::Front);
+    let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    let height = usize::from(crate::core::ui::read_area(app, area).1.height);
-    let lead = crate::core::editor::JUMP_LEAD;
+    let height = usize::from(ui::read_area(app, area).1.height);
+    let lead = JUMP_LEAD;
     let (line, lead) = match app.docs.library_view().place {
         Some(Place::Line(line) | Place::LinkLine(line) | Place::Row(line) | Place::Step { line, .. } | Place::Name { line, .. }) => (*line, lead),
         Some(Place::At { scroll, row, text, .. }) => (text.map_or(*row, |(line, _)| line), row.saturating_sub(*scroll)),
         None => (0, 0),
     };
-    crate::core::app::Visible { line, lead, height }
+    Visible { line, lead, height }
 }
 
 /// The width of the read view changed while a document opens: its open goes again at the new
@@ -45,21 +50,21 @@ fn visible_of(app: &App) -> crate::core::app::Visible {
 pub(crate) fn rewrap(app: &mut App, cmds: &mut Commands) {
     if let Some(path) = app.docs.library_view().opening.cloned() {
         let wrap = wrap_of(app, &path);
-        crate::core::app::library::wrap_open(app, cmds, wrap);
+        library::wrap_open(app, cmds, wrap);
     }
 }
 
 /// The wrap of `path` in the read view of the note pane now. The gutter of a code file needs the
 /// number of its lines: the runtime counts them.
-fn wrap_of(app: &App, path: &Path) -> crate::core::app::Wrap {
-    let lay = crate::core::ui::layout(app, Pass::Front);
+fn wrap_of(app: &App, path: &Path) -> app::Wrap {
+    let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    if crate::core::ui::shows_code(path) {
+    if ui::shows_code(path) {
         // A wider pane than the code width and the widest gutter changes no wrap.
-        let width = crate::core::app::info::code_width(app);
-        crate::core::app::Wrap::Code { columns: area.width.min(width.saturating_add(4 + 21)), width }
+        let width = info::code_width(app);
+        app::Wrap::Code { columns: area.width.min(width.saturating_add(4 + 21)), width }
     } else {
-        crate::core::app::Wrap::Prose(usize::from(crate::core::ui::column(area, crate::core::app::info::column_width(app)).width))
+        app::Wrap::Prose(usize::from(ui::column(area, info::column_width(app)).width))
     }
 }
 
@@ -70,14 +75,14 @@ pub(crate) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     // The rows of the model come from the blocks before the place of the open needs them, at the
     // top of the view and with no render of a window: the screen at the place of the open is the
     // one that the open rendered, and the loop of the UI renders no block (DOC-9).
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToTop));
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToTop));
     if app.docs.writer().mode() != Mode::Write {
-        crate::core::app::fit::hold_document(app, cmds);
+        fit::hold_document(app, cmds);
     }
-    crate::core::app::fit::read_model(app, cmds);
+    fit::read_model(app, cmds);
     after_open(app, cmds);
     if write {
-        crate::core::app::files::start_write(app, cmds, false);
+        files::start_write(app, cmds, false);
     }
 }
 
@@ -85,10 +90,10 @@ pub(crate) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
 /// chat follows the document, and the place of the open applies.
 pub(crate) fn after_open(app: &mut App, cmds: &mut Commands) {
     // FILES-58: the tree shows the file, also when it was open before.
-    crate::core::app::tree::follow_open_file(app, cmds);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToTop));
-    crate::core::app::delta::top(app, cmds);
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
+    tree::follow_open_file(app, cmds);
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToTop));
+    delta::top(app, cmds);
+    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
     place_when_open(app, cmds);
 }
 
@@ -106,7 +111,7 @@ fn no_line(line: usize, said: &str) -> String {
 /// The status line no longer says that the file has no line `line`: a later scan of the large
 /// document counted it, and the view went there (A6W-120).
 pub(crate) fn unsay_no_line(app: &mut App, line: usize) {
-    [GONE, NEVER].into_iter().for_each(|said| crate::core::app::info::unsay(app, no_line(line, said)));
+    [GONE, NEVER].into_iter().for_each(|said| info::unsay(app, no_line(line, said)));
 }
 
 /// The place of the open applies, when the document shows.
@@ -114,19 +119,19 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // The place is in the open document: it waits while the float has the view, and while the
     // document opens (the library keeps it, DOC-12); in a large document, until its scan counted
     // its lines (A6W-92).
-    let large = crate::core::app::read::large::lines(app);
-    if (crate::core::app::info::note(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() {
+    let large = large::lines(app);
+    if (info::note(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() {
         return;
     }
-    let place = crate::core::app::library::take_place(app, cmds);
+    let place = library::take_place(app, cmds);
     match place {
         None => {}
         // A row of a large document is its line.
-        Some(Place::Row(row)) if large.is_some() => crate::core::app::read::large::to(app, cmds, None, row),
-        Some(Place::At { scroll, row, text, .. }) if large.is_some() => crate::core::app::read::large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line)),
-        Some(Place::Name { line, .. }) if large.is_some() => crate::core::app::read::large::to(app, cmds, None, line),
+        Some(Place::Row(row)) if large.is_some() => large::to(app, cmds, None, row),
+        Some(Place::At { scroll, row, text, .. }) if large.is_some() => large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line)),
+        Some(Place::Name { line, .. }) if large.is_some() => large::to(app, cmds, None, line),
         Some(Place::Name { line, column }) => to_name(app, cmds, line, column),
-        Some(Place::Row(row)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row))),
+        Some(Place::Row(row)) => files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Jump(row))),
         // A line past the end of the file opens at the last line, and says so (INTER-15); a link
         // names a line that the file never had (LINK-10).
         Some(Place::Line(line)) => {
@@ -141,15 +146,15 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             let past = !to_line(app, cmds, line, GONE);
             if let Some(out) = output.filter(|_| past) {
                 let label = step_label(&out);
-                crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::Show { label, lines: out.lines });
+                chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::Show { label, lines: out.lines });
             }
         }
         Some(Place::At { scroll, row, col, text }) => {
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SetPlace { scroll, row, col }));
+            files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::SetPlace { scroll, row, col }));
             // The key of the rows is a hash, almost never 0: the first rows of a known width put the
             // cursor on its place in the text.
-            let place = text.zip(crate::core::app::info::note(app)).map(|(cursor, note)| crate::core::editor::TextPlace::at(note.path.clone(), 0, cursor));
-            place.into_iter().for_each(|at| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at))));
+            let place = text.zip(info::note(app)).map(|(cursor, note)| TextPlace::at(note.path.clone(), 0, cursor));
+            place.into_iter().for_each(|at| files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Remember(at))));
         }
     }
 }
@@ -169,27 +174,27 @@ fn to_name(app: &mut App, cmds: &mut Commands, line: usize, column: usize) {
     if !to_line(app, cmds, line, NEVER) {
         return;
     }
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
-    let Some(note) = crate::core::app::info::note(app) else { return };
-    let src = crate::core::ui::doc_lines(app, Pass::Front, note);
+    let shown = fit::shown(app, Pass::Front);
+    let Some(note) = info::note(app) else { return };
+    let src = ui::doc_lines(app, Pass::Front, note);
     let (row, col) = cursor_map::source_to_shown_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], (line, column));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row, col }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
 }
 
 /// The reader goes to the row of the source line `line`, or to the last row with a message that
 /// ends with `said` when the file has no such line. True when the line is in the file.
 fn to_line(app: &mut App, cmds: &mut Commands, line: usize, said: &str) -> bool {
-    let large = crate::core::app::read::large::lines(app);
-    let shown = large.is_none().then(|| crate::core::app::fit::shown(app, Pass::Front));
+    let large = large::lines(app);
+    let shown = large.is_none().then(|| fit::shown(app, Pass::Front));
     let there = line < large.or(shown.as_ref().map(|shown| shown.rows.len())).unwrap_or(0);
     if !there {
-        crate::core::app::info::flash(app, no_line(line, said));
+        info::flash(app, no_line(line, said));
     }
     let Some(shown) = shown else {
-        crate::core::app::read::large::to(app, cmds, None, line);
+        large::to(app, cmds, None, line);
         return there;
     };
     let row = shown.rows.get(line).or(shown.rows.last()).copied().unwrap_or(0);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row)));
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Jump(row)));
     there
 }

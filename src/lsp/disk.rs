@@ -18,6 +18,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+use std::fs;
+use tokio::{task, time};
+use tokio::sync::mpsc;
 
 /// The largest file whose text zendo reads for the columns of an answer: 4 MB.
 pub(super) const MAX_TEXT: u64 = 4 << 20;
@@ -75,9 +78,9 @@ impl Disk {
         if paths.is_empty() || self.busy.swap(true, Ordering::SeqCst) {
             return Vec::new();
         }
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let (tx, mut rx) = mpsc::unbounded_channel();
         let (free, reader) = (Free(self.busy.clone()), self.reader);
-        tokio::task::spawn_blocking(move || {
+        task::spawn_blocking(move || {
             let _free = free;
             for path in paths {
                 let text = reader(&path);
@@ -87,7 +90,7 @@ impl Disk {
             }
         });
         let mut out = Vec::new();
-        let deadline = tokio::time::sleep(limit);
+        let deadline = time::sleep(limit);
         tokio::pin!(deadline);
         loop {
             tokio::select! {
@@ -105,9 +108,9 @@ impl Disk {
 /// a larger file, so that no read waits for a writer or reads without end.
 fn read_small(path: &Path) -> Option<Arc<str>> {
     use std::io::Read;
-    let meta = std::fs::metadata(path).ok().filter(|m| m.is_file() && m.len() <= MAX_TEXT)?;
+    let meta = fs::metadata(path).ok().filter(|m| m.is_file() && m.len() <= MAX_TEXT)?;
     let mut text = String::with_capacity(meta.len() as usize);
-    std::fs::File::open(path).ok()?.take(MAX_TEXT + 1).read_to_string(&mut text).ok()?;
+    fs::File::open(path).ok()?.take(MAX_TEXT + 1).read_to_string(&mut text).ok()?;
     (text.len() as u64 <= MAX_TEXT).then(|| Arc::from(text))
 }
 

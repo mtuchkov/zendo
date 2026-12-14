@@ -1,6 +1,7 @@
 //! The messages of the servers of the core: what the parent sees and asks, what the runtime tells,
 //! and what the servers ask of the parent (COMP-1).
 use super::{Answer, Instant, Kind, Language, PathBuf, Run, Want, client};
+use crate::lsp;
 
 /// What the core asks of the runtime for the servers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,7 +32,7 @@ pub struct Looked {
     /// The real folder of the main checkout of the repository; none outside a repository.
     pub main: Option<PathBuf>,
     /// Each language of the look, with its lists `on` and `off` as real folders.
-    pub listed: Vec<(String, crate::lsp::Listed)>,
+    pub listed: Vec<(String, lsp::Listed)>,
     /// The languages that the checkout has (LSP-2).
     pub has: Vec<String>,
 }
@@ -41,7 +42,7 @@ impl Looked {
     /// order of the look (LSP-3, LSP-8).
     pub fn on(&self) -> Vec<String> {
         let Some(main) = &self.main else { return Vec::new() };
-        let on = |(name, listed): &&(String, crate::lsp::Listed)| listed.choice(main) == crate::lsp::Choice::On && self.has.contains(name);
+        let on = |(name, listed): &&(String, lsp::Listed)| listed.choice(main) == lsp::Choice::On && self.has.contains(name);
         self.listed.iter().filter(on).map(|(name, _)| name.clone()).collect()
     }
 }

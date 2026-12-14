@@ -1,5 +1,13 @@
 //! The editor of the note pane and the float without an app (COMP-4).
 use super::{Cmd, DateFormat, Mode, Msg, News, Out, Writer, update};
+use crate::testing;
+use crate::core::{app, docs, editor, ui};
+use crate::core::app::{Commands, files_apply, step};
+use crate::core::app::new::tests;
+use crate::text::shared;
+use crate::text::decor::Decor;
+use crate::text::editor::SPARE_FROM;
+use ratatui::backend::TestBackend;
 
 fn writer(text: &str) -> Writer {
     let mut w = Writer::default();
@@ -55,8 +63,8 @@ fn the_editor_copies_and_gives_back_other_actions() {
 fn the_float_takes_the_edits_while_it_is_open() {
     let mut w = writer("behind");
     update(&mut w, Msg::OpenFloat { at: chrono::Local::now(), error: None });
-    update(&mut w, Msg::Mode(crate::core::app::Mode::Write));
-    assert!(w.float().is_some() && w.mode() == crate::core::app::Mode::Write);
+    update(&mut w, Msg::Mode(app::Mode::Write));
+    assert!(w.float().is_some() && w.mode() == app::Mode::Write);
     update(&mut w, Msg::TypeStr("new".into()));
     assert!(w.editor().text().contains("new"));
     update(&mut w, Msg::CloseFloat);
@@ -93,19 +101,19 @@ fn write_mode_starts_with_no_save() {
 fn an_edit_changes_the_text_and_its_version() {
     use crate::core::app::Mode;
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-    let mut app = crate::core::app::new::tests::app();
-    let at = crate::testing::now();
-    let mut cmds = crate::core::app::Commands::default();
-    let note = crate::core::docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
-    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, note);
-    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(Msg::Mode(Mode::Write)));
+    let mut app = tests::app();
+    let at = testing::now();
+    let mut cmds = Commands::default();
+    let note = docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
+    files_apply::docs_msg(&mut app, &mut cmds, note);
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Editor(Msg::Mode(Mode::Write)));
     let before = app.docs.writer().editor().version();
-    crate::core::app::step::update(&mut app, crate::core::app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
+    step::update(&mut app, app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
     let (text, version) = (app.docs.writer().editor().text(), app.docs.writer().editor().version());
     assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
     for _ in 0..2 {
-        term.draw(|f| drop(crate::core::ui::draw(f, &app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).unwrap();
+        term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none()))).unwrap();
     }
     assert_eq!((app.docs.writer().editor().text(), app.docs.writer().editor().version()), (text, version), "the draws change nothing");
 }
@@ -142,11 +150,11 @@ fn the_end_of_write_mode_holds_the_saved_text() {
     update(&mut w, Msg::Mode(Mode::Write));
     update(&mut w, Msg::Cursor { row: 2, col: 4 });
     update(&mut w, Msg::TypeStr("x \n\n".into()));
-    let hashed = crate::core::ui::lines_hashed();
+    let hashed = ui::lines_hashed();
     update(&mut w, Msg::Mode(Mode::Read));
     assert_eq!(w.editor().text(), "# A\n\ntextx", "the end is trimmed");
     assert!(w.editor().row < w.editor().lines.len(), "the cursor is in the text");
-    assert_eq!(crate::core::ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(ui::lines_hashed(), hashed, "no line is hashed");
     assert_eq!(w.held_hash(), None, "the edited text is keyed by its version");
 }
 
@@ -163,7 +171,7 @@ fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
     assert_eq!(w.held_hash(), Some(held), "the same text keeps its hash");
     update(&mut w, Msg::StartOn { text: "# A\n\ntwo".into(), path: "/r/a.md".into() });
     let now = w.held_hash();
-    assert!(now.is_none_or(|h| h == crate::core::ui::stamp_lines(&w.editor().lines)), "no hash, or the hash of the new lines");
+    assert!(now.is_none_or(|h| h == ui::stamp_lines(&w.editor().lines)), "no hash, or the hash of the new lines");
     assert_ne!(now, Some(held), "not the hash of the text of before");
 }
 
@@ -179,16 +187,16 @@ fn a_hold_of_the_same_text_hashes_nothing() {
     update(&mut w, Msg::Cursor { row: 2, col: 4 });
     update(&mut w, Msg::TypeStr("x".into()));
     update(&mut w, Msg::Mode(Mode::Read));
-    let (version, hashed) = (w.editor().version(), crate::core::ui::lines_hashed());
+    let (version, hashed) = (w.editor().version(), ui::lines_hashed());
     update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntextx".into() });
-    assert_eq!(crate::core::ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(ui::lines_hashed(), hashed, "no line is hashed");
     assert_eq!(w.editor().version(), version, "the version stays");
     assert_eq!(w.held_hash(), None, "the text is keyed by its version");
 }
 
 /// A text of `SPARE_FROM` bytes or more: the first save of its document wants room.
 fn large() -> String {
-    "a line of the note\n".repeat(crate::text::editor::SPARE_FROM / 19 + 1)
+    "a line of the note\n".repeat(SPARE_FROM / 19 + 1)
 }
 
 /// The room that the editor asks for in `outs`.
@@ -206,7 +214,7 @@ fn write_mode_on_a_large_document_asks_for_room() {
     let text = large();
     let bytes = room_asked(&update(&mut w, Msg::StartOn { text: text.clone(), path: "/r/b.md".into() })).expect("room for the first save");
     assert!(bytes > text.len(), "room for {bytes} bytes");
-    assert_eq!(update(&mut w, Msg::News(News::Spare(crate::text::shared::spare(bytes)))), []);
+    assert_eq!(update(&mut w, Msg::News(News::Spare(shared::spare(bytes)))), []);
     assert_eq!(w.editor().spare_wanted(), None, "the editor keeps the room");
 }
 

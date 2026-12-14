@@ -70,19 +70,23 @@ pub fn plan(scan: &Scan, known: &Known) -> (Vec<Edit>, Vec<Import>) {
     (edits, imports)
 }
 
-/// Whether the first name of the path is a name of the scope that hides a crate.
+/// Whether the first name of the path is a name of the scope that hides a crate; a function, a
+/// constant or a static, and an item of that crate with its name (the macro
+/// `proptest::prelude::proptest`), hide nothing.
 fn shadowed(found: &Found, scope: &Scope) -> bool {
-    found.names[0] != "crate" && scope.taken.contains(&found.names[0])
+    let root = &found.names[0];
+    let own = scope
+        .names
+        .get(root)
+        .is_some_and(|path| path.len() > 1 && path[0] == *root);
+    root != "crate" && scope.taken.contains(root) && !scope.values.contains(root) && !own
 }
 
-/// The index of the name of the item of a path: its first name with a capital after the root,
-/// when two names come before it; none for a path of lower-case names.
+/// The index of the name of the item of a path: its first name after the root with a capital,
+/// or a C type of libc (`libc::c_int::MAX`); none for a path of lower-case names.
 fn item_at(names: &[String]) -> Option<usize> {
-    names
-        .iter()
-        .skip(1)
-        .position(|n| n.starts_with(char::is_uppercase))
-        .map(|at| at + 1)
+    let item = |n: &String| n.starts_with(char::is_uppercase) || n.starts_with("c_");
+    names.iter().skip(1).position(item).map(|at| at + 1)
 }
 
 /// The names with `as` of the modules `paths`, which share their last name: each the last names

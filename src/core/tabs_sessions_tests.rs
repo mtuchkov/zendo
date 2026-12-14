@@ -1,7 +1,11 @@
 //! The tabs of each agent session, alone (COMP-4).
 use super::{Msg, News, Out, SessionMsg, Sessions};
 use crate::core::tabs::saved::Saved;
-use crate::core::tabs::whose::{Facts, Files};
+use crate::core::tabs::whose;
+use crate::core::tabs::whose::{Facts, Files, Whose};
+use crate::core::{shared, tabs};
+use crate::setup::state::LastDoc;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 fn open(sessions: &mut Sessions, session: usize, path: &str) -> Vec<(usize, Out)> {
@@ -16,7 +20,7 @@ fn paths(sessions: &Sessions, session: usize) -> Option<Vec<String>> {
 }
 
 fn saved(paths: &[&str]) -> Saved {
-    let doc = |p: &&str| crate::setup::state::LastDoc {
+    let doc = |p: &&str| LastDoc {
         path: (*p).into(),
         ..Default::default()
     };
@@ -51,7 +55,7 @@ fn a_message_goes_to_the_tabs_of_its_session() {
 fn the_saved_tabs_replace_the_tabs() {
     let mut sessions = Sessions::default();
     open(&mut sessions, 1, "a.md");
-    let state = std::collections::BTreeMap::from([(2, saved(&["b.md", "c.md"]))]);
+    let state = BTreeMap::from([(2, saved(&["b.md", "c.md"]))]);
     assert!(sessions.update(Msg::Loaded(state)).is_empty());
     assert_eq!(
         paths(&sessions, 1),
@@ -95,20 +99,16 @@ fn files(path: &str) -> Files {
 }
 
 /// The question that the tabs of `session` ask for `files`: its ticket, with the session.
-fn ask(
-    sessions: &mut Sessions,
-    session: usize,
-    files: &Files,
-) -> (usize, crate::core::shared::Ticket) {
+fn ask(sessions: &mut Sessions, session: usize, files: &Files) -> (usize, shared::Ticket) {
     let follow = Msg::Of {
         session,
-        msg: SessionMsg::Whose(crate::core::tabs::whose::Msg::Follow(files.clone())),
+        msg: SessionMsg::Whose(whose::Msg::Follow(files.clone())),
     };
     match sessions.update(follow).pop() {
         Some((
             asked,
             Out::Ask {
-                ask: crate::core::tabs::Cmd::Whose { ticket, .. },
+                ask: tabs::Cmd::Whose { ticket, .. },
                 ..
             },
         )) => (asked, ticket),
@@ -117,7 +117,7 @@ fn ask(
 }
 
 /// The answer to the question `ticket` of the tabs of `session` about `files`: outside.
-fn found(session: usize, ticket: crate::core::shared::Ticket, files: &Files) -> Msg {
+fn found(session: usize, ticket: shared::Ticket, files: &Files) -> Msg {
     Msg::News(News::Whose {
         session,
         ticket,
@@ -128,7 +128,7 @@ fn found(session: usize, ticket: crate::core::shared::Ticket, files: &Files) -> 
 }
 
 /// Whose the file of the one tab of `files` is, as the tabs of session 1 know it.
-fn known(sessions: &Sessions, files: &Files) -> Option<crate::core::tabs::whose::Whose> {
+fn known(sessions: &Sessions, files: &Files) -> Option<Whose> {
     let (path, file) = &files.tabs[0];
     sessions
         .of(1)
@@ -152,10 +152,7 @@ fn an_answer_whose_files_go_to_the_tabs_of_its_session() {
         "a session with no tabs gets none"
     );
     sessions.update(found(1, ticket, &a));
-    assert_eq!(
-        known(&sessions, &a),
-        Some(crate::core::tabs::whose::Whose::Outside)
-    );
+    assert_eq!(known(&sessions, &a), Some(Whose::Outside));
 }
 
 // TICKET-1, TABS-21: an answer to a question that a newer one made old does not count, also when
@@ -171,8 +168,5 @@ fn an_old_answer_whose_files_does_not_count() {
     sessions.update(found(1, old, &a));
     assert_eq!(known(&sessions, &a), None, "the answer of the old question");
     sessions.update(found(1, new, &a));
-    assert_eq!(
-        known(&sessions, &a),
-        Some(crate::core::tabs::whose::Whose::Outside)
-    );
+    assert_eq!(known(&sessions, &a), Some(Whose::Outside));
 }

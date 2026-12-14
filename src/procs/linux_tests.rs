@@ -1,16 +1,17 @@
 use super::{leader_runs, start, tree, zombie};
-use std::fs;
-use std::path::PathBuf;
+use std::{env, fs};
+use std::path::{Path, PathBuf};
+use crate::runtime::test_folder;
 
 /// A fake `/proc` in a folder of its own for `name`, with the leftovers of an earlier run removed.
 fn fake_proc(name: &str) -> PathBuf {
-    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-procs-linux-{name}-{}", crate::runtime::test_folder::tag())));
+    let base = test_folder::own(env::temp_dir().join(format!("zendo-procs-linux-{name}-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&base);
     fs::write(mk(&base, "uptime"), "1000.50 4000.00\n").unwrap();
     base
 }
 
-fn mk(base: &std::path::Path, rel: &str) -> PathBuf {
+fn mk(base: &Path, rel: &str) -> PathBuf {
     let p = base.join(rel);
     fs::create_dir_all(p.parent().unwrap()).unwrap();
     p
@@ -20,7 +21,7 @@ fn mk(base: &std::path::Path, rel: &str) -> PathBuf {
 struct P(u32, u32, u32, char, u64);
 
 /// The process `p` with its command line and children.
-fn process(base: &std::path::Path, P(pid, ppid, pgid, state, start): P, args: &[&str], children: &[u32]) {
+fn process(base: &Path, P(pid, ppid, pgid, state, start): P, args: &[&str], children: &[u32]) {
     let rest: Vec<String> = (0..16).map(|_| "0".to_string()).collect();
     let stat = format!("{pid} (a (b) c) {state} {ppid} {pgid} {} {start} 0\n", rest.join(" "));
     fs::write(mk(base, &format!("{pid}/stat")), stat).unwrap();

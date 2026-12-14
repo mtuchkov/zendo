@@ -1,13 +1,14 @@
 use super::Note;
 use chrono::Local;
 use std::path::PathBuf;
+use crate::docs::search;
 
 fn note(body: &str) -> Note {
     Note::new(PathBuf::from("x.md"), "x".into(), None, Local::now(), body.to_string())
 }
 
 fn lines_of(notes: &[Note], q: &str) -> Vec<Vec<usize>> {
-    crate::docs::search::search(notes, q)
+    search::search(notes, q)
         .iter()
         .map(|g| g.snippets.iter().map(|s| s.line).collect())
         .collect()
@@ -20,7 +21,7 @@ fn a_new_line_mark_matches_a_line_break() {
         note("# T\n\nend of one\nstart of two\n"),
         note("end of one start of two\n"),
     ];
-    let g = crate::docs::search::search(&notes, "of one⏎start");
+    let g = search::search(&notes, "of one⏎start");
     assert_eq!(g.len(), 1, "the text in one line is no match");
     assert_eq!(
         (g[0].note, g[0].snippets[0].line),

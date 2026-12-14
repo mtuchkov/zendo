@@ -2,19 +2,41 @@
 //! `::`, as `crate::core::docs::News`.
 
 use proc_macro2::{Ident, TokenStream, TokenTree};
+use std::collections::BTreeSet;
+
+/// The macros whose tokens are text or the code of a fixture, not code of the file.
+pub const TEXT_MACROS: [&str; 13] = [
+    "macro_rules",
+    "stringify",
+    "concat",
+    "include",
+    "include_str",
+    "include_bytes",
+    "env",
+    "option_env",
+    "module_path",
+    "quote",
+    "quote_spanned",
+    "parse_quote",
+    "parse_quote_spanned",
+];
+
+/// Whether the tokens at `at` call a macro of `TEXT_MACROS`: its name, `!` and a group.
+fn text_macro(tokens: &[TokenTree], at: usize) -> bool {
+    let named = matches!(&tokens[at], TokenTree::Ident(name) if TEXT_MACROS.contains(&name.to_string().as_str()));
+    let bang = matches!(tokens.get(at + 1), Some(TokenTree::Punct(p)) if p.as_char() == '!');
+    named && bang && matches!(tokens.get(at + 2), Some(TokenTree::Group(_)))
+}
 
 /// Each run of at least three names joined by `::` in `stream` and in its groups, whose first
 /// name is in `roots`. A run after `$` (`$crate`) or after `::`, and the path of a macro call
-/// (`std::println!`), are no path.
-pub fn paths(
-    stream: TokenStream,
-    roots: &std::collections::BTreeSet<String>,
-    out: &mut Vec<Vec<Ident>>,
-) {
+/// (`std::println!`), are no path, and nor is a path in a macro of `TEXT_MACROS`.
+pub fn paths(stream: TokenStream, roots: &BTreeSet<String>, out: &mut Vec<Vec<Ident>>) {
     let tokens: Vec<TokenTree> = stream.into_iter().collect();
     let mut at = 0;
     while at < tokens.len() {
         match &tokens[at] {
+            _ if text_macro(&tokens, at) => at += 2,
             TokenTree::Group(group) => paths(group.stream(), roots, out),
             TokenTree::Ident(first)
                 if !after_path_mark(&tokens, at) && roots.contains(&first.to_string()) =>
@@ -22,10 +44,12 @@ pub fn paths(
                 let (run, next) = run(&tokens, at);
                 let called =
                     matches!(tokens.get(next), Some(TokenTree::Punct(p)) if p.as_char() == '!');
+                let text = called && TEXT_MACROS.contains(&run[run.len() - 1].to_string().as_str());
                 if run.len() >= 3 && !called {
                     out.push(run);
                 }
-                at = next - 1;
+                // A macro of text: past its `!` and its group.
+                at = if text { next + 1 } else { next - 1 };
             }
             _ => {}
         }

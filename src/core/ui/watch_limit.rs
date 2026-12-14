@@ -2,6 +2,8 @@
 //! answers over the screen, each with its key of the keymap (KEYMAP-11). Each answer takes a click.
 use super::{App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
 use crate::core::watch_limit::Answer;
+use crate::core::app::watch_limit;
+use crate::keys::Pane;
 
 /// The widest the question gets: the three answers fit in one row.
 const WIDTH: u16 = 68;
@@ -10,13 +12,13 @@ const WIDTH: u16 = 68;
 const ANSWERS: [(Answer, &str, &str); 3] = [(Answer::UntilRestart, "until restart", "yes"), (Answer::Permanent, "permanent", "permanent"), (Answer::NotNow, "not now", "no")];
 
 fn labels(app: &App) -> Vec<String> {
-    let key = |act: &str| app.keys.key(crate::keys::Pane::Question, act).map(|key| format!(" · {key}")).unwrap_or_default();
+    let key = |act: &str| app.keys.key(Pane::Question, act).map(|key| format!(" · {key}")).unwrap_or_default();
     ANSWERS.iter().map(|(_, text, act)| format!("[ {text}{} ]", key(act))).collect()
 }
 
 /// The lines of the question, `width` wide: its words, a free row, the answers.
 fn lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
-    let text = crate::core::app::watch_limit::limit_question(app).unwrap_or_default();
+    let text = watch_limit::limit_question(app).unwrap_or_default();
     let mut lines = markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ");
     lines.push(Line::raw(""));
     let mut answers = vec![Span::raw("  ")];

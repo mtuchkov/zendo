@@ -5,6 +5,7 @@ use std::io;
 use std::path::Path;
 
 use crate::atomic::{Locked, Step};
+use crate::atomic;
 
 /// What a write found in the place of the base: the file that a change from outside left (for a
 /// note its text), or a backup that waits for the choice of the user (WRITE-26), as the caller
@@ -26,7 +27,7 @@ pub(super) fn under_lock<'b, T, W>(
     waits: impl FnOnce(&Locked) -> io::Result<Option<W>>,
     next: impl FnOnce(Option<&[u8]>) -> io::Result<Result<Cow<'b, [u8]>, T>>,
 ) -> io::Result<Option<Over<T, W>>> {
-    let locked = crate::atomic::lock(locks, path)?;
+    let locked = atomic::lock(locks, path)?;
     if let Some(told) = waits(&locked)? {
         return Ok(Some(Over::Waits(told)));
     }

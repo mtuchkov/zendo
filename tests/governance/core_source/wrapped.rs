@@ -3,6 +3,7 @@
 //! new name for `testing::waits`, matched across lines; and a read of the frame in a method chain,
 //! with each line that starts with `.` joined to the line before it.
 
+use syn::visit;
 use syn::visit::Visit;
 
 /// The draw functions of `text` (`draw` or `draw_*`) whose signature takes or gives `&mut App`
@@ -28,15 +29,15 @@ impl Draws {
 impl<'ast> Visit<'ast> for Draws {
     fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
         self.signature(&f.sig);
-        syn::visit::visit_item_fn(self, f);
+        visit::visit_item_fn(self, f);
     }
     fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
         self.signature(&f.sig);
-        syn::visit::visit_impl_item_fn(self, f);
+        visit::visit_impl_item_fn(self, f);
     }
     fn visit_trait_item_fn(&mut self, f: &'ast syn::TraitItemFn) {
         self.signature(&f.sig);
-        syn::visit::visit_trait_item_fn(self, f);
+        visit::visit_trait_item_fn(self, f);
     }
 }
 
@@ -47,7 +48,7 @@ impl<'ast> Visit<'ast> for MutApp {
     fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
         let app = matches!(&*reference.elem, syn::Type::Path(path) if path.path.segments.last().is_some_and(|last| last.ident == "App"));
         self.0 |= reference.mutability.is_some() && app;
-        syn::visit::visit_type_reference(self, reference);
+        visit::visit_type_reference(self, reference);
     }
 }
 

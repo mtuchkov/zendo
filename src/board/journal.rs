@@ -2,9 +2,23 @@
 //! `journal.lock`, and a large journal is compacted under the same lock (ADR 0021).
 
 use super::{Event, Line, State, now_ms};
-use std::fs::{File, OpenOptions};
+use crate::atomic;
+#[cfg(test)]
+use std::cell::RefCell;
+use std::convert::Infallible;
+use std::fs::{File, Metadata, OpenOptions};
+use std::hash::DefaultHasher;
 use std::io::{Read, Seek, SeekFrom, Write};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::sync::Arc;
+#[cfg(test)]
+use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(not(unix))]
+use std::time::UNIX_EPOCH;
+use std::{fs, io};
 
 /// A journal larger than this is compacted after a write.
 pub const COMPACT_BYTES: u64 = 1 << 20;
@@ -26,7 +40,7 @@ pub(crate) enum Clock {
     System,
     /// Milliseconds since the Unix epoch: the time stays until the test stores another.
     #[cfg(test)]
-    Set(std::sync::Arc<std::sync::atomic::AtomicU64>),
+    Set(Arc<AtomicU64>),
 }
 
 impl Clock {
@@ -35,7 +49,7 @@ impl Clock {
         match self {
             Clock::System => now_ms(),
             #[cfg(test)]
-            Clock::Set(at) => at.load(std::sync::atomic::Ordering::SeqCst),
+            Clock::Set(at) => at.load(Ordering::SeqCst),
         }
     }
 }
@@ -75,8 +89,8 @@ impl Journal {
 
     /// The lock of every write. It is a file of its own: a compaction replaces the journal, and a
     /// writer that waits holds no handle of the old one.
-    fn lock(&self) -> std::io::Result<File> {
-        std::fs::create_dir_all(&self.dir)?;
+    fn lock(&self) -> io::Result<File> {
+        fs::create_dir_all(&self.dir)?;
         let f = OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -87,7 +101,7 @@ impl Journal {
     }
 
     /// Append `events` with the time now.
-    pub fn append(&self, events: &[Event]) -> std::io::Result<Vec<Line>> {
+    pub fn append(&self, events: &[Event]) -> io::Result<Vec<Line>> {
         let at = self.now();
         self.append_lines(
             &events
@@ -99,8 +113,8 @@ impl Journal {
     }
 
     /// Append `lines` with their own times.
-    pub fn append_lines(&self, lines: &[Line]) -> std::io::Result<Vec<Line>> {
-        self.transact_lines(|_| Ok::<_, std::convert::Infallible>(lines.to_vec()))
+    pub fn append_lines(&self, lines: &[Line]) -> io::Result<Vec<Line>> {
+        self.transact_lines(|_| Ok::<_, Infallible>(lines.to_vec()))
             .map(|r| r.unwrap_or_default())
     }
 
@@ -109,7 +123,7 @@ impl Journal {
     pub fn transact<E>(
         &self,
         decide: impl FnOnce(&State) -> Result<Vec<Event>, E>,
-    ) -> std::io::Result<Result<Vec<Line>, E>> {
+    ) -> io::Result<Result<Vec<Line>, E>> {
         let at = self.now();
         self.transact_lines(|st| {
             decide(st).map(|ev| ev.into_iter().map(|ev| Line { at, ev }).collect())
@@ -119,7 +133,7 @@ impl Journal {
     fn transact_lines<E>(
         &self,
         decide: impl FnOnce(&State) -> Result<Vec<Line>, E>,
-    ) -> std::io::Result<Result<Vec<Line>, E>> {
+    ) -> io::Result<Result<Vec<Line>, E>> {
         let lock = self.lock()?;
         let result = self.write_locked(decide);
         let _ = lock.unlock();
@@ -129,7 +143,7 @@ impl Journal {
     fn write_locked<E>(
         &self,
         decide: impl FnOnce(&State) -> Result<Vec<Line>, E>,
-    ) -> std::io::Result<Result<Vec<Line>, E>> {
+    ) -> io::Result<Result<Vec<Line>, E>> {
         let mut f = OpenOptions::new()
             .create(true)
             .read(true)
@@ -155,18 +169,18 @@ impl Journal {
     }
 
     /// Compact the journal now, under the lock (ADR 0021).
-    pub fn compact(&self, now: u64) -> std::io::Result<()> {
+    pub fn compact(&self, now: u64) -> io::Result<()> {
         let lock = self.lock()?;
         let r = self.compact_locked(now);
         let _ = lock.unlock();
         r
     }
 
-    fn compact_locked(&self, now: u64) -> std::io::Result<()> {
+    fn compact_locked(&self, now: u64) -> io::Result<()> {
         let mut text = String::new();
         File::open(self.path())?.read_to_string(&mut text)?;
         let kept = super::compact::keep(parse(&text).0, now);
-        crate::atomic::write_with(&self.path(), |f| {
+        atomic::write_with(&self.path(), |f| {
             kept.iter()
                 .try_for_each(|l| writeln!(f, "{}", serde_json::to_string(l).unwrap_or_default()))
         })
@@ -236,7 +250,7 @@ impl Journal {
 
     /// The file of the journal now: another one after a compaction. Its id and its size.
     pub fn stamp(&self) -> (u64, u64) {
-        let Ok(m) = std::fs::metadata(self.path()) else {
+        let Ok(m) = fs::metadata(self.path()) else {
             return (0, 0);
         };
         (id_of(&m), m.len())
@@ -275,20 +289,20 @@ impl Place {
 /// The hash of a line of the journal, the same in each run.
 fn hash(bytes: &[u8]) -> u64 {
     use std::hash::{Hash, Hasher};
-    let mut h = std::hash::DefaultHasher::new();
+    let mut h = DefaultHasher::new();
     bytes.hash(&mut h);
     h.finish()
 }
 
 /// The id of a file: another one after a compaction.
-fn id_of(m: &std::fs::Metadata) -> u64 {
+fn id_of(m: &Metadata) -> u64 {
     #[cfg(unix)]
-    let id = std::os::unix::fs::MetadataExt::ino(m);
+    let id = MetadataExt::ino(m);
     #[cfg(not(unix))]
     let id = m
         .modified()
         .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_nanos() as u64);
     id
 }
@@ -296,7 +310,7 @@ fn id_of(m: &std::fs::Metadata) -> u64 {
 #[cfg(test)]
 thread_local! {
     /// What the next read of the journal on this thread does between the place and the lines.
-    static ON_READ: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+    static ON_READ: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
 }
 
 impl Journal {

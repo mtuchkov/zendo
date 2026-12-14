@@ -9,6 +9,9 @@ use crate::keys::Pane;
 use chrono::{DateTime, SecondsFormat, Utc};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use crate::setup::config;
+use std::{fs, io, process, thread};
+use std::env::consts::OS;
 
 /// The time between two writes of the log (TELEM-8).
 pub const EVERY: Duration = Duration::from_secs(15);
@@ -60,7 +63,7 @@ impl Event {
         let mut v = serde_json::json!({
             "at": self.at.to_rfc3339_opts(SecondsFormat::Millis, true),
             "zendo": env!("CARGO_PKG_VERSION"),
-            "os": std::env::consts::OS,
+            "os": OS,
             "pid": pid,
             "pane": self.pane.name(),
             "action": self.action,
@@ -108,7 +111,7 @@ impl Telemetry {
     }
 
     /// As `start`, with the function that appends text to a file.
-    pub fn writing(data: &Path, pid: u32, append: impl FnMut(&Path, &str) -> std::io::Result<()> + Send + 'static) -> Telemetry {
+    pub fn writing(data: &Path, pid: u32, append: impl FnMut(&Path, &str) -> io::Result<()> + Send + 'static) -> Telemetry {
         remove_old(data);
         let dir = data.join("telemetry");
         let writer = log::Writer::spawn(log::Roll::new(dir.clone(), pid, Box::new(append)));
@@ -117,9 +120,9 @@ impl Telemetry {
 
     /// The log of this process in the data folder of zendo; off with `stats = false` (TELEM-12).
     pub fn for_process(on: bool) -> Telemetry {
-        let data = crate::setup::config::data_dir();
+        let data = config::data_dir();
         if on {
-            return Telemetry::start(&data, std::process::id());
+            return Telemetry::start(&data, process::id());
         }
         remove_old(&data);
         Telemetry::default()
@@ -143,7 +146,7 @@ impl Telemetry {
         if self.writer.is_none() {
             return;
         }
-        let mut line = serde_json::json!({ "at": Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true), "zendo": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "pid": self.pid });
+        let mut line = serde_json::json!({ "at": Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true), "zendo": env!("CARGO_PKG_VERSION"), "os": OS, "pid": self.pid });
         if let (Some(line), serde_json::Value::Object(fields)) = (line.as_object_mut(), record) {
             line.extend(fields);
         }
@@ -218,7 +221,7 @@ impl Telemetry {
 /// Delete the folders of the summaries of earlier versions (TELEM-14).
 fn remove_old(data: &Path) {
     for f in OLD {
-        let _ = std::fs::remove_dir_all(data.join(f));
+        let _ = fs::remove_dir_all(data.join(f));
     }
 }
 
@@ -227,9 +230,9 @@ fn remove_old(data: &Path) {
 #[doc(hidden)]
 pub fn read(data: &Path) -> Vec<serde_json::Value> {
     let dir = data.join("telemetry");
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
+    let mut files: Vec<PathBuf> = fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
     files.sort();
-    files.iter().filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|t| t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect::<Vec<_>>()).collect()
+    files.iter().filter_map(|f| fs::read_to_string(f).ok()).flat_map(|t| t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect::<Vec<_>>()).collect()
 }
 
 /// For a test: the events of the log in `data` (`read`) as soon as `done` holds for them, read
@@ -241,7 +244,7 @@ pub fn read_when(data: &Path, most: Duration, done: impl Fn(&[serde_json::Value]
     let until = Instant::now() + most;
     let mut events = read(data);
     while !done(&events) && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
         events = read(data);
     }
     events

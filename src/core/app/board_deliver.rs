@@ -3,8 +3,12 @@
 //! (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
 use super::{App, Ask, Commands, Item, Outgoing, SESSIONS};
 use crate::agent::Question;
-use crate::board::{FUSE, Msg, label, tagged};
+use crate::board::{FUSE, Msg, ids, label, tagged};
 use crate::core::app::side_info::{key_of_id, zendo_name};
+use crate::core::app::work::names;
+use crate::core::app::{attention as app_attention, board, chat, events};
+use crate::core::{agent, attention as core_attention, side_chats, terms_io, transcript};
+use crate::session;
 
 /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the
 /// current thread of the chat, which opens if no agent runs (BOARD-2, BOARD-8, BOARD-9).
@@ -17,16 +21,16 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
     let key = key_of_id(r);
     // A session or a fork that runs in its terminal gets the messages there (BOARD-8).
-    if let Some(n) = crate::core::app::board::board_slot(app, r) {
+    if let Some(n) = board::board_slot(app, r) {
         return board_send_cli(app, cmds, (n, &key), &shown, &tags);
     }
-    crate::core::app::chat::ensure_agent(app, cmds);
+    chat::ensure_agent(app, cmds);
     let mut text = String::new();
     if !app.agent.threads().get(&key).is_some_and(|t| t.primed) {
         text.push_str(app.docs.library_view().prompt_text);
         text.push_str("\n\n");
     }
-    text.push_str(&crate::core::app::board::board_posts_context(app, r));
+    text.push_str(&board::board_posts_context(app, r));
     text.push_str(&tags);
     let out = Outgoing {
         question: shown,
@@ -40,21 +44,21 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     };
     // A fork with no session yet copies the thread of its parent first (FORK-1); while its first
     // question waits for the copy, or a turn runs, the message waits in its queue.
-    if crate::core::side_chats::is_tab(&key) {
-        return crate::core::app::events::agent_msg(
+    if side_chats::is_tab(&key) {
+        return events::agent_msg(
             app,
             cmds,
-            crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }),
+            agent::Msg::Transcript(transcript::Msg::Ask { key, out }),
         );
     }
     let known = app.state.session(&app.cfg.threads_key(), &key);
-    crate::core::app::chat::send_now(app, cmds, key, out, known);
+    chat::send_now(app, cmds, key, out, known);
     // Only an agent session gets here: a fork returned above, and its id is not a slot.
     if r < SESSIONS && !super::attention::sees(app, r) {
-        crate::core::app::attention::attention_msg(
+        app_attention::attention_msg(
             app,
             cmds,
-            crate::core::attention::Msg::Blink {
+            core_attention::Msg::Blink {
                 slot: r,
                 at: app.now.instant,
             },
@@ -64,10 +68,10 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
 
 /// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
 pub(super) fn board_held(app: &mut App, cmds: &mut Commands, r: usize) {
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item {
+        agent::Msg::Transcript(transcript::Msg::Item {
             key: key_of_id(r),
             item: Item::Info(format!(
                 "the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question"
@@ -76,7 +80,7 @@ pub(super) fn board_held(app: &mut App, cmds: &mut Commands, r: usize) {
         }),
     );
     if r < SESSIONS {
-        crate::core::app::attention::turn_ended(app, cmds, r);
+        app_attention::turn_ended(app, cmds, r);
     }
 }
 
@@ -86,10 +90,10 @@ pub(super) fn board_show_watched(app: &mut App, cmds: &mut Commands, r: usize, m
         "{} · watched",
         label(m, &zendo_name(app, m.from).unwrap_or_default())
     );
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item {
+        agent::Msg::Transcript(transcript::Msg::Item {
             key: key_of_id(r),
             item: Item::User(shown),
             now: app.now.instant,
@@ -107,17 +111,17 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
         field: "session".into(),
         text: format!(
             "Session {} hands off a task. Which session takes it?\n\n{}",
-            crate::board::ids::show(m.from),
+            ids::show(m.from),
             m.text
         ),
         choices,
         many: false,
         other: None,
     };
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item {
+        agent::Msg::Transcript(transcript::Msg::Item {
             key: key_of_id(m.from),
             item: Item::Question(Box::new(Ask::new(request, vec![q]))),
             now: app.now.instant,
@@ -125,7 +129,7 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
     );
     // A fork's id is not a slot: its tab shows the waiting question with `!` (ASIDE-20).
     if m.from < SESSIONS {
-        crate::core::app::attention::turn_ended(app, cmds, m.from);
+        app_attention::turn_ended(app, cmds, m.from);
     }
 }
 
@@ -137,21 +141,21 @@ fn board_send_cli(
     shown: &str,
     text: &str,
 ) {
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste {
+        agent::Msg::TermIo(terms_io::Msg::Paste {
             n,
             text: text.to_string(),
             soft: true,
             submit: true,
         }),
     );
-    let (sent, shown) = (crate::session::plain(text), shown.to_string());
-    crate::core::app::events::agent_msg(
+    let (sent, shown) = (session::plain(text), shown.to_string());
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli {
+        agent::Msg::Transcript(transcript::Msg::ToCli {
             key: key.to_string(),
             sent,
             shown,
@@ -162,13 +166,10 @@ fn board_send_cli(
 }
 
 fn board_choice_title(app: &App, n: usize) -> String {
-    let name = crate::core::app::work::names::session_name(app, n)
+    let name = names::session_name(app, n)
         .map(|s| format!(" · {s}"))
         .unwrap_or_default();
-    format!(
-        "session {n}{name} · {}",
-        crate::core::app::board::board_state_name(app, n)
-    )
+    format!("session {n}{name} · {}", board::board_state_name(app, n))
 }
 
 #[cfg(test)]

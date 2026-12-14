@@ -1,7 +1,9 @@
 //! What the library tells its parent (COMP-3, ADR 0008): the library changes its own fields; an
 //! out-message is for what it cannot reach, and its commands go up as `Out::Do`.
 use super::msg::{Asked, Cmd};
+use crate::core::shared;
 use crate::core::shared::{FileOp, Place, Refusal, Ticket};
+use crate::text::field::Typed;
 use std::path::PathBuf;
 
 /// An out-message of the library.
@@ -60,7 +62,7 @@ pub enum Out {
     /// The look watches paths that it did not know.
     Watched,
     /// What a look changed.
-    Seen(crate::core::shared::Changed),
+    Seen(shared::Changed),
     /// The paths whose branch no look has told yet.
     Unknown(Vec<PathBuf>),
     /// The read of the other version of the open document has this ticket.
@@ -92,7 +94,7 @@ pub enum Out {
         base: Option<String>,
     },
     /// What a key or a paste did in the field of the question about a file (TEXT-1).
-    Typed(crate::text::field::Typed),
+    Typed(Typed),
 }
 
 impl Out {

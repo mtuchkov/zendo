@@ -2,6 +2,10 @@
 use super::{App, Block, Cache, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown, theme};
 use crate::docs::tree::{Kind, Row, View};
 use std::path::PathBuf;
+use crate::core::tree;
+use crate::core::app::info;
+use crate::keys::Pane;
+use std::rc::Rc;
 
 /// Where the parts of the tree pane are in its area, and its rows: the same for `update`, which
 /// keeps the selection in the rows and in the view, and for the draw (LAYOUT-2).
@@ -13,11 +17,11 @@ pub struct TreePlan {
     pub body: Rect,
     pub foot_area: Rect,
     pub foot: Vec<Line<'static>>,
-    pub rows: std::rc::Rc<[Row]>,
+    pub rows: Rc<[Row]>,
 }
 
 pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
-    let t = crate::core::app::info::theme(app);
+    let t = info::theme(app);
     // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
     let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
     let w = inner.width as usize;
@@ -64,7 +68,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
             // FILES-79: the walk of the text files runs on a thread.
             View::Text | View::Worktree if tree.walking => "Reading the files…".to_string(),
             View::Text => "No text files.".to_string(),
-            View::Docs => format!("No .md files under a docs folder.{}", app.keys.key(crate::keys::Pane::Tree, "view").map(|k| format!(" Press {k} to show all.")).unwrap_or_default()),
+            View::Docs => format!("No .md files under a docs folder.{}", app.keys.key(Pane::Tree, "view").map(|k| format!(" Press {k} to show all.")).unwrap_or_default()),
             View::Structure => "No main materials. Mark entries with main = true in project-structure.toml.".to_string(),
             // SESSIONS-23: agent session 0 works in the main checkout.
             View::Worktree if tree.main_checkout => "Agent session 0 works in the main checkout: it has no worktree.".to_string(),
@@ -79,8 +83,8 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
             View::WorktreeChanged if tree.scanning => format!("Reading the changes against {}…", tree.base.unwrap_or("the base")),
             View::WorktreeChanged => format!("No changes against {}.", tree.base.unwrap_or("the base")),
             // NOTE-36: the notes are not read yet.
-            View::Notes if crate::core::app::info::waits_for_notes(app) => "Reading the notes…".to_string(),
-            View::Notes => format!("No notes yet.{}", app.keys.key(crate::keys::Pane::Tree, "new_note").map(|k| format!(" Press {k}.")).unwrap_or_default()),
+            View::Notes if info::waits_for_notes(app) => "Reading the notes…".to_string(),
+            View::Notes => format!("No notes yet.{}", app.keys.key(Pane::Tree, "new_note").map(|k| format!(" Press {k}.")).unwrap_or_default()),
         };
         f.render_widget(Paragraph::new(markdown::wrap(vec![Span::styled(msg, dim)], w.saturating_sub(1), " ", " ")), body);
         return;
@@ -102,7 +106,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
 }
 
 /// The footer: what the selected item is, and the start of its rules for Claude.
-fn tree_foot(app: &App, tree: &crate::core::tree::View, t: &Theme, w: usize) -> Vec<Line<'static>> {
+fn tree_foot(app: &App, tree: &tree::View, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let dim = Style::new().fg(t.dim);
     let mut foot: Vec<Line> = Vec::new();
     let fw = w.saturating_sub(2);
@@ -112,14 +116,14 @@ fn tree_foot(app: &App, tree: &crate::core::tree::View, t: &Theme, w: usize) -> 
     let rules = &tree.rules;
     if let Some(last) = rules.last() {
         let first = last.trim().split(['\n', '.']).next().unwrap_or("").trim();
-        let text = format!("for {}: {first}{}", crate::core::app::info::names(app).agent, if rules.len() > 1 { format!(" (+{} more)", rules.len() - 1) } else { String::new() });
+        let text = format!("for {}: {first}{}", info::names(app).agent, if rules.len() > 1 { format!(" (+{} more)", rules.len() - 1) } else { String::new() });
         foot.extend(markdown::wrap(vec![Span::styled(text, dim.add_modifier(Modifier::ITALIC))], fw, " ", " ").into_iter().take(2));
     }
     foot
 }
 
 /// The footer of a worktree view: the recap of the whole diff of the worktree (FILES-28).
-fn worktree_foot(app: &App, tree: &crate::core::tree::View, t: &Theme, w: usize) -> Vec<Line<'static>> {
+fn worktree_foot(app: &App, tree: &tree::View, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let dim = Style::new().fg(t.dim);
     let Some(wt) = tree.worktree.as_ref().map(|p| p.display().to_string()) else { return Vec::new() };
     let recap = app.state.files.get(&wt).and_then(|f| f.recap.as_ref());
@@ -137,11 +141,11 @@ fn worktree_foot(app: &App, tree: &crate::core::tree::View, t: &Theme, w: usize)
 }
 
 /// The head line: the project and the view, or the file name filter while it is on.
-fn tree_head(f: &mut Frame, app: &App, tree: &crate::core::tree::View, fr: &mut Cache, t: &Theme, head: Rect, n: usize) {
+fn tree_head(f: &mut Frame, app: &App, tree: &tree::View, fr: &mut Cache, t: &Theme, head: Rect, n: usize) {
     let dim = Style::new().fg(t.dim);
     let w = head.width as usize;
     if let Some(q) = tree.filter.cloned() {
-        let count = if q.trim().is_empty() { format!("{}esc", app.keys.hint(crate::keys::Pane::List, "open", " open · ")) } else { format!("{n} · esc") };
+        let count = if q.trim().is_empty() { format!("{}esc", app.keys.hint(Pane::List, "open", " open · ")) } else { format!("{n} · esc") };
         let room = (w.saturating_sub(9 + count.width())).max(1);
         // A long filter shows its end; the cursor stays in the field.
         let (text, x) = if q.width() > room {
@@ -167,7 +171,7 @@ fn tree_head(f: &mut Frame, app: &App, tree: &crate::core::tree::View, fr: &mut 
         None => format!("FILES · {}", tree.files.len()),
     };
     let name = view_name(tree);
-    let key = format!(" · {}", app.keys.first(crate::keys::Pane::Tree, "view"));
+    let key = format!(" · {}", app.keys.first(Pane::Tree, "view"));
     let filt = format!("{name}{key}");
     // The name of the project ends with `…` before it touches the name of the view.
     let room = w.saturating_sub(1 + filt.width() + 1);
@@ -176,7 +180,7 @@ fn tree_head(f: &mut Frame, app: &App, tree: &crate::core::tree::View, fr: &mut 
     let at = Rect { x: head.right().saturating_sub(filt.width() as u16), width: (name.width() as u16).min(head.width), ..head };
     // FILES-91: the name of the worktree changed view takes two clicks; after the first it is a button.
     let changed = tree.changes_shown.is_some();
-    let style = if crate::core::app::info::base_armed(app) { Style::new().fg(t.bg).bg(t.acc2) } else { dim };
+    let style = if info::base_armed(app) { Style::new().fg(t.bg).bg(t.acc2) } else { dim };
     f.render_widget(Paragraph::new(Line::styled(name, style)), at);
     f.render_widget(Paragraph::new(Line::styled(key.clone(), dim)), Rect { x: at.right(), width: key.width() as u16, ..head }.intersection(head));
     fr.tree_base = changed.then_some(at);
@@ -184,7 +188,7 @@ fn tree_head(f: &mut Frame, app: &App, tree: &crate::core::tree::View, fr: &mut 
 
 /// The name of the view in the head of the tree; the worktree changed view names its base
 /// (FILES-96).
-fn view_name(tree: &crate::core::tree::View) -> String {
+fn view_name(tree: &tree::View) -> String {
     match tree.base.filter(|_| tree.view == View::WorktreeChanged) {
         Some(base) => format!("{} vs {base}", tree.label),
         None => tree.label.to_string(),
@@ -213,7 +217,7 @@ fn shorten_left(text: &str, room: usize) -> String {
 
 /// The letter of the change of a file of the worktree changed view, the place that its move
 /// leads to, and the text and the button of that move (FILES-83 to FILES-85).
-fn change_of(tree: &crate::core::tree::View, row: &Row) -> Option<(char, Option<PathBuf>, String)> {
+fn change_of(tree: &tree::View, row: &Row) -> Option<(char, Option<PathBuf>, String)> {
     let change = tree.changes.get(&row.rel).filter(|_| row.kind == Kind::File)?;
     let short = |p: &PathBuf| tree.worktree.as_ref().and_then(|wt| p.strip_prefix(wt).ok()).unwrap_or(p).display().to_string();
     Some(match (&change.to, &change.from) {
@@ -225,7 +229,7 @@ fn change_of(tree: &crate::core::tree::View, row: &Row) -> Option<(char, Option<
 
 /// One row: the indent, the icon (or the letter of a change), the name, and `Δ` for a file that
 /// changed; and the column of the button of a move, with the place that it leads to.
-fn tree_line(app: &App, tree: &crate::core::tree::View, t: &Theme, row: &Row, is_current: bool, w: usize) -> (Line<'static>, Option<(u16, PathBuf)>) {
+fn tree_line(app: &App, tree: &tree::View, t: &Theme, row: &Row, is_current: bool, w: usize) -> (Line<'static>, Option<(u16, PathBuf)>) {
     let change = change_of(tree, row);
     let indent = "  ".repeat(row.depth);
     let (icon, name_style) = match row.kind {

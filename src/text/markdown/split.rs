@@ -3,18 +3,22 @@
 use super::{Cuts, Fence, HashMap, Inked, Logical, Mark, Pieces, Rendered, Renderer, bullet, code_lines, code_pieces, count_words, heading, is_rule, join, lines_of, starts, table_at};
 use std::ops::Range;
 use std::sync::Arc;
+use std::mem;
+use std::rc::Rc;
+#[cfg(test)]
+use std::cell;
 
 #[cfg(test)]
 thread_local! {
     /// The renders of markdown, of code and of diffs on this thread: a test sees that the view
     /// calls none (VIEW-4).
-    static RENDERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static RENDERS: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The renders of markdown, of code and of diffs on this thread so far, for a test (S81-83).
 #[cfg(test)]
 pub(crate) fn renders() -> usize {
-    RENDERS.with(std::cell::Cell::get)
+    RENDERS.with(cell::Cell::get)
 }
 
 /// One more render on this thread, for a test (VIEW-4).
@@ -148,7 +152,7 @@ impl Parse {
 /// Write mode of `src` block by block, with the line `raw` as source: `block` renders one block
 /// from the state at its start (the view keeps them in its cache), and the blocks put together are
 /// `render_live` of the whole (DOC-7): a move of the cursor to another line renders two blocks.
-pub fn render_live_blocks(src: &[(String, Mark)], raw: Option<usize>, mut block: impl FnMut(&[(String, Mark)], Parse, Option<usize>) -> std::rc::Rc<(Rendered, Parse)>) -> Rendered {
+pub fn render_live_blocks(src: &[(String, Mark)], raw: Option<usize>, mut block: impl FnMut(&[(String, Mark)], Parse, Option<usize>) -> Rc<(Rendered, Parse)>) -> Rendered {
     let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
     let mut at = Parse::start(true);
     for range in blocks(src) {
@@ -238,10 +242,10 @@ pub(super) fn skim_from(src: &[(String, Mark)], width: usize, at: &Parse, known:
 /// least but the cells of a table, from the state `at`, with the colors `code` of their code; the
 /// state at their end with no fence, and whether a fence is open there.
 pub(super) fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Inked, Parse, bool) {
-    let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(std::mem::replace(n, *n + l.n))).collect();
+    let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(mem::replace(n, *n + l.n))).collect();
     let mut starts = Vec::new();
     // The cursor line in write mode, as an index of the logical lines.
-    let raw_line = raw_line.and_then(|r| logicals.iter().scan(0, |seen, l| Some(std::mem::replace(seen, *seen + l.n) + l.n)).position(|seen| seen > r));
+    let raw_line = raw_line.and_then(|r| logicals.iter().scan(0, |seen, l| Some(mem::replace(seen, *seen + l.n) + l.n)).position(|seen| seen > r));
     let mut r = Renderer { width, skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new(), front_rows: Vec::new() };
     let mut rows = Vec::with_capacity(src.len());
     let mut skip_until = 0;

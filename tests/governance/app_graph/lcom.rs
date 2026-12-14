@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 
+use syn::visit;
 use syn::visit::Visit;
 
 /// A method with a receiver: the fields of `self` that it uses and the methods of `self` that it
@@ -27,14 +28,14 @@ impl<'ast> Visit<'ast> for Method {
                 syn::Member::Unnamed(index) => index.index.to_string(),
             });
         }
-        syn::visit::visit_expr_field(self, field);
+        visit::visit_expr_field(self, field);
     }
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         if is_self(&call.receiver) {
             self.calls.insert(call.method.to_string());
         }
-        syn::visit::visit_expr_method_call(self, call);
+        visit::visit_expr_method_call(self, call);
     }
 
     // `Self::name(self, ...)` calls a method too.
@@ -45,7 +46,7 @@ impl<'ast> Visit<'ast> for Method {
         {
             self.calls.insert(name.ident.to_string());
         }
-        syn::visit::visit_expr_call(self, call);
+        visit::visit_expr_call(self, call);
     }
 }
 

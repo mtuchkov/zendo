@@ -2,6 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use crate::repo;
+use crate::docs::{disk, tree};
+use crate::text::highlight;
 
 /// The files of one extension that the search reads at most to find one that is text.
 const TRIES: usize = 3;
@@ -24,21 +27,21 @@ enum Seen {
 /// hidden file, a file without an extension and a file of data do not count. Outside a repository,
 /// none: a folder such as the home folder has no language of its own (SYNTAX-1, SYNTAX-12).
 pub fn uncovered(root: &Path, declined: &[String]) -> Vec<String> {
-    uncovered_with(root, declined, crate::text::highlight::knows)
+    uncovered_with(root, declined, highlight::knows)
 }
 
 /// `uncovered` with `knows`, which tells whether a syntax covers an extension.
 fn uncovered_with(root: &Path, declined: &[String], knows: impl Fn(&str) -> bool) -> Vec<String> {
-    if !crate::repo::is_repo(root) {
+    if !repo::is_repo(root) {
         return Vec::new();
     }
     let declined: BTreeSet<String> = declined.iter().map(|d| d.trim_start_matches('.').to_lowercase()).collect();
     let mut seen: BTreeMap<String, Seen> = BTreeMap::new();
-    for rel in crate::docs::disk::repo_files(root) {
+    for rel in disk::repo_files(root) {
         let Some(ext) = rel.extension().map(|e| e.to_string_lossy().to_lowercase()) else { continue };
         let now = *seen.entry(ext.clone()).or_insert_with(|| if declined.contains(&ext) || DATA.contains(&ext.as_str()) || knows(&ext) { Seen::Skip } else { Seen::Binary(0) });
         if let Seen::Binary(tries) = now {
-            let next = if crate::docs::tree::is_text(&root.join(&rel)) { Seen::Text } else if tries + 1 >= TRIES { Seen::Skip } else { Seen::Binary(tries + 1) };
+            let next = if tree::is_text(&root.join(&rel)) { Seen::Text } else if tries + 1 >= TRIES { Seen::Skip } else { Seen::Binary(tries + 1) };
             seen.insert(ext, next);
         }
     }

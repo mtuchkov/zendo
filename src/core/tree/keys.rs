@@ -1,7 +1,8 @@
 //! The keys of the file tree that change only the tree: the moves in the tree and its name filter.
 use super::{FileTree, FilterKey, Picked};
-use crate::docs::tree::Kind;
-use crate::keys::TreeAct as TreeKey;
+use crate::docs::tree;
+use crate::docs::tree::{ChangeKind, Kind};
+use crate::keys::{ListAct, TreeAct as TreeKey};
 use crate::text::field::{Field, Typed};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
@@ -20,8 +21,7 @@ impl FileTree {
             }
             // FILES-86: enter on the old place of a move opens the file at its new place.
             Kind::File
-                if let Some(crate::docs::tree::ChangeKind::MovedTo(to)) =
-                    self.tree.change(&row.rel).cloned() =>
+                if let Some(ChangeKind::MovedTo(to)) = self.tree.change(&row.rel).cloned() =>
             {
                 self.tree.reveal(&to);
                 Picked::File(to)
@@ -44,7 +44,7 @@ impl FileTree {
         let rows = self.tree.rows();
         let sel = self.tree.sel;
         let row = rows.get(sel);
-        let notes = self.tree.view == crate::docs::tree::View::Notes;
+        let notes = self.tree.view == tree::View::Notes;
         match act {
             TreeKey::Down | TreeKey::Up | TreeKey::Top | TreeKey::Bottom => {
                 self.move_in_tree(act, &rows)
@@ -84,7 +84,7 @@ impl FileTree {
     }
 
     /// `j`, `k`, `g`, `G`: the selection moves, over the heads of the Notes view.
-    fn move_in_tree(&mut self, act: TreeKey, rows: &[crate::docs::tree::Row]) {
+    fn move_in_tree(&mut self, act: TreeKey, rows: &[tree::Row]) {
         let n = rows.len();
         if n == 0 {
             return;
@@ -102,14 +102,10 @@ impl FileTree {
 
     /// Typing in the file name filter of the tree.
     /// `act` is the action of the key in `[list]`; `esc` is fixed (PANES-48).
-    pub(super) fn key_filter(
-        &mut self,
-        k: KeyEvent,
-        act: Option<crate::keys::ListAct>,
-    ) -> FilterKey {
+    pub(super) fn key_filter(&mut self, k: KeyEvent, act: Option<ListAct>) -> FilterKey {
         let hidden = self.selection_hidden();
         self.wheeled = None;
-        if hidden && matches!(act, Some(crate::keys::ListAct::Open)) {
+        if hidden && matches!(act, Some(ListAct::Open)) {
             return FilterKey::Done;
         }
         let last = self.tree.rows().len().saturating_sub(1);
@@ -126,32 +122,32 @@ impl FileTree {
                 }
             }
             // The keys of the files work on the selected match too.
-            (_, Some(crate::keys::ListAct::Rename)) => {
+            (_, Some(ListAct::Rename)) => {
                 return FilterKey::File {
                     rel: self.tree_file(),
                     what: 'r',
                 };
             }
-            (_, Some(crate::keys::ListAct::Delete)) => {
+            (_, Some(ListAct::Delete)) => {
                 return FilterKey::File {
                     rel: self.tree_file(),
                     what: 'd',
                 };
             }
-            (_, Some(crate::keys::ListAct::Open)) => {
+            (_, Some(ListAct::Open)) => {
                 let picked = self.tree.rows().get(self.tree.sel).map(|r| r.rel.clone());
                 self.tree.find = None;
                 if let Some(rel) = picked.filter(|r| !self.tree.deleted.contains(r)) {
                     return FilterKey::Open(rel);
                 }
             }
-            (_, Some(crate::keys::ListAct::CloseFilter)) if empty => self.tree.find = None,
-            (_, Some(crate::keys::ListAct::Down)) => self.tree.sel = (self.tree.sel + 1).min(last),
-            (_, Some(crate::keys::ListAct::Up)) => self.tree.sel = self.tree.sel.saturating_sub(1),
+            (_, Some(ListAct::CloseFilter)) if empty => self.tree.find = None,
+            (_, Some(ListAct::Down)) => self.tree.sel = (self.tree.sel + 1).min(last),
+            (_, Some(ListAct::Up)) => self.tree.sel = self.tree.sel.saturating_sub(1),
             // FILES-67: `[.*]` of the filter.
-            (_, Some(crate::keys::ListAct::Regex)) => self.toggle_filter_regex(),
+            (_, Some(ListAct::Regex)) => self.toggle_filter_regex(),
             // FIND-71: the filter has one order.
-            (_, Some(crate::keys::ListAct::Sort)) => {}
+            (_, Some(ListAct::Sort)) => {}
             _ => {
                 if self
                     .tree

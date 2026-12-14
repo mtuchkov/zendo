@@ -6,6 +6,7 @@ use super::drums::{Hit, Kick, Vinyl};
 use super::dsp::{samples, Pool, Rng};
 use super::piano::{Bass, Chime, Piano};
 use super::room::Room;
+use std::f32::consts::TAU;
 
 /// The time of the music: 72 BPM, four sixteenths to a beat.
 pub(crate) const BEAT: f32 = 60.0 / 72.0;
@@ -120,7 +121,7 @@ impl Band {
             10 if rng.chance(0.6) => (&chord_of(beat.bar).keys[1..], 0.022, BEAT, 0.05),
             _ => return,
         };
-        let (rate, wow) = (self.rate, 7.0 * (beat.time * std::f32::consts::TAU * 0.27).sin());
+        let (rate, wow) = (self.rate, 7.0 * (beat.time * TAU * 0.27).sin());
         notes.iter().enumerate().for_each(|(i, &n)| {
             let wait = swing + samples(i as f32 * gap, rate);
             self.piano.play(|v| v.start(rate, n, wait, dur, vel, wow));

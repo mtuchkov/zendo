@@ -4,6 +4,10 @@ use super::{
     App, CHAT_MARK, Cmd, Commands, Focus, Item, Mode, Place, Refreeze, StepOutput, Ticket, ToolUse,
     Why, chips,
 };
+use crate::core::app::{ComposerMsg, Task, ViewMsg, events, files, info, overlays};
+use crate::core::{agent, app, side, transcript};
+use crate::docs::disk;
+use std::path::PathBuf;
 
 #[path = "steps_model.rs"]
 mod model;
@@ -16,7 +20,7 @@ pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((item, step)) = step_at_cursor(app) else {
         return false;
     };
-    let key = crate::core::app::info::key(app);
+    let key = info::key(app);
     if !matches!(
         app.agent
             .threads()
@@ -26,16 +30,16 @@ pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
     ) {
         return false;
     }
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }),
+        agent::Msg::Transcript(transcript::Msg::Step { key, item, step }),
     );
     // The rows below the step move: the transcript freezes the new ones (PANES-56).
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::View(crate::core::app::ViewMsg::Refreeze(Refreeze::Step)),
+        agent::Msg::View(ViewMsg::Refreeze(Refreeze::Step)),
     );
     true
 }
@@ -67,10 +71,10 @@ pub fn open_step_file(
     else {
         return;
     };
-    Cmd::cancel(crate::core::app::Task::Step, replaced)
+    Cmd::cancel(Task::Step, replaced)
         .into_iter()
         .for_each(|cancel| cmds.push(cancel));
-    let source = crate::docs::disk::Source::File(app.cfg.root.join(&place));
+    let source = disk::Source::File(app.cfg.root.join(&place));
     cmds.push(Cmd::Read {
         why: Why::Step {
             place,
@@ -90,7 +94,7 @@ pub(crate) fn drop_step_read(app: &mut App, cmds: &mut Commands) {
     let StepOut::Cancelled(waited) = app.step_read.update(StepMsg::Cancel) else {
         return;
     };
-    Cmd::cancel(crate::core::app::Task::Step, waited)
+    Cmd::cancel(Task::Step, waited)
         .into_iter()
         .for_each(|cancel| cmds.push(cancel));
 }
@@ -108,11 +112,11 @@ pub(crate) fn step_read(
         return;
     }
     if !there {
-        return crate::core::app::info::flash(app, format!("{place} is not a file here"));
+        return info::flash(app, format!("{place} is not a file here"));
     }
-    crate::core::app::files::open_file(app, cmds, app.cfg.root.join(&place));
+    files::open_file(app, cmds, app.cfg.root.join(&place));
     if let Some(l) = line {
-        crate::core::app::files::when_open(
+        files::when_open(
             app,
             cmds,
             Place::Step {
@@ -148,14 +152,14 @@ pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
     let label = super::chat::label_of(super::chat::input(
         app,
         cmds,
-        crate::core::app::ComposerMsg::AddChip {
+        ComposerMsg::AddChip {
             base,
             context: Some(ctx),
             attach: None,
             at_end: true,
         },
     ));
-    crate::core::app::info::flash(
+    info::flash(
         app,
         format!(
             "{} is in the chat",
@@ -173,13 +177,7 @@ fn step_at_cursor(app: &App) -> Option<(usize, Option<usize>)> {
 
 /// The step `j` of the item `item` of the thread on screen.
 fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
-    match app
-        .agent
-        .threads()
-        .get(&crate::core::app::info::key(app))?
-        .items
-        .get(item)?
-    {
+    match app.agent.threads().get(&info::key(app))?.items.get(item)? {
         Item::Tools { uses, .. } => uses.get(j),
         _ => None,
     }
@@ -221,13 +219,13 @@ fn step_file_at(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct View {
     session: usize,
-    doc: Option<std::path::PathBuf>,
+    doc: Option<PathBuf>,
     mode: Mode,
     focus: Focus,
     /// The stack of the overlays: it follows the open flags of their parts before each message
     /// and after it (`step::step`), so it holds them at the click and at the answer (A5R-61).
-    overlays: Vec<crate::core::app::Overlay>,
-    sides: [(crate::core::side::Side, bool); 4],
+    overlays: Vec<app::Overlay>,
+    sides: [(side::Side, bool); 4],
     tree: String,
     cli: Option<usize>,
 }
@@ -245,7 +243,7 @@ fn view_of(app: &App) -> View {
         mode: app.docs.writer().mode(),
         focus: app.focus,
         overlays: app.overlays.bottom_up().collect(),
-        sides: crate::core::app::overlays::sides_now(app),
+        sides: overlays::sides_now(app),
         tree: app.state.tree_view.clone(),
         cli: app.agent.cli().view(),
     }

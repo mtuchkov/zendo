@@ -4,12 +4,14 @@
 
 use std::path::{Path, PathBuf};
 use syn::visit::Visit;
+use std::{fs, iter};
+use syn::visit;
 
 const FILE_LINES: usize = 300;
 const FN_LINES: usize = 70;
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
-    for e in std::fs::read_dir(dir).unwrap().flatten() {
+    for e in fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
         if p.is_dir() {
             sources(&p, out);
@@ -63,7 +65,7 @@ fn body(lines: &[&str], block: &syn::Block, braces: bool) -> String {
     let first: String = chars(open.line).skip(from).collect();
     let last: String = chars(close.line).take(to).collect();
     let middle = lines[open.line..close.line - 1].iter().map(|line| (*line).to_string());
-    std::iter::once(first).chain(middle).chain(std::iter::once(last)).collect::<Vec<_>>().join("\n")
+    iter::once(first).chain(middle).chain(iter::once(last)).collect::<Vec<_>>().join("\n")
 }
 
 /// The functions of a file, each with the lines of code of its body without its braces, as clippy
@@ -87,24 +89,24 @@ impl Fns<'_> {
 impl<'ast> Visit<'ast> for Fns<'_> {
     fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
         self.count(&f.attrs, &f.sig, &f.block);
-        syn::visit::visit_item_fn(self, f);
+        visit::visit_item_fn(self, f);
     }
     fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
         self.count(&f.attrs, &f.sig, &f.block);
-        syn::visit::visit_impl_item_fn(self, f);
+        visit::visit_impl_item_fn(self, f);
     }
     fn visit_trait_item_fn(&mut self, f: &'ast syn::TraitItemFn) {
         if let Some(block) = &f.default {
             self.count(&f.attrs, &f.sig, block);
         }
-        syn::visit::visit_trait_item_fn(self, f);
+        visit::visit_trait_item_fn(self, f);
     }
     fn visit_item_mod(&mut self, m: &'ast syn::ItemMod) {
         let test = m.attrs.iter().any(|a| a.path().is_ident("cfg") && quote_of(a).contains("test"));
         if test && m.content.is_some() {
             self.inline_tests.push(m.ident.to_string());
         }
-        syn::visit::visit_item_mod(self, m);
+        visit::visit_item_mod(self, m);
     }
 }
 
@@ -147,7 +149,7 @@ fn code_files_and_functions_stay_small() {
         .iter()
         .flat_map(|p| {
             let rel = p.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap().display().to_string();
-            problems(&rel, &std::fs::read_to_string(p).unwrap())
+            problems(&rel, &fs::read_to_string(p).unwrap())
         })
         .collect();
     assert!(bad.is_empty(), "files over {FILE_LINES} lines of code, functions over {FN_LINES} lines of code, inline tests:\n{}", bad.join("\n"));

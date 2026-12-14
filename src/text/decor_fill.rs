@@ -5,6 +5,7 @@
 use super::{Arc, Ask, Carry, ChunkKinds, Decor, key, start_in, weight};
 use crate::text::highlight;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use crate::core::ui;
 
 /// What a fill of the cache did.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,7 +118,7 @@ fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, C
             return None;
         };
         // The text of the state names each of its parts: equal states have equal texts.
-        let end = crate::core::ui::stamp(format!("{next:?}"));
+        let end = ui::stamp(format!("{next:?}"));
         let kinds: ChunkKinds = Arc::new(kinds.iter().map(|row| row.iter().map(|(kind, text)| (text.chars().count(), *kind)).collect()).collect());
         let mut d = decor.lock().unwrap_or_else(PoisonError::into_inner);
         d.ends.put(key, Some(end), 1);

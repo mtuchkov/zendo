@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use crate::core::tabs::saved;
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct State {
@@ -63,7 +64,7 @@ pub struct State {
     /// The tabs of the note pane of each agent session; the active tab is its last document
     /// (TABS-3, TABS-13).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub session_tabs: BTreeMap<usize, crate::core::tabs::saved::Saved>,
+    pub session_tabs: BTreeMap<usize, saved::Saved>,
     /// The name of each Claude session that has one, keyed by its session ID (NAMES-3).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub names: BTreeMap<String, String>,
@@ -97,7 +98,7 @@ pub struct DraftChip {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub file: Option<std::path::PathBuf>,
+    pub file: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub image: bool,
 }

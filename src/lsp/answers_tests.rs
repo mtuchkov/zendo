@@ -3,7 +3,7 @@
 
 use super::{Encoding, Place, files, hover_text, places};
 use serde_json::json;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The lines of the files of the tests: `b.rs` has `漢` before its names.
 fn lines(path: &Path, line: usize) -> Option<String> {
@@ -86,7 +86,7 @@ fn the_files_of_the_places_give_the_text_of_their_lines() {
         {"uri": "file:///r/d.rs", "range": range(1, 0)},
         {"targetUri": "file:///r/c.rs", "targetSelectionRange": range(2, 2)},
     ]);
-    assert_eq!(files(&list), [std::path::PathBuf::from("/r/c.rs"), std::path::PathBuf::from("/r/d.rs")]);
+    assert_eq!(files(&list), [PathBuf::from("/r/c.rs"), PathBuf::from("/r/d.rs")]);
     let one = json!({"uri": "file:///r/b.rs", "range": range(1, 0)});
     assert_eq!(places(&one, Encoding::Utf8, &lines)[0].text, "    漢 Store");
 }

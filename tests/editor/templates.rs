@@ -4,7 +4,10 @@
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
-use zendo::core::app::Focus;
+use std::fs;
+use zendo::core::app::{Focus, info};
+use zendo::core::editor::Mode;
+use zendo::core::tree;
 
 const STRUCTURE: &str = "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\ntemplate = \"docs/templates/spec.md\"\n";
 const TEMPLATE: &str =
@@ -35,17 +38,17 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
         .iter()
         .position(|r| r.rel.ends_with("docs/specs"))
         .expect("the specs row");
-    a.tree(zendo::core::tree::Msg::SelectRow(row));
+    a.tree(tree::Msg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
-    let text = std::fs::read_to_string(root.join("docs/specs/audit-log.md")).unwrap();
+    let text = fs::read_to_string(root.join("docs/specs/audit-log.md")).unwrap();
     assert!(text.starts_with("---\nstatus: draft\n---"), "{text}");
     assert!(
         text.contains("# Audit log\n") && text.contains("## Requirements"),
         "{text}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CLAUDE-25: ctrl-t in the chat suggests only templates; tab adds one as a chip with its use.
@@ -56,7 +59,7 @@ async fn ctrl_t_suggests_only_templates() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 't');
-    let hits: Vec<String> = zendo::core::app::info::composer(&a)
+    let hits: Vec<String> = info::composer(&a)
         .at()
         .as_ref()
         .expect("the suggestions")
@@ -71,18 +74,15 @@ async fn ctrl_t_suggests_only_templates() {
     );
     typ(&mut a, "spec");
     key(&mut a, KeyCode::Tab);
-    assert!(zendo::core::app::info::composer(&a).at().is_none());
-    let chip = zendo::core::app::info::composer(&a)
-        .chips()
-        .last()
-        .expect("a chip");
+    assert!(info::composer(&a).at().is_none());
+    let chip = info::composer(&a).chips().last().expect("a chip");
     let ctx = chip.context.as_deref().unwrap_or_default();
     assert!(
         ctx.contains("docs/templates/spec.md") && ctx.contains("docs/specs"),
         "{ctx}"
     );
     assert!(chip.attach.is_some());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-19, DOC-12: write mode of a new file of the tree is on the new file, also while another
@@ -102,7 +102,7 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
         .iter()
         .position(|r| r.rel.ends_with("docs/specs"))
         .expect("the specs row");
-    a.tree(zendo::core::tree::Msg::SelectRow(row));
+    a.tree(tree::Msg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
@@ -110,9 +110,9 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     let new = root.join("docs/specs/audit-log.md");
     assert_eq!(
         (a.docs.writer().mode(), a.docs.writer().path()),
-        (zendo::core::editor::Mode::Write, Some(&new)),
+        (Mode::Write, Some(&new)),
         "write mode on the new file"
     );
     assert_eq!(a.docs.library_view().current, Some(&new));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

@@ -7,11 +7,19 @@ use common::lsp::{Mock, click_on, location, mock, read_cursor, ready, rust, uri}
 use common::{draw, key, typ, until, until_mut};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::find::FindMode;
 use zendo::core::app::overlays::Overlay;
 use zendo::runtime::Driver as App;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use std::fs;
+use zendo::core::{app, lsp as core_lsp, ui};
+use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
+use zendo::core::app::code_nav::{hover, occurrences as code_nav_occurrences};
+use zendo::core::lsp::{LspCmd, SETTLE};
+use zendo::lsp::client;
 
 /// `src/main.rs` of the searches: `Store` on line 4, `open` defined on line 8 and called on lines
 /// 5 and 11.
@@ -23,8 +31,8 @@ fn searches(name: &str, answers: impl Fn(&Path) -> Vec<Value>, extra: Value) -> 
     let p = mock(name, |_| Vec::new());
     let mut script = json!({"answers": answers(&p.root), "log": p.dir.join("log")});
     script.as_object_mut().unwrap().extend(extra.as_object().cloned().unwrap_or_default());
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    std::fs::write(p.root.join("src/main.rs"), CALLS).unwrap();
+    fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    fs::write(p.root.join("src/main.rs"), CALLS).unwrap();
     p
 }
 
@@ -76,7 +84,7 @@ fn rows(a: &App) -> Vec<(String, String, usize)> {
 }
 
 /// The file of the preview of the find panel, and the line that its rows are rendered around.
-fn find_preview(a: &App) -> Option<(std::path::PathBuf, usize)> {
+fn find_preview(a: &App) -> Option<(PathBuf, usize)> {
     let preview = a.docs.find_view().preview?;
     Some((preview.note.path.clone(), preview.rows?.1))
 }
@@ -142,7 +150,7 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     key(&mut a, KeyCode::Enter);
     a.tick();
     assert!(!a.overlays.has(Overlay::Find), "enter closed the panel");
-    until(&mut a, "the landing on the line 6", |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
+    until(&mut a, "the landing on the line 6", |a| jumps::landing(a) == Some(6)).await;
     assert_eq!(read_cursor(&mut a), (5, 4), "the first call, in `main`");
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
     assert!(a.overlays.has(Overlay::Find) && a.docs.find_view().tab.is_none());
@@ -192,7 +200,7 @@ async fn the_calls_go_one_level_at_a_time() {
     until(&mut a, "the Symbols tab", symbols_tab).await;
     key(&mut a, KeyCode::Enter);
     a.tick();
-    until(&mut a, "the landing on the line 6", |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
+    until(&mut a, "the landing on the line 6", |a| jumps::landing(a) == Some(6)).await;
     let prepared = |p: &Mock| p.log().iter().filter(|m| m["method"] == "textDocument/prepareCallHierarchy").count();
     assert_eq!(prepared(&p), 1);
     g(&mut a, 'c');
@@ -216,7 +224,7 @@ async fn an_edit_ends_the_place_of_a_call() {
     until(&mut a, "the Symbols tab", symbols_tab).await;
     key(&mut a, KeyCode::Enter);
     a.tick();
-    until(&mut a, "the landing on the line 6", |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
+    until(&mut a, "the landing on the line 6", |a| jumps::landing(a) == Some(6)).await;
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
     typ(&mut a, "z");
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
@@ -241,21 +249,21 @@ async fn cursor_comes(a: &mut App, want: (usize, usize)) {
 }
 
 /// The screen of 120 by 30 as cells.
-fn frame(a: &mut App) -> ratatui::buffer::Buffer {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+fn frame(a: &mut App) -> Buffer {
+    let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     term.backend().buffer().clone()
 }
 
 /// The row of the frame that shows `text`, and the cell of its first char.
-fn place_of(buf: &ratatui::buffer::Buffer, text: &str) -> (u16, u16) {
+fn place_of(buf: &Buffer, text: &str) -> (u16, u16) {
     let rows: Vec<String> = (0..buf.area.height).map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
     let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
     (rows[y][..rows[y].find(text).unwrap()].chars().count() as u16, y as u16)
 }
 
 /// The rows of the frame as text.
-fn texts(buf: &ratatui::buffer::Buffer) -> Vec<String> {
+fn texts(buf: &Buffer) -> Vec<String> {
     (0..buf.area.height).map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect()
 }
 
@@ -267,7 +275,7 @@ fn occurrences(name: &str, extra: Value) -> Mock {
     let range = |from: u32| json!({"start": {"line": 1, "character": from}, "end": {"line": 1, "character": from + 1}});
     let result = json!([{"range": range(8), "kind": 3}, {"range": range(15), "kind": 3}, {"range": range(25), "kind": 2}]);
     let p = searches(name, move |_| vec![json!({"method": "textDocument/documentHighlight", "file": "src/main.rs", "line": 1, "result": result.clone()})], extra);
-    std::fs::write(p.root.join("src/main.rs"), OCCURRENCES).unwrap();
+    fs::write(p.root.join("src/main.rs"), OCCURRENCES).unwrap();
     p
 }
 
@@ -281,23 +289,23 @@ async fn the_occurrences_of_a_name_have_a_background() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     let before = texts(&frame(&mut a));
-    let due = zendo::core::app::wake::timers(&a).into_iter().find(|(name, _)| *name == "occurrences").and_then(|(_, at)| at);
+    let due = wake::timers(&a).into_iter().find(|(name, _)| *name == "occurrences").and_then(|(_, at)| at);
     assert_eq!(due, Some(a.now().instant + Duration::from_millis(300)), "the rest has a wake 300 ms after the move");
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
+    until(&mut a, "the occurrences", |a| code_nav_occurrences::shows(a)).await;
     let buf = frame(&mut a);
-    let t = *zendo::core::app::info::theme(&a);
+    let t = *info::theme(&a);
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
     let bg = |dx: u16| buf[(x0 + dx, y)].bg;
-    assert_eq!(bg(11), zendo::core::ui::occurrence_bg(&t, true), "the second `x` is written: the selection color");
-    assert_eq!(bg(21), zendo::core::ui::occurrence_bg(&t, false), "the third `x` is read: the dim selection color");
-    assert_ne!(zendo::core::ui::occurrence_bg(&t, true), zendo::core::ui::occurrence_bg(&t, false));
+    assert_eq!(bg(11), ui::occurrence_bg(&t, true), "the second `x` is written: the selection color");
+    assert_eq!(bg(21), ui::occurrence_bg(&t, false), "the third `x` is read: the dim selection color");
+    assert_ne!(ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false));
     for dx in [4, 10, 12, 18, 19, 20, 22] {
-        assert!(![zendo::core::ui::occurrence_bg(&t, true), zendo::core::ui::occurrence_bg(&t, false)].contains(&bg(dx)), "the cell {dx} has no background of an occurrence");
+        assert!(![ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false)].contains(&bg(dx)), "the cell {dx} has no background of an occurrence");
     }
     assert_eq!(texts(&buf), before, "the text is the same");
     click_on(&mut a, "let x", 1, KeyModifiers::NONE);
-    assert!(!zendo::core::app::code_nav::occurrences::shows(&a), "the cursor left the name");
+    assert!(!code_nav_occurrences::shows(&a), "the cursor left the name");
 }
 
 // NAV-31, NAV-35: while the server reads the code, the rest of the cursor on a name asks nothing
@@ -310,19 +318,19 @@ async fn while_the_server_reads_the_code_no_occurrence_shows_and_the_tab_says_so
     // The clock moves only by the test, from before the handshake: a stall of the machine between
     // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
     a.freeze();
-    until(&mut a, "the server reads", |a| matches!(rust(a, &a.cfg.root), zendo::core::lsp::State::Reading { .. })).await;
+    until(&mut a, "the server reads", |a| matches!(rust(a, &a.cfg.root), core_lsp::State::Reading { .. })).await;
     a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     a.tick();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
-    assert!(zendo::core::app::wake::timers(&a).into_iter().all(|(name, at)| name != "occurrences" || at.is_none()), "no wake while it reads");
+    assert!(wake::timers(&a).into_iter().all(|(name, at)| name != "occurrences" || at.is_none()), "no wake while it reads");
     // The one step after the time of the rest asks nothing of the server.
     let now = a.now();
-    let at = zendo::core::app::At { instant: now.instant + Duration::from_millis(400), local: now.local };
-    let asks = a.commands_of(zendo::core::app::Msg::Tick, at).into_iter().filter(|cmd| matches!(cmd, zendo::core::app::Cmd::Lsp(zendo::core::lsp::LspCmd::Send(_, zendo::lsp::client::Cmd::Ask { kind: zendo::lsp::client::Kind::Highlights, .. })))).count();
+    let at = app::At { instant: now.instant + Duration::from_millis(400), local: now.local };
+    let asks = a.commands_of(app::Msg::Tick, at).into_iter().filter(|cmd| matches!(cmd, app::Cmd::Lsp(LspCmd::Send(_, client::Cmd::Ask { kind: client::Kind::Highlights, .. })))).count();
     assert_eq!(asks, 0, "nothing is asked");
     assert!(!p.log().iter().any(|m| m["method"] == "textDocument/documentHighlight"), "nothing went");
-    assert!(!zendo::core::app::code_nav::occurrences::shows(&a));
+    assert!(!code_nav_occurrences::shows(&a));
     g(&mut a, 's');
     assert!(symbols_tab(&a));
     let screen = draw(&mut a, 160, 30).join("\n");
@@ -359,15 +367,15 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
+    until(&mut a, "the occurrences", |a| code_nav_occurrences::shows(a)).await;
     let buf = frame(&mut a);
-    let t = *zendo::core::app::info::theme(&a);
+    let t = *info::theme(&a);
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
-    assert_eq!((buf[(x0 + 11, y)].bg, buf[(x0 + 21, y)].bg), (zendo::core::ui::occurrence_bg(&t, true), zendo::core::ui::occurrence_bg(&t, false)));
+    assert_eq!((buf[(x0 + 11, y)].bg, buf[(x0 + 21, y)].bg), (ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false)));
     press(&mut a, KeyCode::Char('y'), KeyModifiers::NONE);
-    assert!(!zendo::core::app::code_nav::occurrences::shows(&a), "the text changed");
+    assert!(!code_nav_occurrences::shows(&a), "the text changed");
 }
 
 // NAV-28: a selection keeps its color over an occurrence, in read mode and in write mode: the
@@ -386,12 +394,12 @@ async fn a_selection_keeps_its_color_over_an_occurrence() {
             press(&mut a, KeyCode::Left, KeyModifiers::SHIFT);
         }
         a.pass(Duration::from_millis(300));
-        until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
+        until(&mut a, "the occurrences", |a| code_nav_occurrences::shows(a)).await;
         let buf = frame(&mut a);
-        let t = *zendo::core::app::info::theme(&a);
+        let t = *info::theme(&a);
         let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
-        assert_eq!(buf[(x0 + 4, y)].bg, zendo::core::ui::occurrence_bg(&t, true), "the first `x`, a write outside the selection (write mode {write})");
-        assert_eq!(buf[(x0 + 21, y)].bg, zendo::core::ui::selection_bg(&t, false), "the selection over the third `x` (write mode {write})");
+        assert_eq!(buf[(x0 + 4, y)].bg, ui::occurrence_bg(&t, true), "the first `x`, a write outside the selection (write mode {write})");
+        assert_eq!(buf[(x0 + 21, y)].bg, ui::selection_bg(&t, false), "the selection over the third `x` (write mode {write})");
     }
 }
 
@@ -403,10 +411,10 @@ async fn an_overlay_takes_the_occurrences_away() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
+    until(&mut a, "the occurrences", |a| code_nav_occurrences::shows(a)).await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
     assert!(a.overlays.has(Overlay::Find));
-    assert!(!zendo::core::app::code_nav::occurrences::shows(&a), "the find panel stands over the code");
+    assert!(!code_nav_occurrences::shows(&a), "the find panel stands over the code");
 }
 
 // NAV-29: the request of the symbols of the project that waits is cancelled when the panel closes.
@@ -453,10 +461,10 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     // The clock moves only by the test: the end of the first indexing comes when the test says.
     a.freeze();
     a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(zendo::core::app::Focus::Note);
-    let indexing = |a: &App| zendo::core::app::lsp::indexing(a, None);
+    a.focus_on(Focus::Note);
+    let indexing = |a: &App| app_lsp::indexing(a, None);
     until(&mut a, "the works of the first indexing end", |a| rust(a, &a.cfg.root) == State::Ready && indexing(a).is_some()).await;
-    a.pass(zendo::core::lsp::SETTLE);
+    a.pass(SETTLE);
     a.tick();
     assert_eq!(indexing(&a), None, "the first indexing is over");
     draw(&mut a, 120, 30);
@@ -465,14 +473,14 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     key(&mut a, KeyCode::Esc);
     let checking = |a: &App| matches!(rust(a, &a.cfg.root), State::Reading { title: Some(t), .. } if t == "cargo check");
     until(&mut a, "the check of the server", checking).await;
-    assert!(matches!(zendo::core::app::lsp::shows(&a), Some(zendo::core::lsp::Shows::Reading { .. })) && indexing(&a).is_none(), "the tab row shows the check, which is no first indexing");
+    assert!(matches!(app_lsp::shows(&a), Some(core_lsp::Shows::Reading { .. })) && indexing(&a).is_none(), "the tab row shows the check, which is no first indexing");
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences during the check", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
+    until(&mut a, "the occurrences during the check", |a| code_nav_occurrences::shows(a)).await;
     let (x, y) = cell_of(&mut a, "Store::new", 2);
     a.on_mouse(MouseEvent { kind: MouseEventKind::Moved, column: x, row: y, modifiers: KeyModifiers::NONE });
     a.pass(Duration::from_millis(500));
-    until(&mut a, "the hover during the check", |a| zendo::core::app::code_nav::hover::shown(a).is_some()).await;
+    until(&mut a, "the hover during the check", |a| hover::shown(a).is_some()).await;
     key(&mut a, KeyCode::Esc);
     g(&mut a, 's');
     assert!(symbols_tab(&a));

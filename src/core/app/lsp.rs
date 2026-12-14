@@ -6,12 +6,17 @@
 //! server stopped or failed comes as `Answer::Failed`. When the user left the document of the
 //! request, navigation drops that answer quietly, with no word in the flash line.
 use super::{App, Cmd, Commands, Instant, Path, PathBuf, Sub};
-use crate::core::lsp::{Held, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
+use crate::core::app::code_nav::{comments, hover, occurrences};
+use crate::core::app::{code_nav, info, new, unhandled};
+use crate::core::lsp::{Held, Lsp, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
+use crate::core::{app, lsp as core_lsp};
+use crate::lsp as crate_lsp;
 use crate::lsp::client::Kind;
+use crate::setup::config::UserConfig;
 
 /// The servers of the languages of `[lsp]` of the config `user`.
-pub(crate) fn of_config(user: &crate::setup::config::UserConfig) -> crate::core::lsp::Lsp {
-    crate::core::lsp::Lsp::of(crate::lsp::languages(&user.lsp))
+pub(crate) fn of_config(user: &UserConfig) -> Lsp {
+    Lsp::of(crate_lsp::languages(&user.lsp))
 }
 
 /// The checkout of agent session `n`: its worktree, or the main checkout while it has none.
@@ -24,7 +29,7 @@ pub(crate) fn checkout_of(app: &App, n: usize) -> PathBuf {
 /// The end of each step: the servers follow the active checkout, the document and the text of the
 /// note pane, and the time.
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::code_nav::follow(app, cmds);
+    code_nav::follow(app, cmds);
     let seen = seen(app);
     let outs = app.lsp.update(LspMsg::Follow(seen));
     let asked = apply(app, cmds, outs);
@@ -32,9 +37,9 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
         asked.is_none(),
         "a step sends no request: no function waits for an answer of the servers here"
     );
-    crate::core::app::code_nav::hover::follow(app, cmds);
-    crate::core::app::code_nav::occurrences::follow(app, cmds);
-    crate::core::app::code_nav::comments::follow(app, cmds);
+    hover::follow(app, cmds);
+    occurrences::follow(app, cmds);
+    comments::follow(app, cmds);
 }
 
 /// What the servers see of the app now. The location is trusted when the start went on (TRUST-2)
@@ -43,8 +48,7 @@ fn seen(app: &App) -> Seen {
     let env = &app.cfg.agent_env;
     let allowed = env.untrusted.is_none() && !env.off.contains_key("lsp");
     // The start knows the agent session and its worktree after the state and the first look.
-    let active =
-        crate::core::app::new::knows_session(app).then(|| checkout_of(app, app.state.session));
+    let active = new::knows_session(app).then(|| checkout_of(app, app.state.session));
     let held = app.docs.writer().held().map(|(path, editor)| {
         let version = editor.version();
         // The text as a save writes it: with a new line at its end.
@@ -74,7 +78,7 @@ pub(crate) fn lsp_news(app: &mut App, cmds: &mut Commands, news: News) {
     let outs = app.lsp.update(LspMsg::News(news, app.now.instant));
     if apply(app, cmds, outs).is_some() {
         // The kind of `Msg::Lsp`: a copy of the news would cost a clone of each answer.
-        crate::core::app::unhandled::unhandled_kind(app, cmds, crate::core::app::Msg::LSP_KIND);
+        unhandled::unhandled_kind(app, cmds, app::Msg::LSP_KIND);
     }
 }
 
@@ -85,11 +89,9 @@ fn apply(app: &mut App, cmds: &mut Commands, outs: Vec<LspOut>) -> Option<Asked>
     for out in outs {
         match out {
             LspOut::Do(command) => cmds.push(Cmd::Lsp(command)),
-            LspOut::Say(text) => crate::core::app::info::flash(app, text),
+            LspOut::Say(text) => info::flash(app, text),
             LspOut::Asked { indexing } => asked = Some(Asked { indexing }),
-            LspOut::Answered(want, answer) => {
-                crate::core::app::code_nav::answered(app, cmds, want, answer)
-            }
+            LspOut::Answered(want, answer) => code_nav::answered(app, cmds, want, answer),
         }
     }
     asked
@@ -194,8 +196,8 @@ pub fn subs(app: &App) -> impl Iterator<Item = Sub> {
 }
 
 /// The state of the server of the language `language` in `checkout`.
-pub fn state<'a>(app: &'a App, checkout: &Path, language: &str) -> &'a crate::core::lsp::State {
-    app.lsp.state(&crate::core::lsp::Key {
+pub fn state<'a>(app: &'a App, checkout: &Path, language: &str) -> &'a core_lsp::State {
+    app.lsp.state(&core_lsp::Key {
         checkout: checkout.to_path_buf(),
         language: language.into(),
     })

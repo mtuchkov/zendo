@@ -8,21 +8,28 @@ use common::waits::{tick_until_told, wait_until};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::agent::api::Api;
-use zendo::core::app::{Config, Focus, session_key};
-use zendo::runtime::Driver as App;
+use zendo::core::app::{Config, Focus, info, session_key};
+use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
+use std::{env, fs, process};
+use std::os::unix::fs::PermissionsExt;
+use std::process::Stdio;
+use zendo::{agent, session};
+use zendo::agent::api;
+use zendo::core::{app, transcript};
+use zendo::setup::state;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-agent-env-it-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::canonicalize(&dir).unwrap()
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-agent-env-it-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::canonicalize(&dir).unwrap()
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
+    let out = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
     assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
 }
 
@@ -32,21 +39,21 @@ fn probe(path: &Path) -> PathBuf {
     let script = "#!/bin/sh\nprintf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\" >> \"$0.env\"\n\
         [ \"$1 $2\" = \"auth status\" ] && { echo '{\"loggedIn\": true}'; exit 0; }\n\
         read -r line\necho '{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\"}'\n";
-    std::fs::write(path, script).unwrap();
-    let mut p = std::fs::metadata(path).unwrap().permissions();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
-    std::fs::set_permissions(path, p).unwrap();
+    fs::write(path, script).unwrap();
+    let mut p = fs::metadata(path).unwrap().permissions();
+    PermissionsExt::set_mode(&mut p, 0o755);
+    fs::set_permissions(path, p).unwrap();
     path.with_extension("env")
 }
 
 /// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it: the test
 /// runtime does each command of the core at once.
 fn app_in(wt: &Path, env: AgentEnv) -> App {
-    app_with(wt, env, zendo::core::app::Programs::default())
+    app_with(wt, env, app::Programs::default())
 }
 
 /// The app of `app_in`, with the programs of the terminals of the test.
-fn app_with(wt: &Path, env: AgentEnv, programs: zendo::core::app::Programs) -> App {
+fn app_with(wt: &Path, env: AgentEnv, programs: app::Programs) -> App {
     let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, notes_off: None, user_config: wt.join("zendo-config.toml"), programs };
     App::new(cfg).unwrap()
 }
@@ -58,17 +65,17 @@ fn app_with(wt: &Path, env: AgentEnv, programs: zendo::core::app::Programs) -> A
 async fn agent_env_reaches_every_agent() {
     let base = fresh("every");
     let main = base.join("main");
-    std::fs::create_dir_all(&main).unwrap();
+    fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q"]);
-    std::fs::write(main.join(".gitignore"), ".envrc\n").unwrap();
+    fs::write(main.join(".gitignore"), ".envrc\n").unwrap();
     git(&main, &["add", ".gitignore"]);
     git(&main, &["commit", "-q", "-m", "init"]);
     git(&main, &["worktree", "add", "-q", "-b", "wt", "../wt"]);
-    std::fs::write(main.join(".envrc"), "export CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n").unwrap();
+    fs::write(main.join(".envrc"), "export CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n").unwrap();
     let config_file = write(&base.join("config.toml"), &format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n\n[profiles.work]\nCLAUDE_CONFIG_DIR = \"B\"\n", base.display()));
     let (cfg, _) = UserConfig::read_from(&config_file);
     let wt = base.join("wt");
-    let home = std::env::var("HOME").unwrap_or_default();
+    let home = env::var("HOME").unwrap_or_default();
     let want = |dir: &str| format!("probe={dir}:1:{home}");
     // As `main` builds it: in a trusted folder, without a terminal.
     let run = config::trust::Command { checks: false, saves: true };
@@ -80,8 +87,8 @@ async fn agent_env_reaches_every_agent() {
     // runs until its terminal closes.
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; read -r _".to_string();
     let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false, codex: None });
-    let mut a = app_with(&wt, env.clone(), zendo::core::app::Programs { handoff, ..Default::default() });
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let mut a = app_with(&wt, env.clone(), app::Programs { handoff, ..Default::default() });
+    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
@@ -92,33 +99,33 @@ async fn agent_env_reaches_every_agent() {
     let light = probe(&base.join("claude"));
     let api = Api { path: base.join("claude"), model: "m".into(), effort: None, env: env.vars.clone() };
     assert!(api.usable());
-    assert_eq!(zendo::agent::api::ask(&api, &zendo::agent::api::Question::Keys(1), "q", None).as_deref(), Ok("ok"));
-    let lines = std::fs::read_to_string(&light).unwrap();
+    assert_eq!(api::ask(&api, &api::Question::Keys(1), "q", None).as_deref(), Ok("ok"));
+    let lines = fs::read_to_string(&light).unwrap();
     assert_eq!(lines.lines().collect::<Vec<_>>(), [want("B"), want("B")], "{lines}");
 
     // The agent of the chat (ACP): the program starts with the variables, then stops.
     let acp = probe(&base.join("acp"));
-    let (_h, _rx) = zendo::agent::spawn(base.join("acp").display().to_string(), env.vars.clone(), wt.clone(), None);
-    wait_until("the variables of the profile in the agent of the chat", || std::fs::read_to_string(&acp).is_ok_and(|t| t.contains(&want("B"))));
+    let (_h, _rx) = agent::spawn(base.join("acp").display().to_string(), env.vars.clone(), wt.clone(), None);
+    wait_until("the variables of the profile in the agent of the chat", || fs::read_to_string(&acp).is_ok_and(|t| t.contains(&want("B"))));
 }
 
 fn write(path: &Path, text: &str) -> PathBuf {
-    std::fs::write(path, text).unwrap();
+    fs::write(path, text).unwrap();
     path.to_path_buf()
 }
 
 /// Write the state of `a` as the runtime writes it: `.zendo/db.json` of the repository.
 fn save(a: &App, root: &Path) {
-    let dir = zendo::setup::state::dir(root);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("db.json"), a.state.text()).unwrap();
+    let dir = state::dir(root);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("db.json"), a.state.text()).unwrap();
 }
 
 /// The agent of a turn that runs tells its session `id`: zendo keeps it for the thread `key`.
 fn session_told(a: &mut App, key: &str, id: &str) {
     a.open_panel();
     ask_slow(a);
-    a.on_agent(zendo::agent::Event::Session { key: key.into(), id: id.into(), resumed: false });
+    a.on_agent(agent::Event::Session { key: key.into(), id: id.into(), resumed: false });
 }
 
 // PROFILE-4, PROFILE-6: `threads are kept per profile`: the thread of a profile resumes only with
@@ -150,12 +157,12 @@ async fn a_terminal_shell_gets_the_agent_env() {
     let root = repo("agent-env-shell", &[("docs/notes/a.md", "# A\n")]);
     let vars = [("FROM_ENVRC", "1"), ("ZDOTDIR", "/zendo-no-such"), ("BASH_ENV", "/zendo-no-such"), ("NODE_OPTIONS", "--trace --use-system-ca")];
     let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
-    let mut a = app_with(&root, env, zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() });
+    let mut a = app_with(&root, env, app::Programs { shell: Some("/bin/sh".into()), ..Default::default() });
     a.open_shell(0, &root);
-    let n = zendo::session::shell(0);
+    let n = session::shell(0);
     a.term_write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
     a.settle();
-    let want = format!("got=1:{}:{}:--trace=", std::env::var("ZDOTDIR").unwrap_or_default(), std::env::var("BASH_ENV").unwrap_or_default());
+    let want = format!("got=1:{}:{}:--trace=", env::var("ZDOTDIR").unwrap_or_default(), env::var("BASH_ENV").unwrap_or_default());
     tick_until_told(&mut a, &format!("the variables {want} in the shell"), |a| a.terminal_text(n).contains(&want), |a| a.terminal_text(n));
 }
 
@@ -167,7 +174,7 @@ fn the_profile_shows_at_the_top() {
     let root = repo("agent-env-top", &[("docs/notes/a.md", "# A\n")]);
     let mut a = app_in(&root, AgentEnv { profile: Some("work".into()), ..Default::default() });
     let buf = rekey::frame(&mut a);
-    let (blue, ink) = (zendo::core::app::info::theme(&a).ext.doc, zendo::core::app::info::theme(&a).bg);
+    let (blue, ink) = (info::theme(&a).ext.doc, info::theme(&a).bg);
     let (x, _) = rekey::find(&buf, " work ", Some(0)).expect("the profile in the top line");
     let path = rekey::find(&buf, "docs/notes", Some(0)).expect("the path in the top line").0;
     assert!(x == 2 && x < path, "the badge is first: {x}, the path at {path}");
@@ -184,7 +191,7 @@ fn the_profile_shows_at_the_top() {
 /// Run `zendo doctor` with the agent command `agent` in `root`, with `home` as the home folder and
 /// no terminal. Returns the output.
 fn doctor(root: &Path, home: &Path, agent: &Path) -> String {
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_zendo"))
+    let out = process::Command::new(env!("CARGO_BIN_EXE_zendo"))
         .args(["doctor", "--agent-cmd", &agent.display().to_string()])
         .current_dir(root)
         .env("HOME", home)
@@ -195,7 +202,7 @@ fn doctor(root: &Path, home: &Path, agent: &Path) -> String {
         .env_remove("CLAUDE_CONFIG_DIR")
         .env_remove("CODEX_HOME")
         .env_remove("FROM_ENVRC")
-        .stdin(std::process::Stdio::null())
+        .stdin(Stdio::null())
         .output()
         .unwrap();
     format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
@@ -210,32 +217,32 @@ fn an_untrusted_repository_gives_nothing_to_the_agents() {
     let base = fresh("trust");
     let (root, home) = (base.join("src/app"), base.join("home"));
     make_repo(&root);
-    std::fs::create_dir_all(home.join(".zendo")).unwrap();
-    std::fs::write(root.join(".envrc"), "export FROM_ENVRC=1\n").unwrap();
+    fs::create_dir_all(home.join(".zendo")).unwrap();
+    fs::write(root.join(".envrc"), "export FROM_ENVRC=1\n").unwrap();
     // An agent that writes where it started and what it got, and ends.
     let agent = base.join("agent");
     let seen = base.join("seen");
-    std::fs::write(&agent, format!("#!/bin/sh\nprintf '%s|%s' \"$PWD\" \"$FROM_ENVRC\" > '{}'\n", seen.display())).unwrap();
-    let mut p = std::fs::metadata(&agent).unwrap().permissions();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
-    std::fs::set_permissions(&agent, p).unwrap();
+    fs::write(&agent, format!("#!/bin/sh\nprintf '%s|%s' \"$PWD\" \"$FROM_ENVRC\" > '{}'\n", seen.display())).unwrap();
+    let mut p = fs::metadata(&agent).unwrap().permissions();
+    PermissionsExt::set_mode(&mut p, 0o755);
+    fs::set_permissions(&agent, p).unwrap();
 
     let out = doctor(&root, &home, &agent);
     assert!(out.contains("is not trusted") && out.contains(&root.display().to_string()) && out.contains("trusted_dirs"), "{out}");
-    let (cwd, var) = std::fs::read_to_string(&seen).unwrap().split_once('|').map(|(a, b)| (PathBuf::from(a), b.to_string())).unwrap();
+    let (cwd, var) = fs::read_to_string(&seen).unwrap().split_once('|').map(|(a, b)| (PathBuf::from(a), b.to_string())).unwrap();
     assert!(!cwd.starts_with(&root) && var.is_empty(), "the agent started in {} with FROM_ENVRC={var}", cwd.display());
 
     // TRUST-9: a record of another user is no trust of this one.
     let record = |user: &str| format!("trusted_dirs = [{{ dir = \"{}\", user = \"{user}\", since = \"2026-11-30T10:00:00+00:00\" }}]\n", base.join("src").display());
-    std::fs::write(home.join(".zendo/config.toml"), record("other")).unwrap();
+    fs::write(home.join(".zendo/config.toml"), record("other")).unwrap();
     assert!(doctor(&root, &home, &agent).contains("is not trusted"), "the record of another user");
-    std::fs::write(home.join(".zendo/config.toml"), record("tester")).unwrap();
+    fs::write(home.join(".zendo/config.toml"), record("tester")).unwrap();
     let out = doctor(&root, &home, &agent);
     assert!(!out.contains("is not trusted"), "{out}");
     // TRUST-10: zendo says which record it found.
     let found = format!("{} is trusted by tester, since 2026-11-30T10:00:00+00:00, the record of {}", root.display(), base.join("src").display());
     assert!(out.contains(&found), "{out}");
-    assert_eq!(std::fs::read_to_string(&seen).unwrap(), format!("{}|1", root.display()));
+    assert_eq!(fs::read_to_string(&seen).unwrap(), format!("{}|1", root.display()));
 }
 
 // ENV-7: the messages of the start show one after another, each for its time, so that no message
@@ -247,9 +254,9 @@ fn the_messages_of_the_start_show_one_after_another() {
     let ends = |a: &mut App| {
         // The tick of the root comes a second after the time of the flash is over.
         let over = a.status.ends_at().unwrap() + Duration::from_secs(1);
-        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(over));
+        a.send_at(app::Msg::Tick, clock::at(over));
     };
-    a.step(|app, _| zendo::core::app::info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
+    a.step(|app, _| info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
     assert_eq!(a.status.view().said.as_deref(), Some("[keys] 1 problem(s)"));
     ends(&mut a);
     assert_eq!(a.status.view().said.as_deref(), Some(".envrc: zendo skipped line 5"));
@@ -264,7 +271,7 @@ fn the_found_trust_goes_to_the_log() {
     let base = fresh("trustlog");
     let line = "/r is trusted by u, since 2026-11-30T10:00:00+00:00";
     let _app = app_in(&base, AgentEnv { trusted: vec![line.into()], ..Default::default() });
-    let log = std::fs::read_to_string(base.join(".zendo/agent.log")).unwrap_or_default();
+    let log = fs::read_to_string(base.join(".zendo/agent.log")).unwrap_or_default();
     assert!(log.contains(&format!("zendo: {line}")), "{log}");
 }
 
@@ -276,23 +283,23 @@ fn zendo_needs_a_home_folder() {
     let base = fresh("nohome");
     let root = base.join("app");
     make_repo(&root);
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
     let marker = base.join("marker");
     let agent = base.join("agent");
-    std::fs::write(&agent, format!("#!/bin/sh\ntouch '{}'\n", marker.display())).unwrap();
-    let mut p = std::fs::metadata(&agent).unwrap().permissions();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
-    std::fs::set_permissions(&agent, p).unwrap();
+    fs::write(&agent, format!("#!/bin/sh\ntouch '{}'\n", marker.display())).unwrap();
+    let mut p = fs::metadata(&agent).unwrap().permissions();
+    PermissionsExt::set_mode(&mut p, 0o755);
+    fs::set_permissions(&agent, p).unwrap();
     let config = format!("agent = \"{}\"\ntrusted_dirs = [{{ dir = \"/\", user = \"tester\" }}]\n", agent.display());
-    std::fs::write(root.join(".zendo/config.toml"), config).unwrap();
+    fs::write(root.join(".zendo/config.toml"), config).unwrap();
     // An older config of the repository must not move into its `.zendo` folder either.
-    std::fs::create_dir_all(root.join(".config/zendo")).unwrap();
+    fs::create_dir_all(root.join(".config/zendo")).unwrap();
     let old = root.join(".config/zendo/config.json");
-    std::fs::write(&old, "{}").unwrap();
+    fs::write(&old, "{}").unwrap();
     for (home, sub) in [(None, "doctor"), (Some(""), "doctor"), (Some("."), "doctor"), (Some("../app"), "doctor"), (None, "init"), (Some("."), "upgrade"), (None, "setup")] {
-        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_zendo"));
+        let mut cmd = process::Command::new(env!("CARGO_BIN_EXE_zendo"));
         cmd.arg(sub).current_dir(&root).env("USER", "tester").env("ZENDO_NO_UPDATE_CHECK", "1").env_remove("HOME").env_remove("XDG_CONFIG_HOME").env_remove("XDG_DATA_HOME");
-        cmd.stdin(std::process::Stdio::null());
+        cmd.stdin(Stdio::null());
         home.map(|h| cmd.env("HOME", h));
         let out = cmd.output().unwrap();
         let said = String::from_utf8_lossy(&out.stderr);

@@ -3,6 +3,7 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::env;
 
 fn git(dir: &str, args: &[&str]) -> Option<String> {
     let out = Command::new("git").args(args).current_dir(dir).output().ok()?;
@@ -16,9 +17,9 @@ fn main() {
     // The release workflow marks its build (CMD-34, CMD-35); a later build without the mark is
     // built again.
     println!("cargo:rerun-if-env-changed=ZENDO_RELEASE");
-    let release = std::env::var("ZENDO_RELEASE").is_ok_and(|v| v == "1");
+    let release = env::var("ZENDO_RELEASE").is_ok_and(|v| v == "1");
     println!("cargo:rustc-env=ZENDO_RELEASE={}", u8::from(release));
-    let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let dir = env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let Some(commit) = git(&dir, &["rev-parse", "HEAD"]) else { return };
     // Untracked files do not count: cargo's own checkout has an untracked `.cargo-ok`.
     let dirty = git(&dir, &["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| !s.is_empty());

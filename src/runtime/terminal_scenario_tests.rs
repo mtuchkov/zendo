@@ -8,13 +8,27 @@ use super::tests::{
     waits_settled, waits_so_far, waits_with_no_timer,
 };
 use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
-use crate::core::app::Cmd;
+use crate::agent;
+use crate::core::app::new::tests;
+use crate::core::app::{
+    Cmd, FileOp, Focus, chat as app_chat, files, fit, info, music as app_music, step,
+};
+use crate::core::{docs, library, music as core_music};
+use crate::docs::disk;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
+use crate::runtime::{test_folder, tree_watch};
+use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::style::Color;
+use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc as sync_mpsc};
+use std::{fs, io, mem, panic, thread};
+use tokio::{task, time};
 
 /// What the loop did while a test records.
 pub(super) enum Did {
@@ -45,7 +59,7 @@ static ANSWERS: Mutex<Vec<(Instant, String)>> = Mutex::new(Vec::new());
 static DELETED: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// The fake delete of a file began, and what lets it end: it ends when the test drops the sender.
-static DELETE: Mutex<(bool, Option<std::sync::mpsc::Receiver<()>>)> = Mutex::new((false, None));
+static DELETE: Mutex<(bool, Option<Receiver<()>>)> = Mutex::new((false, None));
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -100,14 +114,7 @@ pub(super) fn state_of(app: &App) -> Vec<String> {
     let (width, height) = (app.screen.width.max(1), app.screen.height.max(1));
     let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).expect("a terminal");
     terminal
-        .draw(|f| {
-            drop(crate::core::app::fit::draw(
-                app,
-                f,
-                app.now,
-                crate::text::decor::Decor::none(),
-            ))
-        })
+        .draw(|f| drop(fit::draw(app, f, app.now, Decor::none())))
         .expect("a draw");
     let mut state: Vec<String> = terminal
         .backend()
@@ -152,34 +159,34 @@ async fn recorded<T: Send + 'static>(
     *lock(&RECORD) = Some(vec![Did::Asked(texts(&start.first))]);
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     // The quit goes also after a script that failed, so that the loop ends.
-    let seen = std::thread::spawn(move || {
-        let seen = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| script(&keys_tx)));
+    let seen = thread::spawn(move || {
+        let seen = panic::catch_unwind(AssertUnwindSafe(|| script(&keys_tx)));
         let _ = keys_tx.send(quit_key());
-        seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        seen.unwrap_or_else(|panic| panic::resume_unwind(panic))
     });
     let terminal = ratatui::Terminal::new(Odd(
         TestBackend::new(80, 24),
         Takes::Time(Duration::ZERO),
         false,
-        std::sync::Arc::clone(flushes),
+        Arc::clone(flushes),
     ))
     .expect("a terminal");
     plays_nothing(start);
     let run = run_on(
-        (terminal, std::io::sink(), Hold::EachFrame),
+        (terminal, io::sink(), Hold::EachFrame),
         app,
         &mut keys,
         start,
         begin,
     );
-    let ended = tokio::time::timeout(ENDS_WITHIN, run)
+    let ended = time::timeout(ENDS_WITHIN, run)
         .await
         .expect("the loop ends");
     let did = lock(&RECORD).take().unwrap_or_default();
     assert!(ended.is_ok(), "{ended:?}");
     (
         did,
-        tokio::task::spawn_blocking(move || seen.join().expect("the script"))
+        task::spawn_blocking(move || seen.join().expect("the script"))
             .await
             .expect("the script"),
     )
@@ -203,17 +210,14 @@ fn updates(did: &[Did]) -> Vec<(&'static str, &str)> {
 fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
     lock(&CALLS).push(format!("{command:?}"));
     let answers = match command {
-        Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes {
-            ticket,
-            ..
-        })) => vec![Msg::Docs(crate::core::docs::News::Library(
-            crate::core::library::News::Loaded {
+        Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) => {
+            vec![Msg::docs(library::News::Loaded {
                 ticket,
                 notes: Vec::new(),
                 gone: Vec::new(),
                 busy: Vec::new(),
-            },
-        ))],
+            })]
+        }
         Cmd::Write { file, .. } => vec![Msg::Wrote {
             file,
             failure: None,
@@ -229,9 +233,9 @@ fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
 }
 
 /// The look at the disk of a test: the facts never change, so the source tells them once.
-fn look(look: &crate::docs::disk::Look) -> crate::docs::disk::Seen {
+fn look(look: &disk::Look) -> disk::Seen {
     lock(&CALLS).push(format!("look {look:?}"));
-    crate::docs::disk::Seen::default()
+    disk::Seen::default()
 }
 
 /// The walk of the find panel of a test: it finds no file.
@@ -262,7 +266,7 @@ fn input(event: Event) -> Input {
 
 /// The start of a model that loads its notes.
 fn loading(mut app: App) -> (App, Start) {
-    let ((), first) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
+    let ((), first) = step::run(&mut app, files::reload);
     (
         app,
         Start {
@@ -284,9 +288,9 @@ async fn each_event_becomes_one_message() {
     lock(&CALLS).clear();
     forget_the_waits();
     // The question of the music at the first start was answered: the inputs go to the panes.
-    let mut app = crate::core::app::new::tests::app();
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    let mut app = tests::app();
+    let ((), _) = step::run(&mut app, |app, cmds| {
+        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
     });
     let (mut app, mut start) = loading(app);
     let began = Instant::now();
@@ -565,7 +569,7 @@ fn recorded_until(done: impl Fn(&[(&'static str, String)]) -> bool) -> bool {
     let got = updates_now;
     let until = Instant::now() + WITHIN;
     while !done(&got()) && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
+        thread::sleep(Duration::from_millis(20));
     }
     done(&got())
 }
@@ -582,7 +586,7 @@ async fn an_idle_loop_does_not_wake() {
     forget_the_waits();
     let (mut app, mut start) = (two_notes(), Start::default());
     let (flushes, began) = (Flushes::default(), Instant::now());
-    let shown = std::sync::Arc::clone(&flushes);
+    let shown = Arc::clone(&flushes);
     let (did, (idle, at)) = recorded(&mut app, &mut start, (begin_never, &flushes), move |keys| {
         let last = || lock(&shown).last().map_or(began, |(at, ..)| *at);
         // The disk of `begin_never` answers none of the other commands of the start: the tips, the
@@ -624,21 +628,21 @@ async fn an_idle_loop_does_not_wake() {
 /// A model with the chat open, which has the keys; the question of the music at the first start
 /// was answered.
 fn chat() -> App {
-    let mut app = crate::core::app::new::tests::app();
-    let ((), _) = crate::core::app::step::run(&mut app, crate::core::app::chat::toggle_chat);
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    let mut app = tests::app();
+    let ((), _) = step::run(&mut app, app_chat::toggle_chat);
+    let ((), _) = step::run(&mut app, |app, cmds| {
+        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
     });
-    app.focus = crate::core::app::Focus::Claude;
+    app.focus = Focus::Claude;
     app
 }
 
 /// The executor of a test whose fake agent sent 50 parts of a text before the loop takes its
 /// first message.
 fn begin_burst(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    let key = crate::core::app::info::key(app);
+    let key = info::key(app);
     (0..50).for_each(|i| {
-        drop(results.send(Msg::Agent(crate::agent::Event::Text {
+        drop(results.send(Msg::Agent(agent::Event::Text {
             key: key.clone(),
             text: format!("w{i:02} "),
         })))
@@ -655,7 +659,7 @@ async fn a_burst_of_messages_gives_one_frame() {
     let mut app = chat();
     let mut start = Start::default();
     let flushes = Flushes::default();
-    let shown = std::sync::Arc::clone(&flushes);
+    let shown = Arc::clone(&flushes);
     // The quit goes when a frame shows the whole text.
     let whole = move || {
         lock(&shown)
@@ -836,10 +840,10 @@ async fn the_runtime_does_only_what_the_core_asks() {
 /// A disk whose delete of a file ends when the test lets it (`DELETE`); each other command gives
 /// nothing.
 fn slow_delete(command: Cmd, _: &Context) -> Vec<Msg> {
-    let Cmd::File(op @ crate::core::app::FileOp::Delete { .. }) = command else {
+    let Cmd::File(op @ FileOp::Delete { .. }) = command else {
         return Vec::new();
     };
-    let ends = std::mem::replace(&mut *lock(&DELETE), (true, None)).1;
+    let ends = mem::replace(&mut *lock(&DELETE), (true, None)).1;
     let _ = ends.map(|ends| ends.recv());
     *lock(&DELETED) = Some(Instant::now());
     vec![Msg::FileDone {
@@ -861,7 +865,7 @@ fn begin_slow_delete(
 
 /// The background of the row of `name` on the screen `buffer`, in the second cell after the name:
 /// the cursor of the tree colors its whole row.
-fn background(buffer: &ratatui::buffer::Buffer, name: &str) -> Option<ratatui::style::Color> {
+fn background(buffer: &Buffer, name: &str) -> Option<Color> {
     let width = usize::from(buffer.area.width);
     let cells = buffer.content();
     let n = name.chars().count();
@@ -885,29 +889,29 @@ fn background(buffer: &ratatui::buffer::Buffer, name: &str) -> Option<ratatui::s
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_key_is_handled_while_a_command_runs() {
-    let root = crate::runtime::test_folder::temp("zendo-loop-slow-delete");
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).expect("the folder");
+    let root = test_folder::temp("zendo-loop-slow-delete");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs")).expect("the folder");
     ["alpha.md", "bravo.md", "charlie.md"]
         .iter()
-        .for_each(|name| std::fs::write(root.join("docs").join(name), "# note\n").expect("a file"));
+        .for_each(|name| fs::write(root.join("docs").join(name), "# note\n").expect("a file"));
     *lock(&DELETED) = None;
-    let (lets_go, ends) = std::sync::mpsc::channel::<()>();
+    let (lets_go, ends) = sync_mpsc::channel::<()>();
     *lock(&DELETE) = (false, Some(ends));
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     (app.cfg.root, app.cfg.notes_dir, app.state.tree) = (root.clone(), root.join("docs"), true);
-    let ((), first) = crate::core::app::step::run(&mut app, crate::core::app::info::scan_tree);
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    let ((), first) = step::run(&mut app, info::scan_tree);
+    let ((), _) = step::run(&mut app, |app, cmds| {
+        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
     });
-    app.focus = crate::core::app::Focus::Tree;
+    app.focus = Focus::Tree;
     let mut start = Start {
         first,
         ..Start::default()
     };
     let flushes = Flushes::default();
-    let shown = std::sync::Arc::clone(&flushes);
-    let scans = crate::runtime::tree_watch::hold(&root);
+    let shown = Arc::clone(&flushes);
+    let scans = tree_watch::hold(&root);
     let (_, (selected, sent)) = recorded(
         &mut app,
         &mut start,
@@ -974,7 +978,7 @@ async fn a_key_is_handled_while_a_command_runs() {
         },
     )
     .await;
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     let deleted = lock(&DELETED).expect("the delete ended");
     assert!(sent < deleted, "the keys came while the delete ran");
     let flushes = lock(&flushes);

@@ -3,19 +3,34 @@
 use crate::common;
 use common::waits::tick_until;
 use common::{after_a_pause, app, config, draw, key, make_repo, saved, typ};
+use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use ratatui::style::Color;
+#[cfg(unix)]
+use std::fs::Permissions;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{Focus, Mode};
-use zendo::runtime::Driver as App;
+use std::time::Duration;
+use std::{fs, process};
+use zendo::core::app::note_tabs::colors;
+use zendo::core::app::{
+    Focus, Mode, files as app_files, fit, float as app_float, info, modes, note_tabs, overlays,
+};
+use zendo::core::editor::read;
+use zendo::core::tabs::saved as tabs_saved;
+use zendo::core::tabs::whose::Whose;
+use zendo::core::{app as core_app, editor, library, tree};
+use zendo::runtime::{Driver as App, test_folder};
+use zendo::setup::state;
+use zendo::setup::state::LastDoc;
 
 /// A repository of this test in a folder of its own, without what an earlier run left: `a.md`
 /// links to `b.md` and to `outside`, a file out of the repository.
 fn scratch(name: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::temp(&format!("zendo-doc-tabs-{name}"));
+    let d = test_folder::temp(&format!("zendo-doc-tabs-{name}"));
     make_repo(&d.join("repo"));
-    std::fs::write(d.join("outside.md"), "# Outside\n").unwrap();
+    fs::write(d.join("outside.md"), "# Outside\n").unwrap();
     let a = format!(
         "# A\n\nsee docs/b.md and {}\n",
         d.join("outside.md").display()
@@ -25,8 +40,8 @@ fn scratch(name: &str) -> PathBuf {
         ("docs/b.md", "# B\n\nbee\n"),
         ("docs/c.md", "# C\n"),
     ] {
-        std::fs::create_dir_all(d.join("repo").join(p).parent().unwrap()).unwrap();
-        std::fs::write(d.join("repo").join(p), text).unwrap();
+        fs::create_dir_all(d.join("repo").join(p).parent().unwrap()).unwrap();
+        fs::write(d.join("repo").join(p), text).unwrap();
     }
     d
 }
@@ -66,7 +81,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// of the driver: the model settles in the step of the key, before the screen follows the session
 /// at the answer of the look (TABS-3).
 fn session_key(a: &mut App, n: u8) {
-    after_a_pause(a, std::time::Duration::from_millis(300));
+    after_a_pause(a, Duration::from_millis(300));
     key(a, KeyCode::F(6 + n));
 }
 
@@ -76,9 +91,7 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn tabs(a: &App) -> (Vec<String>, usize) {
-    let t = zendo::core::app::note_tabs::tabs(a)
-        .cloned()
-        .unwrap_or_default();
+    let t = note_tabs::tabs(a).cloned().unwrap_or_default();
     (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
 }
 
@@ -87,7 +100,7 @@ fn tabs(a: &App) -> (Vec<String>, usize) {
 /// what it sees, the state file without the tabs of the model, apart from a wrong path after the
 /// restart; it names the causes that can give it and asserts none (B4B-290).
 fn saved_tabs(a: App, root: &Path) -> Vec<String> {
-    let paths = |tabs: Option<&zendo::core::tabs::saved::Saved>| {
+    let paths = |tabs: Option<&tabs_saved::Saved>| {
         tabs.map(|t| {
             t.docs
                 .iter()
@@ -98,7 +111,7 @@ fn saved_tabs(a: App, root: &Path) -> Vec<String> {
     };
     let (model, file) = (
         paths(a.state.session_tabs.get(&0)),
-        paths(zendo::setup::state::State::load(root).session_tabs.get(&0)),
+        paths(state::State::load(root).session_tabs.get(&0)),
     );
     assert_eq!(
         file,
@@ -141,7 +154,7 @@ async fn a_link_opens_a_tab_and_a_second_open_shows_it() {
         (vec!["docs/a.md".into(), "docs/b.md".into()], 1),
         "no new tab"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-3: each agent session has its own tabs.
@@ -149,9 +162,9 @@ async fn a_link_opens_a_tab_and_a_second_open_shows_it() {
 async fn each_session_has_its_own_tabs() {
     let d = scratch("sessions");
     let root = d.join("repo");
-    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let _ = fs::remove_dir_all(root.join(".git"));
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git")
+        let out = process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .current_dir(&root)
@@ -200,7 +213,7 @@ async fn each_session_has_its_own_tabs() {
         "{}",
         current(&a)
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-4, TABS-8, TABS-9, TABS-10: the file tree changes the active tab; `alt-.`, `alt-,`, `alt-w`
@@ -241,7 +254,7 @@ async fn the_keys_and_a_click_change_the_tabs() {
     assert_eq!(tabs(&a), (vec!["docs/a.md".into()], 0));
     alt(&mut a, 'w');
     assert_eq!(tabs(&a).0.len(), 1, "the last tab stays");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-6: a tab of a file outside the repository has the danger color of the theme.
@@ -252,13 +265,13 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     let mut a = on_a(&root);
     ctrl_click(&mut a, "outside.md", 2);
     assert!(current(&a).ends_with("outside.md"));
-    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let mut t = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     t.draw(|f| a.draw(f)).unwrap();
     let buf = t.backend().buffer().clone();
     let x = (0..119)
         .find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u")
         .expect("the tab");
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     assert_eq!(buf[(x, 1)].bg, theme.danger, "the active tab outside");
     // An inactive tab outside: the danger ink on the page, told apart from the active one.
     alt(&mut a, ',');
@@ -272,7 +285,7 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
         (theme.danger, theme.bg),
         "the inactive tab outside"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-11: a change of the tab in write mode saves the document.
@@ -287,12 +300,12 @@ async fn a_change_of_the_tab_saves_the_document() {
     typ(&mut a, "zz");
     alt(&mut a, ',');
     assert!(
-        std::fs::read_to_string(root.join("docs/b.md"))
+        fs::read_to_string(root.join("docs/b.md"))
             .unwrap()
             .contains("zz")
     );
     assert!(current(&a).ends_with("docs/a.md"));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-13: the tabs stay after zendo quits.
@@ -305,7 +318,7 @@ async fn the_tabs_stay_after_a_restart() {
     drop(a);
     let a = app(&root);
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-11, FAIL-1, FAIL-2: a tab change whose save fails: the tab changes at once, the
@@ -321,14 +334,14 @@ async fn a_failed_save_at_a_tab_change_is_said() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
     let docs = root.join("docs");
-    std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o555)).unwrap();
-    if std::fs::write(docs.join("probe"), "x").is_ok() {
+    fs::set_permissions(&docs, Permissions::from_mode(0o555)).unwrap();
+    if fs::write(docs.join("probe"), "x").is_ok() {
         // root writes into a read-only folder: the save cannot fail here.
-        std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
         return eprintln!("skipped: a read-only folder does not stop this user");
     }
     alt(&mut a, ',');
-    std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
     assert!(
         a.status
             .view()
@@ -338,12 +351,12 @@ async fn a_failed_save_at_a_tab_change_is_said() {
     );
     assert_eq!(tabs(&a).1, 0, "the tab changed");
     assert!(
-        !std::fs::read_to_string(root.join("docs/b.md"))
+        !fs::read_to_string(root.join("docs/b.md"))
             .unwrap()
             .contains("zz"),
         "the file keeps its text"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-8, PANES-47: a click on the help over the tab row changes no tab.
@@ -360,10 +373,7 @@ async fn a_click_on_the_help_changes_no_tab() {
         .expect("the tab of a.md");
     a.on_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
     draw(&mut a, 120, 30);
-    assert!(
-        a.overlays.has(zendo::core::app::overlays::Overlay::Help),
-        "the help is open"
-    );
+    assert!(a.overlays.has(overlays::Overlay::Help), "the help is open");
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),
@@ -376,7 +386,7 @@ async fn a_click_on_the_help_changes_no_tab() {
         });
     }
     assert_eq!(tabs(&a).1, 1);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-11: a new note with no text has nothing to save: the tab changes.
@@ -386,13 +396,13 @@ async fn an_empty_new_note_does_not_hold_the_tab() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
-    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| app_files::start_write(app, cmds, true));
     typ(&mut a, "x");
     key(&mut a, KeyCode::Backspace);
     alt(&mut a, ',');
     assert_eq!(tabs(&a).1, 0, "the tab changes");
     assert!(current(&a).ends_with("docs/a.md"));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 /// A long document: 80 lines of words.
@@ -430,7 +440,7 @@ fn at_cursor(a: &mut App) -> (String, usize) {
     draw(a, 120, 30);
     let view = a.docs.writer().view();
     (
-        zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[view.row()]
+        fit::shown(a, editor::Pass::Front).text[view.row()]
             .trim()
             .to_string(),
         view.col(),
@@ -443,8 +453,8 @@ fn at_cursor(a: &mut App) -> (String, usize) {
 async fn each_tab_keeps_its_place() {
     let d = scratch("places");
     let root = d.join("repo");
-    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
-    std::fs::write(
+    fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    fs::write(
         root.join("docs/a.md"),
         format!("# A\n\nsee docs/b.md\n\n{}", long("ant")),
     )
@@ -491,7 +501,7 @@ async fn each_tab_keeps_its_place() {
         text.starts_with(&format!("bee line {} ", n + 1)),
         "the place of write mode: {text}"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-8, TABS-11: a tab key that changes no tab keeps write mode.
@@ -503,7 +513,7 @@ async fn a_tab_key_with_one_tab_keeps_write_mode() {
     key(&mut a, KeyCode::Char('i'));
     alt(&mut a, '.');
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 /// The screen place of the tab mark `mark` on the tab row.
@@ -536,7 +546,7 @@ async fn the_active_tab_holds_what_the_note_pane_shows() {
         current(&a).ends_with("docs/c.md"),
         "the tab keeps the document of the tree"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-3, TABS-4: back in a session, the note pane shows its active tab, also one that the tree
@@ -554,7 +564,7 @@ async fn a_session_comes_back_to_its_active_tab() {
     session_key(&mut a, 0);
     a.tick();
     assert!(current(&a).ends_with("docs/c.md"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-12, TABS-18: a click on a mark of the tab row makes the nearest hidden tab active.
@@ -563,7 +573,7 @@ async fn a_click_on_a_mark_shows_the_hidden_tab() {
     let d = scratch("marks");
     let root = d.join("repo");
     for i in 0..8 {
-        std::fs::write(root.join(format!("docs/long-name-{i}.md")), "# x\n").unwrap();
+        fs::write(root.join(format!("docs/long-name-{i}.md")), "# x\n").unwrap();
     }
     let mut a = on_a(&root);
     for i in 0..8 {
@@ -602,7 +612,7 @@ async fn a_click_on_a_mark_shows_the_hidden_tab() {
     let at = mark_at(&mut a, '›').expect("the mark on the right");
     press(&mut a, at);
     assert_eq!(tabs(&a).1, nearest, "the nearest hidden tab on the right");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-17: the thirteenth tab of a link closes the tab unused the longest.
@@ -611,7 +621,7 @@ async fn at_most_twelve_tabs_open() {
     let d = scratch("limit");
     let root = d.join("repo");
     for i in 0..13 {
-        std::fs::write(root.join(format!("docs/n{i}.md")), "# x\n").unwrap();
+        fs::write(root.join(format!("docs/n{i}.md")), "# x\n").unwrap();
     }
     let mut a = on_a(&root);
     for i in 0..13 {
@@ -623,7 +633,7 @@ async fn at_most_twelve_tabs_open() {
         "a.md was unused the longest"
     );
     assert!(current(&a).ends_with("docs/n12.md"));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-12, TABS-18: a tab wider than the pane leaves room for both marks.
@@ -632,7 +642,7 @@ async fn a_wide_tab_leaves_room_for_the_marks() {
     let d = scratch("wide");
     let root = d.join("repo");
     let long = format!("docs/{}.md", "w".repeat(80));
-    std::fs::write(root.join(&long), "# x\n").unwrap();
+    fs::write(root.join(&long), "# x\n").unwrap();
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
     a.open_in_tab(root.join(&long), None);
@@ -640,7 +650,7 @@ async fn a_wide_tab_leaves_room_for_the_marks() {
     alt(&mut a, ',');
     let row = draw(&mut a, 60, 30)[1].clone();
     assert!(row.contains('‹') && row.contains('›'), "{row}");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // FILES-51, TABS-19: a tab whose document is missing only in the checkout of the session stays;
@@ -649,9 +659,9 @@ async fn a_wide_tab_leaves_room_for_the_marks() {
 async fn a_tab_of_a_document_missing_in_the_session_stays() {
     let d = scratch("missing");
     let root = d.join("repo");
-    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let _ = fs::remove_dir_all(root.join(".git"));
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git")
+        let out = process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .current_dir(&root)
@@ -672,7 +682,7 @@ async fn a_tab_of_a_document_missing_in_the_session_stays() {
     a.look();
     a.tick();
     a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
-    std::fs::remove_file(root.join(".worktrees/1/docs/b.md")).unwrap();
+    fs::remove_file(root.join(".worktrees/1/docs/b.md")).unwrap();
     session_key(&mut a, 2);
     a.tick();
     session_key(&mut a, 1);
@@ -693,7 +703,7 @@ async fn a_tab_of_a_document_missing_in_the_session_stays() {
         names.contains(&"docs/b.md".to_string()) && names.contains(&"docs/c.md".to_string()),
         "{names:?}"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-4: the tab of a deleted document takes the next document of the tree.
@@ -703,12 +713,12 @@ async fn the_tab_of_a_deleted_document_takes_the_next_one() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
-    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
     a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-4, TABS-16: the tree opens a document that another tab holds: that tab is active, at its
@@ -717,7 +727,7 @@ async fn the_tab_of_a_deleted_document_takes_the_next_one() {
 async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     let d = scratch("held");
     let root = d.join("repo");
-    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
     for _ in 0..30 {
@@ -742,7 +752,7 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
         (row, scroll),
         "the place of the tab"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-4, FIND-11: find opens a line of a document that another tab holds: the tab is active, and
@@ -751,7 +761,7 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
 async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     let d = scratch("held-find");
     let root = d.join("repo");
-    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
     for _ in 0..30 {
@@ -761,21 +771,21 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     alt(&mut a, ',');
     // As find opens a result: the file, then the row of its line.
     a.open_file(root.join("docs/b.md"));
-    a.reader(zendo::core::editor::read::Msg::Jump(60));
+    a.reader(read::Msg::Jump(60));
     a.tick();
     assert_eq!(tabs(&a).1, 1);
     assert_eq!(a.docs.writer().view().row(), 60, "the line of find");
     // A result on the first line.
     alt(&mut a, ',');
     a.open_file(root.join("docs/b.md"));
-    a.reader(zendo::core::editor::read::Msg::Jump(0));
+    a.reader(read::Msg::Jump(0));
     a.tick();
     assert_eq!(
         (tabs(&a).1, a.docs.writer().view().row()),
         (1, 0),
         "the first line of find"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-13: an active index past the end in the state file does not hold the place still.
@@ -783,7 +793,7 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
 async fn an_active_index_past_the_end_lets_the_cursor_move() {
     let d = scratch("index");
     let root = d.join("repo");
-    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
     // The state file of an earlier run, with the index past the end: the next start reads it.
@@ -801,7 +811,7 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
         a.tick();
     }
     assert!(a.docs.writer().view().row() > 0, "the cursor moved");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-4, TABS-16: `]` steps to a note that another tab holds: that tab is active, at its place.
@@ -809,13 +819,13 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
 async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     let d = scratch("next-note");
     let root = d.join("repo");
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-    std::fs::write(
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::write(
         root.join("docs/notes/2026-12-01-one.md"),
         format!("# One\n\n{}", long("one")),
     )
     .unwrap();
-    std::fs::write(
+    fs::write(
         root.join("docs/notes/2026-12-02-two.md"),
         format!("# Two\n\n{}", long("two")),
     )
@@ -851,7 +861,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
         (1, row),
         "the tab of one.md, at its place"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 /// A click on the `×` of the tab of `name` on the tab row.
@@ -890,7 +900,7 @@ async fn a_click_on_the_cross_closes_the_tab() {
     close_tab(&mut a, "c.md");
     assert_eq!(tabs(&a).0, ["docs/b.md"]);
     assert!(current(&a).ends_with("docs/b.md"), "the neighbour shows");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-5: a tab that is not active has the color of a button of an agent session that the chat
@@ -901,7 +911,7 @@ async fn an_inactive_tab_has_the_color_of_an_inactive_session_button() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
-    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let mut t = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     t.draw(|f| a.draw(f)).unwrap();
     let buf = t.backend().buffer().clone();
     let at = |s: &str| {
@@ -909,14 +919,14 @@ async fn an_inactive_tab_has_the_color_of_an_inactive_session_button() {
             .find(|&x| (0..s.len()).all(|k| buf[(x + k as u16, 1)].symbol() == &s[k..k + 1]))
             .expect(s)
     };
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     assert_eq!(
         (buf[(at("a.md"), 1)].bg, buf[(at("a.md"), 1)].fg),
         (theme.acc2, theme.bg),
         "inactive"
     );
     assert_eq!(buf[(at("b.md"), 1)].bg, theme.acc, "active");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-20, FLOAT: a click on the float over the tab row closes no tab.
@@ -930,7 +940,7 @@ async fn a_click_on_the_float_closes_no_tab() {
     let rows = draw(&mut a, 120, 30);
     let at = rows[1].find(" c.md ×").unwrap();
     let x = (rows[1][..at].chars().count() + "c.md".len() + 2) as u16;
-    a.step(zendo::core::app::float::open_float);
+    a.step(app_float::open_float);
     draw(&mut a, 120, 30);
     let float = a.docs.writer().float().map(|f| f.rect).expect("the float");
     assert!(
@@ -950,7 +960,7 @@ async fn a_click_on_the_float_closes_no_tab() {
     }
     assert!(a.docs.writer().float().is_some(), "the float stays");
     assert_eq!(tabs(&a).0.len(), 3, "no tab closed");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-14, FILES-53: a rename in zendo changes the path of the tab that had the file; the tab
@@ -969,7 +979,7 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
             2
         )
     );
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some("docs/b.md".into()),
         what: 'r',
         works: false,
@@ -997,7 +1007,7 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
         ["docs/a.md", "docs/z.md", "docs/c.md"],
         "the state file has the new path"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-14, FILES-53 (B4A-1): a rename in the checkout of one session renames the tabs and the last
@@ -1007,9 +1017,9 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
 async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     let d = scratch("rename-worktree");
     let root = d.join("repo");
-    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let _ = fs::remove_dir_all(root.join(".git"));
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git")
+        let out = process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .current_dir(&root)
@@ -1033,7 +1043,7 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     a.tick();
     a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
     a.tick();
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some(".worktrees/1/docs/b.md".into()),
         what: 'r',
         works: false,
@@ -1072,7 +1082,7 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
         "the tabs of session 0: {names:?}"
     );
     assert!(!current(&a).ends_with("docs/z.md"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-14, FIND-8 (B4B-223): a rename of a folder in zendo changes the paths of the tabs and of
@@ -1082,8 +1092,8 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
     let d = scratch("rename-folder");
     let root = d.join("repo");
     for name in ["docs/f/x.md", "docs/f/y.md"] {
-        std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
-        std::fs::write(root.join(name), "# X\n").unwrap();
+        fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
+        fs::write(root.join(name), "# X\n").unwrap();
     }
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/f/x.md"), None);
@@ -1091,7 +1101,7 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
     a.open_in_tab(root.join("docs/f/y.md"), None);
     a.tick();
     assert_eq!(tabs(&a).0, ["docs/a.md", "docs/f/x.md", "docs/f/y.md"]);
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some("docs/f".into()),
         what: 'r',
         works: false,
@@ -1119,7 +1129,7 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
         ["docs/a.md", "docs/g/x.md", "docs/g/y.md"],
         "the state file has the new paths"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 /// A repository of `scratch` with files that its checkout holds but does not own, and a file of
@@ -1140,15 +1150,15 @@ fn with_others(name: &str) -> PathBuf {
     ];
     for (p, text) in files {
         let path = d.join("repo").join(p);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
     }
     d
 }
 
 /// The ink and the background of the tab `name` in the tab row, and the theme.
-fn tab_colors(a: &mut App, name: &str) -> (ratatui::style::Color, ratatui::style::Color) {
-    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+fn tab_colors(a: &mut App, name: &str) -> (Color, Color) {
+    let mut t = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     t.draw(|f| a.draw(f)).unwrap();
     let buf = t.backend().buffer().clone();
     let row: String = (0..120).map(|x| buf[(x, 1)].symbol()).collect();
@@ -1167,7 +1177,7 @@ async fn a_tab_of_an_ignored_file_or_of_a_submodule_has_the_foreign_color() {
     let d = with_others("foreign");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(root.join("target/gen.md"), None);
     a.tick();
     assert!(current(&a).ends_with("target/gen.md"));
@@ -1193,7 +1203,7 @@ async fn a_tab_of_an_ignored_file_or_of_a_submodule_has_the_foreign_color() {
         theme.acc2,
         "a tab of the checkout"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-21: a tab of a file of another checkout has the danger color, also when the folder of that
@@ -1203,7 +1213,7 @@ async fn a_tab_of_a_file_of_another_checkout_has_the_danger_color() {
     let d = with_others("other-checkout");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(root.join("nested/n.md"), None);
     a.tick();
     assert!(current(&a).ends_with("nested/n.md"));
@@ -1214,7 +1224,7 @@ async fn a_tab_of_a_file_of_another_checkout_has_the_danger_color() {
         (theme.danger, theme.bg),
         "the inactive tab"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-13, TABS-22: the tabs of a restart ask again whose files they show: an ignored file keeps
@@ -1230,14 +1240,14 @@ async fn the_foreign_color_stays_after_a_restart() {
     drop(a);
     let mut a = app(&root);
     a.tick();
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     assert_eq!(tabs(&a).0, ["docs/a.md", "target/gen.md"]);
     assert_eq!(
         tab_colors(&mut a, "gen.md"),
         (theme.foreign, theme.bg),
         "the inactive tab of an ignored file"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-14, TABS-22: a tab whose file gets a name that git ignores takes the foreign color.
@@ -1246,7 +1256,7 @@ async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
     let d = with_others("foreign-rename");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(root.join("docs/b.md"), None);
     a.tick();
     assert_eq!(
@@ -1254,7 +1264,7 @@ async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
         theme.acc,
         "the active tab of the checkout"
     );
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some("docs/b.md".into()),
         what: 'r',
         works: false,
@@ -1276,7 +1286,7 @@ async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
         theme.foreign,
         "the active tab of the renamed file"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-6, TABS-22: a path through `..` gives the tab of its file: in the checkout the key of the
@@ -1286,7 +1296,7 @@ async fn a_tab_of_a_path_through_dot_dot_has_the_color_of_its_file() {
     let d = with_others("dot-dot");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(root.join("docs/../target/gen.md"), None);
     a.tick();
     assert_eq!(tabs(&a).0, ["docs/a.md", "target/gen.md"]);
@@ -1302,7 +1312,7 @@ async fn a_tab_of_a_path_through_dot_dot_has_the_color_of_its_file() {
         theme.danger,
         "a file out of the repository"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-6, FILES-49: a note of a notes folder outside the repository keeps the plain colors.
@@ -1310,16 +1320,16 @@ async fn a_tab_of_a_path_through_dot_dot_has_the_color_of_its_file() {
 async fn a_tab_of_a_notes_folder_outside_the_repository_has_the_plain_colors() {
     let d = with_others("notes-outside");
     let root = d.join("repo");
-    std::fs::create_dir_all(d.join("notes")).unwrap();
-    std::fs::write(d.join("notes/n.md"), "# Note\n").unwrap();
-    let mut a = App::new(zendo::core::app::Config {
+    fs::create_dir_all(d.join("notes")).unwrap();
+    fs::write(d.join("notes/n.md"), "# Note\n").unwrap();
+    let mut a = App::new(core_app::Config {
         notes_dir: d.join("notes"),
         ..config(&root)
     })
     .unwrap();
     a.open_file(root.join("docs/a.md"));
     a.tick();
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(d.join("notes/n.md"), None);
     a.tick();
     assert!(current(&a).ends_with("notes/n.md"));
@@ -1328,7 +1338,7 @@ async fn a_tab_of_a_notes_folder_outside_the_repository_has_the_plain_colors() {
         theme.acc,
         "the active tab of a note"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-21, SPEC-11: a note that shows as it is from the worktree of another session, as the note
@@ -1342,13 +1352,13 @@ async fn a_note_shown_as_it_is_from_another_checkout_has_the_danger_color() {
         (".worktrees/1/.git", "gitdir: ../../.git/worktrees/1\n"),
         (".worktrees/1/docs/notes/spec.md", "# Spec\n"),
     ] {
-        std::fs::create_dir_all(root.join(p).parent().unwrap()).unwrap();
-        std::fs::write(root.join(p), text).unwrap();
+        fs::create_dir_all(root.join(p).parent().unwrap()).unwrap();
+        fs::write(root.join(p), text).unwrap();
     }
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     let note = root.join(".worktrees/1/docs/notes/spec.md");
-    a.files(zendo::core::library::Msg::KeepAsIs(note.clone()));
+    a.files(library::Msg::KeepAsIs(note.clone()));
     a.open_file(note);
     a.tick();
     assert!(
@@ -1361,7 +1371,7 @@ async fn a_note_shown_as_it_is_from_another_checkout_has_the_danger_color() {
         theme.danger,
         "the active tab"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-22: the class follows the disk: a tab of an ignored file whose file goes and comes back
@@ -1371,12 +1381,12 @@ async fn the_class_follows_the_disk() {
     let d = with_others("disk");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(root.join("target/gen.md"), None);
     a.tick();
     alt(&mut a, ',');
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
-    std::fs::remove_file(root.join("target/gen.md")).unwrap();
+    fs::remove_file(root.join("target/gen.md")).unwrap();
     a.look();
     a.tick();
     assert_eq!(
@@ -1389,7 +1399,7 @@ async fn the_class_follows_the_disk() {
         (theme.bg, theme.acc2),
         "a file that is not there tells nothing"
     );
-    std::fs::write(root.join("target/gen.md"), "# Gen\n").unwrap();
+    fs::write(root.join("target/gen.md"), "# Gen\n").unwrap();
     a.look();
     a.tick();
     assert_eq!(
@@ -1397,7 +1407,7 @@ async fn the_class_follows_the_disk() {
         (theme.foreign, theme.bg),
         "the file came back"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-4, TABS-22: while the float is open, the tab row shows the document behind it in its active
@@ -1408,7 +1418,7 @@ async fn a_tab_behind_the_float_has_the_color_of_its_file() {
     let d = with_others("float");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    a.step(zendo::core::app::float::open_float);
+    a.step(app_float::open_float);
     a.open_file(root.join("target/gen.md"));
     a.tick();
     assert!(a.docs.writer().float().is_some(), "the float stays");
@@ -1417,13 +1427,9 @@ async fn a_tab_behind_the_float_has_the_color_of_its_file() {
         "the tab row shows the document behind the float"
     );
     assert_eq!(tabs(&a).0, ["docs/a.md"], "no tab holds it yet");
-    let whose = zendo::core::app::note_tabs::colors::whose(&a, "target/gen.md");
-    assert_eq!(
-        whose,
-        zendo::core::tabs::whose::Whose::Foreign,
-        "the active tab behind the float"
-    );
-    let _ = std::fs::remove_dir_all(&d);
+    let whose = colors::whose(&a, "target/gen.md");
+    assert_eq!(whose, Whose::Foreign, "the active tab behind the float");
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-22: an edit of `.gitignore` shows in the colors after the walk of the tree that it starts:
@@ -1433,18 +1439,18 @@ async fn a_rule_of_git_that_goes_takes_the_foreign_color_away() {
     let d = with_others("rule-goes");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(root.join("target/gen.md"), None);
     a.tick();
     alt(&mut a, ',');
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
     // The source of the tree, which runs while the tree shows, walks the whole tree again after a
     // change of the rules of git.
-    a.step(zendo::core::app::modes::toggle_tree);
+    a.step(modes::toggle_tree);
     a.tick();
-    std::fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
+    fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
     let walks = a.docs.tree_view().walks;
-    a.tree(zendo::core::tree::Msg::ScanAgain);
+    a.tree(tree::Msg::ScanAgain);
     a.tick();
     assert!(a.docs.tree_view().walks > walks, "the walk came");
     assert_eq!(
@@ -1452,7 +1458,7 @@ async fn a_rule_of_git_that_goes_takes_the_foreign_color_away() {
         (theme.bg, theme.acc2),
         "git ignores the file no more"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-1, TABS-2, TABS-13: tabs that a state file keeps with `.` or `..` in their paths take the
@@ -1462,14 +1468,14 @@ async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
     let d = scratch("saved-dot-dot");
     let root = d.join("repo");
     saved(&root, |s| {
-        let doc = |path: &str| zendo::setup::state::LastDoc {
+        let doc = |path: &str| LastDoc {
             path: path.into(),
             ..Default::default()
         };
         let docs = vec![doc("docs/a.md"), doc("docs/x/../b.md"), doc("docs/./b.md")];
         s.session_tabs.insert(
             0,
-            zendo::core::tabs::saved::Saved {
+            tabs_saved::Saved {
                 docs,
                 active: 2,
                 ..Default::default()
@@ -1495,7 +1501,7 @@ async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
         (vec!["docs/a.md".into(), "docs/b.md".into()], 1),
         "the link shows the tab"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // TABS-22: with the tree hidden, an edit of the `.gitignore` that a tab depends on shows in the
@@ -1505,7 +1511,7 @@ async fn an_edit_of_a_rule_file_shows_with_the_tree_hidden() {
     let d = with_others("rule-edit");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    let theme = *zendo::core::app::info::theme(&a);
+    let theme = *info::theme(&a);
     a.open_in_tab(root.join("target/gen.md"), None);
     a.tick();
     alt(&mut a, ',');
@@ -1514,7 +1520,7 @@ async fn an_edit_of_a_rule_file_shows_with_the_tree_hidden() {
     assert!(!a.state.tree, "the tree is hidden");
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
     let walks = a.docs.tree_view().walks;
-    std::fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
+    fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
     a.look();
     a.tick();
     assert_eq!(a.docs.tree_view().walks, walks, "no walk of the tree");
@@ -1523,5 +1529,5 @@ async fn an_edit_of_a_rule_file_shows_with_the_tree_hidden() {
         (theme.bg, theme.acc2),
         "git ignores the file no more"
     );
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }

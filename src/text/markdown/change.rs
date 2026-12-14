@@ -1,10 +1,14 @@
 //! The place of an edit in a document: the lines that stay the same at its start and at its end,
 //! so that the walk of the blocks finds the old block at each place after it (DOC-15, DOC-16).
 use super::Mark;
+use crate::core::ui::Fast;
+use std::{cell, iter};
+use std::collections::HashMap;
+use std::hash::BuildHasherDefault;
 
 thread_local! {
     /// The lines of the texts that the models compared or copied on this thread.
-    static LINES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LINES_READ: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The lines of the texts that the models compared or copied on this thread: a test sees that a
@@ -110,9 +114,9 @@ pub(super) fn follow_all(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<
         (to[i], taken[j]) = (Some(j), true);
     }
     let run = increasing(pairs);
-    let starts = std::iter::once((0, 0)).chain(run.iter().map(|&(i, j)| (i + 1, j + 1)));
+    let starts = iter::once((0, 0)).chain(run.iter().map(|&(i, j)| (i + 1, j + 1)));
     let (mut olds, mut news) = (Vec::new(), Vec::new());
-    for ((old_from, new_from), (old_to, new_to)) in starts.zip(run.iter().copied().chain(std::iter::once((old.len(), new.len())))) {
+    for ((old_from, new_from), (old_to, new_to)) in starts.zip(run.iter().copied().chain(iter::once((old.len(), new.len())))) {
         olds.clear();
         olds.extend((old_from..old_to).filter(|&i| to[i].is_none()));
         news.clear();
@@ -153,7 +157,7 @@ impl Seen {
 /// `new` have once each: pairs of the old line and the new line, by the old line. One map with the
 /// fast hash of the project: a change of a large file counts each line (D28-17).
 fn pairs(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<(usize, usize)> {
-    let mut seen = std::collections::HashMap::<&str, (Seen, Seen), std::hash::BuildHasherDefault<crate::core::ui::Fast>>::with_capacity_and_hasher(old.len(), Default::default());
+    let mut seen = HashMap::<&str, (Seen, Seen), BuildHasherDefault<Fast>>::with_capacity_and_hasher(old.len(), Default::default());
     for (i, (l, _)) in old.iter().enumerate() {
         let at = seen.entry(l.trim()).or_insert((Seen::No, Seen::No));
         at.0 = at.0.and(i);
@@ -180,7 +184,7 @@ fn increasing(pairs: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
         before[i] = k.checked_sub(1).map(|k| tails[k]);
         if k == tails.len() { tails.push(i) } else { tails[k] = i }
     }
-    let mut run: Vec<(usize, usize)> = std::iter::successors(tails.last().copied(), |&i| before[i]).map(|i| pairs[i]).collect();
+    let mut run: Vec<(usize, usize)> = iter::successors(tails.last().copied(), |&i| before[i]).map(|i| pairs[i]).collect();
     run.reverse();
     run
 }

@@ -1,5 +1,6 @@
 //! The check of the pairs against every longest common run of small texts.
 use super::Runs;
+use std::cmp::Ordering;
 
 /// The lines of a longest common run of `a` and `b`.
 fn common(a: &[&str], b: &[&str]) -> usize {
@@ -12,8 +13,8 @@ fn all_runs(a: &[&str], b: &[&str]) -> Vec<Vec<(usize, usize)>> {
     let mut stack = vec![(0usize, 0usize, Vec::new())];
     while let Some((x, y, run)) = stack.pop() {
         match run.len().cmp(&best[0].len()) {
-            std::cmp::Ordering::Greater => best = vec![run.clone()],
-            std::cmp::Ordering::Equal if !best.contains(&run) => best.push(run.clone()),
+            Ordering::Greater => best = vec![run.clone()],
+            Ordering::Equal if !best.contains(&run) => best.push(run.clone()),
             _ => {}
         }
         let pairs = (x..a.len()).flat_map(|p| (y..b.len()).map(move |q| (p, q))).filter(|&(p, q)| a[p] == b[q]);

@@ -401,7 +401,7 @@ fn a_failed_server_does_not_say_that_it_indexes() {
 #[test]
 fn a_server_gets_the_options_of_its_language() {
     let options = serde_json::json!({"checkOnSave": false}).as_object().cloned();
-    let mut l = Lsp::of(vec![crate::lsp::Language { options: options.clone(), ..lang("rust", "rs") }]);
+    let mut l = Lsp::of(vec![Language { options: options.clone(), ..lang("rust", "rs") }]);
     active(&mut l, 0, 0, &["rust"]);
     assert_eq!(l.running()[0].options, options);
 }

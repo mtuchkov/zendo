@@ -1,6 +1,7 @@
 //! The posts of the board: their leases, and the ones that a session did not see yet, for its
 //! next question (BOARD-17, BOARD-30, BOARD-31, BOARD-35).
 use super::{BoardLink, Out};
+use crate::board;
 use crate::board::Event;
 
 impl BoardLink {
@@ -80,7 +81,7 @@ impl BoardLink {
             .history()
             .filter(|p| p.post.repo == self.repo && p.post.session == n)
         {
-            let Some(crate::board::End::Tombstone { repo, session }) = &p.end else {
+            let Some(board::End::Tombstone { repo, session }) = &p.end else {
                 continue;
             };
             if seen

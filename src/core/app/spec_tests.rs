@@ -2,6 +2,11 @@
 use super::{Pass, free_session, session_key, spec_question, spec_task};
 use crate::core::app::cmd::Cmd;
 use crate::core::shared::Item;
+use crate::agent;
+use crate::core::transcript;
+use crate::core::app::{chat, events, info, step};
+use crate::core::app::new::tests;
+use std::slice;
 
 // SPEC-2, SPEC-4: the task names the note and the project structure, asks to update or to write a
 // specification for each topic, asks for the plan before the edits, and keeps the note unchanged.
@@ -21,13 +26,13 @@ fn the_spec_task_asks_for_a_plan_first() {
 // ID; a session with only a line of the system is free.
 #[test]
 fn a_session_with_a_question_is_not_free() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let now = app.now.instant;
     assert_eq!(free_session(&app), Some(0));
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: session_key(0), item: Item::Info("a line".into()), now });
+    transcript::update(app.agent.threads_mut(), transcript::Msg::Item { key: session_key(0), item: Item::Info("a line".into()), now });
     assert_eq!(free_session(&app), Some(0), "no question yet");
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: session_key(0), item: Item::User("a question".into()), now });
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: session_key(0), item: Item::Agent("an answer".into()), now });
+    transcript::update(app.agent.threads_mut(), transcript::Msg::Item { key: session_key(0), item: Item::User("a question".into()), now });
+    transcript::update(app.agent.threads_mut(), transcript::Msg::Item { key: session_key(0), item: Item::Agent("an answer".into()), now });
     assert_eq!(free_session(&app), Some(1), "session 0 got a question");
 }
 
@@ -35,14 +40,14 @@ fn a_session_with_a_question_is_not_free() {
 // follow-up question does not attach it again.
 #[test]
 fn a_question_about_a_file_names_it_in_its_reads() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let doc = app.cfg.root.join("docs/notes/a.md");
     for question in ["first", "second"] {
-        let scope = crate::core::app::info::scope(&app, Pass::Front);
-        let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::chat::ask_about(app, cmds, question.into(), scope, doc.clone()));
-        let reads = cmds.iter().find_map(|c| if let Cmd::Agent(crate::agent::Cmd::Prompt { reads, .. }) = c { Some(reads.clone()) } else { None });
-        assert_eq!(reads.as_deref(), Some(std::slice::from_ref(&doc)), "{question}: {cmds:?}");
-        let key = crate::core::app::info::key(&app);
-        crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::events::on_agent(app, cmds, crate::agent::Event::TurnEnd { key, stop: "end_turn".into() }));
+        let scope = info::scope(&app, Pass::Front);
+        let ((), cmds) = step::run(&mut app, |app, cmds| chat::ask_about(app, cmds, question.into(), scope, doc.clone()));
+        let reads = cmds.iter().find_map(|c| if let Cmd::Agent(agent::Cmd::Prompt { reads, .. }) = c { Some(reads.clone()) } else { None });
+        assert_eq!(reads.as_deref(), Some(slice::from_ref(&doc)), "{question}: {cmds:?}");
+        let key = info::key(&app);
+        step::run(&mut app, |app, cmds| events::on_agent(app, cmds, agent::Event::TurnEnd { key, stop: "end_turn".into() }));
     }
 }

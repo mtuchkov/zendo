@@ -6,6 +6,8 @@
 use super::transcript::Tail;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::{fs, mem};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// A message of Claude Code for the chat.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,13 +27,13 @@ pub enum Message {
 
 /// The size and the time of a file at the last look: a file that keeps both is not read again.
 #[derive(Debug, Default)]
-pub struct Stamp(Option<(u64, std::time::SystemTime)>);
+pub struct Stamp(Option<(u64, SystemTime)>);
 
 impl Stamp {
     /// The file at `path` changed since the last call, or came, or went.
     pub fn changed(&mut self, path: &Path) -> bool {
-        let now = std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().unwrap_or(std::time::UNIX_EPOCH)));
-        now != std::mem::replace(&mut self.0, now)
+        let now = fs::metadata(path).ok().map(|m| (m.len(), m.modified().unwrap_or(UNIX_EPOCH)));
+        now != mem::replace(&mut self.0, now)
     }
 }
 
@@ -106,7 +108,7 @@ impl Inbox {
 /// its end waits.
 pub(super) fn new_lines(path: &Path, read: &mut u64) -> String {
     let mut new = Vec::new();
-    let got = std::fs::File::open(path).and_then(|mut f| {
+    let got = fs::File::open(path).and_then(|mut f| {
         f.seek(SeekFrom::Start(*read))?;
         f.read_to_end(&mut new)
     });

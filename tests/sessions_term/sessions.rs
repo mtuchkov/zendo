@@ -6,28 +6,32 @@ use common::{ctrl, draw, key, repo, typ};
 use common::waits::{over, tick_until_told, within_three_runs};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::core::app::{Focus, session_key};
+use zendo::core::app::{Focus, info, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::{Command, State};
+use std::{fs, process};
+use std::path::PathBuf;
+use zendo::procs;
+use zendo::core::{app, transcript};
 
 fn mock() -> Command {
     Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 /// An app with the mock command line, and agent sessions 1 and 2 with session IDs.
-fn app_with_cli(name: &str) -> (std::path::PathBuf, App) {
+fn app_with_cli(name: &str) -> (PathBuf, App) {
     app_of(name, None, Some(mock()))
 }
 
 /// The app of `app_with_cli`, with the agent `agent` (the mock agent when none) and the program
 /// `handoff` of its Claude Code sessions (the one of the profile when none).
-fn app_of(name: &str, agent: Option<&str>, handoff: Option<zendo::session::Command>) -> (std::path::PathBuf, App) {
+fn app_of(name: &str, agent: Option<&str>, handoff: Option<Command>) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
     let config = common::config(&root);
     let agent = agent.map_or(config.agent.clone(), str::to_string);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { agent, programs: zendo::core::app::Programs { handoff, ..Default::default() }, ..config }).unwrap();
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
+    let mut a = App::new(app::Config { agent, programs: app::Programs { handoff, ..Default::default() }, ..config }).unwrap();
+    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    a.transcript(transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
     a.open_panel();
     (root, a)
 }
@@ -75,8 +79,8 @@ async fn left_sessions_keep_running() {
     assert_ne!(a.agent.cli().pid(0), a.agent.cli().pid(1), "two processes");
     for n in 0..2 {
         let pid = a.agent.cli().pid(n).unwrap();
-        let ppid = zendo::procs::list().into_iter().find(|p| p.pid == pid).map(|p| p.ppid);
-        assert_eq!(ppid, Some(std::process::id()), "zendo itself runs the process, no multiplexer");
+        let ppid = procs::list().into_iter().find(|p| p.pid == pid).map(|p| p.ppid);
+        assert_eq!(ppid, Some(process::id()), "zendo itself runs the process, no multiplexer");
     }
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
@@ -84,7 +88,7 @@ async fn left_sessions_keep_running() {
     let screen = draw(&mut a, 80, 24).join("\n");
     assert!(screen.contains(&format!("tick {last}")), "the view shows the screen as it is now:\n{screen}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SESSIONS-4: while a Claude Code session runs, its chat sends the question to Claude Code, not to
@@ -103,7 +107,7 @@ async fn chat_of_an_open_session_goes_to_claude_code() {
     assert!(t.busy.is_none(), "no prompt went to the agent");
     wait(&mut a, "the question in Claude Code", |a| a.terminal_printed(0).contains("got: hello"));
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CLAUDE-59, CLAUDE-60: in the chat of a running Claude Code session, a text chip goes at its
@@ -126,7 +130,7 @@ async fn claude_code_gets_the_chips_at_their_places() {
     assert!(got.contains("see ⟦Text that the user pasted:"), "{got}");
     assert!(got.contains("> two⟧ @docs/notes/2026-11-12-a.md now"), "{got}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SESSIONS-20: the chat of an agent session shows the state of its Claude Code session.
@@ -147,7 +151,7 @@ async fn chat_shows_the_state_of_its_claude_code_session() {
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("Claude Code waits for you"), "{screen}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SESSIONS-14: the button of a session that works or is idle has only its name, without a dot.
@@ -162,7 +166,7 @@ async fn a_button_has_no_dot_while_its_session_works_or_is_idle() {
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("F6") && !screen.contains("F6•") && !screen.contains("F6·"), "{screen}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SESSIONS-5, SESSIONS-14: a new state shows on the session button within 1 s: a bound on the
@@ -190,7 +194,7 @@ fn state_shows(run: usize) -> Result<(), String> {
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("F6!"), "the button of session 1 shows waits:\n{screen}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     over("the state showed", took, Duration::from_secs(1))
 }
 
@@ -209,7 +213,7 @@ async fn quit_asks_while_sessions_run() {
     ctrl(&mut a, 'q');
     assert!(a.settle_quit(), "the second quit quits");
     assert!(!a.agent.cli().running(0), "the session stopped");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The mock command line in the place of `codex resume`: a tool without the hooks of Claude Code.
@@ -222,10 +226,10 @@ fn codex_mock() -> Command {
 #[tokio::test(flavor = "multi_thread")]
 async fn ctrl_o_resumes_the_codex_thread() {
     let (root, mut a) = app_of("sessions-codex-profile", Some("codex"), None);
-    let cmd = zendo::core::app::info::handoff_cli(&a).expect("Codex has a hand-off");
+    let cmd = info::handoff_cli(&a).expect("Codex has a hand-off");
     assert_eq!((cmd.program.as_str(), cmd.args, cmd.claude), ("codex", vec!["resume".to_string()], false));
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     let (root, mut a) = app_of("sessions-codex", Some("codex"), Some(codex_mock()));
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
@@ -235,7 +239,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
     assert!(text.lines().any(|l| l.trim_end() == "mock cli: resume s1"), "the thread ID after `resume`: {text}");
     assert!(!text.contains("--settings") && !text.contains("--mcp-config"), "no options of Claude Code: {text}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CODEXCLI-3: a session without hooks takes its state from the activity of its terminal.
@@ -257,7 +261,7 @@ async fn a_session_without_hooks_takes_its_state_from_its_terminal() {
     leave(&mut a);
     wait(&mut a, "the state idle", |a| a.agent.cli().state(0) == Some(State::Idle));
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CODEXCLI-4: with Codex as the agent, the text of the UI names Codex, not Claude Code.
@@ -272,7 +276,7 @@ async fn the_ui_names_codex_when_codex_is_the_agent() {
     assert!(screen.contains("Codex works"), "{screen}");
     assert!(!screen.contains("Claude"), "{screen}");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SESSIONS-12, SESSIONS-13: when Claude Code exits, zendo goes back and opens the agent session again.
@@ -286,5 +290,5 @@ async fn exit_goes_back_and_opens_the_agent_session_again() {
     wait(&mut a, "the view goes back to zendo", |a| a.agent.cli().view().is_none());
     assert!(!a.agent.cli().running(0));
     assert!(a.agent.threads().get(&session_key(0)).is_none_or(|t| t.opened && t.items.is_empty()), "the thread opens again");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

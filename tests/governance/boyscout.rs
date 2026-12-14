@@ -7,6 +7,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::{env, fs};
+use zendo::runtime::test_folder;
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/boyscout.sh");
 const PR: &str = "7";
@@ -20,16 +22,16 @@ fn git(dir: &Path, args: &[&str]) -> String {
 
 fn write(dir: &Path, rel: &str, text: &str) {
     let path = dir.join(rel);
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
 }
 
 /// A repository of its own: `main` with code and the evidence of an earlier pull request, and the
 /// branch `work` with a change of code.
 fn repo(name: &str) -> PathBuf {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-boyscout-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-boyscout-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
     write(&dir, "src/a.rs", "a\n");
     write(&dir, "src/b.rs", "b\n");
@@ -50,7 +52,7 @@ fn repo(name: &str) -> PathBuf {
 /// The evidence of a review of `reviewed`, with the critic of part II and `rest` after the parts;
 /// the file of `main` goes.
 fn evidence(dir: &Path, reviewed: &str, critic: &str, rest: &str) {
-    let _ = std::fs::remove_file(dir.join(".boyscout/pr-1.boyscout"));
+    let _ = fs::remove_file(dir.join(".boyscout/pr-1.boyscout"));
     let text = format!(
         "pr = {PR}\nreviewed = \"{reviewed}\"\ndate = \"2026-12-11\"\n\n[tea]\narchitect = \"done\"\ncritic = \"agreed\"\n\n[requirements]\nreviewer = \"done\"\ncritic = \"{critic}\"\n{rest}"
     );
@@ -172,9 +174,9 @@ fn a_boyscout_file_that_main_holds_shall_go() {
 /// The evidence of `evidence` with `from` replaced by `to`, committed.
 fn altered(dir: &Path, from: &str, to: &str) {
     let path = dir.join(format!(".boyscout/pr-{PR}.boyscout"));
-    let text = std::fs::read_to_string(&path).unwrap();
+    let text = fs::read_to_string(&path).unwrap();
     assert!(text.contains(from), "{from:?} in {text}");
-    std::fs::write(&path, text.replacen(from, to, 1)).unwrap();
+    fs::write(&path, text.replacen(from, to, 1)).unwrap();
     git(dir, &["commit", "-q", "-a", "-m", "altered evidence"]);
 }
 
@@ -258,7 +260,7 @@ fn main_changes(dir: &Path, rel: &str, text: Option<&str>) -> String {
     git(dir, &["switch", "-q", "main"]);
     match text {
         Some(text) => write(dir, rel, text),
-        None => std::fs::remove_file(dir.join(rel)).unwrap(),
+        None => fs::remove_file(dir.join(rel)).unwrap(),
     }
     git(dir, &["add", "-A"]);
     git(dir, &["commit", "-q", "-m", "main changes a file"]);

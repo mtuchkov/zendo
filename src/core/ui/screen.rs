@@ -2,6 +2,7 @@
 //! `update` corrects the model with it, and the view draws into it, so the two cannot have
 //! different sizes (LAYOUT-1, LAYOUT-2).
 use super::{App, Constraint, Focus, Layout, Pass, Rect, float_text_area, shown_sides, side_widths};
+use crate::core::app::overlays;
 
 /// Where each part of the screen is.
 #[derive(Clone, Debug, PartialEq)]
@@ -124,7 +125,7 @@ impl ScreenLayout {
     }
 
     /// The layer of `overlay`, while it is open.
-    pub fn layer(&self, overlay: crate::core::app::overlays::Overlay) -> Option<Rect> {
+    pub fn layer(&self, overlay: overlays::Overlay) -> Option<Rect> {
         self.layers.iter().find(|layer| layer.overlay == overlay).map(|layer| layer.area)
     }
 

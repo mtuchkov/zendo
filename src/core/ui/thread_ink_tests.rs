@@ -7,11 +7,17 @@ use crate::text::markdown;
 use ratatui::style::Modifier;
 use ratatui::style::Style;
 use ratatui::text::Span;
-use crate::core::app::{Ask, ToolUse};
-use crate::core::transcript::lay::item_inked;
+use crate::core::app::{Ask, ToolUse, chips};
+use crate::core::transcript::lay::{item_inked, steps};
 use crate::core::ui::ink::tests::assert_cells;
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use crate::agent;
+use crate::agent::{ToolInfo, ToolState};
+use crate::core::ui::ink;
+use crate::core::ui::ink::tests;
+use std::env;
+use proptest::test_runner::RngSeed;
 
 const LINES: [&str; 24] = [
     "", "# Title", "Hello **world**, this is a line that is long enough to wrap at a narrow width of the pane.", "- one", "- two with `code`",
@@ -33,10 +39,10 @@ fn text() -> impl Strategy<Value = String> {
 }
 
 fn tool() -> impl Strategy<Value = ToolUse> {
-    let state = prop::sample::select(vec![crate::agent::ToolState::Done, crate::agent::ToolState::Running, crate::agent::ToolState::Failed]);
+    let state = prop::sample::select(vec![ToolState::Done, ToolState::Running, ToolState::Failed]);
     let title = prop::sample::select(vec!["Read f.md", "", "A long title of a step that wraps at the narrow widths of the pane for sure"]);
     let kind = prop::sample::select(vec!["read", "edit", "execute", "think", "other"]);
-    let info = (any::<bool>(), any::<bool>(), any::<bool>(), 0usize..12, any::<bool>()).prop_map(|(place, error, input, output, exit)| crate::agent::ToolInfo {
+    let info = (any::<bool>(), any::<bool>(), any::<bool>(), 0usize..12, any::<bool>()).prop_map(|(place, error, input, output, exit)| ToolInfo {
         place: place.then(|| "docs/a.md".to_string()),
         line: None,
         error: error.then(|| "it failed: a long error text that wraps at the narrow widths".to_string()),
@@ -48,7 +54,7 @@ fn tool() -> impl Strategy<Value = ToolUse> {
 }
 
 fn ask() -> impl Strategy<Value = Ask> {
-    let question = |many: bool| crate::agent::Question { field: "f".into(), text: "Which of these is the one that you want, at a long width?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B is a long choice that wraps at the narrow widths".into())], many, other: None };
+    let question = |many: bool| agent::Question { field: "f".into(), text: "Which of these is the one that you want, at a long width?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B is a long choice that wraps at the narrow widths".into())], many, other: None };
     (any::<bool>(), 0usize..3, 0usize..2, any::<bool>(), 0usize..3, any::<bool>()).prop_map(move |(many, at, cursor, done, pick, own)| {
         let mut a = Ask::new(1, vec![question(false), question(true), question(many)]);
         (a.at, a.cursor, a.done) = (at, cursor, done);
@@ -61,7 +67,7 @@ fn ask() -> impl Strategy<Value = Ask> {
 /// An item of each kind, and the time of a run of tools.
 fn item() -> impl Strategy<Value = (Item, Duration)> {
     let took = (0u64..90_000).prop_map(Duration::from_millis);
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     let it = prop_oneof![
         2 => text().prop_map(Item::User),
         3 => text().prop_map(Item::Agent),
@@ -78,7 +84,7 @@ fn item() -> impl Strategy<Value = (Item, Duration)> {
 /// colors as its label with a space on each side, whatever rows the wrap gives it.
 fn places_by_colors(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> MessageChips {
     let is_chip = |s: &Span| s.style.fg == Some(t.bg) && (s.style.bg == Some(t.acc2) || s.style.bg == Some(t.add));
-    let mut left: Vec<(usize, &String)> = contents.iter().map(|c| (crate::core::app::chips::label_of(c).width() + 2, c)).collect();
+    let mut left: Vec<(usize, &String)> = contents.iter().map(|c| (chips::label_of(c).width() + 2, c)).collect();
     left.reverse();
     let mut out = MessageChips::new();
     for (row, l) in lines.iter().enumerate() {
@@ -100,7 +106,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 300,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -113,9 +119,9 @@ proptest! {
         for w in [widths.0, widths.1] {
             let inked = item_inked(&it, w);
             prop_assert_eq!(inked.rows.iter().filter(|r| r.clock.is_some()).count(), usize::from(matches!(it, Item::Tools { .. })));
-            let rows: Vec<_> = inked.rows.iter().cloned().map(|r| r.with_clock(&crate::core::transcript::lay::steps::shown_time(took))).collect();
+            let rows: Vec<_> = inked.rows.iter().cloned().map(|r| r.with_clock(&steps::shown_time(took))).collect();
             for t in &THEMES {
-                assert_cells(&rows, &crate::core::ui::ink::lines(&rows, t), t, "an item");
+                assert_cells(&rows, &ink::lines(&rows, t), t, "an item");
             }
         }
     }
@@ -125,9 +131,9 @@ proptest! {
     #[test]
     fn the_chips_are_where_their_colors_are(s in text(), w in 8usize..100) {
         let (rows, chips) = user_inked(s.as_str(), w);
-        let contents: Vec<String> = crate::core::app::chips::chip_ranges(&s).into_iter().map(|(a, b)| s.chars().skip(a + 1).take(b - a - 2).collect()).collect();
+        let contents: Vec<String> = chips::chip_ranges(&s).into_iter().map(|(a, b)| s.chars().skip(a + 1).take(b - a - 2).collect()).collect();
         for t in &THEMES {
-            prop_assert_eq!(&chips, &places_by_colors(&crate::core::ui::ink::lines(&rows, t), t, &contents));
+            prop_assert_eq!(&chips, &places_by_colors(&ink::lines(&rows, t), t, &contents));
         }
     }
 
@@ -138,11 +144,11 @@ proptest! {
     fn a_message_of_the_agent_is_markdown_on_the_page(s in text(), w in 12usize..100) {
         let (rows, blocks) = agent_inked(&s, w);
         for t in &THEMES {
-            let (got, want) = (crate::core::ui::ink::lines(&rows, t), agent_lines(&s, t, w));
+            let (got, want) = (ink::lines(&rows, t), agent_lines(&s, t, w));
             prop_assert_eq!(got.len(), want.len());
             let plain = (0..got.len()).filter(|i| !blocks.iter().any(|b| b.0 == *i));
             // The code of the view is painted on its rows: the same cells, cut into other spans.
-            let cells = crate::core::ui::ink::tests::styled_chars;
+            let cells = tests::styled_chars;
             for i in plain {
                 prop_assert_eq!(cells(&got[i..=i]), cells(&want[i..=i]));
             }

@@ -2,6 +2,9 @@
 //! the library, the writes that wait and the command of a write share the text of one save. A
 //! clone counts a reference; a view of the start of the text shares it too.
 use std::sync::Arc;
+use std::fmt;
+use std::fmt::{Debug, Display, Formatter};
+use std::ops::Deref;
 
 /// The text `all[..len]`, shared, and the number of its lines when its maker counted them.
 #[derive(Clone, Default)]
@@ -84,7 +87,7 @@ pub fn spare(bytes: usize) -> String {
     room
 }
 
-impl std::ops::Deref for Shared {
+impl Deref for Shared {
     type Target = str;
 
     fn deref(&self) -> &str {
@@ -143,14 +146,14 @@ impl PartialEq<String> for Shared {
     }
 }
 
-impl std::fmt::Debug for Shared {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Debug::fmt(&**self, f)
+impl Debug for Shared {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        Debug::fmt(&**self, f)
     }
 }
 
-impl std::fmt::Display for Shared {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for Shared {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str(self)
     }
 }

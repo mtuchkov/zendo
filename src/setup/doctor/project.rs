@@ -3,6 +3,8 @@
 //! lines in `.gitignore`. Each zendo part sits between its marks, so that doctor can replace it safely.
 use super::{BTreeMap, IsTerminal, Out, Path, PathBuf, Paths, UserConfig, agent_var, config, lsp};
 use crate::docs::structure::FILE;
+use crate::{atomic, lsp as crate_lsp, repo};
+use std::{env, fs, io};
 
 /// The project structure of zendo, as a template for other repositories.
 pub const TEMPLATE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/project-structure.template.toml"));
@@ -64,7 +66,7 @@ pub struct Change {
 
 /// The text of the file `path`; none when it is not there or is no text.
 fn text_of(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path).ok()
+    fs::read_to_string(path).ok()
 }
 
 /// The change of `path` from `old` to `text`, when the file does not hold it yet.
@@ -75,7 +77,7 @@ fn change(label: &'static str, path: PathBuf, old: Option<String>, text: String,
 /// What the repository needs to be up to date (STRUCT-16 to STRUCT-18): the structure file, the
 /// section for agents, the lines in `.gitignore`. Nothing outside a git repository.
 pub fn project_changes(root: &Path, agent: &str) -> Vec<Change> {
-    if !crate::repo::is_repo(root) {
+    if !repo::is_repo(root) {
         return Vec::new();
     }
     let made = !root.join(FILE).exists() && !root.join("project-structure.md").exists();
@@ -115,7 +117,7 @@ fn gitignore_change(root: &Path) -> Option<Change> {
 /// the config folders that the agents of this run use: the folders of the profile, else the
 /// folders by default.
 pub(super) fn user_files(env: &BTreeMap<String, String>) -> [PathBuf; 2] {
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let home = PathBuf::from(env::var_os("HOME").unwrap_or_default());
     let dir = |var: &str, name: &str| agent_var(env, var).map(PathBuf::from).unwrap_or_else(|| home.join(name));
     [dir("CLAUDE_CONFIG_DIR", ".claude").join("CLAUDE.md"), dir("CODEX_HOME", ".codex").join("AGENTS.md")]
 }
@@ -138,7 +140,7 @@ pub fn user_changes(files: &[PathBuf]) -> Vec<Change> {
 pub(super) fn apply(locks: &Path, changes: Vec<Change>, o: &mut Out) {
     for c in changes {
         let read = c.old.as_deref().map(str::as_bytes);
-        match crate::atomic::update(locks, &c.path, |now| if now == read { Ok(Some(c.text.as_bytes().to_vec())) } else { Err(()) }) {
+        match atomic::update(locks, &c.path, |now| if now == read { Ok(Some(c.text.as_bytes().to_vec())) } else { Err(()) }) {
             Ok(Ok(())) => o.ok(c.label, format!("wrote {}", c.what)),
             Ok(Err(())) => o.fail(c.label, format!("cannot write {}: it changed while zendo read it, or it is no text: run the command again", c.path.display())),
             Err(e) => o.fail(c.label, config::failure(locks, &c.path, &e)),
@@ -150,7 +152,7 @@ pub(super) fn apply(locks: &Path, changes: Vec<Change>, o: &mut Out) {
 pub fn init(paths: &Paths, agent_flag: Option<String>) -> bool {
     let mut o = Out::new();
     o.head("zendo init");
-    if !crate::repo::is_repo(&paths.root) {
+    if !repo::is_repo(&paths.root) {
         o.fail("repo", "this folder is not a git repository");
         o.hint("Run `zendo init` in a repository: it makes the files of zendo there.");
         return false;
@@ -165,14 +167,14 @@ pub fn init(paths: &Paths, agent_flag: Option<String>) -> bool {
     // waits for no input.
     // A profile that is not there: init goes on without it, and records no choice (PROFILE-3).
     paths.env.problems.iter().for_each(|p| o.warn("profile", p));
-    let terminal = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    let terminal = io::stdin().is_terminal() && io::stderr().is_terminal();
     let mut ask = lsp::ask_in_terminal;
     let asker = match (paths.env.problems.is_empty(), terminal) {
         (false, _) => lsp::Asker::NoProfile,
         (true, true) => lsp::Asker::Terminal(&mut ask),
         (true, false) => lsp::Asker::NoTerminal,
     };
-    lsp::init_lsp(&lsp::Place::of(paths), asker, &crate::lsp::System, &mut o);
+    lsp::init_lsp(&lsp::Place::of(paths), asker, &crate_lsp::System, &mut o);
     println!();
     !o.failed
 }

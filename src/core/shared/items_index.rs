@@ -5,6 +5,8 @@
 use super::Item;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Instant;
+#[cfg(test)]
+use std::cell;
 
 /// What the index knows of one item.
 #[derive(Clone, Debug, Default)]
@@ -199,7 +201,7 @@ impl Index {
 #[cfg(test)]
 thread_local! {
     /// The items that walks of the lists visited on this thread.
-    static WALKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static WALKED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// A walk of the lists visited `n` items.

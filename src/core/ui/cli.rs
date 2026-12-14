@@ -2,6 +2,15 @@
 //! agent sessions and their states (docs/zendo/sessions.md).
 use super::{App, Block, Cache, Color, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Region, Span, Style, Theme, theme};
 use ratatui::buffer::Buffer;
+use crate::{keys, session};
+use crate::board::ids;
+use crate::core::app;
+use crate::core::app::{SESSIONS, attention, hold, side_info};
+use crate::core::app::work::names;
+use crate::core::ui::thread;
+use crate::session::TERMINALS;
+use crate::text::select;
+use crate::text::decor::Decor;
 
 fn color(c: vt100::Color) -> Color {
     match c {
@@ -55,16 +64,16 @@ pub(crate) fn hold_rows(area: Rect) -> Rect {
 /// The session view that waits for the end of a turn: the answer of the chat as it streams, and
 /// a bottom line that says when Claude Code starts and how to stop the turn (HANDOFF-1, HANDOFF-7,
 /// HANDOFF-8).
-pub(crate) fn draw_hold(f: &mut Frame, app: &App, t: &Theme, area: Rect, (now, decor): (crate::core::app::At, &crate::text::decor::Decor)) {
+pub(crate) fn draw_hold(f: &mut Frame, app: &App, t: &Theme, area: Rect, (now, decor): (app::At, &Decor)) {
     let [_, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
     let inner = hold_rows(area);
-    let lines = crate::core::ui::thread::panel_tail(app, t, (now, decor), inner.height as usize);
+    let lines = thread::panel_tail(app, t, (now, decor), inner.height as usize);
     f.render_widget(Paragraph::new(lines), inner);
     let mut spans = vec![
         Span::raw(" "),
         Span::styled(" CLAUDE CODE ", Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)),
-        Span::styled(format!("  {}", crate::core::app::hold::hold_line(app)), Style::new().fg(t.acc)),
+        Span::styled(format!("  {}", hold::hold_line(app)), Style::new().fg(t.acc)),
     ];
     spans.extend(key_spans(app, t, "leave", " back to zendo"));
     f.render_widget(Paragraph::new(Line::from(spans)).style(Style::new().bg(t.bg)), bar);
@@ -82,7 +91,7 @@ pub(crate) fn draw_pane_terminal(f: &mut Frame, app: &App, fr: &mut Cache, t: &T
     if let Some(pos) = pos.filter(|_| app.focus == Focus::Claude) {
         f.set_cursor_position(pos);
     }
-    fr.regions.push((crate::text::select::Region::Panel, body));
+    fr.regions.push((select::Region::Panel, body));
 }
 
 /// The name of session `n`: the F key of an agent session or of the `F5` terminal, `[>]` for
@@ -90,12 +99,12 @@ pub(crate) fn draw_pane_terminal(f: &mut Frame, app: &App, fr: &mut Cache, t: &T
 /// `4` (CLAUDE-35, SESSIONS-23); with another key than F5, the first terminal is `[>]` too (TERM-48).
 pub(crate) fn name(app: &App, n: usize) -> String {
     use crate::keys::Pane;
-    let f_keys = (0..crate::core::app::SESSIONS).all(|k| app.keys.has_default_key(Pane::Global, &format!("session_{k}")));
+    let f_keys = (0..SESSIONS).all(|k| app.keys.has_default_key(Pane::Global, &format!("session_{k}")));
     // The terminal of a fork is named by the id of the fork (FORK-20).
-    if n >= crate::core::app::SESSIONS + crate::session::TERMINALS {
-        return format!("fork {}", crate::board::ids::show(app.agent.cli().zendo_id(n)));
+    if n >= SESSIONS + TERMINALS {
+        return format!("fork {}", ids::show(app.agent.cli().zendo_id(n)));
     }
-    match n.checked_sub(crate::core::app::SESSIONS) {
+    match n.checked_sub(SESSIONS) {
         None if f_keys => app.keys.first(Pane::Global, &format!("session_{n}")).to_uppercase(),
         None => n.to_string(),
         Some(0) if app.keys.has_default_key(Pane::Global, "terminal") => app.keys.first(Pane::Global, "terminal").to_uppercase(),
@@ -107,7 +116,7 @@ pub(crate) fn name(app: &App, n: usize) -> String {
 /// (NAMES-6).
 pub(crate) fn titled(app: &App, n: usize) -> String {
     let key = name(app, n);
-    match crate::core::app::work::names::session_name(app, n).filter(|_| n < crate::core::app::SESSIONS) {
+    match names::session_name(app, n).filter(|_| n < SESSIONS) {
         Some(s) => format!("{key} {s}"),
         None => key,
     }
@@ -119,10 +128,10 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
     // A question of the agent of one of its side chats or forks also waits for the user (ASIDE-20).
-    let mut mark = if app.agent.cli().state(n) == Some(crate::session::State::Waits) || super::side_tabs::asks(app, n) { "!" } else { "" }.to_string();
-    let key_n = crate::core::app::session_key(n);
+    let mut mark = if app.agent.cli().state(n) == Some(session::State::Waits) || super::side_tabs::asks(app, n) { "!" } else { "" }.to_string();
+    let key_n = app::session_key(n);
     let bg = app.bg.of(&key_n).count();
-    if bg > 0 && key_n != crate::core::app::side_info::thread_key(app) {
+    if bg > 0 && key_n != side_info::thread_key(app) {
         mark.push_str(&format!(" ⏵{bg}"));
     }
     if name_part.is_empty() { format!("{key}{mark}") } else { format!("{key} {name_part}{mark}") }
@@ -131,19 +140,19 @@ pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
 /// The sessions on the bottom line and the buttons: the agent sessions, the `F5` terminal, and the
 /// `[>]` terminals that run.
 fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
-    let all = crate::core::app::SESSIONS + crate::session::TERMINALS;
-    (0..all).filter(|n| *n <= crate::core::app::SESSIONS || app.agent.cli().running(*n))
+    let all = SESSIONS + TERMINALS;
+    (0..all).filter(|n| *n <= SESSIONS || app.agent.cli().running(*n))
 }
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
-fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, crate::core::app::At), area: Rect) {
-    let badge = if crate::session::agent(n) { " CLAUDE CODE " } else { " TERMINAL " };
+fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At), area: Rect) {
+    let badge = if session::agent(n) { " CLAUDE CODE " } else { " TERMINAL " };
     let mut spans = vec![Span::raw(" "), Span::styled(badge, Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
     for m in shown(app) {
         let key = titled(app, m);
         let (text, style) = match app.agent.cli().state(m) {
             Some(s) if m == n => (format!(" {key} {} ", s.word()), Style::new().bg(t.acc2).fg(t.bg).add_modifier(Modifier::BOLD)),
-            Some(s) => (format!(" {key} {} ", s.word()), Style::new().fg(if s == crate::session::State::Waits { t.acc } else { t.fg })),
+            Some(s) => (format!(" {key} {} ", s.word()), Style::new().fg(if s == session::State::Waits { t.acc } else { t.fg })),
             None => (format!(" {key} "), Style::new().fg(t.dim)),
         };
         // A blinking session fades to the accent and back; its text to the background (ATTN-3).
@@ -165,7 +174,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, crate::co
 
 /// The key of a session action and what it does, for a bottom line; none without a key (PANES-29).
 fn key_spans(app: &App, t: &Theme, action: &str, text: &str) -> Vec<Span<'static>> {
-    let Some(k) = app.keys.key(crate::keys::Pane::Session, action) else { return Vec::new() };
+    let Some(k) = app.keys.key(keys::Pane::Session, action) else { return Vec::new() };
     vec![Span::styled(format!("   {k}"), Style::new().fg(t.fg)), Span::styled(text.to_string(), Style::new().fg(t.dim))]
 }
 
@@ -174,7 +183,7 @@ fn key_spans(app: &App, t: &Theme, action: &str, text: &str) -> Vec<Span<'static
 pub(crate) fn button_label(app: &App, n: usize) -> String {
     let key = name(app, n);
     match app.agent.cli().state(n) {
-        Some(crate::session::State::Waits) if n < crate::core::app::SESSIONS => format!("{key}!"),
+        Some(session::State::Waits) if n < SESSIONS => format!("{key}!"),
         _ => key,
     }
 }
@@ -188,14 +197,14 @@ pub(crate) fn agent_bg(t: &Theme, n: usize) -> Color {
 
 /// The background of the button of session `n`: `bg`, and while it blinks a mix of `bg` and the
 /// accent (the second accent for a button in the accent color) by its pulse (ATTN-3).
-pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color, now: crate::core::app::At) -> Color {
+pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color, now: app::At) -> Color {
     let to = if bg == t.acc { t.acc2 } else { t.acc };
     blink(app, n, now).map_or(bg, |k| theme::mix(bg, to, k))
 }
 
 /// The pulse of the button of slot `n` at the time `now`, 0 to 1, while it blinks: for an end of
 /// its own, or of a fork of it (ATTN-3, ATTN-13).
-pub(crate) fn blink(app: &App, n: usize, now: crate::core::app::At) -> Option<f32> {
+pub(crate) fn blink(app: &App, n: usize, now: app::At) -> Option<f32> {
     let at = now.instant;
-    crate::core::app::attention::button_since(app, n).map(|t| theme::pulse(at.saturating_duration_since(t)))
+    attention::button_since(app, n).map(|t| theme::pulse(at.saturating_duration_since(t)))
 }

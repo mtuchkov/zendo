@@ -17,7 +17,7 @@ mod telemetry;
 mod test_folder;
 mod watch;
 
-use std::io;
+use std::{env, fs, io, panic, process};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,6 +33,7 @@ use run_loop::{Services, run_loop};
 use safe_file::SafeFile;
 use telemetry::Telemetry;
 use watch::FolderWatch;
+use tokio::sync::mpsc;
 
 const SEED_DELAY: Duration = Duration::from_millis(400);
 
@@ -54,7 +55,7 @@ pub enum Input {
 pub async fn run() -> anyhow::Result<()> {
     let folder = folder().context("no home folder for the state of the demo")?;
     // Before the first frame, as the read of a config (CORE-6): the folder of the state file.
-    std::fs::create_dir_all(&folder).with_context(|| format!("cannot create {}", folder.display()))?;
+    fs::create_dir_all(&folder).with_context(|| format!("cannot create {}", folder.display()))?;
     let file = folder.join("state.toml");
     let telemetry = Telemetry::open(folder.join("telemetry.jsonl"));
 
@@ -62,9 +63,9 @@ pub async fn run() -> anyhow::Result<()> {
     let restore = Restore::arm();
     execute!(io::stdout(), EnableMouseCapture)?;
     // A seam for the test of FAIL-8: a panic while the demo holds the terminal.
-    assert!(std::env::var_os("ZENDO_TEA_DEMO_PANIC").is_none(), "a panic for the test of the terminal");
+    assert!(env::var_os("ZENDO_TEA_DEMO_PANIC").is_none(), "a panic for the test of the terminal");
     let size = terminal.size()?;
-    let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
+    let (sender, mut events) = mpsc::unbounded_channel();
     input::spawn(sender.clone());
     let mut screen = Writer::spawn(terminal, telemetry.clone());
     let disk = SafeFile::new(file.clone());
@@ -79,7 +80,7 @@ pub async fn run() -> anyhow::Result<()> {
     drop(restore);
     // The exit waited for the writes up to its limit (WRITE-7). A write that still runs keeps its
     // backup (FAIL-7); the end of the asynchronous runtime would wait for it without a limit.
-    std::process::exit(0)
+    process::exit(0)
 }
 
 /// Gives the terminal back to the shell on each way out of `run`: the end, an early error, and
@@ -90,8 +91,8 @@ impl Restore {
     /// The panic hook of ratatui leaves raw mode and the alternate screen; this one lets the
     /// mouse go first.
     fn arm() -> Self {
-        let leave = std::panic::take_hook();
-        std::panic::set_hook(Box::new(move |panic| {
+        let leave = panic::take_hook();
+        panic::set_hook(Box::new(move |panic| {
             let _ = execute!(io::stdout(), DisableMouseCapture);
             leave(panic);
         }));
@@ -109,7 +110,7 @@ impl Drop for Restore {
 
 /// `$XDG_DATA_HOME/zendo/tea-demo`, by default `~/.local/share/zendo/tea-demo`.
 fn folder() -> Option<PathBuf> {
-    let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let var = |name| env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let data = var("XDG_DATA_HOME").or_else(|| var("HOME").map(|home| home.join(".local/share")))?;
     Some(data.join("zendo/tea-demo"))
 }

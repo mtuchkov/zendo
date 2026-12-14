@@ -3,6 +3,7 @@ use super::{Fence, HashMap, Inked, Kind, Logical, Mark};
 use crate::text::highlight::Rows;
 use super::split::Parse;
 use std::sync::Arc;
+use crate::text::{code, highlight};
 
 /// The second word of the fence of a whole file: `` ```rs file ``.
 pub const FILE_FENCE: &str = "file";
@@ -47,7 +48,7 @@ pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
         return HashMap::new();
     }
     let lines: Vec<String> = front.iter().map(|i| logicals[*i].text.clone()).collect();
-    front.into_iter().zip(crate::text::highlight::pieces("yaml", &lines).into_iter().flatten()).collect()
+    front.into_iter().zip(highlight::pieces("yaml", &lines).into_iter().flatten()).collect()
 }
 
 /// The lines `src` of a code file: their rows as in the render of the whole file, with no
@@ -58,5 +59,5 @@ pub(super) fn code_lines(src: &[(String, Mark)], width: usize, at: Parse) -> (In
         return super::doc_comment::render(src, width, at);
     }
     let lines: Vec<String> = src.iter().map(|(l, _)| l.clone()).collect();
-    (crate::text::code::rows(&lines, None, width), at)
+    (code::rows(&lines, None, width), at)
 }

@@ -1,23 +1,22 @@
 //! The messages of the board link (BOARD, ADR 0021).
 use super::{Again, Cmd};
+use crate::board;
+use std::path::PathBuf;
 
 /// A message of the board.
 #[derive(Debug)]
 pub enum Msg {
     /// The board is in the folder `dir`, for the repository with the name `repo` on the board:
     /// the start tells it (ADR 0021).
-    Open {
-        dir: std::path::PathBuf,
-        repo: String,
-    },
+    Open { dir: PathBuf, repo: String },
     /// The source told that the journal changed, or that a process of a post came or went:
     /// `alive` are the posts whose process runs.
     Stirred(Vec<String>),
     /// The new lines of the journal, after the lines that came before them (ADR 0021).
-    Events(Vec<crate::board::Line>),
+    Events(Vec<board::Line>),
     /// The journal starts again: a new file after a compaction, or a shorter one. The lines are
     /// all its lines, and the state folds them from the start (ADR 0021).
-    Restart(Vec<crate::board::Line>),
+    Restart(Vec<board::Line>),
     /// The ask `ticket` is done: the messages that this zendo won for each session, after the
     /// lines that the ask read (TICKET-1).
     Done {
@@ -64,20 +63,14 @@ pub enum Out {
     /// This zendo won these messages for session `session`.
     Won {
         session: usize,
-        msgs: Vec<crate::board::Msg>,
+        msgs: Vec<board::Msg>,
     },
     /// The fuse holds the messages of session `session`: tell the user once (BOARD-37).
     Held(usize),
     /// A message that a watch printed, for the chat of session `session`, once (BOARD-21).
-    Watched {
-        session: usize,
-        msg: crate::board::Msg,
-    },
+    Watched { session: usize, msg: board::Msg },
     /// A task without a target: the chat of its session asks which session takes it (BOARD-10).
-    Ask {
-        request: u64,
-        msg: crate::board::Msg,
-    },
+    Ask { request: u64, msg: board::Msg },
     /// The reply was for a question of the board.
     Replied,
     /// The command of one ask of the journal, at once, also while another one runs.

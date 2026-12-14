@@ -19,7 +19,7 @@ graph_core_cross_edges = 674
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
-graph_split_structs = 66
+graph_split_structs = 65
 
 # Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
 # src/core without `shared` (COMP-2). A call of `update` on a model of a component is the

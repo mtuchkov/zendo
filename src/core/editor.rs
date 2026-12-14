@@ -5,6 +5,12 @@
 //! the document, and copies to the clipboard (COMP-7).
 mod edits;
 use edits::{retitle, rich};
+use crate::text::{edit, markdown, shared as text_shared};
+use crate::text::loglet::Loglet;
+use ratatui::layout::Rect;
+use std::iter;
+use std::path::PathBuf;
+use std::time::Instant;
 mod float;
 mod geometry;
 pub use geometry::{Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags, Geometry, LineRows, Moved, Texts};
@@ -18,7 +24,7 @@ pub use float::Float;
 pub use kinds::{Mode, Say};
 pub use reader::{JUMP_LEAD, Pos, Reader, TextPlace};
 pub use writer::{Draft, Pass, Seen, Writer};
-use crate::text::editor::{DateFormat, Editor};
+use crate::text::editor::{DateFormat, DateKey, Editor};
 
 /// A message of the editor.
 #[derive(Clone, Debug)]
@@ -51,7 +57,7 @@ pub enum Msg {
     /// The mode of the active editor (ACTIVE-2).
     Mode(Mode),
     /// The text changed at this time: the autosave waits for a pause.
-    Touch(std::time::Instant),
+    Touch(Instant),
     /// The text, the head or the width of the read view changed: the blocks that changed render
     /// again (DOC-2, DOC-7).
     Document(Box<geometry::Change>),
@@ -72,29 +78,29 @@ pub enum Msg {
     NoDocument,
     /// The blocks of the document `path` that its open made (DOC-9): the rows of the model take
     /// them as they are.
-    Blocks { path: std::path::PathBuf, kept: Box<crate::text::markdown::Kept> },
+    Blocks { path: PathBuf, kept: Box<markdown::Kept> },
     /// Read mode: the note pane holds the open document `path` with `text` (DOC-1).
-    Hold { path: std::path::PathBuf, text: String },
+    Hold { path: PathBuf, text: String },
     /// Read mode: zendo wrote `text` to `path`; the note pane that holds it takes it.
-    Rebase { path: std::path::PathBuf, text: crate::text::shared::Shared },
+    Rebase { path: PathBuf, text: text_shared::Shared },
     /// A new note, or the document `path` with `text`, in the editor of the note pane; a large
     /// document asks for the room of its first save (BUDGET-1).
     StartNew,
-    StartOn { text: String, path: std::path::PathBuf },
+    StartOn { text: String, path: PathBuf },
     /// Write mode on the text that the note pane holds, in its editor (DOC-1, BUDGET-1); a large
     /// document asks for the room of its first save.
     StartHeld,
     /// The text is on disk in `path` since `at`.
-    Saved { path: std::path::PathBuf, at: chrono::DateTime<chrono::Local> },
+    Saved { path: PathBuf, at: chrono::DateTime<chrono::Local> },
     /// The text as it goes to disk: the history keeps it as saved, and shares it; `whole`: the text
     /// is the text of the editor (BUDGET-1).
-    Flush { text: crate::text::shared::Shared, whole: bool },
+    Flush { text: text_shared::Shared, whole: bool },
     /// The file `old` is `new` now.
-    Moved { old: std::path::PathBuf, new: std::path::PathBuf },
+    Moved { old: PathBuf, new: PathBuf },
     /// The document `path` changed outside: the editor that writes it takes the change.
-    External { path: std::path::PathBuf, text: String },
+    External { path: PathBuf, text: String },
     /// The user chose the version `text` of the document `path` over the text of zendo (WRITE-29).
-    Take { path: std::path::PathBuf, text: String },
+    Take { path: PathBuf, text: String },
     /// The question before the undo of an external change opens or closes (UNDO-12).
     AsksExternal(bool),
     /// The external change stays (UNDO-12).
@@ -103,7 +109,7 @@ pub enum Msg {
     OpenFloat { at: chrono::DateTime<chrono::Local>, error: Option<String> },
     CloseFloat,
     /// The float stands over this area of the screen (FLOAT-8).
-    FloatRect(ratatui::layout::Rect),
+    FloatRect(Rect),
     /// A message for the editor of the screen, the note pane, also while a float is open: the
     /// fit of the screen behind the float sends it (FLOAT-8).
     Screen(Box<Msg>),
@@ -118,19 +124,19 @@ pub enum Msg {
     /// (FLOAT-18, FLOAT-20); the history stays, the next save takes it (UNDO-16).
     Retitle(String),
     /// The stored history of the document goes on (UNDO-4, UNDO-6, UNDO-15).
-    Resume { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
+    Resume { log: Loglet, text: text_shared::Shared },
     /// The history goes to the store: the editor gives it (UNDO-4).
     History,
     /// A save: the editor makes the text that goes to disk, and gives it (BUDGET-1).
     SaveText,
     /// The write of `path` failed: the text stays, marked as not saved (WRITE-3).
-    NotWritten(std::path::PathBuf),
+    NotWritten(PathBuf),
     /// Write mode starts on a document: no save yet in this run of the editor.
     NotSaved,
     /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
     Selected { cut: bool },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
-    Date(crate::text::editor::DateKey),
+    Date(DateKey),
 }
 
 /// What the runtime tells the editor: the parent gives it on in `Msg::News` (COMP-6).
@@ -149,7 +155,7 @@ pub enum Cmd {
     Spare { bytes: usize },
     /// The user clicked an annotation of the document `path`: its source takes the message of the
     /// annotation (DOC-23). No source of annotations runs yet.
-    Annotation { path: std::path::PathBuf, click: u64 },
+    Annotation { path: PathBuf, click: u64 },
 }
 
 /// What the editor tells its parent.
@@ -162,9 +168,9 @@ pub enum Out {
     /// The action is no shared edit: the parent may do it.
     Unused,
     /// The history of the document and the text that it ends with.
-    History { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
+    History { log: Loglet, text: text_shared::Shared },
     /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
-    SaveText((crate::text::shared::Shared, bool)),
+    SaveText((text_shared::Shared, bool)),
     /// A command for the runtime: the room of a first save, the message of an annotation.
     Do(Cmd),
     /// The read cursor moved over this many words or chars: they count as work.
@@ -250,11 +256,11 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
 fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
     Ok(match msg {
         Msg::Rich(act) => rich(e, act),
-        Msg::Selected { cut } => match crate::text::edit::selected(e, cut) {
-            Some(text) => std::iter::once(Out::Copy(text)).chain(cut.then_some(Out::Edited)).collect(),
+        Msg::Selected { cut } => match edit::selected(e, cut) {
+            Some(text) => iter::once(Out::Copy(text)).chain(cut.then_some(Out::Edited)).collect(),
             None => vec![Out::Unused],
         },
-        Msg::Date(key) => vec![if crate::text::edit::date(e, key) { Out::Edited } else { Out::Unused }],
+        Msg::Date(key) => vec![if edit::date(e, key) { Out::Edited } else { Out::Unused }],
         Msg::History => {
             let (log, text) = e.history();
             vec![Out::History { log, text }]

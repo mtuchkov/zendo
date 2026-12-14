@@ -5,13 +5,15 @@
 //! number, so that a question can wait for the last write of the notes that it reads (COMMAND-7).
 use std::collections::{HashMap, VecDeque};
 use std::ops::RangeInclusive;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::app::{Cmd, Msg};
+use crate::core::{docs, writes};
+use std::thread::Builder;
 
 /// Does one write and gives its answers.
 pub(super) type Does = Arc<dyn Fn(Cmd) -> Vec<Msg> + Send + Sync>;
@@ -57,7 +59,7 @@ impl Writer {
 
     /// The number of the next request of `path`, which the caller pushes after each request that
     /// it numbered before: the requests of a path come in the order of their numbers.
-    pub fn expect(&self, path: &std::path::Path) -> u64 {
+    pub fn expect(&self, path: &Path) -> u64 {
         let mut asked = self.shared.asked.lock().unwrap_or_else(|e| e.into_inner());
         let n = asked.entry(path.to_path_buf()).or_default();
         *n += 1;
@@ -65,7 +67,7 @@ impl Writer {
     }
 
     /// The number of the last request of `path`, while it has not ended.
-    pub fn pending(&self, path: &std::path::Path) -> Option<u64> {
+    pub fn pending(&self, path: &Path) -> Option<u64> {
         let last = *self.shared.asked.lock().unwrap_or_else(|e| e.into_inner()).get(path)?;
         let done = self.shared.lock().get(path).map_or(0, |q| q.done);
         (done < last).then_some(last)
@@ -73,7 +75,7 @@ impl Writer {
 
     /// Waits until the request `number` of `path` ended, or a request that took its place: the
     /// failure, when it did not write the file.
-    pub fn wait_for(&self, path: &std::path::Path, number: u64) -> Result<(), String> {
+    pub fn wait_for(&self, path: &Path, number: u64) -> Result<(), String> {
         let paths = self.shared.lock();
         let paths = self.shared.ended.wait_while(paths, |paths| paths.get(path).is_none_or(|q| q.done < number)).unwrap_or_else(|e| e.into_inner());
         paths[path].failed.iter().find(|(r, _)| r.contains(&number)).map_or(Ok(()), |(_, why)| Err(why.clone()))
@@ -99,7 +101,7 @@ impl Writer {
         let job = Arc::new(Mutex::new(Some(command)));
         let (theirs, shared) = (Arc::clone(&job), Arc::clone(&self.shared));
         let take = |job: &Mutex<Option<Cmd>>| job.lock().unwrap_or_else(|e| e.into_inner()).take();
-        let thread = std::thread::Builder::new().name("zendo-write".into());
+        let thread = Builder::new().name("zendo-write".into());
         if thread.spawn(move || take(&theirs).into_iter().for_each(|command| shared.run(command))).is_err() {
             take(&job).into_iter().for_each(|command| self.shared.run(command));
         }
@@ -113,7 +115,7 @@ impl Writer {
 
     /// The commands that wait in the queue of `path`.
     #[cfg(test)]
-    pub(super) fn waiting(&self, path: &std::path::Path) -> usize {
+    pub(super) fn waiting(&self, path: &Path) -> usize {
         self.shared.lock().get(path).map_or(0, |q| q.waiting.len())
     }
 
@@ -157,7 +159,7 @@ impl Shared {
 
     /// A command of `path` that stood for `stands` requests ended (`write`: a write of a
     /// document); the request that waits, or the end of the queue.
-    fn next(&self, path: &std::path::Path, (stands, write): (u64, bool), failed: Option<String>) -> Option<(Cmd, u64)> {
+    fn next(&self, path: &Path, (stands, write): (u64, bool), failed: Option<String>) -> Option<(Cmd, u64)> {
         let mut paths = self.lock();
         let queue = paths.entry(path.to_path_buf()).or_default();
         queue.done += stands;
@@ -169,7 +171,7 @@ impl Shared {
         // The core counts the requests that the runtime ended, also the ones that a later request
         // took the place of (WRITE-2, S76-21); before a wait for the writes ends.
         if write {
-            self.answer(vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { path: path.to_path_buf(), done: queue.done }))]);
+            self.answer(vec![Msg::docs(writes::News::Ended { path: path.to_path_buf(), done: queue.done })]);
         }
         let next = queue.waiting.pop_front();
         queue.busy = next.is_some();
@@ -182,7 +184,7 @@ impl Shared {
 /// of its backup.
 fn path_of(command: &Cmd) -> Option<&PathBuf> {
     match command {
-        Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => Some(r.path()),
+        Cmd::Docs(docs::Cmd::Conflicts(r)) => Some(r.path()),
         command => write_path(command),
     }
 }
@@ -190,18 +192,18 @@ fn path_of(command: &Cmd) -> Option<&PathBuf> {
 /// The path of the write of a document that `command` is; none for any other command.
 pub(super) fn write_path(command: &Cmd) -> Option<&PathBuf> {
     match command {
-        Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, .. })) => Some(path),
+        Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => Some(path),
         _ => None,
     }
 }
 
 /// Why the write of `path` with the answers `answers` did not write the file; none when it did.
-fn failure(path: &std::path::Path, answers: &[Msg]) -> Option<String> {
+fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    match answers.iter().find_map(|msg| if let Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result, .. })) = msg { Some(result) } else { None }) {
+    match answers.iter().find_map(|msg| if let Msg::Docs(docs::News::Writes(writes::News::Written { result, .. })) = msg { Some(result) } else { None }) {
         Some(Ok(_)) => None,
         Some(Err(why)) => Some(why.clone()),
-        None if answers.iter().any(|msg| matches!(msg, Msg::Docs(crate::core::docs::News::Backup { .. }))) => Some(format!("{name}: {name}~~ waits for a choice")),
+        None if answers.iter().any(|msg| matches!(msg, Msg::Docs(docs::News::Backup { .. }))) => Some(format!("{name}: {name}~~ waits for a choice")),
         None => Some(format!("{name}: the file changed outside zendo")),
     }
 }
@@ -213,14 +215,14 @@ fn failure(path: &std::path::Path, answers: &[Msg]) -> Option<String> {
 /// (WRITE-10). The core says which, as no hash can tell it (S71-13).
 fn replace(old: Cmd, new: Cmd) -> Cmd {
     use crate::core::writes::Cmd::Write;
-    let (Cmd::Docs(crate::core::docs::Cmd::Writes(Write { base: under, queued: was_queued, new: fresh, .. })), Cmd::Docs(crate::core::docs::Cmd::Writes(Write { path, body, base, queued, new }))) = (old, new) else {
+    let (Cmd::Docs(docs::Cmd::Writes(Write { base: under, queued: was_queued, new: fresh, .. })), Cmd::Docs(docs::Cmd::Writes(Write { path, body, base, queued, new }))) = (old, new) else {
         unreachable!("the queue of a path holds writes of documents")
     };
     let write = match queued {
         true => Write { path, body, base: under, queued: was_queued, new: fresh || new },
         false => Write { path, body, base, queued, new },
     };
-    Cmd::Docs(crate::core::docs::Cmd::Writes(write))
+    Cmd::docs(write)
 }
 
 #[cfg(test)]

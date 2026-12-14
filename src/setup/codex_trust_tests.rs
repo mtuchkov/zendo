@@ -1,11 +1,15 @@
 use super::{Path, config_of, home, is_trusted, record, state, state_with, trusts, with_trust};
 use std::path::PathBuf;
+use crate::runtime::test_folder;
+use crate::session::codex_hooks;
+use std::{env, fs};
+use std::collections::BTreeMap;
 
 /// A folder of its own for a test, with a folder of locks; an earlier run leaves nothing.
 fn dir(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-codex-trust-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join("locks")).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-codex-trust-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(d.join("locks")).unwrap();
     d
 }
 
@@ -32,7 +36,7 @@ fn the_record_keeps_the_rest_of_the_config() {
     let doc: toml::Table = toml::from_str(&text).unwrap();
     assert_eq!(doc["projects"]["/src/a"]["trust_level"].as_str(), Some("trusted"));
     let state = doc["hooks"]["state"].as_table().unwrap();
-    assert_eq!(state.len(), crate::session::codex_hooks::hooks().len());
+    assert_eq!(state.len(), codex_hooks::hooks().len());
     assert_eq!(with_trust(&text).unwrap(), text, "a second record changes nothing");
 }
 
@@ -44,10 +48,10 @@ fn record_writes_the_config() {
     assert!(!is_trusted(&config));
     record(&d.join("locks"), &config).unwrap();
     assert!(is_trusted(&config));
-    std::fs::write(&config, USER).unwrap();
+    fs::write(&config, USER).unwrap();
     record(&d.join("locks"), &config).unwrap();
     assert!(is_trusted(&config));
-    assert!(std::fs::read_to_string(&config).unwrap().starts_with("# my Codex settings"));
+    assert!(fs::read_to_string(&config).unwrap().starts_with("# my Codex settings"));
 }
 
 // CODEXCLI-7: a config that is not TOML stays as it was, and the record says why.
@@ -55,15 +59,15 @@ fn record_writes_the_config() {
 fn a_record_that_fails_leaves_the_config() {
     let d = dir("broken");
     let config = d.join("config.toml");
-    std::fs::write(&config, "model = [\n").unwrap();
+    fs::write(&config, "model = [\n").unwrap();
     assert!(record(&d.join("locks"), &config).is_err());
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), "model = [\n");
+    assert_eq!(fs::read_to_string(&config).unwrap(), "model = [\n");
 }
 
 // CODEXCLI-9: the Codex home is `$CODEX_HOME` of the agents, else `.codex` in the home folder.
 #[test]
 fn the_codex_home_comes_from_the_agents() {
-    let env = std::collections::BTreeMap::from([("CODEX_HOME".to_string(), "/tmp/codex-x".to_string())]);
+    let env = BTreeMap::from([("CODEX_HOME".to_string(), "/tmp/codex-x".to_string())]);
     assert_eq!(home(&env, Path::new("/home/u")), PathBuf::from("/tmp/codex-x"));
     assert_eq!(home(&Default::default(), Path::new("/home/u")), PathBuf::from("/home/u/.codex"));
 }
@@ -71,7 +75,7 @@ fn the_codex_home_comes_from_the_agents() {
 // CODEXCLI-6: Codex runs with the variables of the agents, so their `CODEX_HOME` names its config.
 #[test]
 fn the_codex_config_follows_the_agents() {
-    let env = std::collections::BTreeMap::from([("CODEX_HOME".to_string(), "/tmp/codex-y".to_string())]);
+    let env = BTreeMap::from([("CODEX_HOME".to_string(), "/tmp/codex-y".to_string())]);
     assert_eq!(config_of(&env, PathBuf::from("/home/u/.codex")), PathBuf::from("/tmp/codex-y/config.toml"));
     assert_eq!(config_of(&Default::default(), PathBuf::from("/home/u/.codex")), PathBuf::from("/home/u/.codex/config.toml"));
 }
@@ -82,9 +86,9 @@ fn a_config_that_is_not_utf8_stays() {
     let d = dir("not-utf8");
     let config = d.join("config.toml");
     let bytes = b"model = \"gpt\"\n# caf\xe9\n".to_vec();
-    std::fs::write(&config, &bytes).unwrap();
+    fs::write(&config, &bytes).unwrap();
     assert!(record(&d.join("locks"), &config).is_err());
-    assert_eq!(std::fs::read(&config).unwrap(), bytes);
+    assert_eq!(fs::read(&config).unwrap(), bytes);
 }
 
 // CMD-32: the state of the trust is the hashes of the hooks of zendo and the records of trust in the

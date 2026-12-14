@@ -3,6 +3,7 @@
 use super::{App, Cmd, Commands, KeyEvent, Pointed, Setting, Target};
 pub use crate::core::tips::{TIPS, Tips};
 use crate::core::tips::{Msg as TipsMsg, Out as TipsOut};
+use crate::music;
 
 /// A message of the tips: its out-messages become commands.
 pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
@@ -18,7 +19,7 @@ pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
 
 /// The question about the music is open, or opens as soon as the output plays (TIPS-1).
 pub(super) fn music_waits(app: &App) -> bool {
-    app.music.asking || (app.music.ask_pending && app.music.state() != crate::music::State::Unavailable)
+    app.music.asking || (app.music.ask_pending && app.music.state() != music::State::Unavailable)
 }
 
 /// A key while the tip menu is open: `ok` closes it, `toggle` turns the option on or off, other

@@ -6,11 +6,13 @@
 //! keeps the place, reads and appends, and sends the lines in their order (ADR 0028).
 mod cmd;
 mod msg;
-use crate::board::{Event, SessionInfo, State};
+use crate::board;
+use crate::board::{Event, FUSE, How, SessionInfo, State};
 use crate::core::shared::SESSIONS;
 pub use cmd::{Again, BoardAsk, Cmd};
 pub use msg::{Msg, Out, Session};
 use std::collections::{HashMap, HashSet};
+use std::mem;
 use std::path::PathBuf;
 
 /// The request ids of the questions of the board in a chat: above those of the agent.
@@ -149,7 +151,7 @@ impl BoardLink {
                 return self.failed(ticket, again).into_iter().collect();
             }
             Msg::Tick { .. } if self.dir.is_none() || !self.waiting.is_empty() => {}
-            Msg::Tick { .. } if std::mem::take(&mut self.stirred) => {
+            Msg::Tick { .. } if mem::take(&mut self.stirred) => {
                 return self.ask(BoardAsk::Poll, true).into_iter().collect();
             }
             Msg::Tick { sessions, offline } => return self.tick(sessions, offline),
@@ -221,8 +223,8 @@ impl BoardLink {
                 continue;
             }
             // The fuse holds the messages after FUSE turns in a row that the board started.
-            if self.turns >= crate::board::FUSE {
-                if !std::mem::replace(&mut self.held_shown, true) {
+            if self.turns >= FUSE {
+                if !mem::replace(&mut self.held_shown, true) {
                     out.push(Out::Held(r));
                 }
                 continue;
@@ -239,10 +241,7 @@ impl BoardLink {
     fn watched(&mut self, sessions: &[Session]) -> Vec<Out> {
         let mut out = Vec::new();
         for r in sessions.iter().map(|s| s.id) {
-            for m in self
-                .state
-                .taken_as(&self.repo, r, crate::board::How::Watched)
-            {
+            for m in self.state.taken_as(&self.repo, r, How::Watched) {
                 if self.shown.insert(m.id.clone()) {
                     out.push(Out::Watched {
                         session: r,
@@ -257,7 +256,7 @@ impl BoardLink {
     /// A task without a target from a session of this repository: a question of its chat, with a
     /// request id above those of the agent (BOARD-10).
     fn choose(&mut self) -> Vec<Out> {
-        let open: Vec<crate::board::Msg> = self
+        let open: Vec<board::Msg> = self
             .state
             .msgs
             .iter()

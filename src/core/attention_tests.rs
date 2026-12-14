@@ -1,4 +1,6 @@
 use super::{Attention, Cmd, Instant, Msg, Out, PathBuf};
+use crate::board::ids;
+use std::time::Duration;
 
 /// The slots of a run in these tests: five sessions and five terminals.
 const SLOTS: usize = 10;
@@ -26,7 +28,7 @@ fn the_config_sets_the_sound() {
 #[test]
 fn a_blink_keeps_its_start() {
     let mut at = attention();
-    let then = Instant::now() - std::time::Duration::from_secs(1);
+    let then = Instant::now() - Duration::from_secs(1);
     at.start(3, then);
     at.start(3, Instant::now());
     assert_eq!(
@@ -135,8 +137,8 @@ fn a_slot_past_the_count_calls_and_does_not_blink() {
 #[test]
 fn a_fork_blinks_through_the_slot_of_its_parent() {
     let (mut at, now) = (attention(), Instant::now());
-    let fork = crate::board::ids::fork(0, 0);
-    let later = now + std::time::Duration::from_secs(1);
+    let fork = ids::fork(0, 0);
+    let later = now + Duration::from_secs(1);
     assert_eq!(
         at.update(Msg::Fork {
             fork,

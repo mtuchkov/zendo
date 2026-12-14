@@ -1,6 +1,6 @@
 //! The hover in the app without a server: what closes it, and what a key does then.
 use super::{App, Commands, Focus, KeyCode, KeyEvent, Msg, Name, Pointed, PointerMsg, Region, Target, due_at, focus, follow, here, key, lay, moved, name_of, pressed, shown, update, wheel, word_at};
-use crate::core::app::overlays;
+use crate::core::app::{mouse, overlays};
 use crate::core::app::overlays::Overlay;
 use crate::core::app::target::Under;
 use crate::text::select::Selection;
@@ -9,6 +9,7 @@ use ratatui::crossterm::event::MouseButton;
 use ratatui::crossterm::event::MouseEventKind;
 use ratatui::layout::Rect;
 use ratatui::crossterm::event::KeyEventKind;
+use crate::core::app::new::tests;
 
 fn ev(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -22,7 +23,7 @@ fn pointed(kind: MouseEventKind, targets: &[Target]) -> Pointed {
 
 /// An app whose hover shows for the cursor, or for the pointer.
 fn showing(pointer: bool) -> App {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let at = here(&app);
     let name = name_of("Store", 0, 0, 0, 0).unwrap();
     update(&mut app, Msg::Asked { name, pointer, at: at.clone() });
@@ -82,7 +83,7 @@ fn the_wheel_scrolls_the_hover_or_closes_it() {
 #[test]
 fn without_a_server_the_hover_closes_and_a_move_asks_nothing() {
     let mut cmds = Commands::default();
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
     assert!(!app.nav.hover().busy() && due_at(&app).is_none());
     let mut app = showing(false);
@@ -110,7 +111,7 @@ fn a_press_on_the_border_of_the_hover_does_nothing_under_it() {
     let mut cmds = Commands::default();
     let mut app = showing(false);
     let down = pointed(MouseEventKind::Down(MouseButton::Left), &[Target::Hover, Target::Region(Region::Note), Target::Pane(Focus::Note)]);
-    crate::core::app::mouse::mouse_in(&mut app, &mut cmds, down);
+    mouse::mouse_in(&mut app, &mut cmds, down);
     assert!(shown(&app).is_some());
     assert!(app.pointer.view(Default::default()).sel.is_none(), "no selection in the code under the border");
 }
@@ -122,7 +123,7 @@ fn a_move_closes_the_hover_also_where_another_part_takes_the_mouse() {
     let mut cmds = Commands::default();
     let mut app = showing(true);
     app.overlays.update(overlays::Msg::Open(Overlay::Tips));
-    crate::core::app::mouse::mouse_in(&mut app, &mut cmds, pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
+    mouse::mouse_in(&mut app, &mut cmds, pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
     assert!(shown(&app).is_none());
 }
 

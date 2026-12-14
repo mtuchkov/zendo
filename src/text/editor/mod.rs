@@ -15,6 +15,7 @@ pub use date::{DateFormat, DateKey, DatePick};
 pub use history::{History, SPARE_FROM, lines_joined};
 pub use touched::Since;
 use unicode_width::UnicodeWidthChar;
+use std::ops::Range;
 
 /// A tab shows as this many spaces.
 pub const TAB_WIDTH: usize = 4;
@@ -98,7 +99,7 @@ impl Editor {
     }
 
     /// A change of the text in the lines `lines` of the new text (DOC-7).
-    fn touch(&mut self, lines: std::ops::Range<usize>) {
+    fn touch(&mut self, lines: Range<usize>) {
         self.dirty = true;
         self.want_x = None;
         self.touch_lines(lines);
@@ -123,7 +124,7 @@ impl Editor {
 
     /// A change of the lines `lines` that the editor made with no edit of its own: the text has a
     /// new version (DOC-1), and the lines before and after them are the ones of before (DOC-7).
-    fn changed(&mut self, lines: std::ops::Range<usize>) {
+    fn changed(&mut self, lines: Range<usize>) {
         self.dirty = true;
         self.touch_lines(lines);
     }

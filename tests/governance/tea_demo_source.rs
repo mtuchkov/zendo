@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 use proc_macro2::{Spacing, TokenStream, TokenTree};
 use syn::ext::IdentExt;
 use syn::visit::Visit;
+use std::{fs, iter, mem};
+use syn::visit;
 
 /// The modules of the core that every part may use. They name no component.
 const SHARED: [&str; 6] = ["file", "keymap", "latest", "rng", "sizes", "ui"];
@@ -56,7 +58,7 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut dirs = vec![dir.to_path_buf()];
     while let Some(d) = dirs.pop() {
-        for entry in std::fs::read_dir(&d).unwrap().flatten() {
+        for entry in fs::read_dir(&d).unwrap().flatten() {
             let path = entry.path();
             if path.is_dir() {
                 dirs.push(path);
@@ -88,7 +90,7 @@ fn is_test(file: &Path) -> bool {
 }
 
 fn parse(file: &Path) -> syn::File {
-    let text = std::fs::read_to_string(file).unwrap();
+    let text = fs::read_to_string(file).unwrap();
     syn::parse_file(&text).unwrap_or_else(|error| panic!("{}: {error}", file.display()))
 }
 
@@ -160,11 +162,11 @@ impl Names {
                 colons += 1;
                 continue;
             }
-            let joins = std::mem::take(&mut colons) == 2;
-            let starts_from_the_root = joins && path.is_empty() && !std::mem::take(&mut after_types);
-            let member = std::mem::take(&mut after_a_dot);
+            let joins = mem::take(&mut colons) == 2;
+            let starts_from_the_root = joins && path.is_empty() && !mem::take(&mut after_types);
+            let member = mem::take(&mut after_a_dot);
             // The second dot of `..` starts a range or the rest of a struct, and no member.
-            let dots = std::mem::take(&mut in_dots);
+            let dots = mem::take(&mut in_dots);
             match token {
                 TokenTree::Ident(name) if member => self.methods.push(name.unraw().to_string()),
                 TokenTree::Ident(_) if joins && path.is_empty() && !starts_from_the_root => {}
@@ -196,7 +198,7 @@ impl Names {
 
     fn keep(&mut self, path: &mut Segments) {
         if !path.is_empty() {
-            self.note(std::mem::take(path));
+            self.note(mem::take(path));
         }
     }
 }
@@ -210,25 +212,25 @@ impl<'ast> Visit<'ast> for Names {
     fn visit_path(&mut self, path: &'ast syn::Path) {
         let from_the_root = path.leading_colon.iter().map(|_| "::".to_owned());
         self.note(from_the_root.chain(path.segments.iter().map(|segment| segment.ident.unraw().to_string())).collect());
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         self.macros.extend(mac.path.segments.last().map(|segment| segment.ident.unraw().to_string()));
         self.tokens(mac.tokens.clone());
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
     }
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         self.methods.push(call.method.unraw().to_string());
-        syn::visit::visit_expr_method_call(self, call);
+        visit::visit_expr_method_call(self, call);
     }
 
     /// `super` in a module that is written in the file starts from that module.
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
         self.locals.push(item.ident.unraw().to_string());
         self.scope.extend(item.content.iter().map(|_| item.ident.unraw().to_string()));
-        syn::visit::visit_item_mod(self, item);
+        visit::visit_item_mod(self, item);
         self.scope.truncate(self.scope.len() - usize::from(item.content.is_some()));
     }
 
@@ -249,7 +251,7 @@ impl<'ast> Visit<'ast> for Names {
 /// which `test_code_is_only_for_tests` checks.
 fn module(file: &Path) -> Segments {
     let relative = file.strip_prefix(root().join("src")).unwrap().with_extension("");
-    let mut module: Segments = std::iter::once("crate".to_owned()).chain(relative.iter().map(|part| part.to_string_lossy().into_owned())).collect();
+    let mut module: Segments = iter::once("crate".to_owned()).chain(relative.iter().map(|part| part.to_string_lossy().into_owned())).collect();
     let name = module.pop().unwrap();
     match name.strip_suffix("_tests") {
         Some("mod") => module.push("tests".to_owned()),
@@ -274,7 +276,7 @@ enum Named {
 /// `Cargo.toml`, and the crates of the language. A crate that only `Cargo.lock` holds has no
 /// name in the code.
 fn crates() -> Vec<String> {
-    let manifest = std::fs::read_to_string(root().join("Cargo.toml")).unwrap();
+    let manifest = fs::read_to_string(root().join("Cargo.toml")).unwrap();
     let tables: toml::Table = toml::from_str(&manifest).unwrap();
     // `[dependencies]`, `[dev-dependencies]`, and the same tables below `[target.….]`.
     fn direct(table: &toml::Table, names: &mut Vec<String>) {
@@ -358,7 +360,7 @@ fn the_demo_uses_no_zendo_code() {
     assert!(outward.is_empty(), "the demo uses zendo code: {outward:#?}");
 
     let allowed = [root().join("src/lib.rs"), root().join("src/main.rs")];
-    let names_the_demo = |file: &PathBuf| std::fs::read_to_string(file).unwrap().contains("tea_demo");
+    let names_the_demo = |file: &PathBuf| fs::read_to_string(file).unwrap().contains("tea_demo");
     let inward: Vec<_> = sources(&root().join("src")).into_iter().filter(|f| !f.starts_with(&demo) && !allowed.contains(f) && names_the_demo(f)).collect();
     assert!(inward.is_empty(), "zendo uses the demo: {inward:#?}");
 }
@@ -372,7 +374,7 @@ fn only_in_tests(condition: TokenStream) -> bool {
             skip_the_group = name == "not" || name == "any";
             name == "test"
         }
-        TokenTree::Group(group) => !std::mem::take(&mut skip_the_group) && only_in_tests(group.stream()),
+        TokenTree::Group(group) => !mem::take(&mut skip_the_group) && only_in_tests(group.stream()),
         _ => false,
     })
 }
@@ -405,7 +407,7 @@ impl<'ast> Visit<'ast> for Modules {
         if (name == "tests" || name.starts_with("test_") || file.is_some()) && !for_tests {
             self.found.push(format!("`mod {name}` is test code with no `#[cfg(test)]`"));
         }
-        syn::visit::visit_item_mod(self, item);
+        visit::visit_item_mod(self, item);
     }
 }
 
@@ -472,7 +474,7 @@ fn each_part_of_the_core_is_on_its_list() {
     let mut folders = vec![core.clone()];
     let mut found = Vec::new();
     while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(&folder).unwrap().flatten().map(|entry| entry.path()).filter(|path| path.is_dir()) {
+        for entry in fs::read_dir(&folder).unwrap().flatten().map(|entry| entry.path()).filter(|path| path.is_dir()) {
             let name = entry.strip_prefix(&core).unwrap().to_string_lossy().replace('\\', "/");
             found.extend((name != ROOT).then_some(name));
             folders.push(entry);
@@ -546,7 +548,7 @@ impl<'ast> Visit<'ast> for ToAModel<'_> {
     fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
         let mutable = usize::from(reference.mutability.is_some());
         self.behind_mut += mutable;
-        syn::visit::visit_type_reference(self, reference);
+        visit::visit_type_reference(self, reference);
         self.behind_mut -= mutable;
     }
 
@@ -554,7 +556,7 @@ impl<'ast> Visit<'ast> for ToAModel<'_> {
         let name = path.segments.last().map(|segment| segment.ident.unraw().to_string()).unwrap_or_default();
         let is_a_model = self.models.contains(&name) || (name == "Self" && self.self_is_a_model);
         self.found |= self.behind_mut > 0 && is_a_model;
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 }
 
@@ -595,14 +597,14 @@ impl<'ast> Visit<'ast> for Changers<'_> {
         let of_a_model = type_name(&item.self_ty).is_some_and(|name| self.models.contains(&name));
         let outer = (self.in_a_trait, self.in_a_model, self.self_is_a_model);
         (self.in_a_trait, self.in_a_model, self.self_is_a_model) = (item.trait_.is_some(), item.trait_.is_none() && of_a_model, of_a_model);
-        syn::visit::visit_item_impl(self, item);
+        visit::visit_item_impl(self, item);
         (self.in_a_trait, self.in_a_model, self.self_is_a_model) = outer;
     }
 
     fn visit_item_trait(&mut self, item: &'ast syn::ItemTrait) {
         let outer = (self.in_a_trait, self.self_is_a_model);
         (self.in_a_trait, self.self_is_a_model) = (true, true);
-        syn::visit::visit_item_trait(self, item);
+        visit::visit_item_trait(self, item);
         (self.in_a_trait, self.self_is_a_model) = outer;
     }
 

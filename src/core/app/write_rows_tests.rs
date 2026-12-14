@@ -1,4 +1,7 @@
 use super::{cursor_span, spans};
+use crate::testing;
+use std::slice;
+use std::time::{Duration, Instant};
 
 fn lines(s: &str) -> Vec<String> {
     s.lines().map(String::from).collect()
@@ -32,11 +35,11 @@ fn the_spans_of_a_long_line_take_linear_time() {
     let starts: Vec<(usize, (usize, usize), usize)> = (0..2_500).map(|k| (k, (0, k * 80), 0)).collect();
     // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
     // Tests).
-    crate::testing::within_three_runs_now(|| {
-        let started = std::time::Instant::now();
-        let spans = spans(std::slice::from_ref(&line), 0, &starts, &[0]);
+    testing::within_three_runs_now(|| {
+        let started = Instant::now();
+        let spans = spans(slice::from_ref(&line), 0, &starts, &[0]);
         assert_eq!(spans.len(), 2_500);
-        crate::testing::over("the spans of a long line", started.elapsed(), std::time::Duration::from_secs(2))
+        testing::over("the spans of a long line", started.elapsed(), Duration::from_secs(2))
     });
 }
 

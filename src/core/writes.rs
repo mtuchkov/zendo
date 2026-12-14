@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::core::shared::AfterWrite;
 use crate::text::shared::Shared;
+use std::mem;
 
 mod base;
 mod ends;
@@ -102,7 +103,7 @@ impl Writes {
                 }
             }
             Some(waiting) => {
-                let before = std::mem::replace(&mut waiting.latest, text);
+                let before = mem::replace(&mut waiting.latest, text);
                 Base {
                     text: Some(before),
                     queued: true,
@@ -165,7 +166,7 @@ impl Writes {
         };
         (waiting.disk, waiting.last_failed) = (Some(disk.clone()), false);
         // A file that another program deleted after a failed write has the text again (S76-24).
-        if std::mem::take(&mut waiting.gone) && waiting.latest == *disk {
+        if mem::take(&mut waiting.gone) && waiting.latest == *disk {
             self.again.push(path.to_path_buf());
         }
         if waiting.latest != *disk {

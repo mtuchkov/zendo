@@ -1,5 +1,6 @@
 //! The text that a program printed, with the lines that scrolled off its screen.
 use super::printed;
+use std::num::NonZeroU16;
 
 // AGENTS.md, Tests, "A test shall not depend on time": a wait of a test does not race the scroll
 // of a terminal. The first line of a program, longer than a row, scrolled off a screen of three
@@ -7,7 +8,7 @@ use super::printed;
 // has it whole, and the view of the user stays where it was.
 #[test]
 fn the_printed_text_keeps_the_lines_that_scrolled_off() {
-    let mut parser = vt100::Parser::new(std::num::NonZeroU16::new(3).expect("rows"), std::num::NonZeroU16::new(10).expect("columns"), 100);
+    let mut parser = vt100::Parser::new(NonZeroU16::new(3).expect("rows"), NonZeroU16::new(10).expect("columns"), 100);
     parser.process(b"mock cli: resume s1\r\n");
     (1..=20).for_each(|n| parser.process(format!("tick {n}\r\n").as_bytes()));
     parser.screen_mut().set_scrollback(2);

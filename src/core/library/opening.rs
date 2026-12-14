@@ -4,8 +4,8 @@ use super::msg::Cmd;
 use super::{Library, Out};
 use crate::core::shared::{Visible, Wrap};
 use crate::docs::notes::Note;
-use std::path::PathBuf;
-use std::time::Instant;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// An open whose answer has not come.
 #[derive(Debug)]
@@ -26,7 +26,7 @@ pub(crate) struct Opening {
 
 /// A new width asks for a new wrap once it stays this long: a drag of the edge of the terminal
 /// asks once (DOC-14, BUDGET-1).
-const REWRAP_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
+const REWRAP_AFTER: Duration = Duration::from_millis(150);
 
 impl Library {
     /// The open of `path`: one command reads, parses and wraps it, and the current document
@@ -216,10 +216,7 @@ impl Library {
     /// The file that opens has the new name that `follow` gives it: the open goes on under that
     /// name with a new ticket, from when it started, at its place, with the note of a spec task,
     /// and starts write mode as it would have (B4B-262, B4B-283, B4B-312). None when no open moved.
-    pub(super) fn open_moved(
-        &mut self,
-        follow: impl Fn(&std::path::Path) -> Option<PathBuf>,
-    ) -> Option<Out> {
+    pub(super) fn open_moved(&mut self, follow: impl Fn(&Path) -> Option<PathBuf>) -> Option<Out> {
         let o = self.opening.as_ref()?;
         let (to, since, write) = (follow(&o.path)?, o.since, o.write);
         let place = self.place.take();

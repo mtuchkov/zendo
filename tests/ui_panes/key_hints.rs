@@ -10,6 +10,7 @@ use std::time::Instant;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::rekey;
 use zendo::keys::{KeySeq, Pane};
+use std::fs;
 
 /// The light model of the key hints at the mock: `haiku` with low effort (REKEY-6).
 fn key(s: &str) -> KeySeq {
@@ -51,7 +52,7 @@ fn the_user_presses_keys_while_the_model_thinks() {
     assert!(a.rekey.float().is_none());
     assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
     // The mock answers and ends when its folder is gone.
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// `tab` in the float asks the model; the test keeps the question and gives its answer itself:

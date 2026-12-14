@@ -2,6 +2,8 @@
 //! and of a new conversation that Claude Code gets, given with `-c` for one run, and the key and
 //! the hash under which the Codex config trusts each one (CODEXCLI-6).
 
+use std::iter;
+
 /// The timeout of each hook, in seconds: a part of its hash, so it never changes.
 pub const TIMEOUT: u32 = 10;
 
@@ -55,7 +57,7 @@ pub fn hash_of(label: &str, matcher: Option<&str>, command: &str, timeout: u32) 
 pub fn hooks() -> Vec<Hook> {
     let state = super::hooks::EVENTS.iter().filter(|(event, _)| *event != "Notification").map(|(event, state)| Hook { event, label: snake(event), command: super::hooks::state_command(state) });
     let session = Hook { event: "SessionStart", label: snake("SessionStart"), command: super::hooks::MESSAGE_HOOK.to_string() };
-    state.chain(std::iter::once(session)).collect()
+    state.chain(iter::once(session)).collect()
 }
 
 /// `SessionStart` as `session_start`: the name of an event in a key of the trust.

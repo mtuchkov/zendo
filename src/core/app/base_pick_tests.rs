@@ -1,5 +1,8 @@
 //! A new base for the tree, the delta and the recap (FILES-100, WORK-16).
 use super::{App, Cmd, Commands, Label, Msg, PathBuf, base_msg, set_base};
+use crate::core::app::new::tests;
+use crate::core::app::{files_apply, step};
+use crate::core::{app, base_pick, docs, library, tree};
 use std::time::Instant;
 
 fn work_moves(app: &App) -> u64 {
@@ -14,23 +17,23 @@ fn recap_check(app: &App) -> Option<Instant> {
 // next check. WORK-16: the delta reads its base again only when the base changed.
 #[test]
 fn a_new_base_refreshes_the_recap_and_the_delta_once() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let mut cmds = Commands::default();
     let root = app.cfg.root.clone();
     super::super::tree::tree(
         &mut app,
         &mut cmds,
-        crate::core::tree::Msg::Scan {
+        tree::Msg::Scan {
             root,
             notes: None,
             worktree: Some(".worktrees/1".into()),
             main: false,
         },
     );
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Library(crate::core::library::Msg::Recap {
+        docs::Msg::Library(library::Msg::Recap {
             wt: ".worktrees/1".into(),
             base: None,
             name: "main".into(),
@@ -46,10 +49,10 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     );
     assert_eq!(recap_check(&app), None, "the recap is made again");
     assert_eq!(work_moves(&app), moves + 1);
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Library(crate::core::library::Msg::Recap {
+        docs::Msg::Library(library::Msg::Recap {
             wt: ".worktrees/1".into(),
             base: None,
             name: "main".into(),
@@ -85,7 +88,7 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
 // for the branches, and the window lists those that git told.
 #[test]
 fn the_root_gives_the_answer_of_git_to_the_window() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let mut cmds = Commands::default();
     let (root, dir) = (app.cfg.root.clone(), PathBuf::from(".worktrees/1"));
     let label = Label {
@@ -95,7 +98,7 @@ fn the_root_gives_the_answer_of_git_to_the_window() {
     base_msg(&mut app, &mut cmds, Msg::Click(Some(label.clone())));
     base_msg(&mut app, &mut cmds, Msg::Click(Some(label)));
     let ticket = cmds.root.iter().find_map(|c| match c {
-        Cmd::Base(crate::core::base_pick::Cmd::Branches {
+        Cmd::Base(base_pick::Cmd::Branches {
             root: r,
             dir: d,
             ticket,
@@ -105,8 +108,8 @@ fn the_root_gives_the_answer_of_git_to_the_window() {
     let ticket =
         ticket.unwrap_or_else(|| panic!("the window asks for the branches: {:?}", cmds.root));
     let list = Ok(vec!["main".to_string()]);
-    let answer = Msg::Answer(crate::core::base_pick::Answer::Branches { ticket, list });
+    let answer = Msg::Answer(base_pick::Answer::Branches { ticket, list });
     let at = app.now;
-    crate::core::app::step::update(&mut app, crate::core::app::Msg::Base(answer), at);
+    step::update(&mut app, app::Msg::Base(answer), at);
     assert_eq!(app.base_pick.window().map(|w| w.rows()), Some(vec!["main"]));
 }

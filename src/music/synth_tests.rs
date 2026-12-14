@@ -1,4 +1,5 @@
 use super::Synth;
+use std::time::Instant;
 
 /// A low rate keeps the tests fast in a debug build; the synth works at any rate.
 const RATE: u32 = 8000;
@@ -142,7 +143,7 @@ fn render_time_at_48_khz() {
     let mut synth = Synth::new(48000, 9);
     synth.set_playing(true);
     let mut buf = [0.0f32; 1024];
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     (0..48000 * 10 * 2 / buf.len()).for_each(|_| synth.render(&mut buf));
     let took = start.elapsed();
     println!("10 s at 48 kHz rendered in {took:?}");

@@ -4,3 +4,8 @@ cognitive-complexity-threshold = 25
 
 # Issue #304: no glob import, also `use super::*` in tests and a `pub use` of a module.
 warn-on-all-wildcard-imports = true
+
+# Issue #304: an absolute path outside a `use` item has at most two names, as `std::mem` or
+# `crate::atomic`; the rewrite of tests/governance/short_paths.rs gives each longer path a short
+# name.
+absolute-paths-max-segments = 2

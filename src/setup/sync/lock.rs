@@ -6,13 +6,17 @@
 use super::{Duration, Instant, Path, PathBuf};
 use std::fs::{File, TryLockError};
 use std::io::Write;
+use crate::setup::config;
+use std::{fs, process, thread};
+#[cfg(test)]
+use crate::testing::waits;
 
 /// After this time without a change, a `.git/index.lock` is not git at work.
 const STALE_INDEX_LOCK: Duration = Duration::from_secs(60);
 
 /// The sync lock of this user.
 pub fn lock_path() -> PathBuf {
-    crate::setup::config::config_dir().join("notes-sync.lock")
+    config::config_dir().join("notes-sync.lock")
 }
 
 /// The sync lock while it is held; dropping it lets it go. A lock without a file (zendo could not
@@ -40,7 +44,7 @@ impl SyncLock {
         };
         match file.try_lock() {
             Ok(()) => {
-                let _ = file.set_len(0).and_then(|_| writeln!(file, "pid {} · {who}", std::process::id()));
+                let _ = file.set_len(0).and_then(|_| writeln!(file, "pid {} · {who}", process::id()));
                 Some(Self { _file: Some(file) })
             }
             Err(TryLockError::WouldBlock) => None,
@@ -67,16 +71,16 @@ impl SyncLock {
 fn pause() {
     #[cfg(test)]
     {
-        if crate::testing::waits::paused_by_test() {
+        if waits::paused_by_test() {
             return;
         }
     }
-    std::thread::sleep(Duration::from_millis(50));
+    thread::sleep(Duration::from_millis(50));
 }
 
 fn open(path: &Path) -> Option<File> {
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).ok()?;
+        fs::create_dir_all(dir).ok()?;
     }
     File::options().read(true).write(true).create(true).truncate(false).open(path).ok()
 }
@@ -86,7 +90,7 @@ pub fn holder(path: &Path) -> Option<String> {
     let file = File::open(path).ok()?;
     match file.try_lock() {
         Err(TryLockError::WouldBlock) => {
-            let text = std::fs::read_to_string(path).unwrap_or_default().trim().to_string();
+            let text = fs::read_to_string(path).unwrap_or_default().trim().to_string();
             Some(if text.is_empty() { "pid unknown".into() } else { text })
         }
         // The test took the lock: it goes by name, also for a copy that a start of a program holds.
@@ -98,7 +102,7 @@ pub fn holder(path: &Path) -> Option<String> {
 /// True when `.git/index.lock` of `repo` did not change for a minute and no zendo syncs: most likely
 /// a git that was killed left it, and every commit fails until somebody removes it (NOTESREP-18).
 pub fn stale_index_lock(repo: &Path, lock: &Path) -> bool {
-    let age = std::fs::metadata(repo.join(".git/index.lock")).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+    let age = fs::metadata(repo.join(".git/index.lock")).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
     age.is_some_and(|a| a > STALE_INDEX_LOCK) && holder(lock).is_none()
 }
 

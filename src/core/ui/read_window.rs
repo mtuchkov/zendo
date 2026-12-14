@@ -6,9 +6,10 @@
 //! rows of the model as plain text. The words come from the sums of the blocks. In a code file a
 //! block is a line (DOC-8).
 use super::{Line, Style, Theme};
-use crate::text::decor::Lit;
+use crate::text::decor::{Decor, Lit};
 use crate::text::markdown::{BlockState, BlockView, Kept};
 use std::ops::Range;
+use crate::core::app::cursor_map;
 
 /// The rows of a window of read mode.
 #[derive(Default)]
@@ -53,7 +54,7 @@ pub(crate) struct ReadOf<'a> {
     pub height: usize,
     pub word_limit: usize,
     /// The cache of the view with the highlight of code (DOC-3).
-    pub decor: &'a crate::text::decor::Decor,
+    pub decor: &'a Decor,
 }
 
 /// A row as plain text.
@@ -153,7 +154,7 @@ pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> 
     let src: Vec<&str> = v.src.iter().map(|(l, _)| l.as_str()).collect();
     // The rows of its text, under the rows of its annotations (DOC-19).
     let text: Vec<String> = v.row_texts(v.above..v.rows).map(str::to_string).collect();
-    let (row, _) = crate::core::app::cursor_map::source_to_shown_in(&text, v.line_rows, (v.code, &[]), &src, (line - v.line, col));
+    let (row, _) = cursor_map::source_to_shown_in(&text, v.line_rows, (v.code, &[]), &src, (line - v.line, col));
     head + v.row + v.above + row
 }
 

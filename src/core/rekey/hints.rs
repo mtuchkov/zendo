@@ -1,6 +1,7 @@
 //! The suggestions of the light model in the key float (docs/zendo/panes/key-hints.md, ADR 0013):
 //! the question for one clash, the keymap that it gives the model, and the keys of an answer.
 use super::KeyTarget;
+use crate::keys;
 use crate::keys::{ACTIONS, KeySeq, Keymap, Pane};
 
 /// The help of the action `action` of `pane`, with the marks of the names (`{agent}`).
@@ -12,7 +13,7 @@ pub(super) fn help(pane: Pane, action: &str) -> &'static str {
 /// The keys of an answer of the model: a line, or a part of it between commas, is one key; else
 /// each word of it. Two keys with a space are a sequence only where `starts` takes its first key,
 /// as `g` of `g d`; else they are two keys, as `alt-t f7` (NAV-19).
-pub(super) fn answer_keys(text: &str, starts: impl Fn(crate::keys::Key) -> bool) -> Vec<String> {
+pub(super) fn answer_keys(text: &str, starts: impl Fn(keys::Key) -> bool) -> Vec<String> {
     let trim = |w: &str| {
         w.trim_matches(|c| matches!(c, '`' | '"' | '\'' | '.' | ' '))
             .to_string()

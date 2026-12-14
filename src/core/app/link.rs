@@ -7,7 +7,10 @@ use crate::agent::Cmd;
 use crate::agent::api::{Api, Question};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+use crate::core::{app, images};
+use crate::core::images::ImageNames;
+use std::mem;
 
 #[derive(Default)]
 pub struct AgentLink {
@@ -26,7 +29,7 @@ pub struct AgentLink {
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
     /// The pasted images that the name model names (CLAUDE-37).
-    image_names: crate::core::images::ImageNames,
+    image_names: ImageNames,
     /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
     /// NAMES-21).
     api: ApiState,
@@ -76,7 +79,7 @@ pub enum Msg {
     /// The answer to `question` came, or the error `error`.
     Answered { question: Question, error: Option<String> },
     /// A message of the names of pasted images (COMP-5).
-    Images(crate::core::images::Msg),
+    Images(images::Msg),
 }
 
 /// What the link tells its parent.
@@ -85,9 +88,9 @@ pub enum Out {
     /// A line for the status bar: an error of the API shows once (NAMES-19).
     Flash(String),
     /// What the names of pasted images tell.
-    Images(crate::core::images::Out),
+    Images(images::Out),
     /// A command for the runtime: to the agent process or the light model, in their order.
-    Cmd(crate::core::app::Cmd),
+    Cmd(app::Cmd),
 }
 
 impl AgentLink {
@@ -103,18 +106,18 @@ impl AgentLink {
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Send(cmd) if self.running => return vec![Out::Cmd(crate::core::app::Cmd::Agent(cmd))],
+            Msg::Send(cmd) if self.running => return vec![Out::Cmd(app::Cmd::Agent(cmd))],
             Msg::Send(_) => {}
             Msg::Start { command, env, root, log, now } => {
                 (self.running, self.down, self.asked_at) = (true, None, Some(now));
-                return vec![Out::Cmd(crate::core::app::Cmd::StartAgent { command, env, root, log })];
+                return vec![Out::Cmd(app::Cmd::StartAgent { command, env, root, log })];
             }
             Msg::Down(why) => (self.running, self.down) = (false, Some(why)),
             Msg::Ready { name, images, fork } => (self.name, self.images, self.fork) = (Some(name), images, Some(fork)),
             Msg::NameModel(model) => self.name_model = model,
             Msg::StartApi(Some(api)) => {
                 self.api = ApiState::Pending;
-                return vec![Out::Cmd(crate::core::app::Cmd::CheckApi(api))];
+                return vec![Out::Cmd(app::Cmd::CheckApi(api))];
             }
             Msg::StartApi(None) => self.api = ApiState::Ready(None),
             Msg::Api(api) => self.api = ApiState::Ready(api),
@@ -122,7 +125,7 @@ impl AgentLink {
             Msg::Answered { question, error } => {
                 self.open.retain(|open| *open != question);
                 let Some(e) = error else { return vec![] };
-                let first = !std::mem::replace(&mut self.api_failed, true);
+                let first = !mem::replace(&mut self.api_failed, true);
                 return first.then(|| Out::Flash(format!("names through the API: {e}"))).into_iter().collect();
             }
             Msg::Images(msg) => return self.image_names.update(msg).into_iter().map(Out::Images).collect(),
@@ -133,7 +136,7 @@ impl AgentLink {
     fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) -> Option<Out> {
         let ApiState::Ready(Some(api)) = &self.api else { return None };
         self.open.push(question.clone());
-        Some(Out::Cmd(crate::core::app::Cmd::AskApi { api: api.clone(), question, prompt, image }))
+        Some(Out::Cmd(app::Cmd::AskApi { api: api.clone(), question, prompt, image }))
     }
 
     /// The agent process runs, as far as the model knows.
@@ -143,13 +146,13 @@ impl AgentLink {
 
     /// The agent process was asked for more than `limit` ago, and it has not told its name: it
     /// does not answer (ZENDO-2).
-    pub fn late(&self, now: Instant, limit: std::time::Duration) -> bool {
+    pub fn late(&self, now: Instant, limit: Duration) -> bool {
         self.running && self.name.is_none() && self.asked_at.is_some_and(|at| now.saturating_duration_since(at) > limit)
     }
 
     /// The time at which the agent counts as late, while it has not told its name.
-    pub fn late_at(&self, limit: std::time::Duration) -> Option<Instant> {
-        self.asked_at.filter(|_| self.running && self.name.is_none()).map(|at| at + limit + std::time::Duration::from_millis(1))
+    pub fn late_at(&self, limit: Duration) -> Option<Instant> {
+        self.asked_at.filter(|_| self.running && self.name.is_none()).map(|at| at + limit + Duration::from_millis(1))
     }
 
     /// The name of the agent, when it is ready.
@@ -196,7 +199,7 @@ impl AgentLink {
     }
 
     /// The names of pasted images that throwaway sessions write.
-    pub fn image_names(&self) -> &crate::core::images::ImageNames {
+    pub fn image_names(&self) -> &ImageNames {
         &self.image_names
     }
 }

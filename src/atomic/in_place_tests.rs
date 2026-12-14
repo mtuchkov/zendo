@@ -6,11 +6,16 @@ use std::os::unix::fs::PermissionsExt;
 use crate::atomic::lock;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use crate::atomic;
+use crate::runtime::test_folder;
+use rustix::process;
+use rustix::process::Gid;
+use std::os::unix::fs as unix_fs;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
 fn dirs(name: &str) -> (PathBuf, PathBuf) {
-    let top = crate::runtime::test_folder::temp(&format!("zendo-in-place-{name}"));
+    let top = test_folder::temp(&format!("zendo-in-place-{name}"));
     let _ = fs::remove_dir_all(&top);
     fs::create_dir_all(top.join("files")).unwrap();
     (top.join("files"), top.join("locks"))
@@ -113,8 +118,8 @@ fn the_backup_has_the_group_of_the_file() {
     fs::write(&file, "one").unwrap();
     let mine = fs::metadata(&file).unwrap().gid();
     // The groups of the user, from the system on Linux and on macOS.
-    let groups: Vec<u32> = rustix::process::getgroups().unwrap_or_default().into_iter().map(rustix::process::Gid::as_raw).collect();
-    let Some(other) = groups.into_iter().find(|g| *g != mine).filter(|g| std::os::unix::fs::chown(&file, None, Some(*g)).is_ok()) else {
+    let groups: Vec<u32> = process::getgroups().unwrap_or_default().into_iter().map(Gid::as_raw).collect();
+    let Some(other) = groups.into_iter().find(|g| *g != mine).filter(|g| unix_fs::chown(&file, None, Some(*g)).is_ok()) else {
         eprintln!("the user has no second group: the test has nothing to check");
         return;
     };
@@ -253,7 +258,7 @@ fn a_write_through_a_dangling_link_writes_its_target() {
     // the content, as the write of the notes before the write in place did.
     let (d, locks) = dirs("dangling");
     fs::create_dir_all(d.join("notes")).unwrap();
-    std::os::unix::fs::symlink("notes/a.md", d.join("a.md")).unwrap();
+    unix_fs::symlink("notes/a.md", d.join("a.md")).unwrap();
     // A write that fails takes the new target away again, not the link (WRITE-6).
     let locked = lock(&locks, &d.join("a.md")).unwrap();
     assert!(locked.write_with(None, b"half", &stops_halfway(&d.join("notes/a.md"), 1)).is_err());
@@ -303,7 +308,7 @@ fn the_end_of_a_write_lets_the_lock_go_while_a_program_holds_a_copy() {
     let locked = lock(&locks, &file).unwrap();
     let copy = locked._lock.try_clone().unwrap();
     drop(locked);
-    assert!(crate::atomic::try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
+    assert!(atomic::try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
     drop(copy);
 }
 

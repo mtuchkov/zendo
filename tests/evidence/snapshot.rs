@@ -3,10 +3,11 @@
 
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier};
+use ratatui::style::{Color, Modifier, Style};
 use std::fmt::Write as _;
 use std::str::FromStr;
 use unicode_width::UnicodeWidthStr;
+use ratatui::backend::TestBackend;
 
 /// One frame: the cells, and the cursor when the backend shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,7 +18,7 @@ pub struct Frame {
 
 impl Frame {
     /// The frame of a test terminal after a draw.
-    pub fn of(terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>) -> Frame {
+    pub fn of(terminal: &mut ratatui::Terminal<TestBackend>) -> Frame {
         let backend = terminal.backend();
         let cursor = backend.cursor_visible().then(|| backend.cursor_position()).map(|p| (p.x, p.y));
         Frame { buffer: backend.buffer().clone(), cursor }
@@ -108,7 +109,7 @@ fn parse_frame<'a>(head: &str, lines: &mut impl Iterator<Item = &'a str>) -> Res
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
     for y in 0..height {
         let row = lines.next().and_then(|r| r.strip_prefix('|')?.strip_suffix('|')).ok_or(format!("row {y} is missing"))?;
-        buffer.set_stringn(0, y, row, usize::from(width), ratatui::style::Style::default());
+        buffer.set_stringn(0, y, row, usize::from(width), Style::default());
     }
     for line in lines.by_ref() {
         if line == "end" {

@@ -4,6 +4,7 @@
 //! (LINK-3, ADR 0031).
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
+use std::iter;
 
 /// What a link opens.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,7 +137,7 @@ fn paths(spans: &Spans) -> Vec<Found> {
 
 /// The word, then the word without each mark of the sentence at its end.
 fn forms(word: &str) -> impl Iterator<Item = &str> {
-    std::iter::successors(Some(word), |w| {
+    iter::successors(Some(word), |w| {
         let t = w.strip_suffix(['.', ',', ';', ':', '!', '?'])?;
         (!t.is_empty()).then_some(t)
     })

@@ -2,19 +2,25 @@
 use std::path::{Path, PathBuf};
 
 use super::{Ask, BoardAsk, Cursor, Journal, Link, Msg};
+use crate::board;
 use crate::board::{Event, How, Kind, Line};
+use crate::core::agent;
+use crate::runtime::test_folder;
+use std::fs;
+use std::fs::OpenOptions;
+use std::io::Write;
 
 /// A clean folder for the journal of the test `name`.
 fn folder(name: &str) -> PathBuf {
-    let dir = crate::runtime::test_folder::temp(&format!("zendo-perform-board-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::temp(&format!("zendo-perform-board-{name}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 /// A message of session 1 to session 2 of the kind `kind`, with the id `id`.
 fn message(id: &str, kind: Kind) -> Event {
-    Event::Msg(crate::board::Msg {
+    Event::Msg(board::Msg {
         id: id.into(),
         repo: "r".into(),
         from: 1,
@@ -38,7 +44,7 @@ fn poll(cursor: &mut Cursor, dir: &Path, ticket: u64) -> Vec<Link> {
     asked
         .into_iter()
         .map(|msg| {
-            if let Msg::AgentGroup(crate::core::agent::Msg::Board(link)) = msg {
+            if let Msg::AgentGroup(agent::Msg::Board(link)) = msg {
                 link
             } else {
                 panic!("not a message of the board: {msg:?}")
@@ -90,7 +96,7 @@ fn a_compaction_during_a_read_loses_no_line_and_gives_none_twice() {
         .append(&[message("b", Kind::Question), message("c", Kind::Question)])
         .unwrap();
     let peer = dir.clone();
-    Journal::on_read(move || Journal::at(&peer).compact(crate::board::now_ms()).unwrap());
+    Journal::on_read(move || Journal::at(&peer).compact(board::now_ms()).unwrap());
     let news = poll(&mut cursor, &dir, 2);
     assert!(
         matches!(&news[..], [Link::Events(lines), Link::Done { ticket: 2, .. }] if ids(lines) == ["b", "c"]),
@@ -135,11 +141,11 @@ fn a_new_file_with_the_id_of_the_old_one_starts_again() {
         )
     };
     let (before, text) = (journal.stamp(), [line("y"), line("a"), line("b")].concat());
-    std::fs::OpenOptions::new()
+    OpenOptions::new()
         .write(true)
         .truncate(true)
         .open(dir.join("journal.jsonl"))
-        .and_then(|mut f| std::io::Write::write_all(&mut f, text.as_bytes()))
+        .and_then(|mut f| Write::write_all(&mut f, text.as_bytes()))
         .unwrap();
     assert_eq!(journal.stamp().0, before.0, "the file keeps its id");
     let news = poll(&mut cursor, &dir, 2);

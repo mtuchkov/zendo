@@ -6,6 +6,8 @@ use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder};
 use std::path::PathBuf;
 use std::sync::{Mutex, mpsc};
+use crate::docs::grep;
+use std::thread;
 
 /// The query of a search, compiled once: the matcher of the candidate lines and the marks of a
 /// match in a line.
@@ -26,7 +28,7 @@ impl Compiled {
 /// without white space and marks (FIND-20).
 fn prefilter(ask: &Ask) -> Option<RegexMatcher> {
     let source = match ask {
-        Ask::Lines(q) => regex::escape(crate::docs::grep::first_words(q).max_by_key(|w| w.chars().count()).unwrap_or("")),
+        Ask::Lines(q) => regex::escape(grep::first_words(q).max_by_key(|w| w.chars().count()).unwrap_or("")),
         _ => ask.source(),
     };
     RegexMatcherBuilder::new().case_insensitive(true).build(&source).ok()
@@ -56,11 +58,11 @@ pub(super) fn with_readers<'f, R>(ask: &Ask, query: &Compiled, stop: &(dyn Fn() 
 
 /// Run `body` with threads that read each file that it gives with `read_file`; they end with it.
 pub(super) fn run_readers<'f, R>(read_file: impl Fn(&mut Searcher, &PathBuf) -> Option<Hit> + Sync, stop: &(dyn Fn() -> bool + Sync), body: impl FnOnce(&Readers<'f, '_>) -> R) -> R {
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+    let threads = thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
     let (jobs, todo) = mpsc::channel::<&'f PathBuf>();
     let (done, hits) = mpsc::channel();
     let todo = Mutex::new(todo);
-    std::thread::scope(|s| {
+    thread::scope(|s| {
         for _ in 0..threads {
             let (todo, done, read_file) = (&todo, done.clone(), &read_file);
             s.spawn(move || {

@@ -5,6 +5,7 @@ use super::tools::{Ctx, Out, write};
 use super::{Event, Post, PostState, State, new_id, proc_start};
 use crate::core::app::SESSIONS;
 use serde_json::{Value, json};
+use std::process;
 
 pub(super) fn call(ctx: &Ctx, name: &str, a: &Value) -> Option<Out> {
     let s = |k: &str| a[k].as_str().filter(|v| !v.trim().is_empty());
@@ -58,7 +59,7 @@ pub(super) fn sessions(ctx: &Ctx) -> Value {
 
 /// The branch checked out in `dir`, or null.
 fn branch(dir: &str) -> Value {
-    let out = std::process::Command::new("git").args(["-C", dir, "branch", "--show-current"]).output();
+    let out = process::Command::new("git").args(["-C", dir, "branch", "--show-current"]).output();
     out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|b| !b.is_empty()).map_or(Value::Null, Value::String)
 }
 

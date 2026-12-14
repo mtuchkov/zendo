@@ -1,4 +1,5 @@
 use super::{Duration, Instant, Item, SCAN_AFTER, Thread, exec_step, ran, scan_wanted};
+use crate::agent::ToolState;
 use crate::core::shared::ToolUse;
 
 // BG-1, BG-7: the time of a process, as a line says it.
@@ -16,7 +17,7 @@ fn a_running_step_holds_its_command() {
     let u = ToolUse {
         id: "b".into(),
         kind: "execute".into(),
-        state: crate::agent::ToolState::Running,
+        state: ToolState::Running,
         started: Some(now),
         ..Default::default()
     };
@@ -33,7 +34,7 @@ fn a_running_step_holds_its_command() {
         |_| true,
         |it| {
             if let Item::Tools { uses, .. } = it {
-                uses[0].state = crate::agent::ToolState::Done
+                uses[0].state = ToolState::Done
             }
         },
     );
@@ -63,7 +64,7 @@ fn the_tree_is_read_only_around_commands() {
     let u = ToolUse {
         id: "b".into(),
         kind: "execute".into(),
-        state: crate::agent::ToolState::Done,
+        state: ToolState::Done,
         started: Some(now),
         ..Default::default()
     };
@@ -87,7 +88,7 @@ fn the_tree_is_read_only_around_commands() {
         |_| true,
         |it| {
             if let Item::Tools { uses, .. } = it {
-                uses[0].state = crate::agent::ToolState::Running
+                uses[0].state = ToolState::Running
             }
         },
     );

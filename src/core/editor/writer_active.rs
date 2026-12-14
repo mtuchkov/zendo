@@ -1,8 +1,9 @@
 //! The two editors of the writer: the note pane and the float. The active one takes the keys;
 //! a change of a document from outside reaches each editor that holds it.
 use super::{Draft, Writer};
-use crate::core::editor::{Document, Mode, Pass, Reader};
+use crate::core::editor::{Document, DocumentChange, Mode, Pass, Reader};
 use std::path::{Path, PathBuf};
+use ratatui::layout::Rect;
 
 impl Writer {
     /// The draft of the active editor: the float while one is open, else the note pane.
@@ -70,7 +71,7 @@ impl Writer {
     }
 
     /// Write mode: the document of the active editor takes the lines of the editor (DOC-7).
-    pub(in crate::core::editor) fn write_document(&mut self, change: crate::core::editor::DocumentChange) {
+    pub(in crate::core::editor) fn write_document(&mut self, change: DocumentChange) {
         let before = self.written_mut().take();
         let document = Document::written(before, change, &self.active().editor);
         *self.written_mut() = Some(document);
@@ -94,7 +95,7 @@ impl Writer {
     }
 
     /// The float stands over `rect` of the screen (FLOAT-8).
-    pub(in crate::core::editor) fn place_float(&mut self, rect: ratatui::layout::Rect) {
+    pub(in crate::core::editor) fn place_float(&mut self, rect: Rect) {
         if let Some(float) = &mut self.float {
             float.rect = rect;
         }

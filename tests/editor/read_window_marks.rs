@@ -6,13 +6,19 @@ use crate::common;
 use common::{app, key, repo, until};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
-use zendo::core::app::{Focus, Msg};
+use zendo::core::app::{Focus, Msg, events, fit};
+use ratatui::backend::TestBackend;
+use std::fs;
+use std::path::PathBuf;
+use zendo::core::{agent, editor, jobs, reviews};
+use zendo::core::editor::read;
+use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 
 /// One frame of `w` by `h`: the text of each row, and the cells with their colors.
-fn frame(a: &mut zendo::runtime::Driver, w: u16, h: u16) -> (Vec<String>, Buffer) {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(w, h)).unwrap();
+fn frame(a: &mut Driver, w: u16, h: u16) -> (Vec<String>, Buffer) {
+    let mut term = ratatui::Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let rows = (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
@@ -20,7 +26,7 @@ fn frame(a: &mut zendo::runtime::Driver, w: u16, h: u16) -> (Vec<String>, Buffer
 }
 
 /// The note `body` open in read mode on a screen of 100 by 40.
-fn open(name: &str, files: &[(&str, &str)], path: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn open(name: &str, files: &[(&str, &str)], path: &str) -> (PathBuf, Driver) {
     let root = repo(name, files);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 40 });
@@ -36,11 +42,11 @@ fn x_of(row: &str, text: &str) -> u16 {
 }
 
 /// Put the read cursor on the row of the model that holds `text`, at its first char.
-fn place_on(a: &mut zendo::runtime::Driver, text: &str) {
-    let shown = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
+fn place_on(a: &mut Driver, text: &str) {
+    let shown = fit::shown(a, editor::Pass::Front);
     let row = shown.text.iter().position(|r| r.contains(text)).expect("the row of the text");
     let col = shown.text[row].find(text).map_or(0, |b| shown.text[row][..b].chars().count());
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
 }
 
 // FILES-22, DOC-10 (D19-1): a code file scrolled far down numbers each line on its first row with
@@ -65,7 +71,7 @@ async fn the_line_numbers_of_a_code_file_far_down() {
         .collect();
     assert!(numbered.len() > 20 && numbered[0].0 > 200, "the rows far down: {rows:#?}");
     assert!(numbered.iter().all(|(n, shown)| *shown == n + 1), "each line has its number: {numbered:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // WORK-13, DOC-10 (D19-1): a confusing line far down in a long note is marked on its own row, and
@@ -76,15 +82,15 @@ async fn a_confusing_line_far_down_is_marked_on_its_row() {
     let (root, mut a) = open("marks-confusing", &[(NOTE, &format!("# A\n\n{paragraphs}"))], NOTE);
     // The line 405 (from 1) is `paragraph 201`.
     let buf = "SUMMARY: one line.\nLINE 405: unclear.\n".to_string();
-    let done = zendo::core::reviews::Msg::Done { rel: NOTE.to_string(), buf, failed: None, at: chrono::Local::now() };
-    a.step(|app, cmds| zendo::core::app::events::agent_msg(app, cmds, zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Reviews(done))));
+    let done = reviews::Msg::Done { rel: NOTE.to_string(), buf, failed: None, at: chrono::Local::now() };
+    a.step(|app, cmds| events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Reviews(done))));
     place_on(&mut a, "paragraph 210");
     let (rows, buf) = frame(&mut a, 100, 40);
     let y = rows.iter().position(|r| r.contains("paragraph 201")).expect("the marked line shows") as u16;
     let other = rows.iter().position(|r| r.contains("paragraph 199")).expect("a line before it shows") as u16;
     let (x, xo) = (x_of(&rows[y as usize], "paragraph 201"), x_of(&rows[other as usize], "paragraph 199"));
     assert_ne!(buf[(x, y)].bg, buf[(xo, other)].bg, "the confusing line is marked, the line before it is not");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A note of 120 paragraphs, then a table of 150 rows with box borders.
@@ -113,7 +119,7 @@ async fn a_selection_in_a_table_far_down_keeps_to_its_column() {
     let unselected = buf[(x_of(&rows[plain as usize], "row 38 "), plain)].bg;
     assert_ne!(buf[(x, y)].bg, unselected, "the cell of the column is painted: {rows:#?}");
     assert_ne!(buf[(border, y)].bg, buf[(x, y)].bg, "the border of the table is not painted");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // DOC-10 (D19-1): a plain selection over many rows far down in a note paints each middle row
@@ -133,5 +139,5 @@ async fn a_plain_selection_far_down_paints_its_middle_rows() {
     let out = rows.iter().position(|r| r.contains("paragraph 198 ")).expect("a row before the selection") as u16;
     let unselected = buf[(x_of(&rows[out as usize], "words"), out)].bg;
     assert_ne!(buf[(end, y)].bg, unselected, "the end of a middle row is painted: {rows:#?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

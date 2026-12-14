@@ -5,6 +5,7 @@
 //! Every folder starts closed (FILES-56).
 
 use crate::docs::structure::Structure;
+use crate::text::field;
 use globset::{Glob, GlobMatcher};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -116,7 +117,7 @@ pub struct Tree {
     /// Until when the hint of the view strip shows (FILES-74).
     pub hint_until: Option<Instant>,
     /// The file name filter (`` ` `` in the tree): while it is on, the tree is a flat list of matches.
-    pub find: Option<crate::text::field::Field>,
+    pub find: Option<field::Field>,
     /// `[.*]` of the filter: the text is a regular expression for the path (FILES-67).
     pub find_regex: bool,
     /// The notes folder in the notes repo, while the notes repo is on (FILES-25).

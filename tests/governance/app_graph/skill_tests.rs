@@ -7,13 +7,14 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::failure;
+use std::fs;
 
 /// The skill.
 const SKILL: &str = ".skills/tea-component/SKILL.md";
 
 /// The text of the skill.
 fn skill() -> String {
-    std::fs::read_to_string(SKILL).unwrap_or_else(|e| panic!("cannot read {SKILL}: {e}"))
+    fs::read_to_string(SKILL).unwrap_or_else(|e| panic!("cannot read {SKILL}: {e}"))
 }
 
 /// The words of `text` that `keep` takes: a word holds letters, digits, `_` and `-`.
@@ -42,11 +43,11 @@ fn requirement(word: &str) -> bool {
 
 /// The IDs of the requirement tables of the documents under `dir`: the first cell of each row.
 fn defined(dir: &Path, out: &mut BTreeSet<String>) {
-    for path in std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
+    for path in fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
         if path.is_dir() {
             defined(&path, out);
         } else if path.extension().is_some_and(|e| e == "md") {
-            let text = std::fs::read_to_string(&path).unwrap();
+            let text = fs::read_to_string(&path).unwrap();
             let cells = text.lines().filter_map(|l| l.strip_prefix("| "));
             let ids = cells.filter_map(|cell| cell.split(' ').next());
             out.extend(ids.filter(|id| requirement(id)).map(str::to_string));

@@ -31,6 +31,8 @@ pub use super::answers::Place;
 pub use super::progress::Progress;
 pub use super::symbols::{Access, CallItem, Occurrence, Symbol};
 pub use super::tokens::Token;
+use crate::lsp::Options;
+use std::ops::Range;
 
 /// What a server needs to start.
 #[derive(Clone, Debug)]
@@ -43,7 +45,7 @@ pub struct Start {
     pub root: PathBuf,
     pub limits: Limits,
     /// The `initializationOptions` of `initialize` (LSP-23).
-    pub options: Option<crate::lsp::Options>,
+    pub options: Option<Options>,
 }
 
 /// The times that the client waits for a server; the core sets them (`core::lsp::LIMITS`).
@@ -124,7 +126,7 @@ pub enum Answer {
     Hover(Option<String>),
     /// The lines of the comments of documentation of a file, from its semantic tokens (FILES-119):
     /// the runtime keeps no token.
-    Comments(Vec<std::ops::Range<usize>>),
+    Comments(Vec<Range<usize>>),
     /// The occurrences of a name in its file (NAV-28).
     Occurrences(Vec<Occurrence>),
     /// The callers, the callees or the symbols of the project (NAV-29); none: no symbol.

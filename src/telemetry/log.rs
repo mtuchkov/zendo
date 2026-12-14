@@ -9,6 +9,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Instant;
+use std::thread;
 
 /// The largest file of the log, and the most that a failed write keeps (TELEM-3, TELEM-11).
 pub(super) const MAX_FILE: u64 = 1 << 20;
@@ -135,7 +136,7 @@ impl Writer {
     pub(super) fn spawn(mut roll: Roll) -> Writer {
         let (lines, rx) = mpsc::channel::<Vec<String>>();
         let (done_tx, done) = mpsc::channel();
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             for batch in rx {
                 // TELEM-11: a write that fails says nothing; its lines stay for the next write.
                 let _ = done_tx.send(roll.write(batch));

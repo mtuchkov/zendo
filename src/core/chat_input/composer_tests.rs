@@ -3,6 +3,11 @@ use super::{AtKey, Attachment, Composer, PathBuf};
 use crate::agent::Command;
 use crate::setup::history::{SavedChip, Sent};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::{keys, test_folder};
+use crate::core::app::DELTA_QUESTION;
+use crate::docs::disk;
+use crate::keys::{ChatAct, GlobalAct};
+use std::{env, fs};
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -16,7 +21,7 @@ fn a_chip_has_a_free_label_and_is_one_unit() {
     assert_eq!(c.add_chip("note".into(), None, None, false), "⟦note 2⟧");
     assert_eq!(c.input().text(), "⟦note⟧ ⟦note 2⟧ ");
     c.input_mut().left();
-    assert!(c.chip_key(crate::keys::ChatAct::Backspace), "the chip before the cursor");
+    assert!(c.chip_key(ChatAct::Backspace), "the chip before the cursor");
     assert_eq!(c.input().text(), "⟦note⟧  ");
     assert_eq!(c.chips().len(), 1);
     c.clear();
@@ -29,11 +34,11 @@ fn a_chip_has_a_free_label_and_is_one_unit() {
 #[test]
 fn the_question_takes_the_context_and_the_files_of_its_chips() {
     // A file that is there: the file of a red chip does not go (CLAUDE-57).
-    let dir = crate::test_folder::own(std::env::temp_dir().join(format!("zendo-composer-question-{}", crate::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-composer-question-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     let png = dir.join("a.png");
-    std::fs::write(&png, b"png").unwrap();
+    fs::write(&png, b"png").unwrap();
     let mut c = Composer::default();
     c.add_chip("sel".into(), Some("selected text".into()), None, false);
     c.add_chip("img".into(), None, Some(Attachment::Image(png)), false);
@@ -48,7 +53,7 @@ fn the_question_takes_the_context_and_the_files_of_its_chips() {
     assert_eq!(c.take_attach().len(), 1);
     assert_eq!(c.take_context(), None, "the text of a chip is in the question");
     assert!(c.input().is_empty() && c.chips().is_empty() && !c.has_context());
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ADR 0008: with a context and no words of the user, the default question goes.
@@ -60,7 +65,7 @@ fn only_chips_send_the_default_question() {
     assert_eq!(c.about(), "the changes");
     assert_eq!(c.take_question(&Default::default()).text, "What changed?");
     c.add_chip("sel".into(), Some("text".into()), None, false);
-    assert_eq!(c.take_question(&Default::default()).text, format!("⟦text⟧ {}", crate::core::app::DELTA_QUESTION), "no default left: the question of the delta");
+    assert_eq!(c.take_question(&Default::default()).text, format!("⟦text⟧ {}", DELTA_QUESTION), "no default left: the question of the delta");
     assert_eq!(c.take_context().as_deref(), Some("the delta"));
     c.input_mut().type_str("plain");
     assert_eq!(c.take_question(&Default::default()).text, "plain", "no context: the text as it is");
@@ -84,33 +89,33 @@ fn slash_suggests_the_commands_and_tab_takes_one() {
 // ADR 0008: `@` and a part of a name suggest files; enter takes one and removes `@word`.
 #[test]
 fn at_suggests_files_and_enter_takes_one() {
-    let root = crate::test_folder::own(std::env::temp_dir().join(format!("zendo-composer-at-{}", crate::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    std::fs::write(root.join("docs/plan.md"), "# plan\n").unwrap();
-    std::fs::write(root.join("docs/other.md"), "# other\n").unwrap();
+    let root = test_folder::own(env::temp_dir().join(format!("zendo-composer-at-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::write(root.join("docs/plan.md"), "# plan\n").unwrap();
+    fs::write(root.join("docs/other.md"), "# other\n").unwrap();
     let mut c = Composer::default();
     c.input_mut().type_str("see @pla");
     assert!(c.update_at(&[]), "the model asks for the files of the repository");
     assert_eq!(c.at().map(|p| p.hits.clone()), Some(Vec::new()), "no files yet");
     c.input_mut().type_str("n");
     assert!(!c.update_at(&[]), "asked once");
-    c.files_listed(crate::docs::disk::repo_files(&root), &[]);
+    c.files_listed(disk::repo_files(&root), &[]);
     assert_eq!(c.at().map(|p| p.hits.clone()), Some(vec![PathBuf::from("docs/plan.md")]));
     assert_eq!(at_key(&mut c, KeyCode::Char('x')), AtKey::Unused);
     // Each enter takes the suggestion, also `alt-enter`, which sends at once elsewhere.
-    let (keys, alt_enter) = (crate::keys::Keymap::defaults(), KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
+    let (keys, alt_enter) = (keys::Keymap::defaults(), KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
     assert_eq!(c.key_at(&alt_enter, keys.get(&alt_enter), false), AtKey::Taken("docs/plan.md".into(), false));
     assert_eq!(c.input().text(), "see ");
     assert!(c.at().is_none());
     c.pick_template();
     assert_eq!(c.input().text(), "see @");
     assert!(c.update_at(&["docs/other.md".into()]), "the suggestions opened again: the files are read again");
-    c.files_listed(crate::docs::disk::repo_files(&root), &["docs/other.md".into()]);
+    c.files_listed(disk::repo_files(&root), &["docs/other.md".into()]);
     assert_eq!(c.at().map(|p| (p.templates, p.hits.clone())), Some((true, vec![PathBuf::from("docs/other.md")])));
     c.close_picks();
     assert!(c.at().is_none());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ADR 0008: `\` before the cursor makes `enter` a new line.
@@ -198,7 +203,7 @@ fn a_recalled_message_brings_its_text_chips_back() {
     assert_eq!(c.chips().len(), 1);
     assert_eq!(c.chips()[0].label, label);
     c.input_mut().move_to_end();
-    assert!(c.chip_key(crate::keys::ChatAct::Left), "the recalled chip is one unit");
+    assert!(c.chip_key(ChatAct::Left), "the recalled chip is one unit");
     assert!(c.recall_forward(&h));
     assert_eq!(c.chips().len(), 1);
     assert!(c.chips()[0].label.starts_with("⟦draft text"), "the draft has its own chip again");
@@ -224,12 +229,12 @@ fn the_history_entry_keeps_text_chips_and_drops_file_chips() {
 
 /// A key for the suggestions of `/`, with its actions in the default keymap.
 fn slash_key(c: &mut Composer, code: KeyCode) -> bool {
-    let (keys, k) = (crate::keys::Keymap::defaults(), key(code));
-    c.key_slash(&k, keys.get(&k), keys.get(&k) == Some(crate::keys::GlobalAct::NextPane))
+    let (keys, k) = (keys::Keymap::defaults(), key(code));
+    c.key_slash(&k, keys.get(&k), keys.get(&k) == Some(GlobalAct::NextPane))
 }
 
 /// A key for the suggestions of `@`, with its actions in the default keymap.
 fn at_key(c: &mut Composer, code: KeyCode) -> AtKey {
-    let (keys, k) = (crate::keys::Keymap::defaults(), key(code));
-    c.key_at(&k, keys.get(&k), keys.get(&k) == Some(crate::keys::GlobalAct::NextPane))
+    let (keys, k) = (keys::Keymap::defaults(), key(code));
+    c.key_at(&k, keys.get(&k), keys.get(&k) == Some(GlobalAct::NextPane))
 }

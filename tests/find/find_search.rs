@@ -7,10 +7,12 @@ use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use std::fs;
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::find::{FindMode, WorkerCmd as FindCmd};
+use zendo::core::{docs, find};
 use zendo::docs::grep::{Hit, Out};
 use zendo::runtime::Driver as App;
 
@@ -72,7 +74,7 @@ async fn hash_finds_a_requirement_id_in_code_and_docs() {
     to_mode(&mut a, FindMode::Docs);
     query(&mut a, "#FIND-9");
     assert_eq!(listed(&a, &root), vec!["docs/find.md"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-33: `#` and a word that is no ID finds a tag in the docs and in the notes; code has no tags.
@@ -98,7 +100,7 @@ async fn hash_finds_a_tag_in_docs() {
     );
     to_mode(&mut a, FindMode::Code);
     assert!(listed(&a, &root).is_empty(), "Code");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-34, FIND-35: `tag_patterns` sets the forms of an ID; a bad pattern does not count, and none
@@ -124,7 +126,7 @@ async fn the_tag_patterns_are_configurable() {
     query(&mut a, "#ADR-0011");
     assert_eq!(listed(&a, &root), vec!["src/c.rs"]);
     key(&mut a, KeyCode::Esc);
-    std::fs::write(
+    fs::write(
         root.join("project-structure.toml"),
         "[project]\ntag_patterns = [\"REQ_[0-9\"]\n",
     )
@@ -135,7 +137,7 @@ async fn the_tag_patterns_are_configurable() {
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "#FIND-1");
     assert_eq!(listed(&a, &root), vec!["src/b.rs"], "the default form");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-36: a key returns before the search in the text ends; the results come later. A bound on
@@ -172,7 +174,7 @@ async fn typing_does_not_wait_for_the_search() {
         over(
             "the slowest key on the CPU",
             slowest.max().unwrap_or_default(),
-            std::time::Duration::from_millis(50),
+            Duration::from_millis(50),
         )
     });
     assert_eq!(a.docs.find_view().query.text(), "needle");
@@ -186,7 +188,7 @@ async fn typing_does_not_wait_for_the_search() {
         200,
         "the results came; Docs lists up to 200 by text"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-37: one search in the text fills every mode.
@@ -210,7 +212,7 @@ async fn one_search_fills_every_mode() {
         listed(&a, &root),
         vec!["docs/a.md", "docs/notes/2026-11-17-n.md", "src/a.rs"]
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-38: the text comes from the disk for each search.
@@ -221,12 +223,12 @@ async fn a_changed_file_is_found_without_a_new_open() {
     alt(&mut a, '/');
     query(&mut a, "alpha");
     assert!(listed(&a, &root).is_empty());
-    std::fs::write(root.join("docs/a.md"), "# A\n\nalpha\n").unwrap();
+    fs::write(root.join("docs/a.md"), "# A\n\nalpha\n").unwrap();
     query(&mut a, " ");
     clear(&mut a);
     query(&mut a, "alpha");
     assert_eq!(listed(&a, &root), vec!["docs/a.md"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-39: the list of files comes from a walk when the panel opens.
@@ -236,7 +238,7 @@ async fn a_new_file_is_found_after_the_panel_opens_again() {
     let mut a = app(&root);
     alt(&mut a, '/');
     query(&mut a, "alpha");
-    std::fs::write(root.join("docs/b.md"), "# B\n\nalpha\n").unwrap();
+    fs::write(root.join("docs/b.md"), "# B\n\nalpha\n").unwrap();
     clear(&mut a);
     query(&mut a, "alpha");
     assert_eq!(listed(&a, &root), vec!["docs/a.md"], "not in this open");
@@ -244,7 +246,7 @@ async fn a_new_file_is_found_after_the_panel_opens_again() {
     alt(&mut a, '/');
     query(&mut a, "alpha");
     assert_eq!(listed(&a, &root), vec!["docs/a.md", "docs/b.md"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-40: a result of an old query does not show.
@@ -270,10 +272,7 @@ async fn a_late_result_of_an_old_query_does_not_show() {
     let old = asked
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(zendo::core::docs::Cmd::Find(zendo::core::find::Cmd::Worker(
-                FindCmd::Search { seq, .. },
-            ))) = c
-            {
+            if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Worker(FindCmd::Search { seq, .. }))) = c {
                 Some(*seq)
             } else {
                 None
@@ -289,18 +288,16 @@ async fn a_late_result_of_an_old_query_does_not_show() {
         exact: false,
         snippets: Vec::new(),
     };
-    a.send(Msg::Docs(zendo::core::docs::News::Find(
-        zendo::core::find::News::Found(Out::Hits {
-            seq: old,
-            hits: vec![hit],
-        }),
-    )));
+    a.send(Msg::docs(find::News::Found(Out::Hits {
+        seq: old,
+        hits: vec![hit],
+    })));
     assert_eq!(
         listed(&a, &root),
         vec!["docs/b.md"],
         "the late result of alpha does not show"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-41: `?` is no search.
@@ -311,7 +308,7 @@ async fn a_question_is_not_searched() {
     alt(&mut a, '/');
     typ(&mut a, "?alpha");
     assert!(a.docs.find_view().searching.is_none() && a.docs.find_view().rows.is_empty());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-42: All is the merge of Notes, Docs and Code, in one order: by path first, then by text.
@@ -339,7 +336,7 @@ async fn all_is_the_merge_of_the_three_modes() {
             "docs/notes/2026-11-17-n.md"
         ]
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-43: the mode row shows `…` while the search runs, then the number of results.
@@ -359,7 +356,7 @@ async fn the_mode_row_shows_counts_and_running_searches() {
     assert!(row(&mut a).contains("Docs …"), "{}", row(&mut a));
     a.settle_find();
     assert!(row(&mut a).contains("Docs 1"), "{}", row(&mut a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A click on `[.*]`.
@@ -402,7 +399,7 @@ async fn the_regex_button_turns_on_and_off() {
         !a.docs.find_view().regex && listed(&a, &root).is_empty(),
         "a click turns it off"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-45: the expression matches the text too, and the preview marks the match.
@@ -425,7 +422,7 @@ async fn a_regex_matches_path_and_text() {
         vec![(0, 16)],
         "the match in the line"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-46: an expression that does not compile keeps the last results and marks the button.
@@ -441,7 +438,7 @@ async fn a_bad_regex_keeps_the_last_results() {
     assert_eq!(listed(&a, &root), vec!["docs/a.md"]);
     let screen = draw(&mut a, 140, 40);
     assert!(screen.iter().any(|l| l.contains("[.*]")));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-47: the state of `[.*]` stays from one open to the next.
@@ -454,7 +451,7 @@ async fn the_regex_state_stays() {
     key(&mut a, KeyCode::Esc);
     alt(&mut a, '/');
     assert!(a.docs.find_view().regex);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-11, FILES-67: `` ` `` filters the tree by name; `[.*]` and `alt-r` make it a regular
@@ -489,19 +486,19 @@ async fn the_tree_filter_takes_a_regex() {
     assert!(screen.iter().any(|l| l.contains("[.*]")), "the button");
     click_regex(&mut a);
     assert!(a.docs.tree_view().rows.is_empty(), "a click turns it off");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The time that this thread waited for a CPU: the second field of `/proc/thread-self/schedstat`,
 /// in nanoseconds; none where the file is missing.
-fn cpu_wait() -> std::time::Duration {
-    let text = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
+fn cpu_wait() -> Duration {
+    let text = fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
     let wait = text
         .split_whitespace()
         .nth(1)
         .and_then(|n| n.parse().ok())
         .unwrap_or(0);
-    std::time::Duration::from_nanos(wait)
+    Duration::from_nanos(wait)
 }
 
 /// The counts of the modes Notes, Docs, Code and All that their tabs show, without the `+` of a

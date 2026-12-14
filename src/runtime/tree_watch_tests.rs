@@ -3,26 +3,31 @@ use super::{
     ToldTree, Want, full, hold, interval, watch_tree,
 };
 use crate::core::watch_limit::Msg as LimitMsg;
+use crate::core::{docs, tree};
+use crate::runtime::test_folder;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::tree_watching::{Watching, Woke};
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::within_three_runs_now;
+use std::fs::Permissions;
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc::UnboundedReceiver;
+use std::sync::{Arc, Mutex, PoisonError, mpsc as std_sync_mpsc};
+use std::time::SystemTime;
+use std::{env, fs, thread, time};
+use tokio::sync::mpsc as tokio_sync_mpsc;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 /// A folder of its own for a test, with its files; what an interrupted run left goes first.
 fn repo(name: &str, files: &[&str]) -> PathBuf {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-tree-watch-{name}-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-tree-watch-{name}-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&root);
     for f in files {
-        std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
-        std::fs::write(root.join(f), "text\n").unwrap();
+        fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
+        fs::write(root.join(f), "text\n").unwrap();
     }
-    std::fs::write(root.join(".gitignore"), "build/\n").unwrap();
+    fs::write(root.join(".gitignore"), "build/\n").unwrap();
     flushed(&root);
     root
 }
@@ -35,10 +40,10 @@ fn repo(name: &str, files: &[&str]) -> PathBuf {
 fn flushed(root: &Path) {
     use notify::Watcher as _;
     let beside = PathBuf::from(format!("{}-flush", root.display()));
-    let _ = std::fs::remove_dir_all(&beside);
-    std::fs::create_dir_all(&beside).unwrap();
+    let _ = fs::remove_dir_all(&beside);
+    fs::create_dir_all(&beside).unwrap();
     let beside = beside.canonicalize().unwrap();
-    let (tell, heard) = std::sync::mpsc::channel();
+    let (tell, heard) = std_sync_mpsc::channel();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         drop(tell.send(event.map(|e| e.paths).unwrap_or_default()))
     })
@@ -47,19 +52,19 @@ fn flushed(root: &Path) {
         .watch(&beside, notify::RecursiveMode::NonRecursive)
         .unwrap();
     let mark = beside.join("mark");
-    std::fs::write(&mark, "mark\n").unwrap();
-    let end = std::time::Instant::now() + WITHIN;
+    fs::write(&mark, "mark\n").unwrap();
+    let end = time::Instant::now() + WITHIN;
     while !heard
-        .recv_timeout(end.saturating_duration_since(std::time::Instant::now()))
+        .recv_timeout(end.saturating_duration_since(time::Instant::now()))
         .is_ok_and(|paths| paths.contains(&mark))
     {
         assert!(
-            std::time::Instant::now() < end,
+            time::Instant::now() < end,
             "not within {WITHIN:?}: the watch hears {}",
             mark.display()
         );
     }
-    let _ = std::fs::remove_dir_all(&beside);
+    let _ = fs::remove_dir_all(&beside);
 }
 
 /// The source of the tree of the text view of `root`, on a thread of its own.
@@ -70,9 +75,9 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
         notes: None,
         named: Vec::new(),
     };
-    let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
+    let (sink, inbox) = tokio_sync_mpsc::unbounded_channel();
     let watched = Arc::new(Mutex::new(Some(scan)));
-    std::thread::spawn(move || watch_tree(every, watched, sink, &ToldTree::default(), backend));
+    thread::spawn(move || watch_tree(every, watched, sink, &ToldTree::default(), backend));
     inbox
 }
 
@@ -93,15 +98,14 @@ fn until(
                     break;
                 }
             }
-            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            Err(_) => thread::sleep(Duration::from_millis(20)),
         }
     }
     got
 }
 
 fn files(msg: &Msg) -> Option<Vec<String>> {
-    let Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(found))) = msg
-    else {
+    let Msg::Docs(docs::News::Tree(tree::News::Scanned(found))) = msg else {
         return None;
     };
     Some(
@@ -155,7 +159,7 @@ fn fake<const N: usize>(limit: u64) -> Backend {
         ..Fake::default()
     });
     let start = || {
-        let (tell, heard) = std::sync::mpsc::channel();
+        let (tell, heard) = std_sync_mpsc::channel();
         let mut fake = FAKES[N].lock().unwrap();
         let fake = fake.as_mut().unwrap();
         (fake.watched, fake.starts, fake.events) = (BTreeSet::new(), fake.starts + 1, Some(tell));
@@ -237,8 +241,8 @@ fn a_change_from_outside_shows_in_the_tree() {
         [root.clone(), root.join("src")]
             .iter()
             .for_each(|folder| watches::<0>(folder, 1));
-        std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
-        std::fs::remove_file(root.join("a.md")).unwrap();
+        fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
+        fs::remove_file(root.join("a.md")).unwrap();
         let want = vec!["src/main.rs".to_string(), "src/new.rs".to_string()];
         let got = until(&mut inbox, Duration::from_secs(2), |m| {
             files(m).as_ref() == Some(&want)
@@ -288,7 +292,7 @@ fn the_limit_walks_and_asks_once() {
         matches!(first.last(), Some(Msg::WatchLimit(LimitMsg::Heard { folders, limit: Some(2) })) if *folders >= 3),
         "{first:?}"
     );
-    std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
+    fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
     let got = until(&mut inbox, WITHIN, |m| {
         files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string()))
     });
@@ -341,8 +345,8 @@ fn a_folder_made_again_keeps_its_watch() {
         let mut inbox = source(&root, Duration::from_secs(30), spied::<1>());
         until(&mut inbox, WITHIN, |m| files(m).is_some());
         watches::<1>(&root.join("src/gen"), 1);
-        std::fs::remove_dir_all(root.join("src/gen")).unwrap();
-        std::fs::create_dir_all(root.join("src/gen")).unwrap();
+        fs::remove_dir_all(root.join("src/gen")).unwrap();
+        fs::create_dir_all(root.join("src/gen")).unwrap();
         let empty = until(&mut inbox, WITHIN, |m| {
             files(m).is_some_and(|f| f.is_empty())
         });
@@ -351,7 +355,7 @@ fn a_folder_made_again_keeps_its_watch() {
             "the walk after the burst: {empty:?}"
         );
         watches::<1>(&root.join("src/gen"), 2);
-        std::fs::write(root.join("src/gen/b.rs"), "fn b() {}\n").unwrap();
+        fs::write(root.join("src/gen/b.rs"), "fn b() {}\n").unwrap();
         let want = vec!["src/gen/b.rs".to_string()];
         let got = until(&mut inbox, Duration::from_secs(2), |m| {
             files(m).as_ref() == Some(&want)
@@ -370,7 +374,7 @@ fn known(
     Known,
     ToldTree,
     UnboundedReceiver<Msg>,
-    tokio::sync::mpsc::UnboundedSender<Msg>,
+    UnboundedSender<Msg>,
 ) {
     let scan = Scan {
         root: root.to_path_buf(),
@@ -378,7 +382,7 @@ fn known(
         notes,
         named: Vec::new(),
     };
-    let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
+    let (sink, inbox) = tokio_sync_mpsc::unbounded_channel();
     let told = ToldTree::default();
     (full(&told, &sink, scan, 1), told, inbox, sink)
 }
@@ -389,8 +393,8 @@ fn known(
 fn a_change_walks_only_its_folders() {
     let root = repo("only", &["a.md", "src/main.rs", "docs/b.md"]);
     let (k, told, mut inbox, sink) = known(&root, None);
-    std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
-    std::fs::remove_file(root.join("a.md")).unwrap();
+    fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
+    fs::remove_file(root.join("a.md")).unwrap();
     let k = k.change(
         &told,
         &sink,
@@ -423,9 +427,9 @@ fn under(root: &Path, paths: &[&str]) -> BTreeSet<PathBuf> {
 fn a_folder_moved_away_and_made_again_shows_what_it_has() {
     let root = repo("moved", &["c/in/x.md"]);
     let (k, told, mut inbox, sink) = known(&root, None);
-    std::fs::rename(root.join("c"), root.join("c_old")).unwrap();
-    std::fs::create_dir_all(root.join("c/in")).unwrap();
-    std::fs::write(root.join("c/in/y.md"), "y\n").unwrap();
+    fs::rename(root.join("c"), root.join("c_old")).unwrap();
+    fs::create_dir_all(root.join("c/in")).unwrap();
+    fs::write(root.join("c/in/y.md"), "y\n").unwrap();
     let k = k.change(
         &told,
         &sink,
@@ -445,11 +449,11 @@ fn a_folder_moved_away_and_made_again_shows_what_it_has() {
 #[test]
 fn a_known_empty_folder_made_again_shows_its_files() {
     let root = repo("empty", &["c/in/x.md"]);
-    std::fs::remove_file(root.join("c/in/x.md")).unwrap();
+    fs::remove_file(root.join("c/in/x.md")).unwrap();
     let (k, told, mut inbox, sink) = known(&root, None);
-    std::fs::remove_dir_all(root.join("c")).unwrap();
-    std::fs::create_dir_all(root.join("c/in")).unwrap();
-    std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+    fs::remove_dir_all(root.join("c")).unwrap();
+    fs::create_dir_all(root.join("c/in")).unwrap();
+    fs::write(root.join("c/in/z.md"), "z\n").unwrap();
     let k = k.change(
         &told,
         &sink,
@@ -471,10 +475,10 @@ fn a_touched_folder_keeps_its_watches() {
     use std::os::unix::fs::PermissionsExt;
     let root = repo("touched", &["c/in/x.md"]);
     let (k, told, _inbox, sink) = known(&root, None);
-    std::fs::set_permissions(root.join("c"), std::fs::Permissions::from_mode(0o700)).unwrap();
-    std::fs::File::open(root.join("c"))
+    fs::set_permissions(root.join("c"), Permissions::from_mode(0o700)).unwrap();
+    fs::File::open(root.join("c"))
         .unwrap()
-        .set_modified(std::time::SystemTime::now())
+        .set_modified(SystemTime::now())
         .unwrap();
     let k = k.change(
         &told,
@@ -568,12 +572,12 @@ fn a_folder_moved_away_and_made_again_keeps_its_watch() {
         run += 1;
         let root = repo(&format!("moved-watch-{run}"), &["c/in/x.md"]);
         let mut inbox = watched_c::<2>(&root);
-        std::fs::rename(root.join("c"), root.join("c_old")).unwrap();
-        std::fs::create_dir_all(root.join("c/in")).unwrap();
-        std::fs::write(root.join("c/in/y.md"), "y\n").unwrap();
+        fs::rename(root.join("c"), root.join("c_old")).unwrap();
+        fs::create_dir_all(root.join("c/in")).unwrap();
+        fs::write(root.join("c/in/y.md"), "y\n").unwrap();
         shows(&mut inbox, &["c/in/y.md", "c_old/in/x.md"])?;
         watches::<2>(&root.join("c/in"), 2);
-        std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+        fs::write(root.join("c/in/z.md"), "z\n").unwrap();
         shows(&mut inbox, &["c/in/y.md", "c/in/z.md", "c_old/in/x.md"])
     });
 }
@@ -589,12 +593,12 @@ fn a_folder_moved_back_keeps_its_watch() {
         run += 1;
         let root = repo(&format!("back-{run}"), &["c/in/x.md"]);
         let mut inbox = watched_c::<3>(&root);
-        std::fs::rename(root.join("c"), root.join("tmp")).unwrap();
-        std::fs::rename(root.join("tmp"), root.join("c")).unwrap();
-        std::fs::write(root.join("m.md"), "m\n").unwrap();
+        fs::rename(root.join("c"), root.join("tmp")).unwrap();
+        fs::rename(root.join("tmp"), root.join("c")).unwrap();
+        fs::write(root.join("m.md"), "m\n").unwrap();
         shows(&mut inbox, &["c/in/x.md", "m.md"])?;
         watches::<3>(&root.join("c/in"), 2);
-        std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+        fs::write(root.join("c/in/z.md"), "z\n").unwrap();
         shows(&mut inbox, &["c/in/x.md", "c/in/z.md", "m.md"])
     });
 }
@@ -604,9 +608,9 @@ fn a_folder_moved_back_keeps_its_watch() {
 #[test]
 fn a_folder_renamed_onto_another_shows_its_files() {
     let root = repo("onto", &["a.md", "docs/b.md"]);
-    std::fs::create_dir_all(root.join("empty")).unwrap();
+    fs::create_dir_all(root.join("empty")).unwrap();
     let (k, told, mut inbox, sink) = known(&root, None);
-    std::fs::rename(root.join("docs"), root.join("empty")).unwrap();
+    fs::rename(root.join("docs"), root.join("empty")).unwrap();
     let _ = k.change(
         &told,
         &sink,
@@ -627,8 +631,8 @@ fn a_folder_renamed_onto_another_shows_its_files() {
 #[test]
 fn a_full_walk_waits_for_its_interval() {
     let root = repo("interval", &["a.md"]);
-    std::fs::create_dir_all(root.join(".git/info")).unwrap();
-    std::fs::create_dir_all(root.join("notes/sub")).unwrap();
+    fs::create_dir_all(root.join(".git/info")).unwrap();
+    fs::create_dir_all(root.join("notes/sub")).unwrap();
     let (k, told, _inbox, sink) = known(&root, Some(root.join("notes")));
     let folders = k.folders();
     assert!(
@@ -655,7 +659,7 @@ fn a_lost_event_walks_all() {
     let root = repo("lost", &["a.md"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<2>(1_000));
     until(&mut inbox, WITHIN, |m| files(m).is_some());
-    std::fs::write(root.join("b.md"), "b\n").unwrap();
+    fs::write(root.join("b.md"), "b\n").unwrap();
     with_fake::<2, _>(|f| f.events.as_ref().map(|tell| tell.send(Heard::Lost)));
     let got = until(&mut inbox, WITHIN, |m| {
         files(m).is_some_and(|f| f.len() == 2)
@@ -750,10 +754,7 @@ fn the_full_walk_after_a_lost_event_watches_the_dropped_folders() {
 // fails, lets the scans of its root go and leaves no hold of the root behind.
 #[test]
 fn a_hold_that_goes_lets_the_scans_of_its_root_go() {
-    let root = std::env::temp_dir().join(format!(
-        "zendo-tree-hold-{}",
-        crate::runtime::test_folder::tag()
-    ));
+    let root = env::temp_dir().join(format!("zendo-tree-hold-{}", test_folder::tag()));
     let gate = {
         let held = hold(&root);
         Gate::clone(&held.gate)
@@ -762,9 +763,7 @@ fn a_hold_that_goes_lets_the_scans_of_its_root_go() {
         gate.set_within(Duration::ZERO),
         "the gate opened when the hold went"
     );
-    let holds = HOLDS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
     assert!(
         !holds.iter().any(|(known, _)| *known == root),
         "no hold of the root is left"

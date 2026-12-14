@@ -10,42 +10,38 @@ mod turn;
 
 use tasks::{fix_structure, move_notes};
 use turn::turn;
-use agent_client_protocol::v1::schema::{
-    AgentCapabilities, AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate, UnstructuredCommandInput, PromptCapabilities, ContentBlock, ContentChunk, Diff, Implementation, InitializeRequest,
-    InitializeResponse, LoadSessionRequest, LoadSessionResponse, NewSessionRequest,
-    NewSessionResponse, PermissionOption, PermissionOptionKind, PromptRequest, PromptResponse,
-    RequestPermissionOutcome, RequestPermissionRequest, SessionNotification, SessionUpdate,
-    StopReason, TextContent, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate,
-    ToolCallUpdateFields, ToolKind, SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SessionCapabilities, SessionCloseCapabilities, SessionForkCapabilities, CloseSessionRequest,
-    CloseSessionResponse,
-};
+use agent_client_protocol::v1::schema::{AgentCapabilities, AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate, CloseSessionRequest, CloseSessionResponse, ContentBlock, ContentChunk, Diff, ForkSessionRequest, Implementation, InitializeRequest, InitializeResponse, LoadSessionRequest, LoadSessionResponse, NewSessionRequest, NewSessionResponse, PermissionOption, PermissionOptionKind, PromptCapabilities, PromptRequest, PromptResponse, RequestPermissionOutcome, RequestPermissionRequest, SessionCapabilities, SessionCloseCapabilities, SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption, SessionForkCapabilities, SessionId, SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeRequest, StopReason, TextContent, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind, UnstructuredCommandInput};
 use agent_client_protocol::{Agent, Client, Result, Stdio};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+use agent_client_protocol::v1::ConnectionTo;
+use std::{env, fs, process};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use tokio::time;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-type Cx = agent_client_protocol::v1::ConnectionTo<Client>;
+type Cx = ConnectionTo<Client>;
 
-fn say(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, text: &str) -> Result<()> {
+fn say(cx: &Cx, sid: &SessionId, text: &str) -> Result<()> {
     cx.send_notification(SessionNotification::new(
         sid.clone(),
         SessionUpdate::AgentMessageChunk(ContentChunk::new(ContentBlock::Text(TextContent::new(text)))),
     ))
 }
 
-async fn stream(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, text: &str) -> Result<()> {
+async fn stream(cx: &Cx, sid: &SessionId, text: &str) -> Result<()> {
     for word in text.split_inclusive(' ') {
         say(cx, sid, word)?;
-        tokio::time::sleep(Duration::from_millis(25)).await;
+        time::sleep(Duration::from_millis(25)).await;
     }
     Ok(())
 }
 
 /// The slash commands of the mock agent.
-fn commands(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId) -> Result<()> {
+fn commands(cx: &Cx, sid: &SessionId) -> Result<()> {
     let list = vec![
         AvailableCommand::new("review", "review the note").input(AvailableCommandInput::Unstructured(UnstructuredCommandInput::new("what to look at"))),
         AvailableCommand::new("compact", "make the thread short"),
@@ -68,7 +64,7 @@ fn prompt_text(p: &PromptRequest) -> String {
 /// Insert one EARS line after the last bullet, or at the end.
 fn propose(old: &str) -> String {
     // For demos and screenshots: ZENDO_MOCK_LINE is the line that the mock agent proposes.
-    let custom = std::env::var("ZENDO_MOCK_LINE").ok();
+    let custom = env::var("ZENDO_MOCK_LINE").ok();
     let line = custom.as_deref().unwrap_or("- WHEN the mock agent proposes a change, zendo shall show it as a diff before it writes the file.");
     let mut lines: Vec<&str> = old.lines().collect();
     let at = lines.iter().rposition(|l| l.trim_start().starts_with("- ")).map(|i| i + 1).unwrap_or(lines.len());
@@ -83,7 +79,7 @@ fn propose(old: &str) -> String {
 
 /// The settings of each session that zendo set, by session and setting: the model (NAMES-12) and
 /// the effort (AGENTSET-1).
-static SETTINGS: std::sync::Mutex<std::collections::BTreeMap<(String, String), String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+static SETTINGS: Mutex<BTreeMap<(String, String), String>> = Mutex::new(BTreeMap::new());
 
 /// The setting `config` of session `sid` that zendo set, if any.
 pub(crate) fn setting_of(sid: &str, config: &str) -> Option<String> {
@@ -141,8 +137,8 @@ async fn main() -> Result<()> {
         .on_receive_request(
             async move |req: NewSessionRequest, responder, cx: Cx| {
                 // For the tests of SESSIONS-21: the MCP servers that zendo gave the session.
-                let _ = std::fs::write(req.cwd.join(".zendo/mock-mcp.json"), serde_json::to_string(&req.mcp_servers).unwrap_or_default());
-                let id = format!("mock-{}", std::process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
+                let _ = fs::write(req.cwd.join(".zendo/mock-mcp.json"), serde_json::to_string(&req.mcp_servers).unwrap_or_default());
+                let id = format!("mock-{}", process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
                 forks::remember(&id, &req.cwd);
                 responder.respond(NewSessionResponse::new(id.clone()).modes(forks::modes()).config_options(settings(&id)))?;
                 commands(&cx, &id.into())
@@ -175,11 +171,11 @@ async fn main() -> Result<()> {
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |req: agent_client_protocol::v1::schema::ForkSessionRequest, responder, _cx: Cx| responder.respond_with_result(forks::fork(req)),
+            async move |req: ForkSessionRequest, responder, _cx: Cx| responder.respond_with_result(forks::fork(req)),
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |req: agent_client_protocol::v1::schema::SetSessionModeRequest, responder, _cx: Cx| responder.respond_with_result(forks::set_mode(req)),
+            async move |req: SetSessionModeRequest, responder, _cx: Cx| responder.respond_with_result(forks::set_mode(req)),
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(

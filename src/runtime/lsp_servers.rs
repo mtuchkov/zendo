@@ -10,8 +10,13 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::app::{Msg, Sub};
 use crate::core::lsp::{Looked, LspCmd, News, Run, Wanted};
-use crate::lsp::client;
+use crate::lsp::{Language, client};
 use crate::runtime::lsp_client::{self, Server};
+use crate::lsp;
+use crate::setup::config;
+use crate::setup::config::lsp_choice;
+use std::{env, fs};
+use tokio::runtime::Handle;
 
 pub struct Servers {
     sink: UnboundedSender<Msg>,
@@ -28,7 +33,7 @@ impl Servers {
     pub fn sync(&mut self, wanted: &[Sub]) {
         let now: BTreeMap<&Run, &Wanted> = wanted.iter().filter_map(|sub| if let Sub::Lsp(w) = sub { Some((&w.run, w)) } else { None }).collect();
         self.on.retain(|run, _| now.contains_key(run));
-        if tokio::runtime::Handle::try_current().is_err() {
+        if Handle::try_current().is_err() {
             return;
         }
         for (run, w) in now {
@@ -92,7 +97,7 @@ pub fn perform(command: LspCmd) -> Vec<Msg> {
 /// with a small limit on a large machine counts as short; none elsewhere, which the core counts as
 /// short.
 pub fn free_memory() -> Option<u64> {
-    let read = |path: &Path| std::fs::read_to_string(path).ok();
+    let read = |path: &Path| fs::read_to_string(path).ok();
     let host = read(Path::new("/proc/meminfo")).as_deref().and_then(mem_available);
     // A limit can sit on the cgroup of zendo or on one above it: the least room counts.
     let group = read(Path::new("/proc/self/cgroup")).as_deref().and_then(cgroup_dir).and_then(|dir| {
@@ -144,14 +149,14 @@ pub fn mem_available(text: &str) -> Option<u64> {
 /// real folder of the main checkout of its repository, the lists of each language as real
 /// folders, and the languages that the checkout has; nothing outside a repository. The core makes
 /// the choice (`Looked::on`).
-pub fn look(checkout: &Path, langs: &[crate::lsp::Language]) -> Looked {
-    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
-    let Some(main) = crate::setup::config::main_checkout(checkout) else {
+pub fn look(checkout: &Path, langs: &[Language]) -> Looked {
+    let home = env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
+    let Some(main) = config::main_checkout(checkout) else {
         return Looked::default();
     };
-    let real = crate::setup::config::lsp_choice::real;
+    let real = lsp_choice::real;
     let listed = langs.iter().map(|l| (l.name.clone(), l.listed(&home).through(real))).collect();
-    let has = crate::lsp::detected(checkout, langs).into_iter().map(|l| l.name.clone()).collect();
+    let has = lsp::detected(checkout, langs).into_iter().map(|l| l.name.clone()).collect();
     Looked { main: Some(real(&main)), listed, has }
 }
 

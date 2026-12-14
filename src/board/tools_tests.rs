@@ -2,6 +2,8 @@ use super::super::tests::{fresh, other};
 use super::{Ctx, Event, Out, Value, call};
 use crate::board::How;
 use serde_json::json;
+use crate::testing::waits;
+use std::{fs, thread};
 
 fn run(c: &Ctx, tool: &str, a: Value) -> Out {
     call(c, tool, &a).expect("a board tool")
@@ -25,7 +27,7 @@ fn a_task_reaches_the_inbox_once() {
     assert!(c3.journal.claim(&m, 2, How::Delivered));
     assert!(!c3.journal.claim(&m, 2, How::Watched), "a second claim loses");
     assert!(pending(&c3, 2).is_empty());
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-3: `all` reaches only the sessions whose agent runs, never the sender.
@@ -35,7 +37,7 @@ fn all_skips_sessions_without_an_agent() {
     run(&c3, "ask", json!({ "to": "all", "text": "who owns port 5220?" })).unwrap();
     let st = c3.journal.state();
     assert_eq!(st.recipients(&st.msgs[0].1, &|n| n == 2 || n == 3), [2]);
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-4, BOARD-7: a channel of another session is not found for a session outside it.
@@ -47,7 +49,7 @@ fn a_foreign_channel_is_not_found() {
     assert_eq!(run(&c4, "ask", json!({ "to": "3/review", "text": "hi" })).unwrap_err(), "not found");
     assert_eq!(run(&c4, "invite", json!({ "channel": "3/review", "session": 1 })).unwrap_err(), "not found");
     assert_eq!(run(&c4, "leave", json!({ "channel": "3/review" })).unwrap_err(), "not found");
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-8, BOARD-7: `reply_to` with a channel of the sender takes the recipient in; the channel
@@ -62,7 +64,7 @@ fn reply_to_invites_and_the_channel_closes_with_its_owner() {
     assert_eq!(c3.journal.state().channels_of("/r", 2), ["3/oci"]);
     c3.journal.append(&[Event::ThreadEnd { repo: "/r".into(), session: 3 }]).unwrap();
     assert_eq!(run(&c2, "ask", json!({ "to": "3/oci", "text": "again" })).unwrap_err(), "not found");
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-5: one answer to a question; no response to a response.
@@ -78,7 +80,7 @@ fn no_response_to_a_response() {
     assert_eq!(pending(&c3, 3), ["235403111a"], "the answer goes to the inbox of the sender");
     c3.journal.claim(&a, 3, How::Delivered);
     assert!(run(&c3, "answer", json!({ "in_reply_to": a, "text": "thanks" })).is_err());
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-5: a task goes accepted or rejected, then done or failed, each once.
@@ -95,7 +97,7 @@ fn a_task_status_follows_its_order() {
     assert!(st("done").is_ok());
     assert!(st("failed").is_err(), "done is the last");
     assert!(run(&c2, "answer", json!({ "in_reply_to": t, "text": "x" })).is_err(), "a task gets a status");
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-6, BOARD-9: the waiting questions of a sender go together; while they are in flight, the
@@ -115,7 +117,7 @@ fn initiations_wait_and_squash() {
     assert!(pending(&c3, 2).is_empty(), "two is still in flight");
     c3.journal.land(&[two], 2);
     assert_eq!(pending(&c3, 2), ["three"]);
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-11, BOARD-36: no message to itself, to a session that does not exist, and no task to a
@@ -127,19 +129,19 @@ fn bad_targets_are_refused() {
     assert_eq!(run(&c3, "ask", json!({ "to": "session:9", "text": "x" })).unwrap_err(), "not found");
     assert!(run(&c3, "assign", json!({ "to": "all", "text": "x" })).unwrap_err().contains("one session"));
     assert!(c3.journal.state().msgs.is_empty());
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-10, BOARD-12: `assign` without a target waits for the choice of the user; `esc` cancels.
 #[test]
 fn assign_without_a_target_waits_for_the_choice() {
     // The tool waits for the choice far longer than the chooser takes, also on a loaded machine.
-    let c3 = Ctx { choose_for: crate::testing::waits::WITHIN, ..fresh("choice", 3) };
+    let c3 = Ctx { choose_for: waits::WITHIN, ..fresh("choice", 3) };
     let chooser = |to: Option<usize>| {
         let j = c3.journal.clone();
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             let mut waiting = None;
-            crate::testing::waits::wait_until("a task without a target waits for the choice", || {
+            waits::wait_until("a task without a target waits for the choice", || {
                 let st = j.state();
                 waiting = st.msgs.iter().map(|(_, m)| m).rfind(|m| m.to.is_none() && st.choice(&m.id).is_none()).map(|m| m.id.clone());
                 waiting.is_some()
@@ -155,7 +157,7 @@ fn assign_without_a_target_waits_for_the_choice() {
     let h = chooser(None);
     assert!(run(&c3, "assign", json!({ "text": "again" })).unwrap_err().contains("did not choose"));
     h.join().unwrap();
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-26: an initiation returns its id and the command that waits for its response.
@@ -165,5 +167,5 @@ fn an_initiation_returns_the_wait_command() {
     let v = run(&c3, "ask", json!({ "to": "session:2", "text": "q" })).unwrap();
     let id = v["id"].as_str().unwrap();
     assert_eq!(v["wait"], format!("zendo board watch --session 3 --for {id}"));
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }

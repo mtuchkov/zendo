@@ -1,7 +1,7 @@
 //! The executor of the UI loop (chapter 11 of the zendo book): each command runs away from the
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -11,7 +11,19 @@ use super::lane::Lane;
 use super::perform::{Context, perform};
 use super::services::Services;
 use super::writer::{Does, Writer};
+#[cfg(test)]
+use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg};
+use crate::core::{app, docs, library, tree, writes};
+#[cfg(test)]
+use crate::docs::disk;
+use crate::text::decor::{Decor, Highlight};
+use crate::{agent, telemetry};
+use std::cell::RefCell;
+use std::{mem, thread};
+use tokio::sync::Notify;
+#[cfg(test)]
+use tokio::sync::mpsc;
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
 pub(crate) type Perform = fn(Cmd, &Context) -> Vec<Msg>;
@@ -28,15 +40,15 @@ pub struct Executor {
     /// The writes of documents: one queue for each path (WRITE-1, WRITE-2).
     writer: Writer,
     /// The workers that live as long as the program; only the loop uses them.
-    services: std::cell::RefCell<Services>,
+    services: RefCell<Services>,
     /// The commands for the agent that wait for the writes of their step (COMMAND-7).
-    gate: std::cell::RefCell<AgentGate>,
+    gate: RefCell<AgentGate>,
     /// The sources of the subscriptions of the core.
-    sources: std::cell::RefCell<super::sources::Sources>,
+    sources: RefCell<super::sources::Sources>,
     /// The time budget of the cycle that runs (BUDGET-2), and the digest of the writes of the
     /// frames of this minute (FRAME-9).
-    budget: std::cell::RefCell<super::budget::Budget>,
-    minutes: std::cell::RefCell<super::digest::Minutes>,
+    budget: RefCell<super::budget::Budget>,
+    minutes: RefCell<super::digest::Minutes>,
     /// `finish` ended the services.
     finished: bool,
     /// The exit gave up the commands that did not end in its time limit (WRITE-7).
@@ -73,9 +85,9 @@ impl Executor {
         // command when the writes asked before it are done: a move, a read or a look for a link
         // sees the file as the writes left it (WRITE-1, FILES-13, JUMP-3).
         let lane = Lane::start(move |command| match command {
-            note @ Cmd::Docs(
-                crate::core::docs::Cmd::Writes(_) | crate::core::docs::Cmd::Conflicts(_),
-            ) => to_writer.push(note),
+            note @ Cmd::Docs(docs::Cmd::Writes(_) | docs::Cmd::Conflicts(_)) => {
+                to_writer.push(note)
+            }
             other => {
                 to_writer.settle(None);
                 send(
@@ -84,9 +96,8 @@ impl Executor {
                 );
             }
         });
-        let services =
-            std::cell::RefCell::new(Services::new(results.clone(), context.locks.clone()));
-        let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
+        let services = RefCell::new(Services::new(results.clone(), context.locks.clone()));
+        let sources = RefCell::new(super::sources::Sources::new(results.clone()));
         #[cfg(test)]
         let senders = results.strong_count();
         Self {
@@ -124,10 +135,10 @@ impl Executor {
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
         // So is a scan of the tree in the sequence of the source of the tree.
         let command = match command {
-            Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LookAtDisk(
-                look,
-            ))) => return self.sources.borrow().look_now(look),
-            Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::ScanTree(scan))) => {
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::LookAtDisk(look))) => {
+                return self.sources.borrow().look_now(look);
+            }
+            Cmd::Docs(docs::Cmd::Tree(tree::Cmd::ScanTree(scan))) => {
                 return self.sources.borrow().scan_now(scan);
             }
             other => other,
@@ -138,7 +149,7 @@ impl Executor {
         // The asks of a highlight start a thread for each run that has no parse and whose window
         // the cache has not; the others need none (DOC-3, TICKET-10).
         if let Cmd::Highlight(highlight) = &command
-            && !matches!(**highlight, crate::text::decor::Highlight::Run(..))
+            && !matches!(**highlight, Highlight::Run(..))
         {
             let runs = self
                 .context
@@ -146,11 +157,9 @@ impl Executor {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .begin(highlight);
-            return runs.into_iter().for_each(|(id, ask)| {
-                self.run(Cmd::Highlight(Box::new(
-                    crate::text::decor::Highlight::Run(id, ask),
-                )))
-            });
+            return runs
+                .into_iter()
+                .for_each(|(id, ask)| self.run(Cmd::Highlight(Box::new(Highlight::Run(id, ask)))));
         }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
@@ -160,7 +169,7 @@ impl Executor {
             self.results.clone(),
             self.aborts.clone(),
         );
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             send(
                 &out,
                 super::abort::unless_aborted(&aborts, command, |command| {
@@ -175,10 +184,9 @@ impl Executor {
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
         match &command {
-            Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
-                path,
-                ..
-            })) => drop(self.writer.expect(path)),
+            Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => {
+                self.writer.expect(path);
+            }
             Cmd::Agent(_) => {
                 let releases = self
                     .gate
@@ -205,7 +213,7 @@ impl Executor {
             match release {
                 Release::Send(command) => drop(self.services.borrow_mut().take(command)),
                 Release::NotSent { key, why } => self.tell(Msg::QuestionNotSent { key, why }),
-                Release::Stopped(key) => self.tell(Msg::Agent(crate::agent::Event::TurnEnd {
+                Release::Stopped(key) => self.tell(Msg::Agent(agent::Event::TurnEnd {
                     key,
                     stop: "cancelled".into(),
                 })),
@@ -215,19 +223,19 @@ impl Executor {
 
     /// The agent of a test: its commands go to the test.
     #[cfg(test)]
-    pub(crate) fn adopt_agent(&self, handle: crate::agent::AgentHandle) {
+    pub(crate) fn adopt_agent(&self, handle: AgentHandle) {
         self.services
             .borrow_mut()
-            .adopt_agent(handle, tokio::sync::mpsc::unbounded_channel().1);
+            .adopt_agent(handle, mpsc::unbounded_channel().1);
     }
 
     /// The cache of the view that the commands fill and the draw reads (DOC-3).
-    pub fn decor(&self) -> &std::sync::Mutex<crate::text::decor::Decor> {
+    pub fn decor(&self) -> &Mutex<Decor> {
         &self.context.decor
     }
 
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).
-    pub fn subscribe(&self, wanted: &[crate::core::app::Sub]) {
+    pub fn subscribe(&self, wanted: &[app::Sub]) {
         self.sources
             .borrow_mut()
             .sync(wanted, &mut *self.services.borrow_mut());
@@ -241,7 +249,7 @@ impl Executor {
     }
 
     /// Wakes the loop when a terminal printed.
-    pub fn printed(&self) -> Arc<tokio::sync::Notify> {
+    pub fn printed(&self) -> Arc<Notify> {
         self.services.borrow().printed()
     }
 
@@ -256,7 +264,7 @@ impl Executor {
     }
 
     /// The `update` of a message of the type `kind` ran in `span` (BUDGET-2, BUDGET-6).
-    pub fn updated(&self, kind: &'static str, span: (std::time::Instant, std::time::Instant)) {
+    pub fn updated(&self, kind: &'static str, span: (Instant, Instant)) {
         let record = self.budget.borrow_mut().updated(kind, span);
         record.into_iter().for_each(|record| self.measure(record));
     }
@@ -267,14 +275,14 @@ impl Executor {
     }
 
     /// The `view` filled the buffer of the frame in `span`: the cycle ends (BUDGET-2, BUDGET-3).
-    pub fn viewed(&self, span: (std::time::Instant, std::time::Instant)) {
+    pub fn viewed(&self, span: (Instant, Instant)) {
         let (_, record) = self.budget.borrow_mut().viewed(span);
         record.into_iter().for_each(|record| self.measure(record));
     }
 
     /// A write of a frame in minute `minute` took `took`: the digest of the minute before goes
     /// to the telemetry (FRAME-5, FRAME-9).
-    pub fn wrote(&self, minute: i64, took: std::time::Duration) {
+    pub fn wrote(&self, minute: i64, took: Duration) {
         let record = self.minutes.borrow_mut().add(minute, took);
         record.into_iter().for_each(|record| self.measure(record));
     }
@@ -283,7 +291,7 @@ impl Executor {
     #[cfg(test)]
     pub(crate) fn slow_services(
         &self,
-        look: fn(&crate::docs::disk::Look) -> crate::docs::disk::Seen,
+        look: fn(&disk::Look) -> disk::Seen,
         walk: super::find::Walk,
     ) {
         self.sources.borrow_mut().set_look(look);
@@ -296,12 +304,12 @@ impl Executor {
     }
 
     /// The log of the actions of the user that the start of the program opened.
-    pub fn set_telemetry(&self, telemetry: crate::telemetry::Telemetry) {
+    pub fn set_telemetry(&self, telemetry: telemetry::Telemetry) {
         self.services.borrow_mut().telemetry = telemetry;
     }
 
     /// Wakes the loop when a service has messages.
-    pub fn wake(&self) -> Arc<tokio::sync::Notify> {
+    pub fn wake(&self) -> Arc<Notify> {
         self.services.borrow().wake()
     }
 
@@ -316,9 +324,9 @@ impl Executor {
     /// changes something still runs after the limit, its name comes back for the message of the
     /// caller, which then gives up: a file written in place keeps its backup name~~ (FAIL-7).
     pub fn finish(&mut self, limit: Duration) -> Option<&'static str> {
-        let end = std::time::Instant::now() + limit;
+        let end = Instant::now() + limit;
         let mut board = None;
-        if !std::mem::replace(&mut self.finished, true) {
+        if !mem::replace(&mut self.finished, true) {
             // Each way out ends here, a panic too: the digest of the minute goes to the log
             // before it ends (FRAME-9, S81-19).
             let last = self.minutes.borrow_mut().flush();
@@ -333,7 +341,7 @@ impl Executor {
         // telemetry (B4B-3).
         if let Some(change) = self
             .lane
-            .close(end.saturating_duration_since(std::time::Instant::now()))
+            .close(end.saturating_duration_since(Instant::now()))
         {
             return Some(change);
         }

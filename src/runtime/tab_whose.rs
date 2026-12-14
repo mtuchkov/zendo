@@ -25,6 +25,10 @@ use crate::core::app::{Msg, Ticket};
 use crate::core::tabs::whose::{Facts, Files, Nested};
 use crate::core::app::version::lexical;
 use std::path::{Path, PathBuf};
+use crate::core::tabs;
+use ignore::gitignore;
+use std::fs;
+use std::collections::BTreeSet;
 
 /// The answer to the question `ticket` of the tabs of agent session `session`, which goes to the
 /// tabs through the docs group (COMP-6).
@@ -32,7 +36,7 @@ use std::path::{Path, PathBuf};
 pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool) -> Msg {
     let facts = files.tabs.iter().map(|(_, file)| facts(&files.checkout, file, global)).collect();
     let rules = rules(&files.checkout, files.tabs.iter().map(|(_, file)| file), global);
-    Msg::Docs(crate::core::docs::News::Tabs(crate::core::tabs::News::Whose { session, ticket, files, facts, rules }))
+    Msg::docs(tabs::News::Whose { session, ticket, files, facts, rules })
 }
 
 /// The files of the rules of git that the facts of `files` in `checkout` depend on, there or
@@ -41,8 +45,8 @@ pub(super) fn rules<'a>(checkout: &Path, files: impl Iterator<Item = &'a PathBuf
     let checkout = lexical(checkout);
     let rels: Vec<PathBuf> = files.filter_map(|file| lexical(file).strip_prefix(&checkout).ok().and_then(Path::parent).map(Path::to_path_buf)).collect();
     let folders = rels.iter().flat_map(|rel| rel.ancestors()).map(|folder| checkout.join(folder).join(".gitignore"));
-    let fixed = [Some(checkout.join(".gitmodules")), exclude_file(&checkout), global.then(ignore::gitignore::gitconfig_excludes_path).flatten()];
-    let all: std::collections::BTreeSet<PathBuf> = folders.chain(fixed.into_iter().flatten()).collect();
+    let fixed = [Some(checkout.join(".gitmodules")), exclude_file(&checkout), global.then(gitignore::gitconfig_excludes_path).flatten()];
+    let all: BTreeSet<PathBuf> = folders.chain(fixed.into_iter().flatten()).collect();
     all.into_iter().collect()
 }
 
@@ -51,13 +55,13 @@ pub(super) fn rules<'a>(checkout: &Path, files: impl Iterator<Item = &'a PathBuf
 fn exclude_file(checkout: &Path) -> Option<PathBuf> {
     let git = checkout.join(".git");
     let dir = if git.is_dir() { git } else { gitdir(checkout)? };
-    let common = std::fs::read_to_string(dir.join("commondir")).ok().map(|c| lexical(&dir.join(c.trim())));
+    let common = fs::read_to_string(dir.join("commondir")).ok().map(|c| lexical(&dir.join(c.trim())));
     Some(common.unwrap_or(dir).join("info/exclude"))
 }
 
 /// The git folder that the `.git` file of the folder `at` names.
 fn gitdir(at: &Path) -> Option<PathBuf> {
-    let text = std::fs::read_to_string(at.join(".git")).ok()?;
+    let text = fs::read_to_string(at.join(".git")).ok()?;
     text.lines().find_map(|line| line.strip_prefix("gitdir:")).map(|dir| at.join(dir.trim()))
 }
 
@@ -77,7 +81,7 @@ pub(super) fn facts(checkout: &Path, file: &Path, global: bool) -> Facts {
 /// one.
 fn repository(checkout: &Path, folder: &Path) -> Option<Nested> {
     let at = checkout.join(folder);
-    let meta = std::fs::metadata(at.join(".git")).ok()?;
+    let meta = fs::metadata(at.join(".git")).ok()?;
     if meta.is_dir() {
         return Some(if submodule(checkout, folder) { Nested::Listed } else { Nested::Unlisted });
     }
@@ -92,7 +96,7 @@ fn worktree(gitdir: &Path) -> bool {
 /// `.gitmodules` of the checkout names the folder `folder` as the path of a submodule, also in
 /// quotes or with a `/` at its end.
 fn submodule(checkout: &Path, folder: &Path) -> bool {
-    let text = std::fs::read_to_string(checkout.join(".gitmodules")).unwrap_or_default();
+    let text = fs::read_to_string(checkout.join(".gitmodules")).unwrap_or_default();
     let value = |p: &str| PathBuf::from(p.trim().trim_matches('"').trim_end_matches('/'));
     let path = |line: &str| line.trim().strip_prefix("path").and_then(|rest| rest.trim_start().strip_prefix('=')).map(value);
     text.lines().filter_map(path).any(|p| p == folder)

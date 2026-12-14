@@ -1,14 +1,18 @@
 use super::{Inbox, Message, Stamp, plain};
 use std::io::Write;
+use crate::runtime::test_folder;
+use std::{env, fs};
+use std::fs::OpenOptions;
+use std::path::{Path, PathBuf};
 
-fn inbox(name: &str) -> (std::path::PathBuf, Inbox) {
-    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.messages", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_file(&path);
+fn inbox(name: &str) -> (PathBuf, Inbox) {
+    let path = test_folder::own(env::temp_dir().join(format!("zendo-inbox-{name}-{}.messages", test_folder::tag())));
+    let _ = fs::remove_file(&path);
     (path.clone(), Inbox::new(path))
 }
 
-fn append(path: &std::path::Path, text: &str) {
-    std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap().write_all(text.as_bytes()).unwrap();
+fn append(path: &Path, text: &str) {
+    OpenOptions::new().create(true).append(true).open(path).unwrap().write_all(text.as_bytes()).unwrap();
 }
 
 // CLIMSG-1: a prompt and an answer, each once, in their order.
@@ -19,7 +23,7 @@ fn takes_the_new_prompts_and_answers_once() {
     append(&path, "{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"hi\"}\n{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"hello\"}\n");
     assert_eq!(inbox.take(), vec![Message::Prompt("hi".into()), Message::Answer("hello".into())]);
     assert!(inbox.take().is_empty(), "each message once");
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
 }
 
 // A line that a hook still writes waits until it is whole.
@@ -30,7 +34,7 @@ fn a_line_without_its_end_waits() {
     assert!(inbox.take().is_empty());
     append(&path, "\"prompt\":\"hi\"}\n");
     assert_eq!(inbox.take(), vec![Message::Prompt("hi".into())]);
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
 }
 
 // CLIMSG-6: a stop without an answer, another event, or a broken line gives no message.
@@ -39,7 +43,7 @@ fn a_stop_without_an_answer_gives_nothing() {
     let (path, mut inbox) = inbox("none");
     append(&path, "{\"hook_event_name\":\"Stop\"}\n{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"\"}\n{\"hook_event_name\":\"PreToolUse\"}\nnot json\n");
     assert!(inbox.take().is_empty());
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
 }
 
 // CLIMSG-4: a pasted question comes back between the marks of pasted content; it is the same text.
@@ -55,17 +59,17 @@ fn a_session_start_gives_the_session_id() {
     let (path, mut inbox) = inbox("start");
     append(&path, "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"s2\",\"source\":\"clear\"}\n{\"hook_event_name\":\"SessionStart\",\"session_id\":\"s3\",\"source\":\"resume\"}\n{\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n");
     assert_eq!(inbox.take(), vec![Message::Session { id: "s2".into(), clear: true }, Message::Session { id: "s3".into(), clear: false }]);
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
 }
 
 /// A transcript file of Claude Code beside the inbox `name`, with `history` in it.
-fn transcript(name: &str, history: &str) -> std::path::PathBuf {
-    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", crate::runtime::test_folder::tag())));
-    std::fs::write(&path, history).unwrap();
+fn transcript(name: &str, history: &str) -> PathBuf {
+    let path = test_folder::own(env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", test_folder::tag())));
+    fs::write(&path, history).unwrap();
     path
 }
 
-fn hook(event: &str, transcript: &std::path::Path, rest: &str) -> String {
+fn hook(event: &str, transcript: &Path, rest: &str) -> String {
     format!("{{\"hook_event_name\":\"{event}\",\"transcript_path\":\"{}\"{rest}}}\n", transcript.display())
 }
 
@@ -94,7 +98,7 @@ fn the_text_and_the_tool_calls_of_a_turn_come_from_the_transcript() {
     assert_eq!(inbox.take(), vec![Message::Prompt("go".into()), Message::Text("I look first.".into()), tool]);
     append(&t, "{\"type\":\"assistant\",");
     assert!(inbox.take().is_empty(), "a line of the transcript without its end waits");
-    let _ = (std::fs::remove_file(&path), std::fs::remove_file(&t));
+    let _ = (fs::remove_file(&path), fs::remove_file(&t));
 }
 
 // CLIMSG-1, CLIMSG-8: the final answer shows once, whether the transcript or the "stop" hook has
@@ -114,7 +118,7 @@ fn the_final_answer_shows_once() {
     assert_eq!(inbox.take(), vec![Message::Prompt("two".into()), Message::Answer("Done two.".into())]);
     append(&t, &said("Done two."));
     assert!(inbox.take().is_empty(), "the transcript has the answer later: {:?}", inbox);
-    let _ = (std::fs::remove_file(&path), std::fs::remove_file(&t));
+    let _ = (fs::remove_file(&path), fs::remove_file(&t));
 }
 
 // CLIMSG-10: after `/clear`, Claude Code writes a new transcript; zendo reads that one from its
@@ -131,7 +135,7 @@ fn a_clear_moves_to_the_new_transcript() {
     append(&old, &said("late, in the old one"));
     append(&new, &said("More."));
     assert_eq!(inbox.take(), vec![Message::Text("More.".into())]);
-    let _ = (std::fs::remove_file(&path), std::fs::remove_file(&old), std::fs::remove_file(&new));
+    let _ = (fs::remove_file(&path), fs::remove_file(&old), fs::remove_file(&new));
 }
 
 // CLIMSG-11: a line of the transcript in a format that zendo does not know gives nothing, and the
@@ -146,7 +150,7 @@ fn an_unknown_transcript_line_gives_nothing() {
     append(&path, &hook("UserPromptSubmit", &t, ",\"prompt\":\"go\""));
     append(&path, &hook("Stop", &t, ",\"last_assistant_message\":\"Done.\""));
     assert_eq!(inbox.take(), vec![Message::Prompt("go".into()), Message::Answer("Done.".into())]);
-    let _ = (std::fs::remove_file(&path), std::fs::remove_file(&t));
+    let _ = (fs::remove_file(&path), fs::remove_file(&t));
 }
 
 // ASYNC-1: the thread of a terminal reads a file of the hooks again only when its size or its time
@@ -161,7 +165,7 @@ fn a_file_that_stayed_is_not_read_again() {
     assert!(!stamp.changed(&path), "the file stayed");
     append(&path, "two\n");
     assert!(stamp.changed(&path), "the file grew");
-    std::fs::remove_file(&path).unwrap();
+    fs::remove_file(&path).unwrap();
     assert!(stamp.changed(&path), "the file went");
 }
 
@@ -169,15 +173,15 @@ fn a_file_that_stayed_is_not_read_again() {
 // tells with `clear` and with `startup`; a resume is none. zendo reads no transcript of Codex.
 #[test]
 fn codex_tells_a_new_conversation_with_clear_and_startup() {
-    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-codex-{}.messages", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_file(&path);
+    let path = test_folder::own(env::temp_dir().join(format!("zendo-inbox-codex-{}.messages", test_folder::tag())));
+    let _ = fs::remove_file(&path);
     let transcript = path.with_extension("jsonl");
-    std::fs::write(&transcript, "{\"type\":\"session_meta\"}\n").unwrap();
+    fs::write(&transcript, "{\"type\":\"session_meta\"}\n").unwrap();
     let mut inbox = Inbox::codex(path.clone());
     let line = |id: &str, source: &str| format!("{{\"hook_event_name\":\"SessionStart\",\"session_id\":\"{id}\",\"source\":\"{source}\",\"transcript_path\":\"{}\"}}\n", transcript.display());
     append(&path, &[line("t1", "resume"), line("t2", "startup"), line("t3", "clear")].concat());
     let expected = vec![Message::Session { id: "t1".into(), clear: false }, Message::Session { id: "t2".into(), clear: true }, Message::Session { id: "t3".into(), clear: true }];
     assert_eq!(inbox.take(), expected);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(&transcript);
+    let _ = fs::remove_file(&path);
+    let _ = fs::remove_file(&transcript);
 }

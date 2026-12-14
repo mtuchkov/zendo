@@ -1,5 +1,10 @@
 //! The writer without an app (ADR 0008).
 use super::{Duration, Float, Instant, NEW_NOTE, Path, PathBuf, Say, Writer};
+use crate::core::editor;
+use crate::text::{ink, markdown};
+use crate::text::ink::Ink;
+use std::iter;
+use std::ops::Range;
 
 // ADR 0008, FLOAT-17: a new note starts with an empty title line, the cursor on the first line of
 // the body, and has no file; the save gives it one.
@@ -66,10 +71,10 @@ fn the_mark_stays_until_its_end() {
 }
 
 /// The change of the document of the read view to the file `path` with the lines `lines`.
-fn document_msg(path: &str, lines: &[&str]) -> crate::core::editor::Msg {
-    let src = lines.iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key: 1, path: path.into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
-    crate::core::editor::Msg::Document(Box::new(change))
+fn document_msg(path: &str, lines: &[&str]) -> editor::Msg {
+    let src = lines.iter().map(|l| (l.to_string(), markdown::Mark::None)).collect();
+    let change = editor::DocumentChange { key: 1, path: path.into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    editor::Msg::Document(Box::new(change))
 }
 
 // DOC-24, TICKET-7 (D28-9, D28-13): a change of the document of the read view to another file ends
@@ -86,15 +91,15 @@ fn a_change_to_another_file_ends_the_ask() {
     update(&mut w, document_msg("/r/b.rs", &["fn other() {}"]));
     update(&mut w, document_msg("/r/a.rs", &lines));
     assert_eq!(w.document().map(|d| d.kept().edits()), Some(version), "a.rs again, with the version of the ask");
-    let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
+    let row = vec![ink::Row::whole("Ann", Ink::default())];
     let late = Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![Annotation::new(1, row, 1)] };
     update(&mut w, Msg::News(News::Annotated(Box::new(late))));
     assert_eq!(w.document().map(|d| d.kept().annotations().len()), Some(0), "the late answer is dropped");
 }
 
 /// The places of one comment of documentation, its lines `lines`.
-fn one(lines: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
-    std::iter::once(lines).collect()
+fn one(lines: Range<usize>) -> Vec<Range<usize>> {
+    iter::once(lines).collect()
 }
 
 // FILES-124, DOC-21: when the places of the comments of documentation come after the file shows,

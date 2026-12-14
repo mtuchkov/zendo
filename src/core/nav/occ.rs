@@ -6,6 +6,7 @@
 use crate::lsp::client::{Access, Occurrence};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use std::mem;
 
 /// How long the cursor rests on a name before its occurrences are asked (NAV-28).
 pub const REST: Duration = Duration::from_millis(300);
@@ -121,7 +122,7 @@ impl Occ {
         if !ready {
             // While the server reads the code nothing shows, and the pause asks when it is ready.
             (self.shown, rest.asked) = (None, false);
-            return if std::mem::replace(&mut rest.waits, false) { Out::Cancelled } else { Out::Done };
+            return if mem::replace(&mut rest.waits, false) { Out::Cancelled } else { Out::Done };
         }
         if rest.asked || now < rest.since + REST {
             return Out::Done;

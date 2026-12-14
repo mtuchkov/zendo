@@ -3,6 +3,8 @@ use super::{Chip, Composer};
 use crate::agent::Attachment;
 use crate::setup::state::{DraftChip, InputDraft};
 use crate::text::editor::Editor;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 impl Composer {
     /// The input as a draft for the state (CLAUDE-45).
@@ -27,7 +29,7 @@ impl Composer {
     }
 
     /// The labels of the chips whose file or image is gone: they show in red (CLAUDE-46).
-    pub fn gone(&self, absent: &std::collections::BTreeSet<std::path::PathBuf>) -> Vec<String> {
+    pub fn gone(&self, absent: &BTreeSet<PathBuf>) -> Vec<String> {
         self.chips.iter().filter(|c| c.attach.as_ref().is_some_and(|a| absent.contains(a.path()))).map(|c| c.label.clone()).collect()
     }
 

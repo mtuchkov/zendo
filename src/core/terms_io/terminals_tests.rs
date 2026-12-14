@@ -1,5 +1,6 @@
 //! The terminals of the model without a process (MODEL-2, MODEL-5).
 use super::{Command, FORK_SLOTS, Fact, Message, News, Path, SESSIONS, SLOTS, Snap, State, TERMINALS, TermCmd, Terminals, shell};
+use std::mem;
 
 fn fact(state: State, busy: bool) -> Fact {
     Fact { state, pid: Some(7), busy, pending: None, result: None }
@@ -16,12 +17,12 @@ fn a_session_runs_from_its_start_and_takes_commands() {
     let mut t = Terminals::default();
     let mut asks = Vec::new();
     t.write(0, b"x", &mut asks);
-    assert!(!t.running(0) && std::mem::take(&mut asks).is_empty());
+    assert!(!t.running(0) && mem::take(&mut asks).is_empty());
     t.open(0, &command(), "id-1", Some("go on"), Path::new("/repo"), &mut asks);
     t.open(0, &command(), "id-1", None, Path::new("/repo"), &mut asks);
     t.write(0, b"x", &mut asks);
     assert!(t.running(0) && t.any_running() && t.state(0) == Some(State::Works));
-    let asked = std::mem::take(&mut asks);
+    let asked = mem::take(&mut asks);
     assert!(matches!(&asked[..], [TermCmd::Open { n: 0, id, prompt: Some(_), .. }, TermCmd::Write { n: 0, .. }] if id == "id-1"), "{asked:?}");
     t.view = Some(0);
     t.failed(0);
@@ -57,12 +58,12 @@ fn a_terminal_gets_a_size_when_its_size_changes() {
     let mut asks = Vec::new();
     t.open(0, &command(), "id", None, Path::new("/repo"), &mut asks);
     t.open_shell(0, Path::new("/repo"), &mut asks);
-    std::mem::take(&mut asks);
+    mem::take(&mut asks);
     t.pane = Some(shell(0));
     t.resize(40, 120, &mut asks);
     t.resize(40, 120, &mut asks);
     t.resize_pane(30, 50, &mut asks);
-    let sizes: Vec<(usize, (u16, u16))> = std::mem::take(&mut asks).into_iter().filter_map(|c| if let TermCmd::Size { n, size } = c { Some((n, size)) } else { None }).collect();
+    let sizes: Vec<(usize, (u16, u16))> = mem::take(&mut asks).into_iter().filter_map(|c| if let TermCmd::Size { n, size } = c { Some((n, size)) } else { None }).collect();
     assert_eq!(sizes, vec![(0, (40, 120)), (shell(0), (30, 50))]);
 }
 

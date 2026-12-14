@@ -6,6 +6,10 @@ use super::cut::{Line, cut};
 use super::layers::profile_file;
 use super::read::{blocks_of, header_path, headers, line_key, line_keys};
 use std::path::Path;
+use crate::atomic;
+use std::{fs, mem, str};
+use std::collections::HashSet;
+use std::io::ErrorKind;
 
 /// What the move did: the profiles that moved, and each table that stays with its reason.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -92,7 +96,7 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
         names.iter().flatten().filter(|n| **n == o.name).count() > 1 || names.iter().flatten().chain(&read_names).any(|n| alike(n, &o.name))
     });
     kept.extend(twice.into_iter().map(|o| (o.name, "the config writes it in more than one place".into())));
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     kept.retain(|(n, _)| seen.insert(n.clone()));
     (once, kept)
 }
@@ -106,10 +110,10 @@ fn alike(a: &str, b: &str) -> bool {
 
 /// A profile file of another name that may be the file of the profile `name`.
 fn file_alike(config: &Path, name: &str) -> bool {
-    let dir = match std::fs::read_dir(profile_file(config, name).parent().unwrap_or(Path::new("."))) {
+    let dir = match fs::read_dir(profile_file(config, name).parent().unwrap_or(Path::new("."))) {
         Ok(dir) => dir,
         // A folder that zendo cannot read may hold one.
-        Err(e) => return e.kind() != std::io::ErrorKind::NotFound,
+        Err(e) => return e.kind() != ErrorKind::NotFound,
     };
     // The whole name of the file, as `Work.TOML`, which macOS may take for `work.toml`.
     let own = format!("{name}.toml");
@@ -169,7 +173,7 @@ pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
     // second zendo holds stays as it is in this run.
     match super::read_settings(locks, config) {
         Ok(bytes) if no_tables(&bytes) => return Moved::default(),
-        Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::WouldBlock) => return Moved::default(),
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::WouldBlock) => return Moved::default(),
         _ => {}
     }
     let mut m = None;
@@ -184,13 +188,13 @@ pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
         (Ok(()), m) => m.unwrap_or_default(),
         // The config did not change: each table that moved stays there too, with the reason.
         (Err(why), Some(mut m)) => {
-            let names = std::mem::take(&mut m.moved);
+            let names = mem::take(&mut m.moved);
             m.kept.extend(names.into_iter().map(|n| (n, why.clone())));
             m
         }
         // zendo could not read the config under its lock: no table moved.
         (Err(why), None) => {
-            let text = std::fs::read(config).map(|b| String::from_utf8_lossy(&b).replace("\r\n", "\n")).unwrap_or_default();
+            let text = fs::read(config).map(|b| String::from_utf8_lossy(&b).replace("\r\n", "\n")).unwrap_or_default();
             let (old, kept) = old_tables(&text.split('\n').collect::<Vec<_>>());
             Moved { moved: Vec::new(), kept: old.into_iter().map(|o| (o.name, why.clone())).chain(kept).collect() }
         }
@@ -215,7 +219,7 @@ fn move_tables(locks: &Path, config: &Path, bytes: &[u8]) -> (Moved, Vec<Line>) 
     let byte_lines: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
     for o in old {
         // A byte that is not UTF-8 would change in the profile file.
-        if byte_lines[o.start..o.end].iter().any(|l| std::str::from_utf8(l).is_err()) {
+        if byte_lines[o.start..o.end].iter().any(|l| str::from_utf8(l).is_err()) {
             kept.push((o.name, "a line of it is not UTF-8".into()));
             continue;
         }
@@ -269,7 +273,7 @@ pub fn move_old_settings() {
         eprintln!("zendo: moved {} to {}", old.display(), new.display());
     }
     let config = super::config_path();
-    let m = move_profiles(&crate::atomic::user_locks(), &config);
+    let m = move_profiles(&atomic::user_locks(), &config);
     if !m.moved.is_empty() {
         eprintln!("zendo: moved the profile(s) {} into {}", m.moved.join(", "), super::config_dir().join("profiles").display());
     }
@@ -277,7 +281,7 @@ pub fn move_old_settings() {
         eprintln!("zendo: [profiles.{name}] stays in {}: {why}", config.display());
     }
     // A write of the settings that did not end (WRITE-23, FAIL-7).
-    super::left_backups(&crate::atomic::user_locks(), &config).iter().for_each(|left| eprintln!("zendo: {left}"));
+    super::left_backups(&atomic::user_locks(), &config).iter().for_each(|left| eprintln!("zendo: {left}"));
 }
 
 #[cfg(test)]

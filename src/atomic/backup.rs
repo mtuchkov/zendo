@@ -7,6 +7,7 @@ use std::io;
 
 use super::found;
 use super::in_place::{Disk, Locked, Step, disk, same_access, waits};
+use std::path::Path;
 
 /// The bytes of a file and of its backup; none for a file that is not there.
 pub type Bytes = (Option<Vec<u8>>, Option<Vec<u8>>);
@@ -39,7 +40,7 @@ impl Locked {
     /// The whole file `temp` gets the name of the backup, which no name that is there loses
     /// (WRITE-30): a link; where the file system has no links, a rename while no backup is there,
     /// under the lock of zendo.
-    fn name_backup(&self, temp: &std::path::Path, disk: Disk) -> io::Result<()> {
+    fn name_backup(&self, temp: &Path, disk: Disk) -> io::Result<()> {
         let there = || fs::symlink_metadata(&self.backup).is_ok();
         match disk(Step::Link(temp, &self.backup)) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists || there() => Err(waits(&self.shown(&self.backup))),

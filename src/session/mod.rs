@@ -26,13 +26,17 @@ pub use messages::{Message, plain};
 pub use pty::Cli;
 pub use shells::{TERMINALS, shell};
 use watch::{Change, Seen};
+use std::{io, mem};
+use std::collections::BTreeMap;
+use std::sync::mpsc::{Receiver, Sender};
+use tokio::sync::Notify;
 
 /// A change that a terminal told, with its id.
 type Told = (teller::Id, Change);
 
 use crate::core::app::SESSIONS;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 /// The command line of the agent: the program and the arguments before the session ID.
@@ -94,12 +98,12 @@ pub fn agent(n: usize) -> bool {
 /// known of them (`app::Terminals`).
 pub struct Sessions {
     /// Wakes the terminal loop when a session prints.
-    pub notify: Arc<tokio::sync::Notify>,
+    pub notify: Arc<Notify>,
     /// Wakes the loop when a terminal told a change (ASYNC-1).
-    pub changed: Arc<tokio::sync::Notify>,
+    pub changed: Arc<Notify>,
     /// Where the threads of the terminals send their changes, and the changes, keyed by terminal.
-    to: std::sync::mpsc::Sender<Told>,
-    changes: std::sync::mpsc::Receiver<Told>,
+    to: Sender<Told>,
+    changes: Receiver<Told>,
     /// The id of the next terminal.
     next: teller::Id,
     /// What the threads of the terminals told last.
@@ -122,7 +126,7 @@ impl Default for Sessions {
         fn none<T>() -> Vec<Option<T>> {
             (0..SLOTS).map(|_| None).collect()
         }
-        let (to, changes) = std::sync::mpsc::channel();
+        let (to, changes) = mpsc::channel();
         Sessions { notify: Arc::default(), changed: Arc::default(), to, changes, next: 0, seen: none(), stopped: Vec::new(), slots: none(), pending: none(), snapped: none(), told: none(), watched: vec![false; SLOTS] }
     }
 }
@@ -148,7 +152,7 @@ impl Sessions {
 
     /// Start the Claude Code session of slot `n` with its session ID, if it does not run: of an agent
     /// session, or of the fork with the zendo session id `zid` (FORK-20).
-    pub fn open(&mut self, (n, zid): (usize, usize), cmd: (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, root: &Path, size: (u16, u16)) -> std::io::Result<()> {
+    pub fn open(&mut self, (n, zid): (usize, usize), cmd: (&Command, &BTreeMap<String, String>), resume: Resume, root: &Path, size: (u16, u16)) -> io::Result<()> {
         if self.running(n) {
             return Ok(());
         }
@@ -159,7 +163,7 @@ impl Sessions {
     }
 
     /// The wakes of a new terminal: its screen, and its changes with an id of its own.
-    fn wakes(&mut self) -> (Arc<tokio::sync::Notify>, teller::Tell) {
+    fn wakes(&mut self) -> (Arc<Notify>, teller::Tell) {
         self.next += 1;
         (self.notify.clone(), teller::Tell { id: self.next, to: self.to.clone(), wake: self.changed.clone() })
     }
@@ -211,7 +215,7 @@ impl Sessions {
         if let Some(c) = self.cli(n) {
             c.watch(on);
         }
-        if n < SLOTS && std::mem::replace(&mut self.watched[n], on) != on && on {
+        if n < SLOTS && mem::replace(&mut self.watched[n], on) != on && on {
             self.redraw(n);
         }
     }

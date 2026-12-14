@@ -3,8 +3,10 @@
 //! commands for the runtime, the keymap that a write left, and the float in the stack of the
 //! overlays (COMP-3, COMP-7).
 use super::{App, Cmd, Commands, Focus, KeyEvent, Mode, Overlay, Pointed, Target, overlays};
+use crate::core::app::info;
 use crate::core::rekey::Msg as RekeyMsg;
 use crate::core::rekey::Out as RekeyOut;
+use crate::core::{help, rekey};
 
 /// The active panel: the pane in focus, the mode of the screen in front, and the top overlay. The
 /// key button goes back to text when it changes (REKEY-30).
@@ -15,7 +17,7 @@ pub type Active = (Focus, Mode, Option<super::overlays::Overlay>);
 /// clash asks the light model (REKEY-3).
 pub(crate) fn rekey_msg(app: &mut App, cmds: &mut Commands, msg: RekeyMsg<Active>) {
     let asks = matches!(msg, RekeyMsg::Key(_) | RekeyMsg::Press(_));
-    let names = asks.then(|| crate::core::app::info::names(app));
+    let names = asks.then(|| info::names(app));
     for out in app
         .rekey
         .update(msg, app.now.instant, &app.keys, names.as_ref())
@@ -23,7 +25,7 @@ pub(crate) fn rekey_msg(app: &mut App, cmds: &mut Commands, msg: RekeyMsg<Active
         match out {
             // A write reads the keymap over the layers of the run (REPO-1); a question needs none.
             RekeyOut::Do(ask) => {
-                let writes = matches!(ask, crate::core::rekey::Cmd::Write { .. });
+                let writes = matches!(ask, rekey::Cmd::Write { .. });
                 let layers = writes.then(|| app.cfg.agent_env.sources());
                 cmds.push(Cmd::Rekey { ask, layers });
             }
@@ -35,10 +37,9 @@ pub(crate) fn rekey_msg(app: &mut App, cmds: &mut Commands, msg: RekeyMsg<Active
                 file,
             } => {
                 app.keys = *keys;
-                app.key_help
-                    .update(crate::core::help::Msg::Keymap { problems, file });
+                app.key_help.update(help::Msg::Keymap { problems, file });
             }
-            RekeyOut::Flash(text) => crate::core::app::info::flash(app, text),
+            RekeyOut::Flash(text) => info::flash(app, text),
         }
     }
 }

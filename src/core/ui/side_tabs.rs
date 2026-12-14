@@ -4,6 +4,10 @@
 use super::{
     App, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr, theme,
 };
+use crate::core::app;
+use crate::core::app::work::names;
+use crate::core::app::{SESSIONS, attention, side_info};
+use std::iter;
 
 /// The spinner of a tab whose agent works (ASIDE-10).
 const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
@@ -12,19 +16,15 @@ const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 pub(crate) fn shows(app: &App) -> bool {
     !app.agent
         .sides()
-        .of(crate::core::app::side_info::side_session(app))
+        .of(side_info::side_session(app))
         .is_empty()
 }
 
 /// The texts of the tabs of agent session `n`: the thread by the name of the session, then each tab
 /// with a spinner while its agent works and `!` while its agent asks (ASIDE-9, ASIDE-10,
 /// ASIDE-20). The key of each tab; none: the thread.
-pub(crate) fn tabs(
-    app: &App,
-    n: usize,
-    now: crate::core::app::At,
-) -> Vec<(String, Option<String>)> {
-    let name = crate::core::app::work::names::session_name(app, n)
+pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<String>)> {
+    let name = names::session_name(app, n)
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "thread".into());
     let sides = app.agent.sides().of(n).iter().map(|s| {
@@ -43,14 +43,14 @@ pub(crate) fn tabs(
             Some(s.key().to_string()),
         )
     });
-    std::iter::once((format!(" {name} "), None))
+    iter::once((format!(" {name} "), None))
         .chain(sides)
         .collect()
 }
 
 /// A question of the agent of one of the tabs of agent session `n` waits for the user (ASIDE-20).
 pub(crate) fn asks(app: &App, n: usize) -> bool {
-    n < crate::core::app::SESSIONS
+    n < SESSIONS
         && app.agent.sides().of(n).iter().any(|s| {
             app.agent
                 .threads()
@@ -99,16 +99,16 @@ fn fit(mut tabs: Vec<(String, Option<String>)>, room: usize) -> Vec<(String, Opt
 /// The background `bg` of the tab `key`, and while the tab of a fork blinks a mix of `bg` and the
 /// accent (the second accent for the tab in the accent color) by its pulse, as a session button
 /// (ATTN-3, ATTN-13).
-fn tab_bg(app: &App, t: &Theme, key: Option<&str>, bg: Color, now: crate::core::app::At) -> Color {
+fn tab_bg(app: &App, t: &Theme, key: Option<&str>, bg: Color, now: app::At) -> Color {
     let to = if bg == t.acc { t.acc2 } else { t.acc };
-    let since = key.and_then(|k| crate::core::app::attention::tab_since(app, k));
+    let since = key.and_then(|k| attention::tab_since(app, k));
     since.map_or(bg, |s| theme::mix(bg, to, theme::pulse(now.since(s))))
 }
 
 /// The second row at `row`, while the active agent session has a tab: the active tab in the accent
 /// color, the others in the second accent, a `×` on each tab but the thread (ASIDE-5, ASIDE-10).
 pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
-    let n = crate::core::app::side_info::side_session(app);
+    let n = side_info::side_session(app);
     if !shows(app) || row.height == 0 {
         return;
     }

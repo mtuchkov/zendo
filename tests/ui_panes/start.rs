@@ -4,15 +4,18 @@
 use crate::common;
 
 use common::{app, draw, repo};
+use std::fs;
+use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-19-b.md";
 
 /// The file at `path` changed an hour ago: a note written now is newer, also where the clock of
 /// the file system is coarse.
-fn older(path: &std::path::Path) {
-    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-    std::fs::File::options()
+fn older(path: &Path) {
+    let hour_ago = SystemTime::now() - Duration::from_secs(3600);
+    fs::File::options()
         .append(true)
         .open(path)
         .unwrap()
@@ -26,7 +29,7 @@ fn older(path: &std::path::Path) {
 async fn the_start_does_not_open_a_last_document_that_is_gone() {
     let root = repo("start-last-gone", &[(B, "# B\n\nolder\n")]);
     older(&root.join(B));
-    std::fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
+    fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
     let mut a = app(&root);
     assert_eq!(
         a.docs.library_view().current,
@@ -44,7 +47,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
         "the session keeps its last document"
     );
     drop(a);
-    std::fs::remove_file(root.join(B)).unwrap();
+    fs::remove_file(root.join(B)).unwrap();
     let mut a = app(&root);
     let screen = draw(&mut a, 120, 30).join("\n");
     assert_eq!(
@@ -53,7 +56,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
         "the last document is gone: the newest note\n{screen}"
     );
     assert!(screen.contains("newest"), "{screen}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-51, FILES-55: the active session has a worktree, and its last document is not in the
@@ -70,9 +73,9 @@ async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_g
         ],
     );
     older(&root.join(B));
-    std::fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
-    std::fs::write(root.join(".zendo/db.json"), format!(r#"{{"session": 1, "session_docs": {{"1": {{"path": "{B}", "scroll": 0, "row": 0, "col": 0}}}}}}"#)).unwrap();
+    fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::write(root.join(".zendo/db.json"), format!(r#"{{"session": 1, "session_docs": {{"1": {{"path": "{B}", "scroll": 0, "row": 0, "col": 0}}}}}}"#)).unwrap();
     let mut a = app(&root);
     for _ in 0..3 {
         a.look();
@@ -88,5 +91,5 @@ async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_g
         !screen.contains("does not exist in this session"),
         "{screen}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

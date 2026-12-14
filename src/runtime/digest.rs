@@ -2,6 +2,8 @@
 //! for each frame is too much for the telemetry; a digest needs no choice of buckets, and an
 //! analytics service can join the digests of many minutes and read the quantiles later.
 use std::time::Duration;
+use std::mem;
+use std::f64::consts::PI;
 
 /// The most centroids of a digest (FRAME-10).
 pub const CENTROIDS: usize = 100;
@@ -42,11 +44,11 @@ impl Digest {
     /// The values that wait go into the centroids: neighbours merge while the scale function
     /// k1 grows by at most 1 over the merged centroid, so the tails keep small centroids.
     fn compress(&mut self) {
-        let mut all: Vec<(f64, u64)> = std::mem::take(&mut self.centroids);
+        let mut all: Vec<(f64, u64)> = mem::take(&mut self.centroids);
         all.extend(self.buffer.drain(..).map(|value| (value, 1)));
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
         let total = all.iter().map(|(_, count)| count).sum::<u64>() as f64;
-        let k = |q: f64| DELTA / (2.0 * std::f64::consts::PI) * (2.0 * q - 1.0).clamp(-1.0, 1.0).asin();
+        let k = |q: f64| DELTA / (2.0 * PI) * (2.0 * q - 1.0).clamp(-1.0, 1.0).asin();
         let mut before = 0.0;
         for (mean, count) in all {
             match self.centroids.last_mut() {
@@ -100,7 +102,7 @@ impl Minutes {
     /// with its mean in microseconds and its count (FRAME-10). Nothing for no write.
     pub fn flush(&mut self) -> Option<serde_json::Value> {
         let minute = self.minute.take()?;
-        let mut digest = std::mem::take(&mut self.digest);
+        let mut digest = mem::take(&mut self.digest);
         let start = chrono::DateTime::from_timestamp(minute * 60, 0).unwrap_or_default();
         let centroids: Vec<serde_json::Value> = digest.centroids().into_iter().map(|(mean, count)| serde_json::json!([mean, count])).collect();
         Some(serde_json::json!({ "kind": "frame_writes", "minute": start.to_rfc3339(), "count": digest.count(), "centroids": centroids }))

@@ -1,6 +1,7 @@
 use super::Editor;
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
+use crate::text::merge3;
 
 /// Type each char and commit after it, as the app does after each key.
 fn type_keys(e: &mut Editor, s: &str) {
@@ -236,7 +237,7 @@ fn the_cursor_stays_on_its_line_among_equal_lines() {
                 (e.row, e.col) = (r, lines[r].chars().count());
                 type_keys(&mut e, " MINE");
                 let mine = e.text();
-                let Some(merged) = crate::text::merge3::merge3(&base, &mine, &theirs) else { continue };
+                let Some(merged) = merge3::merge3(&base, &mine, &theirs) else { continue };
                 e.external(&theirs);
                 assert_eq!(e.text(), merged);
                 let row = e.text().split('\n').nth(e.row).unwrap_or_default().to_string();

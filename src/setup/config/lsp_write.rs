@@ -7,6 +7,7 @@ use super::UserConfig;
 use crate::lsp::Entry;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use toml::de;
 
 /// Write the main checkout `main` into `on` (or `off`, `on` false) of `[lsp.<lang>]`, and out of
 /// the other list; `home` is the home folder, for `~/`. `locks`: the folder of the lock files of
@@ -60,7 +61,7 @@ fn entries(bytes: Option<&[u8]>, file: &Path) -> Result<BTreeMap<String, Entry>,
     if let Some(p) = raw.torn.get("lsp") {
         return Err(error(p.error.clone()));
     }
-    raw.all.get("lsp").cloned().map_or(Ok(BTreeMap::new()), |v| v.try_into().map_err(|e: toml::de::Error| error(e.message().trim().to_string())))
+    raw.all.get("lsp").cloned().map_or(Ok(BTreeMap::new()), |v| v.try_into().map_err(|e: de::Error| error(e.message().trim().to_string())))
 }
 
 #[cfg(test)]

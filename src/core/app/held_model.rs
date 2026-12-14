@@ -1,6 +1,7 @@
 //! The model of the input that waits for an answer of the runtime (TEXT-18): the root plays it
 //! (`held.rs`).
 use crate::core::app::{At, Duration, Instant, Msg};
+use std::mem;
 
 /// The longest wait for the answer: after it, the keys go on without it.
 const LIMIT: Duration = Duration::from_secs(2);
@@ -69,7 +70,7 @@ impl Held {
             Ask::Late(_) => Told::Nothing,
             Ask::Take => {
                 self.since = None;
-                Told::Input(std::mem::take(&mut self.input))
+                Told::Input(mem::take(&mut self.input))
             }
             Ask::Rest { mut rest, now } => {
                 rest.append(&mut self.input);

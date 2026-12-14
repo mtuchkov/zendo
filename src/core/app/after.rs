@@ -5,6 +5,8 @@
 use super::{ALL_KEY, App, Pass, SESSIONS, info};
 use crate::core::transcript::lay::after;
 use crate::text::ink::Row;
+use crate::keys::Pane;
+use crate::text::ink;
 
 /// The rows after the items of the thread of the chat at the width `w`: the status of the turn,
 /// the queue and the state of the Claude Code session; with no item and no turn, what the chat
@@ -35,17 +37,17 @@ pub(crate) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
 /// the text of the rows (KEYMAP-11).
 pub(crate) fn key_names(app: &App, rows: &[Row]) -> Vec<(&'static str, String)> {
     let actions = rows.iter().flat_map(|row| row.places.iter()).filter_map(|(_, place)| match place {
-        crate::text::ink::Place::Key(action) => Some(*action),
+        ink::Place::Key(action) => Some(*action),
         _ => None,
     });
-    actions.filter_map(|action| app.keys.key(crate::keys::Pane::Chat, action).map(|name| (action, name))).collect()
+    actions.filter_map(|action| app.keys.key(Pane::Chat, action).map(|name| (action, name))).collect()
 }
 
 /// The state of the Claude Code session of the agent session in the chat (SESSIONS-20), with the
 /// key that shows it when the keymap has one.
 fn session_row(app: &App) -> Option<Row> {
     let state = app.agent.cli().state(app.state.session.min(SESSIONS - 1))?;
-    let key = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|_| "handoff");
+    let key = app.keys.key(Pane::Chat, "handoff").map(|_| "handoff");
     Some(after::session(&info::names(app).cli, state, app.agent.cli().born(), key))
 }
 

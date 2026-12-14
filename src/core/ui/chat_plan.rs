@@ -1,6 +1,7 @@
 //! The places of the chat pane as data: the same for `update`, which gives the terminal of the
 //! pane its size, and for the draw (LAYOUT-2).
 use super::{App, BUTTON_W, Constraint, Focus, Layout, Rect, agent_row};
+use crate::core::app::{AT_ROWS, info};
 
 /// Where the parts of the chat pane are in its area.
 pub struct ChatPlaces {
@@ -56,10 +57,10 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
 fn chat_rows(app: &App, inner: Rect) -> ChatRows {
     // The input grows with its text, up to a quarter of the panel; then it scrolls.
     let in_w = (inner.width as usize).saturating_sub(4).max(10);
-    let in_rows = crate::core::app::info::composer(app).input().segments(in_w).len().max(1);
+    let in_rows = info::composer(app).input().segments(in_w).len().max(1);
     let in_h = in_rows.min((inner.height as usize / 4).max(1)) as u16;
-    let slash_h = if crate::core::app::info::composer(app).slash().open { crate::core::app::info::composer(app).slash().hits.len().clamp(1, crate::core::app::AT_ROWS) } else { 0 };
-    let at_h = crate::core::app::info::composer(app).at().map_or(slash_h, |p| p.hits.len().clamp(1, crate::core::app::AT_ROWS)) as u16;
+    let slash_h = if info::composer(app).slash().open { info::composer(app).slash().hits.len().clamp(1, AT_ROWS) } else { 0 };
+    let at_h = info::composer(app).at().map_or(slash_h, |p| p.hits.len().clamp(1, AT_ROWS)) as u16;
     let heights = [
         Constraint::Length(1),
         Constraint::Length(1),

@@ -3,6 +3,9 @@
 //! one can answer, as in an upgrade or a piped installer.
 use super::{BTreeMap, Out, Path, PathBuf, agent_var};
 use crate::setup::answers::{Answers, CODEX_TRUST};
+use crate::setup::codex_trust;
+use std::{fs, io};
+use std::io::{BufRead, Write};
 
 /// What `--fix` may do: nothing (no `--fix`), ask the user with `Ask`, or nothing as no one can
 /// answer.
@@ -22,13 +25,13 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
         return;
     }
     let config = codex.join("config.toml");
-    if crate::setup::codex_trust::is_trusted(&config) {
+    if codex_trust::is_trusted(&config) {
         // The record of trust is the memory of a yes; a no from before no longer counts (CMD-32).
         let _ = answers.forget(CODEX_TRUST);
         let _ = answers.drop_retry(CODEX_TRUST);
         return o.ok("Codex hooks", "Codex trusts the hooks of zendo");
     }
-    let state = crate::setup::codex_trust::state(&std::fs::read_to_string(&config).unwrap_or_default());
+    let state = codex_trust::state(&fs::read_to_string(&config).unwrap_or_default());
     let agreed = match fix {
         Fix::No => return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: `zendo doctor --fix` in a terminal records the trust"),
         _ if answers.said_no(CODEX_TRUST, &state) => return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: you said no; zendo asks again when its hooks or the trust in the Codex config change"),
@@ -41,7 +44,7 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
         let _ = answers.drop_retry(CODEX_TRUST);
         return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: not recorded");
     }
-    match crate::setup::codex_trust::record(locks, &config) {
+    match codex_trust::record(locks, &config) {
         Ok(()) => {
             let _ = answers.drop_retry(CODEX_TRUST);
             o.ok("Codex hooks", format!("recorded the trust of the hooks of zendo in {}", config.display()));
@@ -57,11 +60,11 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
 /// Ask the user in the terminal whether Codex may trust the hooks of zendo (CODEXCLI-10): the
 /// question goes to stderr, as the other questions of zendo do.
 pub fn ask_in_terminal() -> bool {
-    ask(&mut std::io::stdin().lock(), &mut std::io::stderr())
+    ask(&mut io::stdin().lock(), &mut io::stderr())
 }
 
 /// Ask on `out`, and read the answer from `input`.
-fn ask(input: &mut dyn std::io::BufRead, out: &mut dyn std::io::Write) -> bool {
+fn ask(input: &mut dyn BufRead, out: &mut dyn Write) -> bool {
     let _ = write!(out, "  Trust the hooks of zendo in Codex? They report the state of Codex and its new conversations. [y/N] ");
     let _ = out.flush();
     let mut line = String::new();

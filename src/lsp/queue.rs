@@ -6,8 +6,10 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::Notify;
+use std::io;
+use std::io::ErrorKind;
 
 /// What a frame is, for the queue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,17 +42,17 @@ struct State {
 pub struct Queue(Arc<(Mutex<State>, Notify)>);
 
 impl Queue {
-    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+    fn state(&self) -> MutexGuard<'_, State> {
         self.0.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Puts a frame about the file `about` in the queue. A change takes the place of the last frame
     /// of its file where that frame is a change too, else it waits behind every frame. An error
     /// after the close, or when the writer broke.
-    pub fn push(&self, about: Option<&Path>, what: What, bytes: Vec<u8>) -> std::io::Result<()> {
+    pub fn push(&self, about: Option<&Path>, what: What, bytes: Vec<u8>) -> io::Result<()> {
         let mut state = self.state();
         if state.closed || state.broken {
-            return Err(std::io::ErrorKind::BrokenPipe.into());
+            return Err(ErrorKind::BrokenPipe.into());
         }
         let last = about.and_then(|path| state.items.iter_mut().rev().find(|e| e.about.as_deref() == Some(path)));
         match last {

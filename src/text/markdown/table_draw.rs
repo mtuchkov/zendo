@@ -4,6 +4,7 @@
 use super::table::block_rows;
 use super::table_find::{Cell, Model, Part};
 use super::{Hue, Ink, Piece, Row, UnicodeWidthStr, hard_wrap, inline, piece, width_of, wrap_rows, wrap_with};
+use std::iter;
 
 /// A table laid out at a width: the widths of its columns, the rows of each cell, the height of
 /// each of its rows, and the cell at each row and column.
@@ -48,7 +49,7 @@ impl<'a> Canvas<'a> {
             .flat_map(|j| {
                 let joint = joint(vertical(above, j), vertical(below, j), j > 0 && line(j - 1), j < cols && line(j));
                 let seg = (j < cols).then(|| if line(j) { "─" } else { " " }.repeat(self.w[j] + 2));
-                std::iter::once(joint.to_string()).chain(seg)
+                iter::once(joint.to_string()).chain(seg)
             })
             .collect();
         Row::of(vec![piece(text, Ink::of(Hue::Dim))])
@@ -70,7 +71,7 @@ impl<'a> Canvas<'a> {
                 let c = &self.m.cells[idx];
                 let line = self.h[c.row..b].iter().sum::<usize>() + k;
                 let text = self.laid[idx].get(line).cloned().unwrap_or_default();
-                let seg = std::iter::once(piece("│", border)).chain(align_cell(text, span_width(&self.w, c), self.m.align.get(c.col).copied())).collect();
+                let seg = iter::once(piece("│", border)).chain(align_cell(text, span_width(&self.w, c), self.m.align.get(c.col).copied())).collect();
                 striped(seg, self.stripe(c))
             })
             .collect();

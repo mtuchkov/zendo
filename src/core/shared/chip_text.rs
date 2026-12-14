@@ -2,6 +2,7 @@
 //! CLAUDE-64). The chat input makes the chips, and the transcript lays the messages that hold them.
 use super::CHAT_MARK;
 use std::path::Path;
+use std::iter;
 
 pub const OPEN: char = '⟦';
 
@@ -36,7 +37,7 @@ pub fn chip_ranges(line: &str) -> Vec<(usize, usize)> {
     let real = |i: &usize| chars[..*i].iter().rev().take_while(|c| **c == '\\').count() % 2 == 0;
     let close_after = |i: usize| (i + 1..chars.len()).filter(real).find(|j| chars[*j] == CLOSE).map(|j| (i, j + 1));
     let mut from = 0;
-    std::iter::from_fn(|| {
+    iter::from_fn(|| {
         let r = (from..chars.len()).filter(real).filter(|i| chars[*i] == OPEN).find_map(close_after)?;
         from = r.1;
         Some(r)
@@ -50,11 +51,11 @@ pub fn unescape(text: &str) -> String {
         if c == '\\' {
             return (out, run + 1);
         }
-        out.extend(std::iter::repeat_n('\\', if c == OPEN || c == CLOSE { run / 2 } else { run }));
+        out.extend(iter::repeat_n('\\', if c == OPEN || c == CLOSE { run / 2 } else { run }));
         out.push(c);
         (out, 0)
     });
-    out.extend(std::iter::repeat_n('\\', run / 2));
+    out.extend(iter::repeat_n('\\', run / 2));
     out
 }
 

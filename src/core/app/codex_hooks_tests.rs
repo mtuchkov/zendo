@@ -1,30 +1,37 @@
 use super::{App, Cmd, Commands, PathBuf, ask_at_start, trust_msg, waits};
 use crate::core::app::app_config::Config;
+use crate::core::app::new::tests;
+use crate::core::app::{ComposerMsg, chat, chat_keys, cli, events, new, side_chat};
 use crate::core::codex_trust::{Answer, CodexTrust, Msg as TrustMsg, Told};
+use crate::core::terms_io::TermCmd;
 use crate::core::transcript::session_key;
+use crate::core::{agent, app as core_app, codex_trust, side_chats};
+use crate::setup::answers;
+use crate::setup::config::UserConfig;
+use crate::{session, testing};
 
 /// An app whose Codex config is not trusted, with a thread in agent sessions 0 to 2.
 fn app() -> App {
-    let codex = crate::session::Command {
+    let codex = session::Command {
         program: "codex".into(),
         args: vec!["resume".into()],
         claude: false,
         codex: Some(false),
     };
     let cfg = Config {
-        programs: crate::core::app::Programs {
+        programs: core_app::Programs {
             handoff: Some(codex),
             ..Default::default()
         },
         ..Config::default()
     };
-    let user = crate::setup::config::UserConfig::default();
-    let mut app = crate::core::app::new::init(
+    let user = UserConfig::default();
+    let mut app = new::init(
         cfg,
         &user,
-        crate::core::app::Machine::default(),
-        crate::testing::now(),
-        crate::testing::identity(),
+        core_app::Machine::default(),
+        testing::now(),
+        testing::identity(),
         false,
     )
     .0;
@@ -44,7 +51,7 @@ fn app() -> App {
 fn checks(cmds: &Commands) -> usize {
     cmds.root
         .iter()
-        .filter(|c| matches!(c, Cmd::Codex(crate::core::codex_trust::Cmd::Check { .. })))
+        .filter(|c| matches!(c, Cmd::Codex(codex_trust::Cmd::Check { .. })))
         .count()
 }
 
@@ -79,19 +86,19 @@ fn every_start_waits_for_the_answer() {
 
 /// An app with Claude Code of agent session 0 started, and `typed` in the chat input.
 fn in_claude_code(typed: &str) -> (App, Commands) {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let mut cmds = Commands::default();
     app.state
         .set_session(&app.cfg.threads_key(), &session_key(0), "s0".into());
-    let claude = crate::session::Command {
+    let claude = session::Command {
         program: "claude".into(),
         args: vec!["--resume".into()],
         claude: true,
         codex: None,
     };
-    crate::core::app::cli::open_now(&mut app, &mut cmds, 0, None, claude);
+    cli::open_now(&mut app, &mut cmds, 0, None, claude);
     assert!(app.agent.cli().running(0));
-    crate::core::app::side_chat::keep_typed(&mut app, &mut cmds, typed);
+    side_chat::keep_typed(&mut app, &mut cmds, typed);
     (app, Commands::default())
 }
 
@@ -100,15 +107,12 @@ fn in_claude_code(typed: &str) -> (App, Commands) {
 fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
     use crate::core::side_chats::{Cmd as ForkCmd, Told as Checked};
     let (mut app, mut cmds) = in_claude_code("/clear");
-    crate::core::app::chat_keys::clear_in_cli(&mut app, &mut cmds);
+    chat_keys::clear_in_cli(&mut app, &mut cmds);
     let ticket = cmds
         .root
         .into_iter()
         .find_map(|c| {
-            if let Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty {
-                ticket, ..
-            })) = c
-            {
+            if let Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) = c {
                 Some(ticket)
             } else {
                 None
@@ -117,15 +121,15 @@ fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
         .expect("`/clear` is checked");
     let mut cmds = Commands::default();
     if let Some(typed) = typed {
-        crate::core::app::chat::input(&mut app, &mut cmds, crate::core::app::ComposerMsg::TakeText);
-        crate::core::app::side_chat::keep_typed(&mut app, &mut cmds, typed);
+        chat::input(&mut app, &mut cmds, ComposerMsg::TakeText);
+        side_chat::keep_typed(&mut app, &mut cmds, typed);
     }
     let mut cmds = Commands::default();
-    let told = crate::core::side_chats::Msg::Told(Checked::Dirty {
+    let told = side_chats::Msg::Told(Checked::Dirty {
         dirty: None,
         ticket,
     });
-    crate::core::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Sides(told));
+    events::agent_msg(&mut app, &mut cmds, agent::Msg::Sides(told));
     cmds.into_vec()
         .into_iter()
         .filter(|c| matches!(c, Cmd::Term(_)))
@@ -148,7 +152,7 @@ fn put_lines(cmds: Commands) -> Vec<String> {
     cmds.into_vec()
         .into_iter()
         .filter_map(|c| {
-            if let Cmd::Term(crate::core::terms_io::TermCmd::Put { command, .. }) = c {
+            if let Cmd::Term(TermCmd::Put { command, .. }) = c {
                 Some(command)
             } else {
                 None
@@ -161,26 +165,26 @@ fn put_lines(cmds: Commands) -> Vec<String> {
 // the program of the hand-off counts only when it is Codex.
 #[test]
 fn the_review_runs_codex_also_with_another_agent() {
-    let claude = crate::session::Command {
+    let claude = session::Command {
         program: "claude".into(),
         args: vec!["--resume".into()],
         claude: true,
         codex: None,
     };
     let cfg = Config {
-        programs: crate::core::app::Programs {
+        programs: core_app::Programs {
             handoff: Some(claude.clone()),
             ..Default::default()
         },
         ..Config::default()
     };
-    let user = crate::setup::config::UserConfig::default();
-    let mut app = crate::core::app::new::init(
+    let user = UserConfig::default();
+    let mut app = new::init(
         cfg,
         &user,
-        crate::core::app::Machine::default(),
-        crate::testing::now(),
-        crate::testing::identity(),
+        core_app::Machine::default(),
+        testing::now(),
+        testing::identity(),
         false,
     )
     .0;
@@ -216,25 +220,25 @@ fn the_review_runs_codex_also_with_another_agent() {
 /// The checks of the font recipe that a start with the marks `again` in the terminal `terminal`
 /// queues.
 fn recipe_checks_at_start(again: &[&str], terminal: &str) -> Vec<String> {
-    let machine = crate::core::app::Machine {
+    let machine = core_app::Machine {
         fonts: (Vec::new(), PathBuf::from("/fonts.toml"), terminal.into()),
         ask_again: again.iter().map(|m| m.to_string()).collect(),
         ..Default::default()
     };
-    let user = crate::setup::config::UserConfig::default();
-    let first = crate::core::app::new::init(
+    let user = UserConfig::default();
+    let first = new::init(
         Config::default(),
         &user,
         machine,
-        crate::testing::now(),
-        crate::testing::identity(),
+        testing::now(),
+        testing::identity(),
         false,
     )
     .1;
     first
         .into_iter()
         .filter_map(|c| {
-            if let Cmd::Codex(crate::core::codex_trust::Cmd::Recipe { terminal, .. }) = c {
+            if let Cmd::Codex(codex_trust::Cmd::Recipe { terminal, .. }) = c {
                 Some(terminal)
             } else {
                 None
@@ -247,7 +251,7 @@ fn recipe_checks_at_start(again: &[&str], terminal: &str) -> Vec<String> {
 // check of the recipe, so it neither asks nor drops the mark; a start in its terminal checks it.
 #[test]
 fn a_recipe_mark_counts_only_in_its_terminal() {
-    let other = crate::setup::answers::recipe_mark("other-term");
+    let other = answers::recipe_mark("other-term");
     assert!(recipe_checks_at_start(&[&other], "test-term").is_empty());
     assert_eq!(
         recipe_checks_at_start(&[&other], "other-term"),

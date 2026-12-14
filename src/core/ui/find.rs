@@ -4,6 +4,10 @@
 use super::{App, Block, Cache, Frame, Line, Local, Modifier, Paragraph, Pass, ReadOf, Rect, Span, Style, Theme, UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows};
 use crate::core::find::Row;
 pub(crate) use super::find_query::draw_regex_button;
+use crate::core::app;
+use crate::core::app::{info, overlays};
+use crate::keys::Pane;
+use crate::text::decor::Decor;
 
 /// A panel narrower than this shows the preview under the list (FIND-13).
 const SIDE_BY_SIDE: u16 = 100;
@@ -21,14 +25,14 @@ fn list_width(w: u16) -> u16 {
 
 /// The text column of the preview in its area.
 fn preview_column(app: &App, area: Rect) -> Rect {
-    Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(crate::core::app::info::column_width(app)), ..area }
+    Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(info::column_width(app)), ..area }
 }
 
 /// The width of the text of the preview, and the most rows that it has, from the model alone:
 /// the command of the preview renders the rows of that screen (LAYOUT-2, BUDGET-1).
 pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
     let lay = layout(app, pass);
-    let col = lay.layers.iter().find(|layer| layer.overlay == crate::core::app::overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
+    let col = lay.layers.iter().find(|layer| layer.overlay == overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
     let width = if col.width >= SIDE_BY_SIDE { col.width.saturating_sub(list_width(col.width) + 2) } else { col.width };
     let text = preview_column(app, Rect { width, height: col.height.saturating_sub(5), ..col });
     (usize::from(text.width), usize::from(text.height))
@@ -38,7 +42,7 @@ pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
 /// body; under it, half of it, as `draw_find` lays it at most.
 pub(crate) fn find_list_rows(app: &App, pass: Pass) -> usize {
     let lay = layout(app, pass);
-    let col = lay.layers.iter().find(|layer| layer.overlay == crate::core::app::overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
+    let col = lay.layers.iter().find(|layer| layer.overlay == overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
     let body = col.height.saturating_sub(5);
     usize::from(if col.width >= SIDE_BY_SIDE { body } else { (body / 2).max(1) })
 }
@@ -74,7 +78,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
 /// the number of its rows (NAV-29, NAV-30).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     let view = app.docs.find_view();
-    let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(crate::keys::Pane::List, "next_mode")), Style::new().fg(t.dim))];
+    let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(Pane::List, "next_mode")), Style::new().fg(t.dim))];
     for (name, tail, on) in view.modes {
         let bg = if on { t.acc } else { t.acc2 };
         spans.push(Span::styled(format!(" {name}{tail} "), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
@@ -86,7 +90,7 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
 /// The rows of the list, each row of a result with its index: each file, and under a match in the
 /// text its lines; the last row that searches more (FIND-63, FIND-65); in the Symbols tab, its
 /// symbols.
-fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, Option<usize>)> {
+fn list_lines(app: &App, t: &Theme, w: u16, now: app::At) -> Vec<(Line<'static>, Option<usize>)> {
     if super::find_symbols::shows(app) {
         return super::find_symbols::lines(app, t, w);
     }
@@ -99,7 +103,7 @@ fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(L
     if let Some(sel) = find.more {
         // In rank the row switches to dir (FIND-63); in dir it adds the next page (FIND-65).
         let rank = find.rank;
-        let text = format!("{} to search more{}", app.keys.first(crate::keys::Pane::List, "open"), if rank { " in directory order" } else { "" });
+        let text = format!("{} to search more{}", app.keys.first(Pane::List, "open"), if rank { " in directory order" } else { "" });
         let line = Line::from(vec![Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)), Span::styled(text, Style::new().fg(t.dim))]);
         lines.push((if sel { line.style(Style::new().bg(t.sel)) } else { line }, Some(find.rows.len())));
     }
@@ -125,8 +129,8 @@ fn snippet_line(text: &str, hits: &[(usize, usize)], t: &Theme) -> Line<'static>
 
 /// A row: the title, the path with its match marked in dir, and when the user opened the file
 /// (FIND-5, FIND-68).
-fn item_row(app: &App, t: &Theme, row: &Row<'_>, sel: bool, w: usize, now: crate::core::app::At) -> Line<'static> {
-    let path = crate::core::app::info::rel(app, row.path);
+fn item_row(app: &App, t: &Theme, row: &Row<'_>, sel: bool, w: usize, now: app::At) -> Line<'static> {
+    let path = info::rel(app, row.path);
     let when = row.at.map(|at| when_label(at, now.today())).unwrap_or_default();
     let pad = w.saturating_sub(row.title.width() + path.width() + when.width() + 8);
     let mut line = vec![
@@ -193,7 +197,7 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
 /// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
-fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &crate::text::decor::Decor), t: &Theme, area: Rect) {
+fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &Theme, area: Rect) {
     let find = app.docs.find_view();
     let Some((note, Some((kept, _)))) = find.preview.map(|p| (p.note, p.rows)) else { return };
     let (inner, width) = (preview_column(app, area), kept.width());

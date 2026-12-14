@@ -6,6 +6,8 @@ use super::{RowPlace, Shown, Threads};
 use crate::text::ink::Row;
 use frozen::{Freeze, Kept, Live};
 pub use transcript::Transcript;
+use crate::core::app;
+use crate::text::select;
 
 #[derive(Default)]
 pub struct ChatView {
@@ -137,7 +139,7 @@ impl ChatView {
     /// The row and the char of the transcript at row `y` and column `x` of a view of `h` rows.
     fn under(&self, y: usize, h: usize, x: usize, rows: &Shown) -> (usize, usize) {
         let row = (self.view_start(rows.len(), h) + y).min(rows.len().saturating_sub(1));
-        (row, rows.text(row).map_or(0, |r| crate::text::select::col_at(&r, x)))
+        (row, rows.text(row).map_or(0, |r| select::col_at(&r, x)))
     }
 
     /// The fit of the thread `key` at `width`: the rows to draw. While `hold`, the rows stay as
@@ -211,7 +213,7 @@ impl ChatView {
     /// frozen rows while `hold`, with the number of the rows of the thread below them; else the
     /// laid rows of the thread, with the rows after its items, and the clocks and the places at
     /// `now` (VIEW-1, VIEW-8).
-    pub fn drawn<'a>(&'a self, (key, width): (&str, usize), hold: bool, threads: &'a Threads, now: crate::core::app::At) -> (Shown<'a>, usize) {
+    pub fn drawn<'a>(&'a self, (key, width): (&str, usize), hold: bool, threads: &'a Threads, now: app::At) -> (Shown<'a>, usize) {
         let rows = match threads.get(key) {
             Some(th) => Shown::new(th.laid(), &th.items, &self.live.after, Some(now)),
             None => Shown::lines(&self.live.after, Some(now)),
@@ -222,7 +224,7 @@ impl ChatView {
     /// The rows after the items of the thread `key` in the session view that waits: the laid rows
     /// of the thread, then the rows after them, with the clocks and the places at `now`
     /// (HANDOFF-1, VIEW-8).
-    pub fn tail<'a>(&'a self, key: &str, threads: &'a Threads, now: crate::core::app::At) -> Shown<'a> {
+    pub fn tail<'a>(&'a self, key: &str, threads: &'a Threads, now: app::At) -> Shown<'a> {
         match threads.get(key).filter(|th| !th.items.is_empty() || th.busy.is_some()) {
             Some(th) => Shown::new(th.laid(), &th.items, &self.tail, Some(now)),
             None => Shown::lines(&self.tail, Some(now)),

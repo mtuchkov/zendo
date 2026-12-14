@@ -1,7 +1,7 @@
 //! The wraps of the docs group that become constructors: `Msg::Docs(docs::News::Library(n))` is
 //! `Msg::docs(n)`, and `Cmd::Docs(docs::Cmd::Tabs { .. })` is `Cmd::docs(docs::Cmd::Tabs { .. })`.
 
-use syn::parse::Parser;
+use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 
 use super::scan::Scan;
@@ -20,7 +20,7 @@ pub fn arguments(mac: &syn::Macro) -> Vec<syn::Expr> {
         .map(|s| s.ident.to_string())
         .unwrap_or_default();
     if PATTERN_MACROS.contains(&name.as_str()) {
-        let first = |input: syn::parse::ParseStream| {
+        let first = |input: ParseStream| {
             let expr: syn::Expr = input.parse()?;
             let _: proc_macro2::TokenStream = input.parse()?;
             Ok(expr)

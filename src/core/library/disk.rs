@@ -3,10 +3,13 @@
 use super::{Library, Out};
 use crate::core::shared::Changed;
 use crate::docs::disk::{Seen, StructureNow};
-use crate::docs::structure;
-use std::collections::BTreeMap;
+use crate::docs::tree::worktree;
+use crate::docs::{disk, structure};
+use crate::setup::state::DEFAULT_PROMPT;
+use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 impl Library {
     /// `project-structure.toml` as the runtime read it; the reason stays when it does not parse.
@@ -53,7 +56,7 @@ impl Library {
         self.follow = self.follow.filter(|_| !follow);
         let worktree = self.worktrees.contains(&session) != seen.worktrees.contains(&session);
         let absent = self.absent != seen.absent;
-        let git = std::mem::replace(&mut self.git, seen.git) != seen.git;
+        let git = mem::replace(&mut self.git, seen.git) != seen.git;
         self.repo = seen.repo;
         self.worktrees = seen.worktrees;
         self.absent = seen.absent;
@@ -88,17 +91,14 @@ impl Library {
     /// The worktree of agent session `n`, from the repo root, when the last look found it
     /// (SESSIONS-23).
     pub fn worktree_of(&self, n: usize) -> Option<PathBuf> {
-        self.worktrees
-            .contains(&n)
-            .then(|| crate::docs::tree::worktree::rel(n))
+        self.worktrees.contains(&n).then(|| worktree::rel(n))
     }
 
     /// The place in the repository of the open document when it is a file of a worktree, from the
     /// root of the repository: its path in the worktree; none for a file of the repository.
     pub fn open_in_repo(&self) -> Option<PathBuf> {
         let rel = self.store.rel(self.current.as_ref()?);
-        crate::docs::tree::worktree::split(&rel.to_string_lossy())
-            .map(|(_, inner)| PathBuf::from(inner))
+        worktree::split(&rel.to_string_lossy()).map(|(_, inner)| PathBuf::from(inner))
     }
 
     /// The branch of the checkout that holds `path`, as the last look found it (FILES-65).
@@ -134,7 +134,7 @@ impl Library {
     }
 
     /// The paths that the screen names and that the last look did not find.
-    pub fn absent(&self) -> &std::collections::BTreeSet<PathBuf> {
+    pub fn absent(&self) -> &BTreeSet<PathBuf> {
         &self.absent
     }
 
@@ -157,7 +157,7 @@ impl Library {
 
     /// When zendo looks next whether the recap of the worktree is out of date; none: now
     /// (FILES-29).
-    pub fn recap_next(&self) -> Option<std::time::Instant> {
+    pub fn recap_next(&self) -> Option<Instant> {
         let check = self.worktree.recap_check;
         check.map(|at| at + super::RECAP_EVERY)
     }
@@ -170,10 +170,10 @@ impl Library {
 
     /// The look `look` at the disk goes with the notes folder, the open document and the number of
     /// the next look.
-    pub(super) fn look(&mut self, look: crate::docs::disk::Look) -> Out {
+    pub(super) fn look(&mut self, look: disk::Look) -> Out {
         let number = self.next_look();
         let (notes, open) = (self.store.dir.clone(), self.current.clone());
-        let look = crate::docs::disk::Look {
+        let look = disk::Look {
             notes,
             open,
             number,
@@ -194,9 +194,7 @@ impl Library {
     /// The text that starts each new thread: the prompt file of the repository as the last look
     /// found it, else the prompt of zendo.
     pub fn prompt_text(&self) -> &str {
-        self.first_words
-            .as_deref()
-            .unwrap_or(crate::setup::state::DEFAULT_PROMPT)
+        self.first_words.as_deref().unwrap_or(DEFAULT_PROMPT)
     }
 
     /// The project structure file is there, as the last look found it.
@@ -233,7 +231,7 @@ impl Watch {
     fn seen(
         &mut self,
         notes: (usize, Option<SystemTime>),
-        backups: &BTreeMap<PathBuf, crate::docs::disk::Stamp>,
+        backups: &BTreeMap<PathBuf, disk::Stamp>,
     ) -> bool {
         let first = self.notes.1.is_none() && self.notes.0 == 0;
         let ended = self.busy.iter().any(|file| !backups.contains_key(file));
@@ -249,7 +247,7 @@ impl Watch {
 
     /// The load that waited has its answer: one more goes, if a look asked for it.
     pub(super) fn take_again(&mut self) -> bool {
-        std::mem::take(&mut self.again)
+        mem::take(&mut self.again)
     }
 
     /// The files whose read was busy at the load that the core took last.

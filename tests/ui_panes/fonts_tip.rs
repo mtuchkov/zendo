@@ -7,13 +7,16 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use zendo::core::app::{CHAT_KEY, Item, Mode};
 use zendo::runtime::Driver as App;
+use std::fs;
+use zendo::runtime;
+use zendo::core::app;
 
 /// A font folder with the Regular style of the fonts `with`.
 fn fonts(root: &Path, with: &[&str]) -> Vec<PathBuf> {
     let d = root.join("fonts");
-    std::fs::create_dir_all(&d).unwrap();
+    fs::create_dir_all(&d).unwrap();
     for f in with {
-        std::fs::write(d.join(format!("{f}-Regular.ttf")), b"x").unwrap();
+        fs::write(d.join(format!("{f}-Regular.ttf")), b"x").unwrap();
     }
     vec![d]
 }
@@ -30,10 +33,10 @@ fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
 fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
     // The machine of the test: its font folders, its recipes and its terminal, as a start finds them.
-    let machine = zendo::core::app::Machine { fonts: (fonts(&root, with), root.join("terminal-fonts.toml"), "test-term".into()), ..zendo::runtime::machine() };
-    let a = App::on_machine(zendo::core::app::Config { offline, ..common::config(&root) }, machine).unwrap();
+    let machine = app::Machine { fonts: (fonts(&root, with), root.join("terminal-fonts.toml"), "test-term".into()), ..runtime::machine() };
+    let a = App::on_machine(app::Config { offline, ..common::config(&root) }, machine).unwrap();
     if let Some(r) = recipe {
-        std::fs::write(root.join("terminal-fonts.toml"), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
+        fs::write(root.join("terminal-fonts.toml"), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
     }
     (root, a)
 }
@@ -67,7 +70,7 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
 #[test]
 fn the_font_list_sets_the_font_by_the_recipe() {
     let (root, mut a) = app_with("fonts-list", &["JetBrainsMono", "IosevkaTerm"], Some(LINE));
-    std::fs::write(root.join("term.conf"), "theme = dark\nfont = Menlo\n").unwrap();
+    fs::write(root.join("term.conf"), "theme = dark\nfont = Menlo\n").unwrap();
     let s = picker(&mut a);
     assert!(s.contains("Font  [ choose ▾ ]"), "{s}");
     key(&mut a, KeyCode::Char('f'));
@@ -75,28 +78,28 @@ fn the_font_list_sets_the_font_by_the_recipe() {
     assert!(s.contains("JetBrains Mono") && s.contains("Iosevka Term") && !s.contains("Fira Code"), "only the fonts on the machine: {s}");
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Enter);
-    assert_eq!(std::fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
+    assert_eq!(fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
     assert!(a.picker.open(), "the picker stays open");
     assert!(draw(&mut a, 160, 40).join("\n").contains("Font  [ Iosevka Term ▾ ]"));
-    assert!(std::fs::read_to_string(root.join("terminal-fonts.toml")).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
+    assert!(fs::read_to_string(root.join("terminal-fonts.toml")).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
     assert_eq!(users(&a), 0, "no request to the agent");
     key(&mut a, KeyCode::Esc);
     assert!(picker(&mut a).contains("Font  [ Iosevka Term ▾ ]"), "the font that zendo set last");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FONT-36: a click opens the font list, and a click on a font sets it.
 #[test]
 fn a_click_opens_the_font_list_and_sets_a_font() {
     let (root, mut a) = app_with("fonts-click", &ALL, Some(LINE));
-    std::fs::write(root.join("term.conf"), "").unwrap();
+    fs::write(root.join("term.conf"), "").unwrap();
     picker(&mut a);
     let list = at(&mut a, "Font  [ choose");
     click(&mut a, list);
     let font = at(&mut a, "Cascadia Code");
     click(&mut a, font);
-    assert_eq!(std::fs::read_to_string(root.join("term.conf")).unwrap(), "font = Cascadia Code\n");
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(fs::read_to_string(root.join("term.conf")).unwrap(), "font = Cascadia Code\n");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FONT-2, FONT-37: without a recipe, the picker shows the tip in place of the font list, offline.
@@ -107,7 +110,7 @@ fn the_picker_shows_the_tip_without_a_recipe() {
     assert!(s.contains("zendo setup fonts") && !s.contains("Font  ["), "{s}");
     key(&mut a, KeyCode::Char('f'));
     assert!(!draw(&mut a, 160, 40).join("\n").contains("JetBrains Mono"), "no list to open");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FONT-38: a recipe that fails names the failure and `zendo doctor --fix --agent`.
@@ -115,13 +118,13 @@ fn the_picker_shows_the_tip_without_a_recipe() {
 fn a_failed_recipe_names_doctor_in_the_flash_line() {
     // The file of the recipe is a folder: the check passes, the write fails.
     let (root, mut a) = app_with("fonts-fail", &ALL, Some(LINE));
-    std::fs::create_dir_all(root.join("term.conf")).unwrap();
+    fs::create_dir_all(root.join("term.conf")).unwrap();
     picker(&mut a);
     key(&mut a, KeyCode::Char('f'));
     key(&mut a, KeyCode::Enter);
     let flash = a.status.view().said.unwrap_or_default();
     assert!(flash.contains("term.conf") && flash.contains("zendo doctor --fix --agent"), "{flash}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FONT-2: without the recommended fonts and without the network, zendo shows the note and the
@@ -135,5 +138,5 @@ fn zendo_works_without_the_fonts() {
     assert!(["Ink", "Daylight", "Moss", "Mono"].iter().all(|t| s.contains(t)) && s.contains("zendo setup fonts"), "{s}");
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.writer().mode(), Mode::Read);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

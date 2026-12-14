@@ -1,5 +1,7 @@
 //! Inline markdown: emphasis, code, links, chips of EARS keywords.
 use super::{EARS, Hue, Ink, Piece, piece};
+use std::mem;
+use std::cell::RefCell;
 
 /// Inline styling: `code`, **bold**, [[link]], [text](url), #tag, EARS words; over the ink `base`.
 pub fn inline(s: &str, base: Ink) -> Vec<Piece> {
@@ -34,7 +36,7 @@ struct Text<'a> {
     s: &'a str,
     chars: Vec<char>,
     bytes: Vec<usize>,
-    found: std::cell::RefCell<Vec<(&'static str, usize, Option<usize>)>>,
+    found: RefCell<Vec<(&'static str, usize, Option<usize>)>>,
 }
 
 impl<'a> Text<'a> {
@@ -146,7 +148,7 @@ pub(super) fn words(s: &str, base: Ink) -> Vec<Piece> {
         match special {
             Some(style) => {
                 if !plain.is_empty() {
-                    out.push(piece(std::mem::take(&mut plain), base));
+                    out.push(piece(mem::take(&mut plain), base));
                 }
                 out.push(piece(bare, style));
                 plain.push_str(&part[bare.len()..]);

@@ -6,6 +6,9 @@ use crate::core::app::shown::{Local, Shown};
 use std::time::Instant;
 
 pub use crate::core::shared::CHAT_MARK;
+use crate::text::boxtable;
+use crate::text::boxtable::Range;
+use crate::text::softstop::{Dir, SoftStop};
 
 /// The cursor in the transcript, over the rows of the last fit.
 #[derive(Clone, Default)]
@@ -21,13 +24,13 @@ pub struct Transcript {
     /// Ctrl or Shift in the drag: whole lines, also in a table (PANES-43).
     free: bool,
     /// The stop of the selection keys at the edge of a cell of a table (PANES-42).
-    stop: crate::text::softstop::SoftStop,
+    stop: SoftStop,
 }
 
 /// A selection in a table with box borders: the rows of its item, and the range in them.
 pub struct Table {
     local: Local,
-    range: crate::text::boxtable::Range,
+    range: Range,
 }
 
 impl Transcript {
@@ -212,14 +215,14 @@ impl Transcript {
     pub fn table(&self, rows: &Shown) -> Option<Table> {
         let anchor = self.anchor.filter(|_| !self.free)?;
         let local = rows.around(anchor.0);
-        let range = crate::text::boxtable::in_table(&local.rows, local.inside(anchor), local.inside((self.row, self.col)))?;
+        let range = boxtable::in_table(&local.rows, local.inside(anchor), local.inside((self.row, self.col)))?;
         Some(Table { local, range })
     }
 
     /// A selection in a table: the cursor stops at the edge of its cell, and two quick presses go
     /// on to the next cell (PANES-42).
     pub(super) fn soft_stop(&mut self, act: &str, before: (usize, usize), now: Instant, rows: &Shown) {
-        let (Some(dir), Some(anchor)) = (crate::text::softstop::Dir::of(act), self.anchor) else { return };
+        let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else { return };
         let local = rows.around(anchor.0);
         let target = local.inside((self.row, self.col));
         let to = self.stop.step(&local.rows, local.inside(anchor), local.inside(before), target, dir, now);

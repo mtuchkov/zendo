@@ -9,6 +9,9 @@ use std::time::Duration;
 use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
+use std::fs;
+use std::path::PathBuf;
+use zendo::core::app;
 
 const W: u16 = 160;
 const H: u16 = 40;
@@ -23,9 +26,9 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 }
 
 /// The F5 terminal, in the chat pane or on the full screen (`full`).
-fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
+fn open(name: &str, full: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(app::Config { programs: app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     draw(&mut a, W, H);
@@ -38,7 +41,7 @@ fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
 
 /// The F5 terminal with 200 numbered lines printed, and the prompt of the shell after them: the
 /// screen does not move any more.
-fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
+fn terminal(name: &str, full: bool) -> (PathBuf, App) {
     let (root, mut a) = open(name, full);
     a.term_write(shell(0), b"seq -f 'line-%g' 1 200\r");
     wait(&mut a, "the prompt after the 200 lines", |a| a.terminal_text(shell(0)).rsplit_once("line-200").is_some_and(|(_, after)| after.contains('$')));
@@ -49,7 +52,7 @@ fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
 /// with no echo, prints `MARK` in its top left corner, and then prints each byte that it gets
 /// (`cat -v`); a byte that comes before `cat` reads waits for it. The cell of `MARK` on the
 /// screen.
-fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u16, u16)) {
+fn program(name: &str, full: bool, modes: &str) -> (PathBuf, App, (u16, u16)) {
     let (root, mut a) = open(name, full);
     let command = format!("printf '{modes}\\033[2J\\033[H'; stty -icanon -echo; printf MARK; cat -v\r");
     a.term_write(shell(0), command.as_bytes());
@@ -69,9 +72,9 @@ fn got(a: &mut App, want: &str) -> String {
     })
 }
 
-fn done(root: std::path::PathBuf, mut a: App) {
+fn done(root: PathBuf, mut a: App) {
     a.stop_all();
-    let _ = std::fs::remove_dir_all(root);
+    let _ = fs::remove_dir_all(root);
 }
 
 /// The cell of the first char of `text` on the screen.

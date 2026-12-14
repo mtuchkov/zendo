@@ -9,6 +9,8 @@ use crate::core::syntax_ask::Msg as SyntaxMsg;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use tokio::sync::mpsc::UnboundedSender;
+use std::{fs, thread};
+use std::fs::Metadata;
 
 const EVERY: Duration = Duration::from_secs(2);
 
@@ -18,14 +20,14 @@ pub(crate) type Stamp = Vec<(PathBuf, u64, Option<SystemTime>)>;
 /// The syntax files of the folder, each with its size and its time of change, in the order of
 /// their paths. Another stamp means another syntax.
 pub(crate) fn stamp(dir: &Path) -> Stamp {
-    let mut files: Vec<_> = std::fs::read_dir(dir)
+    let mut files: Vec<_> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == "sublime-syntax"))
         .map(|e| {
             let meta = e.metadata().ok();
-            (e.path(), meta.as_ref().map_or(0, std::fs::Metadata::len), meta.and_then(|m| m.modified().ok()))
+            (e.path(), meta.as_ref().map_or(0, Metadata::len), meta.and_then(|m| m.modified().ok()))
         })
         .collect();
     files.sort();
@@ -47,7 +49,7 @@ fn watch_from(dir: Watched<PathBuf>, sink: UnboundedSender<Msg>, read: impl FnOn
             let _ = sink.send(Msg::Syntax(SyntaxMsg::Changed { dir: dir.clone() }));
         }
         last = Some(now);
-        std::thread::sleep(EVERY);
+        thread::sleep(EVERY);
     }
 }
 

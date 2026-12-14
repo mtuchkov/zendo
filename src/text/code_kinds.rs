@@ -4,7 +4,9 @@
 //! `syntaxes::ALIASES` (FIND-50).
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use syntect::parsing::SyntaxDefinition;
+use syntect::parsing::{SyntaxDefinition, SyntaxSet};
+use crate::text::syntaxes;
+use std::iter;
 
 /// The syntaxes whose files are not code: markdown and plain text.
 const NOT_CODE: [&str; 3] = ["Markdown", "MultiMarkdown", "Plain Text"];
@@ -19,12 +21,12 @@ impl CodeKinds {
     /// runtime reads from the plugin folder (`runtime::syntax_load::load_plugins`). It reads only
     /// their names and extensions: it builds no syntax set.
     pub fn known(plugins: &[(PathBuf, SyntaxDefinition)]) -> Self {
-        let defaults = syntect::parsing::SyntaxSet::load_defaults_newlines();
-        let toml = crate::text::syntaxes::toml();
+        let defaults = SyntaxSet::load_defaults_newlines();
+        let toml = syntaxes::toml();
         let extra = toml.iter().chain(plugins.iter().map(|(_, def)| def)).map(|d| (d.name.as_str(), d.file_extensions.as_slice()));
         let known = defaults.syntaxes().iter().map(|s| (s.name.as_str(), s.file_extensions.as_slice()));
         let mut kinds = Self::of(known.chain(extra));
-        for (alias, _) in crate::text::syntaxes::ALIASES {
+        for (alias, _) in syntaxes::ALIASES {
             kinds.0.entry(alias.to_string()).or_insert(true);
         }
         kinds
@@ -50,7 +52,7 @@ impl CodeKinds {
         }
         let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_lowercase) else { return false };
         let ends = name.match_indices('.').map(|(i, _)| &name[i + 1..]);
-        std::iter::once(name.as_str()).chain(ends).find_map(|end| self.0.get(end).copied()).unwrap_or(false)
+        iter::once(name.as_str()).chain(ends).find_map(|end| self.0.get(end).copied()).unwrap_or(false)
     }
 }
 

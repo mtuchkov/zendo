@@ -1,17 +1,22 @@
 //! The journal worker of the board on a journal in a folder of each test (ADR 0021, COMP-6).
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use super::{Cursor, JournalWorker, Msg};
+use crate::board;
 use crate::board::{Event, Journal, Kind, Line};
 use crate::core::board_link::{Again, BoardAsk, Cmd as Ask, Msg as Link};
+use crate::core::{agent, status};
+use crate::runtime::test_folder;
 use crate::testing::waits::WITHIN;
+use std::time::Instant;
+use std::{fs, mem, process};
 
 /// A clean folder for the journal of the test `name`.
 fn folder(name: &str) -> PathBuf {
-    let dir = crate::runtime::test_folder::temp(&format!("zendo-board-worker-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::temp(&format!("zendo-board-worker-{name}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     dir
 }
 
@@ -43,8 +48,8 @@ fn next(messages: &mpsc::Receiver<Msg>, what: &str) -> Option<Link> {
         .recv_timeout(WITHIN)
         .unwrap_or_else(|_| panic!("not within {WITHIN:?}: {what}"))
     {
-        Msg::AgentGroup(crate::core::agent::Msg::Board(link)) => Some(link),
-        Msg::Status(crate::core::status::Msg::CommandFailed { command, error }) => {
+        Msg::AgentGroup(agent::Msg::Board(link)) => Some(link),
+        Msg::Status(status::Msg::CommandFailed { command, error }) => {
             assert!(
                 command == "Board" && error.contains("a defect in the journal"),
                 "the failure names the command of the board: {command}: {error}"
@@ -72,7 +77,7 @@ fn until(messages: &mpsc::Receiver<Msg>, ticket: u64) -> Vec<Option<Link>> {
 }
 
 /// The ask `ask` of the journal in `dir` with the ticket `ticket`.
-fn ask(dir: &std::path::Path, ticket: u64, ask: BoardAsk) -> Ask {
+fn ask(dir: &Path, ticket: u64, ask: BoardAsk) -> Ask {
     Ask {
         dir: dir.to_path_buf(),
         ticket,
@@ -82,7 +87,7 @@ fn ask(dir: &std::path::Path, ticket: u64, ask: BoardAsk) -> Ask {
 
 /// A question of session 1 to session 2, with the id `id`.
 fn question(id: &str) -> Event {
-    Event::Msg(crate::board::Msg {
+    Event::Msg(board::Msg {
         id: id.into(),
         repo: "r".into(),
         from: 1,
@@ -136,7 +141,7 @@ fn held() -> (
     let (go, on_go) = mpsc::channel::<()>();
     let mut first = true;
     let does: super::super::perform_board::Does = Box::new(move |dir, ask| {
-        if std::mem::take(&mut first) {
+        if mem::take(&mut first) {
             let _ = started.send(());
             assert!(
                 on_go.recv_timeout(WITHIN * 2).is_ok(),
@@ -195,7 +200,7 @@ fn a_compaction_gives_one_restart_and_no_event_twice() {
     worker.ask(ask(&dir, 1, BoardAsk::Append(vec![question("a")])));
     assert_eq!(ids(&until(&messages, 1)), ["a"]);
     let journal = Journal::at(&dir);
-    journal.compact(crate::board::now_ms()).unwrap();
+    journal.compact(board::now_ms()).unwrap();
     worker.ask(ask(&dir, 2, BoardAsk::Append(vec![question("b")])));
     let news = until(&messages, 2);
     assert!(
@@ -276,10 +281,10 @@ fn the_exit_does_the_asks_that_wait() {
     let dir = folder("exit");
     let journal = Journal::at(&dir);
     journal
-        .beat(&crate::board::Beat {
-            pid: std::process::id(),
+        .beat(&board::Beat {
+            pid: process::id(),
             repo: "r".into(),
-            at: crate::board::now_ms(),
+            at: board::now_ms(),
             sessions: Vec::new(),
         })
         .unwrap();
@@ -287,7 +292,7 @@ fn the_exit_does_the_asks_that_wait() {
     let (mut worker, _messages) = worker(Box::new(super::super::perform_board::ask));
     worker.ask(ask(&dir, 1, BoardAsk::Unbeat));
     assert!(
-        worker.finish(std::time::Instant::now() + WITHIN),
+        worker.finish(Instant::now() + WITHIN),
         "the asks end within the limit"
     );
     assert!(journal.beats().is_empty(), "no heartbeat stays behind");

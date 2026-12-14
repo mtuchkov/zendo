@@ -2,6 +2,7 @@
 //! files that differ from the merge base of its branch and `main` (FILES-27). Git tells them in
 //! `runtime::tree_git`.
 use super::{Path, PathBuf, Row, Tree, View};
+use crate::repo;
 
 
 /// The folder of the worktree of agent session `n`, from the repo root: the id of the session is the
@@ -17,7 +18,7 @@ pub fn of(root: &Path, n: usize) -> Option<PathBuf> {
         return None;
     }
     let rel = rel(n);
-    crate::repo::is_repo(&root.join(&rel)).then_some(rel)
+    repo::is_repo(&root.join(&rel)).then_some(rel)
 }
 
 /// `.worktrees/3/src/main.rs` → (`.worktrees/3`, `src/main.rs`); `None` outside a worktree.

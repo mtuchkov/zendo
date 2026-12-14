@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 use zendo::agent::api::{Api, api_model};
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
 
 /// The mock `claude` at `path`.
 pub struct MockClaude {
@@ -32,7 +34,7 @@ impl MockClaude {
 
     /// The questions so far, in their order.
     pub fn asked(&self) -> Vec<Asked> {
-        let read = |ext: &str| std::fs::read_to_string(self.path.with_extension(ext)).unwrap_or_default();
+        let read = |ext: &str| fs::read_to_string(self.path.with_extension(ext)).unwrap_or_default();
         let (args, input) = (read("args"), read("in"));
         args.lines().zip(input.lines()).map(|(a, i)| Asked { args: a.to_string(), message: serde_json::from_str(i).unwrap_or_default() }).collect()
     }
@@ -58,10 +60,10 @@ pub fn mock_claude_thinking(dir: &Path, text: &str) -> MockClaude {
 
 /// The mock `claude` in `dir` that answers `answer` after the shell lines `wait`.
 fn mock_thinking_until(dir: &Path, answer: Result<&str, &str>, wait: &str) -> MockClaude {
-    std::fs::create_dir_all(dir).unwrap();
+    fs::create_dir_all(dir).unwrap();
     let path = dir.join("mock-claude");
     for ext in ["args", "in"] {
-        let _ = std::fs::remove_file(path.with_extension(ext));
+        let _ = fs::remove_file(path.with_extension(ext));
     }
     let (text, error) = match answer {
         Ok(t) => (t, false),
@@ -73,9 +75,9 @@ fn mock_thinking_until(dir: &Path, answer: Result<&str, &str>, wait: &str) -> Mo
          printf '%s\\n' \"$*\" >> \"$0.args\"\nread -r line\nprintf '%s\\n' \"$line\" >> \"$0.in\"\n{wait}\
          cat <<'ZENDO_EOF'\n{line}\nZENDO_EOF\n"
     );
-    std::fs::write(&path, script).unwrap();
-    let mut p = std::fs::metadata(&path).unwrap().permissions();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
-    std::fs::set_permissions(&path, p).unwrap();
+    fs::write(&path, script).unwrap();
+    let mut p = fs::metadata(&path).unwrap().permissions();
+    PermissionsExt::set_mode(&mut p, 0o755);
+    fs::set_permissions(&path, p).unwrap();
     MockClaude { path }
 }

@@ -2,6 +2,7 @@
 //! edits (TEXT-4 to TEXT-6, FLOAT-18).
 use super::Out;
 use crate::text::editor::Editor;
+use crate::text::edit;
 
 /// The text `new`, with the lines that came at the top before the cursor.
 pub(super) fn retitle(e: &mut Editor, new: &str) {
@@ -16,6 +17,6 @@ pub(super) fn retitle(e: &mut Editor, new: &str) {
 
 /// A shared rich edit of the name `act`: the text that it copied, and whether it changed the text.
 pub(super) fn rich(e: &mut Editor, act: &str) -> Vec<Out> {
-    let Some((changed, copied)) = crate::text::edit::rich_edit(e, act) else { return vec![Out::Unused] };
+    let Some((changed, copied)) = edit::rich_edit(e, act) else { return vec![Out::Unused] };
     copied.map(Out::Copy).into_iter().chain(changed.then_some(Out::Edited)).collect()
 }

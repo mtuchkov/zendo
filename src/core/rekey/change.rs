@@ -2,6 +2,7 @@
 //! suggestions when it clashes, and the write of the keys ends the change (REKEY-2, REKEY-3,
 //! REKEY-9, REKEY-25, REKEY-27, REKEY-29, REKEY-31).
 use super::{Choice, Cmd, KeyFloat, KeyTarget, KeysNow, Out, Rekey, hints};
+use crate::keys;
 use crate::keys::{Clash, Key, KeySeq, Keymap};
 use crate::setup::config::Names;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -28,7 +29,7 @@ impl<A: Copy + PartialEq> Rekey<A> {
                 keys,
                 names,
             ),
-            None if crate::keys::begins(keys, t.pane, key) => {
+            None if keys::begins(keys, t.pane, key) => {
                 self.float.iter_mut().for_each(|f| f.first = Some(key));
                 Vec::new()
             }
@@ -51,7 +52,7 @@ impl<A: Copy + PartialEq> Rekey<A> {
         if choice == Choice::Replace && key == t.key {
             return self.close();
         }
-        if let Some(c) = crate::keys::clash(keys, t.pane, t.action, key) {
+        if let Some(c) = keys::clash(keys, t.pane, t.action, key) {
             return self.clash(key, c, keys, names);
         }
         // The new key once; it takes the place of the old key, or comes first (REKEY-9,
@@ -79,7 +80,7 @@ impl<A: Copy + PartialEq> Rekey<A> {
         };
         let near = [t.key, key];
         let suggestions =
-            (c != Clash::Esc).then(|| crate::keys::suggest(keys, t.pane, t.action, &near, 3));
+            (c != Clash::Esc).then(|| keys::suggest(keys, t.pane, t.action, &near, 3));
         let asks = suggestions.is_some();
         self.message(c.text(key), suggestions);
         if asks {
@@ -111,7 +112,7 @@ impl<A: Copy + PartialEq> Rekey<A> {
         };
         let mut list = keys.keys_of(t.pane, t.action);
         list.retain(|k| *k != t.key);
-        if list.is_empty() && crate::keys::frequent(t.pane, t.action) {
+        if list.is_empty() && keys::frequent(t.pane, t.action) {
             let label = t.key.label();
             let text = format!(
                 "{label} is the last key of {}: a frequent action keeps a key",
@@ -176,9 +177,9 @@ impl<A: Copy + PartialEq> Rekey<A> {
         let Some(f) = self.float.as_mut() else { return };
         let Some(text) = text else { return };
         let t = f.target;
-        let words = hints::answer_keys(&text, |first| crate::keys::begins(keys, t.pane, first));
+        let words = hints::answer_keys(&text, |first| keys::begins(keys, t.pane, first));
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        let checked = crate::keys::checked(keys, t.pane, t.action, &words);
+        let checked = keys::checked(keys, t.pane, t.action, &words);
         if !checked.is_empty() {
             (f.suggestions, f.from_model) = (checked.into_iter().take(3).collect(), true);
         }

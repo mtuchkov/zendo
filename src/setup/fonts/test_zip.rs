@@ -1,5 +1,6 @@
 //! Zip archives for the tests: the local copies of the release archives.
 use std::io::Write;
+use flate2::write::DeflateEncoder;
 
 /// A zip archive of the members `(name, bytes, deflated)`.
 pub fn zip(members: &[(&str, &[u8], bool)]) -> Vec<u8> {
@@ -40,7 +41,7 @@ pub fn zip(members: &[(&str, &[u8], bool)]) -> Vec<u8> {
 }
 
 fn deflated(bytes: &[u8]) -> Vec<u8> {
-    let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+    let mut e = DeflateEncoder::new(Vec::new(), flate2::Compression::default());
     e.write_all(bytes).unwrap();
     e.finish().unwrap()
 }

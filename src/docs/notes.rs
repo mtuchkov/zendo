@@ -3,9 +3,13 @@
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local, NaiveDate};
-use std::fs;
+use std::{fs, io};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use crate::{atomic, repo};
+use crate::text::shared;
+use std::cmp::Reverse;
+use std::io::ErrorKind;
 
 #[derive(Clone, Debug)]
 pub struct Note {
@@ -15,7 +19,7 @@ pub struct Note {
     pub modified: DateTime<Local>,
     /// The text: read only, so that the hash made of it stays the hash of it. The writes and the
     /// loglet of a save share it (BUDGET-1).
-    body: crate::text::shared::Shared,
+    body: shared::Shared,
     /// The hash of `body`: made with a note that the runtime reads, and by the runtime for a text
     /// of the model (`sums.rs`). A new text comes in a new note, so a draw of the note reads no
     /// text (BUDGET-1), and the note holds no cell that a draw fills (MODEL-3, B4D-4).
@@ -26,7 +30,7 @@ pub struct Note {
 
 impl Note {
     /// The note `path` with the title `title` and the text `body`, with no read of the file.
-    pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: impl Into<crate::text::shared::Shared>) -> Note {
+    pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: impl Into<shared::Shared>) -> Note {
         Note::made(path, title, created, modified, body.into()).hashed_now()
     }
 
@@ -41,7 +45,7 @@ impl Note {
     }
 
     /// The text of the note, shared with no copy.
-    pub fn shared_body(&self) -> &crate::text::shared::Shared {
+    pub fn shared_body(&self) -> &shared::Shared {
         &self.body
     }
 
@@ -101,7 +105,7 @@ impl Store {
         let (mut notes, mut busy) = (Vec::new(), Vec::new());
         let dir = match fs::read_dir(&self.dir) {
             Ok(d) => d,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((notes, busy)),
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok((notes, busy)),
             Err(e) => return Err(e).with_context(|| format!("cannot read {}", self.dir.display())),
         };
         for entry in dir {
@@ -114,7 +118,7 @@ impl Store {
                 }
             }
         }
-        notes.sort_by_key(|b| std::cmp::Reverse(b.modified));
+        notes.sort_by_key(|b| Reverse(b.modified));
         Ok((notes, busy))
     }
 
@@ -141,7 +145,7 @@ pub fn load(path: &Path) -> Result<Note> {
 /// The note of the file `path`, read under its lock in `locks`, so that a write of zendo is not
 /// halfway (WRITE-17).
 pub fn load_in(locks: &Path, path: &Path) -> Result<Note> {
-    note_of(path, String::from_utf8(crate::atomic::read(locks, path)?)?)
+    note_of(path, String::from_utf8(atomic::read(locks, path)?)?)
 }
 
 /// The file `path` is a file longer than `large` bytes: a large document, which zendo does not
@@ -152,7 +156,7 @@ pub fn larger_than(path: &Path, large: u64) -> bool {
 
 /// A read that a write of a second zendo kept from the file (S71-20).
 pub fn is_busy(error: &anyhow::Error) -> bool {
-    error.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::WouldBlock)
+    error.downcast_ref::<io::Error>().is_some_and(|e| e.kind() == ErrorKind::WouldBlock)
 }
 
 fn note_of(path: &Path, body: String) -> Result<Note> {
@@ -165,12 +169,12 @@ fn note_of(path: &Path, body: String) -> Result<Note> {
 
 impl Note {
     /// The note of the file `path` with the text `body`, changed last at `modified`: no read.
-    pub fn of(path: &Path, body: impl Into<crate::text::shared::Shared>, modified: DateTime<Local>) -> Note {
+    pub fn of(path: &Path, body: impl Into<shared::Shared>, modified: DateTime<Local>) -> Note {
         Note::unhashed(path, body.into(), modified).hashed_now()
     }
 
     /// The note of `of` with no hash of its text yet: the runtime makes it (`sums.rs`).
-    pub fn unhashed(path: &Path, body: crate::text::shared::Shared, modified: DateTime<Local>) -> Note {
+    pub fn unhashed(path: &Path, body: shared::Shared, modified: DateTime<Local>) -> Note {
         let (title, created) = name_of(path, &body);
         Note::made(path.to_path_buf(), title, created, modified, body)
     }
@@ -264,8 +268,8 @@ pub fn add_tag(tags: &mut Vec<String>, tag: String) {
 
 /// When the head of the checkout that holds `path` moved last: a commit, a checkout, a reset.
 /// Reads the files of git and starts no git.
-pub fn git_moved(path: &Path) -> Option<std::time::SystemTime> {
-    let dir = crate::repo::git_dir(&crate::repo::root(path)?)?;
+pub fn git_moved(path: &Path) -> Option<SystemTime> {
+    let dir = repo::git_dir(&repo::root(path)?)?;
     let modified = |file: &str| fs::metadata(dir.join(file)).and_then(|m| m.modified()).ok();
     modified("logs/HEAD").max(modified("HEAD"))
 }
@@ -274,7 +278,7 @@ pub fn git_moved(path: &Path) -> Option<std::time::SystemTime> {
 /// a main checkout or a worktree (ZENDO-9). A detached head gives its first 7 chars. Reads the
 /// files of git and starts no git (FILES-65).
 pub fn git_branch(path: &Path) -> Option<String> {
-    let dir = crate::repo::git_dir(&crate::repo::root(path)?)?;
+    let dir = repo::git_dir(&repo::root(path)?)?;
     let head = fs::read_to_string(dir.join("HEAD")).ok()?;
     let head = head.trim();
     let name = match head.strip_prefix("ref: refs/heads/") {

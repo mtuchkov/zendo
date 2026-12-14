@@ -4,6 +4,8 @@
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+use std::thread;
+use std::io::ErrorKind;
 
 /// What the check of a server finds.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,7 +42,7 @@ impl Programs for System {
         let (program, args) = command.split_first().ok_or("the entry has no install command")?;
         // The output goes to the terminal as it comes; no input, so the install waits for none.
         let status = Command::new(program).args(args).stdin(Stdio::null()).status().map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => format!("{program} is not installed"),
+            ErrorKind::NotFound => format!("{program} is not installed"),
             _ => format!("{program} does not start: {e}"),
         })?;
         if status.success() { Ok(()) } else { Err(format!("`{}` ended with {status}", command.join(" "))) }
@@ -57,7 +59,7 @@ fn version_command(program: &str) -> Command {
 
 /// Run `program --version` within the time limit: its success and its output, or the kind of the
 /// error that kept it from starting. A run past the limit is no success.
-fn run_version(program: &str) -> Result<(bool, String), std::io::ErrorKind> {
+fn run_version(program: &str) -> Result<(bool, String), ErrorKind> {
     let mut child = version_command(program).spawn().map_err(|e| e.kind())?;
     let started = Instant::now();
     while child.try_wait().map_err(|e| e.kind())?.is_none() {
@@ -66,7 +68,7 @@ fn run_version(program: &str) -> Result<(bool, String), std::io::ErrorKind> {
             let _ = child.wait();
             return Ok((false, format!("no answer in {} s", CHECK.as_secs())));
         }
-        std::thread::sleep(Duration::from_millis(20));
+        thread::sleep(Duration::from_millis(20));
     }
     let out = child.wait_with_output().map_err(|e| e.kind())?;
     Ok((out.status.success(), String::from_utf8_lossy(&[out.stderr, out.stdout].concat()).into_owned()))
@@ -85,11 +87,11 @@ fn rustup_missing(text: &str) -> bool {
 /// installed (`rustup_missing`): the install command brings both. Any other failure is of a server
 /// that is there, as one that does not know `--version`: an install would not help, so `--fix`
 /// does not run it again and again.
-fn judge(program: &str, run: Result<(bool, String), std::io::ErrorKind>) -> Server {
+fn judge(program: &str, run: Result<(bool, String), ErrorKind>) -> Server {
     let first = |text: &str| text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().to_string();
     match run {
         Ok((true, _)) => Server::Runs,
-        Err(std::io::ErrorKind::NotFound) => Server::Missing(format!("{program} is not installed")),
+        Err(ErrorKind::NotFound) => Server::Missing(format!("{program} is not installed")),
         Err(kind) => Server::Unclear(format!("{program} does not start: {kind}")),
         Ok((false, text)) if rustup_missing(&text) => Server::Missing(first(&text)),
         Ok((false, text)) => Server::Unclear(format!("`{program} --version` failed: {}", first(&text))),

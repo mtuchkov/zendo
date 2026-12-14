@@ -2,6 +2,8 @@
 use super::{
     Again, BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session,
 };
+use crate::board;
+use crate::board::FUSE;
 
 /// The commands among the outs of a step of the board.
 fn commands(out: &[Out]) -> Vec<&Cmd> {
@@ -83,8 +85,8 @@ fn the_board_runs_alone() {
 }
 
 /// A message of session `from` of the repository `r`: to `to`, or a task without a target.
-fn msg(id: &str, from: usize, to: Option<&str>, kind: crate::board::Kind) -> crate::board::Msg {
-    crate::board::Msg {
+fn msg(id: &str, from: usize, to: Option<&str>, kind: board::Kind) -> board::Msg {
+    board::Msg {
         id: id.into(),
         repo: "r".into(),
         from,
@@ -97,8 +99,8 @@ fn msg(id: &str, from: usize, to: Option<&str>, kind: crate::board::Kind) -> cra
     }
 }
 
-fn line(at: u64, m: crate::board::Msg) -> crate::board::Line {
-    crate::board::Line {
+fn line(at: u64, m: board::Msg) -> board::Line {
+    board::Line {
         at,
         ev: Event::Msg(m),
     }
@@ -145,13 +147,10 @@ fn requests(out: &[Out]) -> Vec<u64> {
 /// A board with a question of session 1 to session 2 and a task of session 1 without a target.
 fn question_and_task() -> BoardLink {
     let mut b = BoardLink::open("/board", "r".into());
-    let question = line(
-        1,
-        msg("q", 1, Some("session:2"), crate::board::Kind::Question),
-    );
+    let question = line(1, msg("q", 1, Some("session:2"), board::Kind::Question));
     b.update(Msg::Events(vec![
         question,
-        line(2, msg("t", 1, None, crate::board::Kind::Task)),
+        line(2, msg("t", 1, None, board::Kind::Task)),
     ]));
     b
 }
@@ -193,7 +192,7 @@ fn the_board_decides_its_deliveries() {
 #[test]
 fn the_fuse_holds_the_deliveries() {
     let mut b = question_and_task();
-    b.turns = crate::board::FUSE;
+    b.turns = FUSE;
     let held = |out: &[Out]| out.iter().filter(|o| matches!(o, Out::Held(2))).count();
     let first = tick(&mut b);
     assert!(
@@ -215,7 +214,7 @@ fn an_ask_gives_its_command_at_once() {
     let mut b = BoardLink::open("/board", "r".into());
     b.update(Msg::Events(vec![line(
         1,
-        msg("t", 1, None, crate::board::Kind::Task),
+        msg("t", 1, None, board::Kind::Task),
     )]));
     let request = b
         .update(Msg::Tick {
@@ -283,7 +282,7 @@ fn the_events_fold_in_order() {
     let mut b = BoardLink::open("/board", "r".into());
     b.update(Msg::Events(vec![line(
         1,
-        msg("a", 1, Some("session:2"), crate::board::Kind::Question),
+        msg("a", 1, Some("session:2"), board::Kind::Question),
     )]));
     let out = b.update(Msg::Tick {
         sessions: ready(),
@@ -295,11 +294,11 @@ fn the_events_fold_in_order() {
         .expect("the claim of a");
     b.update(Msg::Events(vec![line(
         2,
-        msg("b", 1, Some("session:3"), crate::board::Kind::Question),
+        msg("b", 1, Some("session:3"), board::Kind::Question),
     )]));
     b.update(Msg::Events(vec![line(
         3,
-        msg("c", 1, Some("session:4"), crate::board::Kind::Question),
+        msg("c", 1, Some("session:4"), board::Kind::Question),
     )]));
     assert_eq!(ids(&b), ["a", "b", "c"]);
     let won = b.update(Msg::Done {
@@ -318,24 +317,16 @@ fn the_events_fold_in_order() {
 #[test]
 fn the_restart_folds_from_the_start() {
     let mut b = BoardLink::open("/board", "r".into());
-    let a = || {
-        line(
-            1,
-            msg("a", 1, Some("session:2"), crate::board::Kind::Question),
-        )
-    };
+    let a = || line(1, msg("a", 1, Some("session:2"), board::Kind::Question));
     b.update(Msg::Events(vec![
         a(),
-        line(
-            2,
-            msg("b", 1, Some("session:3"), crate::board::Kind::Question),
-        ),
+        line(2, msg("b", 1, Some("session:3"), board::Kind::Question)),
     ]));
     b.update(Msg::Restart(vec![a()]));
     assert_eq!(ids(&b), ["a"], "the state of the new file alone");
     b.update(Msg::Events(vec![line(
         3,
-        msg("c", 1, Some("session:4"), crate::board::Kind::Question),
+        msg("c", 1, Some("session:4"), board::Kind::Question),
     )]));
     assert_eq!(ids(&b), ["a", "c"]);
 }
@@ -348,7 +339,7 @@ fn a_late_answer_of_an_old_ticket_is_dropped() {
     let mut b = BoardLink::open("/board", "r".into());
     b.update(Msg::Events(vec![line(
         1,
-        msg("a", 1, Some("session:2"), crate::board::Kind::Question),
+        msg("a", 1, Some("session:2"), board::Kind::Question),
     )]));
     assert!(
         b.update(Msg::Done {
@@ -405,7 +396,7 @@ fn the_choice_goes_again_one_time_after_a_failure() {
     let mut b = BoardLink::open("/board", "r".into());
     b.update(Msg::Events(vec![line(
         1,
-        msg("t", 1, None, crate::board::Kind::Task),
+        msg("t", 1, None, board::Kind::Task),
     )]));
     let request = b
         .update(Msg::Tick {

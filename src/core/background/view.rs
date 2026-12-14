@@ -2,11 +2,13 @@
 //! a `×` to stop each process, and under `⏷` the list of all of them (docs/zendo/background.md:
 //! BG-1, BG-3, BG-8, BG-11, BG-12).
 use super::{Background, Bg, ran, since};
+use crate::procs;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
+use std::iter;
 use std::time::Instant;
 
 /// For each process: the column of its name, of its `×`, after its `×`, and its process group.
@@ -58,7 +60,7 @@ impl Background {
             Vec::new()
         };
         let mut buttons = Vec::new();
-        let all = std::iter::once(first).chain(open).enumerate();
+        let all = iter::once(first).chain(open).enumerate();
         for (y, (text, spots)) in all.take(area.height as usize) {
             let row = Rect {
                 y: area.y + y as u16,
@@ -102,7 +104,7 @@ impl Background {
             };
             // ` · `, the spaces around the time, and `×`.
             let fixed = 3 + 1 + time.len() + 1 + 1;
-            let full = crate::procs::short(&b.label);
+            let full = procs::short(&b.label);
             let room = w.saturating_sub(s.chars().count() + fixed + more);
             // The first process shows also in a narrow line, cut short; the next ones only with
             // room.

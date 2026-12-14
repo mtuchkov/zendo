@@ -4,7 +4,10 @@
 use super::{
     App, Cmd, Commands, Focus, KeyEvent, Overlay, PasteInto, PathBuf, Pointed, Target, held,
 };
+use crate::core::app::{info, input, library, rekey as app_rekey, work};
 use crate::core::base_pick::{Label, Msg, Out};
+use crate::core::{base_pick, rekey as core_rekey};
+use crate::keys::{FieldAct, ListAct, QuestionAct};
 
 /// The name of the worktree changed view in the head of the tree, while the view shows.
 fn label(app: &App) -> Option<Label> {
@@ -21,8 +24,8 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let on = p.on(&Target::TreeBase);
     base_msg(app, cmds, Msg::Click(label(app).filter(|_| on)));
     if on {
-        crate::core::app::rekey::rekey_msg(app, cmds, crate::core::rekey::Msg::NoButton);
-        crate::core::app::input::focus_on(app, cmds, Focus::Tree);
+        app_rekey::rekey_msg(app, cmds, core_rekey::Msg::NoButton);
+        input::focus_on(app, cmds, Focus::Tree);
     }
     on
 }
@@ -49,11 +52,8 @@ pub(super) fn click_window(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 
 /// A key in the window: the field takes the keys of `[textbox]` (TEXT-1).
 pub(super) fn key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    let field = app.keys.get::<crate::keys::FieldAct>(&k).map(|a| a.name());
-    let (list, answer) = (
-        app.keys.get::<crate::keys::ListAct>(&k),
-        app.keys.get::<crate::keys::QuestionAct>(&k),
-    );
+    let field = app.keys.get::<FieldAct>(&k).map(|a| a.name());
+    let (list, answer) = (app.keys.get::<ListAct>(&k), app.keys.get::<QuestionAct>(&k));
     base_msg(
         app,
         cmds,
@@ -90,16 +90,13 @@ pub(crate) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
                 });
             }
             Out::SetBase { dir, name } => {
-                crate::core::app::info::flash(
+                info::flash(
                     app,
-                    format!(
-                        "worktree Δ vs {}",
-                        crate::core::base_pick::Found::short(&name)
-                    ),
+                    format!("worktree Δ vs {}", base_pick::Found::short(&name)),
                 );
                 set_base(app, cmds, dir, name);
             }
-            Out::Flash(text) => crate::core::app::info::flash(app, text),
+            Out::Flash(text) => info::flash(app, text),
         }
     }
 }
@@ -111,9 +108,9 @@ fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
     let Some(worktree) = super::tree::set_base(app, cmds, dir, name) else {
         return;
     };
-    crate::core::app::work::base_moved(app, cmds);
+    work::base_moved(app, cmds);
     if worktree {
-        crate::core::app::library::recap_again(app, cmds);
+        library::recap_again(app, cmds);
     }
 }
 

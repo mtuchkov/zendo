@@ -5,6 +5,8 @@ use crate::docs::grep::{Ask, Hit, Snippet};
 use grep_regex::RegexMatcher;
 use grep_searcher::{Searcher, sinks::UTF8};
 use std::path::Path;
+use crate::docs::{notes, search_lines as docs_search_lines};
+use std::slice;
 
 /// The hit of the file `p` for the ask and its marks; `md`: the file is markdown.
 pub(super) fn search_file(searcher: &mut Searcher, matcher: &RegexMatcher, (ask, mark): (&Ask, Option<&regex::Regex>), p: &Path, md: bool) -> Option<Hit> {
@@ -44,8 +46,8 @@ fn any_match(searcher: &mut Searcher, matcher: &RegexMatcher, p: &Path) -> bool 
 
 /// A query across lines, with the search of lines of `docs::search` on the text from the disk.
 fn search_lines(q: &str, p: &Path, mark: Option<&regex::Regex>, md: bool) -> Option<Hit> {
-    let note = crate::docs::notes::load(p).ok()?;
-    let group = crate::docs::search_lines::search(std::slice::from_ref(&note), q).into_iter().next()?;
+    let note = notes::load(p).ok()?;
+    let group = docs_search_lines::search(slice::from_ref(&note), q).into_iter().next()?;
     let lines: Vec<&str> = note.body().lines().collect();
     let snippets = group.snippets.into_iter().map(|s| snippet(s.line, lines.get(s.line).copied().unwrap_or(&s.text), mark, md)).collect();
     Some(Hit { path: p.to_path_buf(), count: group.count, exact: false, snippets })
@@ -57,7 +59,7 @@ fn line_matches(ask: &Ask, line: &str) -> (bool, bool) {
         Ask::Text { .. } | Ask::Lines(_) => (true, false),
         Ask::Tag(w) => {
             let w = w.to_lowercase();
-            (crate::docs::notes::tags_in(line).iter().any(|t| t.to_lowercase().starts_with(&w)), false)
+            (notes::tags_in(line).iter().any(|t| t.to_lowercase().starts_with(&w)), false)
         }
         Ask::Id { word, patterns } => {
             let w = word.to_lowercase();

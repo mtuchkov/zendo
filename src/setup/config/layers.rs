@@ -13,6 +13,9 @@ pub use super::file_choice::{changed, declined_over_run, file_for_in, file_for_p
 pub use super::repo_file::Sources;
 
 pub use super::parts::OWN;
+use crate::atomic;
+use std::sync::OnceLock;
+use toml::de;
 
 /// A strict setting with an error: the file, and its problem.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,7 +66,7 @@ impl Layered {
 }
 
 /// The files of this run of zendo over the config: `UserConfig::load` reads them.
-static RUN: std::sync::OnceLock<Sources> = std::sync::OnceLock::new();
+static RUN: OnceLock<Sources> = OnceLock::new();
 
 /// Use the files of `sources` for the rest of this run (PROFILE-11, REPO-1).
 pub fn use_sources(sources: Sources) {
@@ -137,7 +140,7 @@ pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserCon
                 None => drop(mine.remove(k)),
             }
         }
-        let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
+        let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: de::Error| e.to_string())?;
         Ok(Some(mine.edited(bytes.as_deref(), &own)?))
     })
 }
@@ -171,7 +174,7 @@ pub fn load(config: &Path, name: Option<&str>) -> Layered {
 
 /// The settings of a run with the files of `sources` over the config file `config` (REPO-1).
 pub fn load_run(config: &Path, sources: &Sources) -> Layered {
-    load_in(&crate::atomic::user_locks(), config, sources)
+    load_in(&atomic::user_locks(), config, sources)
 }
 
 /// As `load_run`, with the files read under their locks in `locks` (WRITE-17, A3R-21): the config,

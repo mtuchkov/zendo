@@ -7,6 +7,8 @@
 //! leaves the explanation its row (A7R-30).
 use super::{App, Block, Clear, Color, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
 use crate::core::conflicts::Row;
+use crate::core::conflicts;
+use crate::core::app::{conflict, info};
 
 /// The widest the question gets.
 const WIDTH: u16 = 72;
@@ -26,10 +28,10 @@ fn wrapped(width: u16, text: &str, color: Color, fill: bool) -> Vec<Line<'static
 
 /// The rows of the words of the question and of the explanation, `width` wide.
 fn texts(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, Vec<Line<'static>>) {
-    let words = wrapped(width, &crate::core::app::conflict::question(app).1, t.fg, false);
+    let words = wrapped(width, &conflict::question(app).1, t.fg, false);
     // One cell stays free for the "…" of a cut. The explanation can get one row: a long token of
     // the answer, as Chinese text is, starts on the row of the name.
-    let explanation = crate::core::app::conflict::explanation(app).map(|text| wrapped(width.saturating_sub(1), &text, t.ext.doc, true));
+    let explanation = conflict::explanation(app).map(|text| wrapped(width.saturating_sub(1), &text, t.ext.doc, true));
     (words, explanation.unwrap_or_default())
 }
 
@@ -115,14 +117,14 @@ fn split_now(app: &App, t: &Theme, r: Rect) -> Split {
 /// The rows of the list of the question on the screen as it is now, for the keys that move it
 /// (S77-1, S77-3).
 pub(crate) fn conflict_list_room(app: &App) -> usize {
-    let t = *crate::core::app::info::theme(app);
+    let t = *info::theme(app);
     split_now(app, &t, conflict_rect(app, &t, Rect::new(0, 0, app.screen.width, app.screen.height))).list
 }
 
 /// The question in the area `r`; the rects of the two answers, and of the button that asks the
 /// agent to explain the lost changes when it shows (WRITE-20).
 pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> (Option<(Rect, Rect)>, Option<Rect>) {
-    let keep = crate::core::app::conflict::question(app).0;
+    let keep = conflict::question(app).0;
     let (yes, no) = super::overlays::answers(app, &keep, "keep the file");
     f.render_widget(Clear, r);
     let block = Block::bordered().title(" two versions ").border_style(Style::new().fg(t.ext.doc)).style(Style::new().bg(t.panel));
@@ -164,7 +166,7 @@ fn fitted(mut lines: Vec<Line<'static>>, room: usize, color: Color) -> Vec<Line<
 /// The rows of the list that show in `room` rows from `scroll`, each cut to `width` cells, with
 /// the rows of more that count the rows that do not show (S77-2).
 fn list(t: &Theme, rows: &[(Row, String)], room: usize, scroll: usize, width: usize) -> Vec<Line<'static>> {
-    let w = crate::core::conflicts::window(rows.len(), room, scroll);
+    let w = conflicts::window(rows.len(), room, scroll);
     let style = |row: Row| Style::new().fg(match row {
         Row::At => t.dim,
         Row::Lost => t.del,

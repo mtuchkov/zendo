@@ -7,6 +7,8 @@ use std::io::{self, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
+use crate::atomic;
+use std::os::unix::fs as unix_fs;
 
 /// A copy of a note changed this recently gets a time that no note has (`put`): the clock of a
 /// file system can give two writes of one note the same time.
@@ -39,7 +41,7 @@ fn entries(root: &Path) -> Vec<(PathBuf, FileType)> {
         .filter_entry(move |e| e.file_name() != ".git" && !nested(e))
         .build()
         .flatten()
-        .filter(|e| e.depth() > 0 && !crate::atomic::is_backup(e.path()))
+        .filter(|e| e.depth() > 0 && !atomic::is_backup(e.path()))
         .filter_map(|e| Some((e.path().strip_prefix(root).ok()?.to_path_buf(), e.file_type()?)))
         .collect()
 }
@@ -92,16 +94,16 @@ fn copy(real: &Path, stage: &Path, kind: &FileType, locks: &Path) -> io::Result<
             target => target?,
         };
         found(remove(stage))?;
-        return std::os::unix::fs::symlink(target, stage);
+        return unix_fs::symlink(target, stage);
     }
     if !kind.is_file() {
         return Ok(());
     }
-    let Some(held) = crate::atomic::hold(locks, real)? else {
+    let Some(held) = atomic::hold(locks, real)? else {
         return Ok(());
     };
     // Under the lock no write runs: a backup beside the note is of a write that did not end.
-    if fs::symlink_metadata(crate::atomic::backup_for(real)).is_ok() {
+    if fs::symlink_metadata(atomic::backup_for(real)).is_ok() {
         return Ok(());
     }
     let read = fs::read(real).and_then(|bytes| Ok((bytes, fs::metadata(real)?)));

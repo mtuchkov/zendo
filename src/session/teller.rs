@@ -13,6 +13,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
+use rustix::termios::tcgetpgrp;
+use tokio::sync::Notify;
+#[cfg(test)]
+use std::sync::mpsc;
+#[cfg(test)]
+use std::sync::atomic::AtomicUsize;
 
 /// The id of a terminal: a change goes to the terminal of its id, not to a later one in its slot.
 pub type Id = u64;
@@ -30,7 +36,7 @@ const READ_ANYWAY: u32 = 10;
 pub struct Tell {
     pub id: Id,
     pub to: Sender<(Id, Change)>,
-    pub wake: Arc<tokio::sync::Notify>,
+    pub wake: Arc<Notify>,
 }
 
 impl Tell {
@@ -46,7 +52,7 @@ impl Tell {
     /// A terminal of a test whose changes go nowhere.
     #[cfg(test)]
     pub fn nowhere() -> Tell {
-        Tell { id: 0, to: std::sync::mpsc::channel().0, wake: Arc::default() }
+        Tell { id: 0, to: mpsc::channel().0, wake: Arc::default() }
     }
 }
 
@@ -73,7 +79,7 @@ pub struct Teller {
     result: (Option<Instant>, Option<Output>),
     /// The looks that ended, with their changes sent: a test counts them.
     #[cfg(test)]
-    done: Arc<std::sync::atomic::AtomicUsize>,
+    done: Arc<AtomicUsize>,
 }
 
 impl Teller {
@@ -84,7 +90,7 @@ impl Teller {
 
     /// The count of the looks that ended, with their changes sent.
     #[cfg(test)]
-    pub fn looks(&self) -> Arc<std::sync::atomic::AtomicUsize> {
+    pub fn looks(&self) -> Arc<AtomicUsize> {
         Arc::clone(&self.done)
     }
 
@@ -128,7 +134,7 @@ impl Teller {
 
     /// A shell runs a command: the foreground process group of the terminal is not the shell.
     fn busy(&self, file: &OwnedFd) -> bool {
-        let group = self.shell.then(|| rustix::termios::tcgetpgrp(file).ok()).flatten();
+        let group = self.shell.then(|| tcgetpgrp(file).ok()).flatten();
         group.zip(self.pid).is_some_and(|(group, pid)| i64::from(group.as_raw_nonzero().get()) != i64::from(pid))
     }
 

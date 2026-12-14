@@ -8,6 +8,8 @@ use crate::docs::tree::{Made, Scan, Scanned, Want, named_of, notes_of};
 use crate::setup::sync::git;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use crate::atomic;
+use std::{fs, mem};
 
 /// Git in a worktree gets this long.
 const LIMIT: Duration = Duration::from_secs(5);
@@ -75,7 +77,7 @@ pub(crate) fn base(wt: &Path, to: Option<&str>) -> Result<String, String> {
 fn untracked(wt: &Path) -> Result<Vec<String>, String> {
     // `-z`: each path as it is, also with a tab, a quote or a new line in it.
     let out = git(wt, &[PLAIN[0], PLAIN[1], "ls-files", "-z", "--others", "--exclude-standard"], LIMIT)?;
-    Ok(out.split('\0').filter(|l| !l.is_empty() && !crate::atomic::is_backup(Path::new(l))).map(str::to_string).collect())
+    Ok(out.split('\0').filter(|l| !l.is_empty() && !atomic::is_backup(Path::new(l))).map(str::to_string).collect())
 }
 
 /// The changes of `git diff --raw -z`: `:<old mode> <new mode> <old id> <new id> <status>`, then
@@ -109,7 +111,7 @@ fn with_new(mut out: Vec<Change>, new: Vec<String>) -> Vec<Change> {
     for rel in new.into_iter().map(PathBuf::from) {
         match out.iter().position(|c| c.rel == rel) {
             Some(i) => {
-                if let ChangeKind::MovedTo(to) = std::mem::replace(&mut out[i].kind, ChangeKind::Added) {
+                if let ChangeKind::MovedTo(to) = mem::replace(&mut out[i].kind, ChangeKind::Added) {
                     out.iter_mut().filter(|c| c.rel == to).for_each(|c| c.kind = ChangeKind::Added);
                 }
             }
@@ -129,7 +131,7 @@ const NO_BACKUPS: &str = ":(exclude,glob)**/*~~";
 /// (FILES-93), none for `default_base`.
 pub fn changes(wt: &Path, to: Option<&str>) -> Result<Vec<Change>, String> {
     let mut out = changes_at(wt, Some(&base(wt, to)?))?;
-    out.retain(|c| !crate::atomic::is_backup(&c.rel));
+    out.retain(|c| !atomic::is_backup(&c.rel));
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     out.dedup_by(|a, b| a.rel == b.rel);
     Ok(out)
@@ -158,7 +160,7 @@ pub fn diff(wt: &Path, max: usize, to: Option<&str>) -> String {
     let args = [PLAIN[0], PLAIN[1], "diff", "--no-renames", "--submodule=diff", &base, "--", ".", NO_BACKUPS];
     let mut out = git(wt, &args, LIMIT).unwrap_or_default();
     for f in untracked(wt).unwrap_or_default() {
-        let text = std::fs::read_to_string(wt.join(&f)).unwrap_or_default();
+        let text = fs::read_to_string(wt.join(&f)).unwrap_or_default();
         out.push_str(&format!("\n--- new file {f}\n{text}"));
         if out.len() >= max {
             break;

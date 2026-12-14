@@ -1,8 +1,12 @@
 //! Delete, rename and move a file, from the file tree or the notes list. The files do the work on
 //! disk; the thread and the session of the file follow through an `Out`.
 use super::{FilePrompt, Library, Out};
-use crate::core::shared::FileOp;
+use crate::core::shared::{FileOp, rank};
+use crate::docs::notes;
+use crate::keys::QuestionAct;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use std::collections::HashMap;
+use std::iter;
 use std::path::{Path, PathBuf};
 
 impl Library {
@@ -33,7 +37,7 @@ impl Library {
     pub(super) fn key_prompt(
         &mut self,
         k: KeyEvent,
-        act: Option<crate::keys::QuestionAct>,
+        act: Option<QuestionAct>,
         root: &Path,
     ) -> Option<Out> {
         let mut prompt = self.prompt.take()?;
@@ -41,16 +45,14 @@ impl Library {
         self.prompt_why = None;
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
-                (FilePrompt::Delete(rel), Some(crate::keys::QuestionAct::Yes)) => {
-                    self.delete(root, rel)
-                }
+                (FilePrompt::Delete(rel), Some(QuestionAct::Yes)) => self.delete(root, rel),
                 _ => None,
             };
         };
         match (k.code, act) {
             (KeyCode::Esc, _) => return None,
-            (_, Some(crate::keys::QuestionAct::Ok)) => return self.finish(prompt, root),
-            (_, Some(crate::keys::QuestionAct::Complete)) => {
+            (_, Some(QuestionAct::Ok)) => return self.finish(prompt, root),
+            (_, Some(QuestionAct::Complete)) => {
                 if let Some(t) = complete_folder(&self.folders, text.text()) {
                     text.set(&t);
                 }
@@ -197,7 +199,7 @@ impl Library {
         date: chrono::NaiveDate,
         known: impl Fn(&Path) -> bool,
     ) -> PathBuf {
-        let slug = Some(crate::docs::notes::slug(title))
+        let slug = Some(notes::slug(title))
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "note".to_string());
         let base = format!("{}-{slug}", date.format("%Y-%m-%d"));
@@ -205,8 +207,7 @@ impl Library {
         // worktree or of another program, can have the name: the runtime then gives the new
         // note the next free name (`Msg::NotePlaced`).
         let taken = |path: &Path| self.notes().iter().any(|n| n.path == path) || known(path);
-        let names =
-            std::iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
+        let names = iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
         names
             .map(|name| dir.join(name))
             .find(|path| !taken(path))
@@ -227,9 +228,7 @@ pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
         return None;
     }
     let names = folders.get(parent)?.as_ref()?;
-    let best = crate::core::shared::rank::rank(names, part)
-        .into_iter()
-        .next()?;
+    let best = rank::rank(names, part).into_iter().next()?;
     let best = best.display();
     Some(if parent.is_empty() {
         format!("{best}/")
@@ -240,7 +239,7 @@ pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
 
 /// The folders in each folder of the repository that a question about a file asked for; none:
 /// the answer of the runtime has not come.
-pub(crate) type Folders = std::collections::HashMap<String, Option<Vec<PathBuf>>>;
+pub(crate) type Folders = HashMap<String, Option<Vec<PathBuf>>>;
 
 impl Library {
     /// The folder of the typed path of the open question, when the model does not know its

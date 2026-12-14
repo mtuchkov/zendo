@@ -9,6 +9,7 @@ pub use terminals::Terminals;
 use crate::session::{Command, Message, News, Snap};
 use std::path::PathBuf;
 use std::time::Instant;
+use std::collections::BTreeMap;
 
 /// What the model asks of the service of the terminals. `n` is a slot: an agent session, or
 /// `shell(i)` for terminal `i`. A size is rows, columns.
@@ -17,10 +18,10 @@ pub enum TermCmd {
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`; `env`: the variables of the agents (ENV-1).
     /// `zid`: the zendo session of the slot, whose MCP server it gets (SESSIONS-21, FORK-20).
-    Open { n: usize, zid: usize, command: crate::session::Command, env: std::collections::BTreeMap<String, String>, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
+    Open { n: usize, zid: usize, command: Command, env: BTreeMap<String, String>, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
     /// Start the shell of terminal `i`; `shell`: its program, `env`: the variables of the agents
     /// for a shell (ENV-5), `home`: its home directory.
-    OpenShell { i: usize, root: PathBuf, shell: Option<String>, env: std::collections::BTreeMap<String, String>, home: Option<PathBuf>, size: (u16, u16) },
+    OpenShell { i: usize, root: PathBuf, shell: Option<String>, env: BTreeMap<String, String>, home: Option<PathBuf>, size: (u16, u16) },
     /// Input for the program of slot `n`.
     Write { n: usize, bytes: Vec<u8> },
     /// Paste `text` into the program of slot `n`, bracketed where the program asks for it.

@@ -1,6 +1,8 @@
 //! What the library of documents tells the root (COMP-3, ADR 0008): one router for each of its
 //! out-messages.
 use super::{App, Cmd, Commands};
+use crate::core::app::read::large;
+use crate::core::app::{files, files_open, info, library, worktree};
 use crate::core::library::Out;
 
 /// What the library tells the root: a flash, a file op, and what a file that went, moved or came
@@ -9,7 +11,7 @@ use crate::core::library::Out;
 pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
     use crate::core::app::files_apply as apply;
     match out {
-        Out::Flash(text) => crate::core::app::info::flash(app, text),
+        Out::Flash(text) => info::flash(app, text),
         Out::Deleted(key) => apply::file_deleted(app, cmds, key),
         // FILES-87: the tree pairs the two places of a move that the runtime did.
         Out::Moved { old, target, done } => {
@@ -18,24 +20,22 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
         }
         Out::MadeFile(path) => apply::file_made(app, cmds, path),
         Out::Open { ticket, path, text } => {
-            crate::core::app::files_open::open_document(app, cmds, ticket, path, text)
+            files_open::open_document(app, cmds, ticket, path, text)
         }
-        Out::Shown { write } => crate::core::app::files_open::shown(app, cmds, write),
+        Out::Shown { write } => files_open::shown(app, cmds, write),
         // The open document shows again at its top (DOC-9).
-        Out::Again => crate::core::app::files_open::after_open(app, cmds),
+        Out::Again => files_open::after_open(app, cmds),
         // A new file that shows already takes write mode now (FILES-19).
-        Out::WriteNow => crate::core::app::files::start_write(app, cmds, false),
+        Out::WriteNow => files::start_write(app, cmds, false),
         // A file that could not be read shows why, and `i` starts no new note over it (FAIL-6,
         // S71-21).
         Out::Unreadable { path, why } => {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             let said = format!("{name}: {why}");
-            crate::core::app::library::refused(app, cmds, path, why);
-            crate::core::app::info::flash(app, said);
+            library::refused(app, cmds, path, why);
+            info::flash(app, said);
         }
-        Out::Large { path, budget } => {
-            crate::core::app::read::large::opened(app, cmds, path, budget)
-        }
+        Out::Large { path, budget } => large::opened(app, cmds, path, budget),
         Out::File(op) => apply::file_op(app, cmds, op),
         // The model follows the file since it asked for the move (`move_file`).
         Out::Followed { old, target } => {
@@ -44,13 +44,13 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
         }
         Out::Refused { op, refusal } => apply::file_refused(app, cmds, op, refusal),
         Out::Loaded => apply::notes_came(app, cmds),
-        Out::Seen(changed) => crate::core::app::files::seen_changed(app, cmds, changed),
+        Out::Seen(changed) => files::seen_changed(app, cmds, changed),
         Out::WorktreeDiff {
             wt,
             diff,
             name,
             base,
-        } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
+        } => worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         // The callers of the watches, of the branches, of the held key, of the place and of a step
         // through the notes read them (`library::watch`, `library::branches`,
         // `library::peek_hold`, `library::peek_key`, `library::peek_tick`, `library::take_place`,
@@ -68,14 +68,14 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
         // FILES-17: the text view shows a new folder.
         Out::MadeFolder(path) => {
             super::tree::folder_made(app, cmds);
-            crate::core::app::info::scan_tree(app, cmds);
+            info::scan_tree(app, cmds);
             let rel = path
                 .strip_prefix(&app.cfg.root)
                 .unwrap_or(&path)
                 .to_path_buf();
             super::tree::reveal(app, cmds, rel.clone());
             let made = format!("made {}/ · the text view shows it", rel.display());
-            crate::core::app::info::flash(app, made);
+            info::flash(app, made);
         }
     }
 }

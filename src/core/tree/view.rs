@@ -1,10 +1,11 @@
 //! What the screen draws of the file tree, as data (VIEW-1): the root and the screen read the tree
 //! only through this view and through its messages (COMP-2, COMP-3; docs/zendo/files/files.md).
 use super::FileTree;
+use crate::docs::tree;
 use crate::docs::tree::{ChangeKind, Kind, Row};
 use crate::text::field::Field;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -12,8 +13,8 @@ use std::time::Instant;
 pub struct View<'a> {
     /// The view that shows, and each view of the strip with whether the session can show it
     /// (FILES-4, FILES-70, FILES-82).
-    pub view: crate::docs::tree::View,
-    pub views: Vec<(crate::docs::tree::View, bool)>,
+    pub view: tree::View,
+    pub views: Vec<(tree::View, bool)>,
     /// A worktree view shows: the foot shows the recap of the worktree (FILES-28).
     pub worktree_view: bool,
     /// The names show their extension: the text view and the worktree views, where files of every
@@ -67,7 +68,7 @@ pub struct View<'a> {
     pub error: Option<&'a str>,
     /// The scan that the source of the tree does again (SUB-3); the tree was never filled, or has to
     /// fill again; the number of the answers of the walks (TABS-22).
-    pub watched: Option<&'a crate::docs::tree::Scan>,
+    pub watched: Option<&'a tree::Scan>,
     pub stale: bool,
     pub walks: u64,
 }
@@ -87,7 +88,7 @@ impl FileTree {
     pub fn view(&self) -> View<'_> {
         let rows = self.tree.rows();
         let (about, rules) = self.tree.said_of_selected();
-        let changed = self.tree.view == crate::docs::tree::View::WorktreeChanged;
+        let changed = self.tree.view == tree::View::WorktreeChanged;
         View {
             view: self.tree.view,
             views: self
@@ -97,8 +98,7 @@ impl FileTree {
                 .map(|v| (v, self.tree.can_show(v)))
                 .collect(),
             worktree_view: self.tree.view.is_worktree(),
-            extensions: self.tree.view == crate::docs::tree::View::Text
-                || self.tree.view.is_worktree(),
+            extensions: self.tree.view == tree::View::Text || self.tree.view.is_worktree(),
             hint_until: self.tree.hint_until,
             sel: self.tree.sel,
             scroll: self.tree.scroll,
@@ -144,11 +144,7 @@ impl FileTree {
         let Some(r) = row else { return String::new() };
         let dir = match r.kind {
             Kind::Dir { .. } => r.rel.clone(),
-            Kind::File | Kind::Head => r
-                .rel
-                .parent()
-                .map(std::path::Path::to_path_buf)
-                .unwrap_or_default(),
+            Kind::File | Kind::Head => r.rel.parent().map(Path::to_path_buf).unwrap_or_default(),
         };
         let s = dir.display().to_string();
         if s.is_empty() { s } else { format!("{s}/") }

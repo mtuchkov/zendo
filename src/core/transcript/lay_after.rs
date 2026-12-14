@@ -8,6 +8,8 @@ use crate::core::shared::{Item, ToolUse};
 use crate::text::ink::{Hue, Ink, Piece, Place, Row, piece};
 use crate::text::markdown;
 use std::time::{Duration, Instant};
+use crate::session as crate_session;
+use std::iter;
 
 /// The phases of a spinner, one each 300 ms.
 const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
@@ -138,7 +140,7 @@ fn cut(text: String, max: usize) -> String {
     if text.chars().count() <= max {
         return text;
     }
-    text.chars().take(max.saturating_sub(1)).chain(std::iter::once('…')).collect()
+    text.chars().take(max.saturating_sub(1)).chain(iter::once('…')).collect()
 }
 
 /// The last step of the turn that has not ended: the index of the items names its run, with no
@@ -187,7 +189,7 @@ fn with_labels(text: &str) -> String {
 /// The state of a Claude Code session: what it does, with a spinner while it works that turns
 /// since `born` (zendo started), and the key of the action `key` that shows it, whose name the
 /// draw fills from the keymap (SESSIONS-20, KEYMAP-11).
-pub(crate) fn session(cli: &str, state: crate::session::State, born: Option<Instant>, key: Option<&'static str>) -> Row {
+pub(crate) fn session(cli: &str, state: crate_session::State, born: Option<Instant>, key: Option<&'static str>) -> Row {
     use crate::session::State;
     let dim = Ink::of(Hue::Dim);
     let mut parts = match state {

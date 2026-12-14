@@ -49,9 +49,14 @@ pub(crate) mod tree_watcher;
 mod tree_watching;
 mod uncovered;
 mod write_locked;
+use crate::core::app;
+use crate::setup::doctor;
 /// The folders of the tests: a test helper of the crate, not of the runtime; the integration
 /// tests name it here.
 pub use crate::test_folder;
+use crate::text::editor::DateFormat;
+use std::env;
+use std::sync::atomic::{AtomicU64, Ordering};
 pub mod tty;
 mod writer;
 
@@ -62,8 +67,8 @@ pub use executor::{EXIT_LIMIT, Executor};
 /// The cache of the view is shared by the apps of a thread, and keeps the results of each apart
 /// by it (VIEW-6).
 pub fn app_identity() -> u64 {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 /// The facts of the machine that the core shows: the runtime reads them once, at the start. The
@@ -71,9 +76,9 @@ pub fn app_identity() -> u64 {
 /// the locks of the user (`main`); the test driver sets the folder of the locks of its context
 /// (`Driver::on_machine`), so each start reads the keymap under a lock (WRITE-17, A3R-100,
 /// A3R-110, A3R-120).
-pub fn machine() -> crate::core::app::Machine {
-    crate::core::app::Machine {
-        version: crate::setup::doctor::help_version(),
+pub fn machine() -> app::Machine {
+    app::Machine {
+        version: doctor::help_version(),
         dates: system_dates(),
         ..Default::default()
     }
@@ -82,10 +87,10 @@ pub fn machine() -> crate::core::app::Machine {
 /// The format of the dates of the locale of the system: the first of `LC_ALL`, `LC_TIME` and
 /// `LANG` that is set and not empty (TEXT-15). The runtime reads the environment; `text` only
 /// turns the name of the locale into a format (CORE-1).
-pub fn system_dates() -> crate::text::editor::DateFormat {
+pub fn system_dates() -> DateFormat {
     let var = ["LC_ALL", "LC_TIME", "LANG"]
         .into_iter()
-        .filter_map(|v| std::env::var(v).ok())
+        .filter_map(|v| env::var(v).ok())
         .find(|v| !v.is_empty());
-    crate::text::editor::DateFormat::from_locale(&var.unwrap_or_default())
+    DateFormat::from_locale(&var.unwrap_or_default())
 }

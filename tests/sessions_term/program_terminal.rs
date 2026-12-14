@@ -5,32 +5,37 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
 use crate::common;
+use std::{env, fs, mem, thread};
+use std::fs::Permissions;
+use std::sync::atomic::{AtomicBool, Ordering};
+use zendo::telemetry;
+use zendo::runtime::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 
 /// A folder of its own for the test, with a repository and the folders of the user; what an
 /// earlier run left is gone.
 fn place(name: &str) -> (PathBuf, PathBuf) {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-program-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-program-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
     let root = dir.join("repo");
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
     // A repository as git sees one, with no program: `HEAD`, `objects` and `refs` (ZENDO-8).
-    std::fs::create_dir_all(root.join(".git/objects")).unwrap();
-    std::fs::create_dir_all(root.join(".git/refs")).unwrap();
-    std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    std::fs::write(root.join(NOTE), "# A\n\nfirst line\n").unwrap();
+    fs::create_dir_all(root.join(".git/objects")).unwrap();
+    fs::create_dir_all(root.join(".git/refs")).unwrap();
+    fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(root.join(NOTE), "# A\n\nfirst line\n").unwrap();
     // No music, no sound, no tips and no telemetry: the test is silent and asks no question.
-    std::fs::create_dir_all(dir.join("home/.zendo")).unwrap();
+    fs::create_dir_all(dir.join("home/.zendo")).unwrap();
     // The user `tester` trusts the folder of the test, so zendo asks nothing at the start (TRUST-2).
     let config = format!("music = false\nsound = false\ntips = false\nstats = false\ntrusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n", dir.display());
-    std::fs::write(dir.join("home/.zendo/config.toml"), config).unwrap();
+    fs::write(dir.join("home/.zendo/config.toml"), config).unwrap();
     (dir, root)
 }
 
@@ -44,10 +49,10 @@ struct Program {
     wrote: Arc<Mutex<Vec<u8>>>,
     /// The terminal reads what the program writes; when false, the writes of the program block.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    reads: Arc<(Mutex<bool>, std::sync::Condvar)>,
+    reads: Arc<(Mutex<bool>, Condvar)>,
     /// The terminal read the end of the output: the program and each process that it started
     /// closed the terminal.
-    read_all: Arc<std::sync::atomic::AtomicBool>,
+    read_all: Arc<AtomicBool>,
 }
 
 /// zendo without an agent in a terminal of 120 by 40, in `root`.
@@ -88,10 +93,10 @@ fn in_terminal(command: CommandBuilder, reads: bool) -> Program {
     let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
     let wrote = Arc::new(Mutex::new(Vec::new()));
     let (mut reader, seen, all) = (pair.master.try_clone_reader().unwrap(), screen.clone(), wrote.clone());
-    let reads = Arc::new((Mutex::new(reads), std::sync::Condvar::new()));
-    let read_all = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let reads = Arc::new((Mutex::new(reads), Condvar::new()));
+    let read_all = Arc::new(AtomicBool::new(false));
     let (read_on, at_end) = (Arc::clone(&reads), Arc::clone(&read_all));
-    std::thread::spawn(move || {
+    thread::spawn(move || {
         let mut bytes = [0u8; 4096];
         while let Ok(n @ 1..) = {
             // A terminal that does not read: the writes of the program block.
@@ -101,11 +106,11 @@ fn in_terminal(command: CommandBuilder, reads: bool) -> Program {
             seen.lock().unwrap().process(&bytes[..n]);
             all.lock().unwrap().extend_from_slice(&bytes[..n]);
         }
-        at_end.store(true, std::sync::atomic::Ordering::SeqCst);
+        at_end.store(true, Ordering::SeqCst);
     });
     let writer = pair.master.take_writer().unwrap();
     // The terminal lives as long as the test: the child reads from it.
-    std::mem::forget(pair.master);
+    mem::forget(pair.master);
     Program { child, keys: writer, screen, wrote, reads, read_all }
 }
 
@@ -121,7 +126,7 @@ fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bo
     let end = Instant::now() + common::waits::WITHIN;
     while !done() {
         assert!(Instant::now() < end, "timeout: {what}\n{}", screen.lock().unwrap().screen().contents());
-        std::thread::sleep(Duration::from_millis(50));
+        thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -137,15 +142,15 @@ fn the_program_opens_a_note_writes_it_and_quits() {
     // Write mode, two chars at the cursor, and back to read mode: the text is saved.
     keys.write_all(b"izz\x1b").unwrap();
     keys.flush().unwrap();
-    until("the note is written", &screen, || std::fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("zz")));
+    until("the note is written", &screen, || fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("zz")));
     // `ctrl-q` quits.
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     assert!(child.wait().unwrap().success(), "the program ended with a failure:\n{}", screen.lock().unwrap().screen().contents());
-    let state = std::fs::read_dir(root.join(".zendo")).map(|d| d.flatten().count()).unwrap_or(0);
+    let state = fs::read_dir(root.join(".zendo")).map(|d| d.flatten().count()).unwrap_or(0);
     assert!(state > 0, "the quit saved the state of zendo in .zendo");
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(dir);
 }
 
 // VIEW-11, KEYMAP-9, SUB-3: the loop has no interval for the core: the model names the time of
@@ -159,12 +164,12 @@ fn the_program_saves_after_a_pause_with_no_key() {
     until("the note of the start shows", &screen, || shows("first line"));
     keys.write_all(b"iyy").unwrap();
     keys.flush().unwrap();
-    until("the pause saves the note", &screen, || std::fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("yy")));
+    until("the pause saves the note", &screen, || fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("yy")));
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     assert!(child.wait().unwrap().success());
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(dir);
 }
 
 // ASYNC-1, BUDGET-1, TERM-18: a terminal that floods its screen does not hold the keys. The `F5`
@@ -208,7 +213,7 @@ fn key_while_a_terminal_floods() -> Duration {
         panic!("the program is gone after the first quit ({error}):\n{}", screen.lock().unwrap().screen().contents());
     }
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(dir);
     took
 }
 
@@ -217,12 +222,12 @@ fn key_while_a_terminal_floods() -> Duration {
 fn slow_claude(dir: &Path) -> String {
     use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("bin");
-    std::fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(&bin).unwrap();
     let file = bin.join("claude");
     let script = format!("#!/bin/sh\ntouch '{}'\nwhile [ -d '{}' ] && kill -0 $PPID 2>/dev/null; do sleep 1; done\necho '{{\"loggedIn\": false}}'\n", dir.join("claude-ran").display(), dir.display());
-    std::fs::write(&file, script).unwrap();
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-    format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())
+    fs::write(&file, script).unwrap();
+    fs::set_permissions(&file, Permissions::from_mode(0o755)).unwrap();
+    format!("{}:{}", bin.display(), env::var("PATH").unwrap())
 }
 
 // ASYNC-3, WRITE-7: the quit waits for the writes, and for nothing else: a command that is not
@@ -246,7 +251,7 @@ fn quit_while_a_command_runs() -> Duration {
     keys.flush().unwrap();
     until("the program ends while the check of the login runs", &screen, || child.try_wait().unwrap().is_some());
     let took = asked.elapsed();
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(dir);
     took
 }
 
@@ -255,15 +260,15 @@ fn quit_while_a_command_runs() -> Duration {
 #[test]
 fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
     let (dir, root) = place("last-gone");
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
-    std::fs::write(root.join(".zendo/db.json"), r#"{"session": 0, "session_docs": {"0": {"path": "docs/notes/2026-11-19-b.md", "scroll": 0, "row": 0, "col": 0}}}"#).unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::write(root.join(".zendo/db.json"), r#"{"session": 0, "session_docs": {"0": {"path": "docs/notes/2026-11-19-b.md", "scroll": 0, "row": 0, "col": 0}}}"#).unwrap();
     let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the newest note shows", &screen, || shows("first line"));
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(dir);
 }
 
 /// What the terminal gets when a program leaves the alternate screen, lets the mouse go, and
@@ -307,7 +312,7 @@ fn the_terminal_goes_back_after_a_panic_of_the_loop() {
     until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
     assert!(!child.wait().unwrap().success(), "the panic did not end the program with a failure");
     // The end of the program wrote what it writes after the failure.
-    until("the terminal read the end of the output", &screen, || read_all.load(std::sync::atomic::Ordering::SeqCst));
+    until("the terminal read the end of the output", &screen, || read_all.load(Ordering::SeqCst));
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     let entered = output.find("\x1b[?1049h").expect("the program took the alternate screen");
     let left = entered + output[entered..].find(LEAVE_SCREEN).expect("the program did not leave the alternate screen");
@@ -340,23 +345,57 @@ fn a_panic_of_another_thread_leaves_the_screen_to_the_loop() {
     assert!(output.rfind(said).is_some_and(|message| message > left), "the failure of the thread is printed after the screen went back: {output:?}");
 }
 
+/// Whether a `use` item of `text` brings `zendo::runtime::terminal` under its own name.
+fn takes_terminal(text: &str) -> bool {
+    fn leaves(prefix: &mut Vec<String>, tree: &syn::UseTree, out: &mut Vec<Vec<String>>) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                leaves(prefix, &p.tree, out);
+                prefix.pop();
+            }
+            syn::UseTree::Name(n) => out.push(prefix.iter().cloned().chain([n.ident.to_string()]).collect()),
+            syn::UseTree::Group(g) => g.items.iter().for_each(|item| leaves(prefix, item, out)),
+            syn::UseTree::Rename(_) | syn::UseTree::Glob(_) => {}
+        }
+    }
+    let mut out = Vec::new();
+    for item in syn::parse_file(text).unwrap().items {
+        if let syn::Item::Use(used) = item {
+            leaves(&mut Vec::new(), &used.tree, &mut out);
+        }
+    }
+    out.iter().any(|path| path == &["zendo", "runtime", "terminal"])
+}
+
+// The exact forms: a path that ends as the guard does, and a new name for another module, are not
+// the guard of zendo (issue #304).
+#[test]
+fn the_guard_is_found_only_in_its_exact_form() {
+    assert!(takes_terminal("use zendo::runtime::{clock, terminal};"));
+    assert!(!takes_terminal("use zendo::runtime::{other as terminal};"));
+    assert!(!takes_terminal("use zendo::runtime::x_terminal;"));
+}
+
 // FAIL-8: zendo arms the guard of the terminal directly after it takes the terminal, before
 // the modes go on; the test program above holds the terminal in the same order.
 #[test]
 fn zendo_arms_the_guard_of_the_terminal() {
-    let order = ["ratatui::init();", "zendo::runtime::terminal::Restore::arm();", "zendo::runtime::terminal::terminal_on();"];
+    // `terminal` is `zendo::runtime::terminal`, which each file takes with a `use` under its own
+    // name (issue #304).
+    let (arm, on) = ("let restore = terminal::Restore::arm();", "terminal::terminal_on();");
     for (name, text) in [("src/main.rs", include_str!("../../src/main.rs")), ("src/bin/zendo-mock-panic/main.rs", include_str!("../../src/bin/zendo-mock-panic/main.rs"))] {
         let code: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.starts_with("//") && !line.is_empty()).collect();
-        let at = code.iter().position(|line| line.ends_with(order[0])).unwrap_or_else(|| panic!("{name} takes the terminal"));
-        assert!(code[at + 1].ends_with(order[1]) && code[at + 2].ends_with(order[2]), "{name}: {:?}", &code[at..at + 3]);
+        assert!(takes_terminal(text), "{name} takes `zendo::runtime::terminal` as `terminal`");
+        let at = code.iter().position(|line| line.ends_with("ratatui::init();")).unwrap_or_else(|| panic!("{name} takes the terminal"));
+        assert!(code[at + 1] == arm && code[at + 2] == on, "{name}: {:?}", &code[at..at + 3]);
         assert!(!text.contains(concat!("ZENDO_TEST", "_PANIC")), "{name} reads a variable that makes it panic");
         // The guard has a name, so it lives until its `drop`, which is the only one.
-        assert!(code[at + 1].starts_with("let restore = "), "{name} keeps the guard: {:?}", code[at + 1]);
         assert_eq!(code.iter().filter(|line| line.contains("drop(restore)")).count(), 1, "{name} drops the guard once");
     }
     // In zendo the guard lives until the loop ended: the one `drop` comes after `run`.
     let main: Vec<&str> = include_str!("../../src/main.rs").lines().map(str::trim).collect();
-    let (run, drop) = (main.iter().position(|line| line.contains("zendo::runtime::terminal::run(") && line.ends_with(".await;")), main.iter().position(|line| *line == "drop(restore);"));
+    let (run, drop) = (main.iter().position(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_' && c != ':').any(|word| word == "terminal::run") && line.ends_with(".await;")), main.iter().position(|line| *line == "drop(restore);"));
     assert!(run.is_some() && drop.is_some_and(|drop| Some(drop) > run), "the loop at the line {run:?}, the drop of the guard at {drop:?}");
     assert!(!include_str!("../../src/runtime/terminal_panic.rs").contains("env::var"), "the guard reads no variable of the environment");
 }
@@ -372,8 +411,8 @@ fn zendo_arms_the_guard_of_the_terminal() {
 #[cfg(target_os = "linux")]
 #[test]
 fn no_frame_comes_after_the_terminal_went_back() {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-program-blocked-{}", zendo::runtime::test_folder::tag())));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-program-blocked-{}", test_folder::tag())));
+    fs::create_dir_all(&dir).unwrap();
     let full = dir.join("full");
     let program = panics_blocked(&full);
     until("the terminal is full and the loop panics", &program.screen, || full.exists());
@@ -382,7 +421,7 @@ fn no_frame_comes_after_the_terminal_went_back() {
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let said = "a panic of the loop while the writer writes";
     until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
-    until("the terminal read the end of the output", &screen, || read_all.load(std::sync::atomic::Ordering::SeqCst));
+    until("the terminal read the end of the output", &screen, || read_all.load(Ordering::SeqCst));
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     let left = output.find(LEAVE_SCREEN).expect("the program left the alternate screen");
     let after = &output[left + LEAVE_SCREEN.len()..];
@@ -403,8 +442,8 @@ fn no_frame_comes_after_the_terminal_went_back() {
 fn an_action_gets_the_time_to_its_frame() {
     let (dir, root) = place("waits");
     let home = dir.join("home/.zendo/config.toml");
-    let config = std::fs::read_to_string(&home).unwrap().replace("stats = false", "stats = true");
-    std::fs::write(&home, config).unwrap();
+    let config = fs::read_to_string(&home).unwrap().replace("stats = false", "stats = true");
+    fs::write(&home, config).unwrap();
     let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the note of the start shows", &screen, || shows("first line"));
@@ -423,9 +462,9 @@ fn an_action_gets_the_time_to_its_frame() {
     // cannot bring a batch that the exit did not write. The exit writes its batch within its
     // limit of 1 s (TELEM-9), which a heavy load of the machine can miss; the test reads what
     // the exit wrote, as a user finds it.
-    let events = zendo::telemetry::read(&data);
+    let events = telemetry::read(&data);
     assert!(events.iter().any(|event| event["wait_ms"].is_u64()), "an action with its wait: {events:?}");
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(dir);
 }
 
 // FAIL-8 (S81-1, S81-14, S81-35): on a terminal, the writer of the frames writes its frames and

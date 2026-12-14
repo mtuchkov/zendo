@@ -3,6 +3,11 @@
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use crate::atomic;
+use crate::setup::config;
+use std::{env, fs, process, str};
+use std::io::ErrorKind;
+use std::process::Stdio;
 
 /// How to set a font in one terminal.
 #[derive(Default, Deserialize, Debug, PartialEq)]
@@ -36,9 +41,9 @@ impl Recipes {
 
     /// The recipes in the file; none when there is no file.
     pub fn load(path: &Path) -> Result<Recipes, String> {
-        match std::fs::read_to_string(path) {
+        match fs::read_to_string(path) {
             Ok(text) => Recipes::parse(&text).map_err(|e| format!("{}: {e}", path.display())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Recipes::default()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Recipes::default()),
             Err(e) => Err(format!("{}: {e}", path.display())),
         }
     }
@@ -108,7 +113,7 @@ impl Recipe {
 /// `~/` at the start of a path is the home folder.
 fn expand(path: &str) -> PathBuf {
     match path.strip_prefix("~/") {
-        Some(rest) => std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(rest),
+        Some(rest) => env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(rest),
         None => PathBuf::from(path),
     }
 }
@@ -118,11 +123,11 @@ fn expand(path: &str) -> PathBuf {
 /// lock of the file in `locks` (ADR 0029, WRITE-17).
 fn write_line(locks: &Path, path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Result<(), String> {
     if whole {
-        return crate::atomic::in_place(locks, path, line).map_err(|e| crate::setup::config::failure(locks, path, &e));
+        return atomic::in_place(locks, path, line).map_err(|e| config::failure(locks, path, &e));
     }
     let prefix = prefix.ok_or("the recipe has a file without a `prefix`")?;
-    crate::setup::config::change_file(locks, path, |bytes| {
-        let text = std::str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
+    config::change_file(locks, path, |bytes| {
+        let text = str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Some(with_line(text, prefix, line).into_bytes()))
     })
 }
@@ -154,8 +159,8 @@ fn with_line(text: &str, prefix: &str, line: &str) -> String {
 /// text is read, edited and written in place under the lock of the file in `locks` (ADR 0029,
 /// WRITE-17).
 pub fn remember(locks: &Path, path: &Path, terminal: &str, family: &str) -> Result<(), String> {
-    crate::setup::config::change_file(locks, path, |bytes| {
-        let text = std::str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
+    config::change_file(locks, path, |bytes| {
+        let text = str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
         let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
         let table = doc.get_mut(terminal).and_then(|t| t.as_table_mut()).ok_or_else(|| format!("no recipe for {terminal}"))?;
         table["font"] = toml_edit::value(family);
@@ -183,7 +188,7 @@ pub fn terminal(var: &dyn Fn(&str) -> Option<String>) -> String {
 
 /// The terminal of this process.
 pub fn current_terminal() -> String {
-    terminal(&|k| std::env::var(k).ok())
+    terminal(&|k| env::var(k).ok())
 }
 
 /// The recipe of `terminal` in the file `recipes` is there and works.
@@ -193,7 +198,7 @@ pub fn works(recipes: &Path, terminal: &str) -> bool {
 
 /// The program is on the `PATH`.
 pub fn on_path(program: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(program).is_file()))
+    env::var_os("PATH").is_some_and(|p| env::split_paths(&p).any(|d| d.join(program).is_file()))
 }
 
 /// The commands of a recipe on this machine: no shell, no input (FONT-30).
@@ -202,7 +207,7 @@ pub struct System;
 impl Run for System {
     fn run(&self, argv: &[String]) -> Result<String, String> {
         let (program, args) = argv.split_first().ok_or("an empty command")?;
-        let out = std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).output().map_err(|e| format!("`{program}`: {e}"))?;
+        let out = process::Command::new(program).args(args).stdin(Stdio::null()).output().map_err(|e| format!("`{program}`: {e}"))?;
         match out.status.success() {
             true => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
             false => Err(format!("`{program}`: {}", String::from_utf8_lossy(&out.stderr).trim())),
@@ -212,7 +217,7 @@ impl Run for System {
 
 /// `~/.zendo/terminal-fonts.toml`.
 pub fn path() -> PathBuf {
-    crate::setup::config::config_dir().join("terminal-fonts.toml")
+    config::config_dir().join("terminal-fonts.toml")
 }
 
 #[cfg(test)]

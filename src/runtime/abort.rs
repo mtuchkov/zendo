@@ -6,9 +6,11 @@
 //! dropped. The ticket keeps the screen right in each case; the abort only saves work (TICKET-3).
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::core::app::{Cmd, Task, Ticket};
+use crate::core::app;
+use std::cell::RefCell;
 
 type Key = (Task, Ticket);
 
@@ -24,8 +26,8 @@ pub(super) struct Handle {
 }
 
 impl Aborts {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Key, Arc<AtomicBool>>> {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, HashMap<Key, Arc<AtomicBool>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// A command with a ticket gets its handle when it goes to the runtime.
@@ -74,7 +76,7 @@ impl Drop for Handle {
 
 /// Does `command` unless its task was aborted, and gives its answer unless it was aborted while
 /// it ran (TICKET-8).
-pub(super) fn unless_aborted(aborts: &Aborts, command: Cmd, does: impl FnOnce(Cmd) -> Vec<crate::core::app::Msg>) -> Vec<crate::core::app::Msg> {
+pub(super) fn unless_aborted(aborts: &Aborts, command: Cmd, does: impl FnOnce(Cmd) -> Vec<app::Msg>) -> Vec<app::Msg> {
     let handle = aborts.take(&command);
     if handle.as_ref().is_some_and(Handle::aborted) {
         return Vec::new();
@@ -85,7 +87,7 @@ pub(super) fn unless_aborted(aborts: &Aborts, command: Cmd, does: impl FnOnce(Cm
 
 thread_local! {
     /// The abort handle of the task that runs on this thread.
-    static RUNNING: std::cell::RefCell<Option<Arc<AtomicBool>>> = const { std::cell::RefCell::new(None) };
+    static RUNNING: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
 }
 
 /// Runs `work` with `flag` as the abort handle of the task of this thread, which `stopped` reads.

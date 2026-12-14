@@ -2,8 +2,11 @@
 //! messages, the thoughts, the tool calls and the end of a turn change the transcript of their
 //! thread. The parent routes the events of the throwaway sessions elsewhere, answers the agent,
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
-use crate::agent::ToolState;
+use crate::agent::{Attachment, Pick, ToolState};
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
+use crate::session::Message;
+use std::ops::Range;
+use std::path::PathBuf;
 mod frozen;
 pub mod laid;
 pub(crate) mod lay;
@@ -51,7 +54,7 @@ pub enum Msg {
     /// its queue go back (ASIDE-18).
     Unsend { key: String, question: String },
     /// A message of the Claude Code session of the thread (CLIMSG-1, CLIMSG-8, CLIMSG-9).
-    Cli { key: String, message: crate::session::Message, now: Instant },
+    Cli { key: String, message: Message, now: Instant },
     /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
     /// thread says that Claude Code queues it (SESSIONS-4, BOARD-8).
     ToCli { key: String, sent: String, shown: String, info: Option<String>, now: Instant },
@@ -86,7 +89,7 @@ pub enum Msg {
     Fit { key: String, width: usize },
     /// The items of the thread `key` with a row in `rows` are laid, and the sums of the rows
     /// follow their counts (MODEL-7, VIEW-4).
-    Settle { key: String, rows: std::ops::Range<usize> },
+    Settle { key: String, rows: Range<usize> },
     /// The bytes of the items that a cycle of the thread `key` counts, for a test.
     #[cfg(test)]
     Budget { key: String, bytes: usize },
@@ -110,7 +113,7 @@ pub enum Out {
     /// Send `out` to the agent now.
     Dispatch { key: String, out: Outgoing },
     /// Send the prompt `text` with `attach` to the agent in the thread `key`.
-    Prompt { key: String, known: Option<String>, text: String, attach: Vec<crate::agent::Attachment>, reads: Vec<std::path::PathBuf> },
+    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment>, reads: Vec<PathBuf> },
     /// The Claude Code session of the thread answered: its turn ended.
     CliAnswered(String),
     /// The questions of the queue of `key`, to put back into the chat input.
@@ -120,7 +123,7 @@ pub enum Out {
     /// Ask the agent to open the session of the thread.
     Open(String),
     /// The answer to the question `request` of the agent; none: cancelled.
-    Reply { request: u64, picks: Option<Vec<crate::agent::Pick>> },
+    Reply { request: u64, picks: Option<Vec<Pick>> },
 }
 
 /// The transcript after the event: the laid rows of a thread follow its items (MODEL-7).

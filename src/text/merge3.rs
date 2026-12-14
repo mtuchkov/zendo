@@ -5,6 +5,7 @@
 //! each whole, so no line of either side breaks (S74-4, S74-5). The merge also gives the changes
 //! that it puts into `mine`, so that the editor applies them with no second diff (S74-16).
 use similar::{Algorithm, DiffOp, capture_diff_slices};
+use std::ops::Range;
 
 /// The lines of base `start..end` that a side puts `new` in the place of.
 #[derive(Clone, Copy, PartialEq)]
@@ -22,7 +23,7 @@ fn lines(text: &str) -> Vec<&str> {
 /// The hunks of the Myers diff of `similar` from `base` to `other`, bounded like the one of git and
 /// not always a shortest diff on hard inputs (S74-36); next hunks are one.
 fn hunks<'a>(base: &[&str], other: &'a [&'a str]) -> Vec<Hunk<'a>> {
-    let mut out: Vec<(usize, usize, std::ops::Range<usize>)> = Vec::new();
+    let mut out: Vec<(usize, usize, Range<usize>)> = Vec::new();
     for op in capture_diff_slices(Algorithm::Myers, base, other) {
         let (old, new) = (op.old_range(), op.new_range());
         match out.last_mut() {
@@ -47,7 +48,7 @@ struct Chunk<'a> {
 /// hunks with no anchor between them, a line of the base that every shortest diff of each side
 /// pairs with the same line (`apart` of the gap): there the diffs could have put the lines in other
 /// places, as git can (S74-15, S74-24).
-fn chunks<'a>(mine: Vec<Hunk<'a>>, theirs: Vec<Hunk<'a>>, apart: impl Fn(std::ops::Range<usize>) -> bool) -> Vec<Chunk<'a>> {
+fn chunks<'a>(mine: Vec<Hunk<'a>>, theirs: Vec<Hunk<'a>>, apart: impl Fn(Range<usize>) -> bool) -> Vec<Chunk<'a>> {
     let mut all: Vec<(Hunk, bool)> = mine.into_iter().map(|h| (h, false)).chain(theirs.into_iter().map(|h| (h, true))).collect();
     all.sort_by_key(|(h, side)| (h.start, h.end, *side));
     let mut out: Vec<Chunk> = Vec::new();
@@ -97,7 +98,7 @@ fn merge_with(b: &[&str], m: &[&str], t: &[&str]) -> Option<(String, Vec<Edit>)>
     // other side form one chunk, which asks unless only one side changes or both make the same
     // text (S74-33, S74-35).
     let checks = sm.checks() && st.checks();
-    let apart = |gap: std::ops::Range<usize>| checks && sm.kept(gap.clone()).into_iter().zip(st.kept(gap)).any(|(m, t)| m && t);
+    let apart = |gap: Range<usize>| checks && sm.kept(gap.clone()).into_iter().zip(st.kept(gap)).any(|(m, t)| m && t);
     let (mut out, mut at, mut edits, mut shift) = (Vec::with_capacity(b.len()), 0, Vec::new(), 0isize);
     for c in chunks(hm.clone(), ht.clone(), apart) {
         out.extend(b[at..c.start].iter().copied());

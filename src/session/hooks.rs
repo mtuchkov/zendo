@@ -9,6 +9,7 @@
 
 use super::State;
 use std::path::Path;
+use std::{fs, iter};
 
 /// The hook events and the state that each one reports.
 pub(super) const EVENTS: [(&str, &str); 6] = [
@@ -47,14 +48,14 @@ pub fn settings() -> String {
             }
             (event.to_string(), serde_json::json!([group]))
         })
-        .chain(std::iter::once(("SessionStart".to_string(), serde_json::json!([{ "hooks": [{ "type": "command", "command": MESSAGE_HOOK }] }]))))
+        .chain(iter::once(("SessionStart".to_string(), serde_json::json!([{ "hooks": [{ "type": "command", "command": MESSAGE_HOOK }] }]))))
         .collect();
     serde_json::json!({ "hooks": hooks }).to_string()
 }
 
 /// The state in the file of a session, if a hook wrote one.
 pub fn read(path: &Path) -> Option<State> {
-    match std::fs::read_to_string(path).ok()?.trim() {
+    match fs::read_to_string(path).ok()?.trim() {
         "works" => Some(State::Works),
         "waits" => Some(State::Waits),
         "idle" => Some(State::Idle),

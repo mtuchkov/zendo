@@ -1,5 +1,10 @@
 use super::{Ctx, PROTOCOL, config_json, instructions, serve, serve_with};
 use serde_json::{Value, json};
+use crate::board::Journal;
+use crate::runtime::test_folder;
+use std::{env, fs};
+use std::path::Path;
+use std::time::Duration;
 
 /// The answers of the server to `lines`, as JSON.
 fn talk(session: usize, lines: &[Value]) -> Vec<Value> {
@@ -77,7 +82,7 @@ fn notifications_get_no_answer_and_unknown_requests_an_error() {
 // SESSIONS-21: the command line of the server, as Claude Code and ACP start it.
 #[test]
 fn the_config_starts_zendo_mcp_with_the_session() {
-    let v: Value = serde_json::from_str(&config_json(std::path::Path::new("/bin/zendo"), 4)).unwrap();
+    let v: Value = serde_json::from_str(&config_json(Path::new("/bin/zendo"), 4)).unwrap();
     assert_eq!(v["mcpServers"]["zendo"]["command"], "/bin/zendo");
     assert_eq!(v["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "4"]));
 }
@@ -122,9 +127,9 @@ fn session_0_works_in_the_main_checkout() {
 // journal.
 #[test]
 fn the_board_tools_are_listed_and_called() {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-mcp-board-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    let ctx = Ctx { journal: crate::board::Journal::at(&dir), repo: "/r".into(), session: 3, exe: "zendo".into(), choose_for: std::time::Duration::ZERO };
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-mcp-board-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    let ctx = Ctx { journal: Journal::at(&dir), repo: "/r".into(), session: 3, exe: "zendo".into(), choose_for: Duration::ZERO };
     let lines = [
         call(1, "tools/list", json!({})),
         call(2, "tools/call", json!({ "name": "ask", "arguments": { "to": "session:2", "text": "who owns feat/x?" } })),
@@ -142,14 +147,14 @@ fn the_board_tools_are_listed_and_called() {
     assert_eq!(r[1]["result"]["isError"], false);
     assert_eq!(r[2]["result"]["isError"], true);
     assert_eq!(ctx.journal.state().msgs.len(), 1);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // BOARD-12, BOARD-25: with the board, the instructions say that it is an emergency channel, that a
 // message is not the approval of the user, that `accepted` is a full response, and name the watch.
 #[test]
 fn the_instructions_carry_the_rules_of_the_board() {
-    let ctx = Ctx { journal: crate::board::Journal::at("/nonexistent"), repo: "/r".into(), session: 2, exe: "/opt/zendo".into(), choose_for: std::time::Duration::ZERO };
+    let ctx = Ctx { journal: Journal::at("/nonexistent"), repo: "/r".into(), session: 2, exe: "/opt/zendo".into(), choose_for: Duration::ZERO };
     for s in [0, 2] {
         let text = instructions(s, Some(&ctx));
         assert!(text.contains("emergency channel"), "{text}");

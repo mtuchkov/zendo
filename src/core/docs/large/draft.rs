@@ -9,6 +9,8 @@ use std::path::PathBuf;
 use super::{Scan, Stamp};
 use crate::core::shared::BaseHash;
 use crate::text::windows::Edits;
+use crate::core::conflicts;
+use std::mem;
 
 /// What the save of a draft did (DOC-31).
 #[derive(Debug)]
@@ -52,7 +54,7 @@ pub struct Waiting {
 impl Waiting {
     /// The two files as the question of a backup shows them: the bytes and the hash of each, not
     /// their text (A6W-110).
-    pub fn found(&self) -> crate::core::conflicts::Found {
+    pub fn found(&self) -> conflicts::Found {
         use crate::core::conflicts::{Found, Version, Versions};
         let version = |sized: &Option<Sized>| sized.as_ref().map_or(Version::Missing, |sized| Version::Large { len: sized.len, hash: sized.hash.clone() });
         Found::Both(Versions { file: version(&self.file), backup: version(&self.kept) })
@@ -130,7 +132,7 @@ impl Draft {
 
     /// The memory that the draft holds: the edits and the sums of the base.
     pub fn memory(&self) -> usize {
-        self.edits.memory() + self.base.sums.capacity() * std::mem::size_of::<u64>()
+        self.edits.memory() + self.base.sums.capacity() * mem::size_of::<u64>()
     }
 }
 

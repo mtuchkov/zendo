@@ -1,5 +1,9 @@
 //! The clipboard: copy with OSC 52 and the system tool, paste, dropped files, a pasted image.
 
+use crate::setup::config;
+use std::{env, fs, io, mem, path, process, thread};
+use std::path::Path;
+
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 pub fn base64(data: &[u8]) -> String {
@@ -28,7 +32,7 @@ pub fn osc52(text: &str) -> String {
 pub fn copy_outside(text: &str) {
     use std::io::Write;
     let text = text.to_string();
-    std::thread::spawn(move || {
+    thread::spawn(move || {
         let tools: [(&str, &[&str]); 4] = [
             ("pbcopy", &[]),
             ("wl-copy", &[]),
@@ -36,11 +40,11 @@ pub fn copy_outside(text: &str) {
             ("xsel", &["--clipboard", "--input"]),
         ];
         for (cmd, args) in tools {
-            let child = std::process::Command::new(cmd)
+            let child = process::Command::new(cmd)
                 .args(args)
-                .stdin(std::process::Stdio::piped())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
+                .stdin(process::Stdio::piped())
+                .stdout(process::Stdio::null())
+                .stderr(process::Stdio::null())
                 .spawn();
             if let Ok(mut child) = child {
                 if let Some(mut stdin) = child.stdin.take() {
@@ -58,7 +62,7 @@ pub fn copy_outside(text: &str) {
 pub fn paste() -> Option<String> {
     let tools: [(&str, &[&str]); 4] = [("pbpaste", &[]), ("wl-paste", &["--no-newline"]), ("xclip", &["-o", "-selection", "clipboard"]), ("xsel", &["--clipboard", "--output"])];
     for (cmd, args) in tools {
-        let out = std::process::Command::new(cmd).args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
+        let out = process::Command::new(cmd).args(args).stdin(process::Stdio::null()).stderr(process::Stdio::null()).output();
         if let Ok(o) = out
             && o.status.success()
         {
@@ -70,13 +74,13 @@ pub fn paste() -> Option<String> {
 
 /// The files of a paste, when the paste is nothing but absolute paths: what a terminal pastes when
 /// you drop files on it (`/a/b.png`, `/a/My\ File.md`, `'/a/b c.md'`, `file:///a/b.png`).
-pub fn dropped_files(s: &str) -> Option<Vec<std::path::PathBuf>> {
+pub fn dropped_files(s: &str) -> Option<Vec<path::PathBuf>> {
     use std::path::PathBuf;
     let t = s.trim();
     if t.is_empty() {
         return None;
     }
-    let home = std::env::var("HOME").unwrap_or_default();
+    let home = env::var("HOME").unwrap_or_default();
     let clean = |w: &str| -> PathBuf {
         let w = w.strip_prefix("file://").map(|r| r.replace("%20", " ")).unwrap_or_else(|| w.to_string());
         match w.strip_prefix("~/") {
@@ -108,7 +112,7 @@ pub fn dropped_files(s: &str) -> Option<Vec<std::path::PathBuf>> {
             any = true;
         } else if c.is_ascii_whitespace() {
             if !cur.is_empty() || any {
-                words.push(std::mem::take(&mut cur));
+                words.push(mem::take(&mut cur));
             }
             any = false;
         } else {
@@ -123,17 +127,17 @@ pub fn dropped_files(s: &str) -> Option<Vec<std::path::PathBuf>> {
 }
 
 /// An image on the system clipboard, saved as a PNG file. None when there is none, or no tool.
-pub fn paste_image() -> Option<std::path::PathBuf> {
+pub fn paste_image() -> Option<path::PathBuf> {
     use std::process::{Command, Stdio};
-    let dir = crate::setup::config::data_dir().join("pastes");
-    std::fs::create_dir_all(&dir).ok()?;
+    let dir = config::data_dir().join("pastes");
+    fs::create_dir_all(&dir).ok()?;
     let file = dir.join(format!("paste-{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")));
     let run = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success()).map(|o| o.stdout);
-    let saved = |bytes: Vec<u8>| (!bytes.is_empty() && std::fs::write(&file, bytes).is_ok()).then(|| file.clone());
+    let saved = |bytes: Vec<u8>| (!bytes.is_empty() && fs::write(&file, bytes).is_ok()).then(|| file.clone());
     if cfg!(target_os = "macos") {
         let f = file.display().to_string();
         let script = format!("set png to (the clipboard as «class PNGf»)\nset fh to open for access POSIX file \"{f}\" with write permission\nwrite png to fh\nclose access fh");
-        if run("osascript", &["-e", &script]).is_some() && std::fs::metadata(&file).is_ok_and(|m| m.len() > 0) {
+        if run("osascript", &["-e", &script]).is_some() && fs::metadata(&file).is_ok_and(|m| m.len() > 0) {
             return Some(file);
         }
         return None;
@@ -149,10 +153,10 @@ pub fn paste_image() -> Option<std::path::PathBuf> {
 
 /// Open a file in the program of the system for its kind: `open` on macOS, `xdg-open` elsewhere
 /// (CLAUDE-52). The program runs on its own; zendo does not wait for it.
-pub fn open_outside(path: &std::path::Path) -> std::io::Result<()> {
+pub fn open_outside(path: &Path) -> io::Result<()> {
     use std::process::{Command, Stdio};
     let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     let mut child = Command::new(program).arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
-    std::thread::spawn(move || child.wait());
+    thread::spawn(move || child.wait());
     Ok(())
 }

@@ -2,6 +2,7 @@
 //! (FILES-92 to FILES-95, FILES-99).
 use super::{Cmd, Label, Out};
 use crate::text::field::Field;
+use std::path::Path;
 
 /// What the window does now.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,7 +78,7 @@ impl Window {
         &self.field
     }
 
-    pub fn dir(&self) -> &std::path::Path {
+    pub fn dir(&self) -> &Path {
         &self.label.dir
     }
 
@@ -149,7 +150,7 @@ impl Window {
     }
 
     /// The window waits for the check (`fetch` false) or the fetch of `name` in `dir`.
-    pub(super) fn waits(&self, dir: &std::path::Path, name: &str, fetch: bool) -> bool {
+    pub(super) fn waits(&self, dir: &Path, name: &str, fetch: bool) -> bool {
         self.label.dir == dir
             && self.stage
                 == Stage::Wait {

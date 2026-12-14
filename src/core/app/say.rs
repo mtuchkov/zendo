@@ -2,6 +2,10 @@
 //! the agent to turn the idea of the user into text that connects with the paragraphs around it.
 //! With a selection, the agent writes the selection again.
 use super::{App, Commands, Focus, Mode, Pass, Say, cursor_map};
+use crate::core::{agent, docs, editor, ui};
+use crate::core::app::{ComposerMsg, chat, events, files_apply, fit, info, selection, side_info};
+use crate::core::editor::read;
+use crate::text::code;
 
 /// The question when the user sends the chip of say here alone.
 pub const SAY_HERE: &str = "Write here what fits between the paragraph above and the paragraph below.";
@@ -139,21 +143,21 @@ type Place = ((usize, usize), (usize, usize), Option<String>, Vec<String>);
 /// `ctrl-shift-s` in read mode or write mode: the arrow, the context, and the chat with the
 /// start of the sentence.
 pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = super::info::active_doc(app, Pass::Front).cloned() else { return crate::core::app::info::flash(app, "open a note first") };
+    let Some(path) = super::info::active_doc(app, Pass::Front).cloned() else { return info::flash(app, "open a note first") };
     let (mark, range, picked, lines) = if app.docs.writer().mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let rel = crate::core::app::info::rel(app, &path);
-    let code = crate::text::code::is_code(&path);
+    let rel = info::rel(app, &path);
+    let code = code::is_code(&path);
     let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref(), code));
     let rewrite = picked.is_some();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
-    crate::core::app::chat::open_panel(app, cmds);
-    let key = crate::core::app::info::key(app);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Default { question: default_question(rewrite, code).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Clear });
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
+    chat::open_panel(app, cmds);
+    let key = info::key(app);
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
+    events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::Default { question: default_question(rewrite, code).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
+    events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::Clear });
     // The chip brings the place and the task; the user writes the idea after it.
-    super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(with_the_idea(&ctx)), attach: None, at_end: false }));
+    super::chat::label_of(super::chat::input(app, cmds, ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(with_the_idea(&ctx)), attach: None, at_end: false }));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
     if app.docs.writer().float().is_none() {
         app.focus = Focus::Claude;
@@ -162,18 +166,18 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
 
 /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
 fn say_in_read(app: &App) -> Place {
-    let lines = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
+    let lines = info::note(app).map(|note| ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let shown = fit::shown(app, Pass::Front);
     let to_src = |p| cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &refs, p);
-    let (start, end) = match crate::core::app::selection::read_selection(app) {
+    let (start, end) = match selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {
             let p = to_src(app.docs.writer().view().cursor());
             (p, p)
         }
     };
-    let picked = crate::core::app::selection::read_selection(app).map(|_| crate::core::app::selection::selection_text(app));
+    let picked = selection::read_selection(app).map(|_| selection::selection_text(app));
     (start, (start.0, end.0), picked, lines)
 }
 

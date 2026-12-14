@@ -5,8 +5,14 @@ use crate::core::app::msg::Msg;
 use crate::core::shared::At;
 use crate::agent::api::{Api, Question};
 use crate::core::conflicts::{Version, Versions};
-use crate::core::app::Under;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use crate::core::app::{Under, conflict, step};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use crate::{keys, testing};
+use crate::core::{docs, editor, ui};
+use crate::core::app::new::tests;
+use crate::text::decor::Decor;
+use ratatui::backend::TestBackend;
+use ratatui::layout::{Position, Rect};
 
 const FILE: &str = "# A theirs\n\nfirst\n";
 const BACKUP: &str = "# A mine\n\nfirst\n";
@@ -22,32 +28,32 @@ fn asking(api: Option<Api>, file: &str, backup: &str, width: u16, height: u16) -
 
 /// A model whose question of the backup of the note `note` shows.
 fn asking_at(note: &str, api: Option<Api>, file: &str, backup: &str, width: u16, height: u16) -> (App, At, PathBuf) {
-    let at = crate::testing::now();
-    let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::core::app::new::tests::app() };
+    let at = testing::now();
+    let mut app = App { keys: keys::Keymap::defaults(), ..tests::app() };
     // The words name the agent of the config (CODEXCLI-4).
     app.cfg.agent = "claude".into();
-    crate::core::app::step::update(&mut app, Msg::Resize { width, height }, at);
-    crate::core::app::step::update(&mut app, Msg::ApiChecked(api), at);
+    step::update(&mut app, Msg::Resize { width, height }, at);
+    step::update(&mut app, Msg::ApiChecked(api), at);
     let path = app.cfg.root.join("docs/notes").join(note);
     let versions = Versions { file: Version::Text(file.into()), backup: Version::Text(backup.into()) };
-    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path: path.clone(), found: Found::Both(versions) }), at);
-    crate::core::app::step::update(&mut app, Msg::Tick, at);
+    step::update(&mut app, Msg::docs(docs::News::Backup { path: path.clone(), found: Found::Both(versions) }), at);
+    step::update(&mut app, Msg::Tick, at);
     (app, at, path)
 }
 
 /// The screen of `app` as rows of text, and the hit map of the frame: the elements for the mouse,
 /// the last one on top.
-fn draw(app: &App, at: At) -> (Vec<String>, Vec<(ratatui::layout::Rect, Target)>) {
+fn draw(app: &App, at: At) -> (Vec<String>, Vec<(Rect, Target)>) {
     let (w, h) = (app.screen.width, app.screen.height);
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(w, h)).expect("a terminal");
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(w, h)).expect("a terminal");
     let mut hits = Vec::new();
-    terminal.draw(|f| hits = crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()).hits()).expect("a draw");
+    terminal.draw(|f| hits = ui::draw(f, app, at, editor::Pass::Screen, Decor::none()).hits()).expect("a draw");
     let buf = terminal.backend().buffer().clone();
     ((0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect(), hits)
 }
 
 /// Where the frame of `app` shows `target`, if it does.
-fn place_of(app: &App, at: At, target: &Target) -> Option<ratatui::layout::Rect> {
+fn place_of(app: &App, at: At, target: &Target) -> Option<Rect> {
     draw(app, at).1.into_iter().rev().find(|(_, shown)| shown == target).map(|(area, _)| area)
 }
 
@@ -69,13 +75,13 @@ fn words(app: &App, at: At) -> String {
 fn click(app: &mut App, at: At, target: &Target) -> Vec<Cmd> {
     let hits = draw(app, at).1;
     let place = place_of(app, at, target).expect("the button is on the screen");
-    let point = ratatui::layout::Position::new(place.x, place.y);
-    let inside = |(area, target): &(ratatui::layout::Rect, Target)| Under { target: target.clone(), x: point.x - area.x, y: point.y - area.y, width: area.width, height: area.height };
+    let point = Position::new(place.x, place.y);
+    let inside = |(area, target): &(Rect, Target)| Under { target: target.clone(), x: point.x - area.x, y: point.y - area.y, width: area.width, height: area.height };
     let under: Vec<Under> = hits.iter().rev().filter(|(area, _)| area.contains(point)).map(inside).collect();
     let mut cmds = Vec::new();
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
         let pointed = Pointed { kind, mods: KeyModifiers::NONE, under: under.clone(), moved: (0, 0) };
-        cmds.extend(crate::core::app::step::update(app, Msg::Pointer(pointed), at));
+        cmds.extend(step::update(app, Msg::Pointer(pointed), at));
     }
     cmds
 }
@@ -108,7 +114,7 @@ fn a_click_on_explain_asks_claude_with_the_lost_changes_and_both_versions() {
 fn the_answer_of_claude_shows_in_the_question() {
     let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
-    crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("The heading loses the word mine.".into()) }, at);
+    step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("The heading loses the word mine.".into()) }, at);
     let shown = words(&app, at);
     assert!(shown.contains("The heading loses the word mine.") && !shown.contains("Claude explains"), "{shown}");
     assert!(shown.contains("Which version") && shown.contains("keep the file"), "{shown}");
@@ -120,12 +126,12 @@ fn the_answer_of_claude_shows_in_the_question() {
 fn a_late_answer_after_the_choice_is_dropped() {
     let (mut app, at, path) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
-    crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('n'), KeyModifiers::NONE)), at);
-    crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
-    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path: path.clone(), found: Found::Chosen(Side::File) }), at);
+    step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE)), at);
+    step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
+    step::update(&mut app, Msg::docs(docs::News::Backup { path: path.clone(), found: Found::Chosen(Side::File) }), at);
     let versions = Versions { file: Version::Text("# A third\n".into()), backup: Version::Text(BACKUP.into()) };
-    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Both(versions) }), at);
-    crate::core::app::step::update(&mut app, Msg::Tick, at);
+    step::update(&mut app, Msg::docs(docs::News::Backup { path, found: Found::Both(versions) }), at);
+    step::update(&mut app, Msg::Tick, at);
     let shown = words(&app, at);
     assert!(shown.contains("two versions") && !shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
     assert!(place_of(&app, at, &Target::ConflictExplain).is_some(), "the new question can ask again");
@@ -138,8 +144,8 @@ fn an_answer_about_older_versions_is_dropped() {
     let (mut app, at, path) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     let versions = Versions { file: Version::Text("# A third\n".into()), backup: Version::Text(BACKUP.into()) };
-    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Both(versions) }), at);
-    crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
+    step::update(&mut app, Msg::docs(docs::News::Backup { path, found: Found::Both(versions) }), at);
+    step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
     let shown = words(&app, at);
     assert!(!shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
 }
@@ -155,7 +161,7 @@ fn with_no_light_model_the_question_says_so() {
     assert!(shown.contains("no light model") && shown.contains("zendo doctor"), "{shown}");
     let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
-    crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Err("claude: no answer in 60 s".into()) }, at);
+    step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Err("claude: no answer in 60 s".into()) }, at);
     let shown = words(&app, at);
     assert!(shown.contains("could not explain") && shown.contains("no answer in 60 s"), "{shown}");
 }
@@ -171,7 +177,7 @@ fn the_question_with_its_button_and_answer_fits_80_by_24() {
     assert!(shown.contains("Which version") && shown.contains("keep the file") && shown.contains("explain"), "{shown}");
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     let answer = "The note loses three long paragraphs. ".repeat(30);
-    crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok(answer) }, at);
+    step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok(answer) }, at);
     let shown = words(&app, at);
     assert!(shown.contains("The note loses three") && shown.contains("Which version") && shown.contains("keep the file"), "{shown}");
 }
@@ -182,10 +188,10 @@ fn the_question_with_its_button_and_answer_fits_80_by_24() {
 fn a_question_back_after_a_failed_choice_can_ask_again() {
     let (mut app, at, path) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
-    crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('n'), KeyModifiers::NONE)), at);
-    crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
-    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Failed("the disk is full".into()) }), at);
-    crate::core::app::step::update(&mut app, Msg::Tick, at);
+    step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE)), at);
+    step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
+    step::update(&mut app, Msg::docs(docs::News::Backup { path, found: Found::Failed("the disk is full".into()) }), at);
+    step::update(&mut app, Msg::Tick, at);
     let shown = words(&app, at);
     assert!(shown.contains("Which version") && !shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
     assert!(asked(&click(&mut app, at, &Target::ConflictExplain)).len() == 1, "the button asks again");
@@ -193,13 +199,13 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
 
 /// The answer `result` of the question to the light model with `ticket`.
 fn answer(app: &mut App, at: At, ticket: u64, result: Result<String, String>) {
-    crate::core::app::step::update(app, Msg::ApiAnswer { question: Question::Lost(ticket), result }, at);
+    step::update(app, Msg::ApiAnswer { question: Question::Lost(ticket), result }, at);
 }
 
 /// The words of the question that shows and of its explanation, as the core gives them.
 fn question_words(app: &App) -> String {
-    let explanation = crate::core::app::conflict::explanation(app).unwrap_or_default();
-    format!("{} {explanation}", crate::core::app::conflict::question(app).1)
+    let explanation = conflict::explanation(app).unwrap_or_default();
+    format!("{} {explanation}", conflict::question(app).1)
 }
 
 // WRITE-20, WRITE-38, TICKET-1 (A7R-5): only the answer with the ticket of the question that runs counts:
@@ -209,7 +215,7 @@ fn the_answer_of_an_old_ticket_is_dropped() {
     let (mut app, at, path) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let first = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     let versions = Versions { file: Version::Text("# A third\n".into()), backup: Version::Text(BACKUP.into()) };
-    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Both(versions) }), at);
+    step::update(&mut app, Msg::docs(docs::News::Backup { path, found: Found::Both(versions) }), at);
     let second = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     assert_ne!(first, second);
     answer(&mut app, at, first, Ok("old words".into()));
@@ -280,13 +286,13 @@ fn the_name_of_the_agent_fills_only_the_words_of_zendo() {
 #[test]
 fn while_the_light_model_is_checked_the_button_waits() {
     let (mut app, at, _) = asking(None, FILE, BACKUP, 80, 24);
-    crate::core::app::step::update(&mut app, Msg::ApiFound { names: Some(api()), hints: None }, at);
+    step::update(&mut app, Msg::ApiFound { names: Some(api()), hints: None }, at);
     assert!(app.agent.link().api_pending());
     assert!(asked(&click(&mut app, at, &Target::ConflictExplain)).is_empty());
     let shown = question_words(&app);
     assert!(shown.contains("still checks") && !shown.contains("no light model"), "{shown}");
     assert!(place_of(&app, at, &Target::ConflictExplain).is_some(), "the button stays");
-    crate::core::app::step::update(&mut app, Msg::ApiChecked(Some(api())), at);
+    step::update(&mut app, Msg::ApiChecked(Some(api())), at);
     assert_eq!(asked(&click(&mut app, at, &Target::ConflictExplain)).len(), 1);
 }
 

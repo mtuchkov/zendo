@@ -6,14 +6,25 @@ use crate::common;
 use common::{app, key, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::KeyCode;
-use zendo::core::app::{Focus, Msg};
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Style};
+use std::path::{Path, PathBuf};
+use std::{env, fs, time};
+use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
+use zendo::core::{app as core_app, attention, docs, editor, library, ui};
+use zendo::docs::notes;
+use zendo::runtime::{Driver, clock, test_folder};
+use zendo::setup::config::UserConfig;
+use zendo::text::decor::Decor;
+use zendo::{agent, runtime};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
 /// A model with a document that is longer than the screen, the tree and the chat open, and the
 /// cursor of the reader below the first screen.
-fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn long_document(name: &str) -> (PathBuf, Driver) {
     let body: String = (0..150)
         .map(|n| format!("line {n} of the document\n\n"))
         .collect();
@@ -29,10 +40,7 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     (0..40).for_each(|_| key(&mut a, KeyCode::Down));
     // A thread that came back in one burst: the counts of the rows of most items are guesses,
     // which a count of the view would correct in the rows that the model holds.
-    let (thread, at) = (
-        zendo::core::app::info::key(&a),
-        zendo::runtime::clock::now(),
-    );
+    let (thread, at) = (info::key(&a), clock::now());
     let text = |i: usize| {
         (0..3 + i % 7)
             .map(|k| {
@@ -46,7 +54,7 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     };
     (0..600).for_each(|i| {
         a.send_at(
-            Msg::Agent(zendo::agent::Event::Replay {
+            Msg::Agent(agent::Event::Replay {
                 key: thread.clone(),
                 user: i % 2 == 0,
                 text: if i % 2 == 0 {
@@ -65,15 +73,15 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
 }
 
 /// One frame of the view of `app` on `terminal`.
-fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::core::app::App) -> Vec<String> {
+fn frame(terminal: &mut Terminal<TestBackend>, app: &App) -> Vec<String> {
     terminal
         .draw(|f| {
-            drop(zendo::core::ui::draw(
+            drop(ui::draw(
                 f,
                 app,
                 app.now,
-                zendo::core::editor::Pass::Screen,
-                zendo::text::decor::Decor::none(),
+                editor::Pass::Screen,
+                Decor::none(),
             ))
         })
         .unwrap();
@@ -90,7 +98,7 @@ fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::core::app::App) -> V
 type InTranscript = (usize, (usize, usize));
 
 /// What the keys and the mouse changed in the model, and a draw must not change.
-fn places(app: &zendo::core::app::App) -> (usize, usize, usize, usize, usize, Focus, InTranscript) {
+fn places(app: &App) -> (usize, usize, usize, usize, usize, Focus, InTranscript) {
     // The rows of the transcript that the model holds, and its cursor: the view reads them.
     let transcript = app.agent.view().transcript();
     (
@@ -125,7 +133,7 @@ async fn the_view_does_not_change_the_model() {
     assert_eq!(places(&a), before, "the draws changed no place");
     assert_eq!(first, second);
     assert!(a.asks_now().is_empty(), "the draws asked for no command");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-2, VIEW-3: the view builds the whole frame from the model: a terminal that showed a
@@ -137,10 +145,7 @@ async fn the_same_model_gives_the_same_screen() {
     let mut used = Terminal::new(TestBackend::new(140, 30)).unwrap();
     used.draw(|f| {
         let area = f.area();
-        f.buffer_mut().set_style(
-            area,
-            ratatui::style::Style::new().bg(ratatui::style::Color::Red),
-        );
+        f.buffer_mut().set_style(area, Style::new().bg(Color::Red));
         for at in area.positions() {
             f.buffer_mut()[at].set_symbol("X");
         }
@@ -160,21 +165,15 @@ async fn the_same_model_gives_the_same_screen() {
         used.backend().buffer(),
         "the styles are the same too"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// One frame of `app` at the time `at`: its cells, and the elements that it names for the mouse.
-fn frame_at(
-    app: &mut zendo::runtime::Driver,
-    at: std::time::Instant,
-) -> (
-    ratatui::buffer::Buffer,
-    Vec<(ratatui::layout::Rect, zendo::core::app::Target)>,
-) {
+fn frame_at(app: &mut Driver, at: time::Instant) -> (Buffer, Vec<(Rect, core_app::Target)>) {
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     let mut hits = Vec::new();
     terminal
-        .draw(|f| hits = app.draw_alone(f, zendo::runtime::clock::at(at)))
+        .draw(|f| hits = app.draw_alone(f, clock::at(at)))
         .unwrap();
     (terminal.backend().buffer().clone(), hits)
 }
@@ -187,11 +186,11 @@ async fn an_animation_changes_only_the_style() {
     use std::time::{Duration, Instant};
     let (root, mut a) = long_document("view-blink");
     let start = Instant::now();
-    a.attention_msg(zendo::core::attention::Msg::Blink { slot: 1, at: start });
+    a.attention_msg(attention::Msg::Blink { slot: 1, at: start });
     let frames: Vec<_> = [0, 100, 500]
         .map(|ms| frame_at(&mut a, start + Duration::from_millis(ms)))
         .into();
-    let symbols = |buffer: &ratatui::buffer::Buffer| {
+    let symbols = |buffer: &Buffer| {
         buffer
             .content()
             .iter()
@@ -217,7 +216,7 @@ async fn an_animation_changes_only_the_style() {
         frames[0].0 != frames[1].0 && frames[1].0 != frames[2].0 && frames[0].0 != frames[2].0,
         "the style follows the time"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-1, MSG-3: the draw of the runtime takes the time of the frame and writes nothing into the
@@ -227,43 +226,40 @@ async fn the_draw_does_not_change_the_time_of_the_model() {
     use std::time::Duration;
     let (root, a) = long_document("view-time");
     let before = a.now;
-    let later = zendo::runtime::clock::at(before.instant + Duration::from_secs(90_000));
+    let later = clock::at(before.instant + Duration::from_secs(90_000));
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     terminal.draw(|f| drop(a.draw_alone(f, later))).unwrap();
     assert_eq!(
         a.now, before,
         "the draw left the time of the model as it was"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A first model for a repository that is not on the disk, at the time `at`, and the ticket of
 /// its first load of the notes.
-fn first_model(
-    root: &std::path::Path,
-    at: zendo::core::app::At,
-) -> (zendo::core::app::App, zendo::core::app::Ticket) {
-    let config = zendo::core::app::Config {
+fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
+    let config = core_app::Config {
         root: root.to_path_buf(),
         notes_dir: root.join("docs/notes"),
         agent: "no-such-agent".into(),
         user_config: root.join("config.toml"),
         ..Default::default()
     };
-    let (core, first) = zendo::core::app::new::init(
+    let (core, first) = new::init(
         config,
-        &zendo::setup::config::UserConfig::default(),
-        zendo::core::app::Machine::default(),
+        &UserConfig::default(),
+        core_app::Machine::default(),
         at,
-        zendo::runtime::app_identity(),
+        runtime::app_identity(),
         false,
     );
     let ticket = first
         .into_iter()
         .find_map(|c| {
-            if let zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Library(
-                zendo::core::library::Cmd::LoadNotes { ticket, .. },
-            )) = c
+            if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes {
+                ticket, ..
+            })) = c
             {
                 Some(ticket)
             } else {
@@ -278,22 +274,17 @@ fn first_model(
 /// and the newest opens, the user opens the chat and goes back to the note, selects two of its
 /// lines when `select` says so, and the agent answers in the chat.
 fn visit(
-    core: &mut zendo::core::app::App,
-    root: &std::path::Path,
-    (at, ticket): (zendo::core::app::At, zendo::core::app::Ticket),
+    core: &mut App,
+    root: &Path,
+    (at, ticket): (core_app::At, core_app::Ticket),
     select: bool,
 ) {
-    let after = |ms: u64| zendo::core::app::At {
-        instant: at.instant + std::time::Duration::from_millis(ms),
+    let after = |ms: u64| core_app::At {
+        instant: at.instant + time::Duration::from_millis(ms),
         local: at.local + chrono::Duration::milliseconds(ms as i64),
     };
-    let key = |code| {
-        Msg::Key(ratatui::crossterm::event::KeyEvent::new(
-            code,
-            ratatui::crossterm::event::KeyModifiers::NONE,
-        ))
-    };
-    let note = zendo::docs::notes::Note::of(
+    let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    let note = notes::Note::of(
         &root.join("docs/notes/2026-11-20-a.md"),
         "# A\n\nfirst line\n\nsecond line\n\nthird line\n".to_string(),
         at.local,
@@ -307,14 +298,12 @@ fn visit(
             after(1),
         ),
         (
-            Msg::Docs(zendo::core::docs::News::Library(
-                zendo::core::library::News::Loaded {
-                    ticket,
-                    notes: vec![note],
-                    gone: Vec::new(),
-                    busy: Vec::new(),
-                },
-            )),
+            Msg::docs(library::News::Loaded {
+                ticket,
+                notes: vec![note],
+                gone: Vec::new(),
+                busy: Vec::new(),
+            }),
             after(2),
         ),
     ];
@@ -333,43 +322,32 @@ fn visit(
             .map(|(i, code)| (key(code), after(100 + 50 * i as u64))),
     );
     for (msg, at) in log {
-        zendo::core::app::step::update(core, msg, at);
+        step::update(core, msg, at);
     }
-    let thread = zendo::core::app::info::key(core);
-    zendo::core::app::step::update(
+    let thread = info::key(core);
+    step::update(
         core,
-        Msg::Agent(zendo::agent::Event::Text {
+        Msg::Agent(agent::Event::Text {
             key: thread,
             text: "an answer of the agent".into(),
         }),
         after(500),
     );
-    zendo::core::app::step::update(core, Msg::Tick, after(3000));
+    step::update(core, Msg::Tick, after(3000));
 }
 
 /// The model at the end of a visit, built from the first model and the messages alone.
-fn visited(
-    root: &std::path::Path,
-    at: zendo::core::app::At,
-    select: bool,
-) -> zendo::core::app::App {
+fn visited(root: &Path, at: core_app::At, select: bool) -> App {
     let (mut core, ticket) = first_model(root, at);
     visit(&mut core, root, (at, ticket), select);
     core
 }
 
 /// The screen of `core` at the time `at`, with no cache.
-fn screen_at(core: &zendo::core::app::App, at: zendo::core::app::At) -> ratatui::buffer::Buffer {
+fn screen_at(core: &App, at: core_app::At) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     terminal
-        .draw(|f| {
-            drop(zendo::core::app::fit::draw(
-                core,
-                f,
-                at,
-                zendo::text::decor::Decor::none(),
-            ))
-        })
+        .draw(|f| drop(fit::draw(core, f, at, Decor::none())))
         .unwrap();
     terminal.backend().buffer().clone()
 }
@@ -382,13 +360,11 @@ fn screen_at(core: &zendo::core::app::App, at: zendo::core::app::At) -> ratatui:
 // the first model, drawn again after them, give their first screens.
 #[test]
 fn a_copy_of_the_model_gives_the_same_screen() {
-    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-view-copy-{}",
-        zendo::runtime::test_folder::tag()
-    )));
-    let at = zendo::runtime::clock::now();
-    let end = zendo::core::app::At {
-        instant: at.instant + std::time::Duration::from_secs(5),
+    let root =
+        test_folder::own(env::temp_dir().join(format!("zendo-view-copy-{}", test_folder::tag())));
+    let at = clock::now();
+    let end = core_app::At {
+        instant: at.instant + time::Duration::from_secs(5),
         local: at.local + chrono::Duration::seconds(5),
     };
     let plain = screen_at(&visited(&root, at, false), end);

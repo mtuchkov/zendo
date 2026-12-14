@@ -8,9 +8,16 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::style::Modifier;
 use serde_json::json;
-use zendo::core::app::{Cmd, Focus, Msg};
+use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg, fit};
 use zendo::keys::Pane;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, clock};
+use ratatui::backend::TestBackend;
+use ratatui::crossterm::event;
+use std::fs;
+use zendo::core::{app, editor};
+use zendo::core::app::code_nav::hover;
+use zendo::core::editor::read;
+use zendo::text::select::Region;
 
 /// The file of the example of the specification, with a plain comment in the body.
 const STORE: &str = "/// The store of the notes.\n///\n/// Each note is a **file**; see [`Note`], [the note](crate::Note) and `docs/notes.md`.\n///\n/// ```\n/// let s = Store::open(\"~/notes\")?;\n/// ```\npub struct Store {\n    // a * b * c\n    /// The notes.\n    notes: Vec<Note>,\n}\n";
@@ -30,14 +37,14 @@ fn store_mock(name: &str) -> Mock {
     let p = Mock::new(name, json!({}));
     let definition = json!({"method": "textDocument/definition", "file": "src/store.rs", "line": 2, "result": location(&p.root, "src/store.rs", 9, 4)});
     let script = json!({"tokens": [{"file": "src/store.rs", "data": tokens()}], "answers": [definition], "log": p.dir.join("log")});
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    std::fs::write(p.root.join("src/store.rs"), STORE).unwrap();
+    fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    fs::write(p.root.join("src/store.rs"), STORE).unwrap();
     p
 }
 
 /// A frame of 120 by 30: its rows as text, and its cells.
 fn frame(a: &mut App) -> (Vec<String>, Buffer) {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     ((0..30).map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect(), buf)
@@ -87,7 +94,7 @@ async fn a_doc_comment_renders_as_markdown_in_read_mode() {
     act(&mut a, Pane::Read, "write");
     let (rows, _) = frame(&mut a);
     assert_eq!(rows.iter().filter(|r| r.contains("///")).count(), 8, "{rows:#?}");
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 // FILES-120: with the choice of `rust` off, each `///` line shows as it is in the source.
@@ -103,19 +110,19 @@ async fn with_the_server_off_comments_stay_as_they_are() {
     for line in STORE.lines().take(7) {
         assert!(rows.iter().any(|r| r.contains(line)), "{line}: {rows:#?}");
     }
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 /// The text that `y` copies in read mode.
 fn copied(a: &mut App) -> Option<String> {
-    let y = Msg::Key(KeyEvent::new(KeyCode::Char('y'), ratatui::crossterm::event::KeyModifiers::NONE));
-    a.commands_of(y, zendo::runtime::clock::now()).into_iter().find_map(|c| if let Cmd::Copy(text) = c { Some(text) } else { None })
+    let y = Msg::Key(KeyEvent::new(KeyCode::Char('y'), event::KeyModifiers::NONE));
+    a.commands_of(y, clock::now()).into_iter().find_map(|c| if let Cmd::Copy(text) = c { Some(text) } else { None })
 }
 
 /// The read cursor on the char `col` of the first row of the source line `line`.
 fn place(a: &mut App, line: usize, col: usize) {
-    let row = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).rows[line];
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    let row = fit::shown(a, editor::Pass::Front).rows[line];
+    a.reader(read::Msg::Place { row, col });
 }
 
 // FILES-123: a selection in a rendered comment copies the source: a line of a comment whole with
@@ -141,7 +148,7 @@ async fn a_copy_in_a_rendered_comment_gives_the_source() {
     key(&mut a, KeyCode::Esc);
     place(&mut a, 2, 8);
     assert_eq!(copied(&mut a).as_deref(), Some(lines[2]), "the line under the cursor");
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 // FILES-122, NAV-1: a link to a name in the rendered comment opens its definition through the
@@ -150,16 +157,16 @@ async fn a_copy_in_a_rendered_comment_gives_the_source() {
 async fn a_link_to_a_name_opens_its_definition() {
     let p = store_mock("comments-link");
     let mut a = rendered(&p).await;
-    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
+    let shown = fit::shown(&a, editor::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
     let col = text.find("Note").map(|b| text[..b].chars().count()).unwrap_or_else(|| panic!("{text}"));
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("Note`]").unwrap() as u64;
     let asked = p.logged("the request of the definition", |m| m["method"] == "textDocument/definition").await;
     assert_eq!((asked["params"]["position"]["line"].as_u64(), asked["params"]["position"]["character"].as_u64()), (Some(2), Some(name)));
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 // FILES-23, FILES-119: the cursor in a rendered comment stands on the same line of the source in
@@ -168,14 +175,14 @@ async fn a_link_to_a_name_opens_its_definition() {
 async fn the_cursor_keeps_its_line_across_modes() {
     let p = store_mock("comments-modes");
     let mut a = rendered(&p).await;
-    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[5];
-    a.reader(zendo::core::editor::read::Msg::Place { row, col: 4 });
+    let row = fit::shown(&a, editor::Pass::Front).rows[5];
+    a.reader(read::Msg::Place { row, col: 4 });
     act(&mut a, Pane::Read, "write");
     assert_eq!(a.docs.writer().editor().row, 5, "write mode on the line of the example");
     key(&mut a, KeyCode::Esc);
     a.tick();
     assert_eq!(read_cursor(&mut a).0, 5, "read mode on the same line");
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 // FILES-122: a markdown link whose target is a name, `[the note](crate::Note)`, opens the
@@ -184,16 +191,16 @@ async fn the_cursor_keeps_its_line_across_modes() {
 async fn a_markdown_link_to_a_name_opens_its_definition() {
     let p = store_mock("comments-link-path");
     let mut a = rendered(&p).await;
-    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
+    let shown = fit::shown(&a, editor::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
     let col = text.find("the note").map(|b| text[..b].chars().count() + 1).unwrap_or_else(|| panic!("{text}"));
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("crate::Note").unwrap() as u64;
     let asked = p.logged("the request of the definition", |m| m["method"] == "textDocument/definition").await;
     assert_eq!((asked["params"]["position"]["line"].as_u64(), asked["params"]["position"]["character"].as_u64()), (Some(2), Some(name)));
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 // FILES-123: a mouse selection from a rendered comment to the middle of a line of code copies the
@@ -205,14 +212,14 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
     let mut a = rendered(&p).await;
     let (rows, _) = frame(&mut a);
     let (from, to) = (cell(&rows, "let s = "), cell(&rows, "pub struct"));
-    let mouse = |kind, (x, y): (u16, u16)| MouseEvent { kind, column: x, row: y, modifiers: ratatui::crossterm::event::KeyModifiers::NONE };
+    let mouse = |kind, (x, y): (u16, u16)| MouseEvent { kind, column: x, row: y, modifiers: event::KeyModifiers::NONE };
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), (from.0 + 2, from.1)));
     a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), (to.0 + 5, to.1)));
     a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), (to.0 + 5, to.1)));
     a.tick();
     let lines: Vec<&str> = STORE.lines().collect();
     assert_eq!(a.clip().map(str::to_string), Some(format!("{}\n{}\npub st", lines[5], lines[6])));
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 // FILES-123: only a selection of the note copies the source of a comment. A selection in the
@@ -223,15 +230,15 @@ async fn a_selection_in_the_hover_copies_what_it_shows() {
     use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     let p = store_mock("comments-hover");
     let path = p.dir.join("script.json");
-    let mut script: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut script: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     script["hover"] = json!("plain words of the hover");
-    std::fs::write(&path, script.to_string()).unwrap();
+    fs::write(&path, script.to_string()).unwrap();
     let mut a = rendered(&p).await;
     place(&mut a, 7, 12);
     a.on_key(KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT));
-    until(&mut a, "the hover", |a| zendo::core::app::code_nav::hover::shown(a).is_some()).await;
+    until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     frame(&mut a);
-    let hover = a.screen().regions().into_iter().find(|(r, _)| *r == zendo::text::select::Region::Hover);
+    let hover = a.screen().regions().into_iter().find(|(r, _)| *r == Region::Hover);
     let (_, area) = hover.expect("the hover shows");
     let mouse = |kind, (x, y): (u16, u16)| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), (area.x, area.y)));
@@ -239,7 +246,7 @@ async fn a_selection_in_the_hover_copies_what_it_shows() {
     a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), (area.x + 10, area.y)));
     a.tick();
     assert_eq!(a.clip(), Some("plain words"), "the text of the hover, not the source of the note");
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }
 
 /// An answer of the agent with a grid table.
@@ -261,8 +268,8 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "the keys");
     key(&mut a, KeyCode::Enter);
-    let key = zendo::core::app::CHAT_KEY;
-    until(&mut a, "the answer of the agent with the grid table", |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(s) if s.contains("+==="))))).await;
+    let key = CHAT_KEY;
+    until(&mut a, "the answer of the agent with the grid table", |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(s) if s.contains("+==="))))).await;
     let (rows, _) = frame(&mut a);
     let top = rows.iter().position(|r| r.contains("┌─────┬──────┐")).unwrap_or_else(|| panic!("the grid table in the transcript: {rows:#?}"));
     assert!(rows[top + 1].contains("│ Key │ Pane │") && rows[top + 3].contains("│ g d │ code │") && rows[top + 4].contains("└─────┴──────┘"), "{rows:#?}");
@@ -270,8 +277,8 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     let lines: Vec<&str> = TABLE.lines().collect();
     let doc: Vec<u32> = (0..6).flat_map(|i| [u32::from(i > 0), 0, lines[i].len() as u32, 5, 2]).collect();
     let script = json!({"tokens": [{"file": "src/a.rs", "data": doc}], "log": p.dir.join("log")});
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    std::fs::write(p.root.join("src/a.rs"), TABLE).unwrap();
+    fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    fs::write(p.root.join("src/a.rs"), TABLE).unwrap();
     let mut a = ready(&p, "").await;
     a.open_file(p.root.join("src/a.rs"));
     shows(&mut a, &p.root, "src/a.rs").await;
@@ -280,5 +287,5 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     let top = rows.iter().position(|r| r.contains("│ ┌")).unwrap_or_else(|| panic!("the table in the comment: {rows:#?}"));
     assert!(rows[top..].iter().any(|r| r.contains("│ g d") && r.contains("│ code")) && rows[top..].iter().any(|r| r.contains("│ └")), "{rows:#?}");
     assert!(rows.iter().all(|r| !r.contains("/// -----")), "{rows:#?}");
-    let _ = std::fs::remove_dir_all(&p.dir);
+    let _ = fs::remove_dir_all(&p.dir);
 }

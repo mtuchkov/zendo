@@ -5,8 +5,11 @@
 use super::{Docs, Out};
 use crate::core::library::{Msg, News, Out as LibraryOut};
 use crate::core::shared::At;
+use crate::core::{editor, library, shared};
 use crate::docs::notes::Note;
+use crate::text::markdown;
 use std::path::{Path, PathBuf};
+use std::time::{Instant, SystemTime};
 
 /// A message of the library: what it tells goes on.
 pub(super) fn update(docs: &mut Docs, msg: Msg, at: At) -> Vec<Out> {
@@ -31,7 +34,7 @@ impl Docs {
     /// load: the writes tell the library, and the editors take the changes of the others.
     fn loaded(
         &mut self,
-        ticket: crate::core::shared::Ticket,
+        ticket: shared::Ticket,
         notes: Vec<Note>,
         (gone, busy): (Vec<PathBuf>, Vec<PathBuf>),
         at: At,
@@ -127,7 +130,7 @@ impl Docs {
     fn opened(
         &mut self,
         opened: Msg,
-        (path, kept): (PathBuf, Option<Box<crate::text::markdown::Kept>>),
+        (path, kept): (PathBuf, Option<Box<markdown::Kept>>),
         at: At,
     ) -> Vec<Out> {
         let outs = self.library.update(opened, at);
@@ -136,11 +139,11 @@ impl Docs {
         for out in outs {
             let shown = matches!(out, LibraryOut::Shown { .. });
             if let Some(blocks) = kept.take_if(|_| shown) {
-                let blocks = crate::core::editor::Msg::Blocks {
+                let blocks = editor::Msg::Blocks {
                     path: path.clone(),
                     kept: blocks,
                 };
-                let told = crate::core::editor::update(&mut self.writer, blocks);
+                let told = editor::update(&mut self.writer, blocks);
                 said.extend(told.into_iter().map(super::editor_said));
             }
             said.extend(super::moves::library_said(self, out));
@@ -149,7 +152,7 @@ impl Docs {
     }
 
     /// What the root and the screen read of the library (VIEW-1): the view of the library.
-    pub fn library_view(&self) -> crate::core::library::View<'_> {
+    pub fn library_view(&self) -> library::View<'_> {
         self.library.view()
     }
 
@@ -271,17 +274,17 @@ impl Docs {
 
     /// When zendo looks next whether the recap of the worktree is out of date; none: now
     /// (FILES-29).
-    pub fn recap_next(&self) -> Option<std::time::Instant> {
+    pub fn recap_next(&self) -> Option<Instant> {
         self.library.recap_next()
     }
 
     /// When the head of git moved, as the last look found it (TABS-22).
-    pub fn head_moved(&self) -> Option<std::time::SystemTime> {
+    pub fn head_moved(&self) -> Option<SystemTime> {
         self.library.head_moved()
     }
 
     /// The stamps of the files of the rules of git, as the last look found them (TABS-22).
-    pub fn rule_stamps(&self) -> Vec<(PathBuf, Option<(std::time::SystemTime, u64)>)> {
+    pub fn rule_stamps(&self) -> Vec<(PathBuf, Option<(SystemTime, u64)>)> {
         self.library.rule_stamps().to_vec()
     }
 
@@ -292,7 +295,7 @@ impl Docs {
     }
 
     /// The load of the documents that waits for its answer (TICKET-1).
-    pub fn waiting_load(&self) -> Option<crate::core::shared::Ticket> {
+    pub fn waiting_load(&self) -> Option<shared::Ticket> {
         self.library.waiting_load()
     }
 }

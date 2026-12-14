@@ -2,7 +2,8 @@
 
 use super::{Event, Journal, Kind, Msg, State, Status, inbox, inbox_of, new_id, owner_of};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use std::thread;
 
 /// Where a tool runs: the journal, the repository and the session of the server.
 pub struct Ctx {
@@ -81,12 +82,12 @@ fn assign(ctx: &Ctx, to: Option<&str>, text: Option<&str>, reply_to: Option<&str
         return Ok(out);
     }
     let id = out["id"].as_str().unwrap_or_default().to_string();
-    let end = std::time::Instant::now() + ctx.choose_for;
-    while std::time::Instant::now() < end {
+    let end = Instant::now() + ctx.choose_for;
+    while Instant::now() < end {
         match ctx.journal.state().choice(&id) {
             Some(Some(n)) => return Ok(json!({ "id": id, "to": inbox(n), "wait": out["wait"] })),
             Some(None) => return Err("cancelled: the user did not choose a session".into()),
-            None => std::thread::sleep(Duration::from_millis(200)),
+            None => thread::sleep(Duration::from_millis(200)),
         }
     }
     Err("cancelled: the user did not choose a session in time".into())

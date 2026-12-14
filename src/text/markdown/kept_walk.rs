@@ -4,6 +4,7 @@
 use super::{Block, BlockTags, Change, Kept, Lines, Mark, Parse};
 use crate::text::markdown::split::Splits;
 use std::ops::Range;
+use std::{cell, mem};
 
 /// Where a walk stopped: at the block of the new blocks from which the old blocks stay.
 pub(super) enum Stop {
@@ -40,7 +41,7 @@ impl Block {
 
 thread_local! {
     /// The old blocks that the walks of this thread took: a test counts the work of a walk.
-    static TAKEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static TAKEN: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The old blocks that the walks of this thread took so far (BUDGET-1).
@@ -52,7 +53,7 @@ pub(super) fn blocks_taken() -> usize {
 impl Old {
     /// The next old block, taken out of the blocks `out`, and the old line where it starts.
     fn take(&mut self, out: &mut [Block]) -> Option<(Block, usize)> {
-        let block = std::mem::replace(out.get_mut(self.next)?, Block::taken());
+        let block = mem::replace(out.get_mut(self.next)?, Block::taken());
         TAKEN.set(TAKEN.get() + 1);
         let line = self.line;
         self.next += 1;

@@ -39,19 +39,40 @@ fn a_clash_keeps_the_module_or_takes_a_name_with_as() {
     let text = "use std::path::Path;\n\nstruct Opened;\n\nfn f(p: &Path) -> crate::core::docs::News {\n    let _ = crate::core::library::News::Seen;\n    let _ = crate::docs::News::Gone;\n    let _ = crate::docs::disk::Opened::default();\n    let _ = crate::core::shared::Ticket::default();\n    let _ = std::fs::read(p);\n    crate::core::docs::News::Large\n}\n";
     let want = "use std::path::Path;\nuse crate::docs as crate_docs;\nuse crate::core::{docs as core_docs, library};\nuse crate::core::shared::Ticket;\nuse crate::docs::disk;\nuse std::fs;\n\nstruct Opened;\n\nfn f(p: &Path) -> core_docs::News {\n    let _ = library::News::Seen;\n    let _ = crate_docs::News::Gone;\n    let _ = disk::Opened::default();\n    let _ = Ticket::default();\n    let _ = fs::read(p);\n    core_docs::News::Large\n}\n";
     assert_eq!(after(text, "crate::core::app"), want);
+    // A function or a macro named as a crate hides no path of the crate.
+    let text = "use proptest::prelude::proptest;\n\nfn zendo() {\n    zendo::setup::doctor::run();\n    proptest::sample::select(1);\n}\n";
+    let want = "use proptest::prelude::proptest;\nuse proptest::sample;\nuse zendo::setup::doctor;\n\nfn zendo() {\n    doctor::run();\n    sample::select(1);\n}\n";
+    let known = Known {
+        roots: ["crate", "zendo", "proptest"].map(String::from).into(),
+        ..known()
+    };
+    assert_eq!(
+        rewrite(text, &module("crate"), &known)
+            .map(|d| d.text)
+            .as_deref(),
+        Some(want)
+    );
     // Two names with their parents that are the same take more names of their paths.
     let text = "fn f() {\n    let _ = std::sync::mpsc::channel::<u8>();\n    let _ = zendo::sync::mpsc::channel::<u8>();\n}\n";
     let want = "use std::sync::mpsc as std_sync_mpsc;\nuse zendo::sync::mpsc as zendo_sync_mpsc;\n\nfn f() {\n    let _ = std_sync_mpsc::channel::<u8>();\n    let _ = zendo_sync_mpsc::channel::<u8>();\n}\n";
     assert_eq!(after(text, "crate"), want);
 }
 
-// Issue #304: a path in the arguments of a macro is short too; the text of `stringify!` and the
-// body of `macro_rules!` stay, and so does a path after `$`.
+// Issue #304: a path in the arguments of a macro is short too; the text of `stringify!`, the
+// fixture of `parse_quote!` and the body of `macro_rules!` stay, and so does a path after `$`.
 #[test]
 fn a_path_in_a_macro_is_short_and_a_macro_of_text_stays() {
-    let text = "use std::fmt;\n\nmacro_rules! made {\n    () => { $crate::core::docs::Docs::default() };\n}\n\nfn f() {\n    assert_eq!(crate::core::docs::Docs::default(), made!());\n    let _ = format!(\"{:?}\", std::time::Instant::now());\n    let _ = stringify!(crate::core::docs::Docs);\n}\n";
-    let want = "use std::fmt;\nuse crate::core::docs::Docs;\nuse std::time::Instant;\n\nmacro_rules! made {\n    () => { $crate::core::docs::Docs::default() };\n}\n\nfn f() {\n    assert_eq!(Docs::default(), made!());\n    let _ = format!(\"{:?}\", Instant::now());\n    let _ = stringify!(crate::core::docs::Docs);\n}\n";
+    let text = "use std::fmt;\n\nmacro_rules! made {\n    () => { $crate::core::docs::Docs::default() };\n}\n\nfn f() {\n    assert_eq!(crate::core::docs::Docs::default(), made!());\n    let _ = format!(\"{:?}\", std::time::Instant::now());\n    let _ = stringify!(crate::core::docs::Docs);\n    assert!(f(syn::parse_quote!(crate::core::docs::Docs)));\n}\n";
+    let want = "use std::fmt;\nuse crate::core::docs::Docs;\nuse std::time::Instant;\n\nmacro_rules! made {\n    () => { $crate::core::docs::Docs::default() };\n}\n\nfn f() {\n    assert_eq!(Docs::default(), made!());\n    let _ = format!(\"{:?}\", Instant::now());\n    let _ = stringify!(crate::core::docs::Docs);\n    assert!(f(syn::parse_quote!(crate::core::docs::Docs)));\n}\n";
     assert_eq!(after(text, "crate::core::app"), want);
+}
+
+// Issue #304: a path in the arguments of an attribute is short too; a condition stays.
+#[test]
+fn a_path_in_an_attribute_is_short() {
+    let text = "#[derive(SmartDefault)]\nstruct S {\n    #[default(crate::core::music::Output::System)]\n    out: crate::core::music::Output,\n    #[cfg(feature = \"crate::core::music::Output\")]\n    on: bool,\n}\n";
+    let want = "use crate::core::music::Output;\n\n#[derive(SmartDefault)]\nstruct S {\n    #[default(Output::System)]\n    out: Output,\n    #[cfg(feature = \"crate::core::music::Output\")]\n    on: bool,\n}\n";
+    assert_eq!(after(text, "crate::runtime"), want);
 }
 
 // Issue #304: a `use` item stays as it is, and a path that it names takes its name; a new name
@@ -103,4 +124,17 @@ fn a_path_under_cfg_gets_a_use_under_cfg_and_a_path_of_the_module_none() {
     let text = "use std::fmt;\n\nfn f() -> crate::core::docs::Docs {\n    #[cfg(unix)]\n    let _ = std::os::unix::fs::MetadataExt::dev;\n    let _ = crate::core::docs::large::News::Read;\n    crate::core::docs::Docs::default()\n}\n";
     let want = "use std::fmt;\n#[cfg(unix)]\nuse std::os::unix::fs::MetadataExt;\n\nfn f() -> Docs {\n    #[cfg(unix)]\n    let _ = MetadataExt::dev;\n    let _ = large::News::Read;\n    Docs::default()\n}\n";
     assert_eq!(after(text, "crate::core::docs"), want);
+    // A C type of libc is a type, so its constant has a path of two names, which stays.
+    let known = Known {
+        roots: ["crate", "libc"].map(String::from).into(),
+        ..known()
+    };
+    assert!(
+        rewrite(
+            "fn f() -> i32 {\n    libc::c_int::MAX\n}\n",
+            &module("crate"),
+            &known
+        )
+        .is_none()
+    );
 }

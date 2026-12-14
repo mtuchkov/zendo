@@ -7,9 +7,10 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-use std::fs::File;
+use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
+use std::{env, fs, thread};
 
 /// The paths that the tests of this process took.
 static TAKEN: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
@@ -30,18 +31,18 @@ thread_local! {
 
 fn remove(path: &Path) {
     if path.is_dir() && !path.is_symlink() {
-        let _ = std::fs::remove_dir_all(path);
+        let _ = fs::remove_dir_all(path);
     } else {
-        let _ = std::fs::remove_file(path);
+        let _ = fs::remove_file(path);
     }
 }
 
 /// The number of the test of this thread: of the checkout, of the test program without the
 /// hash of its build, and of the name of the thread, which is the name of the test.
 pub fn tag() -> u64 {
-    let program = std::env::current_exe().ok().and_then(|exe| Some(exe.file_stem()?.to_string_lossy().into_owned())).unwrap_or_default();
+    let program = env::current_exe().ok().and_then(|exe| Some(exe.file_stem()?.to_string_lossy().into_owned())).unwrap_or_default();
     let program = program.rsplit_once('-').map_or(program.as_str(), |(name, _)| name).to_string();
-    let test = std::thread::current().name().unwrap_or_default().to_string();
+    let test = thread::current().name().unwrap_or_default().to_string();
     BuildHasherDefault::<DefaultHasher>::default().hash_one((env!("CARGO_MANIFEST_DIR"), program, test))
 }
 
@@ -55,7 +56,7 @@ pub fn tag() -> u64 {
 /// fixes bring back a test with a linked root.
 pub fn own(path: PathBuf) -> PathBuf {
     let path = real_parent(path);
-    let new = TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_default().insert(path.clone());
+    let new = TAKEN.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_default().insert(path.clone());
     if new {
         let lock = lock(&path);
         remove(&path);
@@ -68,7 +69,7 @@ pub fn own(path: PathBuf) -> PathBuf {
 /// `path` in the real folder of its parent, which it makes first: a first run and a later run take
 /// the lock of one path. The path stays as it is when its parent cannot be made.
 fn real_parent(path: PathBuf) -> PathBuf {
-    let real = |parent: &Path| std::fs::create_dir_all(parent).and_then(|()| parent.canonicalize()).ok();
+    let real = |parent: &Path| fs::create_dir_all(parent).and_then(|()| parent.canonicalize()).ok();
     let found = path.parent().and_then(real).zip(path.file_name()).map(|(p, name)| p.join(name));
     found.unwrap_or(path)
 }
@@ -77,7 +78,7 @@ fn real_parent(path: PathBuf) -> PathBuf {
 /// (D27-8).
 pub fn locks() -> PathBuf {
     let checkout = BuildHasherDefault::<DefaultHasher>::default().hash_one(env!("CARGO_MANIFEST_DIR"));
-    std::env::temp_dir().join(format!("zendo-test-locks-{checkout:016x}"))
+    env::temp_dir().join(format!("zendo-test-locks-{checkout:016x}"))
 }
 
 /// The lock file of `path`, in the folder of the locks.
@@ -89,12 +90,12 @@ fn lock_of(path: &Path) -> PathBuf {
 /// holds it open, and a new file would be a second lock.
 fn lock(path: &Path) -> Option<File> {
     let name = lock_of(path);
-    std::fs::create_dir_all(locks()).ok()?;
-    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&name).ok()?;
+    fs::create_dir_all(locks()).ok()?;
+    let file = OpenOptions::new().create(true).truncate(false).write(true).open(&name).ok()?;
     match file.try_lock() {
         Ok(()) => Some(file),
-        Err(std::fs::TryLockError::WouldBlock) => wait_for(file, name),
-        Err(std::fs::TryLockError::Error(_)) => None,
+        Err(TryLockError::WouldBlock) => wait_for(file, name),
+        Err(TryLockError::Error(_)) => None,
     }
 }
 
@@ -104,7 +105,7 @@ static WAITING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// Takes the lock `file` at `name`, which another run holds, when that run lets it go; while the
 /// thread waits, `waits_for` tells it.
 fn wait_for(file: File, name: PathBuf) -> Option<File> {
-    let waiting = || WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
     waiting().push(name.clone());
     let locked = file.lock();
     let mut list = waiting();
@@ -118,13 +119,13 @@ fn wait_for(file: File, name: PathBuf) -> Option<File> {
 /// the lock holds the thread back.
 #[cfg(test)]
 fn waits_for(lock: &Path) -> bool {
-    WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|w| w == lock)
+    WAITING.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|w| w == lock)
 }
 
 /// The path `name` with the number of the test in the temporary folder of the system, owned by
 /// the test (`own`).
 pub fn temp(name: &str) -> PathBuf {
-    own(std::env::temp_dir().join(format!("{name}-{:016x}", tag())))
+    own(env::temp_dir().join(format!("{name}-{:016x}", tag())))
 }
 
 #[cfg(test)]

@@ -7,6 +7,8 @@ pub use themed::render;
 use crate::text::editor::{TAB_WIDTH, wrap_line};
 use crate::text::highlight::{self, Kind};
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone};
+#[cfg(test)]
+use crate::text::markdown;
 use crate::text::markdown::Inked;
 use std::path::Path;
 
@@ -42,7 +44,7 @@ pub fn inked(lines: &[String], lang: &str, width: usize) -> Inked {
 /// part of a file renders as in the whole file with the pieces that the whole file gives it.
 pub fn rows(lines: &[String], pieces: Option<&highlight::Rows>, width: usize) -> Inked {
     #[cfg(test)]
-    crate::text::markdown::rendered();
+    markdown::rendered();
     let mut out = Inked {
         lines: Vec::new(),
         rows: Vec::new(),

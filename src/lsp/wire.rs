@@ -6,6 +6,7 @@
 //! A log line that a server writes on its output before a header costs no frame.
 
 use serde_json::Value;
+use std::str;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -67,7 +68,7 @@ fn length(head: &[u8]) -> Option<usize> {
     let lower = head.to_ascii_lowercase();
     let at = lower.windows(NAME.len()).rposition(|w| w == NAME)? + NAME.len();
     let value = head[at..].split(|b| *b == b'\r' || *b == b'\n').next()?;
-    std::str::from_utf8(value).ok()?.trim().parse().ok()
+    str::from_utf8(value).ok()?.trim().parse().ok()
 }
 
 /// Reads the frames of `input` until its end, and sends each item to `out`. The end of `input`, or

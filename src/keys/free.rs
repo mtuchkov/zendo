@@ -2,6 +2,7 @@
 //! clashes and its suggestions, and checks each key of the model with them (REKEY-3, REKEY-7,
 //! REKEY-11, REKEY-28, ADR 0013).
 use super::{Key, KeyCode, KeySeq, Keymap, Pane, sequence_in};
+use std::collections::HashSet;
 
 /// Why a key is not free for an action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +106,7 @@ pub fn suggest(map: &Keymap, pane: Pane, action: &str, near: &[KeySeq], n: usize
     let named = action.chars().filter(char::is_ascii_lowercase).map(alt);
     let letters = ('a'..='z').map(alt);
     let fkeys = (1..=12).map(|i| KeySeq::from(Key { code: KeyCode::F(i), ctrl: false, alt: false, shift: false }));
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     near.iter()
         .copied()
         .flat_map(variants)
@@ -120,7 +121,7 @@ pub fn suggest(map: &Keymap, pane: Pane, action: &str, near: &[KeySeq], n: usize
 /// The keys of `specs` that parse and are new and free for the action, each once: the check of
 /// the suggestions of the model (REKEY-7).
 pub fn checked(map: &Keymap, pane: Pane, action: &str, specs: &[&str]) -> Vec<KeySeq> {
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     specs.iter().filter_map(|s| KeySeq::parse(s).ok()).filter(|k| seen.insert(*k) && new_and_free(map, pane, action, *k)).collect()
 }
 

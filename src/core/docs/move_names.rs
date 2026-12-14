@@ -3,6 +3,7 @@
 //! B4B-190).
 use super::moves::{Moves, under};
 use std::path::{Path, PathBuf};
+use crate::core::app;
 
 impl Moves {
     /// The name where the file of `path` is before the waiting moves, the last first, take it to
@@ -98,7 +99,7 @@ impl super::Docs {
 
     /// The answer of the runtime to a move that the core asked for, under the names of the move
     /// now: a move of a folder that was answered before it took its names there (B4B-190).
-    pub(crate) fn as_now(&self, op: crate::core::app::FileOp) -> crate::core::app::FileOp {
+    pub(crate) fn as_now(&self, op: app::FileOp) -> app::FileOp {
         use crate::core::app::FileOp;
         match op {
             FileOp::Move { old, target, done: None } => {

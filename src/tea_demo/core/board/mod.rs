@@ -21,6 +21,7 @@ use crate::tea_demo::core::latest::{Latest, Ticket};
 use crate::tea_demo::core::rng::{Rng, Seed};
 use crate::tea_demo::core::sizes::{Sides, sides};
 use tile::{Hue, Tile};
+use std::array::from_fn;
 
 const TILES: usize = 4;
 
@@ -183,7 +184,7 @@ impl Board {
 fn generate(seed: Seed, field: Rect) -> Option<Tiles> {
     let rng = &mut Rng::new(seed);
     sides(field).map(|sides| {
-        std::array::from_fn(|index| {
+        from_fn(|index| {
             let id = TileId(u8::try_from(index).expect("below TILES"));
             Tile::new(id, scatter(rng, field, &sides), Hue::random(rng), seed)
         })

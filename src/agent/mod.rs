@@ -24,13 +24,15 @@ use agent_client_protocol::v1::schema::{
     SessionUpdate, TextContent, AvailableCommandsUpdate, SessionConfigOption, SetSessionConfigOptionRequest, AvailableCommandInput, ToolCallContent, ToolKind, ImageContent, ResourceLink,
 };
 use agent_client_protocol::{AcpAgent, Agent, Client};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use crate::text::select;
+use std::fs;
 
 /// A file or an image that goes with a prompt.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,7 +42,7 @@ pub enum Attachment {
 }
 
 impl Attachment {
-    pub fn path(&self) -> &std::path::Path {
+    pub fn path(&self) -> &Path {
         match self {
             Attachment::File(p) | Attachment::Image(p) => p,
         }
@@ -55,7 +57,7 @@ impl Attachment {
     }
 }
 
-pub fn image_mime(p: &std::path::Path) -> Option<&'static str> {
+pub fn image_mime(p: &Path) -> Option<&'static str> {
     match p.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "png" => Some("image/png"),
         "jpg" | "jpeg" => Some("image/jpeg"),
@@ -73,9 +75,9 @@ fn blocks(text: String, attach: &[Attachment], can_image: bool) -> Vec<ContentBl
         let p = a.path();
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         if let (Attachment::Image(_), true, Some(mime)) = (a, can_image, image_mime(p))
-            && let Ok(bytes) = std::fs::read(p)
+            && let Ok(bytes) = fs::read(p)
         {
-            out.push(ContentBlock::Image(ImageContent::new(crate::text::select::base64(&bytes), mime)));
+            out.push(ContentBlock::Image(ImageContent::new(select::base64(&bytes), mime)));
             continue;
         }
         out.push(ContentBlock::ResourceLink(ResourceLink::new(name, format!("file://{}", p.display()))));
@@ -89,7 +91,7 @@ pub enum Cmd {
     /// `known` is a session id saved from an earlier run.
     /// `attach`: files and images that go with the prompt. `reads`: the notes that the question
     /// reads, attached or named in its text: it goes when their writes end (COMMAND-7, S72-9).
-    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment>, reads: Vec<std::path::PathBuf> },
+    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment>, reads: Vec<PathBuf> },
     /// Open the session of `key` before the first prompt: an earlier session replays its
     /// messages, and the agent sends its commands.
     Open { key: String, known: Option<String> },
@@ -213,7 +215,7 @@ impl AgentHandle {
 
     /// A handle whose commands go to the test that holds the receiver.
     #[cfg(test)]
-    pub(crate) fn fake() -> (Self, tokio::sync::mpsc::UnboundedReceiver<Cmd>) {
+    pub(crate) fn fake() -> (Self, UnboundedReceiver<Cmd>) {
         let (tx, rx) = unbounded_channel();
         (AgentHandle { tx }, rx)
     }
@@ -234,8 +236,8 @@ pub fn spawn(command: String, env: BTreeMap<String, String>, cwd: PathBuf, log: 
         commands: Mutex::new(None),
         settings: Mutex::new(HashMap::new()),
         listed: Mutex::new(Vec::new()),
-        read_only: Mutex::new(std::collections::HashSet::new()),
-        forks: Mutex::new(std::collections::HashSet::new()),
+        read_only: Mutex::new(HashSet::new()),
+        forks: Mutex::new(HashSet::new()),
     });
     tokio::spawn(async move {
         let s = shared.clone();

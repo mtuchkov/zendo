@@ -3,11 +3,21 @@ use super::{
     Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Seen, Sources, Sub,
     ToldTree, Watched,
 };
+use crate::core::{agent, board_link, docs, library, status, tree};
+use crate::runtime::tree_watcher::Backend;
+use crate::runtime::{test_folder, tree_watch};
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::within_three_runs_now;
+use std::fs::Permissions;
+use std::os::unix::fs as unix_fs;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+use std::{env, fs as std_fs, iter, thread};
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::UnboundedReceiver;
 
-fn look(root: &std::path::Path) -> Look {
+fn look(root: &Path) -> Look {
     Look {
         root: root.to_path_buf(),
         notes: root.join("docs"),
@@ -38,20 +48,20 @@ fn one_more_look<const N: usize>() {
 }
 
 /// Waits until each thread of a source ended: only the senders of `owned` are left.
-fn ended(inbox: &tokio::sync::mpsc::UnboundedReceiver<Msg>, owned: usize) {
+fn ended(inbox: &UnboundedReceiver<Msg>, owned: usize) {
     wait_until("the thread of the source ends", || {
         inbox.sender_strong_count() == owned
     });
 }
 
 /// The next message of a source, within `wait`.
-fn next(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -> Option<Msg> {
-    let end = std::time::Instant::now() + wait;
+fn next(inbox: &mut UnboundedReceiver<Msg>, wait: Duration) -> Option<Msg> {
+    let end = Instant::now() + wait;
     loop {
         match inbox.try_recv() {
             Ok(msg) => return Some(msg),
-            Err(_) if std::time::Instant::now() > end => return None,
-            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            Err(_) if Instant::now() > end => return None,
+            Err(_) => thread::sleep(Duration::from_millis(20)),
         }
     }
 }
@@ -60,30 +70,26 @@ fn next(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -
 // watches changes and is quiet while nothing changes; a subscription that is gone stops it.
 #[test]
 fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-sources-disk-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-sources-disk-{}", test_folder::tag())),
+    );
+    let _ = std_fs::remove_dir_all(&root);
+    std_fs::create_dir_all(root.join("docs")).unwrap();
+    let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = Sources::new(sink);
     (sources.look, sources.disk_every) = (counted::<0>, Duration::from_millis(100));
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
     assert!(
         matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(crate::core::docs::News::Library(
-                crate::core::library::News::Seen(_)
-            )))
+            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
         ),
         "the first look tells what is there"
     );
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
-    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(seen)))) =
-        next(&mut inbox, WITHIN)
+    std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let Some(Msg::Docs(docs::News::Library(library::News::Seen(seen)))) = next(&mut inbox, WITHIN)
     else {
         panic!("a new note is a change")
     };
@@ -100,20 +106,19 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
         inbox.try_recv().is_err(),
         "the subscription is gone: its source is quiet"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-16, WRITE-25: the watch of the folder of the notes tells a change at once, long before the
 // interval of the look, which stays.
 #[test]
 fn the_watch_of_the_folder_tells_a_change_at_once() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-sources-watch-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-sources-watch-{}", test_folder::tag())),
+    );
+    let _ = std_fs::remove_dir_all(&root);
+    std_fs::create_dir_all(root.join("docs")).unwrap();
+    let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = Sources::new(sink);
     sources.disk_every = Duration::from_secs(60);
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
@@ -121,21 +126,18 @@ fn the_watch_of_the_folder_tells_a_change_at_once() {
     assert!(
         matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(crate::core::docs::News::Library(
-                crate::core::library::News::Seen(_)
-            )))
+            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
         ),
         "the first look tells what is there"
     );
-    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(seen)))) =
-        next(&mut inbox, WITHIN)
+    std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let Some(Msg::Docs(docs::News::Library(library::News::Seen(seen)))) = next(&mut inbox, WITHIN)
     else {
         panic!("the watch tells the new note")
     };
     assert_eq!(seen.notes.0, 1);
     sources.sync(&[], &mut Record::default());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // SUB-3: the source of the tree scans at its interval, and tells a result only when it is
@@ -143,13 +145,12 @@ fn the_watch_of_the_folder_tells_a_change_at_once() {
 #[test]
 fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     use crate::docs::tree::{Scan, Want};
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-sources-tree-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-sources-tree-{}", test_folder::tag())),
+    );
+    let _ = std_fs::remove_dir_all(&root);
+    std_fs::create_dir_all(root.join("docs")).unwrap();
+    std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
     let scan = Scan {
         root: root.clone(),
         want: Want::Under {
@@ -159,33 +160,31 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
         notes: None,
         named: Vec::new(),
     };
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let (sink, mut inbox) = mpsc::unbounded_channel();
     let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
     let theirs = Arc::clone(&watched);
-    std::thread::spawn(move || {
-        crate::runtime::tree_watch::watch_tree(
+    thread::spawn(move || {
+        tree_watch::watch_tree(
             Duration::from_millis(100),
             theirs,
             sink,
             &ToldTree::default(),
-            crate::runtime::tree_watcher::Backend::system(),
+            Backend::system(),
         )
     });
-    let Some(Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(first)))) =
-        next(&mut inbox, WITHIN)
+    let Some(Msg::Docs(docs::News::Tree(tree::News::Scanned(first)))) = next(&mut inbox, WITHIN)
     else {
         panic!("the first scan tells what is there")
     };
-    assert_eq!(first.files, vec![std::path::PathBuf::from("docs/a.md")]);
+    assert_eq!(first.files, vec![PathBuf::from("docs/a.md")]);
     // One more whole round of the source: a round that began after now ended the one before it.
-    let now = crate::runtime::tree_watch::rounds(&root);
+    let now = tree_watch::rounds(&root);
     wait_until("the source of the tree ends one more round", || {
-        crate::runtime::tree_watch::rounds(&root) >= now + 2
+        tree_watch::rounds(&root) >= now + 2
     });
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
-    std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    let Some(Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(second)))) =
-        next(&mut inbox, WITHIN)
+    std_fs::write(root.join("docs/b.md"), "# B\n").unwrap();
+    let Some(Msg::Docs(docs::News::Tree(tree::News::Scanned(second)))) = next(&mut inbox, WITHIN)
     else {
         panic!("a new file is a change")
     };
@@ -198,7 +197,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
         inbox.try_recv().is_err(),
         "the subscription is gone: its source is quiet"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // SUB-3, TICKET-1: a scan that the core asked for and the source of the tree tell one sequence.
@@ -208,13 +207,13 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
 #[test]
 fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
     use crate::docs::tree::{Scan, Want};
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
+    let root = test_folder::own(env::temp_dir().join(format!(
         "zendo-sources-tree-sequence-{}",
-        crate::runtime::test_folder::tag()
+        test_folder::tag()
     )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let _ = std_fs::remove_dir_all(&root);
+    std_fs::create_dir_all(root.join("docs")).unwrap();
+    std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
     let scan = Scan {
         root: root.clone(),
         want: Want::Under {
@@ -225,16 +224,13 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
         named: Vec::new(),
     };
     let files = |msg: Option<Msg>| {
-        if let Some(Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(
-            found,
-        )))) = msg
-        {
+        if let Some(Msg::Docs(docs::News::Tree(tree::News::Scanned(found)))) = msg {
             Some(found.files.len())
         } else {
             None
         }
     };
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = Sources::new(sink);
     // The scans of the source are two seconds apart: the steps below fit between two of them.
     sources.tree_every = Duration::from_secs(2);
@@ -244,23 +240,23 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
         Some(1),
         "the first scan of the source"
     );
-    std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
+    std_fs::write(root.join("docs/b.md"), "# B\n").unwrap();
     sources.scan_now(scan);
     assert_eq!(
         files(next(&mut inbox, WITHIN)),
         Some(2),
         "the scan of the core"
     );
-    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    std_fs::remove_file(root.join("docs/b.md")).unwrap();
     // The watch of the folder can tell the new file before the scan of the core: that scan then
     // tells two files once more, and the fact that the file is gone comes after it.
-    let end = std::time::Instant::now() + WITHIN;
+    let end = Instant::now() + WITHIN;
     let mut told = None;
-    while told != Some(1) && std::time::Instant::now() < end {
+    while told != Some(1) && Instant::now() < end {
         told = files(next(&mut inbox, Duration::from_secs(1))).or(told);
     }
     sources.sync(&[], &mut Record::default());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
     assert_eq!(told, Some(1), "the source tells that the file is gone");
 }
 
@@ -299,20 +295,20 @@ fn a_look_of_the_core_that_panics_tells_its_failure() {
     fn panics(_: &Look) -> Seen {
         panic!("a defect in a look");
     }
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = Sources::new(sink);
     sources.look = panics;
     sources.look_now(Look::default());
     let told = next(&mut inbox, WITHIN);
     assert!(
-        matches!(&told, Some(Msg::Status(crate::core::status::Msg::CommandFailed { command, error })) if command == "LookAtDisk" && error.contains("a defect in a look")),
+        matches!(&told, Some(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "LookAtDisk" && error.contains("a defect in a look")),
         "{told:?}"
     );
 }
 
 /// The messages that wait in the inbox now.
-fn all(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<Msg> {
-    std::iter::from_fn(|| inbox.try_recv().ok()).collect()
+fn all(inbox: &mut UnboundedReceiver<Msg>) -> Vec<Msg> {
+    iter::from_fn(|| inbox.try_recv().ok()).collect()
 }
 
 // WRITE-16 (S75-1): a folder that changes all the time gives a few looks a second, not one for
@@ -323,29 +319,26 @@ fn a_busy_folder_gives_few_looks() {
     let mut run = 0;
     within_three_runs_now(|| {
         run += 1;
-        let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-            "zendo-sources-busy-{run}-{}",
-            crate::runtime::test_folder::tag()
-        )));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("docs")).unwrap();
-        let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        let root = test_folder::own(
+            env::temp_dir().join(format!("zendo-sources-busy-{run}-{}", test_folder::tag())),
+        );
+        let _ = std_fs::remove_dir_all(&root);
+        std_fs::create_dir_all(root.join("docs")).unwrap();
+        let (sink, mut inbox) = mpsc::unbounded_channel();
         let mut sources = Sources::new(sink);
         sources.disk_every = Duration::from_secs(60);
         sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
         assert!(matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(crate::core::docs::News::Library(
-                crate::core::library::News::Seen(_)
-            )))
+            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
         ));
         let dir = root.join("docs");
         // The writes pace a busy folder: a write each 20 ms for 2 s, longer on a busy machine.
-        let started = std::time::Instant::now();
-        let busy = std::thread::spawn(move || {
+        let started = Instant::now();
+        let busy = thread::spawn(move || {
             (0..100).for_each(|n| {
-                std::fs::write(dir.join(format!("{n}.md")), "x").unwrap();
-                std::thread::sleep(Duration::from_millis(20));
+                std_fs::write(dir.join(format!("{n}.md")), "x").unwrap();
+                thread::sleep(Duration::from_millis(20));
             })
         });
         busy.join().unwrap();
@@ -357,20 +350,13 @@ fn a_busy_folder_gives_few_looks() {
         wait_until("the look of the last write", || {
             seen.extend(all(&mut inbox));
             seen.iter()
-                .any(|m| matches!(m, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(seen))) if seen.notes.0 == 100))
+                .any(|m| matches!(m, Msg::Docs(docs::News::Library(library::News::Seen(seen))) if seen.notes.0 == 100))
         });
         sources.sync(&[], &mut Record::default());
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = std_fs::remove_dir_all(&root);
         let looks = seen
             .iter()
-            .filter(|m| {
-                matches!(
-                    m,
-                    Msg::Docs(crate::core::docs::News::Library(
-                        crate::core::library::News::Seen(_)
-                    ))
-                )
-            })
+            .filter(|m| matches!(m, Msg::Docs(docs::News::Library(library::News::Seen(_)))))
             .count();
         (1..=bound)
             .contains(&looks)
@@ -383,22 +369,21 @@ fn a_busy_folder_gives_few_looks() {
 // the file that a linked open document names, are watched.
 #[test]
 fn the_folder_of_the_open_document_is_watched() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-sources-open-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-sources-open-{}", test_folder::tag())),
+    );
+    let _ = std_fs::remove_dir_all(&root);
     for folder in ["docs", "away", "real"] {
-        std::fs::create_dir_all(root.join(folder)).unwrap();
+        std_fs::create_dir_all(root.join(folder)).unwrap();
     }
-    std::fs::write(root.join("away/plan.md"), "# Plan\n").unwrap();
-    std::fs::write(root.join("real/target.md"), "# Target\n").unwrap();
-    std::os::unix::fs::symlink(root.join("real/target.md"), root.join("away/link.md")).unwrap();
+    std_fs::write(root.join("away/plan.md"), "# Plan\n").unwrap();
+    std_fs::write(root.join("real/target.md"), "# Target\n").unwrap();
+    unix_fs::symlink(root.join("real/target.md"), root.join("away/link.md")).unwrap();
     for (open, changed) in [
         ("away/plan.md", "away/plan.md"),
         ("away/link.md", "real/target.md"),
     ] {
-        let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        let (sink, mut inbox) = mpsc::unbounded_channel();
         let mut sources = Sources::new(sink);
         sources.disk_every = Duration::from_secs(60);
         let look = Look {
@@ -409,37 +394,33 @@ fn the_folder_of_the_open_document_is_watched() {
         // The source watches the folders before its first look.
         assert!(matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(crate::core::docs::News::Library(
-                crate::core::library::News::Seen(_)
-            )))
+            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
         ));
-        std::fs::write(root.join(changed), "# Changed and longer\n").unwrap();
+        std_fs::write(root.join(changed), "# Changed and longer\n").unwrap();
         assert!(
             matches!(
                 next(&mut inbox, WITHIN),
-                Some(Msg::Docs(crate::core::docs::News::Library(
-                    crate::core::library::News::Seen(_)
-                )))
+                Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
             ),
             "{open}: the change comes long before the interval of a minute"
         );
         sources.sync(&[], &mut Record::default());
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // FAIL-1 (S75-7): a watch that the system refuses is told to the core once; the look goes on, on
 // each system: the test refuses the watch (`folder_watch::refuse`).
 #[test]
 fn a_refused_watch_is_told() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
+    let root = test_folder::own(env::temp_dir().join(format!(
         "zendo-sources-refused-by-test-{}",
-        crate::runtime::test_folder::tag()
+        test_folder::tag()
     )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
+    let _ = std_fs::remove_dir_all(&root);
+    std_fs::create_dir_all(root.join("docs")).unwrap();
     super::super::folder_watch::refuse(&root.join("docs"));
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = Sources::new(sink);
     (sources.look, sources.disk_every) = (counted::<2>, Duration::from_millis(100));
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
@@ -451,12 +432,12 @@ fn a_refused_watch_is_told() {
     sources.sync(&[], &mut Record::default());
     assert_eq!(
         told.iter()
-            .filter(|m| matches!(m, Msg::Status(crate::core::status::Msg::WatchFailed(_))))
+            .filter(|m| matches!(m, Msg::Status(status::Msg::WatchFailed(_))))
             .count(),
         1,
         "{told:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // FAIL-1 (S75-7): a watch that does not start is told to the core once; the look goes on.
@@ -467,14 +448,13 @@ fn a_refused_watch_is_told() {
 )]
 fn a_watch_that_does_not_start_is_told() {
     use std::os::unix::fs::PermissionsExt;
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-sources-refused-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    std::fs::set_permissions(root.join("docs"), std::fs::Permissions::from_mode(0o000)).unwrap();
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-sources-refused-{}", test_folder::tag())),
+    );
+    let _ = std_fs::remove_dir_all(&root);
+    std_fs::create_dir_all(root.join("docs")).unwrap();
+    std_fs::set_permissions(root.join("docs"), Permissions::from_mode(0o000)).unwrap();
+    let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = Sources::new(sink);
     (sources.look, sources.disk_every) = (counted::<1>, Duration::from_millis(100));
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
@@ -484,24 +464,24 @@ fn a_watch_that_does_not_start_is_told() {
     });
     let told = all(&mut inbox);
     sources.sync(&[], &mut Record::default());
-    std::fs::set_permissions(root.join("docs"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std_fs::set_permissions(root.join("docs"), Permissions::from_mode(0o755)).unwrap();
     assert_eq!(
         told.iter()
-            .filter(|m| matches!(m, Msg::Status(crate::core::status::Msg::WatchFailed(_))))
+            .filter(|m| matches!(m, Msg::Status(status::Msg::WatchFailed(_))))
             .count(),
         1,
         "{told:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // COMP-5, COMP-6, BOARD-1: the source of the board tells a change of the journal as the message
 // of the board link in the message of the agent group, and is quiet while nothing changes.
 #[test]
 fn the_board_source_tells_the_board_link_through_the_agent_group() {
-    let dir = crate::runtime::test_folder::temp("zendo-sources-board");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::temp("zendo-sources-board");
+    let _ = std_fs::remove_dir_all(&dir);
+    std_fs::create_dir_all(&dir).unwrap();
     let watch = BoardWatch {
         dir: dir.clone(),
         repo: "repo".into(),
@@ -510,7 +490,7 @@ fn the_board_source_tells_the_board_link_through_the_agent_group() {
     };
     let mut eye = BoardEye::default();
     let told = eye.look(&watch);
-    let link = |msg: &crate::core::agent::Msg| matches!(msg, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive)) if alive.is_empty());
+    let link = |msg: &agent::Msg| matches!(msg, agent::Msg::Board(board_link::Msg::Stirred(alive)) if alive.is_empty());
     assert!(
         matches!(&told, Some(Msg::AgentGroup(msg)) if link(msg)),
         "the first look tells the journal: {told:?}"

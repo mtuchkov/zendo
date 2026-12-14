@@ -5,6 +5,11 @@ use super::run_to;
 use crate::core::app::{Cmd, Msg, Own};
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
+use crate::core::{attention, fonts};
+use crate::testing::waits;
+use std::fs;
+use std::path::{Path, PathBuf};
+use tokio::time;
 
 /// Answers with the command that came to a thread of the executor.
 fn names(command: Cmd, _: &Context) -> Vec<Msg> {
@@ -23,9 +28,9 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(names, Context::default(), results);
     let mut terminal: Vec<u8> = Vec::new();
-    run_to(&executor, vec![Cmd::Fonts(crate::core::fonts::Cmd::Escape("\x1b[1m".into())), Cmd::Copy("hello world".into()), Cmd::Attention(crate::core::attention::Cmd::Ring)], &mut terminal, silent);
+    run_to(&executor, vec![Cmd::Fonts(fonts::Cmd::Escape("\x1b[1m".into())), Cmd::Copy("hello world".into()), Cmd::Attention(attention::Cmd::Ring)], &mut terminal, silent);
     assert_eq!(String::from_utf8_lossy(&terminal), "\x1b[1m\x1b]52;c;aGVsbG8gd29ybGQ=\x07\x07", "written before `run_to` returns");
-    let answer = tokio::time::timeout(crate::testing::waits::WITHIN, answers.recv()).await;
+    let answer = time::timeout(waits::WITHIN, answers.recv()).await;
     assert!(matches!(&answer, Ok(Some(Msg::Wrote { failure: Some(command), .. })) if command == "Copy(\"hello world\")"), "the tool of the system gets the copy: {answer:?}");
     drop(executor);
     assert!(answers.try_recv().is_err(), "no other command went to the executor");
@@ -33,7 +38,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, _answers) = unbounded_channel();
     let executor = Executor::start_with(names, Context::default(), results);
     let mut terminal: Vec<u8> = Vec::new();
-    run_to(&executor, vec![Cmd::Attention(crate::core::attention::Cmd::Ring)], &mut terminal, || true);
+    run_to(&executor, vec![Cmd::Attention(attention::Cmd::Ring)], &mut terminal, || true);
     assert!(terminal.is_empty());
 }
 
@@ -41,8 +46,8 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
 // another thread lands inside the sequences of a frame that the loop draws.
 #[test]
 fn only_the_loop_writes_to_the_terminal() {
-    fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+    fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap().flatten() {
             let path = entry.path();
             match path.is_dir() {
                 true => files(&path, out),
@@ -50,14 +55,14 @@ fn only_the_loop_writes_to_the_terminal() {
             }
         }
     }
-    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut all = Vec::new();
     ["runtime", "text", "core", "docs", "session", "music"].iter().for_each(|dir| files(&src.join(dir), &mut all));
     // The loop of the terminal writes to it: its modes before and after the loop, and the writer
     // of the frames, which takes stdout from the loop (FRAME-1), or a terminal of its own whose
     // writes the way back stops (FAIL-8).
     let loop_files = ["runtime/terminal.rs", "runtime/terminal_modes.rs", "runtime/tty.rs"];
-    let away = |path: &&std::path::PathBuf| !loop_files.iter().any(|file| path.ends_with(file)) && !path.to_string_lossy().ends_with("_tests.rs");
-    let writers: Vec<String> = all.iter().filter(away).filter(|path| std::fs::read_to_string(path).is_ok_and(|text| text.contains("stdout()"))).map(|path| path.display().to_string()).collect();
+    let away = |path: &&PathBuf| !loop_files.iter().any(|file| path.ends_with(file)) && !path.to_string_lossy().ends_with("_tests.rs");
+    let writers: Vec<String> = all.iter().filter(away).filter(|path| fs::read_to_string(path).is_ok_and(|text| text.contains("stdout()"))).map(|path| path.display().to_string()).collect();
     assert!(writers.is_empty(), "these files write to the terminal away from the loop: {writers:?}");
 }

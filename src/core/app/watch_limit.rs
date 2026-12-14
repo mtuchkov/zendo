@@ -2,6 +2,9 @@
 //! the parent gives it its messages, its keys and its clicks, and types its command in the F5
 //! terminal (COMP-3, COMP-5, FILES-106, FILES-107).
 use super::{App, Commands, KeyCode, KeyEvent, Pointed, Target};
+use crate::core::agent;
+use crate::core::app::{events, info};
+use crate::core::terms_io::choice;
 use crate::core::watch_limit::{Answer, Msg as LimitMsg, Out as LimitOut};
 
 /// The words of the question of the limit that shows, from its view, for the screen and the
@@ -15,20 +18,18 @@ pub(crate) fn watch_limit_msg(app: &mut App, cmds: &mut Commands, msg: LimitMsg)
     for out in app.watch_limit.update(msg, app.now.instant) {
         match out {
             // With every terminal busy, the command shows in the status bar instead.
-            LimitOut::Type(command) if app.agent.cli().free_terminal().is_none() => {
-                crate::core::app::info::flash(
-                    app,
-                    format!("all terminals run a command; to raise the limit, run: {command}"),
-                )
-            }
+            LimitOut::Type(command) if app.agent.cli().free_terminal().is_none() => info::flash(
+                app,
+                format!("all terminals run a command; to raise the limit, run: {command}"),
+            ),
             LimitOut::Type(command) => {
-                let put = crate::core::terms_io::choice::Msg::Put {
+                let put = choice::Msg::Put {
                     command,
                     run: false,
                 };
-                crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(put));
+                events::agent_msg(app, cmds, agent::Msg::Terms(put));
             }
-            LimitOut::Tell(text) => crate::core::app::info::flash(app, text),
+            LimitOut::Tell(text) => info::flash(app, text),
         }
     }
 }

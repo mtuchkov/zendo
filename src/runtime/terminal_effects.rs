@@ -5,23 +5,27 @@ use std::io::Write;
 
 use super::{shown, sound};
 use crate::core::app::Cmd;
-use crate::runtime::Executor;
+use crate::runtime::{Executor, frames, pointer};
+use crate::core::{attention as core_attention, fonts};
+use crate::text::select;
+use std::io;
+use std::sync::{Mutex, PoisonError};
 
 /// The bytes of the loop for the terminal: the writer of the frames takes them between two
 /// frames, so that they never land inside a frame (FRAME-1). None before the loop starts.
-static OUT: std::sync::Mutex<Option<crate::runtime::frames::Bytes>> = std::sync::Mutex::new(None);
+static OUT: Mutex<Option<frames::Bytes>> = Mutex::new(None);
 
 /// From now on, the bytes of the loop go to `out`.
-pub(super) fn send_to(out: crate::runtime::frames::Bytes) {
-    *OUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(out);
+pub(super) fn send_to(out: frames::Bytes) {
+    *OUT.lock().unwrap_or_else(PoisonError::into_inner) = Some(out);
 }
 
 /// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
 pub(super) fn run(executor: &Executor, commands: Vec<Cmd>) {
-    let out = OUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let out = OUT.lock().unwrap_or_else(PoisonError::into_inner).clone();
     match out {
         Some(mut out) => run_to(executor, commands, &mut out, sound::ring),
-        None => run_to(executor, commands, &mut std::io::sink(), sound::ring),
+        None => run_to(executor, commands, &mut io::sink(), sound::ring),
     }
 }
 
@@ -32,18 +36,18 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
     for command in commands {
         match command {
             // An escape sequence of the font recipe (FONT-35).
-            Cmd::Fonts(crate::core::fonts::Cmd::Escape(text)) => write(text.as_bytes()),
+            Cmd::Fonts(fonts::Cmd::Escape(text)) => write(text.as_bytes()),
             // The clipboard of the terminal takes the text here; the tool of the system runs
             // away from the loop.
             Cmd::Copy(text) => {
-                write(crate::text::select::osc52(&text).as_bytes());
+                write(select::osc52(&text).as_bytes());
                 executor.run(Cmd::Copy(text));
             }
             Cmd::Attention(ask) => attention(ask, played).into_iter().for_each(&mut write),
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
             Cmd::Pointer(ask) => {
                 let shown = shown();
-                executor.tell(crate::runtime::pointer::screen_text(shown.frame.as_ref(), &shown.mouse, ask));
+                executor.tell(pointer::screen_text(shown.frame.as_ref(), &shown.mouse, ask));
             }
             other => executor.run(other),
         }
@@ -52,9 +56,9 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
 
 /// The bytes of a command of the attention: the terminal bell rings where zendo has no player of
 /// its own (ATTN-12).
-fn attention(ask: crate::core::attention::Cmd, played: fn() -> bool) -> Option<&'static [u8]> {
+fn attention(ask: core_attention::Cmd, played: fn() -> bool) -> Option<&'static [u8]> {
     match ask {
-        crate::core::attention::Cmd::Ring => (!played()).then_some(sound::BELL),
+        core_attention::Cmd::Ring => (!played()).then_some(sound::BELL),
     }
 }
 

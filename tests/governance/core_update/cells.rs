@@ -5,6 +5,10 @@
 use std::path::Path;
 
 use syn::visit::Visit;
+use std::fs;
+use std::collections::BTreeSet;
+use syn::{parse, visit};
+use syn::parse::ParseStream;
 
 /// The folder of the view: its caches are no model.
 const VIEW: &str = "src/core/ui";
@@ -21,7 +25,7 @@ impl<'ast> Visit<'ast> for Cells {
     fn visit_path(&mut self, path: &'ast syn::Path) {
         let is_a_cell = |name: String| CELLS.contains(&name.as_str()) || name.starts_with("Atomic");
         self.0 |= path.segments.iter().any(|segment| is_a_cell(segment.ident.to_string()));
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 }
 
@@ -34,8 +38,8 @@ fn has_a_cell(ty: &syn::Type) -> bool {
 /// The statics of a `thread_local!`, each with its type.
 struct Statics(Vec<(syn::Ident, syn::Type)>);
 
-impl syn::parse::Parse for Statics {
-    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+impl parse::Parse for Statics {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut found = Vec::new();
         while !input.is_empty() {
             input.call(syn::Attribute::parse_outer)?;
@@ -103,14 +107,14 @@ pub fn of_the_core() -> Vec<String> {
     let mut files = Vec::new();
     super::sources(Path::new("src/core"), &mut files);
     files.sort();
-    let core: Vec<(String, String)> = files.iter().filter(|file| !file.starts_with(VIEW)).map(|file| (file.display().to_string(), std::fs::read_to_string(file).unwrap())).collect();
+    let core: Vec<(String, String)> = files.iter().filter(|file| !file.starts_with(VIEW)).map(|file| (file.display().to_string(), fs::read_to_string(file).unwrap())).collect();
     let mut found: Vec<String> = core.iter().flat_map(|(file, text)| of(text).into_iter().map(move |what| format!("{file}: {what}"))).collect();
     // The code of zendo outside the core and the runtime, where the types of the model can come
     // from: the documents, the text, the setup, the agent, the sessions.
     let mut others = Vec::new();
     super::sources(Path::new("src"), &mut others);
     others.sort();
-    let others: Vec<(String, String)> = others.iter().filter(|file| !["src/core", "src/runtime", "src/tea_demo"].iter().any(|dir| file.starts_with(dir))).map(|file| (file.display().to_string(), std::fs::read_to_string(file).unwrap())).collect();
+    let others: Vec<(String, String)> = others.iter().filter(|file| !["src/core", "src/runtime", "src/tea_demo"].iter().any(|dir| file.starts_with(dir))).map(|file| (file.display().to_string(), fs::read_to_string(file).unwrap())).collect();
     found.extend(held_outside(&pairs(&core), &pairs(&others)));
     found
 }
@@ -179,7 +183,7 @@ fn field_types(file: &str, text: &str) -> Vec<(syn::Ident, Vec<Named>)> {
     impl<'ast> Visit<'ast> for Paths {
         fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
             self.0.push(path.path.segments.iter().map(|s| s.ident.to_string()).collect());
-            syn::visit::visit_type_path(self, path);
+            visit::visit_type_path(self, path);
         }
     }
     let module = module_of(file);
@@ -229,7 +233,7 @@ fn field_types(file: &str, text: &str) -> Vec<(syn::Ident, Vec<Named>)> {
 /// outside the core, it is a type of the same part of the code (`text`, `docs`).
 fn held_outside(core: &[(&str, &str)], outside: &[(&str, &str)]) -> Vec<String> {
     let core_types: Vec<(syn::Ident, Vec<Named>)> = core.iter().flat_map(|(file, text)| field_types(file, text)).collect();
-    let own: std::collections::BTreeSet<String> = core_types.iter().map(|(owner, _)| owner.to_string()).collect();
+    let own: BTreeSet<String> = core_types.iter().map(|(owner, _)| owner.to_string()).collect();
     // Each type outside the core: its file, its module, its name, and the types that its fields name.
     let types: Vec<(&str, Vec<String>, syn::Ident, Vec<Named>)> = outside.iter().flat_map(|(file, text)| field_types(file, text).into_iter().map(move |(owner, names)| (*file, module_of(file), owner, names))).collect();
     let is = |named: &Named, from: Option<&[String]>, (module, owner): (&[String], &syn::Ident)| {

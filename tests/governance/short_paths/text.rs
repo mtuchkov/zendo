@@ -1,6 +1,7 @@
 //! The text of a file: the byte offset of a place that a span gives, and the edits by offsets.
 
 use proc_macro2::{LineColumn, Span};
+use std::iter;
 
 /// The byte offset of the start of each line of a text.
 pub struct Offsets {
@@ -9,7 +10,7 @@ pub struct Offsets {
 
 impl Offsets {
     pub fn of(text: &str) -> Self {
-        let starts = std::iter::once(0)
+        let starts = iter::once(0)
             .chain(text.match_indices('\n').map(|(at, _)| at + 1))
             .collect();
         Self { starts }

@@ -2,7 +2,11 @@
 //! name no type that holds a color, and in a file that also holds the styled form of a render,
 //! only the styled functions name one: a new theme styles the same rows and wraps nothing again.
 
+use crate::exceptions;
+use crate::exceptions::LISTS;
+use std::fs;
 use std::path::Path;
+use syn::spanned;
 use syn::visit::Visit;
 
 /// The names that bring a color of a theme into code: the theme and its module, the types of
@@ -38,7 +42,7 @@ const STYLED: &str = "src/text/markdown/themed.rs";
 /// `tests/lists-baseline.toml`, and their styled functions: each other function and item of the
 /// file names no color.
 fn mixed() -> Vec<(String, Vec<String>)> {
-    let entries = crate::exceptions::list(crate::exceptions::LISTS, "mixed_layouts");
+    let entries = exceptions::list(LISTS, "mixed_layouts");
     entries
         .iter()
         .map(|e| (e.name.clone(), e.strings("functions")))
@@ -69,7 +73,7 @@ fn colors(text: &str) -> Vec<String> {
 /// The files of the layout.
 fn layout() -> Vec<String> {
     let in_dir = |dir: &str| {
-        let files = std::fs::read_dir(dir)
+        let files = fs::read_dir(dir)
             .unwrap()
             .map(|e| e.unwrap().path().to_string_lossy().replace('\\', "/"));
         files
@@ -102,7 +106,7 @@ struct Styled {
 }
 
 impl Styled {
-    fn add(&mut self, name: &syn::Ident, item: &impl syn::spanned::Spanned) {
+    fn add(&mut self, name: &syn::Ident, item: &impl spanned::Spanned) {
         if let Some(name) = self.names.iter().find(|n| name == *n) {
             self.found.push(name.to_string());
             self.lines
@@ -177,12 +181,7 @@ fn the_files_of_the_layout_name_no_theme() {
     );
     let found: Vec<String> = files
         .iter()
-        .map(|file| {
-            (
-                file,
-                colors(&std::fs::read_to_string(Path::new(file)).unwrap()),
-            )
-        })
+        .map(|file| (file, colors(&fs::read_to_string(Path::new(file)).unwrap())))
         .filter(|(_, names)| !names.is_empty())
         .map(|(file, names)| format!("{file}: {names:?}"))
         .collect();
@@ -197,7 +196,7 @@ fn the_functions_of_the_layout_name_no_theme() {
         let styled: Vec<&str> = styled.iter().map(String::as_str).collect();
         let found = colors_outside(
             &file,
-            &std::fs::read_to_string(Path::new(&file)).unwrap(),
+            &fs::read_to_string(Path::new(&file)).unwrap(),
             &styled,
         );
         assert!(

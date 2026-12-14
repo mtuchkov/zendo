@@ -1,6 +1,7 @@
 //! Hard wrap in write mode: a line that gets longer than the text column breaks at a word, with the
 //! indent of a list item or the `>` of a quote, so read mode joins it again.
 use super::{Editor, UnicodeWidthChar};
+use crate::text::markdown;
 
 /// What a wrapped line goes on with: the indent, the `>` of a quote, or spaces under a list marker.
 fn continuation(line: &str) -> String {
@@ -27,7 +28,7 @@ fn keeps_length(lines: &[String], row: usize) -> bool {
     let t = lines[row].trim_start();
     let fences = lines[..row].iter().filter(|l| l.trim_start().starts_with("```")).count();
     let front = lines.first().is_some_and(|l| l.trim() == "---") && !lines[1..row.max(1)].iter().any(|l| l.trim() == "---");
-    t.starts_with('#') || t.starts_with('|') || t.starts_with("```") || t.starts_with('<') || fences % 2 == 1 || (front && row > 0) || crate::text::markdown::table_line(lines, row)
+    t.starts_with('#') || t.starts_with('|') || t.starts_with("```") || t.starts_with('<') || fences % 2 == 1 || (front && row > 0) || markdown::table_line(lines, row)
 }
 
 /// The char where the line breaks: the last space that keeps the line within the width.

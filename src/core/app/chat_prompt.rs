@@ -1,6 +1,7 @@
 //! The text of a question with its context: the rules of the file, its path, the line of the
 //! cursor, the context of the chat input and the posts of the board.
 use super::{ALL_KEY, App, Commands, Mode, NEW_KEY, Pass, Path, PathBuf, Thread, input};
+use crate::core::app::{ComposerMsg, ComposerOut, board, info, side_info, version};
 
 /// The text of a question with its context, and the file to attach: the file on screen when
 /// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).
@@ -43,10 +44,10 @@ pub(super) fn prompt_text(
         // The document of the tool, as the screen shows it: not a float over it (TOOLS-16).
         file = screen_doc_lines(app, key, fresh, &mut text);
     }
-    if let Some(c) = input(app, cmds, crate::core::app::ComposerMsg::TakeContext)
+    if let Some(c) = input(app, cmds, ComposerMsg::TakeContext)
         .into_iter()
         .find_map(|o| {
-            if let crate::core::app::ComposerOut::Context(v) = o {
+            if let ComposerOut::Context(v) = o {
                 Some(v)
             } else {
                 None
@@ -57,8 +58,8 @@ pub(super) fn prompt_text(
         text.push_str(&c);
         text.push('\n');
     }
-    if let Some(n) = crate::core::app::side_info::id_of_key(key) {
-        text.push_str(&crate::core::app::board::board_posts_context(app, n));
+    if let Some(n) = side_info::id_of_key(key) {
+        text.push_str(&board::board_posts_context(app, n));
     }
     text.push_str(&format!("Question: {question}"));
     (text, file)
@@ -73,12 +74,12 @@ fn screen_doc_lines(
     text: &mut String,
 ) -> (Option<PathBuf>, Option<PathBuf>) {
     let screen = app.docs.writer().seen(Pass::Screen);
-    let new = crate::core::app::info::scope(app, Pass::Screen) == NEW_KEY;
+    let new = info::scope(app, Pass::Screen) == NEW_KEY;
     let Some(p) = app
         .docs
         .library_view()
         .current
-        .map(|p| crate::core::app::version::session_path(app, p))
+        .map(|p| version::session_path(app, p))
         .filter(|_| !new)
     else {
         text.push_str(&format!(
@@ -102,7 +103,7 @@ fn screen_doc_lines(
 /// The lines of a question for the file `p`: its rules, when the file did not go with one of
 /// the last questions, and its path. The file to attach, when it has to go.
 fn file_lines(app: &App, p: &Path, key: &str, fresh: bool, text: &mut String) -> Option<PathBuf> {
-    let rel = crate::core::app::info::rel(app, p);
+    let rel = info::rel(app, p);
     let goes = fresh
         || !app
             .agent

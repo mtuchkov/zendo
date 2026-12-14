@@ -2,11 +2,14 @@
 use super::settle::parent::send;
 use super::{ChatView, Msg, Out, Threads};
 use crate::text::ink::{Ink, Row, piece};
+use crate::testing;
+use crate::core::app;
+use std::time::Instant;
 
 /// The fit of the rows `rows` of a thread with no items, in a view of `h` rows.
 fn fit_rows(t: &mut ChatView, threads: &mut Threads, rows: Vec<String>, h: usize) {
     send(t, Msg::After { rows: rows.into_iter().map(|r| Row::of(vec![piece(r, Ink::default())])).collect(), names: Vec::new() }, threads);
-    send(t, Msg::Fit { key: "a".into(), width: 80, height: h, hold: false, now: crate::testing::now() }, threads);
+    send(t, Msg::Fit { key: "a".into(), width: 80, height: h, hold: false, now: testing::now() }, threads);
 }
 
 // ADR 0008: the view shows the end of the thread, scrolls away from it, and stays in the thread.
@@ -78,7 +81,7 @@ fn a_selection_made_with_the_keys_grows_with_the_wheel() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
     fit_rows(&mut t, &mut th, (0..100).map(|i| format!("row {i}")).collect(), 20);
     send(&mut t, Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     send(&mut t, Msg::Key { act: "select_left", page: 5, now }, &mut th);
     assert_eq!(t.transcript().selection(), Some(((99, 1), (99, 2))), "the keys start a selection");
     send(&mut t, Msg::Wheel { up: true, n: 3 }, &mut th);
@@ -129,7 +132,7 @@ fn the_view_changes_by_its_messages() {
     assert_eq!(t.transcript().cursor(), (4, 3), "a free drag goes to the char under the pointer");
     send(&mut t, Msg::Focus(false), &mut th);
     assert!(!t.transcript().on());
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     assert_eq!(send(&mut t, Msg::Key { act: "copy", page: 5, now }, &mut th), [Out::Unused]);
     send(&mut t, Msg::Place { row: 4, col: 0 }, &mut th);
     assert_eq!(t.transcript().cursor(), (4, 0));
@@ -155,12 +158,12 @@ fn a_free_drag_in_a_table_selects_chars() {
 fn a_new_width_keeps_the_number_of_the_first_row() {
     use crate::core::transcript::{Msg as T, update};
     let mut th = Threads::default();
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     // Fifty items of four rows at the width 10, of eight at the width 6.
-    (0..50).for_each(|i| th.entry_in_test("a").push(crate::core::app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")), now));
+    (0..50).for_each(|i| th.entry_in_test("a").push(app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")), now));
     let fit = |t: &mut ChatView, th: &mut Threads, width: usize| {
         update(th, T::Fit { key: "a".into(), width });
-        send(t, Msg::Fit { key: "a".into(), width, height: 10, hold: false, now: crate::testing::now() }, th);
+        send(t, Msg::Fit { key: "a".into(), width, height: 10, hold: false, now: testing::now() }, th);
         t.view_start(t.rows(th).len(), 10)
     };
     let mut t = ChatView::default();

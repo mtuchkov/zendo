@@ -1,9 +1,13 @@
 use super::{Instant, Kind, Made, Path, PathBuf, Rc, Row, Scan, Structure, Tree, View, Want, worktree};
 use crate::runtime::tree_git::{answer, perform};
+use crate::docs::structure;
+use crate::repo::tests;
+use crate::runtime::test_folder;
+use std::{env, fs, slice};
 
 fn repo(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-tree-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
     for f in [
         "README.md",
         "docs/notes/a.md",
@@ -17,10 +21,10 @@ fn repo(name: &str) -> PathBuf {
         ".obsidian/docs/hidden.md",
     ] {
         let p = d.join(f);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, "# x\n").unwrap();
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, "# x\n").unwrap();
     }
-    std::fs::write(d.join(".gitignore"), "build/\nnode_modules/\n").unwrap();
+    fs::write(d.join(".gitignore"), "build/\nnode_modules/\n").unwrap();
     d
 }
 
@@ -41,7 +45,7 @@ fn find_filters_files_by_name() {
     assert_eq!(rows[0], "docs/notes/a.md", "a match in the file name comes first: {rows:?}");
     t.find = Some(Default::default());
     assert!(t.rows().iter().any(|r| r.kind != Kind::File), "an empty filter shows the tree");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-1: the tree lists the markdown files of the repository, without the files that git
@@ -64,7 +68,7 @@ fn docs_filter_and_gitignore() {
 #[test]
 fn structure_view_lists_main_materials_in_file_order() {
     let root = repo("structure");
-    std::fs::write(
+    fs::write(
         root.join("project-structure.toml"),
         "[[entry]]\npath = \"svc/orders/docs\"\nlabel = \"Orders\"\nmain = true\n\n[[entry]]\npath = \"README.md\"\nmain = true\n\n[[entry]]\npath = \"docs/adr\"\nlabel = \"Decisions\"\nmain = true\n\n[[entry]]\npath = \"docs/notes\"\nabout = \"not main\"\n",
     )
@@ -108,14 +112,14 @@ fn rows_join_single_folders_and_collapse() {
     assert_eq!(names(&t), vec!["docs", "svc/orders/docs"]);
     t.toggle(Path::new("svc/orders/docs"));
     assert_eq!(names(&t), vec!["docs", "svc/orders/docs", "  design.md"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-57: expand all opens every folder and main material; collapse all closes them.
 #[test]
 fn expand_all_and_collapse_all() {
     let root = repo("all-folders");
-    std::fs::write(root.join("project-structure.toml"), "[[entry]]\npath = \"docs/adr\"\nlabel = \"Decisions\"\nmain = true\n").unwrap();
+    fs::write(root.join("project-structure.toml"), "[[entry]]\npath = \"docs/adr\"\nlabel = \"Decisions\"\nmain = true\n").unwrap();
     let mut t = Tree::default();
     t.scan_wait(&root);
     t.expand_all();
@@ -133,14 +137,14 @@ fn expand_all_and_collapse_all() {
     assert_eq!(names, vec!["Decisions", "  0001-x.md"], "a main material opens too");
     t.collapse_all();
     assert_eq!(t.rows().len(), 1);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-17: the text view shows every folder, also an empty one or one without a text file.
 #[test]
 fn the_text_view_shows_every_folder() {
     let root = repo("folders");
-    std::fs::create_dir_all(root.join("docs/empty")).unwrap();
+    fs::create_dir_all(root.join("docs/empty")).unwrap();
     let mut t = Tree { view: View::Text, ..Default::default() };
     t.scan_wait(&root);
     t.expand_all();
@@ -150,16 +154,16 @@ fn the_text_view_shows_every_folder() {
     t.scan_wait(&root);
     t.expand_all();
     assert!(!t.rows().iter().any(|r| r.rel.ends_with("empty")));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-20: the text view shows every text file: code and config too, and no binary file.
 #[test]
 fn the_text_view_shows_every_text_file() {
     let root = repo("text");
-    std::fs::write(root.join("svc/orders/Cargo.toml"), "[package]\nname = \"orders\"\n").unwrap();
-    std::fs::write(root.join("svc/orders/logo.png"), [0x89u8, b'P', b'N', b'G', 0, 0, 1]).unwrap();
-    std::fs::write(root.join("Makefile"), "all:\n\techo hi\n").unwrap();
+    fs::write(root.join("svc/orders/Cargo.toml"), "[package]\nname = \"orders\"\n").unwrap();
+    fs::write(root.join("svc/orders/logo.png"), [0x89u8, b'P', b'N', b'G', 0, 0, 1]).unwrap();
+    fs::write(root.join("Makefile"), "all:\n\techo hi\n").unwrap();
     let mut t = Tree { view: View::Text, ..Default::default() };
     t.scan_wait(&root);
     let files: Vec<String> = t.files().iter().map(|p| p.display().to_string()).collect();
@@ -169,7 +173,7 @@ fn the_text_view_shows_every_text_file() {
     assert!(!files.iter().any(|x| x.ends_with("logo.png")), "no binary file: {files:?}");
     assert!(!files.iter().any(|x| x.starts_with("build")), "git ignores it: {files:?}");
     assert_eq!(t.filter_label(), "text files");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // STRUCT-15: one entry with more locations is one main material; the tree shows the files of all
@@ -177,8 +181,8 @@ fn the_text_view_shows_every_text_file() {
 #[test]
 fn an_entry_with_more_paths_shows_its_files_as_one_flat_list() {
     let root = repo("group");
-    std::fs::write(
-        root.join(crate::docs::structure::FILE),
+    fs::write(
+        root.join(structure::FILE),
         "[[entry]]\npath = [\"docs/adr\", \"svc/*/docs\", \"README.md\"]\nlabel = \"Decisions\"\nmain = true\n",
     )
     .unwrap();
@@ -192,16 +196,16 @@ fn an_entry_with_more_paths_shows_its_files_as_one_flat_list() {
     assert_eq!(t.rows()[t.sel].rel, Path::new("svc/orders/docs/design.md"));
     t.toggle(Path::new("docs/adr"));
     assert_eq!(t.rows().len(), 1, "the row closes the list");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A notes folder outside the repository, as in a notes repo, with one note.
 fn notes_folder(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-notes-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    std::fs::write(d.join("2026-11-13-idea.md"), "# Idea\n").unwrap();
-    std::fs::write(d.join(".zendo-location.toml"), "root = \"x\"\n").unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-tree-notes-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("2026-11-13-idea.md"), "# Idea\n").unwrap();
+    fs::write(d.join(".zendo-location.toml"), "root = \"x\"\n").unwrap();
     d
 }
 
@@ -211,7 +215,7 @@ fn notes_folder(name: &str) -> PathBuf {
 fn the_tree_shows_the_notes_of_the_notes_repo() {
     let root = repo("notes-repo");
     let notes = notes_folder("structure");
-    std::fs::write(root.join("project-structure.toml"), "[[entry]]\npath = \"docs/adr\"\nlabel = \"Decisions\"\nmain = true\n").unwrap();
+    fs::write(root.join("project-structure.toml"), "[[entry]]\npath = \"docs/adr\"\nlabel = \"Decisions\"\nmain = true\n").unwrap();
     let mut t = Tree { structure: Some(Structure::load(&root).unwrap().unwrap()), view: View::Structure, notes: Some(notes.clone()), ..Tree::default() };
     t.scan_wait(&root);
     assert_eq!(t.rows().len(), 2, "the notes folder starts closed");
@@ -230,7 +234,7 @@ fn the_tree_shows_the_notes_of_the_notes_repo() {
     assert!(!t.rows().iter().any(|r| r.rel.starts_with(&notes)), "the docs view has main materials elsewhere");
 
     // Without main materials, the docs view shows the notes first.
-    let _ = std::fs::remove_file(root.join("project-structure.toml"));
+    let _ = fs::remove_file(root.join("project-structure.toml"));
     let mut t = Tree { notes: Some(notes.clone()), ..Tree::default() };
     t.scan_wait(&root);
     t.toggle(&notes);
@@ -238,8 +242,8 @@ fn the_tree_shows_the_notes_of_the_notes_repo() {
     assert_eq!((rows[0].name.as_str(), rows[1].rel.clone()), ("notes", notes.join("2026-11-13-idea.md")));
     t.view = View::Text;
     assert!(!t.rows().iter().any(|r| r.rel.starts_with(&notes)), "only the structure or the docs view");
-    let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(&notes);
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&notes);
 }
 
 // FILES-4, FILES-31: the two worktree views come after text, and only while the session has a
@@ -277,11 +281,11 @@ fn a_worktree_path_names_its_worktree() {
 // takes the files when the answer comes, and only for the view that still shows.
 #[test]
 fn the_text_view_walks_off_the_ui_thread() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-text-walk-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("src")).unwrap();
-    std::fs::write(root.join("src/a.rs"), "fn a() {}\n").unwrap();
-    std::fs::write(root.join("b.bin"), [0u8, 1, 2]).unwrap();
+    let root = test_folder::own(env::temp_dir().join(format!("zendo-tree-text-walk-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/a.rs"), "fn a() {}\n").unwrap();
+    fs::write(root.join("b.bin"), [0u8, 1, 2]).unwrap();
     let mut t = Tree { view: View::Text, ..Default::default() };
     let scan = t.scan(&root).expect("a scan to do");
     assert!(t.walking(), "the walk runs away from the tree");
@@ -298,24 +302,24 @@ fn the_text_view_walks_off_the_ui_thread() {
     assert!(!t.scanned(perform(old), Instant::now()), "an old answer is discarded");
     assert!(t.scanned(perform(docs), Instant::now()));
     assert!(t.files().is_empty(), "the docs view has no markdown file here");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SESSIONS-23: agent session 0 has no worktree; agent session 1 has `.worktrees/1`.
 #[test]
 fn session_0_has_no_worktree() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-session-1-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&root);
-    crate::repo::tests::make_repo(&root);
+    let root = test_folder::own(env::temp_dir().join(format!("zendo-tree-session-1-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&root);
+    tests::make_repo(&root);
     for (n, git_dir) in [(1, "../../.git"), (2, "../../.git"), (3, "nowhere")] {
-        std::fs::create_dir_all(root.join(format!(".worktrees/{n}"))).unwrap();
-        std::fs::write(root.join(format!(".worktrees/{n}/.git")), format!("gitdir: {git_dir}\n")).unwrap();
+        fs::create_dir_all(root.join(format!(".worktrees/{n}"))).unwrap();
+        fs::write(root.join(format!(".worktrees/{n}/.git")), format!("gitdir: {git_dir}\n")).unwrap();
     }
     assert_eq!(worktree::of(&root, 3), None, "ZENDO-8: a `.git` file that names no git directory makes no worktree");
     assert_eq!(worktree::of(&root, 0), None, "session 0: the main checkout");
     assert_eq!(worktree::of(&root, 1), Some(PathBuf::from(".worktrees/1")));
     assert_eq!(worktree::of(&root, 2), Some(PathBuf::from(".worktrees/2")));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-87: a file that zendo moved twice pairs its first and its last place; a move back to the
@@ -341,11 +345,11 @@ fn a_move_of_zendo_goes_only_when_git_no_longer_lists_it() {
     let mut t = Tree::default();
     t.moved_here(mv.0.clone(), mv.1.clone());
     t.take_changes(wt.clone(), Ok(Vec::new()));
-    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "a scan that started before the move");
+    assert_eq!(t.own_moves(), slice::from_ref(&mv), "a scan that started before the move");
     t.take_changes(wt.clone(), Err("git failed".into()));
-    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "an error of git");
+    assert_eq!(t.own_moves(), slice::from_ref(&mv), "an error of git");
     t.take_changes(p(""), Ok(Vec::new()));
-    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "the main checkout does not list the worktrees");
+    assert_eq!(t.own_moves(), slice::from_ref(&mv), "the main checkout does not list the worktrees");
     t.take_changes(wt.clone(), Ok(Vec::new()));
     assert!(t.own_moves().is_empty(), "git lists neither place");
     // The answers for worktree 1 leave the moves of the main checkout and of worktree 2.
@@ -367,7 +371,7 @@ fn a_move_stays_fresh_until_an_answer_for_its_folder() {
     t.take_changes(p(""), Ok(Vec::new()));
     t.take_changes(p(".worktrees/2"), Ok(Vec::new()));
     t.take_changes(wt.clone(), Ok(Vec::new()));
-    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "the first answer for its folder keeps it");
+    assert_eq!(t.own_moves(), slice::from_ref(&mv), "the first answer for its folder keeps it");
     t.take_changes(wt, Ok(Vec::new()));
     assert!(t.own_moves().is_empty(), "the next one does not");
 }
@@ -379,10 +383,10 @@ fn a_move_stays_fresh_until_an_answer_for_its_folder() {
 fn the_tree_shows_no_backup_of_zendo() {
     let root = repo("backups");
     for f in ["docs/notes/a.md~~", "svc/orders/src/main.rs~~", ".worktrees/1/docs/w.md", ".worktrees/1/docs/w.md~~"] {
-        std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
-        std::fs::write(root.join(f), "# x\n").unwrap();
+        fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
+        fs::write(root.join(f), "# x\n").unwrap();
     }
-    std::fs::write(root.join("docs/notes/a.md~"), "# emacs\n").unwrap();
+    fs::write(root.join("docs/notes/a.md~"), "# emacs\n").unwrap();
     let wt = Some(PathBuf::from(".worktrees/1"));
     let wants = [
         Want::Under { under: root.clone(), text: true },
@@ -399,7 +403,7 @@ fn the_tree_shows_no_backup_of_zendo() {
     }
     let text = perform(Scan { root: root.clone(), want: Want::Text { worktree: None }, notes: None, named: Vec::new() });
     assert!(text.files.contains(&PathBuf::from("docs/notes/a.md~")), "{:?}", text.files);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BUDGET-1, MODEL-3: the frames share the rows that `update` made while nothing that they are made

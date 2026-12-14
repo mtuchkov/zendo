@@ -7,16 +7,22 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{BaseHash, Draft, Path, Saved, Step, io, save, save_with};
 use crate::atomic::{backup_of, disk};
-use crate::core::app::{Cmd, Msg};
+use crate::core::app::new::tests;
+use crate::core::app::{App, Cmd, Commands, Focus, Msg, files, step};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::docs::large::Scan;
+use crate::core::{docs, library};
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::range_scan::scan;
+use crate::{test_folder, testing};
+use ratatui::crossterm::event;
+use ratatui::crossterm::event::KeyEvent;
+use std::collections::VecDeque;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run of
 /// the test leaves nothing.
 fn dirs(name: &str) -> (PathBuf, PathBuf) {
-    let top = crate::test_folder::temp(&format!("zendo-large-save-{name}"));
+    let top = test_folder::temp(&format!("zendo-large-save-{name}"));
     let _ = fs::remove_dir_all(&top);
     fs::create_dir_all(top.join("files")).unwrap();
     (top.join("files"), top.join("locks"))
@@ -241,13 +247,9 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
         file: Some(file.hash),
         backup: Some(kept.hash),
     };
-    match &perform(
-        Cmd::Docs(crate::core::docs::Cmd::Conflicts(choose)),
-        &context,
-    )[..]
-    {
+    match &perform(Cmd::docs(choose), &context)[..] {
         [
-            Msg::Docs(crate::core::docs::News::Backup {
+            Msg::Docs(docs::News::Backup {
                 found: Found::Chosen(Side::Backup),
                 ..
             }),
@@ -296,22 +298,16 @@ fn a_save_stopped_halfway_leaves_the_file_or_its_backup_whole() {
 
 /// Does the commands of the large document of `app` and its open with `context`, and the
 /// commands of their answers, until none is left; the other commands are not for this test.
-fn drive(app: &mut crate::core::app::App, context: &Context, cmds: Vec<Cmd>) {
-    let mut queue: std::collections::VecDeque<Cmd> = cmds.into();
+fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
+    let mut queue: VecDeque<Cmd> = cmds.into();
     while let Some(cmd) = queue.pop_front() {
         match cmd {
             Cmd::Cancel(task, ticket) => queue
                 .retain(|cmd| !matches!(cmd, Cmd::Large(_)) || cmd.task() != Some((task, ticket))),
             cmd @ (Cmd::Large(_)
-            | Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { .. },
-            ))) => {
+            | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {
                 for msg in perform(cmd, context) {
-                    queue.extend(crate::core::app::step::update(
-                        app,
-                        msg,
-                        crate::testing::now(),
-                    ));
+                    queue.extend(step::update(app, msg, testing::now()));
                 }
             }
             _ => {}
@@ -319,16 +315,11 @@ fn drive(app: &mut crate::core::app::App, context: &Context, cmds: Vec<Cmd>) {
     }
 }
 
-fn press(
-    app: &mut crate::core::app::App,
-    context: &Context,
-    code: ratatui::crossterm::event::KeyCode,
-    modifiers: ratatui::crossterm::event::KeyModifiers,
-) {
-    let cmds = crate::core::app::step::update(
+fn press(app: &mut App, context: &Context, code: event::KeyCode, modifiers: event::KeyModifiers) {
+    let cmds = step::update(
         app,
-        Msg::Key(ratatui::crossterm::event::KeyEvent::new(code, modifiers)),
-        crate::testing::now(),
+        Msg::Key(KeyEvent::new(code, modifiers)),
+        testing::now(),
     );
     drive(app, context, cmds);
 }
@@ -344,20 +335,20 @@ fn a_large_document_saves_its_edits_from_the_file() {
     let (_, locks, path) = big_file("write-mode", &text);
     let mut context = Context::new(path.parent().unwrap().to_path_buf());
     (context.locks, context.large) = (locks, 64 << 10);
-    let mut app = crate::core::app::new::tests::app();
-    crate::core::app::step::update(
+    let mut app = tests::app();
+    step::update(
         &mut app,
         Msg::Resize {
             width: 100,
             height: 30,
         },
-        crate::testing::now(),
+        testing::now(),
     );
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::files::open_file(&mut app, &mut cmds, path.clone());
-    let cmds = crate::core::app::step::finish(&mut app, cmds);
+    let mut cmds = Commands::default();
+    files::open_file(&mut app, &mut cmds, path.clone());
+    let cmds = step::finish(&mut app, cmds);
     drive(&mut app, &context, cmds);
-    app.focus = crate::core::app::Focus::Note;
+    app.focus = Focus::Note;
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
     let row = app.docs.large_view().unwrap().row();
     assert!(

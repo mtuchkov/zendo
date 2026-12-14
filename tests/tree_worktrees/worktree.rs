@@ -5,16 +5,21 @@
 use crate::common;
 use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
+use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::Focus;
+use std::{env, fs, process};
+use zendo::core::app::{Focus, Mode, chat, files as app_files, fit, info, tree as app_tree, wake};
+use zendo::core::library::prompt::FilePrompt;
+use zendo::core::{app as core_app, editor, library, tree as core_tree};
+use zendo::docs::disk;
 use zendo::docs::tree::View;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, clock, test_folder};
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = process::Command::new("git")
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .current_dir(dir)
@@ -29,19 +34,18 @@ fn git(dir: &Path, args: &[&str]) -> String {
 }
 
 fn write(p: PathBuf, text: &str) {
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    std::fs::write(p, text).unwrap();
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, text).unwrap();
 }
 
 /// A repository on `main` with `a.md`, `b.md` and `c.md`, and the worktree `.worktrees/1` on its own
 /// branch. The folder of the test is its own, and a run that stopped before leaves nothing behind.
 fn repo(name: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-worktree-{name}-{}",
-        zendo::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(
+        env::temp_dir().join(format!("zendo-worktree-{name}-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     for f in ["a", "b", "c"] {
         write(d.join(format!("{f}.md")), &format!("# {f}\n"));
@@ -72,7 +76,7 @@ fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
     };
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, view));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, view));
     // FILES-79: the text views walk the files on a thread.
     a.settle();
     a
@@ -134,7 +138,7 @@ fn the_changed_view_lists_what_differs_from_main() {
     let wt = root.join(".worktrees/1");
     write(wt.join("a.md"), "# a\n\nchanged\n");
     git(&wt, &["commit", "-q", "-am", "change a"]);
-    std::fs::remove_file(wt.join("b.md")).unwrap();
+    fs::remove_file(wt.join("b.md")).unwrap();
     write(wt.join("n.txt"), "new\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     settle(&mut a);
@@ -156,9 +160,9 @@ fn the_changed_view_lists_what_differs_from_main() {
 
     // A deleted file does not open.
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
-        Path::new(".worktrees/1/b.md"),
-    )));
+    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+        ".worktrees/1/b.md",
+    ))));
     key(&mut a, KeyCode::Enter);
     assert!(
         a.docs
@@ -171,7 +175,7 @@ fn the_changed_view_lists_what_differs_from_main() {
 
     // A new change shows without a restart.
     write(wt.join("c.md"), "# c\n\nchanged too\n");
-    a.tree(zendo::core::tree::Msg::ScanAgain);
+    a.tree(core_tree::Msg::ScanAgain);
     a.tick();
     settle(&mut a);
     assert!(
@@ -189,12 +193,12 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     write(root.join(".worktrees/1/a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     a.switch_session(2);
-    a.send(zendo::core::app::Msg::Resize {
+    a.send(core_app::Msg::Resize {
         width: 120,
         height: 30,
     });
     // The step alone: the scan is a command that the runtime has not done yet.
-    a.alone(|app, cmds| zendo::core::app::chat::switch_session(app, cmds, 1));
+    a.alone(|app, cmds| chat::switch_session(app, cmds, 1));
     assert!(
         a.docs.tree_view().scanning,
         "git runs away from the UI loop"
@@ -204,9 +208,8 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
         "{:?}",
         a.docs.tree_view().files
     );
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
-    term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::now())))
-        .unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, clock::now()))).unwrap();
     let screen: String = term
         .backend()
         .buffer()
@@ -308,7 +311,7 @@ async fn the_worktree_views_follow_the_agent_session() {
         screen.contains("has no") && screen.contains("worktree yet"),
         "{screen}"
     );
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Text));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
     key(&mut a, KeyCode::Char('v'));
     a.settle();
     assert!(
@@ -330,15 +333,12 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     let root = repo("open");
     let mut a = tree_in(&root, View::Worktree);
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
-        Path::new(".worktrees/1/a.md"),
-    )));
+    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+        ".worktrees/1/a.md",
+    ))));
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs
-            .library_view()
-            .current
-            .map(std::path::PathBuf::as_path),
+        a.docs.library_view().current.map(PathBuf::as_path),
         Some(root.join(".worktrees/1/a.md").as_path())
     );
     let screen = draw(&mut a, 120, 30);
@@ -356,12 +356,12 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
         "at the right end of the title: {title}"
     );
     // The delta compares with the HEAD of the worktree, not of the main checkout.
-    let head = zendo::docs::disk::Source::Head {
+    let head = disk::Source::Head {
         root: root.clone(),
         rel: ".worktrees/1/a.md".into(),
     };
     assert_eq!(
-        zendo::docs::disk::read(&root.join(".locks"), &head).as_deref(),
+        disk::read(&root.join(".locks"), &head).as_deref(),
         Some("# a\n")
     );
 }
@@ -373,9 +373,9 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     // KEYMAP-11 (review R2B-9): the popup names the first key of `yes` of the keymap.
     let mut a = tree_with_keys(&root, View::Worktree, "[question]\nyes = [\"f9\", \"y\"]\n");
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
-        Path::new(".worktrees/1/a.md"),
-    )));
+    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+        ".worktrees/1/a.md",
+    ))));
 
     // The agent is idle: the usual question.
     key(&mut a, KeyCode::Delete);
@@ -386,9 +386,9 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     // The agent of the session answers: a popup asks first; a key other than y cancels.
     ask_slow_in(&mut a, 1);
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
-        Path::new(".worktrees/1/a.md"),
-    )));
+    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+        ".worktrees/1/a.md",
+    ))));
     key(&mut a, KeyCode::Delete);
     assert!(a.docs.library_view().prompt.is_none() && a.docs.library_view().confirm);
     let screen = draw(&mut a, 120, 30).join("\n");
@@ -402,10 +402,7 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     key(&mut a, KeyCode::F(2));
     key(&mut a, KeyCode::Char('y'));
     assert!(
-        matches!(
-            a.docs.library_view().prompt,
-            Some(zendo::core::library::prompt::FilePrompt::Rename(..))
-        ),
+        matches!(a.docs.library_view().prompt, Some(FilePrompt::Rename(..))),
         "after y, the question of the rename"
     );
 }
@@ -417,7 +414,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     let wt = root.join(".worktrees/1");
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
-    a.step(zendo::core::app::chat::ensure_agent);
+    a.step(chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
     let recap = |a: &App| {
         a.state
@@ -440,18 +437,16 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     // A new change: no recap before 10 minutes, a new one after. VIEW-11: the model asks for a
     // wake at the time of the next check, and the timer message of that wake starts the recap.
     let due = |a: &App| {
-        zendo::core::app::wake::timers(a)
+        wake::timers(a)
             .into_iter()
             .find(|(name, _)| *name == "worktree recap")
             .and_then(|(_, at)| at)
     };
-    let tick = |a: &mut App, at: Instant| {
-        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at))
-    };
+    let tick = |a: &mut App, at: Instant| a.send_at(core_app::Msg::Tick, clock::at(at));
     write(wt.join("n.txt"), "new\n");
     let next = due(&a).expect("the worktree view waits for its next check");
     assert!(
-        zendo::core::app::wake::next_wake(&a).is_some_and(|wake| wake <= next),
+        wake::next_wake(&a).is_some_and(|wake| wake <= next),
         "a wake at the check at the latest"
     );
     assert!(
@@ -486,11 +481,10 @@ fn the_last_commit_of_a_worktree_file_comes_from_the_worktree() {
     let wt = root.join(".worktrees/1");
     write(wt.join("a.md"), "# a\n\nchanged\n");
     git(&wt, &["commit", "-q", "-am", "agent changes a"]);
-    let commit =
-        zendo::docs::disk::last_commit(&root, ".worktrees/1/a.md", 8000).unwrap_or_default();
+    let commit = disk::last_commit(&root, ".worktrees/1/a.md", 8000).unwrap_or_default();
     assert!(commit.contains("agent changes a"), "{commit:?}");
     assert!(
-        zendo::docs::disk::last_commit(&root, "a.md", 8000).is_some_and(|c| c.contains("start")),
+        disk::last_commit(&root, "a.md", 8000).is_some_and(|c| c.contains("start")),
         "a file of the main checkout as before"
     );
 }
@@ -521,7 +515,7 @@ fn screen(a: &mut App) -> String {
 fn attached(a: &App, n: usize) -> Option<String> {
     a.agent
         .threads()
-        .get(&zendo::core::app::session_key(n))?
+        .get(&core_app::session_key(n))?
         .files
         .last()
         .cloned()
@@ -535,13 +529,13 @@ async fn ask(a: &mut App) {
         key(a, KeyCode::Char(c));
     }
     key(a, KeyCode::Enter);
-    let k = zendo::core::app::info::key(a);
+    let k = info::key(a);
     until(a, "the end of the turn with an answer", |a| {
         a.agent.threads().get(&k).is_some_and(|t| {
             t.busy.is_none()
                 && t.items
                     .iter()
-                    .any(|i| matches!(i, zendo::core::app::Item::Agent(_)))
+                    .any(|i| matches!(i, core_app::Item::Agent(_)))
         })
     })
     .await;
@@ -561,7 +555,7 @@ async fn a_question_names_the_document_of_its_session() {
     select_open_document(&mut a);
     ask(&mut a).await;
     assert_eq!(attached(&a, 2).as_deref(), Some(".worktrees/2/a.md"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-39, FILES-42
@@ -573,10 +567,7 @@ async fn choosing_a_session_shows_its_version_of_the_document() {
     a.settle();
     a.open_file(root.join("a.md"));
     assert_eq!(
-        a.docs
-            .library_view()
-            .current
-            .map(std::path::PathBuf::as_path),
+        a.docs.library_view().current.map(PathBuf::as_path),
         Some(root.join(".worktrees/1/a.md").as_path()),
         "a file opens in the version of the session"
     );
@@ -591,7 +582,7 @@ async fn choosing_a_session_shows_its_version_of_the_document() {
         screen(&mut a).contains("body main"),
         "no worktree: the main checkout"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-40, FILES-41, FILES-44
@@ -627,7 +618,7 @@ async fn a_missing_document_says_so_and_comes_back() {
         screen(&mut a).contains("now in two"),
         "it shows as soon as it exists"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-5: the choice of the open document stays when the session gets a checkout of its own and
@@ -659,15 +650,15 @@ async fn the_choice_of_the_document_stays_when_the_session_gets_a_checkout() {
             .any(|r| r.contains("[x] open document")),
         "the choice stays"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-43
 #[tokio::test]
 async fn choosing_a_terminal_keeps_the_document() {
     let root = two_worktrees("terminal");
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config {
-        programs: zendo::core::app::Programs {
+    let mut a = App::new(core_app::Config {
+        programs: core_app::Programs {
             shell: Some("/bin/sh".into()),
             ..Default::default()
         },
@@ -684,14 +675,11 @@ async fn choosing_a_terminal_keeps_the_document() {
         "the terminal is in the chat pane"
     );
     assert_eq!(
-        a.docs
-            .library_view()
-            .current
-            .map(std::path::PathBuf::as_path),
+        a.docs.library_view().current.map(PathBuf::as_path),
         Some(root.join(".worktrees/2/a.md").as_path())
     );
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-45, FILES-46, FILES-47, FILES-48
@@ -729,15 +717,14 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     );
     // VIEW-11: no auto-repeat of the key comes: the model asks for a wake, and the wake ends it.
     let peek = |a: &App| {
-        zendo::core::app::wake::timers(a)
+        wake::timers(a)
             .into_iter()
             .find(|(name, _)| *name == "peek")
             .and_then(|(_, at)| at)
     };
     let ends = peek(&a).expect("the held key has an end");
     for _ in 0..20 {
-        let Some(wake) = zendo::core::app::wake::next_wake(&a).filter(|_| peek(&a).is_some())
-        else {
+        let Some(wake) = wake::next_wake(&a).filter(|_| peek(&a).is_some()) else {
             break;
         };
         assert!(
@@ -745,10 +732,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
             "a wake comes at the end of the held key at the latest"
         );
         let now = a.now.instant;
-        a.send_at(
-            zendo::core::app::Msg::Tick,
-            zendo::runtime::clock::at(wake.max(now)),
-        );
+        a.send_at(core_app::Msg::Tick, clock::at(wake.max(now)));
     }
     assert!(
         screen(&mut a).contains("body one"),
@@ -757,7 +741,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     a.open_file(root.join(".worktrees/1/new.md"));
     key(&mut a, KeyCode::Char('m'));
     assert!(screen(&mut a).contains("This document does not exist in main."));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TICKET-5, FILES-46: the answer for a version comes after its key went up, or after the other
@@ -802,7 +786,7 @@ async fn a_late_answer_for_a_held_key_is_dropped() {
         !screen(&mut a).contains("late text"),
         "`u` is held: the answer for `m` is dropped"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-49
@@ -812,7 +796,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let mut a = app(&root);
     a.switch_session(1);
     a.settle();
-    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| app_files::start_write(app, cmds, true));
     for c in "idea\n\nwritten in one".chars() {
         key(
             &mut a,
@@ -834,11 +818,11 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
         !root.join("docs/notes").exists(),
         "nothing in the main checkout"
     );
-    a.editor(zendo::core::editor::Msg::Mode(zendo::core::app::Mode::Read));
+    a.editor(editor::Msg::Mode(Mode::Read));
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
     a.settle();
-    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| app_files::start_write(app, cmds, true));
     for c in "other".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -852,7 +836,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
             .starts_with(root.join("docs/notes")),
         "no worktree: the main checkout"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-49, NOTESREP-1: with the notes in a notes repo outside the repository, a new note goes
@@ -860,13 +844,13 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
 #[tokio::test]
 async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     let root = two_worktrees("notes-repo");
-    let notes = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+    let notes = test_folder::own(env::temp_dir().join(format!(
         "zendo-worktree-notes-repo-dir-{}",
-        zendo::runtime::test_folder::tag()
+        test_folder::tag()
     )));
-    let _ = std::fs::remove_dir_all(&notes);
-    std::fs::create_dir_all(&notes).unwrap();
-    let mut a = App::new(zendo::core::app::Config {
+    let _ = fs::remove_dir_all(&notes);
+    fs::create_dir_all(&notes).unwrap();
+    let mut a = App::new(core_app::Config {
         root: root.clone(),
         notes_dir: notes.clone(),
         agent: env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
@@ -880,7 +864,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     .unwrap();
     a.switch_session(1);
     a.settle();
-    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| app_files::start_write(app, cmds, true));
     for c in "kept".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -895,8 +879,8 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
         !root.join(".worktrees/1/docs").exists(),
         "nothing in the worktree"
     );
-    let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(&notes);
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&notes);
 }
 
 /// Open a file as the user does in the active session, and let zendo see it.
@@ -910,7 +894,7 @@ fn current(a: &App, root: &Path) -> String {
     a.docs
         .library_view()
         .current
-        .map(std::path::PathBuf::as_path)
+        .map(PathBuf::as_path)
         .and_then(|p| p.strip_prefix(root).ok())
         .map(|p| p.display().to_string())
         .unwrap_or_default()
@@ -950,7 +934,7 @@ async fn a_session_opens_its_last_document_again() {
         "b.md",
         "no last document: the open document stays"
     );
-    std::fs::remove_file(root.join(".worktrees/1/a.md")).unwrap();
+    fs::remove_file(root.join(".worktrees/1/a.md")).unwrap();
     a.switch_session(1);
     a.settle();
     assert_eq!(
@@ -958,7 +942,7 @@ async fn a_session_opens_its_last_document_again() {
         ".worktrees/1/b.md",
         "the last document is gone: the open document stays"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-52
@@ -977,7 +961,7 @@ async fn the_last_document_of_a_session_stays_after_a_restart() {
     a.switch_session(2);
     a.settle();
     assert_eq!(current(&a, &root), ".worktrees/2/c.md");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-53
@@ -991,7 +975,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(4);
     a.settle();
     open_in(&mut a, &root, "c.md");
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some(PathBuf::from("b.md")),
         what: 'r',
         works: false,
@@ -1008,7 +992,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(3);
     a.settle();
     assert_eq!(current(&a, &root), "beta.md");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A long document in `.worktrees/1`: the view must scroll to show its end.
@@ -1035,7 +1019,7 @@ fn seen(a: &App) -> (usize, String) {
     let (scroll, row) = place(a);
     (
         row - scroll,
-        zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[row].clone(),
+        fit::shown(a, editor::Pass::Front).text[row].clone(),
     )
 }
 
@@ -1070,7 +1054,7 @@ async fn a_session_goes_back_to_the_place_in_its_last_document() {
     a.settle();
     screen(&mut a);
     assert_eq!(seen(&a), left, "back where the user left it");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-54, DOC-9 (D22-5): the last document of a session opens again at the place where the user
@@ -1106,7 +1090,7 @@ async fn a_session_document_opens_again_with_only_its_place_rendered() {
         made <= 36,
         "the blocks of the screen at the place and its margin: {made}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-52, FILES-55
@@ -1131,7 +1115,7 @@ async fn zendo_starts_on_the_last_document_of_the_active_session() {
     a.focus_on(Focus::Note);
     screen(&mut a);
     assert_eq!(seen(&a), left);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SESSIONS-23, FILES-81: agent session 0 has the changed view of the main checkout against
@@ -1150,7 +1134,7 @@ fn session_0_shows_the_changes_against_origin_main() {
     common::saved(&root, |s| s.session = 0);
     let mut a = app(&root);
     a.toggle_tree();
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::WorktreeChanged));
     settle(&mut a);
     let rows: Vec<String> = a
         .docs
@@ -1160,7 +1144,7 @@ fn session_0_shows_the_changes_against_origin_main() {
         .map(|r| r.rel.display().to_string())
         .collect();
     assert_eq!(rows, vec!["b.md", "c.md"], "{rows:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-82: agent session 0 shows `W` in the strip, but the worktree view cannot be chosen: a click
@@ -1184,9 +1168,9 @@ fn session_0_cannot_choose_the_worktree_view() {
             .any(|(_, v)| *v == View::Worktree),
         "W takes no click"
     );
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Text));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
     a.focus_on(Focus::Tree);
     key(&mut a, KeyCode::Char('v'));
     assert_eq!(a.docs.tree_view().view, View::WorktreeChanged, "v passes W");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

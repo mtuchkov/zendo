@@ -1,12 +1,16 @@
 use super::{BTreeMap, BTreeSet, Path, PathBuf, Scan, SystemTime, Walk, Walked, Want};
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
+use crate::runtime::test_folder;
+use std::{env, fs};
+use std::fs::Permissions;
+use proptest::test_runner::RngSeed;
 
 /// A folder of its own for a test, empty: what an interrupted run left goes first.
 fn folder(name: &str) -> PathBuf {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-walk-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(".gitignore"), "build/\n").unwrap();
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-walk-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(".gitignore"), "build/\n").unwrap();
     dir
 }
 
@@ -43,7 +47,7 @@ type Disk = (u64, u64, Option<SystemTime>);
 
 fn disk(path: &Path) -> Option<Disk> {
     use std::os::unix::fs::MetadataExt;
-    std::fs::symlink_metadata(path).ok().filter(|m| m.is_dir()).map(|m| (m.dev(), m.ino(), m.created().ok()))
+    fs::symlink_metadata(path).ok().filter(|m| m.is_dir()).map(|m| (m.dev(), m.ino(), m.created().ok()))
 }
 
 /// The watches at the start of a burst, as inotify has them: one for each folder of the walk, on
@@ -75,17 +79,17 @@ fn apply(root: &Path, op: &Op, watches: &Watches) -> Vec<PathBuf> {
             let path = pick(&dirs, *at).unwrap().join(format!("{name}.{ext}"));
             // A new text of a file that is there changes no list: the source hears nothing.
             let new = !path.exists();
-            watches.told((std::fs::write(&path, "text\n").is_ok() && new).then_some(path))
+            watches.told((fs::write(&path, "text\n").is_ok() && new).then_some(path))
         }
         Op::RemoveFile(at) => {
             let Some(file) = pick(&files, *at) else { return Vec::new() };
             let told = watches.told([file.clone()]);
-            std::fs::remove_file(&file).map(|()| told).unwrap_or_default()
+            fs::remove_file(&file).map(|()| told).unwrap_or_default()
         }
         Op::AddDir(at, name, inner) => {
             let dir = pick(&dirs, *at).unwrap().join(name);
             let made: Vec<PathBuf> = [dir.clone(), dir.join(inner), dir.join(inner).join("x.md")].into_iter().filter(|p| !p.exists()).collect();
-            let done = std::fs::create_dir_all(dir.join(inner)).and_then(|()| std::fs::write(dir.join(inner).join("x.md"), "x\n"));
+            let done = fs::create_dir_all(dir.join(inner)).and_then(|()| fs::write(dir.join(inner).join("x.md"), "x\n"));
             done.map(|()| watches.told(made)).unwrap_or_default()
         }
         // `rm -r`: each folder with a watch tells what went from it, and the folder of the top one.
@@ -94,20 +98,20 @@ fn apply(root: &Path, op: &Op, watches: &Watches) -> Vec<PathBuf> {
             let (mut inside, mut files) = (vec![dir.clone()], Vec::new());
             everything(&dir, &mut inside, &mut files);
             let told = watches.told(inside.into_iter().chain(files));
-            std::fs::remove_dir_all(&dir).map(|()| told).unwrap_or_default()
+            fs::remove_dir_all(&dir).map(|()| told).unwrap_or_default()
         }
         Op::RenameDir(at, name) => {
             let Some(dir) = pick(&dirs[1..], *at) else { return Vec::new() };
             let to = dir.with_file_name(format!("{name}2"));
             let told = watches.told([dir.clone(), to.clone()]);
-            if to != dir && std::fs::rename(&dir, &to).is_ok() { told } else { Vec::new() }
+            if to != dir && fs::rename(&dir, &to).is_ok() { told } else { Vec::new() }
         }
     }
 }
 
 /// Every folder and file under `dir`, in path order, as the disk has them.
 fn everything(dir: &Path, dirs: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
-    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
     entries.sort();
     for path in entries {
         if path.is_dir() {
@@ -122,9 +126,9 @@ fn everything(dir: &Path, dirs: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
 /// A folder with `docs/notes/a.md` and `main.rs`, for the changes of a test.
 fn start(name: &str) -> PathBuf {
     let root = folder(name);
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-    std::fs::write(root.join("docs/notes/a.md"), "a\n").unwrap();
-    std::fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::write(root.join("docs/notes/a.md"), "a\n").unwrap();
+    fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
     root
 }
 
@@ -152,7 +156,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 64,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -204,8 +208,8 @@ fn the_cases_of_a_folder_that_gets_its_subfolder_again_agree() {
 fn walked_with_c(name: &str) -> (PathBuf, Walk, Walked) {
     let root = folder(name);
     for path in ["c/in/x.md", "docs/notes/a.md", "main.rs"] {
-        std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
-        std::fs::write(root.join(path), "text\n").unwrap();
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), "text\n").unwrap();
     }
     let walk = Walk::of(&text_scan(&root)).unwrap();
     let walked = walk.all();
@@ -229,9 +233,9 @@ fn strings(paths: &[PathBuf]) -> Vec<String> {
 #[test]
 fn a_folder_moved_away_and_made_again_is_walked_whole() {
     let (root, walk, mut walked) = walked_with_c("moved");
-    std::fs::rename(root.join("c"), root.join("c_old")).unwrap();
-    std::fs::create_dir_all(root.join("c/in")).unwrap();
-    std::fs::write(root.join("c/in/y.md"), "y\n").unwrap();
+    fs::rename(root.join("c"), root.join("c_old")).unwrap();
+    fs::create_dir_all(root.join("c/in")).unwrap();
+    fs::write(root.join("c/in/y.md"), "y\n").unwrap();
     assert_eq!(again(&root, &walk, &mut walked, &["c", "c_old"]), [PathBuf::from("c"), PathBuf::from("c_old")]);
     assert_eq!(strings(&walked.files), ["c/in/y.md", "c_old/in/x.md", "docs/notes/a.md", "main.rs"]);
     assert_eq!(walked, walk.all());
@@ -242,11 +246,11 @@ fn a_folder_moved_away_and_made_again_is_walked_whole() {
 #[test]
 fn a_known_empty_folder_made_again_shows_its_files() {
     let (root, walk, _) = walked_with_c("empty");
-    std::fs::remove_file(root.join("c/in/x.md")).unwrap();
+    fs::remove_file(root.join("c/in/x.md")).unwrap();
     let mut walked = walk.all();
-    std::fs::remove_dir_all(root.join("c")).unwrap();
-    std::fs::create_dir_all(root.join("c/in")).unwrap();
-    std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+    fs::remove_dir_all(root.join("c")).unwrap();
+    fs::create_dir_all(root.join("c/in")).unwrap();
+    fs::write(root.join("c/in/z.md"), "z\n").unwrap();
     assert_eq!(again(&root, &walk, &mut walked, &["c", "c/in"]), [PathBuf::from("c")]);
     assert_eq!(strings(&walked.files), ["c/in/z.md", "docs/notes/a.md", "main.rs"]);
     assert_eq!(walked, walk.all());
@@ -258,8 +262,8 @@ fn a_known_empty_folder_made_again_shows_its_files() {
 fn a_touched_folder_is_not_walked_whole() {
     use std::os::unix::fs::PermissionsExt;
     let (root, walk, mut walked) = walked_with_c("touched");
-    std::fs::set_permissions(root.join("c"), std::fs::Permissions::from_mode(0o700)).unwrap();
-    std::fs::File::open(root.join("c")).unwrap().set_modified(SystemTime::now()).unwrap();
+    fs::set_permissions(root.join("c"), Permissions::from_mode(0o700)).unwrap();
+    fs::File::open(root.join("c")).unwrap().set_modified(SystemTime::now()).unwrap();
     assert_eq!(again(&root, &walk, &mut walked, &["c"]), Vec::<PathBuf>::new());
     assert_eq!(walked, walk.all());
 }
@@ -271,8 +275,8 @@ fn a_touched_folder_is_not_walked_whole() {
 fn each_view_walks_its_files() {
     let root = folder("views");
     for (path, text) in [("docs/a.md", "a\n"), ("src/main.rs", "fn main() {}\n"), ("build/out.md", "x\n"), ("wt/b.md", "b\n"), ("wt/c.rs", "c\n"), ("empty/.keep", "")] {
-        std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
-        std::fs::write(root.join(path), text).unwrap();
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
     }
     let names = |paths: &[PathBuf]| paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>();
     let scan = |want| Scan { root: root.clone(), want, notes: None, named: Vec::new() };
@@ -295,21 +299,21 @@ fn each_view_walks_its_files() {
 fn a_folder_in_the_place_of_another_is_walked_whole() {
     let root = folder("replaced");
     for (path, text) in [("a/in/x.md", "x\n"), ("c/old.md", "old\n")] {
-        std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
-        std::fs::write(root.join(path), text).unwrap();
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
     }
-    std::fs::create_dir_all(root.join("b")).unwrap();
+    fs::create_dir_all(root.join("b")).unwrap();
     let walk = Walk::of(&text_scan(&root)).unwrap();
     let mut walked = walk.all();
 
-    std::fs::rename(root.join("a"), root.join("b")).unwrap();
+    fs::rename(root.join("a"), root.join("b")).unwrap();
     again(&root, &walk, &mut walked, &["a", "b"]);
     assert_eq!(walked, walk.all(), "a rename onto an empty folder");
 
-    std::fs::remove_dir_all(root.join("c")).unwrap();
-    std::fs::create_dir_all(root.join("c/new")).unwrap();
-    std::fs::write(root.join("c/new/y.md"), "y\n").unwrap();
+    fs::remove_dir_all(root.join("c")).unwrap();
+    fs::create_dir_all(root.join("c/new")).unwrap();
+    fs::write(root.join("c/new/y.md"), "y\n").unwrap();
     again(&root, &walk, &mut walked, &["c"]);
     assert_eq!(walked, walk.all(), "a folder made again with other files");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

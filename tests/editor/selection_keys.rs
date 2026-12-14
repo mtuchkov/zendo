@@ -4,8 +4,13 @@
 use crate::common;
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode, fit, info};
 use zendo::keys::{KeyConfig, Keymap, Pane};
+use std::fs;
+use std::path::PathBuf;
+use zendo::core::editor;
+use zendo::core::editor::read;
+use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-13-sel.md";
 
@@ -13,19 +18,19 @@ fn files() -> Vec<(&'static str, &'static str)> {
     vec![(NOTE, "# Sel\n\nThe first paragraph.\n"), ("docs/zendo/zendo.md", "# Zendo\n")]
 }
 
-fn shift_right(a: &mut zendo::runtime::Driver, n: usize) {
+fn shift_right(a: &mut Driver, n: usize) {
     for _ in 0..n {
         a.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::SHIFT));
     }
 }
 
-fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+fn writing(name: &str) -> (PathBuf, Driver) {
     let root = repo(name, &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let row = fit::shown(&a, editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     let col = 0;
-    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(a.docs.writer().mode(), Mode::Write);
@@ -47,7 +52,7 @@ fn c_copies_and_x_cuts_the_selection_in_write_mode() {
     key(&mut a, KeyCode::Char('x'));
     assert_eq!(a.clip(), Some("first "));
     assert_eq!(a.docs.writer().editor().lines[line], "The paragraph.");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-38: without a selection, `c` and `x` are text.
@@ -57,7 +62,7 @@ fn without_a_selection_c_and_x_are_text() {
     let line = a.docs.writer().editor().row;
     typ(&mut a, "cx");
     assert_eq!(a.docs.writer().editor().lines[line], "cxThe first paragraph.");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-37: in the chat input with a selection, `x` cuts.
@@ -72,8 +77,8 @@ async fn x_cuts_the_selection_in_the_chat_input() {
         a.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT));
     }
     key(&mut a, KeyCode::Char('x'));
-    assert_eq!((zendo::core::app::info::composer(&a).input().text().as_str(), a.clip()), ("hello ", Some("world")));
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!((info::composer(&a).input().text().as_str(), a.clip()), ("hello ", Some("world")));
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-39: the keys come from `[selection]` of the keymap, and the help shows them in a section of
@@ -91,5 +96,5 @@ fn the_selection_keys_are_in_the_keymap_and_the_help() {
     key(&mut a, KeyCode::F(1));
     let screen = draw(&mut a, 200, 70).join("\n");
     assert!(screen.contains("SELECTION") && screen.contains("cut the selection"), "{screen}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

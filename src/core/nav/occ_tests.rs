@@ -1,5 +1,6 @@
 use super::{At, Duration, Instant, Mark, Msg, Occ, Occurrence, Out, PathBuf, REST, Seen};
 use crate::lsp::client::Access;
+use std::path::Path;
 
 fn at(line: usize, from: usize) -> At {
     At { doc: PathBuf::from("/r/src/main.rs"), version: 1, line, from, to: from + 1 }
@@ -14,8 +15,8 @@ fn mark(line: usize, from: usize, writes: bool) -> Mark {
 }
 
 /// The text of the note pane: the document of `at` in the version `version`.
-fn text(version: u64) -> Option<(&'static std::path::Path, u64)> {
-    Some((std::path::Path::new("/r/src/main.rs"), version))
+fn text(version: u64) -> Option<(&'static Path, u64)> {
+    Some((Path::new("/r/src/main.rs"), version))
 }
 
 fn cursor(o: &mut Occ, on: Option<At>, now: Instant, ready: bool) -> Out {
@@ -100,6 +101,6 @@ fn the_marks_show_only_in_the_text_that_they_came_for() {
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
     assert_eq!(o.marks(text(1)), [mark(0, 11, false)]);
     assert!(o.marks(text(2)).is_empty(), "another version of the text");
-    assert!(o.marks(Some((std::path::Path::new("/r/src/lib.rs"), 1))).is_empty(), "another document");
+    assert!(o.marks(Some((Path::new("/r/src/lib.rs"), 1))).is_empty(), "another document");
     assert!(o.marks(None).is_empty(), "no document");
 }

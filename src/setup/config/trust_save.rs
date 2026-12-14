@@ -7,6 +7,8 @@ use super::trust::Trust;
 use super::write::{same, same_list, same_table};
 use std::path::{Path, PathBuf};
 use toml_edit::{Document, Item, Table, Value};
+use std::str;
+use std::cmp::Reverse;
 
 const KEY: &str = "trusted_dirs";
 const BOM: char = '\u{feff}';
@@ -55,7 +57,7 @@ pub(super) fn save(locks: &Path, path: &Path, folders: &[PathBuf], user: &str) -
     }
     // The records go into the text that is there under the lock (WRITE-17).
     super::change_in_folder(locks, path, |bytes| {
-        let before = std::str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let before = str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         with_records(path, before, folders, user).map(|text| text.map(String::into_bytes))
     })
 }
@@ -162,7 +164,7 @@ fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<Stri
             }
         }
     };
-    puts.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    puts.sort_by_key(|(at, _)| Reverse(*at));
     let mut out = body.to_string();
     puts.iter().for_each(|(at, put)| out.insert_str(*at, put));
     // The new text is the old settings with one more record, else zendo keeps the old text.

@@ -8,6 +8,9 @@
 use super::land::{Change, here};
 use super::{Duration, Path, PathBuf, Stage, State, fed, git, with_env};
 use std::ffi::OsString;
+use crate::atomic;
+use std::fs;
+use std::io::ErrorKind;
 
 const LIMIT: Duration = Duration::from_secs(30);
 const REF: &str = "refs/zendo/conflicts";
@@ -49,7 +52,7 @@ impl Stage {
 
     /// The commit of the remote of the open conflict, and its message.
     fn read_conflict(&self) -> Option<(Option<String>, String)> {
-        let text = std::fs::read_to_string(self.conflict_file()).ok().filter(|text| !text.is_empty())?;
+        let text = fs::read_to_string(self.conflict_file()).ok().filter(|text| !text.is_empty())?;
         match text.split_once('\n') {
             Some((up, told)) if !up.is_empty() && up.bytes().all(|b| b.is_ascii_hexdigit()) => Some((Some(up.to_string()), told.to_string())),
             _ => Some((None, text)),
@@ -70,8 +73,8 @@ impl Stage {
 
     /// The conflict ends: the notes hold what the pull brought.
     pub(super) fn conflict_ended(&self) -> Result<(), String> {
-        match std::fs::remove_file(self.conflict_file()) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", self.conflict_file().display())),
+        match fs::remove_file(self.conflict_file()) {
+            Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("{}: {e}", self.conflict_file().display())),
             _ => Ok(()),
         }
     }
@@ -89,7 +92,7 @@ impl Stage {
             both.iter().map(|c| shown(&c.path)).collect::<Vec<_>>().join(", "),
             lines.join("; ")
         );
-        match crate::atomic::write(&self.conflict_file(), format!("{up}\n{told}")) {
+        match atomic::write(&self.conflict_file(), format!("{up}\n{told}")) {
             Ok(()) => State::Conflict(told),
             Err(e) => State::Conflict(format!("{told} ({}: {e})", self.conflict_file().display())),
         }
@@ -113,11 +116,11 @@ impl Stage {
             return Ok(());
         }
         let index = self.home.join("conflict-index");
-        let _ = std::fs::remove_file(&index);
+        let _ = fs::remove_file(&index);
         let env = [("GIT_INDEX_FILE", index.as_os_str())];
         with_env(&self.repo, &["update-index", "-z", "--index-info"], Some(entries), &env, LIMIT)?;
         let tree = with_env(&self.repo, &["write-tree"], None, &env, LIMIT).map(|o| String::from_utf8_lossy(&o).trim().to_string());
-        let _ = std::fs::remove_file(&index);
+        let _ = fs::remove_file(&index);
         let tree = tree?;
         // No ref is an empty list; a git that fails is a failure, never "no ref" (B4B-130).
         let refs = git(&self.repo, &["for-each-ref", "--format=%(refname) %(objectname)", REF], LIMIT)?;

@@ -1,6 +1,10 @@
 //! The transcript without an app (COMP-4).
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
 use std::time::Duration;
+use crate::agent;
+use crate::core::{app, names, shared};
+use crate::core::shared::items;
+use std::hint;
 
 fn tool(id: &str, title: &str, state: ToolState) -> ToolUse {
     ToolUse { id: id.into(), title: title.into(), kind: "read".into(), state, ..Default::default() }
@@ -125,7 +129,7 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     use crate::agent::Question;
     let q = |many| Question { field: "f".into(), text: "which".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many, other: None };
     let mut th = Threads::default();
-    th.entry("k").push(Item::Question(Box::new(crate::core::app::Ask::new(7, vec![q(true), q(false)]))), Instant::now());
+    th.entry("k").push(Item::Question(Box::new(app::Ask::new(7, vec![q(true), q(false)]))), Instant::now());
     let choose = |th: &mut Threads, choice| update(th, Msg::Choose { key: "k".into(), choice });
     choose(&mut th, Choice::Up);
     choose(&mut th, Choice::Toggle);
@@ -137,7 +141,7 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     assert!(th.get("k").unwrap().asking().is_none(), "an answered question does not wait (ACT-4)");
     assert!(matches!(&out[..], [Out::Reply { request: 7, picks: Some(p) }] if p[0].values == ["b", "a"] && p[1].own == "mine"), "{out:?}");
     assert!(choose(&mut th, Choice::Cancel).is_empty(), "the question is done");
-    th.entry("k").push(Item::Question(Box::new(crate::core::app::Ask::new(8, vec![q(false)]))), Instant::now());
+    th.entry("k").push(Item::Question(Box::new(app::Ask::new(8, vec![q(false)]))), Instant::now());
     assert!(matches!(&choose(&mut th, Choice::Cancel)[..], [Out::Reply { request: 8, picks: None }]));
 }
 
@@ -166,8 +170,8 @@ fn each_question_gets_its_own_number_when_it_comes() {
 fn long_thread(n: usize, t0: Instant) -> Threads {
     let mut th = Threads::default();
     let ask = || {
-        let q = crate::agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
-        let mut a = crate::core::shared::Ask::new(1, vec![q]);
+        let q = agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
+        let mut a = shared::Ask::new(1, vec![q]);
         a.done = true;
         Item::Question(Box::new(a))
     };
@@ -187,9 +191,9 @@ fn long_thread(n: usize, t0: Instant) -> Threads {
 
 /// The items that `f` walked.
 fn walks<R>(f: impl FnOnce() -> R) -> usize {
-    let before = crate::core::shared::items::items_walked();
-    std::hint::black_box(f());
-    crate::core::shared::items::items_walked() - before
+    let before = items::items_walked();
+    hint::black_box(f());
+    items::items_walked() - before
 }
 
 /// The items that each event of a turn, a question and a resume walks in a thread of `n` items,
@@ -200,13 +204,13 @@ fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
     let mut th = long_thread(n, t0);
     let key = || "k".to_string();
     let run = |state| ToolUse { kind: "execute".into(), ..tool("x", "Run tests", state) };
-    let ask = crate::agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
+    let ask = agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
     let events = [
         ("a tool call", Msg::Tool { key: key(), tool: run(ToolState::Running), now: t0 }),
         ("a result of a call", Msg::Tool { key: key(), tool: tool("x", "", ToolState::Done), now: t0 }),
         ("an update of an early call", Msg::Tool { key: key(), tool: tool("t1", "", ToolState::Failed), now: t0 }),
         ("a chunk", Msg::Text { key: key(), text: "more".into(), now: t0 }),
-        ("a question of the agent", Msg::Item { key: key(), item: Item::Question(Box::new(crate::core::shared::Ask::new(2, vec![ask]))), now: t0 }),
+        ("a question of the agent", Msg::Item { key: key(), item: Item::Question(Box::new(shared::Ask::new(2, vec![ask]))), now: t0 }),
         ("a choice", Msg::Choose { key: key(), choice: Choice::Down }),
         ("an answer", Msg::Choose { key: key(), choice: Choice::Answer(String::new()) }),
         ("the end of a turn", Msg::TurnEnd { key: key(), stop: "end_turn".into(), held: false, now: at }),
@@ -219,7 +223,7 @@ fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
     let t = th.get("k").expect("the thread");
     out.push(("the question that waits", walks(|| t.asking().is_some())));
     out.push(("the last command", walks(|| t.items.command_before(at.instant, false))));
-    out.push(("the size of the conversation", walks(|| crate::core::names::told(&t.items, true))));
+    out.push(("the size of the conversation", walks(|| names::told(&t.items, true))));
     out
 }
 
@@ -252,9 +256,9 @@ fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
         update(&mut th, Msg::Send { key: k(), out: outgoing("question after clear"), known: None, now: t0 });
         update(&mut th, Msg::Replay { key: k(), user: false, text: "a replayed answer".into() });
         let items = &th.get("k").unwrap().items;
-        let told = crate::core::names::told(items, true);
+        let told = names::told(items, true);
         assert!(told.is_some(), "an item before: {before}: the name is asked while the turn runs");
-        let conversation = crate::core::names::conversation(items);
+        let conversation = names::conversation(items);
         assert!(conversation.contains("a replayed answer") && conversation.contains("question after clear"), "an item before: {before}: {conversation}");
     }
     let mut th = Threads::default();
@@ -265,7 +269,7 @@ fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
     update(&mut th, Msg::Session { key: k(), id: "s".into(), resumed: true });
     update(&mut th, Msg::Send { key: k(), out: outgoing("q2"), known: None, now: t0 });
     update(&mut th, Msg::Text { key: k(), text: "new answer".into(), now: t0 });
-    let conversation = crate::core::names::conversation(&th.get("k").unwrap().items);
+    let conversation = names::conversation(&th.get("k").unwrap().items);
     assert!(conversation.contains("new answer") && !conversation.contains("old answer"), "{conversation}");
 }
 

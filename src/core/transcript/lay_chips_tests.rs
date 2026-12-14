@@ -1,6 +1,7 @@
 //! The places of the chips come from the laying of the chips, not from their look (MODEL-7,
 //! CLAUDE-63).
 use super::{MessageChips, Row, chip_inks, chip_places, piece};
+use crate::core::transcript::lay;
 
 /// The texts of the chips at the places, in order.
 fn texts(places: &MessageChips) -> Vec<&str> {
@@ -28,9 +29,9 @@ fn a_chip_is_told_by_its_mark_not_by_its_look() {
 // row of its own does not shift the chips after it.
 #[test]
 fn the_chips_of_a_message_are_where_they_were_laid() {
-    let (_, places) = crate::core::transcript::lay::user_inked("⟦x⟧⟦y⟧ [ x ] ⟦x⟧", 40);
+    let (_, places) = lay::user_inked("⟦x⟧⟦y⟧ [ x ] ⟦x⟧", 40);
     assert_eq!(texts(&places), ["x", "x", "y", "y", "x", "x"]);
-    let (_, places) = crate::core::transcript::lay::user_inked("⟦abcdefghijklmnopq⟧ ⟦x⟧", 12);
+    let (_, places) = lay::user_inked("⟦abcdefghijklmnopq⟧ ⟦x⟧", 12);
     let long = "abcdefghijklmnopq".to_string();
     let want = [(0, 3, 1, &long), (1, 3, 8, &long), (2, 3, 8, &long), (3, 3, 1, &long), (3, 5, 1, &"x".to_string()), (3, 6, 2, &"x".to_string())];
     assert_eq!(places, want.map(|(r, x, w, t)| (r, x, w, t.clone())), "the last space of the long chip is on a row of its own");

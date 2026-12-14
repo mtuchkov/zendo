@@ -1,5 +1,6 @@
 //! The changes that a terminal tells by itself, with the times of the test (ASYNC-1, ASYNC-7).
 use super::{Change, Duration, Instant, Look, Seen, State, Watch};
+use crate::session::output;
 
 fn at(start: Instant, ms: u64) -> Instant {
     start + Duration::from_millis(ms)
@@ -90,7 +91,7 @@ fn a_new_result_is_told() {
     // TERM-23, TERM-30: the result of the command of a shell is told when it changes.
     let start = Instant::now();
     let mut watch = Watch::new(true, start);
-    let output = crate::session::output::Output { command: "ls".into(), exit: None, text: "a".into(), dropped: 0, done: false };
+    let output = output::Output { command: "ls".into(), exit: None, text: "a".into(), dropped: 0, done: false };
     let changes = watch.look(Look { result: Some(output.clone()), ..look(at(start, 100), None, false) });
     assert!(matches!(&changes[..], [Change::Seen(Seen { result: Some(r), .. })] if *r == output), "{changes:?}");
     assert!(watch.look(Look { result: Some(output), ..look(at(start, 200), None, false) }).is_empty());

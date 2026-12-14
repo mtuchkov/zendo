@@ -1,5 +1,6 @@
 use super::{Instant, Shown, Transcript};
 use crate::text::ink::{Ink, Row, piece};
+use std::time::Duration;
 
 /// The rows of a transcript with no items: the lines `rows`.
 fn lines(rows: &[&str]) -> Vec<Row> {
@@ -63,12 +64,12 @@ fn the_keys_of_the_transcript_stop_at_the_edge_of_a_cell() {
     for i in 0..8 {
         let before = (x.row, x.col);
         x.move_col(1, &r);
-        x.soft_stop("select_right", before, t0 + std::time::Duration::from_millis(20 * i), &r);
+        x.soft_stop("select_right", before, t0 + Duration::from_millis(20 * i), &r);
     }
     assert_eq!(x.cursor(), (1, 6), "the edge of the cell");
     let before = (x.row, x.col);
     x.move_col(1, &r);
-    x.soft_stop("select_right", before, t0 + std::time::Duration::from_millis(300), &r);
+    x.soft_stop("select_right", before, t0 + Duration::from_millis(300), &r);
     assert_eq!(x.cursor(), (1, 8), "the next cell");
 }
 

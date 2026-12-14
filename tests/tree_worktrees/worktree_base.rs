@@ -8,14 +8,17 @@ use common::waits::{tick_until_told, wait_for};
 use common::{app, key, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
-use zendo::core::app::Focus;
+use std::{env, fs, process};
+use zendo::core::app::{Focus, delta, info, tree, work};
+use zendo::core::base_pick;
+use zendo::core::base_pick::BasePick;
 use zendo::core::work::Base;
 use zendo::docs::tree::View;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, test_folder};
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = process::Command::new("git")
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .current_dir(dir)
@@ -30,8 +33,8 @@ fn git(dir: &Path, args: &[&str]) -> String {
 }
 
 fn write(p: PathBuf, text: &str) {
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    std::fs::write(p, text).unwrap();
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, text).unwrap();
 }
 
 /// A repository on `main` with `a.md` and `b.md`, a bare `origin` beside it with the branch `far`,
@@ -39,13 +42,12 @@ fn write(p: PathBuf, text: &str) {
 /// `topic` stands there, and one more commit changes `b.md`. The folder of the test is its own,
 /// and a run that stopped before leaves nothing behind.
 fn repo(name: &str) -> PathBuf {
-    let top = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-wt-base-{name}-{}",
-        zendo::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&top);
+    let top = test_folder::own(
+        env::temp_dir().join(format!("zendo-wt-base-{name}-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&top);
     let d = top.join("repo");
-    std::fs::create_dir_all(&d).unwrap();
+    fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     write(d.join("a.md"), "# a\n");
     write(d.join("b.md"), "# b\n");
@@ -74,14 +76,14 @@ fn changed_view(root: &Path) -> App {
     common::saved(root, |s| s.session = 1);
     let mut a = app(root);
     a.toggle_tree();
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.step(|app, cmds| tree::show_tree_view(app, cmds, View::WorktreeChanged));
     settle(&mut a, |a| !a.docs.tree_view().files.is_empty());
     a
 }
 
 /// The name of the view as a button, and the base window.
-fn pick(a: &App) -> &zendo::core::base_pick::BasePick {
-    zendo::core::app::info::base_pick(a)
+fn pick(a: &App) -> &BasePick {
+    info::base_pick(a)
 }
 
 /// Tick until `done` holds and the tree scans no more, at most `WITHIN`.
@@ -118,7 +120,7 @@ fn open_window(a: &mut App) {
         .unwrap_or_else(|| panic!("{}", screen(&buf)));
     click(a, at);
     assert!(
-        zendo::core::app::info::base_armed(a),
+        info::base_armed(a),
         "the first click makes the name a button"
     );
     assert!(pick(a).window().is_none());
@@ -145,7 +147,7 @@ fn enter(a: &mut App, name: &str) {
     settle(a, |a| {
         !pick(a)
             .window()
-            .is_some_and(|w| matches!(w.stage(), zendo::core::base_pick::Stage::Wait { .. }))
+            .is_some_and(|w| matches!(w.stage(), base_pick::Stage::Wait { .. }))
     });
 }
 
@@ -164,13 +166,10 @@ fn a_chosen_branch_becomes_the_base_of_the_changed_view() {
         &mut a,
         find(&buf, "worktree Δ vs main", None).expect("the name of the view"),
     );
-    assert!(zendo::core::app::info::base_armed(&a));
+    assert!(info::base_armed(&a));
     assert_eq!(a.focus, Focus::Tree);
     key(&mut a, KeyCode::Down);
-    assert!(
-        !zendo::core::app::info::base_armed(&a),
-        "a key takes the button back"
-    );
+    assert!(!info::base_armed(&a), "a key takes the button back");
     open_window(&mut a);
     let rows: Vec<String> = pick(&a)
         .window()
@@ -189,7 +188,7 @@ fn a_chosen_branch_becomes_the_base_of_the_changed_view() {
     settle(&mut a, |a| files(a) == [".worktrees/1/b.md"]);
     assert_eq!(a.docs.tree_view().base, Some("topic"));
     assert!(screen(&frame(&mut a)).contains("worktree Δ vs topic"));
-    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    let _ = fs::remove_dir_all(root.parent().unwrap());
 }
 
 // FILES-94: a branch that only origin has asks for a fetch; `y` fetches it, and it becomes the base.
@@ -205,12 +204,10 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     settle(&mut a, |a| {
         pick(a)
             .window()
-            .is_some_and(|w| matches!(w.stage(), zendo::core::base_pick::Stage::Failed(_)))
+            .is_some_and(|w| matches!(w.stage(), base_pick::Stage::Failed(_)))
     });
     // FILES-95: the whole error of git shows, wrapped in the window.
-    let Some(zendo::core::base_pick::Stage::Failed(error)) =
-        pick(&a).window().map(|w| w.stage().clone())
-    else {
+    let Some(base_pick::Stage::Failed(error)) = pick(&a).window().map(|w| w.stage().clone()) else {
         panic!("failed")
     };
     assert!(
@@ -239,13 +236,13 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     settle(&mut a, |a| {
         files(a) == [".worktrees/1/a.md", ".worktrees/1/b.md"]
     });
-    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    let _ = fs::remove_dir_all(root.parent().unwrap());
 }
 
 /// Tick until the delta has a text of its base, at most `WITHIN`.
 fn delta_text(a: &mut App) -> (String, String) {
     wait_for("the text of the base of the delta", || {
-        let (label, text, _) = zendo::core::app::work::delta_base_of(a);
+        let (label, text, _) = work::delta_base_of(a);
         let found = text.map(|text| (label.clone(), text.to_string()));
         found.ok_or_else(|| {
             a.tick();
@@ -265,7 +262,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(zendo::core::app::work::toggle_delta);
+    a.step(work::toggle_delta);
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base main".into(), "# b\n".into())
@@ -275,7 +272,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     a.focus_on(Focus::Note);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(zendo::core::app::work::toggle_delta);
+    a.step(work::toggle_delta);
     assert_eq!(a.docs.work_view().base, Base::Worktree);
     assert_eq!(
         delta_text(&mut a),
@@ -306,7 +303,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
         (Base::Main, "vs main"),
         (Base::OriginMain, "vs origin/main"),
     ] {
-        a.step(zendo::core::app::delta::switch_base);
+        a.step(delta::switch_base);
         assert_eq!(a.docs.work_view().base, base);
         let (got, text) = delta_text(&mut a);
         assert_eq!(got, label);
@@ -317,7 +314,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
         };
         assert_eq!(text, want, "{label}");
     }
-    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    let _ = fs::remove_dir_all(root.parent().unwrap());
 }
 
 // WORK-17: with no base of the worktree to find, the delta compares with git HEAD and says why at
@@ -331,7 +328,7 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join("a.md"));
     a.tick();
-    a.step(zendo::core::app::work::toggle_delta);
+    a.step(work::toggle_delta);
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base origin/main".into(), "# a\n".into())
@@ -342,12 +339,12 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(zendo::core::app::work::toggle_delta);
+    a.step(work::toggle_delta);
     let (label, text) = delta_text(&mut a);
     assert!(
         label.starts_with("vs git HEAD (no worktree base: ") && label.contains("main"),
         "{label}"
     );
     assert_eq!(text, "# b\n\nby the agent\n", "the text of HEAD");
-    let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    let _ = fs::remove_dir_all(root.parent().unwrap());
 }

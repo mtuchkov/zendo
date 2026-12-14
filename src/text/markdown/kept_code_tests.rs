@@ -7,6 +7,9 @@ use crate::text::markdown::plain;
 use crate::core::ui::theme::THEMES;
 use proptest::prelude::{BoxedStrategy, ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 use ratatui::text::Line;
+use crate::text::{code, decor, highlight};
+use std::env;
+use proptest::test_runner::RngSeed;
 
 fn src(lines: &[String]) -> Vec<(String, Mark)> {
     lines.iter().map(|l| (l.clone(), Mark::None)).collect()
@@ -47,14 +50,14 @@ fn file() -> impl Strategy<Value = (&'static str, Vec<Vec<String>>)> {
 
 /// The rows of the whole file, highlighted at once, as the views rendered it.
 fn whole(lines: &[String], lang: &str, width: usize) -> Rendered {
-    crate::text::code::render(lines, lang, width, &THEMES[0])
+    code::render(lines, lang, width, &THEMES[0])
 }
 
 /// The rows of the blocks of `k` before the first block that is not current, with the highlight
 /// that the runtime made of the whole file into the cache of the view, styled as the views style
 /// them (DOC-3).
 fn styled(k: &Kept) -> Vec<Line<'static>> {
-    crate::text::decor::painted(k, &crate::text::decor::filled(k)).iter().map(|row| row.line(&THEMES[0])).collect()
+    decor::painted(k, &decor::filled(k)).iter().map(|row| row.line(&THEMES[0])).collect()
 }
 
 /// A file of `n` lines of rust in functions with comments and strings.
@@ -67,7 +70,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 128,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -102,12 +105,12 @@ fn a_key_in_a_long_rust_file_renders_only_its_line() {
     let mut lines = long_rust(10_000);
     let mut k = Kept::code("rs");
     k.update(&src(&lines), 80, Some(100));
-    let (renders, parsed) = (k.renders(), crate::text::highlight::parsed());
+    let (renders, parsed) = (k.renders(), highlight::parsed());
     assert!(renders <= 110, "the lines of the screen and the margin: {renders}");
     lines[52].insert(4, 'x');
     k.update(&src(&lines), 80, Some(100));
     assert_eq!(k.renders() - renders, 1, "the changed line only");
-    assert_eq!(crate::text::highlight::parsed(), parsed, "the model highlights no line");
+    assert_eq!(highlight::parsed(), parsed, "the model highlights no line");
     let all = whole(&lines[..100], "rs", 80);
     assert_eq!(styled(&k)[..90], all.lines[..90], "the colors of the whole file");
 }
@@ -142,11 +145,11 @@ fn a_comment_opened_and_closed_renders_no_line_of_the_tail() {
 #[test]
 fn an_open_of_code_renders_only_its_window() {
     let file: String = (0..600).map(|i| if i == 5 { "/* a comment that goes on\n".to_string() } else { format!("let x{i} = {i};\n") }).collect();
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     let mut k = Kept::code("rs");
     k.open(&plain(&file), 40, 0, (50, 60));
     assert!(k.renders() <= 60, "the lines of the window: {}", k.renders());
-    assert_eq!(crate::text::highlight::parsed(), parsed, "the open highlights no line");
+    assert_eq!(highlight::parsed(), parsed, "the open highlights no line");
     let base = k.renders();
     k.extend(550..650);
     assert!(k.renders() - base <= 60, "a jump renders its window: {}", k.renders() - base);

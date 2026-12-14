@@ -1,5 +1,7 @@
 //! The reader without an app (ADR 0008).
 use super::Reader;
+use crate::text::boxtable;
+use std::time::Instant;
 
 fn text() -> Vec<String> {
     ["one two  three", "", "a long second paragraph", "its end", "", "last"].map(String::from).to_vec()
@@ -140,7 +142,7 @@ fn a_far_cursor_selects_the_table_as_the_whole_rows_do() {
         r.place(203, 2);
         r.select();
         r.place(cursor.0, cursor.1);
-        let whole = crate::text::boxtable::in_table(&t, (203, 2), cursor);
+        let whole = boxtable::in_table(&t, (203, 2), cursor);
         assert_eq!(r.table(&t), whole, "the cursor at {cursor:?}");
     }
 }
@@ -157,7 +159,7 @@ fn a_far_cursor_moves_by_one_row_out_of_the_table() {
         r.place(from, 1);
         let before = r.cursor();
         r.move_rows(&t, by);
-        r.soft_stop(&t, if by < 0 { "select_up" } else { "select_down" }, before, std::time::Instant::now());
+        r.soft_stop(&t, if by < 0 { "select_up" } else { "select_down" }, before, Instant::now());
         assert_eq!(r.cursor().0, from.saturating_add_signed(by), "from the row {from} by {by}");
     }
 }

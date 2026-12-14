@@ -22,6 +22,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::disk::Disk;
 use super::queue::{Queue, What};
+use std::io;
 
 /// What the answer of a request becomes.
 enum Want {
@@ -86,7 +87,7 @@ impl Conn {
 
     /// Queues a message about the file `about`; an error after the close, or when the writer
     /// ended: the input of the server broke.
-    fn write(&self, message: &Value, about: Option<&Path>) -> std::io::Result<()> {
+    fn write(&self, message: &Value, about: Option<&Path>) -> io::Result<()> {
         let what = match (message["method"].as_str(), message["id"].as_u64()) {
             (Some("textDocument/didChange"), _) => What::Change,
             (Some(_), Some(id)) => What::Request(id),
@@ -96,18 +97,18 @@ impl Conn {
     }
 
     /// Queues the request `method` about the file `about`; its id.
-    fn call_about(&mut self, method: &str, params: Value, about: Option<&Path>) -> std::io::Result<u64> {
+    fn call_about(&mut self, method: &str, params: Value, about: Option<&Path>) -> io::Result<u64> {
         let id = self.next;
         self.next += 1;
         self.write(&request(id, method, params), about).map(|()| id)
     }
 
     /// Queues the request `method`; its id.
-    pub fn call(&mut self, method: &str, params: Value) -> std::io::Result<u64> {
+    pub fn call(&mut self, method: &str, params: Value) -> io::Result<u64> {
         self.call_about(method, params, None)
     }
 
-    pub fn notify(&self, method: &str, params: Value) -> std::io::Result<()> {
+    pub fn notify(&self, method: &str, params: Value) -> io::Result<()> {
         self.write(&notification(method, params), None)
     }
 
@@ -117,7 +118,7 @@ impl Conn {
     }
 
     /// A command of zendo; `Stop` is the session's own.
-    pub async fn command(&mut self, cmd: Cmd) -> std::io::Result<()> {
+    pub async fn command(&mut self, cmd: Cmd) -> io::Result<()> {
         match cmd {
             Cmd::Open { path, text } | Cmd::Change { path, text } => self.sync(path, text),
             Cmd::Close { path } => match self.docs.remove(&path) {
@@ -137,7 +138,7 @@ impl Conn {
     }
 
     /// A request at the char `column` of the line `line` of `path`, in the units of the server.
-    async fn ask(&mut self, ticket: u64, kind: Kind, path: PathBuf, (line, column): (usize, usize)) -> std::io::Result<()> {
+    async fn ask(&mut self, ticket: u64, kind: Kind, path: PathBuf, (line, column): (usize, usize)) -> io::Result<()> {
         let text = match self.docs.get(&path) {
             Some((_, text)) => Some(text.clone()),
             None => self.disk.request(&path).await,
@@ -158,7 +159,7 @@ impl Conn {
     }
 
     /// The calls of the call item `item` for `ticket`: those out of it where `outgoing`.
-    fn calls(&mut self, ticket: u64, item: Value, outgoing: bool) -> std::io::Result<()> {
+    fn calls(&mut self, ticket: u64, item: Value, outgoing: bool) -> io::Result<()> {
         let method = if outgoing { "callHierarchy/outgoingCalls" } else { "callHierarchy/incomingCalls" };
         let params = json!({"item": item});
         self.track(ticket, Want::Calls { outgoing, from: item }, None, (method, params))
@@ -166,7 +167,7 @@ impl Conn {
 
     /// The text of a file: `didOpen` for a new file, else `didChange` with the whole text and the
     /// next version (LSP-17).
-    fn sync(&mut self, path: PathBuf, text: String) -> std::io::Result<()> {
+    fn sync(&mut self, path: PathBuf, text: String) -> io::Result<()> {
         let version = self.docs.get(&path).map(|(v, _)| v + 1);
         let (method, params) = match version {
             Some(v) => ("textDocument/didChange", json!({"textDocument": {"uri": uri(&path), "version": v}, "contentChanges": [{"text": text}]})),
@@ -179,7 +180,7 @@ impl Conn {
 
     /// Sends a request about the file `about` for `ticket`; a request of the same ticket that
     /// waits is cancelled first.
-    fn track(&mut self, ticket: u64, want: Want, about: Option<&Path>, (method, params): (&str, Value)) -> std::io::Result<()> {
+    fn track(&mut self, ticket: u64, want: Want, about: Option<&Path>, (method, params): (&str, Value)) -> io::Result<()> {
         self.cancel(ticket)?;
         let id = self.call_about(method, params, about)?;
         let text = about.and_then(|path| self.docs.get(path).map(|(_, text)| (path.to_path_buf(), text.clone())));
@@ -190,7 +191,7 @@ impl Conn {
 
     /// The request of `ticket` is not wanted: it leaves the queue while it waits there, else the
     /// server gets `$/cancelRequest`; a late answer is dropped.
-    fn cancel(&mut self, ticket: u64) -> std::io::Result<()> {
+    fn cancel(&mut self, ticket: u64) -> io::Result<()> {
         let Some(id) = self.tickets.remove(&ticket) else { return Ok(()) };
         self.pending.remove(&id);
         if self.queue.remove(id) {
@@ -201,7 +202,7 @@ impl Conn {
 
     /// A message of the server: a request gets its answer, `$/progress` gives the progress, and the
     /// answer to a request that waits gives its event. A broken message is counted and skipped.
-    pub async fn incoming(&mut self, item: Item) -> std::io::Result<()> {
+    pub async fn incoming(&mut self, item: Item) -> io::Result<()> {
         let m = match item {
             Ok(m) => m,
             Err(e) => {

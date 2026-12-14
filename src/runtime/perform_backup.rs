@@ -1,29 +1,33 @@
 //! The commands of a backup `name~~` that waits (WRITE-19, WRITE-23, WRITE-26 to WRITE-29): the
 //! runtime reads and changes the file and its backup under the lock of the file; the core
 //! decides (ADR 0028).
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::perform::Context;
 use crate::atomic::Locked;
 use crate::core::conflicts::{Cmd, Found, Side, Version, Versions};
 use crate::core::app::{BaseHash, Msg};
+use crate::atomic;
+use crate::core::{app, docs};
+use crate::text::windows;
+use std::io;
 
 pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
     let path = context.real(r.path().clone());
-    let failed = |error: std::io::Error| Found::Failed(error.to_string());
+    let failed = |error: io::Error| Found::Failed(error.to_string());
     let found = match r {
         // The backup of a write of a second zendo that runs now is no backup that waits.
-        Cmd::Look { .. } => crate::atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| locked.map_or(Found::Busy, |locked| found(&locked))),
-        Cmd::Keep { text, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| keep(&locked, &text)),
-        Cmd::Choose { keep, file, backup, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| choose(&locked, keep, (file, backup))),
+        Cmd::Look { .. } => atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| locked.map_or(Found::Busy, |locked| found(&locked))),
+        Cmd::Keep { text, .. } => atomic::lock(&context.locks, &path).map_or_else(failed, |locked| keep(&locked, &text)),
+        Cmd::Choose { keep, file, backup, .. } => atomic::lock(&context.locks, &path).map_or_else(failed, |locked| choose(&locked, keep, (file, backup))),
     };
     vec![told(path, shrink(found, context.large))]
 }
 
 /// The answer of a command of a backup, which the root gives to the backups through the docs group
 /// (COMP-6).
-fn told(path: std::path::PathBuf, found: Found) -> Msg {
-    Msg::Docs(crate::core::docs::News::Backup { path, found })
+fn told(path: PathBuf, found: Found) -> Msg {
+    Msg::docs(docs::News::Backup { path, found })
 }
 
 /// The answer as the core gets it: a version larger than `large`, the budget of the windows of a
@@ -82,7 +86,7 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
 /// A move, a delete or a new file of a file whose backup waits changes neither file: the refusal
 /// names the backup and the step, and the core gets the two files, so that the question shows
 /// (WRITE-26, WRITE-23, S73-1). None when no backup waits.
-pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp, real: &crate::core::app::FileOp) -> Option<Vec<Msg>> {
+pub(super) fn file_op_waits(context: &Context, op: &app::FileOp, real: &app::FileOp) -> Option<Vec<Msg>> {
     use crate::core::app::{FileOp, Refusal};
     let paths = match real {
         FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
@@ -90,7 +94,7 @@ pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp, re
         FileOp::Move { old, target, .. } => vec![old.clone(), target.clone()],
         FileOp::MakeFolder { .. } => return None,
     };
-    let (path, why) = paths.into_iter().find_map(|path| crate::atomic::backup_waits(&path).map(|why| (path, why)))?;
+    let (path, why) = paths.into_iter().find_map(|path| atomic::backup_waits(&path).map(|why| (path, why)))?;
     let mut answers = vec![Msg::FileDone { op: op.clone(), result: Err(Refusal::Failed(why.to_string())) }];
     answers.extend(reconcile(context, Cmd::Look { path }));
     Some(answers)
@@ -98,7 +102,7 @@ pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp, re
 
 /// The answer to a write of `path` over a backup that waits: the two files (WRITE-26).
 pub(super) fn waits(path: &Path, locked: &Locked) -> Option<Msg> {
-    let found = shrink(found(locked), crate::text::windows::BUDGET);
+    let found = shrink(found(locked), windows::BUDGET);
     matches!(found, Found::Both(_)).then(|| told(path.to_path_buf(), found))
 }
 

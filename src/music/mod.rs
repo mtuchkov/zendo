@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
 use crate::core::music::{Cmd, Output};
+use crate::setup::config::UserConfig;
 
 /// The audio output that the music would use, or why there is none (LOFI-3, LOFI-14).
 pub fn probe() -> Result<String, String> {
@@ -191,7 +192,7 @@ impl Default for Music {
 
 impl Music {
     /// The setting of the config: on without it (LOFI-11).
-    pub fn from_config(user: &crate::setup::config::UserConfig) -> Self {
+    pub fn from_config(user: &UserConfig) -> Self {
         Music {
             on: user.music.unwrap_or(true),
             asked: user.music.is_some(),

@@ -2,6 +2,14 @@
 //! the runtime sends one timer message then. No message comes while nothing changes (SUB-3):
 //! the core has no interval and does not poll.
 use super::{App, ChatMsg, Commands, Duration, Instant, Mode, PointerMsg, ViewMsg, held};
+use crate::core::app::code_nav::{hover, occurrences};
+use crate::core::app::{
+    HOLD_AGAIN, cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree,
+    version, work, worktree, write_large,
+};
+use crate::core::transcript::lay::after as lay_after;
+use crate::core::{agent, status};
+use crate::session;
 
 /// While messages come, the steps that follow the state run at most this often; a timer runs
 /// them after the last message of a burst.
@@ -42,8 +50,7 @@ pub(crate) fn edge_drag(app: &mut App, edge: Option<isize>) {
 /// The end of each step: since when writes run or wait, while they do (WRITE-4, S76-50).
 pub(crate) fn follow_writes(app: &mut App) {
     let now = app.now.instant;
-    app.wakes.writing =
-        (!crate::core::app::cli::writes_done(app)).then(|| app.wakes.writing.unwrap_or(now));
+    app.wakes.writing = (!cli::writes_done(app)).then(|| app.wakes.writing.unwrap_or(now));
 }
 
 /// A write has run or waited for `SAVING_AFTER`, or the quit waits for it: the status bar shows
@@ -73,19 +80,15 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
             .is_none_or(|at| now.saturating_duration_since(at) >= EDGE)
     {
         app.wakes.edged = Some(now);
-        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Pulse);
+        pointer::pointer_msg(app, cmds, PointerMsg::Pulse);
     }
     // Only a timer message moves the scroll of the transcript to the end (PANES-65).
     if timer
         && follow_at(app).is_some()
-        && let Some(height) = crate::core::app::fit::pane_height(app)
+        && let Some(height) = fit::pane_height(app)
     {
         let now = app.now.instant;
-        crate::core::app::events::agent_msg(
-            app,
-            cmds,
-            crate::core::agent::Msg::View(ViewMsg::Follow { height, now }),
-        );
+        events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Follow { height, now }));
     }
     if !timer
         && app
@@ -98,16 +101,16 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     }
     (app.wakes.settled, app.wakes.unsettled) = (Some(now), false);
     if matches!(app.held.update(held::Ask::Late(app.now)), held::Told::Play) {
-        crate::core::app::held::play_held(app, cmds);
+        held::play_held(app, cmds);
     }
-    crate::core::app::files::settle(app, cmds);
+    files::settle(app, cmds);
 }
 
 /// The time at which the turn of the chat that shows gets quiet, while it is not yet: its status
 /// line is laid again then (ACT-2, S81-62).
 fn quiet_at(app: &App) -> Option<Instant> {
-    let th = app.agent.threads().get(&crate::core::app::info::key(app))?;
-    crate::core::transcript::lay::after::quiet_at(th)
+    let th = app.agent.threads().get(&info::key(app))?;
+    lay_after::quiet_at(th)
         .filter(|at| *at > app.now.instant)
         .map(|at| at + MOMENT)
 }
@@ -115,8 +118,8 @@ fn quiet_at(app: &App) -> Option<Instant> {
 /// The time at which the numbers of the status line of the turn of the chat that shows need more
 /// room: the line is laid again then (ACT-2, S81-102).
 fn room_at(app: &App) -> Option<Instant> {
-    let th = app.agent.threads().get(&crate::core::app::info::key(app))?;
-    crate::core::transcript::lay::after::room_ends_at(th, app.now.instant)
+    let th = app.agent.threads().get(&info::key(app))?;
+    lay_after::room_ends_at(th, app.now.instant)
 }
 
 /// The time of the next row of the scroll of the chat transcript to the end, while the chat pane
@@ -124,7 +127,7 @@ fn room_at(app: &App) -> Option<Instant> {
 fn follow_at(app: &App) -> Option<Instant> {
     let view = app.agent.view();
     let at = view.follow_at(&view.rows(app.agent.threads()), app.now.instant)?;
-    crate::core::app::fit::pane_height(app).map(|_| at)
+    fit::pane_height(app).map(|_| at)
 }
 
 /// The time of the next change of the model that no other message brings; none: the model
@@ -153,12 +156,12 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
                 .last_edit()
                 .map_or(now, |at| at + AUTOSAVE + MOMENT)
         })
-        .or_else(|| crate::core::app::write_large::autosave_at(app, AUTOSAVE + MOMENT));
+        .or_else(|| write_large::autosave_at(app, AUTOSAVE + MOMENT));
     let hold = app
         .agent
         .hold()
         .and_then(|h| h.stopped())
-        .map(|at| at + crate::core::app::HOLD_AGAIN + MOMENT);
+        .map(|at| at + HOLD_AGAIN + MOMENT);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app
         .docs
@@ -176,15 +179,12 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         ("autosave", autosave),
         ("drafts", app.agent.chat().due_at()),
         ("hold", hold),
-        ("peek", crate::core::app::version::peek_ends_at(app)),
-        ("tree", crate::core::app::tree::tree_stale_at(app)),
-        (
-            "worktree recap",
-            crate::core::app::worktree::worktree_recap_at(app),
-        ),
-        ("recap", crate::core::app::work::recap_at(app)),
-        ("name", crate::core::app::work::name_at(app)),
-        ("agent late", crate::core::app::info::agent_late_at(app)),
+        ("peek", version::peek_ends_at(app)),
+        ("tree", tree::tree_stale_at(app)),
+        ("worktree recap", worktree::worktree_recap_at(app)),
+        ("recap", work::recap_at(app)),
+        ("name", work::name_at(app)),
+        ("agent late", info::agent_late_at(app)),
         ("held input", app.held.until()),
         ("tree hint", hint),
         ("quiet", quiet_at(app)),
@@ -196,39 +196,28 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
                 .map(|since| since + SAVING_AFTER)
                 .filter(|at| *at > now),
         ),
-        ("language server", crate::core::app::lsp::wake_at(app)),
-        ("hover", crate::core::app::code_nav::hover::due_at(app)),
-        (
-            "occurrences",
-            crate::core::app::code_nav::occurrences::due_at(app),
-        ),
+        ("language server", lsp::wake_at(app)),
+        ("hover", hover::due_at(app)),
+        ("occurrences", occurrences::due_at(app)),
         // The question about the syntaxes waits for a pause of the keys (SYNTAX-2).
-        (
-            "syntaxes",
-            crate::core::app::syntax_question::due(app).map(|at| at + MOMENT),
-        ),
+        ("syntaxes", syntax_question::due(app).map(|at| at + MOMENT)),
     ]
 }
 
 /// The editor saves after a pause; the message of the status bar goes after its time.
 pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
     // Drafts that are due go to the state (`agent_said`).
-    crate::core::app::events::agent_msg(
-        app,
-        cmds,
-        crate::core::agent::Msg::Chat(ChatMsg::Tick(app.now.instant)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Tick(app.now.instant)));
     if app.docs.writer().mode() == Mode::Write
         && app.docs.writer().editor().dirty
         && app.docs.writer().idle(app.now.instant) > AUTOSAVE
     {
         app.wakes.autosaved = Some(app.docs.writer().last_edit());
-        crate::core::app::files::save(app, cmds);
+        files::save(app, cmds);
     }
-    crate::core::app::write_large::autosave(app, cmds, AUTOSAVE);
+    write_large::autosave(app, cmds, AUTOSAVE);
     // A message whose time is over goes; the next that waits shows (ENV-7).
-    app.status
-        .update(crate::core::status::Msg::Tick, app.now.instant);
+    app.status.update(status::Msg::Tick, app.now.instant);
 }
 
 /// While something on the screen moves with the time and no message comes for it, the
@@ -244,17 +233,15 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     if app.attention.blinking() {
         return Some(Duration::from_millis(100));
     }
-    let works = (0..crate::session::SLOTS)
-        .any(|n| app.agent.cli().state(n) == Some(crate::session::State::Works));
+    let works =
+        (0..session::SLOTS).any(|n| app.agent.cli().state(n) == Some(session::State::Works));
     let waits = app.agent.link().running() && !app.agent.link().ready();
     let moves = works
         || waits
         || app.agent.hold().is_some()
         || !app.bg.list().is_empty()
-        || app
-            .overlays
-            .has(crate::core::app::overlays::Overlay::KeyFloat)
+        || app.overlays.has(overlays::Overlay::KeyFloat)
         || app.agent.threads().values().any(|t| t.busy.is_some())
-        || crate::core::app::lsp::animates(app);
+        || lsp::animates(app);
     moves.then_some(Duration::from_millis(250))
 }

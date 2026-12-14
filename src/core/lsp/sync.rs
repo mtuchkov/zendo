@@ -2,6 +2,7 @@
 //! its language that the note pane holds (LSP-17), and the answer of a request goes to the parent
 //! only when it is the latest one of its kind (TICKET-2).
 use super::{Answer, Held, Instant, Key, Lsp, LspCmd, Other, Out, Path, PathBuf, Run, Server, State, Want, client};
+use crate::lsp;
 
 /// The ticket of the client for the request `number` of the kind `want`: the kinds have their own
 /// tickets, and the client of a server has one set.
@@ -18,7 +19,7 @@ impl Lsp {
     /// The server of the file `path`: the one of its language in the checkout that holds it, else
     /// in the active checkout, as for a file of a crate outside the repository.
     pub(super) fn key_of(&self, path: &Path) -> Option<Key> {
-        let lang = crate::lsp::language_of(path, &self.langs)?;
+        let lang = lsp::language_of(path, &self.langs)?;
         let holder = self.looked.keys().filter(|c| path.starts_with(c)).max_by_key(|c| c.components().count());
         let checkout = holder.or(self.active.as_ref())?.clone();
         let key = Key { checkout, language: lang.name.clone() };

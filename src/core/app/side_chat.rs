@@ -6,35 +6,38 @@ use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::side_chats::{Msg as SidesMsg, Out as SidesOut, fork_id, is_side};
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
+use crate::agent::Attachment;
+use crate::core::side_chats;
+use crate::core::app::{ComposerMsg, ComposerOut, LinkMsg, ViewMsg, chat, events, forks, info};
 
 /// A message of the side chats; their outs come back to the caller.
 pub(crate) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<SidesOut> {
-    let outs = crate::core::app::events::agent_update(app, cmds, AgentMsg::Sides(msg));
+    let outs = events::agent_update(app, cmds, AgentMsg::Sides(msg));
     outs.into_iter().filter_map(|o| if let AgentOut::Sides(o) = o { Some(o) } else { None }).collect()
 }
 
 /// An item in the thread `key`.
 pub(crate) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) {
     let now = app.now.instant;
-    crate::core::app::events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Item { key: key.to_string(), item, now }));
+    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Item { key: key.to_string(), item, now }));
 }
 
 /// A message of the chat input of the thread `key`: of its tab, or of its agent session.
-pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: crate::core::app::ComposerMsg) -> Vec<crate::core::app::ComposerOut> {
+pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: ComposerMsg) -> Vec<ComposerOut> {
     let slot = slot_of_key(app, key);
-    crate::core::app::chat::input_of(app, cmds, slot, msg)
+    chat::input_of(app, cmds, slot, msg)
 }
 
 /// The files and images of the input that shows, which go with a question into a new tab.
-fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<crate::agent::Attachment> {
-    let outs = crate::core::app::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeAttach);
-    outs.into_iter().find_map(|o| if let crate::core::app::ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default()
+fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment> {
+    let outs = chat::input(app, cmds, ComposerMsg::TakeAttach);
+    outs.into_iter().find_map(|o| if let ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default()
 }
 
 /// Open a side chat of the active agent session for `q`, `/side <question>` as the user sent it,
 /// or nothing; the question goes to the side chat (ASIDE-6, ASIDE-7, ASIDE-8, ASIDE-22).
 pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
-    crate::core::app::chat::ensure_agent(app, cmds);
+    chat::ensure_agent(app, cmds);
     if app.agent.link().can_fork() == Some(false) {
         keep_typed(app, cmds, &q.shown);
         let thread = thread_key(app);
@@ -43,29 +46,29 @@ pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
     // The files and images of the question go with it into the side chat.
     let attach = take_attach(app, cmds);
     let opened = sides_msg(app, cmds, SidesMsg::Open { session: side_session(app) });
-    crate::core::app::chat::input(app, cmds, crate::core::app::ComposerMsg::GiveAttach(attach));
+    chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
     if !opened.iter().any(|o| matches!(o, SidesOut::Opened { .. })) {
         keep_typed(app, cmds, &q.shown);
-        return crate::core::app::info::flash(app, format!("this agent session has {} side chats: close one first", crate::core::side_chats::MOST));
+        return info::flash(app, format!("this agent session has {} side chats: close one first", side_chats::MOST));
     }
     show_tab(app, cmds);
-    let strip = |s: &str| crate::core::side_chats::strip_side(s).unwrap_or_default().to_string();
+    let strip = |s: &str| side_chats::strip_side(s).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
-        crate::core::app::chat::ask_question(app, cmds, Question { shown, text, ..q }, scope);
+        chat::ask_question(app, cmds, Question { shown, text, ..q }, scope);
     }
 }
 
 /// The chat shows the tab that just opened, with the keys in its input.
 pub(crate) fn show_tab(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::events::agent_msg(app, cmds, AgentMsg::View(crate::core::app::ViewMsg::Show));
+    events::agent_msg(app, cmds, AgentMsg::View(ViewMsg::Show));
     app.focus = Focus::Claude;
 }
 
 /// A side chat or a fork that does not open leaves what the user sent in the input that shows.
 pub(crate) fn keep_typed(app: &mut App, cmds: &mut Commands, typed: &str) {
     if !typed.is_empty() {
-        crate::core::app::chat::input(app, cmds, crate::core::app::ComposerMsg::PutBack(typed.to_string()));
+        chat::input(app, cmds, ComposerMsg::PutBack(typed.to_string()));
     }
 }
 
@@ -77,13 +80,13 @@ pub(crate) fn close_side(app: &mut App, cmds: &mut Commands) {
 
 /// Close the tab `key`: a fork as a fork (FORK-8), a side chat as a side chat (ASIDE-4).
 pub(crate) fn close_tab(app: &mut App, cmds: &mut Commands, key: &str) {
-    if fork_id(key).is_some() { crate::core::app::forks::close_fork(app, cmds, key) } else { close_side_key(app, cmds, key) }
+    if fork_id(key).is_some() { forks::close_fork(app, cmds, key) } else { close_side_key(app, cmds, key) }
 }
 
 /// Close the tab `key` and end its fork; its input goes with it.
 pub(crate) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
-    crate::core::app::events::agent_msg(app, cmds, AgentMsg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Forget { key: key.to_string() })));
-    crate::core::app::events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Remove(key.to_string())));
+    events::agent_msg(app, cmds, AgentMsg::Link(LinkMsg::Send(agent::Cmd::Forget { key: key.to_string() })));
+    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Remove(key.to_string())));
     sides_msg(app, cmds, SidesMsg::Close(key.to_string()));
 }
 
@@ -94,11 +97,11 @@ pub(crate) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
     let Some(s) = app.agent.sides().session_of(&key) else { return };
     let parent = session_key(s);
     if app.agent.threads().get(&parent).is_none_or(|t| t.session.is_none()) && app.state.session(&app.cfg.threads_key(), &parent).is_none() {
-        input_of_key(app, cmds, &key, crate::core::app::ComposerMsg::PutBack(out.question));
+        input_of_key(app, cmds, &key, ComposerMsg::PutBack(out.question));
         return say_in(app, cmds, &key, Item::Error("the thread has no messages yet, so there is nothing to fork".into()));
     }
     let now = app.now.instant;
-    crate::core::app::events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Hold { key: key.clone(), out: out.clone(), now }));
+    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Hold { key: key.clone(), out: out.clone(), now }));
     let waits = fork_id(&key).is_some() && app.agent.threads().get(&parent).is_some_and(|t| t.busy.is_some());
     if waits {
         say_in(app, cmds, &key, Item::Info("the fork waits for the end of the turn of the thread".into()));
@@ -119,7 +122,7 @@ pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let fork = fork_id(key).is_some();
     let servers_of = if fork { key.to_string() } else { parent };
     let cmd = agent::Cmd::Fork { key: key.to_string(), from, servers_of, read_only: !fork };
-    crate::core::app::events::agent_msg(app, cmds, AgentMsg::Link(crate::core::app::LinkMsg::Send(cmd)));
+    events::agent_msg(app, cmds, AgentMsg::Link(LinkMsg::Send(cmd)));
 }
 
 /// The fork of a side chat or a fork is there: its first question goes with the boundary, and the
@@ -127,11 +130,11 @@ pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
 pub(crate) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(out) = take_pending(app, cmds, key) else { return };
     if let Some(id) = fork_id(key) {
-        crate::core::app::forks::tell_parent(app, cmds, id, &format!("started with the question: {}", out.question));
+        forks::tell_parent(app, cmds, id, &format!("started with the question: {}", out.question));
     }
     let text = bounded(app, cmds, key, out.text);
     let cmd = agent::Cmd::Prompt { key: key.to_string(), known: None, text, attach: out.attach, reads: out.reads };
-    crate::core::app::events::agent_msg(app, cmds, AgentMsg::Link(crate::core::app::LinkMsg::Send(cmd)));
+    events::agent_msg(app, cmds, AgentMsg::Link(LinkMsg::Send(cmd)));
 }
 
 /// The first question of the tab `key`, while its fork is made; it leaves the tab.
@@ -143,7 +146,7 @@ fn take_pending(app: &mut App, cmds: &mut Commands, key: &str) -> Option<Outgoin
 /// fork of a side chat or a fork gets (ASIDE-3, FORK-11), and with the notices of the forks for the
 /// thread of an agent session (FORK-2).
 pub(crate) fn bounded(app: &mut App, cmds: &mut Commands, key: &str, text: String) -> String {
-    let text = crate::core::app::forks::with_tells(app, cmds, key, text);
+    let text = forks::with_tells(app, cmds, key, text);
     let boundary = sides_msg(app, cmds, SidesMsg::Bound(key.to_string())).into_iter().find_map(|o| if let SidesOut::Boundary(b) = o { Some(b) } else { None });
     match boundary {
         Some(b) => format!("{b}\n\n{text}"),
@@ -157,14 +160,14 @@ pub(crate) fn bounded(app: &mut App, cmds: &mut Commands, key: &str, text: Strin
 fn unsend_side(app: &mut App, cmds: &mut Commands, key: &str) -> Option<String> {
     let out = take_pending(app, cmds, key)?;
     let msg = AgentMsg::Transcript(TMsg::Unsend { key: key.to_string(), question: out.question });
-    let outs = crate::core::app::events::agent_update(app, cmds, msg);
+    let outs = events::agent_update(app, cmds, msg);
     outs.into_iter().find_map(|o| if let AgentOut::Transcript(TOut::Unsent { parts, .. }) = o { Some(parts.join("\n")) } else { None })
 }
 
 /// The fork of a tab failed: its questions go back into its input (ASIDE-18).
 pub(crate) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
     if let Some(text) = unsend_side(app, cmds, key) {
-        input_of_key(app, cmds, key, crate::core::app::ComposerMsg::PutBack(text));
+        input_of_key(app, cmds, key, ComposerMsg::PutBack(text));
     }
 }
 
@@ -173,14 +176,14 @@ pub(crate) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
 pub(crate) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
     let Some(thread) = app.agent.sides().session_of(key).map(session_key) else { return };
     let sent = unsend_side(app, cmds, key);
-    let waiting = crate::core::app::events::agent_update(app, cmds, AgentMsg::Transcript(TMsg::TakeQueue(key.to_string())));
+    let waiting = events::agent_update(app, cmds, AgentMsg::Transcript(TMsg::TakeQueue(key.to_string())));
     let waiting = waiting.into_iter().find_map(|o| if let AgentOut::Transcript(TOut::Queued { parts, .. }) = o { Some(parts) } else { None }).unwrap_or_default();
     // The draft keeps its chips: their contexts and files go with their labels.
-    let draft = input_of_key(app, cmds, key, crate::core::app::ComposerMsg::TakeMessage).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Message(q, chips) = o { Some(chips::inline(&q, &chips, composer::shown_chip)) } else { None });
+    let draft = input_of_key(app, cmds, key, ComposerMsg::TakeMessage).into_iter().find_map(|o| if let ComposerOut::Message(q, chips) = o { Some(chips::inline(&q, &chips, composer::shown_chip)) } else { None });
     let text_back: Vec<String> = sent.into_iter().chain(waiting).chain(draft).filter(|t| !t.trim().is_empty()).collect();
     close_side_key(app, cmds, key);
     if !text_back.is_empty() {
-        input_of_key(app, cmds, &thread, crate::core::app::ComposerMsg::PutBack(text_back.join("\n")));
+        input_of_key(app, cmds, &thread, ComposerMsg::PutBack(text_back.join("\n")));
     }
     say_in(app, cmds, &thread, Item::Error(text));
 }
@@ -192,14 +195,14 @@ pub(crate) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
     let keys: Vec<(String, bool)> = (0..SESSIONS).flat_map(|s| app.agent.sides().of(s).iter().map(|x| (x.key().to_string(), x.fork().is_some())).collect::<Vec<_>>()).collect();
     for (key, fork) in keys {
         if let Some(text) = unsend_side(app, cmds, &key) {
-            input_of_key(app, cmds, &key, crate::core::app::ComposerMsg::PutBack(text));
+            input_of_key(app, cmds, &key, ComposerMsg::PutBack(text));
         }
         if fork {
             sides_msg(app, cmds, SidesMsg::Waits { key, waits: false });
             continue;
         }
         if let Some(old) = app.agent.threads().get(&key).and_then(|t| t.session.clone()) {
-            crate::core::app::events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Unsession(key.clone())));
+            events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Unsession(key.clone())));
             sides_msg(app, cmds, SidesMsg::Refork { key, from: old });
         }
     }

@@ -9,7 +9,10 @@ use super::{
     Answer, App, Commands, Focus, Instant, Kind, Mode, NavMsg, NavOut, Pass, Want, reader_at,
     served, text,
 };
+use crate::core::app::write_rows::RowSpan;
+use crate::core::app::{cursor_map, fit, info, lsp, write_rows};
 use crate::core::nav::occ::{At, Msg, Out, Seen};
+use crate::core::ui;
 
 /// The occurrences apply: the note pane has the focus and shows a file whose server runs, with no
 /// float, no overlay and no session on the full screen over it, and no other version of the file
@@ -84,7 +87,7 @@ fn seen(app: &App) -> Option<Seen> {
 /// the cursor moved or the text changed.
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = if applies(app) { seen(app) } else { None };
-    let (now, ready) = (app.now.instant, crate::core::app::lsp::ready(app));
+    let (now, ready) = (app.now.instant, lsp::ready(app));
     let mut out = update(
         app,
         Msg::Seen {
@@ -107,24 +110,15 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
         );
     }
     match out {
-        Out::Ask(at) => drop(crate::core::app::lsp::send(
-            app,
-            cmds,
-            Kind::Highlights,
-            at.line,
-            at.from,
-        )),
-        Out::Cancelled => crate::core::app::lsp::cancel(app, cmds, Want::Occurrences),
+        Out::Ask(at) => drop(lsp::send(app, cmds, Kind::Highlights, at.line, at.from)),
+        Out::Cancelled => lsp::cancel(app, cmds, Want::Occurrences),
         Out::Done | Out::Look => {}
     }
 }
 
 /// The time at which the rest of the cursor is over, while the server is ready (NAV-28).
 pub(crate) fn due_at(app: &App) -> Option<Instant> {
-    app.nav
-        .occ()
-        .due_at()
-        .filter(|_| crate::core::app::lsp::ready(app))
+    app.nav.occ().due_at().filter(|_| lsp::ready(app))
 }
 
 /// The answer of the server: the occurrences of the name where the cursor rests.
@@ -146,16 +140,16 @@ pub fn shows(app: &App) -> bool {
 /// text of the row, and whether it is written there.
 pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
     let list = app.nav.view(text(app)).marks;
-    let Some(note) = crate::core::app::info::note(app).filter(|_| !list.is_empty()) else {
+    let Some(note) = info::note(app).filter(|_| !list.is_empty()) else {
         return Vec::new();
     };
-    let src = crate::core::ui::doc_lines(app, pass, note);
-    let shown = crate::core::app::fit::shown(app, pass);
+    let src = ui::doc_lines(app, pass, note);
+    let shown = fit::shown(app, pass);
     if src.is_empty() || shown.rows.len() != src.len() {
         return Vec::new();
     }
     let at = |line: usize, column: usize| {
-        crate::core::app::cursor_map::source_to_shown_in(
+        cursor_map::source_to_shown_in(
             &shown.text,
             &shown.rows,
             (&shown.code, &shown.note),
@@ -172,13 +166,10 @@ pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
 
 /// The marks of the occurrences on the rows of write mode, from its spans: the row, the cells of
 /// the name, and whether it is written there.
-pub fn write_marks(
-    app: &App,
-    spans: &[crate::core::app::write_rows::RowSpan],
-) -> Vec<(usize, usize, usize, bool)> {
+pub fn write_marks(app: &App, spans: &[RowSpan]) -> Vec<(usize, usize, usize, bool)> {
     let list = app.nav.view(text(app)).marks;
     let marks = list.iter().filter_map(|o| {
-        let span = &spans[crate::core::app::write_rows::cursor_span(spans, (o.line, o.from))?];
+        let span = &spans[write_rows::cursor_span(spans, (o.line, o.from))?];
         let inside = span.chars.iter().any(|(p, _)| *p == (o.line, o.to - 1));
         inside.then(|| {
             (

@@ -5,6 +5,8 @@
 use crate::docs::grep::{Ask, Hit};
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
+use crate::atomic;
+use std::collections::HashSet;
 
 mod file;
 mod pages;
@@ -18,7 +20,7 @@ pub fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = roots
         .iter()
         .flat_map(|r| ignore::WalkBuilder::new(r).hidden(true).git_ignore(true).require_git(false).build().flatten())
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !crate::atomic::is_backup(e.path()))
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !atomic::is_backup(e.path()))
         .map(ignore::DirEntry::into_path)
         .collect();
     files.sort();
@@ -51,7 +53,7 @@ fn search(files: &[PathBuf], ask: &Ask, text: &TextFiles, stop: &(dyn Fn() -> bo
 #[derive(Clone, Debug, Default)]
 struct TextFiles {
     code: CodeKinds,
-    included: std::collections::HashSet<PathBuf>,
+    included: HashSet<PathBuf>,
 }
 
 #[cfg(test)]

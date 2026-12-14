@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 
 use super::nodes::Source;
 use super::{Graph, Item, failure, graph, keys, report, ungated};
+use crate::exceptions;
+use std::{fs, slice};
 
 /// The root: it holds the models of `a` and `b`, and its message wraps theirs.
 const APP: &str = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
@@ -453,7 +455,7 @@ fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
     ] {
         assert!(found.contains(&want), "{want}: {found:#?}");
     }
-    let wrong = crate::exceptions::problems("tests/graph-baseline.toml", text);
+    let wrong = exceptions::problems("tests/graph-baseline.toml", text);
     let named = |name: &str| {
         format!("`tea_flat_messages_kept.core::app::Msg::{name}` of tests/graph-baseline.toml")
     };
@@ -486,12 +488,7 @@ fn a_key_at_0_is_strict() {
         failure::failure("tea_flat_messages", None, &[], &none),
         None
     );
-    let strict = failure::failure(
-        "tea_flat_messages",
-        None,
-        std::slice::from_ref(&item),
-        &none,
-    );
+    let strict = failure::failure("tea_flat_messages", None, slice::from_ref(&item), &none);
     assert!(strict.is_some_and(|text| {
         text.starts_with("`tea_flat_messages` is strict at 0, and the code has 1.")
     }));
@@ -578,7 +575,7 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
 #[test]
 fn the_sentences_of_the_failures_are_those_of_the_requirements() {
     let docs = ["components.md", "core-and-runtime.md"]
-        .map(|f| std::fs::read_to_string(format!("docs/zendo/internals/{f}")).unwrap())
+        .map(|f| fs::read_to_string(format!("docs/zendo/internals/{f}")).unwrap())
         .concat();
     for (id, sentence) in failure::SENTENCES {
         let row = docs.lines().find(|l| l.starts_with(&format!("| {id} |")));

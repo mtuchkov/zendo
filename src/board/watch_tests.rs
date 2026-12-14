@@ -3,6 +3,7 @@ use super::super::tools::{Ctx, call};
 use super::{Duration, How, Value, Watch, parse};
 use crate::testing::waits::{Stepped, WITHIN, stepped};
 use serde_json::json;
+use std::{fs, process};
 
 /// A watch that the end of zendo ends; its timeout only ends a watch that the test does not end.
 fn watch(c: &Ctx, for_id: Option<String>) -> Watch {
@@ -29,7 +30,7 @@ fn look_again<T>(h: &Stepped<T>) {
 
 /// Ends zendo for the watch, and gives the lines of the watch and its exit code.
 fn end<T>(c: &Ctx, h: Stepped<T>) -> T {
-    c.journal.unbeat(std::process::id());
+    c.journal.unbeat(process::id());
     h.end()
 }
 
@@ -48,7 +49,7 @@ fn a_watch_prints_a_message_during_the_turn() {
     assert_eq!(texts, [json!("one"), json!("two")]);
     let st = c3.journal.state();
     assert!(st.msgs.iter().all(|(_, m)| st.claimed(&m.id, 2) == Some(How::Watched)), "zendo does not deliver them again");
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-22: when zendo ends, the last line of the watch names the reason, and the watch exits.
@@ -60,7 +61,7 @@ fn a_watch_ends_with_a_reason() {
     let (lines, code) = end(&c, h);
     assert_eq!(lines.last().unwrap(), &json!({ "event": "end", "reason": "zendo is not running for this repository" }));
     assert_eq!(code, 1);
-    let _ = std::fs::remove_dir_all(c.journal.dir());
+    let _ = fs::remove_dir_all(c.journal.dir());
 }
 
 // BOARD-22: without a zendo of the repository, the watch ends at once and says why.
@@ -72,7 +73,7 @@ fn a_watch_without_zendo_ends_at_once() {
     let lines: Vec<Value> = String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     assert_eq!(lines, [json!({ "event": "end", "reason": "zendo is not running for this repository" })]);
     assert_eq!(code, 1);
-    let _ = std::fs::remove_dir_all(c.journal.dir());
+    let _ = fs::remove_dir_all(c.journal.dir());
 }
 
 // BOARD-23: `--for` prints the response and exits after the first answer.
@@ -89,7 +90,7 @@ fn a_watch_for_a_response_ends_after_it() {
     assert_eq!(code, 0);
     assert_eq!(lines.len(), 1);
     assert_eq!(lines[0]["text"], "a1b2");
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-24: the watch names a channel of the session that closes.
@@ -104,7 +105,7 @@ fn a_watch_names_a_closed_channel() {
     look_again(&h);
     let (lines, _) = end(&c3, h);
     assert!(lines.contains(&json!({ "event": "closed", "channel": "3/oci" })), "{lines:?}");
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-27: two watches of one session both print a message; the session takes it once.
@@ -117,14 +118,14 @@ fn two_watches_print_a_message_once_each() {
     call(&c3, "ask", &json!({ "to": "session:2", "text": "once" })).unwrap().unwrap();
     look_again(&a);
     look_again(&b);
-    c3.journal.unbeat(std::process::id());
+    c3.journal.unbeat(process::id());
     for h in [a, b] {
         let (lines, _) = h.end();
         assert_eq!(lines.iter().filter(|l| l["text"] == "once").count(), 1, "{lines:?}");
     }
     let st = c3.journal.state();
     assert_eq!(st.taken_as("/r", 2, How::Watched).len(), 1);
-    let _ = std::fs::remove_dir_all(c3.journal.dir());
+    let _ = fs::remove_dir_all(c3.journal.dir());
 }
 
 // BOARD-20, BOARD-23: the arguments of `zendo board watch`.

@@ -4,6 +4,8 @@
 //! from the text of that save in one copy each, with no walk over each line, and the diff of the
 //! loglet scans only the bytes between them.
 use super::{Editor, History, Op, Shared};
+use std::{cell, mem};
+use std::ops::Range;
 
 /// The lines that changed since the text of the last save, which was the text of the editor: the
 /// lines of that text, and the lines at the start and at the end that each change since kept
@@ -28,7 +30,7 @@ pub(super) struct Known {
 }
 
 thread_local! {
-    static JOINED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static JOINED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The lines that the saves on this thread took one by one: a test sees that a save after a save
@@ -102,7 +104,7 @@ impl Editor {
         let (op, chars) = Op::diff_counted(&h.logged, &saved, known.map_or((0, 0), |k| (k.start, k.end)), h.mark.and_then(|m| m.chars));
         h.log.record(op);
         // A save of the same text shares the bytes of the last save: the older text stays spare.
-        let old = std::mem::replace(&mut h.logged, saved);
+        let old = mem::replace(&mut h.logged, saved);
         if old.place() != h.logged.place() {
             h.spare = old;
         }
@@ -132,7 +134,7 @@ impl Editor {
         if let Some(same) = self.unchanged_text() {
             return same;
         }
-        let mut text = std::mem::take(&mut self.history.spare).reuse().unwrap_or_default();
+        let mut text = mem::take(&mut self.history.spare).reuse().unwrap_or_default();
         let known = self.history.mark.map(|mark| self.copy_kept(&mut text, mark));
         if known.is_none() {
             room(&mut text, self.lines.iter().map(|l| l.len() + 1).sum());
@@ -208,7 +210,7 @@ fn after_new_lines(old: &str, from: usize, n: usize) -> usize {
 }
 
 /// The bytes `part` of `old` with a new line after it.
-fn push_part(text: &mut String, old: &str, part: std::ops::Range<usize>) {
+fn push_part(text: &mut String, old: &str, part: Range<usize>) {
     text.push_str(&old[part.start.min(old.len())..part.end.min(old.len())]);
     if part.end > old.len() && part.start <= old.len() {
         text.push('\n');

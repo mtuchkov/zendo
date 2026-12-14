@@ -29,7 +29,8 @@ pub use seq::{KEYS_APART, KeySeq, SEQUENCE_PANES, sequence_in};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::OnceLock;
 
 /// The default keys on Linux.
 pub const LINUX_KEYMAP: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/keymap-linux.toml"));
@@ -41,7 +42,7 @@ pub const DEFAULT_KEYMAP: &str = if cfg!(target_os = "macos") { MAC_KEYMAP } els
 
 /// The default keys, read once.
 fn default_keys() -> &'static KeyConfig {
-    static KEYS: std::sync::OnceLock<KeyConfig> = std::sync::OnceLock::new();
+    static KEYS: OnceLock<KeyConfig> = OnceLock::new();
     KEYS.get_or_init(|| toml::from_str(DEFAULT_KEYMAP).expect("the default keymap parses"))
 }
 
@@ -82,7 +83,7 @@ impl Keymap {
         let layers: Vec<(&str, &KeyConfig)> = file.map(|f| ("keymap", f)).into_iter().chain([("keys", cfg)]).collect();
         let mut problems: Vec<String> = layers.iter().flat_map(|(name, l)| unknown(name, l)).collect();
         let mut map = Keymap::default();
-        let mut custom = std::collections::HashSet::new();
+        let mut custom = HashSet::new();
         for act in ACTIONS {
             let mut keys = parse_keys(default_keys(), act, "default", &mut Vec::new()).unwrap_or_default();
             for (name, l) in &layers {
@@ -137,7 +138,7 @@ impl Keymap {
 
     /// The action has the first key that zendo ships for it.
     pub fn has_default_key(&self, pane: Pane, name: &str) -> bool {
-        static DEFAULTS: std::sync::OnceLock<Keymap> = std::sync::OnceLock::new();
+        static DEFAULTS: OnceLock<Keymap> = OnceLock::new();
         self.first(pane, name) == DEFAULTS.get_or_init(Keymap::defaults).first(pane, name)
     }
 
@@ -209,7 +210,7 @@ fn parse_keys(cfg: &KeyConfig, act: &Action, layer: &str, problems: &mut Vec<Str
 /// Which action a key does in each pane. A key goes to the first action that has it; a key that the
 /// user set goes to the user's action. Two actions of one layer with one key are a problem, and so
 /// are a key alone and a sequence that starts with it (NAV-19).
-fn owners(map: &Keymap, custom: &std::collections::HashSet<(Pane, &'static str)>, problems: &mut Vec<String>) -> HashMap<(Pane, KeySeq), &'static str> {
+fn owners(map: &Keymap, custom: &HashSet<(Pane, &'static str)>, problems: &mut Vec<String>) -> HashMap<(Pane, KeySeq), &'static str> {
     let mut owner: HashMap<(Pane, KeySeq), (&'static str, bool)> = HashMap::new();
     for act in ACTIONS {
         let mine = custom.contains(&(act.pane, act.name));

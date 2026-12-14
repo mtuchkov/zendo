@@ -9,8 +9,11 @@ use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::style::Color;
+use std::fs;
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
-use zendo::core::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode, info, tree as app_tree, wake};
+use zendo::core::tree as core_tree;
 use zendo::docs::tree::View;
 use zendo::runtime::Driver as App;
 
@@ -26,9 +29,9 @@ fn files() -> Vec<(&'static str, &'static str)> {
 }
 
 /// A repository with the older note a year old on disk, and the tree open.
-fn tree_app(name: &str) -> (std::path::PathBuf, App) {
+fn tree_app(name: &str) -> (PathBuf, App) {
     let root = repo(name, &files());
-    let old = std::fs::File::options()
+    let old = fs::File::options()
         .write(true)
         .open(root.join("docs/notes/2020-01-01-old.md"))
         .unwrap();
@@ -111,7 +114,7 @@ async fn the_views_stand_in_a_strip() {
     let (_, x, y) = s[2];
     click(&mut a, x, y);
     assert_eq!(a.docs.tree_view().view, View::Text);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-70, FILES-71: the letters, and the accent color under the active one.
@@ -120,7 +123,7 @@ async fn the_active_letter_has_the_accent_color() {
     let (root, mut a) = tree_app("tree-strip-color");
     let s = strip(&mut a);
     let b = screen(&mut a);
-    let t = *zendo::core::app::info::theme(&a);
+    let t = *info::theme(&a);
     let at = |c: char| {
         s.iter()
             .find(|(l, _, _)| *l == c)
@@ -132,7 +135,7 @@ async fn the_active_letter_has_the_accent_color() {
         (at('D').fg, at('T').fg, at('N').fg),
         (t.acc2, t.acc2, t.acc2)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-72, FILES-81: W and ∆ only with a worktree or in session 0; S only with main materials.
@@ -153,7 +156,7 @@ async fn the_worktree_letters_need_a_worktree() {
         "DTN",
         "session 1 without .worktrees/1"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-73, FILES-66: a click on a letter keeps the view until the quit, as `v` does; a new start
@@ -165,7 +168,7 @@ async fn a_click_on_a_letter_keeps_the_view() {
     click(&mut a, x, y);
     assert_eq!(a.docs.tree_view().view, View::Docs);
     a.scan_tree();
-    a.step(zendo::core::app::tree::apply_tree_view);
+    a.step(app_tree::apply_tree_view);
     assert_eq!(
         a.docs.tree_view().view,
         View::Docs,
@@ -174,7 +177,7 @@ async fn a_click_on_a_letter_keeps_the_view() {
     let mut b = app(&root);
     b.toggle_tree();
     assert_eq!(b.docs.tree_view().view, View::Structure, "a new start");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-74: `v` shows the hint with the names over the tree for 2.5 seconds; a click on a name
@@ -217,7 +220,7 @@ async fn v_shows_the_hint_for_2_5_seconds() {
         !rows(&screen(&mut a)).join("\n").contains("S structure"),
         "the hint closes after 2.5 s"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-74, VIEW-9: the program draws only at `next_wake` or after `frame_wait`. While the hint
@@ -230,12 +233,7 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     let (root, mut a) = tree_app("tree-hint-wake");
     screen(&mut a);
     let pressed = clock::now();
-    a.send_at(
-        Msg::Key(ratatui::crossterm::event::KeyEvent::from(KeyCode::Char(
-            'v',
-        ))),
-        pressed,
-    );
+    a.send_at(Msg::Key(KeyEvent::from(KeyCode::Char('v'))), pressed);
     let mut rest = pressed;
     rest.instant += Duration::from_millis(300);
     a.send_at(Msg::Tick, rest);
@@ -247,7 +245,7 @@ async fn the_end_of_the_view_hint_is_a_wake() {
         "the hint shows 300 ms after `v`"
     );
     let end = pressed.instant + Duration::from_millis(2500);
-    let wake = zendo::core::app::wake::next_wake(&a);
+    let wake = wake::next_wake(&a);
     assert!(
         wake.is_some_and(|at| at >= end && at <= end + Duration::from_millis(50)),
         "the next wake is the end of the hint: {:?}",
@@ -261,10 +259,10 @@ async fn the_end_of_the_view_hint_is_a_wake() {
             .tree_view()
             .hint_until
             .is_none_or(|t| after.instant >= t)
-            && zendo::core::app::wake::next_wake(&a).is_none_or(|at| at > after.instant),
+            && wake::next_wake(&a).is_none_or(|at| at > after.instant),
         "no wake of the hint is left"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-75: the head names the view and its key.
@@ -276,7 +274,7 @@ async fn the_head_names_the_view() {
             .iter()
             .any(|r| r.contains("structure · v"))
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-69, FILES-76: `o` opens the tree in the Notes view, by age; `enter` opens the note.
@@ -319,7 +317,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
         a.docs.library_view().current.cloned(),
         Some(root.join("docs/notes/2026-11-18-today.md"))
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-76: `o` opens the tree also when it is closed.
@@ -330,7 +328,7 @@ async fn o_opens_the_notes_view() {
     assert!(!a.state.tree);
     key(&mut a, KeyCode::Char('o'));
     assert!(a.state.tree && a.docs.tree_view().view == View::Notes && a.focus == Focus::Tree);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-77: the Notes view has no `[+]` and `[-]`; `n` writes a new note there.
@@ -343,7 +341,7 @@ async fn the_notes_view_has_no_fold_buttons() {
     key(&mut a, KeyCode::Char('*'));
     key(&mut a, KeyCode::Char('n'));
     assert!(a.docs.writer().float().is_some(), "n writes a new note");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The chars on the screen inside a pane, row by row.
@@ -371,7 +369,7 @@ fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
 async fn the_tree_draws_only_chars_of_every_font() {
     let (root, mut a) = tree_app("tree-glyphs");
     a.open_file(root.join("docs/design/a.md"));
-    a.tree(zendo::core::tree::Msg::RevealCurrent);
+    a.tree(core_tree::Msg::RevealCurrent);
     for keys in ["", "v"] {
         for c in keys.chars() {
             key(&mut a, KeyCode::Char(c));
@@ -384,7 +382,7 @@ async fn the_tree_draws_only_chars_of_every_font() {
         assert!(odd.is_empty(), "{odd:?} in\n{text}");
         assert!(text.contains('•'), "the open file: {text}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // A long name of the project ends with `…` and keeps a space before the name of the view.
@@ -405,7 +403,7 @@ async fn a_long_project_name_does_not_touch_the_view_name() {
         head.contains("… structure · v") || head.contains("…  structure · v"),
         "{head}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-68: in a low pane the letters stand without the empty rows, so that `N` still shows.
@@ -432,7 +430,7 @@ async fn a_low_tree_keeps_every_letter() {
         })
         .collect();
     assert_eq!(letters, "SDTW∆N");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-74: the hint stands on a box at 80% opacity: the tree under it shows at 20%, mixed with the
@@ -442,7 +440,7 @@ async fn the_hint_dims_the_tree() {
     let (root, mut a) = tree_app("tree-hint-dim");
     key(&mut a, KeyCode::Char('v'));
     let b = screen(&mut a);
-    let t = *zendo::core::app::info::theme(&a);
+    let t = *info::theme(&a);
     let names = a.screen().view_buttons().to_vec();
     let right = names.iter().map(|(r, _)| r.right()).max().unwrap() + 1;
     let bottom = names.iter().map(|(r, _)| r.bottom()).max().unwrap();
@@ -470,22 +468,22 @@ async fn the_hint_dims_the_tree() {
             );
         }
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-73: the view that the user picks is the view that the state keeps, also on disk.
 #[tokio::test]
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Notes));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Notes));
     assert_eq!(a.state.tree_view, View::Notes.name());
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Docs));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Docs));
     assert_eq!(a.state.tree_view, View::Docs.name());
     a.settle();
-    let saved = std::fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
+    let saved = fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
     assert!(
         saved.contains(&format!("\"{}\"", View::Docs.name())),
         "the state file keeps the view: {saved}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

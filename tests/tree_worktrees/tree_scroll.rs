@@ -2,7 +2,9 @@
 
 use crate::common;
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use std::fs;
+use std::path::PathBuf;
 use zendo::core::app::{Focus, Target};
 use zendo::runtime::Driver as App;
 
@@ -20,7 +22,7 @@ fn files() -> Vec<(String, &'static str)> {
 }
 
 /// A tree with every folder open, its pane focused.
-fn long_tree(name: &str) -> (std::path::PathBuf, App) {
+fn long_tree(name: &str) -> (PathBuf, App) {
     let files = files();
     let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (p.as_str(), *t)).collect();
     let root = repo(name, &files);
@@ -86,7 +88,7 @@ fn the_keys_reach_every_row_of_a_long_tree() {
     key(&mut a, KeyCode::Home);
     draw(&mut a, W, H);
     assert!(on_screen(&a, 0), "the first row shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-57, FILES-88, FILES-89, PANES-14: with every folder open, the wheel scrolls the rows of
@@ -128,7 +130,7 @@ fn the_wheel_reaches_every_row_of_a_long_tree() {
         wheel(&mut a, false);
     }
     assert!(on_screen(&a, 0), "the wheel scrolls back to the first row");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The wheel down until the selection is off the screen.
@@ -149,7 +151,7 @@ fn a_key_that_keeps_the_selection_shows_it_again() {
     draw(&mut a, W, H);
     assert_eq!(a.docs.tree_view().sel, 0);
     assert!(on_screen(&a, 0), "the first row shows again");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-88, LAYOUT-3: a selection that the keys moved stays on the screen when the tree gets lower.
@@ -164,7 +166,7 @@ fn a_lower_tree_keeps_the_selection_of_the_keys() {
             .is_some(),
         "the selection shows in a lower tree"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-58, FILES-90: the tree hidden and shown again shows the row of the open document, also when
@@ -182,7 +184,7 @@ fn a_tree_shown_again_shows_the_open_document() {
     draw(&mut a, W, H);
     assert_eq!(a.docs.tree_view().sel, sel);
     assert!(on_screen(&a, sel), "the row of the open document shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-90: a key of the name filter shows the selection after the wheel.
@@ -203,7 +205,7 @@ fn a_filter_key_shows_the_selection() {
         on_screen(&a, a.docs.tree_view().sel),
         "a key of the filter shows the match again"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-90: Enter on a selection that the wheel scrolled off the screen only shows it; the next
@@ -245,7 +247,7 @@ fn enter_on_a_hidden_selection_shows_it_first() {
         Some(&root.join(file)),
         "the second Enter opens it"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-90: an edit of the filter text by a key of the text box shows the first match after the
@@ -257,10 +259,7 @@ fn the_filter_shows_a_hidden_match_first() {
     typ(&mut a, "no te");
     draw(&mut a, W, H);
     wheel_away(&mut a);
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(
-        KeyCode::Char('w'),
-        KeyModifiers::CONTROL,
-    ));
+    a.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL));
     draw(&mut a, W, H);
     assert!(
         on_screen(&a, a.docs.tree_view().sel),
@@ -276,7 +275,7 @@ fn the_filter_shows_a_hidden_match_first() {
         "the first Enter only shows the match"
     );
     assert!(on_screen(&a, a.docs.tree_view().sel), "the match shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-90: Enter on a selection that the wheel moved a little, still on the screen, opens at once.
@@ -313,7 +312,7 @@ fn enter_on_a_selection_still_on_the_screen_opens_it() {
         Some(&root.join(file)),
         "Enter opens it at once"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-58, FILES-90: a document that opens while the filter is on shows the selection again.
@@ -327,7 +326,7 @@ fn an_open_document_shows_the_selection_while_filtering() {
     a.open_file(root.join("docs/f49/b/note-1.md"));
     draw(&mut a, W, H);
     assert!(on_screen(&a, a.docs.tree_view().sel), "the selection shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-89, FILES-90: after a document opened while the filter is on, the wheel scrolls again.
@@ -343,5 +342,5 @@ fn the_wheel_scrolls_after_an_open_while_filtering() {
     draw(&mut a, W, H);
     (0..10).for_each(|_| wheel(&mut a, true));
     assert!(a.docs.tree_view().scroll > 0, "the wheel scrolls the rows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

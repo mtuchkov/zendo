@@ -1,5 +1,7 @@
 use super::headers;
 use crate::setup::config::read::read_text;
+use crate::testing;
+use std::time::{Duration, Instant};
 
 fn heads(text: &str) -> Vec<usize> {
     let lines: Vec<&str> = text.split('\n').collect();
@@ -155,10 +157,10 @@ fn a_deep_list_is_read_fast() {
     for text in [deep, lines, many, checked] {
         // The code that read a line once for each depth took seconds here. A bound on the time of
         // a run: the first of at most three runs within it counts (AGENTS.md, Tests).
-        crate::testing::within_three_runs_now(|| {
-            let start = std::time::Instant::now();
+        testing::within_three_runs_now(|| {
+            let start = Instant::now();
             let _ = heads(&text);
-            crate::testing::over("the scan", start.elapsed(), std::time::Duration::from_secs(2))
+            testing::over("the scan", start.elapsed(), Duration::from_secs(2))
         });
     }
 }
@@ -190,10 +192,10 @@ fn two_texts_that_do_not_close_do_not_pair_up() {
     // Many such lines take no noticeable time.
     let many = format!("{}[notes]\n", "k = \\\"\"\"y\n".repeat(5000));
     // A bound on the time of a run: the first of at most three runs within it counts.
-    crate::testing::within_three_runs_now(|| {
-        let start = std::time::Instant::now();
+    testing::within_three_runs_now(|| {
+        let start = Instant::now();
         assert_eq!(heads(&many).last(), Some(&5001));
-        crate::testing::over("the scan of many texts", start.elapsed(), std::time::Duration::from_secs(2))
+        testing::over("the scan of many texts", start.elapsed(), Duration::from_secs(2))
     });
 }
 

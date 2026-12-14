@@ -6,6 +6,11 @@ use crate::text::markdown::plain;
 use crate::text::markdown::themed::render_live;
 use crate::text::markdown::themed::render_text;
 use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest};
+use crate::core::ui::theme;
+use crate::docs::notes;
+use crate::text::code;
+use std::{env, mem};
+use proptest::test_runner::RngSeed;
 
 fn src(text: &str) -> Vec<(String, Mark)> {
     plain(text)
@@ -13,7 +18,7 @@ fn src(text: &str) -> Vec<(String, Mark)> {
 
 /// The geometry of the whole document, rendered at once.
 fn whole(text: &str, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
-    let r = render_text(&src(text), width, &crate::core::ui::theme::THEMES[0], true, None, false);
+    let r = render_text(&src(text), width, &theme::THEMES[0], true, None, false);
     (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.rows, r.words)
 }
 
@@ -91,7 +96,7 @@ fn an_edit_in_a_fence_renders_its_piece_only() {
     let edited = FENCE.replace("let a = 1;", "let a = /* 1;");
     k.update(&src(&edited), 40, None);
     assert_eq!(k.renders() - 5, 1, "the piece of the edit only");
-    let r = render_text(&src(&edited), 40, &crate::core::ui::theme::THEMES[0], false, None, false);
+    let r = render_text(&src(&edited), 40, &theme::THEMES[0], false, None, false);
     assert_eq!(k.text(), r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()).collect::<Vec<_>>());
 }
 
@@ -106,7 +111,7 @@ fn an_edit_that_keeps_the_state_of_a_fence_renders_one_block() {
     let edited = text.replace("let a = 1;", "let ab = 1;");
     k.update(&src(&edited), 40, None);
     assert_eq!(k.renders() - before, 1, "the changed piece only");
-    let r = render_text(&src(&edited), 40, &crate::core::ui::theme::THEMES[0], false, None, false);
+    let r = render_text(&src(&edited), 40, &theme::THEMES[0], false, None, false);
     assert_eq!(k.text(), r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()).collect::<Vec<_>>());
 }
 
@@ -366,7 +371,7 @@ fn check_views(k: &Kept, (a, b): (usize, usize)) -> Result<(), TestCaseError> {
     // under the state before it, while it is not current.
     let stale = k.stale.unwrap_or(usize::MAX);
     let words: Vec<usize> = k.blocks.iter().enumerate().map(|(i, b)| if i >= stale { b.count() } else { b.words.iter().sum() }).collect();
-    let before: Vec<usize> = words.iter().scan(0, |sum, w| Some(std::mem::replace(sum, *sum + w))).collect();
+    let before: Vec<usize> = words.iter().scan(0, |sum, w| Some(mem::replace(sum, *sum + w))).collect();
     let seen: Vec<(usize, usize)> = (0..k.block_count()).filter_map(|i| k.view(i)).map(|v| (v.words_before, v.words)).collect();
     prop_assert_eq!(seen, before.iter().copied().zip(words.iter().copied()).collect::<Vec<_>>());
     let total: usize = words.iter().sum();
@@ -447,7 +452,7 @@ fn line() -> impl Strategy<Value = String> {
 /// The geometry of a whole code file in the language `lang`, rendered at once.
 fn whole_code(text: &str, lang: &str, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
     let lines: Vec<String> = src(text).into_iter().map(|(l, _)| l).collect();
-    let r = crate::text::code::render(&lines, lang, width, &crate::core::ui::theme::THEMES[0]);
+    let r = code::render(&lines, lang, width, &theme::THEMES[0]);
     (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.rows, r.words)
 }
 
@@ -471,7 +476,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -484,8 +489,8 @@ proptest! {
             let text = lines.join("\n");
             k.update(&src(&text), width, None);
             prop_assert_eq!(kept(&k), whole(&text, width));
-            prop_assert_eq!(k.tags(), &crate::docs::notes::tags_in(&text)[..], "the tags of a scan of the whole text");
-            let live = render_live(&src(&text), width, &crate::core::ui::theme::THEMES[0], None);
+            prop_assert_eq!(k.tags(), &notes::tags_in(&text)[..], "the tags of a scan of the whole text");
+            let live = render_live(&src(&text), width, &theme::THEMES[0], None);
             prop_assert_eq!(k.code_rows(), live.code.clone(), "the marks of code");
             prop_assert_eq!(k.starts(), live.starts, "the start of each row in the source");
         }
@@ -514,7 +519,7 @@ proptest! {
             let text = lines.join("\n");
             w = if resize && w == width { width + 7 } else if resize { width } else { w };
             update(&mut k, &before, &text, (w, limit), known);
-            prop_assert_eq!(k.tags(), &crate::docs::notes::tags_in(&text)[..], "the tags of a scan of the whole text");
+            prop_assert_eq!(k.tags(), &notes::tags_in(&text)[..], "the tags of a scan of the whole text");
             if let Some(scroll) = scroll {
                 k.extend(0..scroll);
                 prop_assert!(k.stale().is_none_or(|s| s >= scroll), "a scroll renders up to {}: {:?}", scroll, k.stale());
@@ -559,7 +564,7 @@ proptest! {
             k.update(&src(&text), width, None);
             prop_assert_eq!(kept(&k), whole_code(&text, "", width));
             let lines: Vec<String> = src(&text).into_iter().map(|(l, _)| l).collect();
-            prop_assert_eq!(k.starts(), crate::text::code::render(&lines, "", width, &crate::core::ui::theme::THEMES[0]).starts);
+            prop_assert_eq!(k.starts(), code::render(&lines, "", width, &theme::THEMES[0]).starts);
         }
     }
 }
@@ -589,7 +594,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 

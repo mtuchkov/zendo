@@ -4,6 +4,8 @@
 //! thread of each (COMP-7, COMP-9); the component keeps the list and tells what to signal and what
 //! to say.
 use crate::procs::{self, Proc};
+use crate::session::QUIT_AGAIN;
+use std::mem;
 use std::time::{Duration, Instant};
 
 mod view;
@@ -173,7 +175,7 @@ impl Background {
     fn scanned(&mut self, procs: &[Proc], exist: &[u32], at: Instant) -> Vec<Out> {
         let runs = |b: &Bg| procs::alive(procs, b.pgid) || exist.contains(&b.pgid);
         let (alive, ended): (Vec<Bg>, Vec<Bg>) =
-            std::mem::take(&mut self.list).into_iter().partition(runs);
+            mem::take(&mut self.list).into_iter().partition(runs);
         self.list = alive;
         let ended = ended.into_iter().map(|b| Out::Info {
             text: format!("{} ended · {}", b.label, ran(since(at, b.started))),
@@ -235,9 +237,7 @@ impl Background {
 
     /// While background processes run, the first quit asks; a second quit stops them (BG-4).
     fn quit(&mut self, at: Instant, ok: Option<String>) -> Vec<Out> {
-        let again = self
-            .quit_asked
-            .is_some_and(|t| since(at, t) < crate::session::QUIT_AGAIN);
+        let again = self.quit_asked.is_some_and(|t| since(at, t) < QUIT_AGAIN);
         if self.list.is_empty() || again {
             let stops = self.list.iter().map(|b| signal(b, false));
             return stops.chain([Out::MayQuit(true)]).collect();
@@ -259,10 +259,8 @@ impl Background {
     /// `ok` or `esc` right after the question: quit, and with `esc` leave them running. Another
     /// key gives nothing back: it goes on as usual.
     fn answer(&mut self, ok: bool, esc: bool, at: Instant) -> Vec<Out> {
-        let late = self
-            .quit_asked
-            .is_none_or(|t| since(at, t) >= crate::session::QUIT_AGAIN);
-        if !std::mem::take(&mut self.quit_open) || late || !(ok || esc) {
+        let late = self.quit_asked.is_none_or(|t| since(at, t) >= QUIT_AGAIN);
+        if !mem::take(&mut self.quit_open) || late || !(ok || esc) {
             return Vec::new();
         }
         if esc && !ok {

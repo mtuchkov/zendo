@@ -11,6 +11,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::{env, fs, process};
 
 mod imports;
 mod items;
@@ -51,7 +52,7 @@ pub fn rewrite(text: &str, module: &[String], known: &Known) -> Option<Rewritten
 
 /// The `.rs` files of `dir` and of its folders, as paths from the checkout.
 fn rust_files(dir: &Path, out: &mut Vec<String>) {
-    for path in std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
+    for path in fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
         if path.is_dir() {
             rust_files(&path, out);
         } else if path.extension().is_some_and(|x| x == "rs") {
@@ -68,12 +69,12 @@ fn checkout() -> (Vec<(String, String)>, Known) {
     paths.sort();
     let files: Vec<(String, String)> = paths
         .into_iter()
-        .filter_map(|p| Some((p.clone(), std::fs::read_to_string(&p).ok()?)))
+        .filter_map(|p| Some((p.clone(), fs::read_to_string(&p).ok()?)))
         .collect();
     let known = Known {
-        roots: known::roots(&std::fs::read_to_string("Cargo.toml").unwrap()),
+        roots: known::roots(&fs::read_to_string("Cargo.toml").unwrap()),
         ambiguous: known::ambiguous(&files),
-        wraps: known::wraps(&std::fs::read_to_string("src/core/docs/wrap.rs").unwrap()),
+        wraps: known::wraps(&fs::read_to_string("src/core/docs/wrap.rs").unwrap()),
     };
     (files, known)
 }
@@ -90,7 +91,7 @@ pub fn to_format<'a>(changed: &'a [String], unformatted: &str) -> Vec<&'a String
 
 /// `ZENDO_REWRITE_PATHS=1` asks for the rewrite of the checkout.
 fn rewriting() -> bool {
-    std::env::var("ZENDO_REWRITE_PATHS").is_ok_and(|v| v == "1")
+    env::var("ZENDO_REWRITE_PATHS").is_ok_and(|v| v == "1")
 }
 
 // Issue #304: the dev command. With `ZENDO_REWRITE_PATHS=1` it rewrites the files of `src/`,
@@ -108,13 +109,13 @@ fn rewrite_the_paths_of_the_checkout() {
         let Some(done) = rewrite(text, &known::module_of(path, &loaded), &known) else {
             continue;
         };
-        std::fs::write(path, &done.text).unwrap();
+        fs::write(path, &done.text).unwrap();
         (paths, wraps) = (paths + done.paths, wraps + done.wraps);
         changed.push(path.clone());
     }
-    let unformatted = std::fs::read_to_string("tests/unformatted-files.txt").unwrap();
+    let unformatted = fs::read_to_string("tests/unformatted-files.txt").unwrap();
     for chunk in to_format(&changed, &unformatted).chunks(100) {
-        let status = std::process::Command::new(".githooks/format-check.sh")
+        let status = process::Command::new(".githooks/format-check.sh")
             .arg("--fix")
             .args(chunk)
             .status()

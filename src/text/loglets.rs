@@ -8,6 +8,9 @@ use crate::text::shared::Shared;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::fmt;
+use std::fmt::{Debug, Formatter};
+use std::ops::Deref;
 use std::sync::Arc;
 
 /// The loglet of one document.
@@ -33,7 +36,7 @@ impl SharedLog {
     }
 }
 
-impl std::ops::Deref for SharedLog {
+impl Deref for SharedLog {
     type Target = DocLog;
 
     fn deref(&self) -> &DocLog {
@@ -60,8 +63,8 @@ pub struct Loglets {
     docs: BTreeMap<String, SharedLog>,
 }
 
-impl std::fmt::Debug for Loglets {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for Loglets {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.docs.keys()).finish()
     }
 }

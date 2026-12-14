@@ -12,6 +12,8 @@ use super::edges::{Locals, Paths};
 use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::tea::{children, components};
 use super::{Graph, Item, component, top};
+use crate::core_update::cells;
+use syn::visit;
 
 /// The functions of the root of the core that the runtime may call, each with its module: `init`,
 /// `update`, the view and the subscriptions. The view is `ui::draw` with its wrapper `fit::draw`,
@@ -74,7 +76,7 @@ fn foreign(
 ) -> BTreeMap<String, String> {
     let mut found: BTreeMap<String, String> = BTreeMap::new();
     for test in tests {
-        let uses = crate::core_update::cells::uses_of(&test.tree, &test.module);
+        let uses = cells::uses_of(&test.tree, &test.module);
         let mut paths = Paths::default();
         paths.visit_file(&test.tree);
         for (path, line) in paths.0 {
@@ -143,11 +145,11 @@ fn changes(sig: &syn::Signature) -> bool {
     impl<'ast> Visit<'ast> for Mut {
         fn visit_type_reference(&mut self, r: &'ast syn::TypeReference) {
             self.0 |= r.mutability.is_some();
-            syn::visit::visit_type_reference(self, r);
+            visit::visit_type_reference(self, r);
         }
         fn visit_receiver(&mut self, r: &'ast syn::Receiver) {
             self.0 |= r.mutability.is_some();
-            syn::visit::visit_receiver(self, r);
+            visit::visit_receiver(self, r);
         }
     }
     let mut found = Mut::default();

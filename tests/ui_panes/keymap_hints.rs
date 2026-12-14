@@ -3,9 +3,17 @@
 
 use crate::common;
 use common::{ask_slow, draw, key, repo, typ};
-use zendo::core::app::Focus;
+use ratatui::crossterm::event;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+use zendo::core::app::work::review;
+use zendo::core::app::{ComposerMsg, Focus, hold as app_hold, modes, tree};
+use zendo::core::find::FindMode;
+use zendo::core::{agent, app, hold as core_hold, music};
 use zendo::docs::tree::View;
-use zendo::keys::{KeyConfig, Keymap, Pane};
+use zendo::keys::{ACTIONS, DEFAULT_KEYMAP, KeyConfig, Keymap, LINUX_KEYMAP, MAC_KEYMAP, Pane};
 use zendo::runtime::Driver as App;
 
 /// Other keys than the defaults for the actions that the messages name.
@@ -28,7 +36,7 @@ new_note = ["N"]
 "#;
 
 /// The app of `root` with the keys of `KEYS`, as a start reads them.
-fn remapped(root: &std::path::Path) -> App {
+fn remapped(root: &Path) -> App {
     let a = common::app_with_keys(root, KEYS);
     assert!(
         a.key_help.problems().is_empty(),
@@ -38,13 +46,13 @@ fn remapped(root: &std::path::Path) -> App {
     a
 }
 
-fn with_notes(name: &str) -> (std::path::PathBuf, App) {
+fn with_notes(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-13-a.md", "# A\n\nText.\n")]);
     let a = remapped(&root);
     (root, a)
 }
 
-fn without_notes(name: &str) -> (std::path::PathBuf, App) {
+fn without_notes(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
     let a = remapped(&root);
     (root, a)
@@ -62,10 +70,10 @@ fn screen(a: &mut App) -> String {
 #[test]
 fn the_review_names_its_key() {
     let (root, mut a) = with_notes("hints-review");
-    a.step(zendo::core::app::work::review::review_key);
+    a.step(review::review_key);
     let f = flash(&a);
     assert!(f.starts_with("^y again"), "{f}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-28: while the chat answers, the input names the send key and the stop key of the keymap.
@@ -81,7 +89,7 @@ async fn the_busy_chat_names_its_keys() {
         !s.contains("enter queues") && !s.contains("esc stops"),
         "{s}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-28: a question about a selection names the send key of the keymap.
@@ -90,11 +98,11 @@ async fn the_question_about_a_selection_names_the_send_key() {
     let (root, mut a) = with_notes("hints-ask");
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.composer(zendo::core::app::ComposerMsg::Context("Text.".into()));
+    a.composer(ComposerMsg::Context("Text.".into()));
     let s = screen(&mut a);
     assert!(s.contains("or press ^s"), "{s}");
     assert!(!s.contains("press enter"), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-28: the screen without notes names the keys of the keymap.
@@ -103,7 +111,7 @@ fn the_screen_without_notes_names_its_keys() {
     // CODEXCLI-4: the texts name Claude when Claude is the agent; the mock agent is another one.
     let root = repo("hints-empty", &[("README.txt", "no notes\n")]);
     let mut a = common::app_with_keys_of(
-        zendo::core::app::Config {
+        app::Config {
             agent: "claude".into(),
             ..common::config(&root)
         },
@@ -116,13 +124,13 @@ fn the_screen_without_notes_names_its_keys() {
         "{s}"
     );
     assert!(!s.contains("alt-?"), "{s}");
-    a.step(zendo::core::app::modes::open_notes);
+    a.step(modes::open_notes);
     let s = screen(&mut a);
     assert!(
         s.contains("No notes yet. Press N."),
         "the Notes view of the tree: {s}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-28: the empty docs view of the tree names the view key of the keymap.
@@ -132,11 +140,11 @@ fn the_empty_docs_view_names_the_view_key() {
     if !a.state.tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Docs));
+    a.step(|app, cmds| tree::show_tree_view(app, cmds, View::Docs));
     a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-29: without keys, no hint and no message names a key.
@@ -144,13 +152,11 @@ fn the_empty_docs_view_names_the_view_key() {
 fn an_action_without_a_key_has_no_hint() {
     // A keymap file that takes every key away: each action of each pane has none.
     let root = repo("hints-none", &[("README.txt", "no notes\n")]);
-    let panes: std::collections::BTreeMap<&str, Vec<&str>> =
-        zendo::keys::ACTIONS
-            .iter()
-            .fold(Default::default(), |mut panes, act| {
-                panes.entry(act.pane.name()).or_default().push(act.name);
-                panes
-            });
+    let panes: BTreeMap<&str, Vec<&str>> =
+        ACTIONS.iter().fold(Default::default(), |mut panes, act| {
+            panes.entry(act.pane.name()).or_default().push(act.name);
+            panes
+        });
     let keymap: String = panes
         .iter()
         .map(|(pane, names)| {
@@ -165,7 +171,7 @@ fn an_action_without_a_key_has_no_hint() {
         .collect();
     let mut a = common::app_with_keys(&root, &keymap);
     assert!(
-        a.keys.keys_of(zendo::keys::Pane::Global, "quit").is_empty(),
+        a.keys.keys_of(Pane::Global, "quit").is_empty(),
         "no key: {:?}",
         a.key_help.problems()
     );
@@ -183,9 +189,9 @@ fn an_action_without_a_key_has_no_hint() {
         !status.contains(" keys "),
         "the status bar shows no hint without a key: {status}"
     );
-    a.step(zendo::core::app::work::review::review_key);
+    a.step(review::review_key);
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-28: the waiting session view and the chat of an open Claude Code session name the
@@ -195,19 +201,17 @@ fn the_handoff_hints_name_its_key() {
     let (root, a) = with_notes("hints-handoff");
     drop(a);
     let mut a = common::app_with_keys(&root, "[chat]\nhandoff = [\"ctrl-k\"]\n");
-    a.agent_msg(zendo::core::agent::Msg::Hold(
-        zendo::core::hold::Msg::Start {
-            n: 0,
-            at: std::time::Instant::now(),
-        },
-    ));
+    a.agent_msg(agent::Msg::Hold(core_hold::Msg::Start {
+        n: 0,
+        at: Instant::now(),
+    }));
     assert!(
-        zendo::core::app::hold::hold_line(&a).contains("^k again"),
+        app_hold::hold_line(&a).contains("^k again"),
         "{}",
-        zendo::core::app::hold::hold_line(&a)
+        app_hold::hold_line(&a)
     );
     assert_eq!(a.keys.first(Pane::Chat, "handoff"), "^k");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CLAUDE-35, TERM-48: with other keys than F6 to F10 and F5, the session buttons show 0 to 4, and the
@@ -228,14 +232,14 @@ async fn other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark
     for s in ["ALT-", "F6", "F5"] {
         assert!(!screen.contains(s), "{s}:\n{screen}");
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TERM-41, TERM-49: the Linux keymap gives the next session alt-], the previous session alt-[,
 // and leaves alt-n to the new note.
 #[test]
 fn the_linux_keymap_gives_alt_brackets_to_the_sessions() {
-    let keys = keymap_of(zendo::keys::LINUX_KEYMAP);
+    let keys = keymap_of(LINUX_KEYMAP);
     assert_eq!(keys.local(Pane::Global, &alt(']')), Some("next_session"));
     assert_eq!(keys.local(Pane::Global, &alt('[')), Some("prev_session"));
     assert_ne!(
@@ -256,7 +260,7 @@ fn the_linux_keymap_gives_alt_brackets_to_the_sessions() {
 #[test]
 fn the_mac_keymap_gives_alt_brace_to_the_previous_session() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-    let keys = keymap_of(zendo::keys::MAC_KEYMAP);
+    let keys = keymap_of(MAC_KEYMAP);
     let kitty = KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT | KeyModifiers::SHIFT);
     assert_eq!(keys.local(Pane::Global, &alt(']')), Some("next_session"));
     assert_eq!(keys.local(Pane::Global, &alt('}')), Some("prev_session"));
@@ -277,18 +281,14 @@ fn the_mac_and_linux_keymaps_differ_only_in_the_previous_session() {
             .for_each(|pane| drop(pane.remove("prev_session")));
         cfg
     };
-    assert_eq!(
-        without_prev(zendo::keys::MAC_KEYMAP),
-        without_prev(zendo::keys::LINUX_KEYMAP)
-    );
+    assert_eq!(without_prev(MAC_KEYMAP), without_prev(LINUX_KEYMAP));
     let default = if cfg!(target_os = "macos") {
-        zendo::keys::MAC_KEYMAP
+        MAC_KEYMAP
     } else {
-        zendo::keys::LINUX_KEYMAP
+        LINUX_KEYMAP
     };
     assert_eq!(
-        zendo::keys::DEFAULT_KEYMAP,
-        default,
+        DEFAULT_KEYMAP, default,
         "zendo takes the keymap of its system"
     );
 }
@@ -301,7 +301,7 @@ fn keymap_of(text: &str) -> Keymap {
     keys
 }
 
-fn alt(c: char) -> ratatui::crossterm::event::KeyEvent {
+fn alt(c: char) -> event::KeyEvent {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT)
 }
@@ -335,9 +335,7 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
         a.key_help.problems()
     );
     // The question of the first start of the music, its two answers, and what its answer says.
-    a.music_msg(zendo::core::music::Msg::Start(
-        zendo::core::music::Output::Test,
-    ));
+    a.music_msg(music::Msg::Start(music::Output::Test));
     assert!(a.music.asking, "the question of the music is open");
     let asks = screen(&mut a);
     assert!(
@@ -348,14 +346,14 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
         asks.contains("f7") && !asks.contains("alt-m"),
         "the question names the key of the music:\n{asks}"
     );
-    a.music_msg(zendo::core::music::Msg::Answer(false));
+    a.music_msg(music::Msg::Answer(false));
     assert!(
         flash(&a).contains("music off; f7 or [music] plays it"),
         "{}",
         flash(&a)
     );
     // The question before the undo of a change from outside.
-    let external = zendo::core::app::external_question(&a);
+    let external = app::external_question(&a);
     assert!(
         external.contains("N keeps it") && !external.contains(" n keeps it"),
         "{external}"
@@ -363,7 +361,7 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     // The find panel in Notes mode: the key that asks the agent.
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     for _ in 0..4 {
-        if a.docs.find_view().mode != zendo::core::find::FindMode::Notes {
+        if a.docs.find_view().mode != FindMode::Notes {
             key(&mut a, KeyCode::Tab);
         }
     }
@@ -373,5 +371,5 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
         find.contains("f8 asks") && !find.contains("enter asks"),
         "the find panel names the key of `open`:\n{find}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

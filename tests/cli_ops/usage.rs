@@ -7,19 +7,22 @@ use common::{draw, key, measured_app, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, test_folder};
 use zendo::keys::Pane;
 use zendo::telemetry::{Telemetry, Trigger};
+use std::{env, fs, process};
+use zendo::telemetry;
+use zendo::core::app::{Mode, input};
 
 const NOTE: &str = "docs/notes/2026-11-14-a.md";
 
 /// An app that records into a data folder of this test; what an earlier run left there is removed.
 fn counting(name: &str) -> (PathBuf, PathBuf, App) {
     let root = repo(name, &[(NOTE, "# A\n\nBefore the table there is text.\n\nMore text here.\n")]);
-    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-usage-data-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&data);
+    let data = test_folder::own(env::temp_dir().join(format!("zendo-usage-data-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&data);
     let mut a = measured_app(&root);
-    a.set_telemetry(Telemetry::start(&data, std::process::id()));
+    a.set_telemetry(Telemetry::start(&data, process::id()));
     (root, data, a)
 }
 
@@ -40,7 +43,7 @@ fn mouse(a: &mut App, kind: MouseEventKind, x: usize, y: usize, modifiers: KeyMo
 
 fn clean(dirs: &[&PathBuf]) {
     for d in dirs {
-        let _ = std::fs::remove_dir_all(d);
+        let _ = fs::remove_dir_all(d);
     }
 }
 
@@ -54,8 +57,8 @@ async fn an_action_counts_under_its_pane_name_and_trigger() {
     draw(&mut a, 140, 30);
     alt(&mut a, 'a');
     key(&mut a, KeyCode::Esc);
-    let screen = if zendo::core::app::input::key_pane(&a) == Pane::Read { draw(&mut a, 140, 30) } else { screen };
-    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "pane {:?}", zendo::core::app::input::key_pane(&a));
+    let screen = if input::key_pane(&a) == Pane::Read { draw(&mut a, 140, 30) } else { screen };
+    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "pane {:?}", input::key_pane(&a));
     // The mouse: alt and a drag put the selection into the chat (PANES-44).
     let y = screen.iter().position(|r| r.contains("Before the table")).expect("the text");
     let x = screen[y].chars().take_while(|c| *c != 'B').count();
@@ -78,11 +81,11 @@ async fn typed_text_is_not_counted() {
     let (root, data, mut a) = counting("text");
     draw(&mut a, 140, 30);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
     // The exit waits for the write only up to its limit; the writer may end it later (TELEM-9).
-    let events = zendo::telemetry::read_when(&data, Duration::from_secs(30), |events| !events.is_empty());
+    let events = telemetry::read_when(&data, Duration::from_secs(30), |events| !events.is_empty());
     let text = format!("{events:?}");
     let of = |pane: &str| events.iter().filter(|e| e["pane"] == pane).count();
     assert_eq!((of("read"), events.iter().filter(|e| e["action"] == "write").count()), (1, 1), "{text}");
@@ -114,7 +117,7 @@ async fn a_mouse_selection_counts_as_a_copy() {
 async fn a_failed_write_changes_nothing_on_the_screen() {
     let (root, data, mut a) = counting("fail");
     // A file where the data folder must be: zendo cannot write there.
-    std::fs::write(&data, "").unwrap();
+    fs::write(&data, "").unwrap();
     let before = draw(&mut a, 120, 40);
     alt(&mut a, 'b');
     alt(&mut a, 'b');
@@ -127,7 +130,7 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
     assert_eq!(count(&mut a, Pane::Global, "toggle_tree", Trigger::Key), 1, "the next action works and counts");
     a.end_telemetry();
     assert_eq!(a.status.view().said, None, "no message at the exit");
-    let _ = std::fs::remove_file(&data);
+    let _ = fs::remove_file(&data);
     clean(&[&root]);
 }
 
@@ -141,7 +144,7 @@ async fn the_hints_do_not_depend_on_the_counts() {
         alt(&mut b, 'b');
     }
     b.end_telemetry();
-    assert_eq!(zendo::telemetry::read_when(&data2, Duration::from_secs(30), |events| events.len() >= 250).len(), 250, "the log of b");
+    assert_eq!(telemetry::read_when(&data2, Duration::from_secs(30), |events| events.len() >= 250).len(), 250, "the log of b");
     let (sa, sb) = (draw(&mut a, 120, 40), draw(&mut b, 120, 40));
     assert_eq!(sa.last(), sb.last(), "the status bar");
     key(&mut a, KeyCode::F(1));

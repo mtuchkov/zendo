@@ -1,6 +1,7 @@
 //! The life of the servers: which ones run after a step, their events, their failures and their
 //! new starts (LSP-3, LSP-15, LSP-16, LSP-19, LSP-20, LSP-21).
 use super::{AGAIN_AFTER, Answer, BTreeMap, ENOUGH_MEMORY, First, IDLE, Instant, Key, Lsp, LspCmd, MEASURE_EVERY, MOST_ENOUGH, MOST_SHORT, NO_ANSWER, Out, Run, Seen, Server, State, client, server_name};
+use std::mem;
 
 /// Why a server failed.
 pub(super) enum Why {
@@ -169,7 +170,7 @@ impl Lsp {
 
     fn set_state(&mut self, key: &Key, change: impl FnOnce(State) -> State) {
         if let Some(server) = self.servers.get_mut(key) {
-            server.state = change(std::mem::replace(&mut server.state, State::Off));
+            server.state = change(mem::replace(&mut server.state, State::Off));
         }
     }
 
@@ -204,7 +205,7 @@ impl Lsp {
         let Some(server) = self.servers.get_mut(key) else {
             return;
         };
-        let asks = std::mem::take(&mut server.asks);
+        let asks = mem::take(&mut server.asks);
         server.opened.clear();
         // Its next start indexes again; meanwhile it reads no code (NAV-24, NAV-35).
         (server.state, server.first) = (State::Failed { reason: reason.clone(), next }, First::Before);

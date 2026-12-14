@@ -6,6 +6,11 @@
 use crate::text::editor::Editor;
 use crate::text::markdown::{Kept, Live, Mark};
 use std::rc::Rc;
+use crate::core::ui;
+use crate::text::code;
+use std::mem;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
 
 /// The rows of the read view of a document at one width.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -34,7 +39,7 @@ pub struct Geometry {
 /// The document of the read view: its blocks, its head and the key of its rows. A change of read
 /// mode makes its geometry; write mode makes none.
 pub struct Document {
-    path: std::path::PathBuf,
+    path: PathBuf,
     kept: Kept,
     key: u64,
     /// The stamp of the text of read mode that the blocks are of, as the sender named it.
@@ -87,15 +92,15 @@ impl Document {
     fn changed(before: Option<Document>, text: Text, change: Change) -> Document {
         let Change { key, path, body, width, head, limit, live, .. } = change;
         // A new note, with no file yet, is a note (FLOAT-17).
-        let code = !path.as_os_str().is_empty() && (crate::text::code::is_code(&path) || body.is_some_and(|b| b.plain));
-        let fresh = || (if code { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) }).named(&path);
+        let code = !path.as_os_str().is_empty() && (code::is_code(&path) || body.is_some_and(|b| b.plain));
+        let fresh = || (if code { Kept::code(&code::lang_of(&path)) } else { Kept::new(true) }).named(&path);
         let (made, lives) = before.as_ref().map_or((0, 0), |d| (d.geometries(), d.lives));
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         // A note that grows past the budget, or shrinks under it, renders anew in its kind.
         let mut before = before.filter(|d| d.path == path && d.kept.is_code() == code);
         let since = before.as_ref().and_then(|d| d.version);
         // The rows of read mode of before: of the read view, or kept through write mode.
-        let base = before.as_mut().and_then(|d| Some(std::mem::take(&mut d.geometry)).filter(|g| g.blocks.is_some()).or_else(|| d.read_rows.take()));
+        let base = before.as_mut().and_then(|d| Some(mem::take(&mut d.geometry)).filter(|g| g.blocks.is_some()).or_else(|| d.read_rows.take()));
         let mut kept = before.map_or_else(fresh, |d| d.kept);
         // Write mode shows no annotation (DOC-19).
         let (read, editor) = match text {
@@ -104,7 +109,7 @@ impl Document {
             _ => (true, None),
         };
         kept.show_annotations(read);
-        let below_head = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
+        let below_head = |rows: Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
         // Write mode shows the source: no comment of documentation renders (FILES-23, FILES-119).
         kept.show_comments(read, limit.clone().map(below_head));
         let extended = match (limit.map(below_head), same) {
@@ -167,12 +172,12 @@ impl Document {
 
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
-    pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
+    pub(crate) fn of(path: PathBuf, kept: Kept) -> Document {
         Document { path, kept, key: Geometry::default().key, body: None, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), read_rows: None, made: 0, live: None, lives: 0 }
     }
 
     /// The file of the document.
-    pub fn path(&self) -> &std::path::Path {
+    pub fn path(&self) -> &Path {
         &self.path
     }
 
@@ -250,7 +255,7 @@ pub use notes::{Annotated, Comments, Moved};
 /// text change when the blocks that are not current render (DOC-25), and the place of the cursor
 /// in the text goes on to the new rows.
 fn rows_key(key: u64, extended: usize) -> u64 {
-    if extended == 0 { key } else { crate::core::ui::stamp((key, extended)) }
+    if extended == 0 { key } else { ui::stamp((key, extended)) }
 }
 
 /// The source of the text of a change: lines, the text of before, the editor that holds the text
@@ -279,7 +284,7 @@ pub struct Body {
 #[derive(Clone, Debug)]
 pub struct Change {
     pub key: u64,
-    pub path: std::path::PathBuf,
+    pub path: PathBuf,
     pub src: Vec<(String, Mark)>,
     /// The stamp of the text of read mode, when the sender knows it: with the stamp of the text of
     /// before and no `src`, the change is a new head or width of that text, and no line is compared
@@ -289,7 +294,7 @@ pub struct Change {
     pub head: Vec<String>,
     /// The rows from the top that must be current: the screen and the margin, a screen above it
     /// too; an edit renders up to their end; none for all of them (DOC-10, DOC-25).
-    pub limit: Option<std::ops::Range<usize>>,
+    pub limit: Option<Range<usize>>,
     /// Write mode: the source line of the cursor, and whether it shows as source; the model renders
     /// its block live (DOC-7). None in read mode.
     pub live: Option<(usize, bool)>,

@@ -3,6 +3,7 @@
 use crate::text::highlight::Kind;
 use std::time::Instant;
 use unicode_width::UnicodeWidthStr;
+use std::mem;
 
 /// A color slot of the theme, not a color. `Stripe` is the background of a striped row of a table,
 /// which the theme computes (NOTE-34); `AddBg`, `AddEm`, `DelBg` and `DelEm` are the backgrounds of
@@ -238,7 +239,7 @@ impl Row {
     /// The row with what `fill` gives each of its places at the place, in the ink of the piece
     /// that ends there.
     pub fn with_places(mut self, fill: impl Fn(Place) -> String) -> Row {
-        let places = std::mem::take(&mut self.places);
+        let places = mem::take(&mut self.places);
         places.into_iter().rev().fold(self, |row, (at, place)| row.insert(at, &fill(place)))
     }
 

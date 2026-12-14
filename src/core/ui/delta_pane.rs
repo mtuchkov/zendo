@@ -1,5 +1,8 @@
 //! The delta pane.
 use super::{App, Cache, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Region, Style, Theme, UnicodeWidthStr};
+use crate::core::app::work;
+use crate::keys::Pane;
+use std::path::Path;
 
 /// Where the parts of the delta pane are in its area, and the diff that it shows: the same for
 /// `update`, which keeps the scroll in the rows, and for the draw (LAYOUT-2). The diff is the last
@@ -27,7 +30,7 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
     let width = area.width.saturating_sub(4).min(110);
     let inner = Rect { x: area.x + (area.width - width) / 2, y: area.y, width, height: area.height };
     let [head, sub, _, body] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Length(1), Constraint::Min(1)]).areas(inner);
-    let path = app.docs.library_view().current.map_or(std::path::Path::new(""), |p| p.as_path());
+    let path = app.docs.library_view().current.map_or(Path::new(""), |p| p.as_path());
     let diffed = app.docs.work().diffed(path);
     DeltaPlan { inner, head, sub, body, key: diffed.map(|d| d.key), rows: diffed.and_then(|d| d.rows) }
 }
@@ -46,15 +49,15 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
 
     let name = app.docs.library_view().current.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     f.render_widget(Paragraph::new(Line::styled(name, Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), head);
-    let ask = format!("{} ask", app.keys.first(crate::keys::Pane::Delta, "ask"));
+    let ask = format!("{} ask", app.keys.first(Pane::Delta, "ask"));
     f.render_widget(Paragraph::new(Line::styled(ask.clone(), Style::new().fg(if focused { t.acc } else { t.dim }))), Rect { x: head.right().saturating_sub(ask.width() as u16), width: ask.width() as u16, ..head });
 
     // The diff of the cache: until the first one comes, the label of the model and no rows.
     let diff = plan.key.and_then(|key| fr.decor().diff(key));
-    let label = diff.map_or_else(|| crate::core::app::work::delta_base_of(app).0, |d| d.label.clone());
+    let label = diff.map_or_else(|| work::delta_base_of(app).0, |d| d.label.clone());
     let stats = diff.map(|d| format!(" · +{} −{}", d.added, d.removed)).unwrap_or_default();
     // WORK-15: the label names the base of now; the button names the next one.
-    let base_btn = format!("{} vs {}", app.keys.first(crate::keys::Pane::Delta, "base"), app.docs.work_view().base.next().name());
+    let base_btn = format!("{} vs {}", app.keys.first(Pane::Delta, "base"), app.docs.work_view().base.next().name());
     let room = w.saturating_sub(base_btn.width() + 1);
     let mut sub_text = format!("{label}{stats}");
     if sub_text.width() > room {

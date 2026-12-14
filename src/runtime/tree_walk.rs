@@ -15,6 +15,8 @@ use crate::docs::tree::{Scan, Want, is_text};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use crate::atomic;
+use std::fs::Metadata;
 
 /// Which files a walk keeps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -173,7 +175,7 @@ impl Walk {
             Keep::MarkdownAndText => md() || is_text(p),
             Keep::Text => is_text(p),
         };
-        kept && !crate::atomic::is_backup(p)
+        kept && !atomic::is_backup(p)
     }
 }
 
@@ -227,7 +229,7 @@ impl Walked {
 }
 
 impl Id {
-    fn of(meta: &std::fs::Metadata) -> Id {
+    fn of(meta: &Metadata) -> Id {
         use std::os::unix::fs::MetadataExt;
         Id { dev: meta.dev(), ino: meta.ino(), born: meta.created().ok() }
     }

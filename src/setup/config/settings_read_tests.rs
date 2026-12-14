@@ -1,12 +1,15 @@
 use super::{BRIEF, held_notices};
 use std::path::PathBuf;
+use crate::atomic;
+use crate::runtime::test_folder;
+use std::fs;
 
 /// A clean folder of the test `name` with a config file `text`, and its lock folder.
 fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {
-    let dir = crate::runtime::test_folder::temp(&format!("zendo-settings-read-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("config.toml"), text).unwrap();
+    let dir = test_folder::temp(&format!("zendo-settings-read-{name}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("config.toml"), text).unwrap();
     (dir.join("locks"), dir.join("config.toml"))
 }
 
@@ -15,10 +18,10 @@ fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {
 #[test]
 fn a_held_lock_delays_the_reads_of_a_file_once_and_briefly() {
     let (locks, path) = config_with("brief", "width = 80\n");
-    let held = crate::atomic::lock(&locks, &path).unwrap();
-    let before = crate::atomic::pauses();
+    let held = atomic::lock(&locks, &path).unwrap();
+    let before = atomic::pauses();
     let widths: Vec<Option<u16>> = (0..6).map(|_| super::super::UserConfig::read_in(&locks, &path).0.width).collect();
-    let paused = crate::atomic::pauses() - before;
+    let paused = atomic::pauses() - before;
     drop(held);
     assert!(widths.iter().all(|w| *w == Some(80)), "a whole file with no backup reads: {widths:?}");
     // The pauses of the brief wait of the first read, and none for the next reads: 14 pauses of
@@ -36,9 +39,9 @@ fn a_long_hold_runs_with_the_last_whole_text_and_says_so() {
     assert_eq!(super::super::UserConfig::read_in(&locks, &path).0.width, Some(80));
     let (other_locks, other) = config_with("long-hold-first", "width = 90\n");
     let holds = [(&locks, &path), (&other_locks, &other)].map(|(l, p)| {
-        let held = crate::atomic::lock(l, p).unwrap();
-        std::fs::write(p.with_file_name("config.toml~~"), "width = 70\n").unwrap();
-        std::fs::write(p, "wid").unwrap();
+        let held = atomic::lock(l, p).unwrap();
+        fs::write(p.with_file_name("config.toml~~"), "width = 70\n").unwrap();
+        fs::write(p, "wid").unwrap();
         held
     });
     let (last, first) = (super::super::UserConfig::read_in(&locks, &path), super::super::UserConfig::read_in(&other_locks, &other));
@@ -58,12 +61,12 @@ fn a_long_hold_runs_with_the_last_whole_text_and_says_so() {
 fn the_layers_wait_for_a_write_halfway() {
     let (locks, path) = config_with("layers", "width = 70\n");
     let profile = super::super::layers::profile_file(&path, "work");
-    std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
-    std::fs::write(&profile, "music = true\n").unwrap();
+    fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    fs::write(&profile, "music = true\n").unwrap();
     let theirs: &[u8] = b"width = 80\nagent = \"codex\"\n";
-    let run = crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || super::super::layers::load_in(&locks, &path, &super::super::layers::Sources::of_profile(Some("work"))));
+    let run = atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || super::super::layers::load_in(&locks, &path, &super::super::layers::Sources::of_profile(Some("work"))));
     assert_eq!((run.cfg.width, run.cfg.agent.as_deref(), run.cfg.music), (Some(80), Some("codex"), Some(true)));
-    let run = crate::atomic::meet_halfway(&locks, &profile, Some(b"mus"), b"music = false\n", || super::super::layers::load_in(&locks, &path, &super::super::layers::Sources::of_profile(Some("work"))));
+    let run = atomic::meet_halfway(&locks, &profile, Some(b"mus"), b"music = false\n", || super::super::layers::load_in(&locks, &path, &super::super::layers::Sources::of_profile(Some("work"))));
     assert_eq!((run.cfg.width, run.cfg.music), (Some(80), Some(false)));
 }
 
@@ -72,8 +75,8 @@ fn the_layers_wait_for_a_write_halfway() {
 fn the_keymap_waits_for_a_write_halfway() {
     let (locks, path) = config_with("keymap", "");
     let keymap = path.with_file_name("keys.toml");
-    std::fs::write(&keymap, "").unwrap();
+    fs::write(&keymap, "").unwrap();
     let cfg = super::super::UserConfig { keymap: Some(keymap.display().to_string()), ..Default::default() };
-    let read = crate::atomic::meet_halfway(&locks, &keymap, Some(b"[read]\nthe"), b"[read]\ntheme = \"T\"\n", || cfg.keymap_file_in(&locks));
+    let read = atomic::meet_halfway(&locks, &keymap, Some(b"[read]\nthe"), b"[read]\ntheme = \"T\"\n", || cfg.keymap_file_in(&locks));
     assert!(read.as_ref().is_ok_and(Option::is_some), "the whole keymap reads: {read:?}");
 }

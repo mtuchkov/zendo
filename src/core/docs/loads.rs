@@ -5,6 +5,8 @@
 use super::Docs;
 use crate::core::shared::Ticket;
 use crate::core::writes::{Msg as WritesMsg, News, Out as WritesOut};
+use crate::core::{app, conflicts, editor, library, shared};
+use crate::docs::notes;
 use crate::text::shared::Shared;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -97,7 +99,7 @@ impl Loads {
 pub(super) fn seen_failed(
     docs: &mut Docs,
     ticket: Ticket,
-    (notes, gone, busy): (&[crate::docs::notes::Note], &[PathBuf], &[PathBuf]),
+    (notes, gone, busy): (&[notes::Note], &[PathBuf], &[PathBuf]),
 ) {
     if docs.library.waiting_load() != Some(ticket) {
         return;
@@ -122,7 +124,7 @@ pub(super) fn seen_failed(
 
 /// The task of the root that a request `asked` of the library is: a cancel and the task of a
 /// command name it the same way (TICKET-6, TICKET-7).
-pub(super) fn task_of(asked: crate::core::library::Asked) -> crate::core::app::Task {
+pub(super) fn task_of(asked: library::Asked) -> app::Task {
     use crate::core::app::Task;
     use crate::core::library::Asked;
     match asked {
@@ -137,7 +139,7 @@ pub(super) fn task_of(asked: crate::core::library::Asked) -> crate::core::app::T
 /// names the ones that are gone (S76-22). The load that a new one replaces is cancelled, and so
 /// is each request that the library ends (TICKET-6, TICKET-7). A command of the library goes up as
 /// a command of the group, and what a key did in its field as the words of a field.
-pub(super) fn said(docs: &Docs, out: crate::core::library::Out) -> Vec<super::Out> {
+pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
     use crate::core::app::{Cmd, Task};
     use crate::core::library::{Cmd as LibraryCmd, Out};
     match out {
@@ -216,7 +218,7 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 pub(super) fn save(
     docs: &mut Docs,
     (path, body, new): (PathBuf, Shared, bool),
-    at: crate::core::shared::At,
+    at: shared::At,
 ) -> Vec<super::Out> {
     // The name that the save goes under. While a held move takes the note to its last name, each
     // save of any of its names waits under that name, behind the saves before it (B4B-172). Else,
@@ -266,15 +268,15 @@ pub(super) fn save(
             }
         })
         .expect("a write gives its base");
-    let has = crate::core::library::Msg::HasText {
+    let has = library::Msg::HasText {
         path: named,
         body: body.clone(),
     };
     docs.library.update(has, at);
     // The note pane in read mode that holds the document shows the new text (DOC-1).
-    crate::core::editor::update(
+    editor::update(
         &mut docs.writer,
-        crate::core::editor::Msg::Rebase {
+        editor::Msg::Rebase {
             path: path.clone(),
             text: body.trim_new_lines(),
         },
@@ -284,7 +286,7 @@ pub(super) fn save(
     if held {
         return super::backups::conflicts_msg(
             docs,
-            crate::core::conflicts::Msg::Again {
+            conflicts::Msg::Again {
                 path,
                 text: body.to_string(),
             },
@@ -335,13 +337,8 @@ pub(super) fn write(
 /// did makes a load that waited when the model asked for it old (WRITE-31); a failed write keeps
 /// its text in the editor, marked as not saved (WRITE-3); the end of the requests of a path
 /// settles it (S76-21); a change from outside merges into the text that waits (WRITE-12).
-pub(super) fn writes_news(
-    docs: &mut Docs,
-    news: News,
-    at: crate::core::shared::At,
-) -> Vec<super::Out> {
-    let reload =
-        |docs: &mut Docs| docs.update(super::Msg::Library(crate::core::library::Msg::Reload), at);
+pub(super) fn writes_news(docs: &mut Docs, news: News, at: shared::At) -> Vec<super::Out> {
+    let reload = |docs: &mut Docs| docs.update(super::Msg::Library(library::Msg::Reload), at);
     match news {
         // A load asked later reads after the write in the ordered lane (S75-4).
         News::Written {
@@ -362,7 +359,7 @@ pub(super) fn writes_news(
             ref path,
             result: Err(_),
         } => {
-            let marked = crate::core::editor::Msg::NotWritten(path.clone());
+            let marked = editor::Msg::NotWritten(path.clone());
             let failed = docs.update(super::Msg::Writes(WritesMsg::News(news)), at);
             failed
                 .into_iter()

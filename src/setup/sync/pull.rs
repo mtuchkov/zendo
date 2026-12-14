@@ -15,6 +15,10 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStrExt;
 use super::{Duration, OsStr, Path, Stage, State, git, head, run, with_env};
+use crate::atomic;
+use std::{fs, io};
+use std::fs::OpenOptions;
+use std::io::{ErrorKind, Write};
 
 const LIMIT: Duration = Duration::from_secs(30);
 
@@ -78,7 +82,7 @@ impl Stage {
     /// committed (B4B-70).
     fn merge(&self, head: &str, up: &str, ours: &[Change]) -> Result<String, String> {
         let index = self.home.join("merge-index");
-        let _ = std::fs::remove_file(&index);
+        let _ = fs::remove_file(&index);
         let env = [("GIT_INDEX_FILE", index.as_os_str())];
         with_env(&self.repo, &["read-tree", up], None, &env, LIMIT)?;
         // `mode id`, a tab, the path; a mode 0 removes the path.
@@ -88,7 +92,7 @@ impl Stage {
         };
         with_env(&self.repo, &["update-index", "-z", "--index-info"], Some(ours.iter().flat_map(entry).collect()), &env, LIMIT)?;
         let tree = with_env(&self.repo, &["write-tree"], None, &env, LIMIT).map(|o| String::from_utf8_lossy(&o).trim().to_string());
-        let _ = std::fs::remove_file(&index);
+        let _ = fs::remove_file(&index);
         git(&self.repo, &["commit-tree", &tree?, "-p", head, "-p", up, "-m", "notes: merge the notes of the remote"], LIMIT)
     }
 
@@ -107,7 +111,7 @@ impl Stage {
     /// The commit of the remote of a pull that did not end, and the notes that it wrote: the
     /// commit on the first line, then each path and a zero byte.
     pub(super) fn mark(&self) -> Option<(String, Written)> {
-        let raw = std::fs::read(self.home.join("pulling")).ok()?;
+        let raw = fs::read(self.home.join("pulling")).ok()?;
         let end = raw.iter().position(|b| *b == b'\n').unwrap_or(raw.len());
         let id = String::from_utf8_lossy(&raw[..end]).trim().to_string();
         let names = raw.get(end + 1..).unwrap_or_default();
@@ -123,8 +127,8 @@ impl Stage {
     pub(super) fn pulling(&self, up: Option<(&str, &Written)>) -> Result<(), String> {
         let mark = self.home.join("pulling");
         let done = match up {
-            Some((up, written)) => crate::atomic::write(&mark, [format!("{up}\n").as_bytes(), &written.iter().flat_map(|p| [p.as_bytes(), b"\0"].concat()).collect::<Vec<u8>>()].concat()),
-            None => std::fs::remove_file(&mark).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+            Some((up, written)) => atomic::write(&mark, [format!("{up}\n").as_bytes(), &written.iter().flat_map(|p| [p.as_bytes(), b"\0"].concat()).collect::<Vec<u8>>()].concat()),
+            None => fs::remove_file(&mark).or_else(|e| if e.kind() == ErrorKind::NotFound { Ok(()) } else { Err(e) }),
         };
         done.map_err(|e| format!("{}: {e}", mark.display()))
     }
@@ -133,9 +137,9 @@ impl Stage {
     /// write (B4B-100). A kill halfway leaves a part of a name with no zero byte, which `mark` drops.
     fn wrote(&self, path: &OsString) -> Result<(), String> {
         let mark = self.home.join("pulling");
-        let add = || -> std::io::Result<()> {
-            let mut file = std::fs::OpenOptions::new().append(true).open(&mark)?;
-            std::io::Write::write_all(&mut file, &[path.as_bytes(), b"\0"].concat())?;
+        let add = || -> io::Result<()> {
+            let mut file = OpenOptions::new().append(true).open(&mark)?;
+            Write::write_all(&mut file, &[path.as_bytes(), b"\0"].concat())?;
             file.sync_data()
         };
         add().map_err(|e| format!("{}: {e}", mark.display()))

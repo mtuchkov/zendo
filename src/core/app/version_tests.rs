@@ -1,5 +1,9 @@
 //! The document of the session without the runtime.
 use super::{Cmd, Commands, LastDoc, Path, PathBuf, follow_session, holds, rename_session_docs};
+use crate::core::app::files;
+use crate::core::app::new::tests;
+use crate::core::{docs, library};
+use crate::docs::disk;
 use crate::docs::notes::Note;
 
 /// The ticket of the open that `cmds` ask for.
@@ -7,10 +11,7 @@ fn open_in(cmds: &Commands) -> u64 {
     cmds.files
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { ticket, .. },
-            )) = c
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = c {
                 Some(*ticket)
             } else {
                 None
@@ -23,19 +24,16 @@ fn open_in(cmds: &Commands) -> u64 {
 // file, in the checkout of the new session, not the document that still shows.
 #[test]
 fn a_switch_while_a_file_opens_follows_the_chosen_file() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     app.cfg.root = PathBuf::from("/r");
+    let _ = app
+        .docs
+        .update(docs::Msg::Library(library::Msg::Session(1)), app.now);
     let _ = app.docs.update(
-        crate::core::docs::Msg::Library(crate::core::library::Msg::Session(1)),
-        app.now,
-    );
-    let _ = app.docs.update(
-        crate::core::docs::Msg::Library(crate::core::library::Msg::Seen(Box::new(
-            crate::docs::disk::Seen {
-                worktrees: [1, 2].into(),
-                ..Default::default()
-            },
-        ))),
+        docs::Msg::Library(library::Msg::Seen(Box::new(disk::Seen {
+            worktrees: [1, 2].into(),
+            ..Default::default()
+        }))),
         app.now,
     );
     app.state.session = 1;
@@ -44,12 +42,12 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
         PathBuf::from("/r/.worktrees/1/b.md"),
     );
     let mut cmds = Commands::default();
-    crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
+    files::open_file(&mut app, &mut cmds, a.clone());
     let ticket = open_in(&cmds);
-    crate::core::app::files::library_news(
+    files::library_news(
         &mut app,
         &mut cmds,
-        crate::core::library::News::Opened {
+        library::News::Opened {
             ticket,
             path: a.clone(),
             read: Some(Box::new(Note::of(
@@ -63,7 +61,7 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
     );
     assert_eq!(app.docs.library_view().current, Some(&a));
     let mut cmds = Commands::default();
-    crate::core::app::files::open_file(&mut app, &mut cmds, b);
+    files::open_file(&mut app, &mut cmds, b);
     app.state.session = 2;
     follow_session(&mut app, &mut cmds);
     assert_eq!(
@@ -77,17 +75,17 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
 // open that waits: the session shows its own document.
 #[test]
 fn a_switch_to_the_document_of_the_session_drops_the_open() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     app.cfg.root = PathBuf::from("/r");
     app.state.session = 1;
     let (a, b) = (PathBuf::from("/r/a.md"), PathBuf::from("/r/b.md"));
     let mut cmds = Commands::default();
-    crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
+    files::open_file(&mut app, &mut cmds, a.clone());
     let ticket = open_in(&cmds);
-    crate::core::app::files::library_news(
+    files::library_news(
         &mut app,
         &mut cmds,
-        crate::core::library::News::Opened {
+        library::News::Opened {
             ticket,
             path: a.clone(),
             read: Some(Box::new(Note::of(
@@ -100,7 +98,7 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
         },
     );
     let mut cmds = Commands::default();
-    crate::core::app::files::open_file(&mut app, &mut cmds, b);
+    files::open_file(&mut app, &mut cmds, b);
     app.state.session_docs.insert(
         2,
         LastDoc {
@@ -124,7 +122,7 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
 // under it; the document of another folder stays.
 #[test]
 fn a_rename_of_a_folder_changes_the_last_documents_under_it() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     app.cfg.root = PathBuf::from("/r");
     app.state.session_docs.insert(
         0,
@@ -152,7 +150,7 @@ fn a_rename_of_a_folder_changes_the_last_documents_under_it() {
 // `..`: the path names the file.
 #[test]
 fn a_checkout_holds_a_path_through_dot_dot() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     app.cfg.root = PathBuf::from("/r");
     assert!(holds(&app, 0, Path::new("/r/docs/../docs/a.md")));
     assert!(holds(&app, 0, Path::new("/r/docs/./a.md")));

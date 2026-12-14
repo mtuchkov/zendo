@@ -3,12 +3,17 @@
 //! it from its cache.
 use super::change::Change;
 use super::{Kept, Mark, Parse, fence_info};
+use crate::core::ui;
 use crate::text::decor::{CHUNK, Chunks, Run, Text, hashes};
+use std::borrow::Cow;
+use std::cell;
 use std::ops::Range;
+use std::path::Path;
+use std::sync::Arc;
 
 thread_local! {
     /// The lines that the search of the fences of this thread looked at: a test counts the work.
-    static LOOKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LOOKS: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The lines that the search of the fences of this thread looked at so far (BUDGET-1).
@@ -36,8 +41,8 @@ impl Kept {
 
     /// The document of the file `path`: its identity names the last kinds of its lines in the
     /// cache of the view (VIEW-7).
-    pub fn named(mut self, path: &std::path::Path) -> Self {
-        self.id = crate::core::ui::stamp(path);
+    pub fn named(mut self, path: &Path) -> Self {
+        self.id = ui::stamp(path);
         self
     }
 
@@ -58,13 +63,11 @@ impl Kept {
 
     /// The hash of each chunk of the lines of the run `run` up to the chunk of its line `upto`: of
     /// a code file, as the model keeps them (D25-6); of a fence, made now.
-    pub fn run_hashes(&self, run: &Run, upto: usize) -> std::borrow::Cow<'_, [u64]> {
+    pub fn run_hashes(&self, run: &Run, upto: usize) -> Cow<'_, [u64]> {
         let n = upto.min(run.len.saturating_sub(1)) / CHUNK + 1;
         match self.is_code() && self.text.hashes().len() >= n {
-            true => std::borrow::Cow::Borrowed(&self.text.hashes()[..n]),
-            false => {
-                std::borrow::Cow::Owned(hashes(&self.src[run.first..run.first + run.len], upto))
-            }
+            true => Cow::Borrowed(&self.text.hashes()[..n]),
+            false => Cow::Owned(hashes(&self.src[run.first..run.first + run.len], upto)),
         }
     }
 
@@ -73,10 +76,8 @@ impl Kept {
     pub fn run_text(&self, run: &Run, upto: usize) -> Text {
         let n = upto.min(run.len.saturating_sub(1)) / CHUNK + 1;
         match self.is_code() && self.text.hashes().len() >= n {
-            true => std::sync::Arc::clone(&self.text),
-            false => {
-                std::sync::Arc::new(Chunks::of(&self.src[run.first..run.first + run.len], upto))
-            }
+            true => Arc::clone(&self.text),
+            false => Arc::new(Chunks::of(&self.src[run.first..run.first + run.len], upto)),
         }
     }
 
@@ -114,7 +115,7 @@ impl Kept {
                 .clamp(first + 1, n.max(first + 1))
                 .min(n)
         };
-        std::sync::Arc::make_mut(&mut self.text).redo(&self.src, first..end);
+        Arc::make_mut(&mut self.text).redo(&self.src, first..end);
     }
 
     /// The runs of code whose lines meet the blocks of the rows `rows`, with the lines of each that

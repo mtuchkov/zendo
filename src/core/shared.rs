@@ -1,6 +1,7 @@
 //! The shared types of the core: what each component may name. They name no component and
 //! nothing of the root (COMP-2).
-use crate::agent::{Attachment, Pick, Question};
+use crate::agent::{Attachment, Pick, Question, ToolInfo, ToolState};
+use crate::session;
 use chrono::Local;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -78,10 +79,10 @@ pub struct ToolUse {
     pub title: String,
     pub kind: String,
     /// Where the call is in its life (ACT-1, ACT-8).
-    pub state: crate::agent::ToolState,
+    pub state: ToolState,
     /// Its file, error, input, output and exit code; the file from the root of the repository
     /// when it is inside it (ACT-6, ACT-8, INTER-2).
-    pub info: crate::agent::ToolInfo,
+    pub info: ToolInfo,
     /// The user opened the step: its input and output show under its line (INTER-2).
     pub open: bool,
     /// When zendo got the call: a command that starts after it belongs to it (BG-1).
@@ -112,7 +113,7 @@ pub struct Outgoing {
     pub text: String,
     pub attach: Vec<Attachment>,
     /// The notes that the question reads, attached or named in its text (COMMAND-7, S72-9).
-    pub reads: Vec<std::path::PathBuf>,
+    pub reads: Vec<PathBuf>,
     /// The file that went with it, for CLAUDE-26.
     pub sent: Option<String>,
     /// A slash command: no context.
@@ -170,7 +171,7 @@ impl Ask {
 #[derive(Clone, Debug, Default)]
 pub struct Programs {
     /// The program of the Claude Code sessions; none: the one of the agent profile.
-    pub handoff: Option<crate::session::Command>,
+    pub handoff: Option<session::Command>,
     /// The shell of the terminals; none: `$SHELL`.
     pub shell: Option<String>,
     /// The home folder of the shells; none: the one of the user.

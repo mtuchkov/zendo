@@ -1,9 +1,17 @@
 //! The status bar.
 use super::{App, Cache, Color, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, Span, Style, THEMES, Theme, UnicodeWidthStr, selection};
+use crate::keys;
+use crate::core::app;
+use crate::core::app::{SESSIONS, files_apply, info, overlays, selection as app_selection, terminal, write_large};
+use crate::core::app::wake::SHIMMER_AFTER;
+use crate::docs::structure;
+use crate::text::editor::Editor;
+use std::path::Path;
+use std::time::Duration;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.agent.view().shown() && app.focus == Focus::Claude && app.picker.view().list.is_none() && !app.overlays.has(crate::core::app::overlays::Overlay::Find)
+    app.agent.view().shown() && app.focus == Focus::Claude && app.picker.view().list.is_none() && !app.overlays.has(overlays::Overlay::Find)
 }
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
@@ -11,8 +19,8 @@ fn claude(app: &App) -> bool {
 fn bar_keys(app: &App, fr: &Cache, t: &Theme) -> (&'static str, Color, Hints) {
     let (badge, color, mut keys) = status_keys(app, fr, t, claude(app));
     keys.retain(|(k, v, _)| v != "keys" && !k.is_empty());
-    if let Some(help) = app.keys.key(crate::keys::Pane::Global, "help") {
-        keys.insert(0, (help, "keys".into(), vec![(crate::keys::Pane::Global, "help")]));
+    if let Some(help) = app.keys.key(keys::Pane::Global, "help") {
+        keys.insert(0, (help, "keys".into(), vec![(keys::Pane::Global, "help")]));
     }
     (badge, color, keys)
 }
@@ -36,7 +44,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     // The name of a document that loads for a while shimmers, before a message or a failure
     // (DOC-13, ZENDO-2).
     let loading = loading(app, fr.now());
-    let after = message.clone().or_else(|| crate::core::app::info::agent_late(app).then(|| status_right(app, fr, claude(app))));
+    let after = message.clone().or_else(|| info::agent_late(app).then(|| status_right(app, fr, claude(app))));
     let right = match &loading {
         Some((name, _)) => after.as_ref().map_or_else(|| name.clone(), |m| format!("{name} · {m}")),
         None => message.clone().unwrap_or_else(|| status_right(app, fr, claude(app))),
@@ -84,14 +92,14 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
 }
 
 /// The name of the document that loads for `SHIMMER_AFTER` or longer at `now`, and how long.
-fn loading(app: &App, now: crate::core::app::At) -> Option<(String, std::time::Duration)> {
+fn loading(app: &App, now: app::At) -> Option<(String, Duration)> {
     let (path, since) = app.docs.library_view().loading?;
     let long = now.instant.saturating_duration_since(since);
-    (long >= crate::core::app::wake::SHIMMER_AFTER).then(|| (crate::core::app::info::rel(app, path), long))
+    (long >= SHIMMER_AFTER).then(|| (info::rel(app, path), long))
 }
 
 /// The name in a light that runs over it: the text stays, its colors move with the time (DOC-13).
-fn shimmer(name: &str, long: std::time::Duration, t: &Theme) -> Vec<Span<'static>> {
+fn shimmer(name: &str, long: Duration, t: &Theme) -> Vec<Span<'static>> {
     let n = name.chars().count() as f32;
     let center = (long.as_millis() as f32 / 60.0) % (n + 8.0) - 4.0;
     let light = |i: usize| (1.0 - (i as f32 - center).abs() / 3.0).max(0.0);
@@ -99,7 +107,7 @@ fn shimmer(name: &str, long: std::time::Duration, t: &Theme) -> Vec<Span<'static
 }
 
 /// The hints: the key, the text, and the actions of the key, one for each key of a group.
-type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
+type Hints = Vec<(String, String, Vec<(keys::Pane, &'static str)>)>;
 
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
@@ -116,10 +124,10 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     };
     // A drag selects: the label shows while the selection holds text. A press that did not move,
     // and a press with ctrl that moved one char, is a click (PANES-45, LINK-1, LINK-9).
-    if selection(app, pass).is_some_and(|s| !s.done) && app.pointer.view(crate::core::app::selection::pointer_context(app)).selects {
+    if selection(app, pass).is_some_and(|s| !s.done) && app.pointer.view(app_selection::pointer_context(app)).selects {
         return mouse_selection(t);
     }
-    if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
+    if app.overlays.has(overlays::Overlay::Find) {
         return ("FIND", t.acc, list_keys(app, "open"));
     }
     if let Some(waits) = super::status_seq::sequence(app, t) {
@@ -131,7 +139,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     if delta {
         return ("DELTA", t.acc2, with_next(hints(Pane::Delta, &[("base", "other base"), ("ask", "ask {agent}"), ("recap", "recap"), ("close", "close")])));
     }
-    if claude && crate::core::app::terminal::pane_terminal(app, pass).is_some_and(|n| n >= crate::core::app::SESSIONS) {
+    if claude && terminal::pane_terminal(app, pass).is_some_and(|n| n >= SESSIONS) {
         // A shell in the chat pane gets every other key (PANES-33, TERM-38).
         let v = [(Pane::Chat, "handoff", "full screen"), (Pane::Session, "leave", "back"), (Pane::Global, "next_session", "next session")];
         return ("SHELL", t.acc, v.iter().map(|(p, a, text)| one(*p, a, text)).collect());
@@ -146,9 +154,9 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         return ("TRANSCRIPT", t.acc2, with_next(v));
     }
     // Text is selected where the user writes: the keys of `[selection]` first (PANES-37).
-    let selected = |e: &crate::text::editor::Editor| if e.selection().is_some() { hints(Pane::Selected, &[("copy", "copy"), ("cut", "cut")]) } else { Vec::new() };
+    let selected = |e: &Editor| if e.selection().is_some() { hints(Pane::Selected, &[("copy", "copy"), ("cut", "cut")]) } else { Vec::new() };
     if claude {
-        let mut v = selected(crate::core::app::info::composer(app).input());
+        let mut v = selected(info::composer(app).input());
         v.extend(hints(Pane::Chat, &[("send", "send"), ("newline", "new line"), ("new_thread", "new thread"), ("handoff", "{cli}"), ("back", "back")]));
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
@@ -160,7 +168,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     }
     match app.docs.writer().seen(pass).mode() {
         Mode::Read if app.docs.writer().seen(pass).view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask {agent}"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
-        Mode::Read if crate::core::app::write_large::writes(app) => ("WRITE", t.acc2, hints(Pane::Write, &[("done", "read"), ("undo", "undo"), ("toggle_tree", "files")])),
+        Mode::Read if write_large::writes(app) => ("WRITE", t.acc2, hints(Pane::Write, &[("done", "read"), ("undo", "undo"), ("toggle_tree", "files")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
         Mode::Write => {
             let mut v = selected(app.docs.writer().seen(pass).editor());
@@ -172,13 +180,13 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
 }
 
 /// The hints of the actions of `list` of pane `p` that the agent can do.
-fn hints(app: &App, p: crate::keys::Pane, list: &[(&'static str, &str)]) -> Hints {
-    list.iter().filter(|(a, _)| crate::core::app::info::agent_can(app, a)).map(|(a, text)| one(app, p, a, text)).collect()
+fn hints(app: &App, p: keys::Pane, list: &[(&'static str, &str)]) -> Hints {
+    list.iter().filter(|(a, _)| info::agent_can(app, a)).map(|(a, text)| one(app, p, a, text)).collect()
 }
 
 /// The hint of one action: its first key and `text`.
-fn one(app: &App, p: crate::keys::Pane, a: &'static str, text: &str) -> (String, String, Vec<(crate::keys::Pane, &'static str)>) {
-    (app.keys.first(p, a), crate::core::app::info::names(app).fill(text), vec![(p, a)])
+fn one(app: &App, p: keys::Pane, a: &'static str, text: &str) -> (String, String, Vec<(keys::Pane, &'static str)>) {
+    (app.keys.first(p, a), info::names(app).fill(text), vec![(p, a)])
 }
 
 /// The hints of read mode: the four cursor keys and the four select keys each with one label.
@@ -210,19 +218,19 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     let (pass, themes) = (fr.pass, app.picker.view());
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
-    if crate::core::app::info::agent_late(app) {
-        return format!("{} does not answer · zendo doctor", crate::core::app::info::agent_label(app));
+    if info::agent_late(app) {
+        return format!("{} does not answer · zendo doctor", info::agent_label(app));
     }
-    if let Some(s) = crate::core::app::info::sync_label(app) {
+    if let Some(s) = info::sync_label(app) {
         return s;
     }
-    if crate::core::app::info::structure_missing(app) && !claude {
-        return format!("no {} · run zendo init", crate::docs::structure::FILE);
+    if info::structure_missing(app) && !claude {
+        return format!("no {} · run zendo init", structure::FILE);
     }
     if claude {
-        return if app.agent.link().ready() { crate::core::app::info::agent_short(app) } else { String::new() };
+        return if app.agent.link().ready() { info::agent_short(app) } else { String::new() };
     }
-    if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
+    if app.overlays.has(overlays::Overlay::Find) {
         return format!("{} files", app.docs.find_view().rows.len());
     }
     match app.docs.writer().seen(pass).mode() {
@@ -239,8 +247,8 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         }
 
         _ if themes.list.is_some() => THEMES[themes.theme].name.to_string(),
-        _ if crate::core::app::info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
-        _ => crate::core::app::info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
+        _ if info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
+        _ => info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
     }
 }
 
@@ -249,7 +257,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
 fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     use crate::core::library::prompt::FilePrompt;
     let Some(p) = &app.docs.library_view().prompt else { return };
-    let name = |rel: &std::path::Path| rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = |rel: &Path| rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let (badge, ask) = match p {
         FilePrompt::Delete(rel) => ("DELETE", format!("delete {}? ", name(rel))),
         FilePrompt::Rename(rel, _) => ("RENAME", format!("{} → ", name(rel))),
@@ -260,18 +268,18 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let mut spans = vec![Span::raw("  "), Span::styled(format!(" {badge} "), Style::new().bg(t.acc2).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  "), Span::styled(ask.clone(), Style::new().fg(t.fg))];
     let used = 2 + badge.width() + 2 + 2 + ask.width();
     let Some(text) = p.field() else {
-        let yes = app.keys.first(crate::keys::Pane::Question, "yes");
+        let yes = app.keys.first(keys::Pane::Question, "yes");
         spans.push(Span::styled(format!("{yes} / n"), Style::new().fg(t.dim)));
         return f.render_widget(Paragraph::new(Line::from(spans)), area);
     };
-    let ghost = crate::core::app::files_apply::complete_folder(app, text.text()).and_then(|c| c.strip_prefix(text.text()).map(str::to_string)).unwrap_or_default();
+    let ghost = files_apply::complete_folder(app, text.text()).and_then(|c| c.strip_prefix(text.text()).map(str::to_string)).unwrap_or_default();
     spans.extend(super::field::spans(text, Style::new().fg(t.fg).bg(t.panel), Style::new().fg(t.fg).bg(t.sel)));
     spans.push(Span::styled(format!("{ghost} "), Style::new().fg(t.dim).bg(t.panel)));
-    let key = |a| app.keys.first(crate::keys::Pane::Question, a);
+    let key = |a| app.keys.first(keys::Pane::Question, a);
     let tab = if ghost.is_empty() { String::new() } else { format!("   {} complete", key("complete")) };
     // The operation waits: the line has the way out, then why, in place of the keys; a narrow
     // screen cuts the words first (B4B-261, B4B-280).
-    match crate::core::app::files_apply::prompt_waits(app) {
+    match files_apply::prompt_waits(app) {
         Some(why) => spans.extend([Span::styled("   esc cancel", Style::new().fg(t.dim)), Span::styled(format!("   {why}"), Style::new().fg(t.fg))]),
         None => spans.push(Span::styled(format!("{tab}   {} ok   esc cancel", key("ok")), Style::new().fg(t.dim))),
     }
@@ -293,7 +301,7 @@ pub fn group_label(labels: &[&str]) -> String {
 
 /// The keys of the search box and of the find panel, from `[list]`; `esc` is fixed (PANES-48).
 fn list_keys(app: &App, open: &str) -> Hints {
-    let mut v = hints(app, crate::keys::Pane::List, &[("down", "move"), ("open", open)]);
+    let mut v = hints(app, keys::Pane::List, &[("down", "move"), ("open", open)]);
     v.push(("esc".into(), "back".into(), Vec::new()));
     v
 }

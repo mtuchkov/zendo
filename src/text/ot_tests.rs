@@ -1,4 +1,10 @@
 use super::{Op, bytes_scanned};
+use crate::testing;
+use proptest::prelude;
+use proptest::prelude::ProptestConfig;
+use proptest::test_runner::RngSeed;
+use std::env;
+use std::time::{Duration, Instant};
 
 fn ins(at: usize, s: &str, len: usize) -> Op {
     Op::diff(&"x".repeat(len), &format!("{}{s}{}", "x".repeat(at), "x".repeat(len - at)))
@@ -87,7 +93,7 @@ fn char_diff(a: &str, b: &str) -> Op {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
     // UNDO-2 (C31): the diff on the bytes is the diff on the chars, also where a change cuts
     // into a char of more than one byte.
     #[test]
@@ -105,12 +111,12 @@ fn the_diff_of_a_large_text_is_a_scan() {
     let b = a.replacen("value_500 ", "value_50X ", 1).replacen("value_99000 ", "value_9900X ", 1);
     // About 6 ms in a debug build, and about 450 ms with the chars of both texts. A bound on the
     // time of a run: the first of at most three runs within it counts (AGENTS.md, Tests).
-    crate::testing::within_three_runs_now(|| {
-        let start = std::time::Instant::now();
+    testing::within_three_runs_now(|| {
+        let start = Instant::now();
         let op = Op::diff(&a, &b);
         let took = start.elapsed();
         assert_eq!(op.apply(&a).as_deref(), Some(b.as_str()));
-        crate::testing::over("the diff", took, std::time::Duration::from_millis(150))
+        testing::over("the diff", took, Duration::from_millis(150))
     });
 }
 
@@ -149,12 +155,12 @@ fn a_change_of_one_byte_at_the_edge_of_a_block_is_the_diff_of_the_chars() {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
     // UNDO-2, BUDGET-1 (A6R-42): a diff that knows a shared start and a shared end of the two texts,
     // and the chars of the first text, is the diff of the chars, and it counts the chars of the
     // second text; the known ends may cut into a char.
     #[test]
-    fn a_diff_with_known_ends_is_the_diff_of_the_chars(common in "[aé😀\n]{0,8}", a in "[aé©😀\n]{0,8}", b in "[aé©😀\n]{0,8}", tail in "[aé😀\n]{0,8}", start in 0usize..40, end in 0usize..40, counted in proptest::prelude::any::<bool>()) {
+    fn a_diff_with_known_ends_is_the_diff_of_the_chars(common in "[aé😀\n]{0,8}", a in "[aé©😀\n]{0,8}", b in "[aé©😀\n]{0,8}", tail in "[aé😀\n]{0,8}", start in 0usize..40, end in 0usize..40, counted in prelude::any::<bool>()) {
         let (a, b) = (format!("{common}{a}{tail}"), format!("{common}{b}{tail}"));
         let known = (start.min(common.len()), end.min(tail.len()));
         let (op, chars) = Op::diff_counted(&a, &b, known, counted.then(|| a.chars().count()));

@@ -4,8 +4,13 @@
 //! from the library that the root gives it; the root gives back the screen that the panel stood
 //! over (COMP-7).
 use crate::core::shared::Latest;
+use crate::docs::find_rules;
+use crate::docs::find_rules::FindRules;
 use crate::docs::grep::{self, Hit};
 use crate::docs::notes::Note;
+use crate::text::code_kinds::CodeKinds;
+use crate::text::{field, markdown};
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 mod cmd;
@@ -42,7 +47,7 @@ pub struct FindItem {
 
 #[derive(Default)]
 pub struct Find {
-    query: crate::text::field::Field,
+    query: field::Field,
     items: Vec<FindItem>,
     sel: usize,
     /// The file of the selected row, read for the preview; the last one shows while the next
@@ -50,7 +55,7 @@ pub struct Find {
     preview: Latest<Option<Note>>,
     /// The blocks of the body of the preview, with the rows around the match rendered: the view
     /// styles its window from them and renders no file (BUDGET-1).
-    rows: Option<Box<crate::text::markdown::Kept>>,
+    rows: Option<Box<markdown::Kept>>,
     /// The file and the source line of the match whose preview the model asked for last.
     previewed: Option<(PathBuf, usize)>,
     /// The width and the height of the preview on the screen; none before the first fit.
@@ -69,7 +74,7 @@ pub struct Find {
     /// A limit of rank left out matches of each mode, in the order of `FindMode::ALL` (FIND-63).
     cut: [bool; 4],
     /// The order of the list: of the settings at each open, until the user switches it (FIND-60).
-    order: crate::docs::find_rules::Order,
+    order: find_rules::Order,
     /// The user switched the order in this open: the rules of its walk keep it.
     switched: bool,
     /// The files whose path matches in the pages of dir that came (FIND-74).
@@ -97,11 +102,11 @@ pub struct Find {
     /// The matches of rank of that query (FIND-61).
     ranked: rank::Ranked,
     /// The rules of `[find]`: of the start, then of the walk of the last open (FIND-51 to FIND-57).
-    rules: crate::docs::find_rules::FindRules,
+    rules: FindRules,
     /// The number of this open of the panel: the answers of the walk of another open do not count.
     opened: u64,
     /// Which files are code, as the walk read the syntaxes (FIND-50).
-    code: crate::text::code_kinds::CodeKinds,
+    code: CodeKinds,
     /// The matches in the text of the query.
     hits: Vec<Hit>,
     /// The number of the query; the worker drops older ones (FIND-40).
@@ -109,9 +114,9 @@ pub struct Find {
     /// The forms of a requirement ID: the tag patterns (FIND-34).
     id_patterns: Vec<regex::Regex>,
     /// Titles and the text test of files, read once while the panel is open.
-    meta: std::collections::HashMap<PathBuf, (String, bool)>,
+    meta: HashMap<PathBuf, (String, bool)>,
     /// The files of the list whose title the model asked for.
-    asked: std::collections::BTreeSet<PathBuf>,
+    asked: BTreeSet<PathBuf>,
     /// The Symbols tab, while the panel that code opened is open (NAV-29, NAV-30).
     symbols: Option<Symbols>,
     /// The panel is open: the answers of the worker and the titles change the list only then.
@@ -119,7 +124,7 @@ pub struct Find {
 }
 
 impl Find {
-    pub fn query(&self) -> &crate::text::field::Field {
+    pub fn query(&self) -> &field::Field {
         &self.query
     }
 
@@ -153,7 +158,7 @@ impl Find {
     }
 
     /// The order of the list (FIND-59).
-    pub fn order(&self) -> crate::docs::find_rules::Order {
+    pub fn order(&self) -> find_rules::Order {
         self.order
     }
 
@@ -163,12 +168,12 @@ impl Find {
     }
 
     /// Which files are code, as the last walk read the syntaxes.
-    pub fn code(&self) -> &crate::text::code_kinds::CodeKinds {
+    pub fn code(&self) -> &CodeKinds {
         &self.code
     }
 
     /// The rules of `[find]`: of the start, then of the walk of the last open.
-    pub fn rules(&self) -> &crate::docs::find_rules::FindRules {
+    pub fn rules(&self) -> &FindRules {
         &self.rules
     }
 
@@ -183,7 +188,7 @@ impl Find {
     }
 
     /// The files whose title the model asked the runtime for while the panel is open.
-    pub fn asked(&self) -> &std::collections::BTreeSet<PathBuf> {
+    pub fn asked(&self) -> &BTreeSet<PathBuf> {
         &self.asked
     }
 
@@ -208,7 +213,7 @@ impl Find {
     }
 
     /// The blocks of the preview, and the source line that they were rendered around.
-    pub fn preview_rows(&self) -> Option<(&crate::text::markdown::Kept, usize)> {
+    pub fn preview_rows(&self) -> Option<(&markdown::Kept, usize)> {
         self.rows
             .as_deref()
             .zip(self.previewed.as_ref().map(|(_, line)| *line))

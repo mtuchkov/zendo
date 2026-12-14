@@ -4,20 +4,22 @@
 //! and a back button at the line where the last move landed leads back.
 use super::note_tabs::{tabs, tabs_msg};
 use super::{App, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target};
+use crate::core::app::{cmd, files, fit, info, note_tabs, version};
 use crate::core::tabs::{Out as TabsOut, SessionMsg as TabsMsg};
 use crate::setup::state::LastDoc;
+use std::collections::BTreeSet;
 
 /// The key of the document that the note pane shows.
 fn open_key(app: &App) -> Option<String> {
     app.docs
         .library_view()
         .current
-        .map(|c| crate::core::app::version::doc_key(app, c))
+        .map(|c| version::doc_key(app, c))
 }
 
 /// The note pane shows the document `p`, in any version.
 pub(crate) fn shows(app: &App, p: &Path) -> bool {
-    open_key(app).is_some_and(|key| key == crate::core::app::version::doc_key(app, p))
+    open_key(app).is_some_and(|key| key == version::doc_key(app, p))
 }
 
 /// The place of the read cursor in the open document: the place that a move leaves (HIST-2).
@@ -57,7 +59,7 @@ fn moved(
     landed: Option<u32>,
 ) {
     tabs_msg(app, cmds, TabsMsg::Move { from, to, landed });
-    crate::core::app::cmd::save_state(app, cmds);
+    cmd::save_state(app, cmds);
 }
 
 /// A link to the line `line`, from 1, of the open document: the cursor goes there (JUMP-1).
@@ -75,11 +77,8 @@ pub(super) fn jump_in_doc(app: &mut App, cmds: &mut Commands, line: u32) {
 /// a move of the history, whose button stands at that line (JUMP-1, NAV-2, HIST-2).
 pub(super) fn jump_to(app: &mut App, cmds: &mut Commands, place: Place, line: u32, column: usize) {
     let Some(from) = here(app) else { return };
-    let lines = crate::core::app::fit::shown(app, Pass::Front)
-        .rows
-        .len()
-        .max(1) as u32;
-    crate::core::app::files::when_open(app, cmds, place);
+    let lines = fit::shown(app, Pass::Front).rows.len().max(1) as u32;
+    files::when_open(app, cmds, place);
     app.focus = Focus::Note;
     // A line past the end jumped to the last line: the button stands there.
     let line = line.min(lines).max(1);
@@ -96,9 +95,9 @@ pub(super) fn open_name(
     line: usize,
     column: usize,
 ) {
-    let (from, doc) = (here(app), crate::core::app::version::doc_key(app, &path));
-    crate::core::app::note_tabs::open_in_tab(app, cmds, path, None);
-    crate::core::app::files::when_open(app, cmds, Place::Name { line, column });
+    let (from, doc) = (here(app), version::doc_key(app, &path));
+    note_tabs::open_in_tab(app, cmds, path, None);
+    files::when_open(app, cmds, Place::Name { line, column });
     moved(
         app,
         cmds,
@@ -111,8 +110,8 @@ pub(super) fn open_name(
 /// A link opens another document in its tab, at the line `line` from 1 if it names one: a move of
 /// the history (LINK-2, HIST-2).
 pub(crate) fn open_link(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<u32>) {
-    let (from, doc) = (here(app), crate::core::app::version::doc_key(app, &path));
-    crate::core::app::note_tabs::open_in_tab(app, cmds, path, line);
+    let (from, doc) = (here(app), version::doc_key(app, &path));
+    note_tabs::open_in_tab(app, cmds, path, line);
     // Without a line the tab shows the document at its place: the place of its tab.
     let tab = tabs(app)
         .and_then(|t| t.active())
@@ -139,7 +138,7 @@ pub(crate) fn opened(
     path: &Path,
     line: Option<usize>,
 ) {
-    let doc = crate::core::app::version::doc_key(app, path);
+    let doc = version::doc_key(app, path);
     if from.as_ref().is_some_and(|f| f.path == doc) && line.is_none() {
         return;
     }
@@ -161,15 +160,13 @@ pub fn landing(app: &App) -> Option<u32> {
 
 /// The documents of the history that the last look did not find, in the checkout of the session
 /// (HIST-7).
-fn gone(app: &App) -> std::collections::BTreeSet<String> {
+fn gone(app: &App) -> BTreeSet<String> {
     let Some(t) = tabs(app) else {
         return Default::default();
     };
     let missing = |p: &&String| {
-        !app.docs.is_there(&crate::core::app::version::session_path(
-            app,
-            &app.cfg.root.join(p.as_str()),
-        ))
+        !app.docs
+            .is_there(&version::session_path(app, &app.cfg.root.join(p.as_str())))
     };
     t.history()
         .places()
@@ -199,7 +196,7 @@ pub(crate) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
         return false;
     };
     if !went.gone.is_empty() {
-        crate::core::app::info::flash(
+        info::flash(
             app,
             format!(
                 "{} is gone: {} skips it",
@@ -211,11 +208,11 @@ pub(crate) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
     let Some(to) = went.to.map(|v| v.place) else {
         return false;
     };
-    let path = crate::core::app::version::session_path(app, &app.cfg.root.join(&to.path));
+    let path = version::session_path(app, &app.cfg.root.join(&to.path));
     if !shows(app, &path) {
-        crate::core::app::note_tabs::open_in_tab(app, cmds, path, None);
+        note_tabs::open_in_tab(app, cmds, path, None);
     }
-    crate::core::app::files::when_open(
+    files::when_open(
         app,
         cmds,
         Place::At {
@@ -226,7 +223,7 @@ pub(crate) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
         },
     );
     app.focus = Focus::Note;
-    crate::core::app::cmd::save_state(app, cmds);
+    cmd::save_state(app, cmds);
     true
 }
 
@@ -234,7 +231,7 @@ pub(crate) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
 /// takes the press.
 pub(crate) fn click_back(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let on = p.on(&Target::JumpBack)
-        && crate::core::app::info::reads(app, Pass::Front)
+        && info::reads(app, Pass::Front)
         && app.docs.writer().float().is_none();
     on && go(app, cmds, false)
 }

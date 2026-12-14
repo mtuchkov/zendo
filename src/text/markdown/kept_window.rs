@@ -3,6 +3,7 @@
 //! goes on from the first block whose state is not current.
 use super::{Block, BlockState, Change, Kept, Mark};
 use std::ops::Range;
+use std::mem;
 
 impl Kept {
     /// The first row that the last update or render of a window changed: the rows before it are
@@ -64,8 +65,8 @@ impl Kept {
         while first > 0 && self.offsets.get(first - 1).1 == self.offsets.get(first).1 {
             first -= 1;
         }
-        let src = std::mem::take(&mut self.src);
-        let mut out = std::mem::take(&mut self.blocks);
+        let src = mem::take(&mut self.src);
+        let mut out = mem::take(&mut self.blocks);
         self.begin(out.len(), width != self.width);
         (self.width, self.changed) = (width, usize::MAX);
         // Rows after the first block that is not current render from the states that the count
@@ -102,7 +103,7 @@ impl Kept {
                 let Some(block) = self.lit_block(src, &out[i], line) else { return rendered };
                 self.changed = self.changed.min(i);
                 self.touch(i, count);
-                let old = std::mem::replace(&mut out[i], block);
+                let old = mem::replace(&mut out[i], block);
                 self.put_spare(old, src, line);
                 rendered = true;
             }
@@ -157,7 +158,7 @@ impl Kept {
     fn wrap(&mut self, slot: &mut Block, (src, line): (&[(String, Mark)], usize)) -> bool {
         let mut block = self.block(slot.lines(src, line), slot.at.clone());
         (block.fenced, block.fenced_end) = (slot.fenced, slot.fenced_end);
-        let old = std::mem::replace(slot, block);
+        let old = mem::replace(slot, block);
         let same = old.end == slot.end;
         self.put_spare(old, src, line);
         same

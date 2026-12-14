@@ -1,5 +1,8 @@
 use super::{Arc, Cmd, Control, Music, Output, Player, State, follow, synth};
 use crate::setup::config::UserConfig;
+use std::sync::mpsc::Receiver;
+use std::sync::{Barrier, Mutex, mpsc};
+use std::thread;
 
 // LOFI-11: without the setting the music is on and zendo has not asked yet; `music = false` keeps
 // it off.
@@ -94,7 +97,7 @@ fn a_failure_is_not_overwritten_by_a_late_open() {
 // change: the loop asks for no news.
 #[test]
 fn the_player_tells_each_change_of_its_output() {
-    let told = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let told = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&told);
     let mut player = Player::telling(Arc::new(move |open| heard.lock().unwrap().push(open)));
     player.ask(Cmd::Start(Output::Test));
@@ -109,8 +112,8 @@ fn the_player_tells_each_change_of_its_output() {
 }
 
 /// A player whose tells go to the list that comes back.
-fn told_player() -> (Player, Arc<std::sync::Mutex<Vec<bool>>>) {
-    let told = Arc::new(std::sync::Mutex::new(Vec::new()));
+fn told_player() -> (Player, Arc<Mutex<Vec<bool>>>) {
+    let told = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&told);
     (
         Player::telling(Arc::new(move |open| heard.lock().unwrap().push(open))),
@@ -137,13 +140,11 @@ fn a_late_report_of_an_old_output_tells_nothing() {
 #[test]
 fn two_reports_at_once_end_with_the_tell_of_the_state() {
     let (mut player, told) = told_player();
-    let gate = Arc::new(std::sync::Barrier::new(3));
-    let (to_a, from_a) = std::sync::mpsc::channel::<Arc<Control>>();
-    let (to_b, from_b) = std::sync::mpsc::channel::<Arc<Control>>();
-    let reporter = |from: std::sync::mpsc::Receiver<Arc<Control>>,
-                    open: bool,
-                    gate: Arc<std::sync::Barrier>| {
-        std::thread::spawn(move || {
+    let gate = Arc::new(Barrier::new(3));
+    let (to_a, from_a) = mpsc::channel::<Arc<Control>>();
+    let (to_b, from_b) = mpsc::channel::<Arc<Control>>();
+    let reporter = |from: Receiver<Arc<Control>>, open: bool, gate: Arc<Barrier>| {
+        thread::spawn(move || {
             while let Ok(control) = from.recv() {
                 gate.wait();
                 control.report(open);

@@ -14,6 +14,8 @@ use crate::setup::config::Kind;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::env;
+use std::collections::BTreeMap;
 
 /// The `claude` CLI that answers, and the model and the effort of its questions.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,7 +26,7 @@ pub struct Api {
     /// The effort of the model, as `low`: the key hints ask with low effort (REKEY-6).
     pub effort: Option<String>,
     /// The variables of the agents over the environment of zendo (ENV-1).
-    pub env: std::collections::BTreeMap<String, String>,
+    pub env: BTreeMap<String, String>,
 }
 
 /// An image for the question, in base64.
@@ -79,7 +81,7 @@ pub fn media_type(path: &Path) -> &'static str {
 
 /// The program `name` on the `PATH`, if there is one.
 pub fn on_path(name: &str) -> Option<PathBuf> {
-    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
+    env::split_paths(&env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
 }
 
 #[cfg(test)]

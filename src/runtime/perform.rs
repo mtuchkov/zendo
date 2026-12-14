@@ -1,10 +1,20 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
-use crate::core::app::{Cmd, FileOp, Msg, Own, Setting};
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Setting};
 use crate::setup::config::{self, UserConfig};
-use crate::setup::state;
+use crate::setup::{logs, state};
 use super::perform_files as files;
+use crate::procs;
+use crate::agent::api;
+use crate::core::{agent, app, background as core_background, docs, editor as core_editor, find as core_find, library as core_library, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::rekey::KeysNow;
+use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
+use crate::text::{clipboard, select, shared, windows};
+use crate::text::decor::Decor;
+use std::{fs, io, process};
+use std::fs::OpenOptions;
+use std::sync::{Arc, Mutex};
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -15,14 +25,14 @@ pub struct Context {
     /// by default, of the user in the program (`atomic::user_locks`).
     pub locks: PathBuf,
     /// Opens a file in the program of the system (CLAUDE-52); a test puts its own here.
-    pub opener: fn(&std::path::Path) -> std::io::Result<()>,
+    pub opener: fn(&Path) -> io::Result<()>,
     /// The new notes that got a different file name than the core asked for, and the files that
     /// moved: the name of the core, and the name of the file. The commands that wait in the queue
     /// still have the name of the core (NOTE-35, FILES-13).
-    pub(super) placed: std::sync::Arc<std::sync::Mutex<super::perform_files::Placed>>,
+    pub(super) placed: Arc<Mutex<super::perform_files::Placed>>,
     /// The cache of the view for the highlight of code: the commands fill it, the draw reads it
     /// (DOC-3, TICKET-9).
-    pub decor: std::sync::Arc<std::sync::Mutex<crate::text::decor::Decor>>,
+    pub decor: Arc<Mutex<Decor>>,
     /// A file longer than this opens from its windows, not read whole (A6b draft); a test lowers it.
     pub large: u64,
     /// The global gitignore of the user counts for the tab colors (TABS-22); a test driver: off.
@@ -31,7 +41,7 @@ pub struct Context {
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: crate::text::windows::BUDGET, global_ignore: true }
+        Self { locks: root.join(".zendo").join("locks"), root, opener: clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: windows::BUDGET, global_ignore: true }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -95,8 +105,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     use crate::docs::disk;
     Ok(match command {
         Cmd::LoadState { root } => {
-            let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::load(&root));
-            vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
+            let (state, logs) = (state::State::load(&root), logs::load(&root));
+            vec![Msg::StateLoaded(app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
         Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
@@ -111,7 +121,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::ChipOpened { session, ticket, label, opened }]
         }
         Cmd::RecapInput { root, candidates, auto } => {
-            let input = disk::recap_input(&root, &context.locks, &candidates, auto, crate::setup::state::hash);
+            let input = disk::recap_input(&root, &context.locks, &candidates, auto, state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
         }
         Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
@@ -132,16 +142,16 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
         // The loop wrote the sequence of the copy to the terminal; the tool of the system is left.
         Cmd::Copy(text) => {
-            crate::text::select::copy_outside(&text);
+            select::copy_outside(&text);
             Vec::new()
         }
         Cmd::ReadClipboard { into } => {
-            let image = (into == crate::core::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
-            let text = image.is_none().then(crate::text::select::paste).flatten();
-            let files = text.as_deref().filter(|_| into == crate::core::app::PasteInto::Chat).and_then(crate::text::select::dropped_files);
+            let image = (into == PasteInto::Chat).then(select::paste_image).flatten();
+            let text = image.is_none().then(select::paste).flatten();
+            let files = text.as_deref().filter(|_| into == PasteInto::Chat).and_then(select::dropped_files);
             vec![Msg::Clipboard { into, image, text, files }]
         }
-        Cmd::DroppedFiles { text } => vec![Msg::Dropped { files: crate::text::select::dropped_files(&text), text }],
+        Cmd::DroppedFiles { text } => vec![Msg::Dropped { files: select::dropped_files(&text), text }],
         Cmd::Background(ask) => background(&context.root, ask),
         Cmd::Log(lines) => {
             lines.iter().for_each(|line| log_line(&context.root, line));
@@ -151,13 +161,13 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::FindApi { kind, names, hints, env } => {
             use crate::agent::api::Api;
-            let find = |model| Api::find(kind, model, &crate::agent::api::on_path).map(|api| Api { env: env.clone(), ..api });
+            let find = |model| Api::find(kind, model, &api::on_path).map(|api| Api { env: env.clone(), ..api });
             vec![Msg::ApiFound { names: find(names), hints: find(hints) }]
         }
-        Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
+        Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(api::Api::usable))],
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
         Cmd::AskApi { api, question, prompt, image } => {
-            let result = crate::agent::api::ask(&api, &question, &prompt, image.as_deref());
+            let result = api::ask(&api, &question, &prompt, image.as_deref());
             vec![Msg::ApiAnswer { question, result }]
         }
         other => return Err(Box::new(other)),
@@ -167,23 +177,23 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 /// A command of a child of the docs group, for the one function of its owner (COMP-6): a command
 /// of a backup that waits, the question of the tabs of a session whose files they show, a write, a
 /// command of the work, of the editor, of the find panel or of the file tree.
-fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
+fn docs_group(command: docs::Cmd, context: &Context) -> Vec<Msg> {
     match command {
-        crate::core::docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
-        crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
-        crate::core::docs::Cmd::Writes(write) => files::write_note(context, write),
-        crate::core::docs::Cmd::Work(ask) => vec![files::work(context, ask)],
-        crate::core::docs::Cmd::Editor(ask) => editor(ask),
-        crate::core::docs::Cmd::Find(ask) => find(ask, context),
-        crate::core::docs::Cmd::Tree(ask) => vec![Msg::Docs(crate::core::docs::News::Tree(tree(ask)))],
-        crate::core::docs::Cmd::Library(ask) => vec![Msg::Docs(crate::core::docs::News::Library(library(ask, context)))],
+        docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
+        docs::Cmd::Tabs { session, ask: tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
+        docs::Cmd::Writes(write) => files::write_note(context, write),
+        docs::Cmd::Work(ask) => vec![files::work(context, ask)],
+        docs::Cmd::Editor(ask) => editor(ask),
+        docs::Cmd::Find(ask) => find(ask, context),
+        docs::Cmd::Tree(ask) => vec![Msg::docs(tree(ask))],
+        docs::Cmd::Library(ask) => vec![Msg::docs(library(ask, context))],
     }
 }
 
 /// A command of the library of documents: a load, an open, the folders of a question, a look at the
 /// disk, the hashes of files and of a note, the changes of a worktree. The program gives a look to
 /// its source (`Executor::run`); the driver of the tests, which has no source thread, does it here.
-fn library(ask: crate::core::library::Cmd, context: &Context) -> crate::core::library::News {
+fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
     use crate::core::library::{Cmd as Ask, News};
     use crate::docs::disk;
     match ask {
@@ -199,106 +209,106 @@ fn library(ask: crate::core::library::Cmd, context: &Context) -> crate::core::li
         Ask::ListFolders { root, parent } => News::Folders { names: disk::folders_in(&root, &parent), parent },
         Ask::LookAtDisk(look) => News::Seen(Box::new(super::disk_look::look(&look))),
         Ask::HashFiles { ticket, root, known } => News::Marked { ticket, marks: disk::changed_files(&root, &context.locks, &known) },
-        Ask::HashNote { body } => News::Hashed { hash: crate::docs::notes::hash_text(&body), body },
+        Ask::HashNote { body } => News::Hashed { hash: notes::hash_text(&body), body },
     }
 }
 
 /// A command of the file tree: the read of `project-structure.toml`, or a scan. The program gives a
 /// scan to the source of the tree (`Executor::run`); the driver of the tests, which has no source
 /// thread, does it here.
-fn tree(ask: crate::core::tree::Cmd) -> crate::core::tree::News {
+fn tree(ask: core_tree::Cmd) -> core_tree::News {
     match ask {
-        crate::core::tree::Cmd::LoadStructure { root } => crate::core::tree::News::Structure(Box::new(crate::docs::disk::load_structure(&root))),
-        crate::core::tree::Cmd::ScanTree(scan) => crate::core::tree::News::Scanned(Box::new(super::tree_git::perform(scan))),
+        core_tree::Cmd::LoadStructure { root } => core_tree::News::Structure(Box::new(docs_disk::load_structure(&root))),
+        core_tree::Cmd::ScanTree(scan) => core_tree::News::Scanned(Box::new(super::tree_git::perform(scan))),
     }
 }
 
 /// A command of the find panel: the titles of files and the file of its preview come back in the
 /// news of the docs group (COMP-6); the service of the worker took each command of the worker
 /// before (`Services::take`, ADR 0017).
-fn find(ask: crate::core::find::Cmd, context: &Context) -> Vec<Msg> {
+fn find(ask: core_find::Cmd, context: &Context) -> Vec<Msg> {
     let news = match ask {
-        crate::core::find::Cmd::Worker(_) => return Vec::new(),
-        crate::core::find::Cmd::Titles { paths } => crate::core::find::News::Titles(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect()),
-        crate::core::find::Cmd::Preview { ticket, path, line, width, height } => files::find_preview(context, ticket, &path, line, (width, height)),
+        core_find::Cmd::Worker(_) => return Vec::new(),
+        core_find::Cmd::Titles { paths } => core_find::News::Titles(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect()),
+        core_find::Cmd::Preview { ticket, path, line, width, height } => files::find_preview(context, ticket, &path, line, (width, height)),
     };
-    vec![Msg::Docs(crate::core::docs::News::Find(news))]
+    vec![Msg::docs(news)]
 }
 
 /// A command of the editor: the room for the text of a save, made off the loop, comes back in the
 /// news of the docs group (BUDGET-1); the message of an annotation has no source yet (DOC-23).
-fn editor(ask: crate::core::editor::Cmd) -> Vec<Msg> {
+fn editor(ask: core_editor::Cmd) -> Vec<Msg> {
     match ask {
-        crate::core::editor::Cmd::Spare { bytes } => vec![Msg::Docs(crate::core::docs::News::Editor(crate::core::editor::News::Spare(crate::text::shared::spare(bytes))))],
-        crate::core::editor::Cmd::Annotation { .. } => Vec::new(),
+        core_editor::Cmd::Spare { bytes } => vec![Msg::docs(core_editor::News::Spare(shared::spare(bytes)))],
+        core_editor::Cmd::Annotation { .. } => Vec::new(),
     }
 }
 
 /// A command of a child of the agent group, for the one function of its owner, which answers with
 /// the message of that child in the message of the group (COMP-6).
-fn agent_group(ask: crate::core::agent::Cmd, context: &Context) -> Vec<Msg> {
+fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<Msg> {
     match ask {
         // The journal worker of the services takes each command of the board (ADR 0021).
-        crate::core::agent::Cmd::Board(_) => Vec::new(),
-        crate::core::agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
+        agent::Cmd::Board(_) => Vec::new(),
+        agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
     }
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.
-fn write_own(root: &Path, file: Own, text: &str) -> std::io::Result<()> {
+fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
     let name = match file {
         Own::State => "db.json",
-        Own::Logs => crate::setup::logs::FILE,
+        Own::Logs => logs::FILE,
     };
     let dir = state::dir(root);
-    std::fs::create_dir_all(&dir)?;
+    fs::create_dir_all(&dir)?;
     state::ignore(&dir);
     let tmp = dir.join(format!("{name}.tmp"));
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(&tmp, dir.join(name))
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, dir.join(name))
 }
 
 /// The keymap as the settings of the run give it after a write of keys (PROFILE-11, REPO-1).
 /// The files are read under the locks of the runtime in `locks` (WRITE-17, A3R-72).
-fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path: PathBuf) -> crate::core::rekey::KeysNow {
+fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path: PathBuf) -> KeysNow {
     let user = config::layers::load_in(locks, config, layers).cfg;
     let (keys, problems) = user.keymap_in(locks);
-    crate::core::rekey::KeysNow { path, keys, problems, file: user.keymap.clone() }
+    KeysNow { path, keys, problems, file: user.keymap.clone() }
 }
 
 /// A command of the background processes. A stop sends the signal to the group `pgid` and writes
 /// it into `.zendo/agent.log`; a group that `procs::may_stop` refuses gets no signal, and the
 /// background processes hear it (BG-3, BG-9).
-fn background(root: &std::path::Path, ask: crate::core::background::Cmd) -> Vec<Msg> {
-    let crate::core::background::Cmd::Stop { pgid, force, label } = ask;
-    let sent = crate::procs::stop(pgid, force);
+fn background(root: &Path, ask: core_background::Cmd) -> Vec<Msg> {
+    let core_background::Cmd::Stop { pgid, force, label } = ask;
+    let sent = procs::stop(pgid, force);
     let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
-    log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", std::process::id()));
-    if sent { Vec::new() } else { vec![Msg::Background(crate::core::background::Msg::Refused { pgid, label })] }
+    log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", process::id()));
+    if sent { Vec::new() } else { vec![Msg::Background(core_background::Msg::Refused { pgid, label })] }
 }
 
 /// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.
-fn log_line(root: &std::path::Path, line: &str) {
+fn log_line(root: &Path, line: &str) {
     use std::io::Write;
-    let dir = crate::setup::state::dir(root);
-    let _ = std::fs::create_dir_all(&dir);
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("agent.log")) {
+    let dir = state::dir(root);
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(dir.join("agent.log")) {
         let _ = writeln!(file, "{line}");
     }
 }
 
 /// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7).
-fn tips(ask: crate::core::tips::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
-    let crate::core::tips::Cmd::Load(config) = ask;
+fn tips(ask: core_tips::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+    let core_tips::Cmd::Load(config) = ask;
     let wanted = config::layers::load_in(&context.locks, &config, layers).cfg.tips != Some(false);
-    vec![Msg::Tips(crate::core::tips::Msg::Loaded(wanted))]
+    vec![Msg::Tips(core_tips::Msg::Loaded(wanted))]
 }
 
 /// A command of the question about the syntaxes: the search for the extensions of the repository
 /// that no syntax covers, with the file of the settings over the `layers` of the run that a decline
 /// goes to (SYNTAX-1, REPO-3), or the load of the syntaxes of the plugin folder, built again
 /// (SYNTAX-5).
-fn syntax(ask: crate::core::syntax_ask::Cmd, layers: &config::layers::Sources, context: &Context) -> Msg {
+fn syntax(ask: syntax_ask::Cmd, layers: &config::layers::Sources, context: &Context) -> Msg {
     use crate::core::syntax_ask::{Cmd as Ask, Msg as Told};
     Msg::Syntax(match ask {
         Ask::FindUncovered { root, declined, key, config } => Told::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, layers, key) },
@@ -311,16 +321,16 @@ fn syntax(ask: crate::core::syntax_ask::Cmd, layers: &config::layers::Sources, c
 
 /// A command of the change of a key: write the keys of one action over the `layers` of the run and read the keymap again (REKEY-2,
 /// REKEY-16), a failed write changing no key (REKEY-27); or ask the light model for free keys, whose error gives none (REKEY-13).
-fn rekey(ask: crate::core::rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+fn rekey(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
     let (config, target, keys, word) = match ask {
-        crate::core::rekey::Cmd::Write { config, target, keys, word } => (config, target, keys, word),
-        crate::core::rekey::Cmd::Ask { api, generation, prompt } => return vec![Msg::Rekey(crate::core::rekey::Msg::Answer { generation, text: crate::agent::api::ask(&api, &crate::agent::api::Question::Keys(generation), &prompt, None).ok() })],
+        core_rekey::Cmd::Write { config, target, keys, word } => (config, target, keys, word),
+        core_rekey::Cmd::Ask { api, generation, prompt } => return vec![Msg::Rekey(core_rekey::Msg::Answer { generation, text: api::ask(&api, &api::Question::Keys(generation), &prompt, None).ok() })],
     };
     // A write without the layers of the run (`layered`) would go into the wrong file (REPO-1): it fails, and changes no key.
-    if !layered { return vec![Msg::Rekey(crate::core::rekey::Msg::Written { word, result: Err("no layers of the run".into()) })] }
+    if !layered { return vec![Msg::Rekey(core_rekey::Msg::Written { word, result: Err("no layers of the run".into()) })] }
     let (over, file) = (config::layers::keys_override(&context.locks, &config, layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
     let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, layers, path)));
-    vec![Msg::Rekey(crate::core::rekey::Msg::Written { word, result })]
+    vec![Msg::Rekey(core_rekey::Msg::Written { word, result })]
 }
 
 /// The most chars of the changes of a worktree that go into its recap.
@@ -330,8 +340,8 @@ const DIFF_MAX: usize = 60_000;
 fn file_meta(locks: &Path, path: PathBuf) -> (PathBuf, String, bool) {
     let md = path.extension().is_some_and(|e| e == "md");
     let (title, text) = match md {
-        true => (crate::docs::notes::load_in(locks, &path).map(|n| n.title).unwrap_or_default(), true),
-        false => (path.file_name().unwrap_or_default().to_string_lossy().into_owned(), crate::docs::tree::is_text(&path)),
+        true => (notes::load_in(locks, &path).map(|n| n.title).unwrap_or_default(), true),
+        false => (path.file_name().unwrap_or_default().to_string_lossy().into_owned(), docs_tree::is_text(&path)),
     };
     (path, title, text)
 }

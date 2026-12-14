@@ -2,10 +2,13 @@
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, UserConfig, init};
 use crate::core::app::msg::Msg;
 use std::path::Path;
+use crate::testing;
+use crate::core::fonts as core_fonts;
+use crate::core::app::{fonts as app_fonts, step};
 
 /// The model of a unit test: the start of a run with the default config, now.
 pub(crate) fn app() -> App {
-    init(Config::default(), &UserConfig::default(), Machine::default(), crate::testing::now(), crate::testing::identity(), false).0
+    init(Config::default(), &UserConfig::default(), Machine::default(), testing::now(), testing::identity(), false).0
 }
 
 // PROFILE-14: an error in `name_models` turns the name model off, one in `hint_models` the key
@@ -19,8 +22,8 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
         if off != "nothing" {
             cfg.agent_env.off.insert(off.into(), format!("{off}: broken: the setting is off"));
         }
-        let (mut app, _) = init(cfg, &UserConfig::default(), Machine::default(), crate::testing::now(), crate::testing::identity(), false);
-        let cmds = crate::core::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, crate::testing::now());
+        let (mut app, _) = init(cfg, &UserConfig::default(), Machine::default(), testing::now(), testing::identity(), false);
+        let cmds = step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, testing::now());
         let checks = cmds.iter().any(|c| matches!(c, Cmd::CheckApi(_)));
         assert_eq!((checks, app.rekey.api().is_some()), (names, hints), "{off}");
     }
@@ -30,15 +33,15 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
 // and the message board are in the first model, and the board opens with nothing to send.
 #[test]
 fn init_takes_the_facts_of_the_machine() {
-    let start = |machine| init(Config::default(), &UserConfig::default(), machine, crate::testing::now(), crate::testing::identity(), false);
+    let start = |machine| init(Config::default(), &UserConfig::default(), machine, testing::now(), testing::identity(), false);
     let fonts = (vec![PathBuf::from("/fonts")], PathBuf::from("/recipes.toml"), "kitty".to_string());
     let machine = Machine { version: "zendo 1".into(), fonts, board: Some((PathBuf::from("/board"), "repo".into())), ..Machine::default() };
     let (app, first) = start(machine);
     assert_eq!(app.machine.version, "zendo 1");
     let mut app = app;
     let mut cmds = Commands::default();
-    crate::core::app::fonts::fonts_msg(&mut app, &mut cmds, crate::core::fonts::Msg::Look);
-    let look = crate::core::fonts::Cmd::Look { dirs: vec![PathBuf::from("/fonts")], recipes: PathBuf::from("/recipes.toml"), terminal: "kitty".into() };
+    app_fonts::fonts_msg(&mut app, &mut cmds, core_fonts::Msg::Look);
+    let look = core_fonts::Cmd::Look { dirs: vec![PathBuf::from("/fonts")], recipes: PathBuf::from("/recipes.toml"), terminal: "kitty".into() };
     assert!(matches!(&cmds.root[..], [Cmd::Fonts(ask)] if *ask == look), "the font list looks at the fonts of the machine: {:?}", cmds.root);
     assert_eq!((app.agent.board().dir().as_deref(), app.agent.board().repo().as_str()), (Some(Path::new("/board")), "repo"));
     let kinds = |cmds: &[Cmd]| cmds.iter().map(|c| format!("{c:?}").split([' ', '(', '{']).next().unwrap_or_default().to_string()).collect::<Vec<_>>();
@@ -50,7 +53,7 @@ fn init_takes_the_facts_of_the_machine() {
 fn the_keyboard_protocol_comes_as_a_message() {
     let mut app = app();
     assert!(!app.keys.legacy);
-    crate::core::app::step::update(&mut app, Msg::Keyboard { legacy: true }, crate::testing::now());
+    step::update(&mut app, Msg::Keyboard { legacy: true }, testing::now());
     assert!(app.keys.legacy);
 }
 
@@ -58,8 +61,8 @@ fn the_keyboard_protocol_comes_as_a_message() {
 // `auto_recap` in any file of the run, over a `true` of an earlier file; by default they are on.
 #[test]
 fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
-    let now = crate::testing::now();
-    let on = |cfg: Config, user: UserConfig| init(cfg, &user, Machine::default(), now, crate::testing::identity(), false).0.agent.jobs().recaps().auto_at(now.instant).is_some();
+    let now = testing::now();
+    let on = |cfg: Config, user: UserConfig| init(cfg, &user, Machine::default(), now, testing::identity(), false).0.agent.jobs().recaps().auto_at(now.instant).is_some();
     assert!(on(Config::default(), UserConfig::default()), "on by default");
     assert!(on(Config::default(), UserConfig { auto_recap: Some(true), ..UserConfig::default() }));
     assert!(!on(Config::default(), UserConfig { auto_recap: Some(false), ..UserConfig::default() }));

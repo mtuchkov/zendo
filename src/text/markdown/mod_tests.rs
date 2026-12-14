@@ -1,8 +1,14 @@
 use super::{Ink, Mark, Rendered, TABLE_STRIPE, diff_lines, inline, plain, render, render_live};
 use unicode_width::UnicodeWidthStr;
-use crate::core::ui::theme::THEMES;
+use crate::core::ui::theme::{THEMES, Theme};
 use ratatui::style::Modifier;
 use ratatui::text::Line;
+use crate::testing;
+use crate::core::ui::theme;
+use crate::runtime::budget;
+use crate::text::code;
+use ratatui::style;
+use std::time::{Duration, Instant};
 
 fn text(l: &Line) -> String {
     l.spans.iter().map(|s| s.content.as_ref()).collect()
@@ -37,7 +43,7 @@ fn inline_links_and_code() {
 
 #[test]
 fn bold_italic_underline_and_tables_render() {
-    let t = crate::core::ui::theme::THEMES[0];
+    let t = THEMES[0];
     let spans = inline("a *b* _c_ snake_case **d** ***e*** <u>f</u>", Ink::default());
     let style_of = |w: &str| spans.iter().find(|s| s.0 == w).map(|s| s.1.ink.style(&t).add_modifier).unwrap_or_else(|| panic!("{w}: {spans:?}"));
     assert!(style_of("b").contains(Modifier::ITALIC) && style_of("c").contains(Modifier::ITALIC));
@@ -115,10 +121,10 @@ fn rows_know_their_start_in_the_source() {
 fn table_rows_alternate_backgrounds() {
     let t = THEMES[0];
     let r = render(&plain("| a | b |\n|---|---|\n| one | 1 |\n| two | 2 |\n| three | 3 |\n| four | 4 |"), 30, &t, false);
-    let bg = |row: usize| -> Vec<Option<ratatui::style::Color>> {
+    let bg = |row: usize| -> Vec<Option<style::Color>> {
         r.lines[row].spans.iter().filter(|s| !s.content.is_empty()).map(|s| s.style.bg).collect()
     };
-    let stripe = crate::core::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE);
+    let stripe = theme::mix(t.bg, t.fg, TABLE_STRIPE);
     // Rows: 0 top border, 1 head, 2 rule, 3..=6 body, 7 bottom border.
     for row in [0, 1, 2, 3, 5, 7] {
         assert!(bg(row).iter().all(Option::is_none), "row {row} keeps the page background: {:?}", r.lines[row]);
@@ -138,10 +144,10 @@ fn table_rows_alternate_backgrounds() {
 fn the_cache_tells_apart_themes_with_another_page() {
     let src = plain("| a | b |\n|---|---|\n| one | 1 |\n| two | 2 |");
     let t = THEMES[0];
-    let other = crate::core::ui::theme::Theme { bg: ratatui::style::Color::Rgb(90, 40, 40), ..t };
-    let stripe = |t: &crate::core::ui::theme::Theme| render(&src, 30, t, false).lines[4].spans.iter().find_map(|s| s.style.bg);
-    assert_eq!(stripe(&t), Some(crate::core::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE)));
-    assert_eq!(stripe(&other), Some(crate::core::ui::theme::mix(other.bg, other.fg, TABLE_STRIPE)), "the stripe of the other page");
+    let other = Theme { bg: style::Color::Rgb(90, 40, 40), ..t };
+    let stripe = |t: &Theme| render(&src, 30, t, false).lines[4].spans.iter().find_map(|s| s.style.bg);
+    assert_eq!(stripe(&t), Some(theme::mix(t.bg, t.fg, TABLE_STRIPE)));
+    assert_eq!(stripe(&other), Some(theme::mix(other.bg, other.fg, TABLE_STRIPE)), "the stripe of the other page");
 }
 
 // DOC-2, DOC-3, DOC-8: the theme changes the colors, not the rows: the geometry of a document (the
@@ -153,7 +159,7 @@ fn each_theme_has_the_rows_of_the_geometry() {
     let doc = "# Title\n\nA paragraph with **bold**, `code` and a [link](http://x.y) that wraps at the width of the column.\n\n- an item\n  - a sub item\n\n> a quote\n\n```rust\nfn main() {\n\tprintln!(\"x\");\n}\n```\n\ta tab\there\n\n| a | b | a wide column of the table | and one more wide column |\n|---|---|---|---|\n| 1 | 2 | three | four |\n";
     let code: Vec<String> = ["fn main() {", "\tlet x = \"a long string that wraps at the width of the column\";", "}"].map(String::from).to_vec();
     let geometry = |r: Rendered| (r.lines.iter().map(text).collect::<Vec<_>>(), r.rows, r.words);
-    let rows = |t: &crate::core::ui::theme::Theme| (geometry(render(&plain(doc), 30, t, true)), geometry(crate::text::code::render(&code, "rs", 30, t)));
+    let rows = |t: &Theme| (geometry(render(&plain(doc), 30, t, true)), geometry(code::render(&code, "rs", 30, t)));
     let first = rows(&THEMES[0]);
     assert!(first.0.0.iter().any(|row| row.contains("wide")) && first.1.0.len() > code.len(), "the table and the code wrap: {first:#?}");
     for t in THEMES.iter() {
@@ -175,10 +181,10 @@ fn a_long_paragraph_renders_in_linear_time() {
 /// `render` runs within `secs` seconds. A bound on the time of a run: the first of at most three
 /// runs within it counts (AGENTS.md, Tests).
 fn in_time(what: &str, secs: u64, mut render: impl FnMut()) {
-    crate::testing::within_three_runs_now(|| {
-        let started = std::time::Instant::now();
+    testing::within_three_runs_now(|| {
+        let started = Instant::now();
         render();
-        crate::testing::over(what, started.elapsed(), std::time::Duration::from_secs(secs))
+        testing::over(what, started.elapsed(), Duration::from_secs(secs))
     });
 }
 
@@ -322,10 +328,10 @@ fn a_long_code_block_renders_its_starts_near_the_read_time() {
 
 /// The time of `f` on the CPU: the time of the wall less the wait of the thread for a CPU, so that
 /// other programs of a loaded machine do not count (as `runtime::budget::without_stalls` does).
-fn on_cpu(f: impl FnOnce()) -> std::time::Duration {
-    let (stalled, started) = (crate::runtime::budget::stalled(), std::time::Instant::now());
+fn on_cpu(f: impl FnOnce()) -> Duration {
+    let (stalled, started) = (budget::stalled(), Instant::now());
     f();
-    started.elapsed().saturating_sub(crate::runtime::budget::stalled().saturating_sub(stalled))
+    started.elapsed().saturating_sub(budget::stalled().saturating_sub(stalled))
 }
 
 /// BUDGET-1: the render of write mode (live) of `src` takes at most four times the render of read
@@ -334,12 +340,12 @@ fn on_cpu(f: impl FnOnce()) -> std::time::Duration {
 /// meets both; a live render that is not near linear is long in each run. A bound on time counts
 /// the first of at most three tries (AGENTS.md, Tests).
 fn live_near_read(src: &[(String, Mark)]) {
-    crate::testing::within_three_runs_now(|| {
-        let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
+    testing::within_three_runs_now(|| {
+        let (mut read, mut live) = (Duration::MAX, Duration::MAX);
         for _ in 0..5 {
             read = read.min(on_cpu(|| drop(render(src, 80, &THEMES[0], true))));
             live = live.min(on_cpu(|| drop(render_live(src, 80, &THEMES[0], None))));
         }
-        if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
+        if live < read * 4 + Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
     });
 }

@@ -4,18 +4,22 @@
 //! or its program is gone, and the input that waits goes with it.
 use super::screen::Shared;
 use super::teller::{Teller, Tell};
-use rustix::event::{PollFd, PollFlags, Timespec};
-use rustix::io::Errno;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::io::{Errno, fcntl_dupfd_cloexec, read, write};
 use std::os::fd::{BorrowedFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
+use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
+use std::{io as std_io, mem, thread};
+use std::thread::Builder;
+use tokio::sync::Notify;
 
 /// The input of the program: the keys, the pastes and the answers to its queries, in order.
 pub(super) type Input = Sender<Vec<u8>>;
 /// The wake of the loop, and whether the model watches the screen.
-pub(super) type Wake = (Arc<tokio::sync::Notify>, Arc<AtomicBool>);
+pub(super) type Wake = (Arc<Notify>, Arc<AtomicBool>);
 
 /// How long a thread waits for the terminal before it looks whether it still has to.
 const WAIT: Duration = Duration::from_millis(100);
@@ -37,29 +41,29 @@ pub(super) struct Threads {
 /// facts of the terminal, and the wait for its program `child`, which tells its end (ASYNC-1,
 /// ASYNC-7). The thread of the output only reads the terminal: a look at a file that hangs stops
 /// only the thread of the looks (S81-56).
-pub(super) fn start(master: &dyn portable_pty::MasterPty, (screen, last): (Arc<Shared>, Arc<Mutex<Instant>>), wake: Wake, (child, teller): (Box<dyn portable_pty::Child + Send + Sync>, Teller)) -> std::io::Result<Threads> {
-    let raw = master.as_raw_fd().ok_or_else(|| std::io::Error::other("the terminal has no file"))?;
+pub(super) fn start(master: &dyn portable_pty::MasterPty, (screen, last): (Arc<Shared>, Arc<Mutex<Instant>>), wake: Wake, (child, teller): (Box<dyn portable_pty::Child + Send + Sync>, Teller)) -> std_io::Result<Threads> {
+    let raw = master.as_raw_fd().ok_or_else(|| std_io::Error::other("the terminal has no file"))?;
     // SAFETY: `master` owns the file `raw` and keeps it open during this call; the threads get
     // copies of their own, which they close.
-    let output = rustix::io::fcntl_dupfd_cloexec(unsafe { BorrowedFd::borrow_raw(raw) }, 0)?;
+    let output = fcntl_dupfd_cloexec(unsafe { BorrowedFd::borrow_raw(raw) }, 0)?;
     // The copy shares its open file with the master, so the master does not block either (S81-45):
     // only these two threads read and write the terminal; the `Cli` uses the master for its size,
     // which neither reads nor writes.
-    rustix::fs::fcntl_setfl(&output, rustix::fs::fcntl_getfl(&output)? | rustix::fs::OFlags::NONBLOCK)?;
+    fcntl_setfl(&output, fcntl_getfl(&output)? | OFlags::NONBLOCK)?;
     let (input_file, look_file) = (output.try_clone()?, output.try_clone()?);
     let alive = Arc::new(AtomicBool::new(true));
-    let (input, queue) = std::sync::mpsc::channel();
+    let (input, queue) = mpsc::channel();
     let keeps = Arc::clone(&alive);
-    std::thread::Builder::new().name("zendo-pty-input".into()).spawn(move || write_input(&input_file, &queue, &keeps))?;
-    let (stop, stops) = std::sync::mpsc::channel();
+    Builder::new().name("zendo-pty-input".into()).spawn(move || write_input(&input_file, &queue, &keeps))?;
+    let (stop, stops) = mpsc::channel();
     let ends = teller.ender();
     let reaped = Arc::new(AtomicBool::new(false));
     let marks = Arc::clone(&reaped);
-    std::thread::Builder::new().name("zendo-pty-wait".into()).spawn(move || wait_child(child, &stops, (&ends, &marks)))?;
+    Builder::new().name("zendo-pty-wait".into()).spawn(move || wait_child(child, &stops, (&ends, &marks)))?;
     let (looked, printed, keeps) = (Arc::clone(&screen), Arc::clone(&last), Arc::clone(&alive));
-    std::thread::Builder::new().name("zendo-pty-look".into()).spawn(move || look(&look_file, (&looked, &printed), teller, &keeps))?;
+    Builder::new().name("zendo-pty-look".into()).spawn(move || look(&look_file, (&looked, &printed), teller, &keeps))?;
     let (answers, keeps) = (input.clone(), Arc::clone(&alive));
-    std::thread::Builder::new().name("zendo-pty-output".into()).spawn(move || read_output(&output, (&screen, &last), &answers, (&wake, &keeps)))?;
+    Builder::new().name("zendo-pty-output".into()).spawn(move || read_output(&output, (&screen, &last), &answers, (&wake, &keeps)))?;
     Ok(Threads { input, alive, stop, reaped })
 }
 
@@ -85,7 +89,7 @@ fn wait_child(mut child: Box<dyn portable_pty::Child + Send + Sync>, stops: &Rec
 fn wait(file: &OwnedFd, flags: PollFlags) {
     let mut fds = [PollFd::new(file, flags)];
     let limit = Timespec { tv_sec: 0, tv_nsec: i64::try_from(WAIT.as_nanos()).unwrap_or(0) };
-    let _ = rustix::event::poll(&mut fds, Some(&limit));
+    let _ = poll(&mut fds, Some(&limit));
 }
 
 /// The input goes to the terminal in order; a program that does not read holds only this thread
@@ -100,7 +104,7 @@ fn write_input(file: &OwnedFd, queue: &Receiver<Vec<u8>>, alive: &AtomicBool) {
         };
         let mut rest = &bytes[..];
         while !rest.is_empty() && alive.load(Ordering::SeqCst) {
-            match rustix::io::write(file, rest) {
+            match write(file, rest) {
                 Ok(n) => rest = &rest[n..],
                 Err(Errno::AGAIN) => wait(file, PollFlags::OUT),
                 Err(Errno::INTR) => {}
@@ -121,7 +125,7 @@ fn look(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), mut teller: 
             teller.printed(at);
         }
         teller.look(file, screen, Instant::now());
-        std::thread::sleep(WAIT);
+        thread::sleep(WAIT);
     }
 }
 
@@ -131,7 +135,7 @@ fn look(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), mut teller: 
 fn read_output(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), answers: &Input, (wake, alive): (&Wake, &AtomicBool)) {
     let mut buf = [0u8; 8192];
     while alive.load(Ordering::SeqCst) {
-        match rustix::io::read(file, &mut buf) {
+        match read(file, &mut buf) {
             Ok(0) => break,
             Ok(n) => fed(&buf[..n], (screen, last), answers, wake),
             Err(Errno::AGAIN) => wait(file, PollFlags::IN),
@@ -169,7 +173,7 @@ fn shown(bytes: &[u8], screen: &Shared, stamp: impl FnOnce()) -> Vec<u8> {
     p.process(bytes);
     p.callbacks_mut().1.feed(bytes);
     stamp();
-    std::mem::take(&mut p.callbacks_mut().0)
+    mem::take(&mut p.callbacks_mut().0)
 }
 
 #[cfg(test)]

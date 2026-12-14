@@ -4,6 +4,7 @@
 //! (CMD-32). A component (COMP-1, COMP-4): the root gives it its messages and does what it tells
 //! (COMP-3); it asks the runtime with its own command, which the root wraps in `Cmd::Codex`
 //! (COMP-5, COMP-6).
+use std::mem;
 use std::path::PathBuf;
 
 /// A start of Codex that waits: the slot of its terminal, and its first prompt (HANDOFF-5).
@@ -224,8 +225,8 @@ impl CodexTrust {
     /// record of the trust, or the check of the font recipe (TICKET-1).
     fn told(&mut self, told: Told, out: &mut Vec<Out>) {
         let waits = match told {
-            Told::Recipe { .. } => std::mem::take(&mut self.recipe_check),
-            _ => std::mem::take(&mut self.busy),
+            Told::Recipe { .. } => mem::take(&mut self.recipe_check),
+            _ => mem::take(&mut self.busy),
         };
         if !waits {
             return;
@@ -307,7 +308,7 @@ impl CodexTrust {
 
     /// Start each start of Codex that waited, in their order, with the hooks of zendo or without.
     fn start_waiting(&mut self, hooks: bool, out: &mut Vec<Out>) {
-        let starts = std::mem::take(&mut self.waiting).into_iter();
+        let starts = mem::take(&mut self.waiting).into_iter();
         out.extend(starts.map(|Start { n, prompt }| Out::Start { n, prompt, hooks }));
     }
 }

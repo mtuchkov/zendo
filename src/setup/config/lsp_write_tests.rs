@@ -1,23 +1,25 @@
 use super::{Entry, Path, PathBuf, UserConfig, with_choice, write_choice};
 use super::super::layers::Sources;
+use crate::test_folder;
+use std::fs;
 
 /// A clean folder of the test `name` with a config file `config` (none: no file) and the profile
 /// files `profiles`.
 fn files(name: &str, config: Option<&str>, profiles: &[(&str, &str)]) -> PathBuf {
-    let dir = crate::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/lsp-write-{name}-{}", crate::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("zendo/profiles")).unwrap();
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/lsp-write-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("zendo/profiles")).unwrap();
     if let Some(text) = config {
-        std::fs::write(dir.join("zendo/config.toml"), text).unwrap();
+        fs::write(dir.join("zendo/config.toml"), text).unwrap();
     }
     for (p, text) in profiles {
-        std::fs::write(dir.join(format!("zendo/profiles/{p}.toml")), text).unwrap();
+        fs::write(dir.join(format!("zendo/profiles/{p}.toml")), text).unwrap();
     }
     dir
 }
 
 fn read(path: &Path) -> String {
-    std::fs::read_to_string(path).unwrap()
+    fs::read_to_string(path).unwrap()
 }
 
 const HOME: &str = "/home/nobody-of-the-test";
@@ -79,7 +81,7 @@ fn an_entry_with_only_the_choice_keeps_its_paths() {
 #[test]
 fn a_failed_write_says_so_and_changes_nothing() {
     let dir = files("failed", None, &[]);
-    std::fs::write(dir.join("zendo/file"), "x\n").unwrap();
+    fs::write(dir.join("zendo/file"), "x\n").unwrap();
     let config = dir.join("zendo/file/config.toml");
     let error = write_choice(&dir.join("locks"), &config, &Sources::default(), "rust", Path::new("/srv/x"), true, Path::new(HOME)).unwrap_err();
     assert!(error.contains("config.toml"), "{error}");

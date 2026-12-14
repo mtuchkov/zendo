@@ -4,12 +4,20 @@
 use super::effects::run as executor_run;
 use super::frame::Screen;
 use super::send;
-use crate::core::app::{App, Msg};
-use crate::runtime::Executor;
+use crate::core::app::{App, Msg, music as app_music, step, tips as app_tips};
+use crate::core::{app, library, music as core_music, tips as core_tips, version};
 use crate::runtime::perform::Context;
+use crate::runtime::{Executor, frames};
+use crate::setup::sync::Syncer;
+use crate::{atomic, telemetry};
+use ratatui::backend::Backend;
 use ratatui::crossterm::event::{self, Event};
+use ratatui::layout::Size;
+use std::io::Write;
 use std::time::{Duration, Instant};
+use std::{mem, thread};
 use tokio::sync::mpsc;
+use tokio::sync::oneshot::Receiver;
 
 /// An input event and the time when the input thread read it: the time of its actions starts
 /// there, so the wait in the queue is in it (RESP-1).
@@ -20,7 +28,7 @@ pub struct Input {
 
 /// Terminal input runs on its own thread.
 pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
-    std::thread::spawn(move || {
+    thread::spawn(move || {
         loop {
             match event::poll(Duration::from_millis(100)) {
                 Ok(true) => match event::read() {
@@ -48,33 +56,30 @@ pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
 #[derive(smart_default::SmartDefault)]
 pub struct Start {
     /// The first commands of the core, from `app::new::init`.
-    pub first: Vec<crate::core::app::Cmd>,
+    pub first: Vec<app::Cmd>,
     /// The check for a newer zendo runs: its answer comes here.
-    pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
+    pub update: Option<Receiver<Option<String>>>,
     /// The log of the actions of the user, when the config has it on (TELEM-12).
-    pub telemetry: Option<crate::telemetry::Telemetry>,
+    pub telemetry: Option<telemetry::Telemetry>,
     /// What the exit gave up, for the terminal after it; the last sync of the notes does not run
     /// then, so that it commits no file halfway through a write (S76-5, S76-7).
     pub given_up: Option<String>,
     /// The sync of the notes repository; it stays here for its last run after the loop.
-    pub syncer: Option<crate::setup::sync::Syncer>,
+    pub syncer: Option<Syncer>,
     /// The audio output that the music of the loop opens: the one of the system. A test of the
     /// loop gives the output that plays nothing and opens at once, so that its start is the same
     /// on a machine with a sound server and on one with none (LOFI-3).
-    #[default(crate::core::music::Output::System)]
-    pub music: crate::core::music::Output,
+    #[default(core_music::Output::System)]
+    pub music: core_music::Output,
 }
 
 /// The start plays the music (LOFI-11): it opens its output `music` here, not in `init`, so tests
 /// of the core play nothing, and the tip menu starts: their commands go after the first commands
 /// of the core.
-pub(super) fn started(
-    app: &mut App,
-    music: crate::core::music::Output,
-) -> Vec<crate::core::app::Cmd> {
-    let ((), commands) = super::stepped(crate::core::app::step::run(app, |app, cmds| {
-        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(music));
-        crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
+pub(super) fn started(app: &mut App, music: core_music::Output) -> Vec<app::Cmd> {
+    let ((), commands) = super::stepped(step::run(app, |app, cmds| {
+        app_music::music_msg(app, cmds, core_music::Msg::Start(music));
+        app_tips::tips_msg(app, cmds, core_tips::Msg::Start);
     }));
     commands
 }
@@ -89,7 +94,7 @@ fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // The lock files of the documents are of the user: two zendo of two folders that write one
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.cfg.root.clone());
-    context.locks = crate::atomic::user_locks();
+    context.locks = atomic::user_locks();
     Executor::start(context, results)
 }
 
@@ -109,21 +114,17 @@ pub(super) fn begin_with(
     if let Some(update) = start.update.take() {
         tokio::spawn(async move {
             if let Ok(found) = update.await {
-                let _ = results.send(Msg::Version(crate::core::version::Msg::Found(found)));
+                let _ = results.send(Msg::Version(version::Msg::Found(found)));
             }
         });
     }
-    executor_run(&executor, std::mem::take(&mut start.first));
+    executor_run(&executor, mem::take(&mut start.first));
     executor
 }
 
 /// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
 /// protocol, so that the first fit has that size.
-pub(super) fn told_the_terminal(
-    app: &mut App,
-    executor: &Executor,
-    size: Option<ratatui::layout::Size>,
-) {
+pub(super) fn told_the_terminal(app: &mut App, executor: &Executor, size: Option<Size>) {
     if let Some(size) = size {
         send(
             app,
@@ -148,12 +149,12 @@ pub(super) fn told_the_terminal(
 pub(super) fn open_screen<B>(
     (term, out, hold): (
         ratatui::Terminal<B>,
-        impl std::io::Write + Send + 'static,
-        crate::runtime::frames::Hold,
+        impl Write + Send + 'static,
+        frames::Hold,
     ),
 ) -> Screen
 where
-    B: ratatui::backend::Backend + Send + 'static,
+    B: Backend + Send + 'static,
     B::Error: 'static,
 {
     let screen = Screen::new(term, out, hold);
@@ -167,9 +168,7 @@ pub(super) fn tell_the_sync(start: &Start, results: &mpsc::UnboundedSender<Msg>)
     if let Some(syncer) = &start.syncer {
         let told = results.clone();
         syncer.tell(Box::new(move |label| {
-            drop(told.send(Msg::Docs(crate::core::docs::News::Library(
-                crate::core::library::News::Sync(label),
-            ))))
+            drop(told.send(Msg::docs(library::News::Sync(label))))
         }));
     }
 }

@@ -1,5 +1,8 @@
 //! Backgrounds: the cursor line, the selection, and the area past the word limit.
 use super::{App, Block, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, delta, markdown};
+use crate::core::app::info;
+use crate::keys::Pane;
+use crate::text::editor;
 
 /// From the row of the word after the limit down, the whole pane is slightly red; the left margin
 /// says why, and how to split the document.
@@ -15,14 +18,14 @@ pub(crate) fn draw_over_limit(f: &mut Frame, app: &App, fr: &Cache, t: &Theme, a
         return;
     }
     let w = (margin - 3) as usize;
-    let key = app.keys.first(crate::keys::Pane::Read, "split");
+    let key = app.keys.first(Pane::Read, "split");
     let text = vec![
         Line::styled(format!("{} words", fr.word_count), Style::new().fg(t.del).add_modifier(Modifier::BOLD)),
         Line::styled(format!("over {}", fr.word_limit), Style::new().fg(t.del)),
         Line::raw(""),
     ];
     let mut text = text;
-    text.extend(markdown::wrap(vec![Span::styled(format!("{key} split it with {}, keep the altitude", crate::core::app::info::names(app).agent), Style::new().fg(t.dim))], w, "", ""));
+    text.extend(markdown::wrap(vec![Span::styled(format!("{key} split it with {}, keep the altitude", info::names(app).agent), Style::new().fg(t.dim))], w, "", ""));
     let h = (text.len() as u16).min(area.bottom() - y0);
     f.render_widget(Paragraph::new(text), Rect { x: area.x + 1, y: y0, width: margin - 2, height: h });
 }
@@ -56,7 +59,7 @@ pub(crate) fn paint_marks(l: Line<'static>, row: usize, marks: &[Mark], t: &Them
 pub(crate) fn chars_of_cells(l: &Line, from: usize, to: usize) -> (usize, usize) {
     let mut x = 0;
     let ends: Vec<usize> = l.spans.iter().flat_map(|s| s.content.chars()).map(|c| {
-        x += crate::text::editor::char_width(c);
+        x += editor::char_width(c);
         x
     }).collect();
     let at = |cell: usize| ends.iter().take_while(|end| **end <= cell).count();

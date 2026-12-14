@@ -1,10 +1,11 @@
 //! The path of the zendo program.
+use std::env;
 use std::path::{Path, PathBuf};
 
 /// The path of this program. When an upgrade replaced the file while zendo runs, Linux names the
 /// old file "<path> (deleted)"; the path is then the one of the new file.
 pub fn exe() -> Option<PathBuf> {
-    std::env::current_exe().ok().map(|p| live(&p))
+    env::current_exe().ok().map(|p| live(&p))
 }
 
 /// `path`, or, when `path` does not exist, `path` without the mark " (deleted)".

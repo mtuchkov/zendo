@@ -1,11 +1,19 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
 use super::{App, Commands, Focus, Mode, MouseButton, MouseEventKind, Overlay, Pass, Pointed, PointerMsg, Rect, Region, SESSIONS, Selection, TabMsg, Target, overlays};
+use crate::core::{agent, docs, editor, fonts as core_fonts, jobs, key_seq, recaps, terms_io, ui};
+use crate::core::app::{ChipMove, chip_keys, cmd, count, delta, events, files_apply, find, fit, float, fonts as app_fonts, input, jumps, music, note_tabs, pointer, read as app_read, rekey, selection, side_info, steps, tasks, terminal_mouse, transcript_mouse, tree, undo, work};
+use crate::core::app::chip_keys::tools;
+use crate::core::app::cli::codex_keys;
+use crate::core::chat_input::window;
+use crate::core::editor::read as editor_read;
+use crate::keys::Pane;
+use crate::text::select;
 
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and
 /// the sequence of keys that waits drops (NAV-19).
 fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
-    app.key_seq.update(crate::core::key_seq::Msg::Drop, &app.keys);
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
+    app.key_seq.update(key_seq::Msg::Drop, &app.keys);
+    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(app.now.instant))));
     app.tab_run.update(TabMsg::End);
 }
 
@@ -34,20 +42,20 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         if !p.on(&Target::Float) {
             return;
         }
-    } else if crate::core::app::terminal_mouse::mouse_to_program(app, cmds, &p) {
+    } else if terminal_mouse::mouse_to_program(app, cmds, &p) {
         return;
     } else if let Some(n) = app.agent.cli().view() {
-        return crate::core::app::terminal_mouse::mouse_cli(app, cmds, n, &p);
+        return terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
-        MouseEventKind::Down(MouseButton::Left) if crate::core::app::jumps::click_back(app, cmds, &p) || start_drag(app, cmds, &p) => {}
+        MouseEventKind::Down(MouseButton::Left) if jumps::click_back(app, cmds, &p) || start_drag(app, cmds, &p) => {}
         MouseEventKind::Down(MouseButton::Left) => {
             click(app, cmds, &p);
-            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Hold(p.mods));
+            pointer::pointer_msg(app, cmds, PointerMsg::Hold(p.mods));
         }
         // A drag moves a pane edge in the grab, else the selection (PANES-10).
-        MouseEventKind::Drag(MouseButton::Left) => crate::core::app::selection::drag_selection(app, cmds, &p),
-        MouseEventKind::Up(MouseButton::Left) => crate::core::app::selection::end_selection(app, cmds, p.mods),
+        MouseEventKind::Drag(MouseButton::Left) => selection::drag_selection(app, cmds, &p),
+        MouseEventKind::Up(MouseButton::Left) => selection::end_selection(app, cmds, p.mods),
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp),
         _ => {}
     }
@@ -63,15 +71,15 @@ fn overlay_mouse(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
     match top {
         Overlay::Help if off => app.overlays.update(overlays::Msg::Close(Overlay::Help)),
-        Overlay::Find if off => crate::core::app::find::close_find(app, cmds),
+        Overlay::Find if off => find::close_find(app, cmds),
         // A click off the float closes it, as `esc` does (PANES-47).
-        Overlay::Float if off => crate::core::app::float::close_float(app, cmds),
+        Overlay::Float if off => float::close_float(app, cmds),
         // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
-        Overlay::ChipView => wheel_rows(p).into_iter().for_each(|by| crate::core::app::chip_keys::scroll_chip_view(app, cmds, crate::core::app::ChipMove::Rows(by))),
+        Overlay::ChipView => wheel_rows(p).into_iter().for_each(|by| chip_keys::scroll_chip_view(app, cmds, ChipMove::Rows(by))),
         // The wheel moves the list of the changes of the question of a backup (S77-3).
         Overlay::Conflict if !down => wheel_rows(p).into_iter().for_each(|by| super::conflict::scroll_conflict(app, cmds, by)),
         // The wheel over the list of the find panel moves its selection.
-        Overlay::Find if !down && p.on(&Target::FindList) && wheel_rows(p).is_some() => crate::core::app::find::wheel_find(app, cmds, wheel_rows(p) == Some(-1)),
+        Overlay::Find if !down && p.on(&Target::FindList) && wheel_rows(p).is_some() => find::wheel_find(app, cmds, wheel_rows(p) == Some(-1)),
         Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => return false,
         _ if !down => {}
         question => click_question(app, cmds, question, p),
@@ -81,16 +89,16 @@ fn overlay_mouse(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 
 /// A click while a question is the top overlay: only its buttons count.
 fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Pointed) {
-    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+    pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     match question {
         Overlay::Tips => super::tips::click_tips(app, cmds, p),
-        Overlay::KeyFloat => crate::core::app::rekey::click_key_float(app, cmds, p),
-        Overlay::MusicQuestion => crate::core::app::music::click_music(app, cmds, p),
+        Overlay::KeyFloat => rekey::click_key_float(app, cmds, p),
+        Overlay::MusicQuestion => music::click_music(app, cmds, p),
         Overlay::WatchLimit => super::watch_limit::click_watch_limit(app, cmds, p),
         Overlay::BasePick => super::base_pick::click_window(app, cmds, p),
         Overlay::Conflict => super::conflict::click_conflict(app, cmds, p),
-        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => crate::core::app::cli::codex_keys::click(app, cmds, question, p),
-        _ => crate::core::app::undo::click_external_question(app, cmds, p),
+        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => codex_keys::click(app, cmds, question, p),
+        _ => undo::click_external_question(app, cmds, p),
     }
 }
 
@@ -111,15 +119,15 @@ pub fn pane_key(f: Focus) -> Option<&'static str> {
 /// Change a pane width by `by` columns, from its width on the screen.
 pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
     let Some(key) = pane_key(pane) else { return };
-    let now = crate::core::ui::layout(app, Pass::Front).pane(pane).map_or(40, |area| area.width);
+    let now = ui::layout(app, Pass::Front).pane(pane).map_or(40, |area| area.width);
     let w = (now as i32 + by).clamp(20, max_width(app, pane) as i32) as u16;
     app.state.widths.insert(key.into(), w);
-    crate::core::app::cmd::save_state(app, cmds);
+    cmd::save_state(app, cmds);
 }
 
 /// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.
 fn max_width(app: &App, pane: Focus) -> u16 {
-    let lay = crate::core::ui::layout(app, Pass::Front);
+    let lay = ui::layout(app, Pass::Front);
     let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
     let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
     let note = if lay.pane(Focus::Note).is_some() { 50 } else { 0 };
@@ -130,11 +138,11 @@ fn max_width(app: &App, pane: Focus) -> u16 {
 /// when it did (PANES-10). The drag changes the width that the pane has now.
 fn start_drag(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
-    let lay = crate::core::ui::layout(app, Pass::Front);
+    let lay = ui::layout(app, Pass::Front);
     let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
     // The note fills the rest: resize the other pane of the edge.
     let grab = if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) };
-    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Grab(grab));
+    pointer::pointer_msg(app, cmds, PointerMsg::Grab(grab));
     true
 }
 
@@ -149,17 +157,17 @@ pub(crate) fn drag_to(app: &mut App, pane: Focus, w: i32) {
 fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     if let Some(v) = p.find(|t| if let Target::TreeView(v) = t { Some(*v) } else { None }) {
         app.focus = Focus::Tree;
-        crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Tree, "view");
-        crate::core::app::tree::show_tree_view(app, cmds, v);
+        count::did_by_mouse(app, cmds, Pane::Tree, "view");
+        tree::show_tree_view(app, cmds, v);
     } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
-        crate::core::app::tree::fold_all(app, cmds, open);
+        tree::fold_all(app, cmds, open);
     } else if let Some(to) = p.find(|t| if let Target::TreeMove(to) = t { Some(to.clone()) } else { None }) {
         // FILES-86: `[→]` selects and opens the new place of a move; `[←]` selects the old one.
-        crate::core::app::tree::go_to(app, cmds, to);
+        tree::go_to(app, cmds, to);
     } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
         super::tree::select_row(app, cmds, i);
-        crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Tree, "preview");
-        crate::core::app::tree::tree_activate(app, cmds, false);
+        count::did_by_mouse(app, cmds, Pane::Tree, "preview");
+        tree::tree_activate(app, cmds, false);
     } else {
         return false;
     }
@@ -168,16 +176,16 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 
 /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
 fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-    crate::core::app::chip_keys::tools::click(app, cmds, p.on(&Target::DocLine));
-    if app.picker.open() && crate::core::app::fonts::click_font_list(app, cmds, p) {
+    pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+    tools::click(app, cmds, p.on(&Target::DocLine));
+    if app.picker.open() && app_fonts::click_font_list(app, cmds, p) {
         return;
     }
     if app.picker.open() && p.on(&Target::FontButton) {
-        crate::core::app::fonts::fonts_msg(app, cmds, crate::core::fonts::Msg::Open);
+        app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Open);
         return;
     }
-    if super::base_pick::click(app, cmds, p) || crate::core::app::rekey::click_key(app, cmds, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
+    if super::base_pick::click(app, cmds, p) || rekey::click_key(app, cmds, p) || note_tabs::click_tab(app, cmds, p) {
         return;
     }
     focus_pane_at(app, cmds, p);
@@ -186,13 +194,13 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
     if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
         app.focus = Focus::Claude;
-        return crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::ClickChip { label, at: app.now.instant });
+        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickChip { label, at: app.now.instant });
     }
     if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
-        return crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::ClickMessage { content, at: app.now.instant });
+        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickMessage { content, at: app.now.instant });
     }
     if p.on(&Target::DocLine) {
-        return crate::core::app::chip_keys::tools::doc_msg(app, cmds, true);
+        return tools::doc_msg(app, cmds, true);
     }
     if click_tree(app, cmds, p) {
         return;
@@ -203,21 +211,21 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return;
     }
     // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
-    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y))));
+    pointer::pointer_msg(app, cmds, PointerMsg::Press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y))));
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
-    if region == Region::Note && crate::core::app::tasks::click_task(app, cmds, dy, dx) {
-        crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-        return crate::core::app::work::interact(app, cmds, 1);
+    if region == Region::Note && tasks::click_task(app, cmds, dy, dx) {
+        pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+        return work::interact(app, cmds, 1);
     }
     match region {
         Region::Panel if app.focus == Focus::Claude && app.agent.cli().pane().is_none() => {
-            crate::core::app::transcript_mouse::click_rows(app, cmds, dy, usize::from(at.height), dx);
-            crate::core::app::steps::click_step(app, cmds);
+            transcript_mouse::click_rows(app, cmds, dy, usize::from(at.height), dx);
+            steps::click_step(app, cmds);
         }
         // A press in the hover starts a selection of its text (NAV-14).
         Region::Panel | Region::Hover => {}
         Region::Note if super::info::reads(app, Pass::Front) => place_reader(app, cmds, dy, dx),
-        _ => crate::core::app::work::interact(app, cmds, 1),
+        _ => work::interact(app, cmds, 1),
     }
 }
 
@@ -228,32 +236,32 @@ fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return;
     }
     if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
-        crate::core::app::input::focus_on(app, cmds, pane);
+        input::focus_on(app, cmds, pane);
     }
 }
 
 /// A click in the note in read mode: the cursor goes to the char under the pointer.
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
-    crate::core::app::work::interact(app, cmds, 1);
+    work::interact(app, cmds, 1);
     let at = app.docs.writer().view().scroll() + dy;
-    if crate::core::app::read::click_annotation(app, cmds, at) {
+    if app_read::click_annotation(app, cmds, at) {
         return;
     }
-    let row = crate::core::app::fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
+    let row = fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(editor_read::Msg::Place { row: at, col: select::col_at(&row, dx) }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(editor_read::Msg::Unselect));
 }
 
 /// The wheel scrolls the pane under the pointer; a drag in the transcript keeps its selection.
 fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
-    let n = crate::core::app::pointer::scroll_lines(app, cmds);
+    let n = pointer::scroll_lines(app, cmds);
     if super::code_nav::hover::wheel(app, cmds, p, up, n) {
         return;
     }
-    if crate::core::app::transcript_mouse::wheel_drag(app, cmds, up, n) {
+    if transcript_mouse::wheel_drag(app, cmds, up, n) {
         return;
     }
-    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+    pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
         super::tree::scroll(app, cmds, up, n);
         return;
@@ -262,17 +270,17 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.cli().pane().is_some() => {
             let n = app.agent.cli().pane().unwrap_or_default();
-            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up }));
+            events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Scroll { n, up }));
         }
-        Some(Region::Panel) => crate::core::app::transcript_mouse::wheel_rows(app, cmds, up, n),
+        Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {
-            crate::core::app::delta::scroll(app, cmds, up, n);
+            delta::scroll(app, cmds, up, n);
         }
         Some(Region::Note) if app.docs.writer().mode() == Mode::Write => {
-            let width = crate::core::app::fit::text_width(app);
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -(n as isize) } else { n as isize }, width }));
+            let width = fit::text_width(app);
+            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Vertical { delta: if up { -(n as isize) } else { n as isize }, width }));
         }
-        Some(Region::Note) => crate::core::app::read::wheel(app, cmds, up, n),
+        Some(Region::Note) => app_read::wheel(app, cmds, up, n),
         Some(Region::Hover) | None => {}
     }
 }

@@ -1,14 +1,17 @@
 //! The change of a file of the settings: the config, a profile file, the keymap, the recipes of
 //! the fonts. The read, the edit and the write in place are under one lock (`atomic::update`, ADR
 //! 0029, WRITE-17), and a failure says what failed and the step for the user (FAIL-6).
-use std::io;
+use std::{fs as std_fs, io, iter};
 use std::path::{Path, PathBuf};
+use crate::atomic;
+use crate::setup::fonts::recipe::Recipes;
+use std::collections::BTreeSet;
 
 /// Changes the file `path` with `edit` under its lock in `locks` (`atomic::update`): `edit` gets
 /// the bytes of the file (none when it is not there) and gives the new bytes, or none for no
 /// write.
 pub(crate) fn change_file(locks: &Path, path: &Path, edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, String>) -> Result<(), String> {
-    crate::atomic::update(locks, path, edit).map_err(|e| failure(locks, path, &e))?
+    atomic::update(locks, path, edit).map_err(|e| failure(locks, path, &e))?
 }
 
 /// The head of a new overrides file (REPO-1, REPO-3).
@@ -34,7 +37,7 @@ pub(super) fn no_file(path: &Path) -> Result<(), String> {
 /// config and the profile files, whose folder is the folder of zendo.
 pub(crate) fn change_in_folder(locks: &Path, path: &Path, edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, String>) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir).map_err(|e| failure(locks, path, &e))?;
+        std_fs::create_dir_all(dir).map_err(|e| failure(locks, path, &e))?;
     }
     change_file(locks, path, edit)
 }
@@ -45,7 +48,7 @@ pub(crate) fn change_in_folder(locks: &Path, path: &Path, edit: impl FnOnce(Opti
 /// system denies the user the write of its folder, whatever the mode bits say (A3R-14).
 pub fn failure(locks: &Path, path: &Path, error: &io::Error) -> String {
     let file = path.display();
-    let backup = crate::atomic::backup_for(path);
+    let backup = atomic::backup_for(path);
     let folder = backup.parent().unwrap_or(Path::new("."));
     match error.kind() {
         io::ErrorKind::WouldBlock => format!("cannot write {file}: a second zendo holds its lock and writes it now: wait until it saves, or close it, then try again"),
@@ -61,8 +64,8 @@ pub fn failure(locks: &Path, path: &Path, error: &io::Error) -> String {
 /// FAIL-7): the message names the two files and the step for the user (FAIL-6). zendo does not
 /// write the file while the backup is there (WRITE-26), and no editor of zendo opens these files.
 pub fn left_backup(path: &Path) -> Option<String> {
-    let backup = crate::atomic::backup_for(path);
-    std::fs::symlink_metadata(&backup).ok()?;
+    let backup = atomic::backup_for(path);
+    std_fs::symlink_metadata(&backup).ok()?;
     let (file, kept) = (path.display(), backup.display());
     Some(format!("{kept} holds the text of {file} from before a write of zendo that did not end, and zendo does not write {file} while it is there: compare the two files, keep the text that you want in {file}, then delete {kept}"))
 }
@@ -84,7 +87,7 @@ pub fn left_backups(locks: &Path, config: &Path) -> Vec<String> {
 /// is held, so that a write that ends in between is not reported (A3R-15). A test runs `between`
 /// after the try. A lock folder that does not work hides no backup.
 pub(super) fn left_of(locks: &Path, file: &Path, between: &dyn Fn()) -> Option<String> {
-    let lock = crate::atomic::try_lock(locks, file);
+    let lock = atomic::try_lock(locks, file);
     between();
     if matches!(lock, Ok(None)) {
         return None;
@@ -94,23 +97,23 @@ pub(super) fn left_of(locks: &Path, file: &Path, between: &dyn Fn()) -> Option<S
 
 /// The settings files of the folder `folder`, the profile files or the overrides files of the
 /// profiles, also one of which only the backup `name~~` is there.
-fn toml_files(folder: &Path) -> std::collections::BTreeSet<PathBuf> {
-    let names = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+fn toml_files(folder: &Path) -> BTreeSet<PathBuf> {
+    let names = std_fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
     names.map(|n| n.strip_suffix("~~").map(str::to_string).unwrap_or(n)).filter(|n| n.ends_with(".toml")).map(|n| folder.join(n)).collect()
 }
 
 /// The recipes of the fonts beside the config, and the files that they write.
 fn recipe_files(config: &Path) -> Vec<PathBuf> {
     let recipes = config.with_file_name("terminal-fonts.toml");
-    let written = crate::setup::fonts::recipe::Recipes::load(&recipes).map(|r| r.files()).unwrap_or_default();
-    std::iter::once(recipes).chain(written).collect()
+    let written = Recipes::load(&recipes).map(|r| r.files()).unwrap_or_default();
+    iter::once(recipes).chain(written).collect()
 }
 
 /// The system denies the user the write of the folder `dir`: no access, no permission, or a file
 /// system that is read only. The access of the user decides, not the mode bits (A3R-14).
 fn denied(dir: &Path) -> bool {
-    use rustix::{fs::{Access, AtFlags, CWD}, io::Errno};
-    rustix::fs::accessat(CWD, dir, Access::WRITE_OK, AtFlags::EACCESS).is_err_and(|e| matches!(e, Errno::ACCESS | Errno::PERM | Errno::ROFS))
+    use rustix::{fs::{Access, AtFlags, CWD, accessat}, io::Errno};
+    accessat(CWD, dir, Access::WRITE_OK, AtFlags::EACCESS).is_err_and(|e| matches!(e, Errno::ACCESS | Errno::PERM | Errno::ROFS))
 }
 
 #[cfg(test)]

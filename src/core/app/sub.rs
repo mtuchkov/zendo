@@ -3,6 +3,12 @@
 //! of a subscription that is gone, and the sources push their events as messages: the core
 //! does not poll (SUB-1, SUB-2, SUB-3).
 use super::{App, BoardWatch, PathBuf};
+use crate::core::app::{
+    background, board, branch, files, lsp as app_lsp, syntax_question, tree as app_tree,
+};
+use crate::core::lsp as core_lsp;
+use crate::docs::{disk, tree as docs_tree};
+use std::iter;
 
 /// One source of events. Its kind is its identity (SUB-4); what it holds tells the source what
 /// to watch, and can change while the source runs.
@@ -10,7 +16,7 @@ use super::{App, BoardWatch, PathBuf};
 pub enum Sub {
     /// The facts of the disk beside the documents: the source looks once a second, and tells
     /// when what it sees is different.
-    Disk(crate::docs::disk::Look),
+    Disk(disk::Look),
     /// The scans of the process tree, once a second, with the groups whose end the model waits
     /// for (ADR 0023).
     Procs(Vec<u32>),
@@ -22,10 +28,10 @@ pub enum Sub {
     Board(BoardWatch),
     /// The files of the open tree: the source does the scan again from time to time, and tells
     /// when the result is different.
-    Tree(crate::docs::tree::Scan),
+    Tree(docs_tree::Scan),
     /// A language server of a checkout, while the core wants it to run: a new start is a new
     /// subscription (LSP-16). Its events come as messages.
-    Lsp(crate::core::lsp::Wanted),
+    Lsp(core_lsp::Wanted),
     /// The plugin folder of the syntaxes: the source tells when a syntax comes or changes there
     /// (SYNTAX-5).
     Syntaxes(PathBuf),
@@ -33,19 +39,16 @@ pub enum Sub {
 
 /// What the core listens to now.
 pub fn subscriptions(app: &App) -> Vec<Sub> {
-    let disk = Sub::Disk(crate::core::app::files::look(
-        app,
-        crate::core::app::branch::branch_paths(app),
-    ));
+    let disk = Sub::Disk(files::look(app, branch::branch_paths(app)));
     let screens = app.agent.cli().shown().map(Sub::Pty);
-    let tree = crate::core::app::tree::tree_sub(app);
-    let syntaxes = Sub::Syntaxes(crate::core::app::syntax_question::plugins(app));
-    std::iter::once(disk)
-        .chain(std::iter::once(syntaxes))
-        .chain(crate::core::app::background::background_sub(app))
-        .chain(crate::core::app::board::board_sub(app))
+    let tree = app_tree::tree_sub(app);
+    let syntaxes = Sub::Syntaxes(syntax_question::plugins(app));
+    iter::once(disk)
+        .chain(iter::once(syntaxes))
+        .chain(background::background_sub(app))
+        .chain(board::board_sub(app))
         .chain(tree)
         .chain(screens)
-        .chain(crate::core::app::lsp::subs(app))
+        .chain(app_lsp::subs(app))
         .collect()
 }

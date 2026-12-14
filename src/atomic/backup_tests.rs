@@ -6,11 +6,16 @@ use crate::atomic::{lock, try_lock};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use crate::atomic;
+use crate::runtime::test_folder;
+use std::panic;
+use std::os::unix::fs as unix_fs;
+use std::panic::AssertUnwindSafe;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
 fn dirs(name: &str) -> (PathBuf, PathBuf) {
-    let top = crate::runtime::test_folder::temp(&format!("zendo-backup-{name}"));
+    let top = test_folder::temp(&format!("zendo-backup-{name}"));
     let _ = fs::remove_dir_all(&top);
     fs::create_dir_all(top.join("files")).unwrap();
     (top.join("files"), top.join("locks"))
@@ -24,7 +29,7 @@ fn file(name: &str) -> (PathBuf, PathBuf) {
 }
 
 fn backup(path: &Path) -> PathBuf {
-    crate::atomic::backup_of(path)
+    atomic::backup_of(path)
 }
 
 /// A disk that stops zendo during its step number `at`, from 0: a write of that step puts half of
@@ -50,7 +55,7 @@ fn stops_at_each_step(path: &Path, locks: &Path, start: impl Fn(), act: impl Fn(
     for at in 0.. {
         start();
         let stop = stops_at(at);
-        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act(&lock(locks, path).unwrap(), &stop)));
+        let ran = panic::catch_unwind(AssertUnwindSafe(|| act(&lock(locks, path).unwrap(), &stop)));
         check(&format!("a stop at step {at}"));
         if let Ok(done) = ran {
             done.unwrap();
@@ -198,8 +203,8 @@ fn the_backup_of_a_link_is_beside_its_target() {
     let away = path.parent().unwrap().join("away");
     fs::create_dir_all(&away).unwrap();
     let link = away.join("link.md");
-    std::os::unix::fs::symlink(&path, &link).unwrap();
-    assert_eq!(crate::atomic::backup_for(&link), backup(&fs::canonicalize(&path).unwrap()));
+    unix_fs::symlink(&path, &link).unwrap();
+    assert_eq!(atomic::backup_for(&link), backup(&fs::canonicalize(&path).unwrap()));
 }
 
 // WRITE-19, WRITE-30 (S74-18, m11): a file system with no links gets the backup by a rename,
@@ -225,7 +230,7 @@ fn with_no_links_the_backup_comes_by_a_rename() {
 fn the_look_of_a_busy_file_does_not_wait() {
     let (path, locks) = file("try-fast");
     let _held = lock(&locks, &path).unwrap();
-    let before = crate::atomic::pauses();
+    let before = atomic::pauses();
     assert!(try_lock(&locks, &path).unwrap().is_none());
-    assert_eq!(crate::atomic::pauses(), before, "the look paused for a second try");
+    assert_eq!(atomic::pauses(), before, "the look paused for a second try");
 }

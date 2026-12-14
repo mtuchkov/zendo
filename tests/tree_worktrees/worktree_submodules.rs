@@ -2,14 +2,16 @@
 //! the submodule that the base records (FILES-111 to FILES-114), in real git repositories.
 
 use std::path::{Path, PathBuf};
-use zendo::docs::tree::ChangeKind;
+use zendo::docs::tree::{ChangeKind, worktree};
 use zendo::docs::tree::base::Rev;
 use zendo::runtime::tree_git::changes;
 use zendo::runtime::tree_git_read::{read_at, read_head};
+use std::{env, fs, process};
+use zendo::runtime::test_folder;
 
 /// Run git in `dir`, as a test user; file URLs of submodules are allowed.
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = process::Command::new("git")
         .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always"])
         .args(args)
         .current_dir(dir)
@@ -20,14 +22,14 @@ fn git(dir: &Path, args: &[&str]) -> String {
 }
 
 fn write(p: PathBuf, text: &str) {
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    std::fs::write(p, text).unwrap();
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, text).unwrap();
 }
 
 /// A repository `name` in `top` with one commit of `files`.
 fn origin(top: &Path, name: &str, files: &[(&str, &str)]) -> PathBuf {
     let d = top.join(name);
-    std::fs::create_dir_all(&d).unwrap();
+    fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     files.iter().for_each(|(rel, text)| write(d.join(rel), text));
     git(&d, &["add", "."]);
@@ -42,9 +44,9 @@ fn origin(top: &Path, name: &str, files: &[(&str, &str)]) -> PathBuf {
 /// submodule `fresh`, recorded. The folder of the test is its own, and a run that stopped before
 /// leaves nothing behind.
 fn repo(name: &str) -> PathBuf {
-    let top = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-wt-sub-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&top);
-    std::fs::create_dir_all(&top).unwrap();
+    let top = test_folder::own(env::temp_dir().join(format!("zendo-wt-sub-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&top);
+    fs::create_dir_all(&top).unwrap();
     let inner = origin(&top, "inner", &[("i.txt", "i\n")]);
     let lib = origin(&top, "lib", &[("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c, a text that git takes for the same file after a move\n")]);
     git(&lib, &["submodule", "add", "-q", inner.to_str().unwrap(), "inner"]);
@@ -70,7 +72,7 @@ fn repo(name: &str) -> PathBuf {
     d
 }
 
-fn kinds(found: &[zendo::docs::tree::worktree::Change]) -> Vec<(String, ChangeKind)> {
+fn kinds(found: &[worktree::Change]) -> Vec<(String, ChangeKind)> {
     found.iter().map(|c| (c.rel.display().to_string(), c.kind.clone())).collect()
 }
 
@@ -95,7 +97,7 @@ fn a_submodule_lists_its_files_against_the_commit_of_the_base() {
             ("lib/n.txt".into(), ChangeKind::Added),
         ]
     );
-    let _ = std::fs::remove_dir_all(d.parent().unwrap());
+    let _ = fs::remove_dir_all(d.parent().unwrap());
 }
 
 // FILES-112: the delta of a file of a submodule reads the file at the commit of the submodule that
@@ -110,5 +112,5 @@ fn the_delta_of_a_file_of_a_submodule_reads_the_recorded_commit() {
     assert_eq!(read_head(&d, "lib/a.txt").text.as_deref(), Some("a\nrecorded\n"), "git HEAD records the first commit of lib");
     assert_eq!(at(Rev::MergeBase(Some("main".into())), "fresh/f.txt"), None, "FILES-114: main has no fresh");
     assert_eq!(read_at(&d, "lib/a.txt", &Rev::MergeBase(Some("main".into()))).said.unread, None);
-    let _ = std::fs::remove_dir_all(d.parent().unwrap());
+    let _ = fs::remove_dir_all(d.parent().unwrap());
 }

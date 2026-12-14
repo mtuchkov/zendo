@@ -4,15 +4,20 @@ use super::super::repo_file::hash;
 use super::super::trust::{Command, Owner, Terminal, run_env};
 use super::super::{AgentEnv, UserConfig};
 use std::path::{Path, PathBuf};
+use crate::atomic;
+use crate::repo::tests;
+use crate::runtime::test_folder;
+use std::{env, fs as std_fs};
+use std::os::unix::fs as unix_fs;
 
 /// A clean folder of the test `name` with a repository at `main`, outside every other repository:
 /// what an interrupted run left goes first.
 fn fresh(name: &str) -> (PathBuf, PathBuf) {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-consent-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("home/.zendo")).unwrap();
-    let dir = std::fs::canonicalize(&dir).unwrap();
-    crate::repo::tests::make_repo(&dir.join("main"));
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-consent-{name}-{}", test_folder::tag())));
+    let _ = std_fs::remove_dir_all(&dir);
+    std_fs::create_dir_all(dir.join("home/.zendo")).unwrap();
+    let dir = std_fs::canonicalize(&dir).unwrap();
+    tests::make_repo(&dir.join("main"));
     (dir.clone(), dir.join("main"))
 }
 
@@ -46,14 +51,14 @@ const DOCTOR: Command = Command { checks: true, saves: false };
 #[test]
 fn a_new_repository_file_asks_and_a_change_asks_again() {
     let (t, main) = fresh("asks");
-    std::fs::write(config(&t), trust(&t)).unwrap();
-    std::fs::write(main.join("zendo.toml"), "width = 90\n[env]\nA = \"1\"\n").unwrap();
+    std_fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n[env]\nA = \"1\"\n").unwrap();
     let (_, width, asked) = start(&t, &main, ZENDO, Some("y\n"));
     assert!(asked.contains(&format!("zendo.toml of {} sets width, env. Use these settings? [y/n/never]", main.display())), "{asked}");
     assert_eq!(width, Some(90));
     let (_, width, asked) = start(&t, &main, ZENDO, Some(""));
     assert_eq!((width, asked.as_str()), (Some(90), ""), "the record of the content: no question");
-    std::fs::write(main.join("zendo.toml"), "width = 95\n").unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 95\n").unwrap();
     let (_, width, asked) = start(&t, &main, ZENDO, Some("never\n"));
     assert!(asked.contains("[y/n/never]"), "a new content asks again: {asked}");
     assert_eq!(width, None);
@@ -67,12 +72,12 @@ fn a_new_repository_file_asks_and_a_change_asks_again() {
 #[test]
 fn another_answer_goes_on_without_the_file() {
     let (t, main) = fresh("no");
-    std::fs::write(config(&t), trust(&t)).unwrap();
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     for answer in ["n\n", "\n", "maybe\n"] {
         let (_, width, asked) = start(&t, &main, ZENDO, Some(answer));
         assert_eq!((width, asked.contains("[y/n/never]")), (None, true), "{answer:?}");
-        assert_eq!(std::fs::read_to_string(config(&t)).unwrap(), trust(&t));
+        assert_eq!(std_fs::read_to_string(config(&t)).unwrap(), trust(&t));
     }
 }
 
@@ -80,15 +85,15 @@ fn another_answer_goes_on_without_the_file() {
 #[test]
 fn no_terminal_goes_without_the_repository_file() {
     let (t, main) = fresh("no-terminal");
-    std::fs::write(config(&t), trust(&t)).unwrap();
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     for cmd in [ZENDO, DOCTOR] {
         let (env, width, _) = start(&t, &main, cmd, None);
         assert_eq!(width, None);
         let said = env.problems.iter().find(|p| p.contains(&main.join("zendo.toml").display().to_string())).cloned().unwrap_or_default();
         assert!(said.contains("terminal") && said.contains("without it"), "{:?}", env.problems);
     }
-    assert_eq!(std::fs::read_to_string(config(&t)).unwrap(), trust(&t));
+    assert_eq!(std_fs::read_to_string(config(&t)).unwrap(), trust(&t));
 }
 
 // REPO-14, CMD-14: `an answer without a record counts for the run`: `zendo doctor` without `--fix`,
@@ -97,19 +102,19 @@ fn no_terminal_goes_without_the_repository_file() {
 #[test]
 fn an_answer_without_a_record_counts_for_the_run() {
     let (t, main) = fresh("this-run");
-    std::fs::write(config(&t), trust(&t)).unwrap();
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let (env, width, said) = start(&t, &main, DOCTOR, Some("y\n"));
     assert_eq!((width, env.repo.map(|r| r.allowed)), (Some(90), Some(vec![hash(b"width = 90\n")])));
     assert!(said.contains("counts for this run only"), "{said}");
-    assert_eq!(std::fs::read_to_string(config(&t)).unwrap(), trust(&t), "doctor writes no file");
+    assert_eq!(std_fs::read_to_string(config(&t)).unwrap(), trust(&t), "doctor writes no file");
     // A list in a form that zendo does not write: the config stays.
     let odd = format!("{}repo_consents = 5\n", trust(&t));
-    std::fs::write(config(&t), &odd).unwrap();
+    std_fs::write(config(&t), &odd).unwrap();
     let (_, width, said) = start(&t, &main, ZENDO, Some("y\n"));
     assert_eq!(width, Some(90));
     assert!(said.contains("counts for this run only"), "{said}");
-    assert_eq!(std::fs::read_to_string(config(&t)).unwrap(), odd);
+    assert_eq!(std_fs::read_to_string(config(&t)).unwrap(), odd);
 }
 
 // REPO-5: the record of a new consent replaces the record of the user for the folder, and changes
@@ -117,16 +122,16 @@ fn an_answer_without_a_record_counts_for_the_run() {
 #[test]
 fn a_new_consent_keeps_the_other_lines() {
     let (t, main) = fresh("keeps");
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let mine = format!("  {{ dir = \"{}\", hash = \"sha256:old\", user = \"u\", answer = \"y\" }},  # old\n", main.display());
     // A comment on a line of its own after the replaced record stays (FAIL-3).
     let theirs = format!("  # about theirs\n  {{ dir = \"{}\", hash = \"sha256:x\", user = \"v\", answer = \"y\" }},  # theirs\n", main.display());
     let other = "  { dir = \"/elsewhere\", hash = \"sha256:y\", user = \"u\", answer = \"never\" },\n";
     let before = format!("# my config\nsound = true  # the bell\n{}repo_consents = [\n{mine}{theirs}{other}]\n\n# the keys\n[keys.read]\nask = [\"alt-a\"]\n", trust(&t));
-    std::fs::write(config(&t), &before).unwrap();
+    std_fs::write(config(&t), &before).unwrap();
     let (_, width, _) = start(&t, &main, ZENDO, Some("y\n"));
     assert_eq!(width, Some(90));
-    let after = std::fs::read_to_string(config(&t)).unwrap();
+    let after = std_fs::read_to_string(config(&t)).unwrap();
     for line in before.lines().filter(|l| !l.contains("sha256:old")) {
         assert!(after.lines().any(|a| a == line), "{line:?} stays:\n{after}");
     }
@@ -139,11 +144,11 @@ fn a_new_consent_keeps_the_other_lines() {
 #[test]
 fn a_new_consent_goes_into_a_list_of_tables() {
     let (t, main) = fresh("tables");
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let before = format!("{}\n# theirs\n[[repo_consents]]\ndir = \"{}\"\nhash = \"sha256:x\"\nuser = \"v\"\nanswer = \"y\"\n", trust(&t), main.display());
-    std::fs::write(config(&t), &before).unwrap();
+    std_fs::write(config(&t), &before).unwrap();
     let (_, width, _) = start(&t, &main, ZENDO, Some("y\n"));
-    let after = std::fs::read_to_string(config(&t)).unwrap();
+    let after = std_fs::read_to_string(config(&t)).unwrap();
     assert!(width == Some(90) && after.starts_with(&before), "{after}");
     assert_eq!(UserConfig::load_from(&config(&t)).repo_consents.len(), 2, "{after}");
 }
@@ -155,9 +160,9 @@ fn a_new_consent_goes_into_a_list_of_tables() {
 fn the_question_names_only_settings_that_zendo_uses() {
     let (t, _) = fresh("question-text");
     let main = t.join("ma\u{1b}[8min");
-    crate::repo::tests::make_repo(&main);
-    std::fs::write(config(&t), trust(&t)).unwrap();
-    std::fs::write(main.join("zendo.toml"), "\"\\u001b]52;c;aGk=\\u0007\" = 1\n\"x\\rY\" = 2\nnotes = false\nagent = \"a\"\n[env]\nA = \"1\"\n").unwrap();
+    tests::make_repo(&main);
+    std_fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::write(main.join("zendo.toml"), "\"\\u001b]52;c;aGk=\\u0007\" = 1\n\"x\\rY\" = 2\nnotes = false\nagent = \"a\"\n[env]\nA = \"1\"\n").unwrap();
     let (_, _, asked) = start(&t, &main, ZENDO, Some("n\n"));
     assert!(!asked.contains(['\u{1b}', '\r', '\u{7}']), "{asked:?}");
     assert!(asked.contains("sets agent, env, and 3 settings that zendo does not use"), "{asked:?}");
@@ -177,14 +182,14 @@ fn shaped(text: &str, nl: &str, bom: bool, open: bool) -> String {
 #[test]
 fn a_consent_keeps_the_form_of_the_config() {
     let (t, main) = fresh("form");
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let older = format!("repo_consents = [{{ dir = \"{}\", hash = \"sha256:old\", user = \"u\", answer = \"y\" }}]\n", main.display());
     for (nl, bom, open) in [("\r\n", false, false), ("\n", true, false), ("\n", false, true), ("\r\n", true, true)] {
         for old in ["", older.as_str()] {
             let before = shaped(&format!("# mine\n{}{old}sound = true", trust(&t)), nl, bom, open);
-            std::fs::write(config(&t), &before).unwrap();
+            std_fs::write(config(&t), &before).unwrap();
             let (_, width, asked) = start(&t, &main, ZENDO, Some("y\n"));
-            let after = std::fs::read_to_string(config(&t)).unwrap();
+            let after = std_fs::read_to_string(config(&t)).unwrap();
             assert_eq!((width, asked.contains("counts for this run only")), (Some(90), false), "{before:?}: {asked}");
             assert_eq!((after.starts_with('\u{feff}'), after.contains("\r\n"), after.contains("sha256:old")), (bom, nl == "\r\n", false), "{after:?}");
             assert!(after.lines().any(|l| l.trim_end_matches('\r') == "sound = true"), "{after:?}");
@@ -200,11 +205,11 @@ fn a_consent_keeps_the_form_of_the_config() {
 #[test]
 fn a_consent_replaces_the_record_of_a_linked_folder() {
     let (t, main) = fresh("linked");
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
-    std::os::unix::fs::symlink(&main, t.join("home/app")).unwrap();
-    std::fs::write(config(&t), format!("{}repo_consents = [{{ dir = \"~/app\", hash = \"sha256:old\", user = \"u\", answer = \"y\" }}]\n", trust(&t))).unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    unix_fs::symlink(&main, t.join("home/app")).unwrap();
+    std_fs::write(config(&t), format!("{}repo_consents = [{{ dir = \"~/app\", hash = \"sha256:old\", user = \"u\", answer = \"y\" }}]\n", trust(&t))).unwrap();
     let (_, width, _) = start(&t, &main, ZENDO, Some("y\n"));
-    let after = std::fs::read_to_string(config(&t)).unwrap();
+    let after = std_fs::read_to_string(config(&t)).unwrap();
     assert_eq!((width, after.contains("sha256:old"), UserConfig::load_from(&config(&t)).repo_consents.len()), (Some(90), false, 1), "{after}");
 }
 
@@ -215,12 +220,12 @@ fn a_consent_replaces_the_record_of_a_linked_folder() {
 fn a_new_list_keeps_the_comment_of_the_first_table() {
     let (t, _) = fresh("first-table");
     let main = t.join("o'ne\"two");
-    crate::repo::tests::make_repo(&main);
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    tests::make_repo(&main);
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let before = format!("# my head\n\n# the trust\n[[trusted_dirs]]\ndir = \"{}\"\nuser = \"u\"\n", t.display());
-    std::fs::write(config(&t), &before).unwrap();
+    std_fs::write(config(&t), &before).unwrap();
     let (_, width, asked) = start(&t, &main, ZENDO, Some("y\n"));
-    let after = std::fs::read_to_string(config(&t)).unwrap();
+    let after = std_fs::read_to_string(config(&t)).unwrap();
     assert_eq!((width, asked.contains("counts for this run only")), (Some(90), false), "{asked}");
     let (head, list, table) = (after.find("# my head"), after.find("repo_consents"), after.find("# the trust\n[[trusted_dirs]]"));
     assert!(head < list && list < table && table.is_some(), "{after}");
@@ -233,13 +238,13 @@ fn a_new_list_keeps_the_comment_of_the_first_table() {
 #[test]
 fn the_held_config_is_named_before_the_question() {
     let (t, main) = fresh("held");
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
-    std::fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(config(&t), trust(&t)).unwrap();
     let locks = t.join("locks");
     let _ = UserConfig::read_in(&locks, &config(&t));
-    let held = crate::atomic::lock(&locks, &config(&t)).unwrap();
-    std::fs::write(config(&t).with_file_name("config.toml~~"), trust(&t)).unwrap();
-    std::fs::write(config(&t), "tru").unwrap();
+    let held = atomic::lock(&locks, &config(&t)).unwrap();
+    std_fs::write(config(&t).with_file_name("config.toml~~"), trust(&t)).unwrap();
+    std_fs::write(config(&t), "tru").unwrap();
     let (_, width, said) = start(&t, &main, ZENDO, Some("y\n"));
     drop(held);
     let (named, asked) = (said.find("a second zendo holds its lock"), said.find("[y/n/never]"));
@@ -252,8 +257,8 @@ fn the_held_config_is_named_before_the_question() {
 #[test]
 fn no_question_without_a_file_to_use() {
     let (t, main) = fresh("no-question");
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
-    std::fs::write(config(&t), "").unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(config(&t), "").unwrap();
     let (path, locks, home) = (config(&t), t.join("locks"), t.join("home"));
     let who = Owner { config: &path, locks: &locks, home: Some(&home), user: Some("u") };
     let (mut input, mut out) = ("n\ny\n".as_bytes(), Vec::new());
@@ -262,13 +267,13 @@ fn no_question_without_a_file_to_use() {
     assert!(refused.is_err() && !said.contains("[y/n/never]"), "{said}");
     let never = format!("{}repo_consents = [{{ dir = \"{}\", user = \"u\", answer = \"never\" }}]\n", trust(&t), main.display());
     for text in [format!("{}ignore_repo = true\n", trust(&t)), never] {
-        std::fs::write(config(&t), &text).unwrap();
+        std_fs::write(config(&t), &text).unwrap();
         let (_, width, asked) = start(&t, &main, ZENDO, Some("y\n"));
         assert_eq!((width, asked.as_str()), (None, ""), "{text}");
     }
-    std::fs::write(config(&t), trust(&t)).unwrap();
-    std::fs::remove_file(main.join("zendo.toml")).unwrap();
-    std::fs::create_dir_all(main.join("zendo.toml")).unwrap();
+    std_fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::remove_file(main.join("zendo.toml")).unwrap();
+    std_fs::create_dir_all(main.join("zendo.toml")).unwrap();
     let (env, width, asked) = start(&t, &main, ZENDO, Some("y\n"));
     assert_eq!((width, asked.as_str()), (None, ""));
     // FAIL-1: the start names the file that zendo does not read, one time.
@@ -281,11 +286,11 @@ fn no_question_without_a_file_to_use() {
 #[test]
 fn never_in_doctor_counts_for_the_run() {
     let (t, main) = fresh("never-doctor");
-    std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
-    std::fs::write(config(&t), trust(&t)).unwrap();
+    std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
+    std_fs::write(config(&t), trust(&t)).unwrap();
     let (_, width, said) = start(&t, &main, DOCTOR, Some("never\n"));
     assert_eq!((width, said.contains("counts for this run only")), (None, true), "{said}");
-    assert_eq!(std::fs::read_to_string(config(&t)).unwrap(), trust(&t));
+    assert_eq!(std_fs::read_to_string(config(&t)).unwrap(), trust(&t));
     let (_, _, asked) = start(&t, &main, ZENDO, Some("n\n"));
     assert!(asked.contains("[y/n/never]"), "the next start asks again: {asked}");
 }

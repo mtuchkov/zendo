@@ -1,5 +1,9 @@
 //! `zendo doctor`: the agent checks, from Node to a real ACP handshake.
 use super::{BTreeMap, CODEX_LOGIN, Cmd, Duration, Event, Instant, Out, Paths, SYSTEM_CA, Source, agent, codex_logged_in, config, explain_log, first_line, has_api_key, is_tls_error, npm_errors, run, short};
+use crate::keys::Pane;
+use std::fs;
+use tokio::time;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 pub(super) async fn check_node(cmd: &str, source: Source, env: &BTreeMap<String, String>, o: &mut Out) {
     // Node.
@@ -64,7 +68,7 @@ pub(super) fn check_adapter(cmd: &str, source: Source, env: &BTreeMap<String, St
 
 /// The hand-off key of the keymap of the user, for the messages of the doctor (PANES-28).
 pub(super) fn handoff_key(cfg: &config::UserConfig) -> String {
-    cfg.keymap().0.key(crate::keys::Pane::Chat, "handoff").unwrap_or_else(|| "the hand-off key".into())
+    cfg.keymap().0.key(Pane::Chat, "handoff").unwrap_or_else(|| "the hand-off key".into())
 }
 
 /// What differs with Codex (CLAUDE-14, CODEXCLI-1), with the hand-off key of the user (PANES-28).
@@ -99,16 +103,16 @@ pub(super) async fn check_claude(kind: config::Kind, env: &BTreeMap<String, Stri
 }
 
 /// The real thing: start the agent and do the ACP handshake.
-pub(super) async fn handshake(paths: &Paths, cmd: &str, source: Source, env: &BTreeMap<String, String>, o: &mut Out) -> Option<(agent::AgentHandle, tokio::sync::mpsc::UnboundedReceiver<Event>)> {
+pub(super) async fn handshake(paths: &Paths, cmd: &str, source: Source, env: &BTreeMap<String, String>, o: &mut Out) -> Option<(agent::AgentHandle, UnboundedReceiver<Event>)> {
     let log = config::data_dir().join("doctor.log");
-    let _ = std::fs::create_dir_all(config::data_dir());
-    let _ = std::fs::remove_file(&log);
+    let _ = fs::create_dir_all(config::data_dir());
+    let _ = fs::remove_file(&log);
     let started = Instant::now();
     // TRUST-1: no agent starts in a repository that is not trusted.
     let cwd = if paths.env.untrusted.is_some() { config::data_dir() } else { paths.root.clone() };
     let (h, mut rx) = agent::spawn(cmd.to_string(), env.clone(), cwd, Some(log.clone()));
     let wait = Duration::from_secs(if source == Source::Npx { 180 } else { 60 });
-    let first = tokio::time::timeout(wait, rx.recv()).await;
+    let first = time::timeout(wait, rx.recv()).await;
     let ready = match first {
         Ok(Some(Event::Ready { agent, can_load, .. })) => {
             o.ok("handshake", format!("{agent} answered initialize in {:.1} s{}", started.elapsed().as_secs_f32(), if can_load { " · can resume threads" } else { "" }));
@@ -134,13 +138,13 @@ pub(super) async fn handshake(paths: &Paths, cmd: &str, source: Source, env: &BT
 }
 
 /// One short prompt, to see that the agent answers.
-pub(super) async fn live_prompt(h: &agent::AgentHandle, rx: &mut tokio::sync::mpsc::UnboundedReceiver<Event>, o: &mut Out) {
+pub(super) async fn live_prompt(h: &agent::AgentHandle, rx: &mut UnboundedReceiver<Event>, o: &mut Out) {
     let t = Instant::now();
     h.send(Cmd::Prompt { key: "doctor".into(), known: None, text: "This is a connection test. Reply with the single word OK.".into(), attach: vec![], reads: vec![] });
     let mut text = String::new();
     let mut error = None;
     loop {
-        match tokio::time::timeout(Duration::from_secs(120), rx.recv()).await {
+        match time::timeout(Duration::from_secs(120), rx.recv()).await {
             Ok(Some(Event::Text { text: t, .. })) => text.push_str(&t),
             Ok(Some(Event::Error { text: e, .. })) => error = Some(e),
             Ok(Some(Event::Permission { request, .. })) => h.send(Cmd::Answer { request, option: None }),

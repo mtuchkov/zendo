@@ -3,6 +3,7 @@
 //! (docs/zendo/panes/jumps.md: JUMP-1, JUMP-2; docs/zendo/panes/history.md).
 use super::{App, Cache, Focus, Frame, Mode, Paragraph, Rect, Style, Theme, read_geometry};
 use crate::text::select::Region;
+use crate::core::app::jumps;
 
 /// The forms of the button, widest first: the mark, its width, and the gap before the text.
 const FORMS: [(&str, u16, u16); 3] = [(" ↩ ", 3, 1), ("↩", 1, 1), ("↩", 1, 0)];
@@ -15,7 +16,7 @@ pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     fr.back_button = None;
     let text = fr.regions.iter().find(|(r, _)| *r == Region::Note).map(|(_, r)| *r);
     let pane = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r);
-    let (Some(text), Some(pane), Some(line)) = (text, pane, crate::core::app::jumps::landing(app).filter(|_| app.docs.writer().seen(pass).mode() == Mode::Read)) else { return };
+    let (Some(text), Some(pane), Some(line)) = (text, pane, jumps::landing(app).filter(|_| app.docs.writer().seen(pass).mode() == Mode::Read)) else { return };
     let Some(rows) = read_geometry(app, pass, pane) else { return };
     let Some(&row) = rows.rows.get((line as usize).saturating_sub(1)) else { return };
     let Some(dy) = row.checked_sub(app.docs.writer().seen(pass).view().scroll()).filter(|dy| *dy < text.height as usize) else { return };

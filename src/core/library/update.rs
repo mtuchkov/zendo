@@ -4,14 +4,15 @@ use super::msg::{Asked, Cmd};
 use super::peek::Msg as Peek;
 use super::{Library, Msg, Out};
 use crate::core::shared::{At, FileOp, Refusal};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 impl Library {
     /// The move that the operation of the open question waits for, until its next key or a change
     /// of the question (B4B-261, B4B-281).
-    pub fn prompt_waits(&self) -> Option<&std::path::Path> {
-        let shown = |(prompt, _): &&(super::FilePrompt, std::path::PathBuf)| {
-            self.prompt.as_ref() == Some(prompt)
-        };
+    pub fn prompt_waits(&self) -> Option<&Path> {
+        let shown =
+            |(prompt, _): &&(super::FilePrompt, PathBuf)| self.prompt.as_ref() == Some(prompt);
         self.prompt_why
             .as_ref()
             .filter(shown)
@@ -30,7 +31,7 @@ impl Library {
                 waiting,
                 busy,
             } => {
-                let waits = |path: &std::path::Path| waiting.iter().any(|w| w == path);
+                let waits = |path: &Path| waiting.iter().any(|w| w == path);
                 if !self.loaded(ticket, notes, &gone, waits) {
                     return Vec::new();
                 }
@@ -215,12 +216,12 @@ impl Library {
     /// `RECAP_EVERY` (FILES-29).
     fn recap(
         &mut self,
-        wt: std::path::PathBuf,
+        wt: PathBuf,
         base: Option<String>,
         name: String,
-        at: std::time::Instant,
+        at: Instant,
     ) -> Option<Out> {
-        let since = |t: std::time::Instant| at.saturating_duration_since(t);
+        let since = |t: Instant| at.saturating_duration_since(t);
         let check = self.worktree.recap_check;
         if check.is_some_and(|t| since(t) < super::RECAP_EVERY) {
             return None;

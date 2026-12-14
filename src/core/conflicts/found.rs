@@ -3,6 +3,7 @@
 use super::{
     BaseHash, Cmd, Conflicts, Found, Out, PathBuf, Side, Versions, lost, name, no_text_failure,
 };
+use std::mem;
 
 impl Conflicts {
     pub(super) fn found(&mut self, path: PathBuf, found: Found) -> Vec<Out> {
@@ -117,7 +118,7 @@ impl Conflicts {
             return Vec::new();
         };
         waiting.later = false;
-        if std::mem::take(&mut waiting.failed) {
+        if mem::take(&mut waiting.failed) {
             // The keep goes again with a later text: that text is the text of zendo (S74-21).
             waiting.kept = Some(BaseHash::of(&text));
             return vec![Out::Ask(Cmd::Keep { path, text })];

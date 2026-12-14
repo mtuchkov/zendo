@@ -4,6 +4,7 @@
 use super::position::uri;
 use serde_json::{Value, json};
 use std::path::Path;
+use crate::lsp::Options;
 
 /// What a message of the server is.
 #[derive(Debug, PartialEq, Eq)]
@@ -59,7 +60,7 @@ pub fn reply(id: &Value, method: &str, params: &Value, root: &Path) -> Value {
 
 /// The params of `initialize` for the checkout `root` and the process `pid` of zendo, with the
 /// `initializationOptions` of the entry, where it has them (LSP-23).
-pub fn initialize(root: &Path, pid: u32, options: Option<&crate::lsp::Options>) -> Value {
+pub fn initialize(root: &Path, pid: u32, options: Option<&Options>) -> Value {
     let mut params = capabilities(root, pid);
     if let Some(options) = options {
         params["initializationOptions"] = Value::Object(options.clone());

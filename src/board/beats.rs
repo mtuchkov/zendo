@@ -3,6 +3,9 @@
 
 use super::{HEARTBEAT_MS, Journal};
 use serde::{Deserialize, Serialize};
+use crate::atomic;
+use std::{fs, io};
+use std::path::PathBuf;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct SessionInfo {
@@ -22,27 +25,27 @@ pub struct Beat {
 }
 
 impl Journal {
-    fn beat_path(&self, pid: u32) -> std::path::PathBuf {
+    fn beat_path(&self, pid: u32) -> PathBuf {
         self.dir().join(format!("zendo-{pid}.json"))
     }
 
     /// Write the heartbeat of this process, whole or not at all (FAIL-2).
-    pub fn beat(&self, beat: &Beat) -> std::io::Result<()> {
-        std::fs::create_dir_all(self.dir())?;
-        crate::atomic::write(&self.beat_path(beat.pid), serde_json::to_vec(beat).unwrap_or_default())
+    pub fn beat(&self, beat: &Beat) -> io::Result<()> {
+        fs::create_dir_all(self.dir())?;
+        atomic::write(&self.beat_path(beat.pid), serde_json::to_vec(beat).unwrap_or_default())
     }
 
     /// Remove the heartbeat of this process: zendo quits.
     pub fn unbeat(&self, pid: u32) {
-        let _ = std::fs::remove_file(self.beat_path(pid));
+        let _ = fs::remove_file(self.beat_path(pid));
     }
 
     /// The heartbeats of every zendo process, fresh or not.
     pub fn beats(&self) -> Vec<Beat> {
-        let Ok(dir) = std::fs::read_dir(self.dir()) else { return Vec::new() };
+        let Ok(dir) = fs::read_dir(self.dir()) else { return Vec::new() };
         dir.flatten()
             .filter(|e| e.file_name().to_string_lossy().starts_with("zendo-"))
-            .filter_map(|e| serde_json::from_slice(&std::fs::read(e.path()).ok()?).ok())
+            .filter_map(|e| serde_json::from_slice(&fs::read(e.path()).ok()?).ok())
             .collect()
     }
 

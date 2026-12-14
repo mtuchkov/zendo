@@ -6,6 +6,9 @@ use ratatui::crossterm::event::{MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
 use crate::core::app::{Msg, Pointed, Target, Under};
+use crate::core::pointer;
+use crate::text::select::Selection;
+use ratatui::buffer::Buffer;
 
 /// The elements of the last frame, in the order in which the view named them, and where the
 /// button went down.
@@ -82,23 +85,15 @@ impl Mouse {
 }
 
 /// The answer of a command of the pointer, as a message of the pointer (MOUSE-2, COMP-6).
-pub fn screen_text(
-    frame: Option<&ratatui::buffer::Buffer>,
-    mouse: &Mouse,
-    ask: crate::core::pointer::Cmd,
-) -> Msg {
-    let crate::core::pointer::Cmd::ReadScreen(selection) = ask;
+pub fn screen_text(frame: Option<&Buffer>, mouse: &Mouse, ask: pointer::Cmd) -> Msg {
+    let pointer::Cmd::ReadScreen(selection) = ask;
     read_screen(frame, mouse, &selection)
 }
 
 /// The text of a mouse selection in the cells of `frame`, with where the selection asked it to
 /// go. The selection is in the coordinates of its region, and `mouse` knows where the frame shows
 /// the region.
-fn read_screen(
-    frame: Option<&ratatui::buffer::Buffer>,
-    mouse: &Mouse,
-    selection: &crate::text::select::Selection,
-) -> Msg {
+fn read_screen(frame: Option<&Buffer>, mouse: &Mouse, selection: &Selection) -> Msg {
     let origin = mouse
         .place_of(&Target::Region(selection.region))
         .map(|area| Position::new(area.x, area.y));
@@ -109,7 +104,7 @@ fn read_screen(
         .filter(|(frame, shown)| frame.area.union(shown.rect) == frame.area)
         .map(|(frame, shown)| shown.text(frame))
         .unwrap_or_default();
-    Msg::Mouse(crate::core::pointer::Msg::ScreenText {
+    Msg::Mouse(pointer::Msg::ScreenText {
         text,
         chat: selection.chat,
     })

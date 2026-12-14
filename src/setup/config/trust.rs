@@ -7,6 +7,8 @@ use super::{AgentEnv, UserConfig, select_profile};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::{env, fs, iter};
+use std::collections::BTreeMap;
 
 /// One record of `trusted_dirs`: the folder, the user who trusts it, and since when (TRUST-9). A
 /// plain folder is a record without a user.
@@ -22,7 +24,7 @@ pub enum Trust {
         since: String,
         /// The keys that zendo does not know: they stay in the file.
         #[serde(flatten)]
-        rest: std::collections::BTreeMap<String, toml::Value>,
+        rest: BTreeMap<String, toml::Value>,
     },
     /// An entry that is no record: it trusts nothing, and stays in the file.
     Other(toml::Value),
@@ -87,7 +89,7 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     // record of this user (TRUST-9).
     // So is a home folder that is no full path or is not there: zendo cannot know which folders
     // hold it (TRUST-5).
-    let known = who.home.is_some_and(|h| h.is_absolute() && std::fs::canonicalize(h).is_ok());
+    let known = who.home.is_some_and(|h| h.is_absolute() && fs::canonicalize(h).is_ok());
     let who = Owner { home: home.as_deref(), user: who.user.filter(|_| known), ..who };
     let home = home.clone().unwrap_or_else(|| dir.clone());
     let home = home.as_path();
@@ -126,7 +128,7 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     if asked.is_some() {
         run = super::layers::load_in(who.locks, who.config, &sources);
     }
-    let mut env = with_profile(&run.cfg, sources.profile.clone(), run.env.as_ref(), refused.is_none().then_some(at.as_path()), home, &|k| std::env::var_os(k).map(|v| v.into_string().unwrap_or_else(|_| super::envrc::LOST.to_string())));
+    let mut env = with_profile(&run.cfg, sources.profile.clone(), run.env.as_ref(), refused.is_none().then_some(at.as_path()), home, &|k| env::var_os(k).map(|v| v.into_string().unwrap_or_else(|_| super::envrc::LOST.to_string())));
     env.off = super::layers::off_messages(&run, who.config);
     env.problems.extend(unknown.into_iter().chain(asked.flatten()));
     // FAIL-1: a repository file that zendo does not read is named at the start, one time.
@@ -149,7 +151,7 @@ fn is_notes_repo(cfg: &UserConfig, root: &Path, home: &Path) -> bool {
 /// that is, as it is on the disk, with the rest of the path.
 pub(super) fn real(p: &Path) -> PathBuf {
     let rest = |a: &Path| p.strip_prefix(a).ok().filter(|r| !r.as_os_str().is_empty());
-    let on_disk = |a: &Path| std::fs::canonicalize(a).ok().map(|r| rest(a).map_or(r.clone(), |rest| r.join(rest)));
+    let on_disk = |a: &Path| fs::canonicalize(a).ok().map(|r| rest(a).map_or(r.clone(), |rest| r.join(rest)));
     p.ancestors().find_map(on_disk).unwrap_or_else(|| p.to_path_buf())
 }
 
@@ -217,7 +219,7 @@ fn settle(who: Owner, missing: &[PathBuf], t: &mut Terminal, saves: bool) -> Res
 /// root `root` of the worktree when it is outside the main checkout.
 pub fn repo_folders(root: &Path, main: &Path) -> Vec<PathBuf> {
     let outside = (!root.starts_with(main)).then(|| root.to_path_buf());
-    std::iter::once(main.to_path_buf()).chain(outside).collect()
+    iter::once(main.to_path_buf()).chain(outside).collect()
 }
 
 /// What zendo says when `user` does not trust the location of `dir`, as `A is not trusted`; none
@@ -225,7 +227,7 @@ pub fn repo_folders(root: &Path, main: &Path) -> Vec<PathBuf> {
 /// folder. It asks nothing: for a command without the question, as `zendo init` (TRUST-3, LSP-19).
 pub fn location_untrusted(cfg: &UserConfig, dir: &Path, home: Option<&Path>, user: Option<&str>) -> Option<String> {
     let dir = real(dir);
-    let known = home.is_some_and(|h| h.is_absolute() && std::fs::canonicalize(h).is_ok());
+    let known = home.is_some_and(|h| h.is_absolute() && fs::canonicalize(h).is_ok());
     let home = home.map_or_else(|| dir.clone(), real);
     let folders = checkout(&dir).map_or_else(|| vec![dir.clone()], |(root, main)| repo_folders(&root, &main));
     let missing = untrusted(cfg, &folders, &home, user.filter(|_| known));
@@ -234,7 +236,7 @@ pub fn location_untrusted(cfg: &UserConfig, dir: &Path, home: Option<&Path>, use
 
 /// The user of the run, whose records of the trust count (TRUST-9).
 pub fn user_name() -> Option<String> {
-    ["USER", "LOGNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+    ["USER", "LOGNAME"].iter().find_map(|k| env::var(k).ok().filter(|v| !v.is_empty()))
 }
 
 /// The folders of `folders` that `user` does not trust: no record of the user holds the folder

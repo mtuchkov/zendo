@@ -2,6 +2,7 @@
 //! answers, each with its key of the keymap (KEYMAP-11) and a click.
 use super::{App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
 use crate::core::codex_trust::Answer;
+use crate::keys::Pane;
 
 /// The text of the popup.
 const TEXT: &str = "Codex runs the hooks of zendo only when its config trusts them. With them, zendo sees the state of Codex and closes the forks when Codex starts a new conversation. Trust them?";
@@ -11,7 +12,7 @@ const ANSWERS: [(&str, &str, Answer); 3] = [("trust", "yes", Answer::Trust), ("t
 
 /// The label of each answer: `[ trust · y ]`.
 fn labels(app: &App) -> Vec<(String, Answer)> {
-    let key = |action| app.keys.key(crate::keys::Pane::Question, action).map(|k| format!(" · {k}")).unwrap_or_default();
+    let key = |action| app.keys.key(Pane::Question, action).map(|k| format!(" · {k}")).unwrap_or_default();
     ANSWERS.iter().map(|(text, action, answer)| (format!("[ {text}{} ]", key(action)), *answer)).collect()
 }
 

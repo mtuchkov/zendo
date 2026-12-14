@@ -1,9 +1,14 @@
 use super::{Beat, How, Journal, Kind, Msg, PathBuf, dir_of, journal, label, proc_alive, proc_start, repo_of, tagged, tools};
+use crate::runtime::test_folder;
+use std::{env, fs, process, thread};
+use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::time::Duration;
 
 /// A journal and a context of session `s` in a folder of the test; repository `/r`.
 pub(crate) fn ctx(name: &str, s: usize) -> tools::Ctx {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-board-{name}-{}", crate::runtime::test_folder::tag())));
-    tools::Ctx { journal: Journal::at(dir), repo: "/r".into(), session: s, exe: "zendo".into(), choose_for: std::time::Duration::from_millis(400) }
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-board-{name}-{}", test_folder::tag())));
+    tools::Ctx { journal: Journal::at(dir), repo: "/r".into(), session: s, exe: "zendo".into(), choose_for: Duration::from_millis(400) }
 }
 
 /// The same journal for another session.
@@ -14,7 +19,7 @@ pub(crate) fn other(c: &tools::Ctx, s: usize) -> tools::Ctx {
 /// A fresh folder for the test: an interrupted earlier run leaves nothing behind.
 pub(crate) fn fresh(name: &str, s: usize) -> tools::Ctx {
     let c = ctx(name, s);
-    let _ = std::fs::remove_dir_all(c.journal.dir());
+    let _ = fs::remove_dir_all(c.journal.dir());
     c
 }
 
@@ -23,15 +28,15 @@ pub(crate) const T0: u64 = 1_800_000_000_000;
 
 /// `fresh` with a clock that stands at `T0` until the test stores another time: a heartbeat or a
 /// lease of the test does not expire while the test runs, however slow the machine.
-pub(crate) fn stopped(name: &str, s: usize) -> (tools::Ctx, std::sync::Arc<std::sync::atomic::AtomicU64>) {
+pub(crate) fn stopped(name: &str, s: usize) -> (tools::Ctx, Arc<AtomicU64>) {
     let c = fresh(name, s);
-    let time = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(T0));
-    (tools::Ctx { journal: c.journal.with_clock(journal::Clock::Set(std::sync::Arc::clone(&time))), ..c }, time)
+    let time = Arc::new(AtomicU64::new(T0));
+    (tools::Ctx { journal: c.journal.with_clock(journal::Clock::Set(Arc::clone(&time))), ..c }, time)
 }
 
 /// The heartbeat of this process for the repository of `c`, at the time of the clock of its journal.
 pub(crate) fn beat(c: &tools::Ctx) {
-    c.journal.beat(&Beat { pid: std::process::id(), repo: c.repo.clone(), at: c.journal.now(), sessions: Vec::new() }).unwrap();
+    c.journal.beat(&Beat { pid: process::id(), repo: c.repo.clone(), at: c.journal.now(), sessions: Vec::new() }).unwrap();
 }
 
 // BOARD-30, ADR 0021: the start time tells this process from another process with the same id,
@@ -39,7 +44,7 @@ pub(crate) fn beat(c: &tools::Ctx) {
 // live on in a new process with its id.
 #[test]
 fn this_process_is_alive_with_its_start_time() {
-    let me = std::process::id();
+    let me = process::id();
     let start = proc_start(me).expect("the start time of this process");
     assert!(proc_alive(me, Some(start)));
     assert!(!proc_alive(me, Some(start + 1)), "another start time is another process");
@@ -48,12 +53,12 @@ fn this_process_is_alive_with_its_start_time() {
 // ADR 0021: a folder outside git names itself.
 #[test]
 fn a_folder_outside_git_is_its_own_repository() {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-board-nogit-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-board-nogit-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     let name = repo_of(&d);
     assert!(name.ends_with(&d.file_name().unwrap().to_string_lossy().into_owned()), "{name}");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // BOARD-28: two writers that claim one delivery at once: one wins.
@@ -61,12 +66,12 @@ fn a_folder_outside_git_is_its_own_repository() {
 fn one_of_two_claims_wins() {
     let c = fresh("claims", 3);
     let id = tools::call(&c, "ask", &serde_json::json!({ "to": "session:2", "text": "who owns feat/x?" })).unwrap().unwrap()["id"].as_str().unwrap().to_string();
-    let wins: Vec<bool> = std::thread::scope(|s| {
+    let wins: Vec<bool> = thread::scope(|s| {
         let hs: Vec<_> = (0..4).map(|i| s.spawn({ let j = c.journal.clone(); let id = id.clone(); move || j.claim(&id, 2, if i % 2 == 0 { How::Delivered } else { How::Watched }) })).collect();
         hs.into_iter().map(|h| h.join().unwrap()).collect()
     });
     assert_eq!(wins.iter().filter(|w| **w).count(), 1, "{wins:?}");
-    let _ = std::fs::remove_dir_all(c.journal.dir());
+    let _ = fs::remove_dir_all(c.journal.dir());
 }
 
 // BOARD-11: the agent gets the message in a tag; the chat shows the sender.

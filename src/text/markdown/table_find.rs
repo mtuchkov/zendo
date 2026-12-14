@@ -4,6 +4,7 @@
 use super::table_dash::dashed;
 use super::table_grid::grid;
 use super::{Mark, UnicodeWidthChar, starts_block};
+use std::iter;
 
 /// The lines of a text by their index, as a table reads them.
 pub(super) trait Source {
@@ -116,7 +117,7 @@ impl Finder {
         let text = caption(src.line(i)?)?.to_string();
         let blank = src.line(i + 1).is_some_and(|l| l.trim().is_empty());
         let mut m = self.body(src, i + 1 + usize::from(blank))?;
-        let lead = std::iter::once(Part::Caption).chain(blank.then_some(Part::Skip));
+        let lead = iter::once(Part::Caption).chain(blank.then_some(Part::Skip));
         m.parts = lead.chain(m.parts).collect();
         m.caption = Some(text);
         Some(m)
@@ -132,7 +133,7 @@ pub(super) fn screen(line: &str) -> Vec<String> {
             (0, Some(last)) => last.push(ch),
             (w, _) => {
                 out.push(ch.to_string());
-                out.extend(std::iter::repeat_n(String::new(), w.saturating_sub(1)));
+                out.extend(iter::repeat_n(String::new(), w.saturating_sub(1)));
             }
         }
     }
@@ -162,8 +163,8 @@ fn after<S: Source + ?Sized>(src: &S, i: usize, mut m: Model) -> Model {
     let Some(text) = src.line(first).and_then(caption) else { return m };
     let more = (first + 1..).take_while(|&k| src.line(k).is_some_and(|l| !starts_block(l.trim_start()) && !could_start(src, k))).count();
     let rest = (first + 1..first + 1 + more).filter_map(|k| src.line(k)).map(str::trim);
-    m.caption = Some(std::iter::once(text).chain(rest).collect::<Vec<_>>().join(" "));
-    m.parts.extend(blank.then_some(Part::Skip).into_iter().chain(std::iter::repeat_n(Part::Caption, 1 + more)));
+    m.caption = Some(iter::once(text).chain(rest).collect::<Vec<_>>().join(" "));
+    m.parts.extend(blank.then_some(Part::Skip).into_iter().chain(iter::repeat_n(Part::Caption, 1 + more)));
     m
 }
 
@@ -214,7 +215,7 @@ fn pipe<S: Source + ?Sized>(src: &S, i: usize, fence: bool) -> Option<Model> {
     let row_ok = |l: &str| if outer { l.trim_start().starts_with('|') } else { !l.trim().is_empty() && l.contains('|') && !super::fence::is_fence(l) };
     let end = (i + 2..).find(|&k| !src.line(k).is_some_and(row_ok)).unwrap_or(i + 2);
     let align: Vec<char> = cells(sep).iter().map(|c| colons(c.starts_with(':'), c.ends_with(':'))).collect();
-    let rows: Vec<Vec<String>> = std::iter::once(i).chain(i + 2..end).filter_map(|k| src.line(k)).map(cells).collect();
+    let rows: Vec<Vec<String>> = iter::once(i).chain(i + 2..end).filter_map(|k| src.line(k)).map(cells).collect();
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0).max(align.len());
     let cells = rows.iter().enumerate().flat_map(|(r, row)| (0..cols).map(move |c| Cell::one(row.get(c).cloned().unwrap_or_default(), r, c))).collect();
     let parts = [Part::Band(0), Part::Head].into_iter().chain((1..rows.len()).map(Part::Band)).collect();
