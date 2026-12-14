@@ -8,11 +8,13 @@ pub fn reload(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Reload));
 }
 
-/// The documents came from the disk. In write mode the editor takes a change of its file
+/// The documents came from the disk, as the root gives them to the docs group: the unit tests
+/// load them. In write mode the editor takes a change of its file
 /// from outside as one external operation of the loglet, merged with the text that is not
 /// saved yet (UNDO-6, UNDO-13); a file whose write waits has no news here. What waited for
 /// the text of the open document goes on. A file that a second zendo writes now keeps the text
 /// that the library has, as a file whose write waits (S71-23).
+#[cfg(test)]
 pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf], busy: Vec<PathBuf>) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: busy.clone(), busy }));
 }
@@ -27,7 +29,7 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     if !new && crate::core::app::write_large::start(app, cmds) { return } // edits over windows (DOC-32)
     // A file that zendo could not read is no new note: its bytes stay (S71-21, FAIL-5).
-    if let Some(why) = app.docs.files().refused().filter(|_| !new) {
+    if let Some(why) = app.docs.library_view().refused.filter(|_| !new) {
         let why = why.to_string();
         return crate::core::app::info::flash(app, why);
     }
@@ -168,8 +170,9 @@ pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
 }
 
 pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
-    let (notes, open) = app.docs.files().look_at();
-    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), stamp: crate::core::app::note_tabs::colors::rule_files(app), number: app.docs.files().last_look() }
+    let files = app.docs.library_view();
+    let (notes, open) = (files.notes_dir.to_path_buf(), files.current.cloned());
+    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), stamp: crate::core::app::note_tabs::colors::rule_files(app), number: files.last_look }
 }
 
 /// A path came on the screen that no look has told about, or whose branch none has told:
@@ -275,7 +278,7 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     crate::core::app::conflict::show(app, cmds, path.clone());
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open { path, at: app.now.instant }));
     // The current document again shows at its top now; another one when its open answers (DOC-9).
-    if app.docs.files().opening().is_none() {
+    if app.docs.library_view().opening.is_none() {
         crate::core::app::files_open::after_open(app, cmds);
     }
     crate::core::app::note_tabs::show_tab_of_open(app, cmds);

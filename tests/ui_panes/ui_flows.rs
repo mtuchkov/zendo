@@ -45,7 +45,7 @@ fn m_moves_a_file_to_a_folder() {
     let mut a = in_tree(&root, "zendo/notes.md");
     key(&mut a, KeyCode::Char('m'));
     assert!(matches!(
-        a.docs.files().prompt(),
+        a.docs.library_view().prompt,
         Some(FilePrompt::Move(..))
     ));
     let screen = draw(&mut a, 140, 30);
@@ -68,7 +68,7 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
     let mut a = in_tree(&root, "zendo/notes.md");
     key(&mut a, KeyCode::F(4));
     assert_eq!(
-        a.docs.files().prompt().cloned(),
+        a.docs.library_view().prompt.cloned(),
         Some(FilePrompt::NewFolder("docs/zendo/".into()))
     );
     key(&mut a, KeyCode::Esc);
@@ -77,7 +77,7 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
     typ(&mut a, "docs/zen");
     key(&mut a, KeyCode::Tab);
     assert_eq!(
-        a.docs.files().prompt().cloned(),
+        a.docs.library_view().prompt.cloned(),
         Some(FilePrompt::NewFile("docs/zendo/".into()))
     );
     let _ = std::fs::remove_dir_all(&root);

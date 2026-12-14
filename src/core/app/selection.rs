@@ -251,7 +251,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     let row = shown.rows.get(lo).copied().unwrap_or(0);
     let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);
     let hi = shown.rows.iter().rposition(|r| *r <= b).unwrap_or(lo);
-    let rel = app.docs.files().current().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
+    let rel = app.docs.library_view().current.map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
 }

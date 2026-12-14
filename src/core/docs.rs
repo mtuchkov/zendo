@@ -215,8 +215,9 @@ impl Docs {
         Docs { files, ..Docs::default() }
     }
 
-    /// The documents and the open one, the questions about a file.
-    pub fn files(&self) -> &Files {
+    /// The documents and the open one, the questions about a file: the unit tests read the model.
+    #[cfg(test)]
+    pub(crate) fn files(&self) -> &Files {
         &self.files
     }
 
@@ -420,6 +421,7 @@ impl Docs {
 
 mod backups;
 pub mod large;
+mod library_feed;
 mod tree_feed;
 mod loads;
 mod move_names;

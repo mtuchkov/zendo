@@ -67,7 +67,7 @@ async fn each_action_asks_the_server_for_its_place() {
     for (code, modifiers, doc, at) in cases {
         let before = zendo::core::app::jumps::landing(&a);
         press(&mut a, code, modifiers);
-        until(&mut a, &format!("the jump to {doc}"), |a| a.docs.files().current() == Some(&a.cfg.root.join(doc)) && a.docs.files().opening().is_none() && zendo::core::app::jumps::landing(a) != before).await;
+        until(&mut a, &format!("the jump to {doc}"), |a| a.docs.library_view().current == Some(&a.cfg.root.join(doc)) && a.docs.library_view().opening.is_none() && zendo::core::app::jumps::landing(a) != before).await;
         assert_eq!(read_cursor(&mut a), at, "{code:?} {modifiers:?}");
         press(&mut a, KeyCode::Left, KeyModifiers::ALT);
         shows(&mut a, &p.root, "src/main.rs").await;

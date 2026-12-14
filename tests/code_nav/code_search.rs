@@ -483,6 +483,6 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     g(&mut a, 'd');
     let flash = a.status.view().said.unwrap_or_default();
     assert!(!flash.contains("reads the code"), "{flash}");
-    until(&mut a, "the definition during the check", |a| a.docs.files().current() == Some(&a.cfg.root.join("src/store.rs")) && a.docs.files().opening().is_none()).await;
+    until(&mut a, "the definition during the check", |a| a.docs.library_view().current == Some(&a.cfg.root.join("src/store.rs")) && a.docs.library_view().opening.is_none()).await;
     assert!(checking(&a), "the check goes on");
 }

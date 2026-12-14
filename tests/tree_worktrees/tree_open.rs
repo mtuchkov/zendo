@@ -20,7 +20,7 @@ async fn file_from_the_tree_works_like_a_note() {
     a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(Path::new(DESIGN))));
     assert_eq!(a.docs.tree_view().file.as_deref(), Some(Path::new(DESIGN)), "the row of the file");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.files().current(), Some(&root.join(DESIGN)), "the file opens");
+    assert_eq!(a.docs.library_view().current, Some(&root.join(DESIGN)), "the file opens");
 
     draw(&mut a, 120, 30);
     let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");

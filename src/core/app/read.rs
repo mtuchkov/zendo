@@ -41,12 +41,10 @@ pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>)
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
-    if app.docs.files().notes().is_empty() {
+    let said = crate::core::app::docs_calls::files(app, cmds, crate::core::app::FilesMsg::StepNote(d));
+    if !said.contains(&Effect::Stepped) {
         return;
     }
-    let i = crate::core::app::info::note_index(app).unwrap_or(0) as isize + d;
-    let i = i.clamp(0, app.docs.files().notes().len() as isize - 1) as usize;
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ShowNote(i)));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToStart));
     // A note that another tab holds shows in that tab, at its place (TABS-4, TABS-16).
     crate::core::app::note_tabs::show_tab_of_open(app, cmds);

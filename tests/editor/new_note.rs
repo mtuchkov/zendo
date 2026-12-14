@@ -43,7 +43,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
         "the new note has the next free name"
     );
     assert_eq!(
-        (a.docs.writer().path(), a.docs.files().current()),
+        (a.docs.writer().path(), a.docs.library_view().current),
         (Some(&mine), Some(&mine)),
         "the editor and the open document follow the file"
     );
@@ -79,7 +79,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     a.switch_session(1);
     a.look();
     assert!(
-        a.docs.files().worktree_of(1).is_some(),
+        a.docs.worktree_of(1).is_some(),
         "session 1 has its worktree"
     );
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
@@ -184,7 +184,7 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         new_note(&mut a, "# Plan", "mine");
         a.step(zendo::core::app::files::finish_write);
         a.tick();
-        let path = a.docs.files().current().cloned().unwrap();
+        let path = a.docs.library_view().current.cloned().unwrap();
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
@@ -225,7 +225,7 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
         "{}",
         flash(&a)
     );
-    assert_eq!(a.docs.files().current(), Some(&latin));
+    assert_eq!(a.docs.library_view().current, Some(&latin));
     key(&mut a, KeyCode::Char('i'));
     assert_ne!(
         a.docs.writer().mode(),
@@ -265,7 +265,7 @@ async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
     let root = repo("new-note-busy-read", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
     let a = busy_a(&root, |a| a.reload());
     assert_eq!(
-        a.docs.files().current(),
+        a.docs.library_view().current,
         Some(&root.join(A)),
         "the open note stays"
     );
@@ -315,14 +315,14 @@ async fn a_refused_open_ends_when_the_file_reads() {
     a.open_file(latin.clone());
     a.tick();
     assert!(
-        a.docs.files().refused().is_none(),
+        a.docs.library_view().refused.is_none(),
         "the open again read the file"
     );
     let other = root.join("docs/notes/other.md");
     std::fs::write(&other, b"caf\xE9\n").unwrap();
     a.open_file(other.clone());
     a.tick();
-    assert!(a.docs.files().refused().is_some());
+    assert!(a.docs.library_view().refused.is_some());
     std::fs::write(&other, "café\n").unwrap();
     a.reload();
     a.focus_on(Focus::Note);
@@ -389,7 +389,7 @@ async fn an_open_of_a_refused_file_that_went_has_no_old_reason() {
     std::fs::remove_file(&latin).unwrap();
     a.open_file(latin.clone());
     a.tick();
-    assert!(a.docs.files().refused().is_none());
+    assert!(a.docs.library_view().refused.is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -410,7 +410,7 @@ async fn a_busy_note_is_read_again_after_the_write() {
     std::fs::write(root.join(A), "# A\n\nsecond\n").unwrap();
     a.look();
     assert_eq!(
-        a.docs.files().body_of(&root.join(A)),
+        a.docs.body_of(&root.join(A)),
         Some("# A\n\nfirst\n"),
         "the busy read keeps the text"
     );
@@ -418,7 +418,7 @@ async fn a_busy_note_is_read_again_after_the_write() {
     drop(held);
     a.look();
     assert_eq!(
-        a.docs.files().body_of(&root.join(A)),
+        a.docs.body_of(&root.join(A)),
         Some("# A\n\nsecond\n"),
         "read again after the write"
     );
@@ -442,7 +442,7 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
     std::fs::write(&plan, "# Plan\n\nsecond\n").unwrap();
     a.look();
     assert_eq!(
-        a.docs.files().body_of(&plan),
+        a.docs.body_of(&plan),
         Some("# Plan\n\nfirst\n"),
         "the busy read keeps the text"
     );
@@ -472,7 +472,7 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
     drop(held);
     a.look();
     assert_eq!(
-        a.docs.files().body_of(&plan),
+        a.docs.body_of(&plan),
         Some("# Plan\n\nsecond\n"),
         "read again after the write"
     );

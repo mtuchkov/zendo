@@ -88,7 +88,8 @@ pub(super) fn keep_tabs(app: &mut App) {
 pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
     // the document of the session that the user left, which is no tab of this one (TABS-3).
-    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.files().follows()) else {
+    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.library_view().follows)
+    else {
         return;
     };
     // A tab whose document is missing only in the checkout of this session stays: the document
@@ -108,7 +109,7 @@ pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
         ..LastDoc::default()
     });
     if app.docs.writer().mode() == Mode::Read {
-        let (view, open) = (app.docs.writer().view(), app.docs.files().current());
+        let (view, open) = (app.docs.writer().view(), app.docs.library_view().current);
         (doc.scroll, doc.row, doc.col) = (view.scroll(), view.row(), view.col());
         // The place in the text, as the last document of a session has it (DOC-4).
         doc.text = view
@@ -123,10 +124,10 @@ pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
 /// opener moves the cursor to its line after this, as find and the file of a step do (TABS-4,
 /// TABS-16).
 pub(crate) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
-    let files = app.docs.files();
+    let files = app.docs.library_view();
     let Some(path) = files
-        .opening()
-        .or(files.current())
+        .opening
+        .or(files.current)
         .map(|p| crate::core::app::version::doc_key(app, p))
     else {
         return;
@@ -157,22 +158,22 @@ pub(crate) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
 fn missing_here(app: &App, path: &str) -> bool {
     let main = app.cfg.root.join(path);
     let here = crate::core::app::version::session_path(app, &main);
-    here != main && !app.docs.files().is_there(&here) && app.docs.files().is_there(&main)
+    here != main && !app.docs.is_there(&here) && app.docs.is_there(&main)
 }
 
 /// The key of the document that the note pane shows for the active tab (TABS-4). A document that
 /// opens is not on the screen yet: the tab takes it when it shows (DOC-12). The document is the
 /// one that the model holds as open, with its text: no fact of a look decides (TABS-4).
 pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
-    let files = app.docs.files();
+    let files = app.docs.library_view();
     let shows = !app.picker.open()
         && app.docs.writer().seen(pass).float().is_none()
         && app.agent.cli().view().is_none()
-        && files.peek().on().is_none()
-        && files.opening().is_none();
+        && files.peek.is_none()
+        && files.opening.is_none();
     let p = files
-        .current()
-        .filter(|p| shows && files.body_of(p).is_some())?;
+        .current
+        .filter(|p| shows && app.docs.body_of(p).is_some())?;
     Some(crate::core::app::version::doc_key(app, p))
 }
 
@@ -294,7 +295,7 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let p = crate::core::app::version::session_path(app, &app.cfg.root.join(&doc.path));
-    if app.docs.files().current() != Some(&p) || app.docs.files().opening().is_some() {
+    if app.docs.library_view().current != Some(&p) || app.docs.library_view().opening.is_some() {
         crate::core::app::files::open_file(app, cmds, p.clone());
     }
     // The runtime tells whether the path is a file at this moment, with no read of its content:
@@ -331,7 +332,7 @@ pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: b
     }
     if !there {
         crate::core::app::info::flash(app, format!("{key} is not here"));
-    } else if !app.docs.files().is_there(path) {
+    } else if !app.docs.is_there(path) {
         crate::core::app::files::reload(app, cmds);
     }
 }
@@ -340,7 +341,7 @@ pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: b
 pub fn tab_outside(app: &App, path: &str) -> bool {
     let p = crate::core::app::version::lexical(&app.cfg.root.join(path));
     crate::core::app::version::doc_rel(app, &p).is_none()
-        && !p.starts_with(&app.docs.files().store().dir)
+        && !p.starts_with(app.docs.library_view().notes_dir)
 }
 
 /// The paths of the tabs of the active session and the active index; the active tab holds the

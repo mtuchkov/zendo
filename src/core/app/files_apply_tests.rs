@@ -470,7 +470,7 @@ fn a_new_note_does_not_take_the_name_of_a_waiting_move() {
     // new note with the same title gets the next name.
     let mut app = crate::core::app::new::tests::app();
     let mut cmds = crate::core::app::Commands::default();
-    let dir = app.docs.files().store().dir.clone();
+    let dir = app.docs.library_view().notes_dir.to_path_buf();
     let old = crate::core::app::version::new_note_path(&app, "Plan");
     crate::core::app::files::reload(&mut app, &mut cmds);
     let ticket = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
@@ -645,11 +645,11 @@ fn the_open_document_follows_a_renamed_folder() {
     crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
     crate::core::app::files::start_write(&mut app, &mut cmds, false);
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
-    assert_eq!(app.docs.files().current(), Some(&at("f/a.md")));
+    assert_eq!(app.docs.library_view().current, Some(&at("f/a.md")));
     let done = Msg::FileDone { op: FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }, result: Ok(None) };
     drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
     assert_eq!(app.docs.writer().path(), Some(&at("g/a.md")), "the editor follows the folder");
-    assert_eq!(app.docs.files().current(), Some(&at("g/a.md")), "the library follows the folder");
+    assert_eq!(app.docs.library_view().current, Some(&at("g/a.md")), "the library follows the folder");
 }
 
 #[test]
@@ -681,7 +681,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     let mut cmds = crate::core::app::Commands::default();
     crate::core::app::worktree::tree_act(&mut app, &mut cmds, crate::core::app::TreeAct::New { folder: false });
     let typed = "docs/notes/f/n".to_string();
-    let text = |app: &App| app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string());
+    let text = |app: &App| app.docs.library_view().prompt.and_then(|p| p.field()).map(|f| f.text().to_string());
     let suggested = text(&app).unwrap_or_default();
     for _ in 0..suggested.chars().count() {
         super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace));
@@ -700,9 +700,9 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     }
     // B4B-285: a key that changes nothing in the question ends the words.
     let mut cmds = crate::core::app::Commands::default();
-    let before = app.docs.files().prompt().cloned();
+    let before = app.docs.library_view().prompt.cloned();
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Up));
-    assert_eq!(app.docs.files().prompt(), before.as_ref(), "the key changes nothing in the question");
+    assert_eq!(app.docs.library_view().prompt, before.as_ref(), "the key changes nothing in the question");
     let last = last_row(&mut app, 160);
     assert!(last.contains(&typed) && !last.contains("waits") && last.contains("ok"), "{last}");
 }
@@ -718,7 +718,7 @@ fn a_new_file_that_waits_for_a_rename() -> (App, FileOp) {
     assert!(goes(&mut app, rename.clone()), "the rename goes");
     let mut cmds = crate::core::app::Commands::default();
     crate::core::app::worktree::tree_act(&mut app, &mut cmds, crate::core::app::TreeAct::New { folder: false });
-    let suggested = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
+    let suggested = app.docs.library_view().prompt.and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
     (0..suggested).for_each(|_| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace)));
     "docs/notes/f/n".chars().for_each(|c| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c))));
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
@@ -736,7 +736,7 @@ fn a_question_that_waits_follows_the_rename_that_it_waits_for() {
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, rename) = a_new_file_that_waits_for_a_rename();
     drop(crate::core::app::step::update(&mut app, Msg::FileDone { op: rename, result: Ok(None) }, crate::testing::now()));
-    let text = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string());
+    let text = app.docs.library_view().prompt.and_then(|p| p.field()).map(|f| f.text().to_string());
     assert_eq!(text.as_deref(), Some("docs/notes/g/n"), "the typed name follows the folder");
     let last = last_row(&mut app, 160);
     assert!(!last.contains("waits"), "{last}");
@@ -753,7 +753,7 @@ fn a_question_that_waits_says_nothing_of_a_refused_rename() {
     let (mut app, rename) = a_new_file_that_waits_for_a_rename();
     let refused = Msg::FileDone { op: rename, result: Err(crate::core::app::Refusal::Failed("busy".into())) };
     drop(crate::core::app::step::update(&mut app, refused, crate::testing::now()));
-    let text = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string());
+    let text = app.docs.library_view().prompt.and_then(|p| p.field()).map(|f| f.text().to_string());
     assert_eq!(text.as_deref(), Some("docs/notes/f/n"), "the typed name stays");
     let last = last_row(&mut app, 160);
     assert!(!last.contains("waits"), "{last}");
@@ -780,12 +780,12 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
     for (old, target, now) in [("f", "g", "g/b.md"), ("g/b.md", "g/c.md", "g/c.md")] {
         let said = open_then_move(&mut app, (&at("f/b.md"), &at(old), &at(target)));
-        assert_eq!(app.docs.files().opening(), Some(&at(now)), "the open follows the move of {old}");
+        assert_eq!(app.docs.library_view().opening, Some(&at(now)), "the open follows the move of {old}");
         assert!(said.iter().any(|cmd| matches!(cmd, Cmd::OpenDocument { path, .. } if *path == at(now))), "{said:?}");
         // B4B-283, B4B-285: the open keeps its place, its write mode and its start.
-        assert_eq!(app.docs.files().place(), Some(&crate::core::app::Place::Line(7)), "the place of the open");
+        assert_eq!(app.docs.library_view().place, Some(&crate::core::app::Place::Line(7)), "the place of the open");
         assert!(app.docs.files().writes_when_open(), "write mode starts when it shows");
-        assert_eq!(app.docs.files().loading().map(|(_, since)| since), Some(app_start()), "the open started when the user asked");
+        assert_eq!(app.docs.library_view().loading.map(|(_, since)| since), Some(app_start()), "the open started when the user asked");
     }
 }
 
@@ -799,13 +799,13 @@ fn app_start() -> std::time::Instant {
 /// then the tree moves `old` to `target`, and the answer comes first: the commands of the answer.
 fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> Vec<Cmd> {
     let mut cmds = crate::core::app::Commands::default();
-    if app.docs.files().opening().is_none() {
+    if app.docs.library_view().opening.is_none() {
         super::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open { path: open.to_path_buf(), at: app_start() }));
         super::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(7))));
         super::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WriteWhenOpen));
         drop(crate::core::app::step::finish(app, cmds));
     }
-    assert!(app.docs.files().opening().is_some(), "the open waits");
+    assert!(app.docs.library_view().opening.is_some(), "the open waits");
     let done = Msg::FileDone { op: FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: Some("renamed") }, result: Ok(None) };
     crate::core::app::step::update(app, done, crate::testing::now())
 }
@@ -827,7 +827,7 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
     }
     let mut cmds = crate::core::app::Commands::default();
     crate::core::app::files_open::open_refused(&mut app, &mut cmds, first, at("f/b.md"), "No such file or directory (os error 2)".to_string());
-    assert_eq!(app.docs.files().opening(), Some(&at("f/b.md")), "the open of now still waits");
+    assert_eq!(app.docs.library_view().opening, Some(&at("f/b.md")), "the open of now still waits");
     assert!(!app.status.view().said.is_some_and(|text| text.contains("No such file")), "{:?}", app.status.view().said);
 }
 
@@ -840,7 +840,7 @@ fn the_note_of_a_spec_task_follows_a_renamed_folder() {
     super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::KeepAsIs(at("f/a.md"))));
     let done = Msg::FileDone { op: FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }, result: Ok(None) };
     drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
-    assert!(app.docs.files().as_is(&at("g/a.md")), "the note shows as it is under its new name");
+    assert!(app.docs.as_is(&at("g/a.md")), "the note shows as it is under its new name");
 }
 
 #[test]
@@ -855,11 +855,11 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
     super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::KeepAsIs(at("f/b.md"))));
     crate::core::app::files::open_file(&mut app, &mut cmds, at("f/b.md"));
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
-    assert!(app.docs.files().as_is(&at("f/b.md")) && app.docs.files().opening() == Some(&at("f/b.md")));
+    assert!(app.docs.as_is(&at("f/b.md")) && app.docs.library_view().opening == Some(&at("f/b.md")));
     let done = Msg::FileDone { op: FileOp::Move { old: at("f/b.md"), target: at("f/c.md"), done: Some("renamed") }, result: Ok(None) };
     drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
-    assert_eq!(app.docs.files().opening(), Some(&at("f/c.md")), "the open follows the file");
-    assert!(app.docs.files().as_is(&at("f/c.md")), "the note shows as it is under its new name");
+    assert_eq!(app.docs.library_view().opening, Some(&at("f/c.md")), "the open follows the file");
+    assert!(app.docs.as_is(&at("f/c.md")), "the note shows as it is under its new name");
 }
 
 /// The question that the tree act `act` opens, with the field set to `typed` and the cursor
@@ -870,7 +870,7 @@ fn question_then_move(act: crate::core::app::TreeAct, (typed, left): (Option<&st
     app.cfg.root = PathBuf::from("/r");
     super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act, works: false, at: String::new() }));
     if let Some(typed) = typed {
-        let now = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
+        let now = app.docs.library_view().prompt.and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
         (0..now).for_each(|_| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace)));
         typed.chars().for_each(|c| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c))));
     }
@@ -882,7 +882,7 @@ fn question_then_move(act: crate::core::app::TreeAct, (typed, left): (Option<&st
 
 /// The text of the field of the question, and its cursor.
 fn field_of(app: &App) -> Option<(String, usize)> {
-    app.docs.files().prompt().and_then(|p| p.field()).map(|f| (f.text().to_string(), f.cursor()))
+    app.docs.library_view().prompt.and_then(|p| p.field()).map(|f| (f.text().to_string(), f.cursor()))
 }
 
 #[test]
@@ -939,10 +939,10 @@ fn the_file_of_a_question_follows_a_move() {
     // question of `f/a.md` to the folder `f` follows the rename of `docs/notes`.
     use crate::core::app::{FilePrompt, TreeAct};
     let rename = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (None, 0), ("docs/notes/f/a.md", "docs/notes/f/b.md"));
-    let prompt = rename.docs.files().prompt().cloned();
+    let prompt = rename.docs.library_view().prompt.cloned();
     assert!(matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == std::path::Path::new("docs/notes/f/b.md") && name.text() == "b.md"), "{prompt:?}");
     let moved = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'm'), (None, 0), ("docs/notes", "docs/n2"));
-    let prompt = moved.docs.files().prompt().cloned();
+    let prompt = moved.docs.library_view().prompt.cloned();
     assert!(matches!(&prompt, Some(FilePrompt::Move(rel, folder)) if rel.as_path() == std::path::Path::new("docs/n2/f/a.md") && folder.text() == "docs/n2/f"), "{prompt:?}");
     // B4B-321: the name keeps the column of its cursor.
     let rename = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (None, 4), ("docs/notes/f/a.md", "docs/notes/f/bb.md"));
@@ -952,7 +952,7 @@ fn the_file_of_a_question_follows_a_move() {
     let changed = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (Some("x.md"), 0), ("docs/notes/f/a.md", "docs/notes/f/b.md"));
     assert_eq!(field_of(&changed).map(|(text, _)| text).as_deref(), Some("x.md"));
     let above = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (None, 0), ("docs/notes", "docs/n2"));
-    let prompt = above.docs.files().prompt().cloned();
+    let prompt = above.docs.library_view().prompt.cloned();
     assert!(matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == std::path::Path::new("docs/n2/f/a.md") && name.text() == "a.md"), "{prompt:?}");
     // B4B-323: the folder that a file goes to follows its own rename as a whole.
     let folder = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'm'), (Some("docs/notes/h"), 0), ("docs/notes/h", "docs/notes/k"));
@@ -1013,7 +1013,7 @@ fn a_command_of_the_find_panel_goes_in_the_order_of_the_root() {
 fn the_tree_follows_the_moves_and_the_folders_of_the_library() {
     let (a, b) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
     let (mut app, mut cmds) = one_note(&a);
-    let rel = |app: &App, p: &Path| app.docs.files().in_root(p).expect("in the store").display().to_string();
+    let rel = |app: &App, p: &Path| app.docs.in_root(p).expect("in the store").display().to_string();
     let kept = vec![(rel(&app, &a), rel(&app, &b))];
     super::file_done(&mut app, &mut cmds, FileOp::Move { old: a, target: b, done: None }, Ok(None));
     assert_eq!(app.state.moves, kept, "the state keeps the move of the tree");

@@ -288,6 +288,8 @@ pub(crate) mod ops;
 mod text;
 #[path = "files_tree.rs"]
 mod tree;
+#[path = "files_view.rs"]
+pub mod view;
 
 #[cfg(test)]
 #[path = "files_state_tests.rs"]

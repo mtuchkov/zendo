@@ -344,7 +344,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/notes/c.md");
     until(&mut a, "the moved document shows", |a| {
-        a.docs.files().current() == Some(&moved)
+        a.docs.library_view().current == Some(&moved)
     })
     .await;
     a.focus_on(Focus::Claude);
@@ -381,7 +381,7 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/g/x.md");
     until(&mut a, "the moved document shows", |a| {
-        a.docs.files().current() == Some(&moved)
+        a.docs.library_view().current == Some(&moved)
     })
     .await;
     a.focus_on(Focus::Claude);

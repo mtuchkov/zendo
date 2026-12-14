@@ -53,6 +53,9 @@ pub enum Msg {
     /// The reader goes to `place` when the text of the open document comes; take the place.
     WhenOpen(crate::core::app::Place),
     TakePlace,
+    /// The user moves the view of the document that shows, or edits it: the place of an open of
+    /// that document goes, and the place of an open of another document stays (A6W-140).
+    ByHand,
     /// The documents of load `ticket` came, and the paths that are gone; `waiting`: the documents
     /// that keep the text of the model, whose writes wait (the docs group gives them) or whose
     /// read was busy; `busy`: the reads that a second zendo held, which a look reads again when
@@ -66,8 +69,8 @@ pub enum Msg {
     Saved { path: PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local> },
     /// The file `old` is `new` now.
     Moved { old: PathBuf, new: PathBuf },
-    /// Note `i` of the notes folder shows; the file `path` opens.
-    ShowNote(usize),
+    /// The note `d` places after the open one shows, within the notes; the file `path` opens.
+    StepNote(isize),
     Open { path: PathBuf, at: std::time::Instant },
     /// Write mode starts on the document that opens, when it shows (FILES-19); the user chose
     /// the document that shows: the open that waits is dropped (DOC-12).
@@ -96,8 +99,9 @@ pub enum Msg {
     WantFolders,
     /// The paths whose branch the screen names: those that no look told count as asked.
     Branches(Vec<PathBuf>),
-    /// zendo looked at `at` whether the recap of the worktree is out of date.
-    RecapChecked(std::time::Instant),
+    /// zendo may look at `at` whether the recap of the worktree is out of date: it looks at most
+    /// every `RECAP_EVERY`, and tells when it does (FILES-29).
+    RecapCheck(std::time::Instant),
     /// The recap of the worktree is made again at the next check: its base changed (FILES-100).
     RecapAgain,
     /// The key that shows another version of the open document, held in read mode.
@@ -155,6 +159,7 @@ impl Files {
                 return cancel.into_iter().chain([Effect::Hash { ticket, root, known }]).collect();
             }
             Msg::TakePlace => self.place.take().map(Effect::Place),
+            Msg::ByHand if self.opening().is_none_or(|path| Some(path) == self.current.as_ref()) => self.place.take().map(Effect::Place),
             Msg::AskHashes => Some(self.hash_asks()).filter(|asks| !asks.is_empty()).map(Effect::HashNotes),
             Msg::FollowAtLook => {
                 self.follow_at_look();
@@ -165,7 +170,14 @@ impl Files {
                 None
             }
             Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
+            Msg::StepNote(d) => self.step_note(d),
+            Msg::Opened { ticket, path, read } => return self.answer_of_open(ticket, path, read.map(|n| *n)),
             Msg::Branches(wanted) => Some(Effect::Unknown(self.unknown_branches(wanted))),
+            Msg::RecapCheck(at) if self.worktree.recap_check.is_some_and(|t| at.saturating_duration_since(t) < crate::core::app::RECAP_EVERY) => None,
+            Msg::RecapCheck(at) => {
+                self.worktree.recap_check = Some(at);
+                Some(Effect::RecapDue)
+            }
             other => self.change(other),
         };
         said.into_iter().collect()
@@ -198,6 +210,14 @@ impl Files {
         [Some(effect), reopen].into_iter().flatten().collect()
     }
 
+    /// The note `d` places after the open one shows, within the notes; with no notes none.
+    fn step_note(&mut self, d: isize) -> Option<Effect> {
+        let last = self.notes().len().checked_sub(1)?;
+        let i = self.note_index().unwrap_or(0) as isize + d;
+        self.show_note(i.clamp(0, last as isize) as usize);
+        Some(Effect::Stepped)
+    }
+
     /// The changes that tell the parent nothing but a load of the documents to ask for.
     fn change(&mut self, msg: Msg) -> Option<Effect> {
         match msg {
@@ -205,7 +225,6 @@ impl Files {
             Msg::ReloadSoon if self.notes.is_waiting() => self.disk.again(),
             Msg::ReloadSoon => return Some(self.reload()),
             Msg::Open { path, at } => return self.open(path, at),
-            Msg::Opened { ticket, path, read } => return self.opened(ticket, path, read.map(|n| *n)),
             Msg::Refused { path, why } => self.refused = (self.current.as_ref() == Some(&path)).then_some((path, why)),
             Msg::WrapOpen { wrap, at } => return self.wrap_open(wrap, at),
             Msg::Asked { ticket, wrap } => self.asked(ticket, wrap),
@@ -213,7 +232,6 @@ impl Files {
             Msg::DropOpen => self.drop_open(),
             Msg::Saved { path, body, at } => self.saved(path, &body, at),
             Msg::Moved { old, new } => self.moved(&old, &new),
-            Msg::ShowNote(i) => self.show_note(i),
             Msg::KeepAsIs(path) => self.keep_as_is(path),
             Msg::Sync(label) => self.sync = label,
             Msg::Marked { ticket, marks } => self.mark_changed(ticket, marks),
@@ -222,7 +240,6 @@ impl Files {
             Msg::Hashed { body, hash } => self.hashed(&body, &hash),
             Msg::Today(date) => self.today = date,
             Msg::WhenOpen(place) => self.place = Some(place),
-            Msg::RecapChecked(at) => self.worktree.recap_check = Some(at),
             Msg::RecapAgain => self.worktree.recap_check = None,
             _ => {}
         }

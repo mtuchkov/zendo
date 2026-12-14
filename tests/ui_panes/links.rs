@@ -14,7 +14,14 @@ use zendo::runtime::Driver as App;
 /// A repository of this test in a folder of its own, without what an earlier run left.
 fn scratch(name: &str, note: &str) -> PathBuf {
     let code: String = (1..=50).map(|i| format!("fn f{i}() {{}}\n")).collect();
-    repo(&format!("links-{name}"), &[("src/a.rs", code.as_str()), ("docs/notes/n.md", note), ("docs/notes/2026-12-01-other.md", "# Other\n")])
+    repo(
+        &format!("links-{name}"),
+        &[
+            ("src/a.rs", code.as_str()),
+            ("docs/notes/n.md", note),
+            ("docs/notes/2026-12-01-other.md", "# Other\n"),
+        ],
+    )
 }
 
 /// The app on the note `n.md`, in read mode, drawn.
@@ -30,19 +37,34 @@ fn on_note(root: &Path) -> App {
 /// The screen place of the char `at` of `text`.
 fn spot(a: &mut App, text: &str, at: usize) -> (u16, u16) {
     let rows = draw(a, 160, 40);
-    let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text} is on the screen: {rows:#?}"));
+    let y = rows
+        .iter()
+        .position(|r| r.contains(text))
+        .unwrap_or_else(|| panic!("{text} is on the screen: {rows:#?}"));
     let x = rows[y][..rows[y].find(text).unwrap()].chars().count() + at;
     (x as u16, y as u16)
 }
 
 fn click(a: &mut App, (x, y): (u16, u16), modifiers: KeyModifiers) {
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers });
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers,
+        });
     }
 }
 
 fn current(a: &App) -> String {
-    a.docs.files().current().map(|p| p.display().to_string()).unwrap_or_default()
+    a.docs
+        .library_view()
+        .current
+        .map(|p| p.display().to_string())
+        .unwrap_or_default()
 }
 
 fn flash(a: &App) -> String {
@@ -52,7 +74,11 @@ fn flash(a: &App) -> String {
 /// The source line of the read cursor, from 1.
 fn line(a: &App) -> usize {
     let shown = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
-    shown.rows.iter().rposition(|r| *r <= a.docs.writer().view().row()).map_or(0, |l| l + 1)
+    shown
+        .rows
+        .iter()
+        .rposition(|r| *r <= a.docs.writer().view().row())
+        .map_or(0, |l| l + 1)
 }
 
 static OPENED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -63,7 +89,10 @@ fn record(p: &Path) -> std::io::Result<()> {
 }
 
 fn fail(_: &Path) -> std::io::Result<()> {
-    Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no program"))
+    Err(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "no program",
+    ))
 }
 
 // LINK-1, LINK-2, TABS-2: a ctrl-click in the note and in the transcript opens the file at its
@@ -77,13 +106,21 @@ async fn a_ctrl_click_opens_the_file_at_its_line() {
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     assert_eq!(line(&a), 30);
     a.open_panel();
-    a.on_agent(Event::Text { key: session_key(0), text: "look at src/a.rs:30 please".into() });
+    a.on_agent(Event::Text {
+        key: session_key(0),
+        text: "look at src/a.rs:30 please".into(),
+    });
     a.tick();
     let at = spot(&mut a, "look at src/a.rs:30", 10);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"));
     assert_eq!(line(&a), 30, "the transcript link has the line too");
-    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(&a).unwrap().docs().iter().map(|d| d.path.clone()).collect();
+    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(&a)
+        .unwrap()
+        .docs()
+        .iter()
+        .map(|d| d.path.clone())
+        .collect();
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -115,9 +152,18 @@ async fn enter_opens_the_link_under_the_cursor() {
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::CONTROL,
+    ));
     let e = a.docs.writer().editor();
-    assert!(current(&a).ends_with("src/a.rs"), "ctrl-enter in write mode: {} {:?} {:?}", current(&a), (e.row, e.col), a.docs.writer().mode());
+    assert!(
+        current(&a).ends_with("src/a.rs"),
+        "ctrl-enter in write mode: {} {:?} {:?}",
+        current(&a),
+        (e.row, e.col),
+        a.docs.writer().mode()
+    );
     assert_eq!((a.docs.writer().mode(), line(&a)), (Mode::Read, 30));
     a.open_file(root.join("docs/notes/n.md"));
     draw(&mut a, 160, 40);
@@ -136,9 +182,21 @@ async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
     let mut a = on_note(&root);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
-    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, "docs/notes/2026-12-01-other.md".into(), Some(1), None));
+    a.alone(|app, cmds| {
+        zendo::core::app::steps::open_step_file(
+            app,
+            cmds,
+            "docs/notes/2026-12-01-other.md".into(),
+            Some(1),
+            None,
+        )
+    });
     key(&mut a, KeyCode::Enter);
-    assert!(current(&a).ends_with("src/a.rs"), "the link opens, not the step file: {}", current(&a));
+    assert!(
+        current(&a).ends_with("src/a.rs"),
+        "the link opens, not the step file: {}",
+        current(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -150,7 +208,12 @@ async fn a_web_address_goes_to_the_program_of_the_system() {
     a.set_opener(record);
     let at = spot(&mut a, "https://example.com/x", 9);
     click(&mut a, at, KeyModifiers::CONTROL);
-    assert!(OPENED.lock().unwrap().contains(&PathBuf::from("https://example.com/x")));
+    assert!(
+        OPENED
+            .lock()
+            .unwrap()
+            .contains(&PathBuf::from("https://example.com/x"))
+    );
     assert!(current(&a).ends_with("docs/notes/n.md"), "the note stays");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -163,7 +226,11 @@ async fn a_failed_program_is_said() {
     a.set_opener(fail);
     let at = spot(&mut a, "https://example.com/x", 9);
     click(&mut a, at, KeyModifiers::CONTROL);
-    assert!(flash(&a).contains("could not open https://example.com/x"), "{}", flash(&a));
+    assert!(
+        flash(&a).contains("could not open https://example.com/x"),
+        "{}",
+        flash(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -175,7 +242,11 @@ async fn a_line_past_the_end_opens_at_the_last_line() {
     let at = spot(&mut a, "src/a.rs:99", 3);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert_eq!(line(&a), 50);
-    assert!(flash(&a).contains("the file has no line 99: it opens at its last line"), "{}", flash(&a));
+    assert!(
+        flash(&a).contains("the file has no line 99: it opens at its last line"),
+        "{}",
+        flash(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -187,10 +258,18 @@ async fn a_note_link_opens_its_note_or_says_it_is_not_found() {
     let at = spot(&mut a, "nobody", 1);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("docs/notes/n.md"));
-    assert!(flash(&a).contains("[[nobody]] is not found"), "{}", flash(&a));
+    assert!(
+        flash(&a).contains("[[nobody]] is not found"),
+        "{}",
+        flash(&a)
+    );
     let at = spot(&mut a, "other", 1);
     click(&mut a, at, KeyModifiers::CONTROL);
-    assert!(current(&a).ends_with("2026-12-01-other.md"), "{}", current(&a));
+    assert!(
+        current(&a).ends_with("2026-12-01-other.md"),
+        "{}",
+        current(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -201,7 +280,10 @@ async fn enter_in_the_transcript_opens_the_link() {
     let root = scratch("enter-transcript", "# N\n");
     let mut a = on_note(&root);
     a.open_panel();
-    a.on_agent(Event::Text { key: session_key(0), text: "first words\n\nlook at src/a.rs:30 please".into() });
+    a.on_agent(Event::Text {
+        key: session_key(0),
+        text: "first words\n\nlook at src/a.rs:30 please".into(),
+    });
     a.tick();
     draw(&mut a, 160, 40);
     a.focus_on(Focus::Claude);
@@ -239,7 +321,11 @@ async fn a_ctrl_click_off_the_text_opens_nothing() {
 #[tokio::test]
 async fn a_toml_table_is_no_note_link() {
     let root = scratch("toml", "# N\n");
-    std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\n").unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\n",
+    )
+    .unwrap();
     let mut a = app(&root);
     a.open_file(root.join("Cargo.toml"));
     a.focus_on(Focus::Note);
@@ -251,7 +337,6 @@ async fn a_toml_table_is_no_note_link() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-
 // LINK-5, NOTE-11, LINK-8: in a code file, a ctrl-click on a note link in a comment opens the
 // note, and so does `ctrl-enter` in write mode; a note link in a string opens nothing.
 #[tokio::test]
@@ -260,14 +345,22 @@ async fn a_note_link_of_code_opens_only_in_a_comment() {
     let code = "fn main() {\n    // see [[other]] here\n    let s = \"[[other]]\";\n}\n";
     std::fs::write(root.join("src/c.rs"), code).unwrap();
     let mut a = app(&root);
-    for (text, at, opens) in [("\"[[other]]\"", 4, "src/c.rs"), ("see [[other]]", 7, "2026-12-01-other.md")] {
+    for (text, at, opens) in [
+        ("\"[[other]]\"", 4, "src/c.rs"),
+        ("see [[other]]", 7, "2026-12-01-other.md"),
+    ] {
         a.open_file(root.join("src/c.rs"));
         a.focus_on(Focus::Note);
         a.tick();
         draw(&mut a, 160, 40);
         let at = spot(&mut a, text, at);
         click(&mut a, at, KeyModifiers::CONTROL);
-        assert!(current(&a).ends_with(opens), "{text}: {} {}", current(&a), flash(&a));
+        assert!(
+            current(&a).ends_with(opens),
+            "{text}: {} {}",
+            current(&a),
+            flash(&a)
+        );
     }
     a.open_file(root.join("src/c.rs"));
     draw(&mut a, 160, 40);
@@ -275,8 +368,15 @@ async fn a_note_link_of_code_opens_only_in_a_comment() {
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 160, 40);
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert!(current(&a).ends_with("2026-12-01-other.md"), "ctrl-enter in write mode: {}", current(&a));
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::CONTROL,
+    ));
+    assert!(
+        current(&a).ends_with("2026-12-01-other.md"),
+        "ctrl-enter in write mode: {}",
+        current(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -284,7 +384,10 @@ async fn a_note_link_of_code_opens_only_in_a_comment() {
 fn transcript_link(root: &Path) -> (App, (u16, u16)) {
     let mut a = on_note(root);
     a.open_panel();
-    a.on_agent(Event::Text { key: session_key(0), text: "look at src/a.rs:30 please".into() });
+    a.on_agent(Event::Text {
+        key: session_key(0),
+        text: "look at src/a.rs:30 please".into(),
+    });
     a.tick();
     let at = spot(&mut a, "look at src/a.rs:30", 10);
     (a, at)
@@ -295,8 +398,18 @@ fn transcript_link(root: &Path) -> (App, (u16, u16)) {
 async fn a_ctrl_click_opens_also_when_the_release_has_no_ctrl() {
     let root = scratch("release-no-ctrl", "# N\n");
     let (mut a, (x, y)) = transcript_link(&root);
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -307,8 +420,17 @@ async fn a_ctrl_click_opens_also_when_the_release_has_no_ctrl() {
 async fn a_ctrl_click_with_a_drag_in_place_opens_the_link() {
     let root = scratch("drag-in-place", "# N\n");
     let (mut a, (x, y)) = transcript_link(&root);
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Drag(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Drag(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::CONTROL,
+        });
     }
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
@@ -319,9 +441,24 @@ async fn a_ctrl_click_with_a_drag_in_place_opens_the_link() {
 async fn a_ctrl_drag_selects_and_opens_nothing() {
     let root = scratch("ctrl-drag", "# N\n");
     let (mut a, (x, y)) = transcript_link(&root);
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 4, row: y, modifiers: KeyModifiers::CONTROL });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 4, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Drag(MouseButton::Left),
+        column: x + 4,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: x + 4,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
     assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -332,11 +469,24 @@ async fn a_ctrl_drag_selects_and_opens_nothing() {
 async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
     let root = scratch("edge-scroll", "# N\n");
     let (mut a, (x, y)) = transcript_link(&root);
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
-    let edge = zendo::core::app::wake::timers(&a).into_iter().find(|(name, _)| *name == "edge").and_then(|(_, at)| at);
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
+    let edge = zendo::core::app::wake::timers(&a)
+        .into_iter()
+        .find(|(name, _)| *name == "edge")
+        .and_then(|(_, at)| at);
     assert!(edge.is_none(), "a press is no drag");
     a.edge_scroll();
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -347,11 +497,29 @@ async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
 async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
     let root = scratch("jitter", "# N\n");
     let (mut a, (x, y)) = transcript_link(&root);
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Drag(MouseButton::Left),
+        column: x + 1,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: x + 1,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
-    assert!(a.pointer.view(Default::default()).sel.is_none(), "no selection is left");
+    assert!(
+        a.pointer.view(Default::default()).sel.is_none(),
+        "no selection is left"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -363,10 +531,25 @@ async fn a_ctrl_click_opens_the_link_of_the_press() {
     let (mut a, (x, y)) = transcript_link(&root);
     // `look at src/a.rs:30`: the press on `0`, the last char of the link.
     let x = x - 10 + "look at src/a.rs:3".len() as u16;
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Drag(MouseButton::Left),
+        column: x + 1,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
     a.edge_scroll();
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: x + 1,
+        row: y,
+        modifiers: KeyModifiers::CONTROL,
+    });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -377,8 +560,14 @@ fn agent_says(root: &Path, text: &str) -> App {
     let mut a = on_note(root);
     a.set_opener(record);
     a.open_panel();
-    a.on_agent(Event::Text { key: session_key(0), text: text.into() });
-    a.on_agent(Event::TurnEnd { key: session_key(0), stop: "end_turn".into() });
+    a.on_agent(Event::Text {
+        key: session_key(0),
+        text: text.into(),
+    });
+    a.on_agent(Event::TurnEnd {
+        key: session_key(0),
+        stop: "end_turn".into(),
+    });
     a.tick();
     follow_out(&mut a);
     draw(&mut a, 160, 40);
@@ -390,14 +579,34 @@ fn agent_says(root: &Path, text: &str) -> App {
 #[tokio::test]
 async fn a_ctrl_click_on_a_markdown_link_in_the_transcript_opens_its_target() {
     let root = scratch("transcript-markdown", "# N\n");
-    let mut a = agent_says(&root, "see [the docs](https://example.com/docs) and [the code](src/a.rs#L30) now");
+    let mut a = agent_says(
+        &root,
+        "see [the docs](https://example.com/docs) and [the code](src/a.rs#L30) now",
+    );
     let at = spot(&mut a, "the docs", 2);
     click(&mut a, at, KeyModifiers::CONTROL);
-    assert!(OPENED.lock().unwrap().contains(&PathBuf::from("https://example.com/docs")), "{:?} {}", OPENED.lock().unwrap(), flash(&a));
-    assert!(current(&a).ends_with("docs/notes/n.md"), "the note stays: {}", current(&a));
+    assert!(
+        OPENED
+            .lock()
+            .unwrap()
+            .contains(&PathBuf::from("https://example.com/docs")),
+        "{:?} {}",
+        OPENED.lock().unwrap(),
+        flash(&a)
+    );
+    assert!(
+        current(&a).ends_with("docs/notes/n.md"),
+        "the note stays: {}",
+        current(&a)
+    );
     let at = spot(&mut a, "the code", 5);
     click(&mut a, at, KeyModifiers::CONTROL);
-    assert!(current(&a).ends_with("src/a.rs"), "{} {}", current(&a), flash(&a));
+    assert!(
+        current(&a).ends_with("src/a.rs"),
+        "{} {}",
+        current(&a),
+        flash(&a)
+    );
     assert_eq!(line(&a), 30);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -410,28 +619,66 @@ async fn a_ctrl_click_on_a_markdown_link_in_the_transcript_opens_its_target() {
 async fn a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection() {
     let root = scratch("transcript-ctrl-press", "# N\n");
     let url = "https://example.com/ctrl-press";
-    let mut a = agent_says(&root, &format!("see [the press]({url}) here\n\nand a second row"));
+    let mut a = agent_says(
+        &root,
+        &format!("see [the press]({url}) here\n\nand a second row"),
+    );
     let (x, y) = spot(&mut a, "the press", 2);
-    let at = |kind, row| MouseEvent { kind, column: x, row, modifiers: KeyModifiers::CONTROL };
-    let opened = || OPENED.lock().unwrap().iter().filter(|p| *p == Path::new(url)).count();
-    let plain = |kind| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
+    let at = |kind, row| MouseEvent {
+        kind,
+        column: x,
+        row,
+        modifiers: KeyModifiers::CONTROL,
+    };
+    let opened = || {
+        OPENED
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|p| *p == Path::new(url))
+            .count()
+    };
+    let plain = |kind| MouseEvent {
+        kind,
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    };
     a.on_mouse(plain(MouseEventKind::Down(MouseButton::Left)));
     let bar = status_bar(&draw(&mut a, 160, 40));
-    assert!(!bar.contains("MOUSE SELECTION"), "a plain press that does not move selects nothing: {bar}");
+    assert!(
+        !bar.contains("MOUSE SELECTION"),
+        "a plain press that does not move selects nothing: {bar}"
+    );
     a.on_mouse(plain(MouseEventKind::Up(MouseButton::Left)));
-    assert_eq!((opened(), a.clip()), (0, None), "a plain click opens and copies nothing");
+    assert_eq!(
+        (opened(), a.clip()),
+        (0, None),
+        "a plain click opens and copies nothing"
+    );
     a.on_mouse(at(MouseEventKind::Down(MouseButton::Left), y));
     let bar = status_bar(&draw(&mut a, 160, 40));
-    assert!(!bar.contains("MOUSE SELECTION"), "a ctrl-press on a link selects nothing: {bar}");
+    assert!(
+        !bar.contains("MOUSE SELECTION"),
+        "a ctrl-press on a link selects nothing: {bar}"
+    );
     a.on_mouse(at(MouseEventKind::Up(MouseButton::Left), y));
     assert_eq!(opened(), 1, "the release opens the link: {}", flash(&a));
     assert_eq!(a.clip(), None, "a click copies nothing");
     a.on_mouse(at(MouseEventKind::Down(MouseButton::Left), y));
     a.on_mouse(at(MouseEventKind::Drag(MouseButton::Left), y + 2));
     let bar = status_bar(&draw(&mut a, 160, 40));
-    assert!(bar.contains("MOUSE SELECTION"), "a drag with ctrl selects: {bar}");
+    assert!(
+        bar.contains("MOUSE SELECTION"),
+        "a drag with ctrl selects: {bar}"
+    );
     a.on_mouse(at(MouseEventKind::Up(MouseButton::Left), y + 2));
-    assert!(a.clip().is_some_and(|c| c.contains("press here") && c.contains("and a")), "the release copies: {:?}", a.clip());
+    assert!(
+        a.clip()
+            .is_some_and(|c| c.contains("press here") && c.contains("and a")),
+        "the release copies: {:?}",
+        a.clip()
+    );
     assert_eq!(opened(), 1, "a drag opens nothing");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -443,13 +690,25 @@ async fn a_plain_drag_of_one_char_shows_the_mouse_selection() {
     let root = scratch("transcript-plain-char", "# N\n");
     let mut a = agent_says(&root, "see [the char](https://example.com/char) here");
     let (x, y) = spot(&mut a, "the char", 2);
-    let plain = |kind, column| MouseEvent { kind, column, row: y, modifiers: KeyModifiers::NONE };
+    let plain = |kind, column| MouseEvent {
+        kind,
+        column,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    };
     a.on_mouse(plain(MouseEventKind::Down(MouseButton::Left), x));
     a.on_mouse(plain(MouseEventKind::Drag(MouseButton::Left), x + 1));
     let bar = status_bar(&draw(&mut a, 160, 40));
-    assert!(bar.contains("MOUSE SELECTION"), "a drag of one char selects: {bar}");
+    assert!(
+        bar.contains("MOUSE SELECTION"),
+        "a drag of one char selects: {bar}"
+    );
     a.on_mouse(plain(MouseEventKind::Up(MouseButton::Left), x + 1));
-    assert!(a.clip().is_some_and(|c| !c.is_empty()), "the release copies the char: {:?}", a.clip());
+    assert!(
+        a.clip().is_some_and(|c| !c.is_empty()),
+        "the release copies the char: {:?}",
+        a.clip()
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -461,10 +720,21 @@ async fn a_web_address_over_three_rows_of_the_transcript_opens_whole() {
     let url = "https://example.com/a/very/long/path/that/wraps/over/rows/for/sure.html";
     let mut a = agent_says(&root, &format!("read {url} end"));
     let rows = draw(&mut a, 160, 40);
-    let middle = rows.iter().position(|r| r.contains("/path/") || r.contains("g/path")).expect("the middle row of the address");
-    let x = rows[middle].rfind('│').map(|b| rows[middle][..b].chars().count()).unwrap() + 5;
+    let middle = rows
+        .iter()
+        .position(|r| r.contains("/path/") || r.contains("g/path"))
+        .expect("the middle row of the address");
+    let x = rows[middle]
+        .rfind('│')
+        .map(|b| rows[middle][..b].chars().count())
+        .unwrap()
+        + 5;
     click(&mut a, (x as u16, middle as u16), KeyModifiers::CONTROL);
-    assert!(OPENED.lock().unwrap().contains(&PathBuf::from(url)), "{:?} {rows:#?}", OPENED.lock().unwrap());
+    assert!(
+        OPENED.lock().unwrap().contains(&PathBuf::from(url)),
+        "{:?} {rows:#?}",
+        OPENED.lock().unwrap()
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -474,16 +744,33 @@ async fn a_web_address_over_three_rows_of_the_transcript_opens_whole() {
 async fn a_path_in_code_of_a_scrolled_transcript_opens() {
     let root = scratch("transcript-code", "# N\n");
     let filler: String = (1..=60).map(|i| format!("line {i}\n\n")).collect();
-    let mut a = agent_says(&root, &format!("first `src/a.rs:12` here\n\n```\nsrc/a.rs:20\n```\n\n{filler}"));
+    let mut a = agent_says(
+        &root,
+        &format!("first `src/a.rs:12` here\n\n```\nsrc/a.rs:20\n```\n\n{filler}"),
+    );
     let rows = draw(&mut a, 160, 40);
-    let panel = rows[5].rfind('│').map(|b| rows[5][..b].chars().count()).unwrap() + 3;
+    let panel = rows[5]
+        .rfind('│')
+        .map(|b| rows[5][..b].chars().count())
+        .unwrap()
+        + 3;
     while !draw(&mut a, 160, 40).iter().any(|r| r.contains("first")) {
-        a.on_mouse(MouseEvent { kind: MouseEventKind::ScrollUp, column: panel as u16, row: 10, modifiers: KeyModifiers::NONE });
+        a.on_mouse(MouseEvent {
+            kind: MouseEventKind::ScrollUp,
+            column: panel as u16,
+            row: 10,
+            modifiers: KeyModifiers::NONE,
+        });
     }
     let at = spot(&mut a, "first", 0);
     let at = (at.0 + 7, at.1);
     click(&mut a, at, KeyModifiers::CONTROL);
-    assert!(current(&a).ends_with("src/a.rs"), "inline code: {} {}", current(&a), flash(&a));
+    assert!(
+        current(&a).ends_with("src/a.rs"),
+        "inline code: {} {}",
+        current(&a),
+        flash(&a)
+    );
     assert_eq!(line(&a), 12);
     a.focus_on(Focus::Claude);
     let at = spot(&mut a, "src/a.rs:20", 2);
@@ -497,7 +784,9 @@ async fn a_path_in_code_of_a_scrolled_transcript_opens() {
 /// sees only the links of this test: `OPENED` is shared by the tests of the process.
 fn rows_of_links(name: &str) -> (PathBuf, App, (u16, u16)) {
     let root = scratch(name, "# N\n");
-    let text: String = (0..60).map(|i| format!("go [link {i}](https://example.com/{name}/wheel-{i}) now\n\n")).collect();
+    let text: String = (0..60)
+        .map(|i| format!("go [link {i}](https://example.com/{name}/wheel-{i}) now\n\n"))
+        .collect();
     let mut a = agent_says(&root, &text);
     let at = spot(&mut a, "link 55", 2);
     (root, a, at)
@@ -506,11 +795,22 @@ fn rows_of_links(name: &str) -> (PathBuf, App, (u16, u16)) {
 /// The links of `rows_of_links(name)` that opened.
 fn wheel_opened(name: &str) -> Vec<PathBuf> {
     let links = format!("https://example.com/{name}/wheel-");
-    OPENED.lock().unwrap().iter().filter(|p| p.to_string_lossy().starts_with(&links)).cloned().collect()
+    OPENED
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|p| p.to_string_lossy().starts_with(&links))
+        .cloned()
+        .collect()
 }
 
 fn mouse_at(a: &mut App, kind: MouseEventKind, (x, y): (u16, u16), modifiers: KeyModifiers) {
-    a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers });
+    a.on_mouse(MouseEvent {
+        kind,
+        column: x,
+        row: y,
+        modifiers,
+    });
 }
 
 // LINK-1, LINK-9, PANES-43, PANES-50: the wheel in a drag moves the text under the pointer: the
@@ -520,18 +820,58 @@ fn mouse_at(a: &mut App, kind: MouseEventKind, (x, y): (u16, u16), modifiers: Ke
 async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
     let name = "transcript-wheel-ctrl";
     let (root, mut a, (x, y)) = rows_of_links(name);
-    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
-    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::NONE);
-    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::NONE);
-    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    mouse_at(
+        &mut a,
+        MouseEventKind::Down(MouseButton::Left),
+        (x, y),
+        KeyModifiers::NONE,
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        (x + 1, y),
+        KeyModifiers::NONE,
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::ScrollUp,
+        (x + 1, y),
+        KeyModifiers::NONE,
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        (x + 1, y),
+        KeyModifiers::CONTROL,
+    );
     let bar = status_bar(&draw(&mut a, 160, 40));
-    assert!(bar.contains("MOUSE SELECTION"), "a drag that the wheel scrolled selects: {bar}");
+    assert!(
+        bar.contains("MOUSE SELECTION"),
+        "a drag that the wheel scrolled selects: {bar}"
+    );
     let t = a.agent.view().transcript();
     let shows = t.text(&a.agent.view().rows(a.agent.threads()));
-    assert!(shows.contains("link 54"), "the rows that the wheel showed are selected: {shows:?}");
-    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
-    assert_eq!(wheel_opened(name), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
-    assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
+    assert!(
+        shows.contains("link 54"),
+        "the rows that the wheel showed are selected: {shows:?}"
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::Up(MouseButton::Left),
+        (x + 1, y),
+        KeyModifiers::CONTROL,
+    );
+    assert_eq!(
+        wheel_opened(name),
+        Vec::<PathBuf>::new(),
+        "no link opens: {}",
+        flash(&a)
+    );
+    assert_eq!(
+        a.clip(),
+        Some(shows.as_str()),
+        "the release copies the selection that shows"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -541,13 +881,42 @@ async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
 async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
     let name = "transcript-wheel-click";
     let (root, mut a, (x, y)) = rows_of_links(name);
-    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
-    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
-    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::CONTROL);
+    mouse_at(
+        &mut a,
+        MouseEventKind::Down(MouseButton::Left),
+        (x, y),
+        KeyModifiers::NONE,
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        (x + 1, y),
+        KeyModifiers::CONTROL,
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::ScrollUp,
+        (x + 1, y),
+        KeyModifiers::CONTROL,
+    );
     draw(&mut a, 160, 40);
-    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
-    assert_eq!(wheel_opened(name), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
-    assert_eq!((a.clip(), a.agent.view().transcript().selection()), (None, None), "nothing is copied or stays selected");
+    mouse_at(
+        &mut a,
+        MouseEventKind::Up(MouseButton::Left),
+        (x + 1, y),
+        KeyModifiers::CONTROL,
+    );
+    assert_eq!(
+        wheel_opened(name),
+        Vec::<PathBuf>::new(),
+        "no link opens: {}",
+        flash(&a)
+    );
+    assert_eq!(
+        (a.clip(), a.agent.view().transcript().selection()),
+        (None, None),
+        "nothing is copied or stays selected"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -560,12 +929,42 @@ async fn a_wheel_turn_that_scrolls_nothing_keeps_the_click() {
     let url = "https://example.com/wheel-still";
     let mut a = agent_says(&root, &format!("go [link A]({url}) now"));
     let (x, y) = spot(&mut a, "link A", 2);
-    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
-    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::NONE);
-    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::NONE);
+    mouse_at(
+        &mut a,
+        MouseEventKind::Down(MouseButton::Left),
+        (x, y),
+        KeyModifiers::NONE,
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        (x + 1, y),
+        KeyModifiers::NONE,
+    );
+    mouse_at(
+        &mut a,
+        MouseEventKind::ScrollUp,
+        (x + 1, y),
+        KeyModifiers::NONE,
+    );
     draw(&mut a, 160, 40);
-    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
-    assert_eq!(OPENED.lock().unwrap().iter().filter(|p| *p == Path::new(url)).count(), 1, "the link opens: {}", flash(&a));
+    mouse_at(
+        &mut a,
+        MouseEventKind::Up(MouseButton::Left),
+        (x + 1, y),
+        KeyModifiers::CONTROL,
+    );
+    assert_eq!(
+        OPENED
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|p| *p == Path::new(url))
+            .count(),
+        1,
+        "the link opens: {}",
+        flash(&a)
+    );
     assert_eq!(a.clip(), None, "a click copies nothing");
     let _ = std::fs::remove_dir_all(&root);
 }

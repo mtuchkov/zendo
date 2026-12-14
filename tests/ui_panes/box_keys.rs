@@ -105,8 +105,8 @@ fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     });
     let text = |a: &App| {
         a.docs
-            .files()
-            .prompt()
+            .library_view()
+            .prompt
             .and_then(|p| p.field().map(|f| f.text().to_string()))
             .unwrap_or_default()
     };

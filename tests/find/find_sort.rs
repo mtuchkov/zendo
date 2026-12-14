@@ -512,7 +512,7 @@ async fn a_more_row_opens_no_file() {
         "the panel stays open"
     );
     assert_eq!(
-        a.docs.files().current(),
+        a.docs.library_view().current,
         Some(&root.join("zebra-z.md")),
         "no file opens"
     );

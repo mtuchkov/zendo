@@ -67,7 +67,7 @@ pub(crate) fn key_file_prompt(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 
 /// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`.
 pub fn complete_folder(app: &App, text: &str) -> Option<String> {
-    app.docs.files().complete_folder(text)
+    app.docs.complete_folder(text)
 }
 
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
@@ -156,7 +156,7 @@ fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     crate::core::app::files::open_file(app, cmds, path);
     app.focus = Focus::Note;
     // The new file shows when its open answers; write mode starts on it then (DOC-12).
-    if app.docs.files().opening().is_some() {
+    if app.docs.library_view().opening.is_some() {
         return docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WriteWhenOpen));
     }
     crate::core::app::files::start_write(app, cmds, false);
@@ -248,7 +248,7 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 /// Why the operation of the open question waits, while the move that it waits for still waits
 /// (B4B-261, B4B-281).
 pub(crate) fn prompt_waits(app: &App) -> Option<String> {
-    let path = app.docs.files().prompt_waits()?;
+    let path = app.docs.library_view().prompt_waits?;
     let waits = app.docs.moves_under(path) || app.docs.tree_moves_under(path).is_some();
     waits.then(|| format!("waits for {}", path.strip_prefix(&app.cfg.root).unwrap_or(path).display()))
 }
@@ -305,8 +305,9 @@ pub(crate) fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         }
         Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),
         Effect::Loaded => notes_came(app, cmds),
-        // The callers of the looks and of the place read them (`files::files`).
-        Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) | Effect::WantFolders(_) | Effect::Unknown(_) | Effect::Peek(_) => {}
+        // The callers of the looks, of the place and of the answer of an open read them
+        // (`files::files`, `files_open::document_opened`).
+        Effect::Shown { .. } | Effect::RecapDue | Effect::Stepped | Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) | Effect::WantFolders(_) | Effect::Unknown(_) | Effect::Peek(_) => {}
         // The docs group gives a load as a command (`Out::Cmd`).
         Effect::Load { .. } | Effect::Cancel(..) | Effect::HashNotes(_) => {}
         Effect::Hash { ticket, root, known } => cmds.push(Cmd::HashFiles { ticket, root, known }),

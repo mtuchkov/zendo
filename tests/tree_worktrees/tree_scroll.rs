@@ -221,13 +221,19 @@ fn enter_on_a_hidden_selection_shows_it_first() {
         key(&mut a, KeyCode::Down);
     }
     draw(&mut a, W, H);
-    let (sel, before) = (a.docs.tree_view().sel, a.docs.files().current().cloned());
+    let (sel, before) = (
+        a.docs.tree_view().sel,
+        a.docs.library_view().current.cloned(),
+    );
     let file = a.docs.tree_view().file.expect("a note row");
     wheel_away(&mut a);
     key(&mut a, KeyCode::Enter);
     draw(&mut a, W, H);
     assert_eq!(
-        (a.docs.tree_view().sel, a.docs.files().current().cloned()),
+        (
+            a.docs.tree_view().sel,
+            a.docs.library_view().current.cloned()
+        ),
         (sel, before),
         "the first Enter only shows the row"
     );
@@ -235,7 +241,7 @@ fn enter_on_a_hidden_selection_shows_it_first() {
     key(&mut a, KeyCode::Enter);
     a.tick();
     assert_eq!(
-        a.docs.files().current(),
+        a.docs.library_view().current,
         Some(&root.join(file)),
         "the second Enter opens it"
     );
@@ -261,11 +267,11 @@ fn the_filter_shows_a_hidden_match_first() {
         "an edit of the text shows the first match"
     );
     wheel_away(&mut a);
-    let before = a.docs.files().current().cloned();
+    let before = a.docs.library_view().current.cloned();
     key(&mut a, KeyCode::Enter);
     draw(&mut a, W, H);
     assert_eq!(
-        a.docs.files().current().cloned(),
+        a.docs.library_view().current.cloned(),
         before,
         "the first Enter only shows the match"
     );
@@ -303,7 +309,7 @@ fn enter_on_a_selection_still_on_the_screen_opens_it() {
     key(&mut a, KeyCode::Enter);
     a.tick();
     assert_eq!(
-        a.docs.files().current(),
+        a.docs.library_view().current,
         Some(&root.join(file)),
         "Enter opens it at once"
     );

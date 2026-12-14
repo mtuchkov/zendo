@@ -77,7 +77,7 @@ pub fn confirm_text(app: &App) -> Option<String> {
         .keys
         .key(crate::keys::Pane::Question, "yes")
         .unwrap_or_else(|| "The key of yes".to_string());
-    app.docs.files().confirm_text(app.state.session, &yes)
+    app.docs.confirm_text(app.state.session, &yes)
 }
 
 /// The time of the next look at the changes of the worktree for its recap.
@@ -90,10 +90,9 @@ pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
         && !app.cfg.offline;
     (ready && tree.worktree.is_some()).then(|| {
         app.docs
-            .files()
-            .worktree()
-            .recap_check
-            .map_or(app.now.instant, |at| at + RECAP_EVERY)
+            .library_view()
+            .recap_next
+            .unwrap_or(app.now.instant)
     })
 }
 
@@ -106,22 +105,13 @@ pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
     let Some(diff) = ready.then(|| super::tree::recap_ask(app, cmds)).flatten() else {
         return;
     };
-    if app
-        .docs
-        .files()
-        .worktree()
-        .recap_check
-        .is_some_and(|t| app.now.since(t) < RECAP_EVERY)
-    {
-        return;
-    }
-    crate::core::app::files_apply::docs_msg(
-        app,
-        cmds,
-        crate::core::docs::Msg::Files(FilesMsg::RecapChecked(app.now.instant)),
-    );
+    // The library looks at most every `RECAP_EVERY`.
+    let check = FilesMsg::RecapCheck(app.now.instant);
+    let said = crate::core::app::docs_calls::files(app, cmds, check);
     // The runtime reads the changes from git; the recap starts with its answer.
-    cmds.push(diff);
+    if said.contains(&Effect::RecapDue) {
+        cmds.push(diff);
+    }
 }
 
 /// The changes of the worktree `wt` came: the recap starts when they differ from those of

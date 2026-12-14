@@ -1632,7 +1632,7 @@ async fn a_note_moved_into_a_folder_stays_in_the_library() {
         let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
         cmds.into_iter().for_each(|cmd| executor.run(cmd));
         all_answers(&mut app, &executor, &mut answers).await;
-        let kept = app.docs.files().body_of(&root.join("docs/notes/f/a.md")).map(str::to_string);
+        let kept = app.docs.body_of(&root.join("docs/notes/f/a.md")).map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n3\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
@@ -1686,7 +1686,7 @@ async fn a_note_in_a_renamed_folder_stays_in_the_library() {
         all_answers(&mut app, &executor, &mut answers).await;
         load(&mut app, &executor);
         all_answers(&mut app, &executor, &mut answers).await;
-        let kept = app.docs.files().body_of(&notes.join("g/a.md")).map(str::to_string);
+        let kept = app.docs.body_of(&notes.join("g/a.md")).map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n2\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);

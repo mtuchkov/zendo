@@ -184,8 +184,7 @@ pub(crate) fn own_moves(app: &mut App, cmds: &mut Commands, moves: Vec<(PathBuf,
 /// What the library did goes to the tree: a move that the runtime did pairs its two places in the
 /// worktree changed view (FILES-87), and a new folder shows in the text view (FILES-17).
 pub(crate) fn moved_here(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
-    let files = app.docs.files();
-    if let (Some(old), Some(new)) = (files.in_root(old), files.in_root(target)) {
+    if let (Some(old), Some(new)) = (app.docs.in_root(old), app.docs.in_root(target)) {
         tree(app, cmds, TreeMsg::MovedHere { old, new });
     }
 }

@@ -111,8 +111,8 @@ fn saved_tabs(a: App, root: &Path) -> Vec<String> {
 
 fn current(a: &App) -> String {
     a.docs
-        .files()
-        .current()
+        .library_view()
+        .current
         .map(|p| p.display().to_string())
         .unwrap_or_default()
 }
@@ -836,7 +836,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     // The notes list loads on a worker, and its order can change while it loads: one of `]` and
     // `[` steps to one.md.
     tick_until(&mut a, "the notes list has both notes", |a| {
-        a.docs.files().notes().len() == 2
+        a.docs.titles().len() == 2
     });
     for k in [']', '['] {
         if !current(&a).ends_with("one.md") {

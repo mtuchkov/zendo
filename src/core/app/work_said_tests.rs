@@ -244,7 +244,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
         at,
     );
     assert_eq!(
-        app.docs.files().marked(),
+        app.docs.library_view().marked,
         &[std::path::PathBuf::from("new.md")].into(),
         "the marks of the newer ask stay"
     );

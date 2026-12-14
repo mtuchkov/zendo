@@ -155,12 +155,6 @@ impl Files {
         self.looks
     }
 
-    /// The number of the last look that the model asked for: the source of the disk looks with
-    /// it.
-    pub(crate) fn last_look(&self) -> u64 {
-        self.looks
-    }
-
     /// The looks ask about `paths` from now on. True when a path is new: a look has to go now.
     pub(super) fn watch(&mut self, paths: &[PathBuf]) -> bool {
         let new = paths.iter().any(|path| !self.asked.contains(path));
@@ -191,11 +185,6 @@ impl Files {
     /// The file of the open document is not there, as the last look found it (FILES-40).
     pub fn open_missing(&self) -> bool {
         self.missing.is_some() && self.missing == self.current
-    }
-
-    /// The folder of the notes and the open document, for a look.
-    pub(crate) fn look_at(&self) -> (PathBuf, Option<PathBuf>) {
-        (self.store.dir.clone(), self.current.clone())
     }
 }
 

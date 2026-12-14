@@ -220,8 +220,8 @@ fn a_file_name_takes_a_paste_in_one_line() {
     typ(&mut a, "x");
     assert_eq!(
         a.docs
-            .files()
-            .prompt()
+            .library_view()
+            .prompt
             .and_then(|p| p.field())
             .map(|f| f.text().to_string()),
         Some("docs/idea xnotes".into())

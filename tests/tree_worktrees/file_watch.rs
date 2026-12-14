@@ -33,13 +33,21 @@ async fn a_change_from_outside_reloads_a_saved_document() {
     a.look();
     let shown = draw(&mut a, 120, 30).join("\n");
     assert!(shown.contains("from outside"), "{shown}");
-    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A\n\nfirst\n\nfrom outside\n"), "the base of the next write");
+    assert_eq!(
+        a.docs.body_of(&root.join(A)),
+        Some("# A\n\nfirst\n\nfrom outside\n"),
+        "the base of the next write"
+    );
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 3 });
     typ(&mut a, " mine");
     a.save();
-    assert_eq!(read(&root.join(A)), "# A mine\n\nfirst\n\nfrom outside\n", "written on the new content, with no merge");
+    assert_eq!(
+        read(&root.join(A)),
+        "# A mine\n\nfirst\n\nfrom outside\n",
+        "written on the new content, with no merge"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -55,7 +63,10 @@ async fn a_change_from_outside_merges_with_no_question() {
     typ(&mut a, " word");
     std::fs::write(root.join(A), "# A\n\nfirst changed\n\nlast\n").unwrap();
     a.look();
-    assert_eq!(a.docs.writer().editor().text(), "# A\n\nfirst changed\n\nlast word");
+    assert_eq!(
+        a.docs.writer().editor().text(),
+        "# A\n\nfirst changed\n\nlast word"
+    );
     let shown = draw(&mut a, 120, 30).join("\n");
     assert!(!shown.contains("two versions"), "{shown}");
     assert!(!Path::new(&format!("{}~~", root.join(A).display())).exists());
@@ -71,14 +82,36 @@ async fn a_load_from_before_a_write_is_old() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     let asked = a.commands_of(Msg::Focus(true), zendo::runtime::clock::now());
-    let Some(Cmd::LoadNotes { ticket, dir, extra, open }) = asked.into_iter().find(|c| matches!(c, Cmd::LoadNotes { .. })) else { panic!("the focus reads the notes") };
-    let old = zendo::runtime::perform::perform(Cmd::LoadNotes { ticket, dir, extra, open }, &zendo::runtime::perform::Context::new(root.clone()));
+    let Some(Cmd::LoadNotes {
+        ticket,
+        dir,
+        extra,
+        open,
+    }) = asked
+        .into_iter()
+        .find(|c| matches!(c, Cmd::LoadNotes { .. }))
+    else {
+        panic!("the focus reads the notes")
+    };
+    let old = zendo::runtime::perform::perform(
+        Cmd::LoadNotes {
+            ticket,
+            dir,
+            extra,
+            open,
+        },
+        &zendo::runtime::perform::Context::new(root.clone()),
+    );
     a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " mine");
     a.save();
     assert_eq!(read(&root.join(A)), "# A\n\nfirst mine\n");
     old.into_iter().for_each(|msg| a.send(msg));
-    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A\n\nfirst mine\n"), "the old load is old");
+    assert_eq!(
+        a.docs.body_of(&root.join(A)),
+        Some("# A\n\nfirst mine\n"),
+        "the old load is old"
+    );
     assert_eq!(a.docs.writer().editor().text(), "# A\n\nfirst mine");
     let _ = std::fs::remove_dir_all(&root);
 }

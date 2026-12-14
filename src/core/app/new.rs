@@ -268,11 +268,11 @@ fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
     if app.start_waits != 0 {
         return;
     }
-    let seen = app.docs.files().current().cloned();
+    let seen = app.docs.library_view().current.cloned();
     crate::core::app::find::started(app, cmds, seen);
     if app.state.tree {
         crate::core::app::info::scan_tree(app, cmds);
-        if app.docs.files().current().is_none() {
+        if app.docs.library_view().current.is_none() {
             app.focus = Focus::Tree;
         }
     }

@@ -147,11 +147,14 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NoteHashed { body, hash } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Hashed { body, hash })),
         Msg::WatchLimit(msg) => crate::core::app::watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
-        Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
+        // The docs group tells the library the documents whose writes wait (`Docs::update`).
+        Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting: busy.clone(), busy })),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
         Msg::DocumentOpened { ticket, path, read, kept, refused } => match refused {
-            None => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
+            None => {
+                crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept);
+            }
             Some(why) => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),
         },
         Msg::LargeOpened { ticket, path, budget } => crate::core::app::read::large::opened(app, cmds, ticket, path, budget),

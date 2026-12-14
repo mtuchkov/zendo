@@ -224,7 +224,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     let new = ticket(zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1).expect("the second load");
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
-    let titles: Vec<&str> = core.docs.files().notes().iter().map(|n| n.title.as_str()).collect();
+    let titles: Vec<String> = core.docs.titles().into_iter().map(|(_, title)| title).collect();
     assert_eq!(titles, ["New"], "the answer of the older load is dropped");
 }
 
@@ -490,7 +490,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
 /// the next load at the answer of that load (S75-1), which the test gives.
 fn loads_after(core: &mut zendo::core::app::App, commands: Vec<zendo::core::app::Cmd>) -> Vec<zendo::core::app::Cmd> {
     let asked = commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. }));
-    match core.docs.files().waiting_load().filter(|_| !asked) {
+    match core.docs.waiting_load().filter(|_| !asked) {
         Some(ticket) => zendo::core::app::step::update(core, Msg::NotesLoaded { ticket, notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }, clock::now()),
         None => commands,
     }
@@ -521,13 +521,13 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
     let ticket = reload(&mut core);
     zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
-    assert_eq!(core.docs.files().notes().len(), 1, "the note stays");
+    assert_eq!(core.docs.titles().len(), 1, "the note stays");
     assert_eq!(flash(&core), "the notes stay as they were: cannot read docs/notes: Permission denied");
     let at = later(at, 10_000);
     zendo::core::app::step::update(&mut core, Msg::Tick, at);
     let ticket = reload(&mut core);
     zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
-    assert_eq!((core.docs.files().notes().len(), flash(&core)), (1, String::new()), "the same failure shows once");
+    assert_eq!((core.docs.titles().len(), flash(&core)), (1, String::new()), "the same failure shows once");
     let ticket = reload(&mut core);
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
     let ticket = reload(&mut core);
@@ -760,7 +760,7 @@ fn select(a: &mut App, rel: &str) {
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.
 fn has_note(a: &App, root: &std::path::Path, rel: &str) -> bool {
     let said = a.status.view().said.is_some_and(|text| text.contains("deleted"));
-    a.docs.files().notes().iter().any(|note| note.path == root.join(rel)) && !said
+    a.docs.titles().iter().any(|(path, _)| *path == root.join(rel)) && !said
 }
 
 /// The tree shows the file `rel`.
@@ -771,7 +771,7 @@ fn shows(a: &App, rel: &str) -> bool {
 /// The delete key and the question of the delete.
 fn delete_asked(a: &mut App) {
     a.on_key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
-    assert!(a.docs.files().prompt().is_some(), "the question of the delete");
+    assert!(a.docs.library_view().prompt.is_some(), "the question of the delete");
 }
 
 /// The key that confirms the delete.
@@ -801,7 +801,7 @@ fn a_key_gives_a_new_model_and_an_order() {
     delete_asked(&mut a);
     let commands = a.commands_of(yes(), clock::now());
     assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
-    assert!(a.docs.files().prompt().is_none(), "the model changed: the question has its answer");
+    assert!(a.docs.library_view().prompt.is_none(), "the model changed: the question has its answer");
     assert!(root.join("docs/notes/2026-11-20-a.md").exists(), "the core touched no file");
     assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete is not done before its answer");
     let _ = std::fs::remove_dir_all(&root);

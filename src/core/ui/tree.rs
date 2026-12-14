@@ -250,7 +250,7 @@ fn tree_line(app: &App, tree: &crate::core::tree::View, t: &Theme, row: &Row, is
     };
     // FILES-35: a file that the worktree deleted is struck through.
     let name_style = if tree.deleted.contains(&row.rel) { Style::new().fg(t.dim).add_modifier(Modifier::CROSSED_OUT) } else { name_style };
-    let changed = row.kind == Kind::File && app.docs.files().marked().contains(&row.rel);
+    let changed = row.kind == Kind::File && app.docs.library_view().marked.contains(&row.rel);
     let mark = if changed { " Δ" } else { "" };
     let (icon, to, moved) = match change {
         // FILES-83, FILES-78: the letter of the change, and the dot of the open file after it.

@@ -2,7 +2,7 @@
 //! (docs/zendo/files/files-worktree-note.md, FILES-45 to FILES-48): the held key as a model with
 //! its messages. A terminal tells no release of a key, so the key counts as up when its
 //! auto-repeat stops (FILES-46).
-use super::{At, Latest, Note, Ticket};
+use super::{Latest, Note, Ticket};
 use std::time::{Duration, Instant};
 
 /// A held key is up when no auto-repeat came for this long: before the first repeat, and after it
@@ -40,7 +40,12 @@ pub struct Peek {
 
 impl Default for Peek {
     fn default() -> Self {
-        Peek { on: None, last: None, repeated: false, note: Latest::new(None) }
+        Peek {
+            on: None,
+            last: None,
+            repeated: false,
+            note: Latest::new(None),
+        }
     }
 }
 
@@ -49,11 +54,23 @@ impl Default for Peek {
 pub enum Msg {
     /// The key of `other` came at `at`: the other version shows, or the key repeats. `doc`: a
     /// document of the repository is open, so the runtime can read its other version.
-    Hold { other: Other, at: Instant, doc: bool },
+    Hold {
+        other: Other,
+        at: Instant,
+        doc: bool,
+    },
     /// The other version came for `ticket`; none: there is none.
-    Read { ticket: Ticket, note: Option<Box<Note>> },
+    Read {
+        ticket: Ticket,
+        note: Option<Box<Note>>,
+    },
     /// The key went up, or another key came: the version of the session again.
     End,
+    /// The time is `at`: the held key is up when no auto-repeat of it came for a while (FILES-46).
+    Tick(Instant),
+    /// A key event while a key may be held: its release (`up`), or a key that is no key of another
+    /// version (`held` false), ends the hold (FILES-45).
+    Key { up: bool, held: bool },
 }
 
 impl Peek {
@@ -79,6 +96,9 @@ impl Peek {
                 self.note.resolve(ticket, note.map(|note| *note));
                 (None, None)
             }
+            Msg::Tick(at) if self.is_up(at) => self.update(Msg::End),
+            Msg::Key { up, held } if self.on.is_some() && (up || !held) => self.update(Msg::End),
+            Msg::Tick(_) | Msg::Key { .. } => (None, None),
             Msg::End => {
                 self.on = None;
                 *self.note.edit() = None;
@@ -99,18 +119,27 @@ impl Peek {
 
     /// How long the key stays down with no auto-repeat.
     fn wait(&self) -> Duration {
-        if self.repeated { NEXT_REPEAT } else { FIRST_REPEAT }
+        if self.repeated {
+            NEXT_REPEAT
+        } else {
+            FIRST_REPEAT
+        }
     }
 
-    /// The time at which the held key counts as up, when no auto-repeat comes before; `now`
-    /// when no key came yet.
-    pub fn ends_at(&self, now: Instant) -> Option<Instant> {
-        self.on.map(|_| self.last.map_or(now, |last| last + self.wait() + Duration::from_millis(1)))
+    /// The time at which the held key counts as up, when no auto-repeat comes before. A key
+    /// that shows a version came at a time, which `Hold` keeps.
+    pub fn ends(&self) -> Option<Instant> {
+        self.on
+            .and(self.last)
+            .map(|last| last + self.wait() + Duration::from_millis(1))
     }
 
-    /// No auto-repeat of the held key came for a while: it is up (FILES-46).
-    pub fn is_up(&self, now: At) -> bool {
-        self.on.is_some() && self.last.is_none_or(|last| now.since(last) > self.wait())
+    /// No auto-repeat of the held key came for a while before `now`: it is up (FILES-46).
+    fn is_up(&self, now: Instant) -> bool {
+        self.on.is_some()
+            && self
+                .last
+                .is_none_or(|last| now.saturating_duration_since(last) > self.wait())
     }
 }
 

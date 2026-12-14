@@ -125,7 +125,7 @@ fn ask_for_file(
     job: TitleJob,
     path: &Path,
 ) -> bool {
-    let Some(text) = app.docs.files().body_of(path).map(str::to_string) else {
+    let Some(text) = app.docs.body_of(path).map(str::to_string) else {
         return true;
     };
     let rel = crate::core::app::info::rel(app, path);
@@ -254,7 +254,7 @@ fn title_into_file(
     old: Option<&str>,
     rename: bool,
 ) {
-    let Some(now) = app.docs.files().body_of(path).map(str::to_string) else {
+    let Some(now) = app.docs.body_of(path).map(str::to_string) else {
         return;
     };
     let Some(new) = with_title(&now, title, old) else {
@@ -306,7 +306,7 @@ fn name_by_title(
     if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
         return None;
     }
-    let target = app.docs.files().free_path(&dir, title, date, |path| {
+    let target = app.docs.free_path(&dir, title, date, |path| {
         crate::core::app::version::name_known(app, path)
     });
     crate::core::app::files_apply::move_file(app, cmds, path, &target);

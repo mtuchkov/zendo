@@ -192,7 +192,10 @@ async fn an_empty_query_lists_the_recent_files() {
     assert_eq!(a.docs.find_view().sel, 0);
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.files().current().cloned()),
+        (
+            a.docs.writer().mode(),
+            a.docs.library_view().current.cloned()
+        ),
         (Mode::Read, Some(root.join(B))),
         "alt-/ enter goes back to the file before"
     );
@@ -406,7 +409,10 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.files().current().cloned()),
+        (
+            a.docs.writer().mode(),
+            a.docs.library_view().current.cloned()
+        ),
         (Mode::Read, Some(root.join("docs/design.md")))
     );
     draw(&mut a, 140, 40);
@@ -438,7 +444,7 @@ async fn esc_changes_nothing() {
         (
             a.docs.writer().mode(),
             a.focus,
-            a.docs.files().current().cloned(),
+            a.docs.library_view().current.cloned(),
             (a.docs.writer().editor().row, a.docs.writer().editor().col)
         ),
         (Mode::Write, Focus::Note, Some(root.join(B)), cursor)

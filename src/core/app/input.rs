@@ -203,7 +203,7 @@ pub(super) fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
 fn slash_types(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::Pane;
     let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
-    let field = app.docs.files().prompt().is_some() || app.docs.files().worktree().confirm.is_some() || app.docs.writer().float().is_some() || app.agent.hold().is_some();
+    let field = app.docs.library_view().prompt.is_some() || app.docs.library_view().confirm || app.docs.writer().float().is_some() || app.agent.hold().is_some();
     let pane = key_pane(app);
     let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.tree_view().filter.is_some() && pane == Pane::Tree;
     slash && (field || typing || app.music.asking || app.agent.cli().view().is_some() || crate::core::app::terminal::pane_terminal(app, Pass::Front).is_some())

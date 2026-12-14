@@ -12,7 +12,7 @@ pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit 
 /// The last commit goes to the agent up to this many chars.
 /// Recap the note on screen now.
 pub fn recap_now(app: &mut App, cmds: &mut crate::core::app::Commands) {
-    let Some(path) = app.docs.files().current().cloned() else {
+    let Some(path) = app.docs.library_view().current.cloned() else {
         return;
     };
     let rel = crate::core::app::info::rel(app, &path);
@@ -239,12 +239,10 @@ fn keep_recap(app: &mut App, cmds: &mut crate::core::app::Commands, rel: String,
     crate::core::app::cmd::save_state(app, cmds);
     let title = app
         .docs
-        .files()
-        .notes()
-        .iter()
-        .find(|n| crate::core::app::info::rel(app, &n.path) == rel)
-        .map(|n| n.title.clone())
-        .unwrap_or(rel);
+        .titles()
+        .into_iter()
+        .find(|(path, _)| crate::core::app::info::rel(app, path) == rel)
+        .map_or(rel, |(_, title)| title);
     crate::core::app::info::flash(app, format!("recap ready: {title}"));
 }
 

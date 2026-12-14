@@ -167,7 +167,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         .filter(|t| now < *t)
         .map(|at| at + MOMENT);
     // A new width while a document loads asks for its wrap once it stays (DOC-14).
-    let rewrap = app.docs.files().rewrap_at().map(|at| at + MOMENT);
+    let rewrap = app.docs.library_view().rewrap_at.map(|at| at + MOMENT);
     [
         ("rewrap", rewrap),
         ("settle", trailing),
@@ -238,7 +238,7 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     // The name of a document that loads shimmers after 100 ms: a frame each 60 ms while it loads.
     // The time of the model stays while frames come with no message, so the wait does not count
     // from it (DOC-13, VIEW-9).
-    if app.docs.files().opening().is_some() {
+    if app.docs.library_view().opening.is_some() {
         return Some(Duration::from_millis(60));
     }
     if app.attention.blinking() {

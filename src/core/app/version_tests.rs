@@ -51,13 +51,13 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
         ))),
         None,
     );
-    assert_eq!(app.docs.files().current(), Some(&a));
+    assert_eq!(app.docs.library_view().current, Some(&a));
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, b);
     app.state.session = 2;
     follow_session(&mut app, &mut cmds);
     assert_eq!(
-        app.docs.files().opening(),
+        app.docs.library_view().opening,
         Some(&PathBuf::from("/r/.worktrees/2/b.md")),
         "the chosen file in the new session"
     );
@@ -98,7 +98,10 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
     app.state.session = 2;
     follow_session(&mut app, &mut cmds);
     assert_eq!(
-        (app.docs.files().current(), app.docs.files().opening()),
+        (
+            app.docs.library_view().current,
+            app.docs.library_view().opening
+        ),
         (Some(&a), None),
         "the document of the session stays"
     );

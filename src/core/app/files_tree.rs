@@ -14,6 +14,44 @@ impl Files {
         self.structure.as_ref()
     }
 
+    /// The templates that the structure names, each with the folder of the entry that uses it for
+    /// new documents (STRUCT-13).
+    pub fn templates(&self) -> Vec<(String, String)> {
+        let named = self.structure.iter().flat_map(Structure::templates);
+        named
+            .map(|(t, at)| (t.to_string(), at.to_string()))
+            .collect()
+    }
+
+    /// The rules of the structure for the file `rel` of the repository: the project rules first,
+    /// then each folder; empty with no structure (STRUCT-1).
+    pub fn rules_for(&self, rel: &std::path::Path) -> String {
+        self.structure
+            .as_ref()
+            .map(|s| s.rules_for(rel))
+            .unwrap_or_default()
+    }
+
+    /// The word limit of the file `rel` of the repository that the structure sets (LENGTH-1).
+    pub fn words_for(&self, rel: &std::path::Path) -> Option<usize> {
+        self.structure.as_ref().and_then(|s| s.words_for(rel))
+    }
+
+    /// The forms of a requirement ID that the structure names (FIND-34).
+    pub fn tag_patterns(&self) -> Vec<String> {
+        let set = self
+            .structure
+            .as_ref()
+            .and_then(|s| s.project.tag_patterns.clone());
+        set.unwrap_or_default()
+    }
+
+    /// The documents, the newest first, each with its title (FIND-2).
+    pub fn titles(&self) -> Vec<(PathBuf, String)> {
+        let notes = self.notes.value().iter();
+        notes.map(|n| (n.path.clone(), n.title.clone())).collect()
+    }
+
     /// The number of the changes of the notes: the docs group gives the notes to the tree when it
     /// changed (FILES-69).
     pub fn notes_rev(&self) -> u64 {

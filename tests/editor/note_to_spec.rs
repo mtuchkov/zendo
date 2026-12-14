@@ -98,7 +98,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     assert!(q.len() == 1 && q[0].contains(NOTE), "{q:?}");
     assert_eq!(asked_in(&a, 0), ["first question"]);
     assert_eq!(a.agent.chat().composer(1).input().text(), "draft", "the draft of session 1 stays");
-    assert_eq!(a.docs.files().current(), Some(&root.join(NOTE)), "the note stays open");
+    assert_eq!(a.docs.library_view().current, Some(&root.join(NOTE)), "the note stays open");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -208,12 +208,12 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     typ(&mut a, "Another note.");
     key(&mut a, KeyCode::Esc);
     assert!(a.docs.writer().float().is_none(), "the float is closed");
-    assert_eq!(a.docs.files().current(), Some(&note), "the screen behind the float shows the note again");
+    assert_eq!(a.docs.library_view().current, Some(&note), "the screen behind the float shows the note again");
     assert_eq!(zendo::core::app::version::session_path(&a, &note), note, "a question still names the note of the user");
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
     std::fs::rename(&note, &moved).unwrap();
     a.files(zendo::core::app::FilesMsg::Moved { old: note.clone(), new: moved.clone() });
-    assert_eq!(a.docs.files().current(), Some(&moved));
+    assert_eq!(a.docs.library_view().current, Some(&moved));
     assert_eq!(zendo::core::app::version::session_path(&a, &moved), moved, "the note of the user under its new name");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -232,7 +232,7 @@ async fn the_task_names_the_note_where_it_is() {
     assert!(prompt.contains(&format!("Note file: {real}")), "the prompt names the note of the user:\n{prompt}");
     assert!(prompt.contains(&format!("file://{real}")), "the prompt has the note of the user as a file:\n{prompt}");
     assert!(!prompt.contains(&root.join(&old).display().to_string()), "no version of the other checkout:\n{prompt}");
-    assert_eq!(a.docs.files().current(), Some(&root.join(NOTE)), "the note pane shows the note of the user");
+    assert_eq!(a.docs.library_view().current, Some(&root.join(NOTE)), "the note pane shows the note of the user");
     select_open_document(&mut a);
     a.focus_on(Focus::Claude);
     typ(&mut a, "and now?");
@@ -242,7 +242,7 @@ async fn the_task_names_the_note_where_it_is() {
     // Another document ends it: the note opens in the version of the session again (FILES-38).
     a.open_file(root.join(DESIGN));
     a.open_file(root.join(NOTE));
-    assert_eq!(a.docs.files().current(), Some(&root.join(&old)), "the version of the session");
+    assert_eq!(a.docs.library_view().current, Some(&root.join(&old)), "the version of the session");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -281,14 +281,14 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
     assert!(find(&screen, BUTTON).is_none(), "no button before the first save:\n{}", screen.join("\n"));
     let note = click_spec_in_the_float(&mut a);
     assert!(a.docs.writer().float().is_none(), "the float is closed");
-    assert_eq!(a.docs.files().current(), Some(&note), "the note pane shows the note");
+    assert_eq!(a.docs.library_view().current, Some(&note), "the note pane shows the note");
     let rel = note.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
     let q = asked(&a);
     assert!(q.len() == 1 && q[0].contains(&rel), "the task goes at the click, with the name of the file: {q:?}");
     until(&mut a, "the title of the note", |_| titled(&note)).await;
     let notes: Vec<_> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
     assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
-    assert_eq!(a.docs.files().current(), Some(&note), "the note pane shows the note");
+    assert_eq!(a.docs.library_view().current, Some(&note), "the note pane shows the note");
     assert_eq!(asked(&a).len(), 1, "one task: {:?}", asked(&a));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -329,7 +329,7 @@ async fn a_late_title_changes_only_the_note() {
     a.focus_on(Focus::Note);
     let before = (a.state.session, a.docs.writer().mode(), asked(&a).len());
     until(&mut a, "the title of the note", |_| titled(&note)).await;
-    assert_eq!(a.docs.files().current(), Some(&root.join(DESIGN)), "the open document stays");
+    assert_eq!(a.docs.library_view().current, Some(&root.join(DESIGN)), "the open document stays");
     assert_eq!((a.state.session, a.docs.writer().mode(), asked(&a).len()), before, "the session, the mode and the chat stay");
     assert_eq!(a.focus, Focus::Note, "the focus stays");
     a.stop_all();

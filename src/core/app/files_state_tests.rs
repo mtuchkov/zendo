@@ -608,3 +608,117 @@ fn a_file_of_a_worktree_has_its_place_in_the_repository() {
     assert_eq!(f.open_in_repo(), Some(PathBuf::from("docs/a.md")));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-9, DOC-12, FILES-19, TICKET-1: the answer of the open of now shows the document and tells it,
+// with write mode when the open asked for it; an answer of another path, or of no ask of the open,
+// tells nothing and the open still waits.
+#[test]
+fn the_answer_of_the_open_of_now_tells_that_it_shows() {
+    use crate::core::app::FilesMsg;
+    let (root, mut f) = repo("open-shown-tells");
+    let path = root.join("code.rs");
+    let Some(Effect::Open { ticket, .. }) = f.open(path.clone(), Instant::now()) else { panic!("an open") };
+    f.update(FilesMsg::WriteWhenOpen);
+    assert!(f.update(FilesMsg::Opened { ticket, path: root.join("docs/b.md"), read: None }).is_empty(), "no open of that path");
+    assert!(f.update(FilesMsg::Opened { ticket: ticket + 1, path: path.clone(), read: None }).is_empty(), "no ask of the open");
+    assert_eq!(f.opening(), Some(&path), "the open still waits");
+    let said = f.update(FilesMsg::Opened { ticket, path: path.clone(), read: None });
+    assert_eq!(said.last(), Some(&Effect::Shown { write: true }), "{said:?}");
+    assert_eq!((f.current(), f.opening()), (Some(&path), None));
+    assert!(f.update(FilesMsg::Opened { ticket, path, read: None }).is_empty(), "the open is done");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// A6W-140: a move of the view by hand takes the place of the open of the document that shows, and
+// keeps the place of an open of another document for that document.
+#[test]
+fn a_move_by_hand_takes_only_the_place_of_the_document_that_shows() {
+    use crate::core::app::{FilesMsg, Place};
+    let (root, mut f) = repo("by-hand");
+    let _ = f.open(root.join("code.rs"), Instant::now());
+    f.update(FilesMsg::WhenOpen(Place::Line(8)));
+    assert!(f.update(FilesMsg::ByHand).is_empty());
+    assert_eq!(f.place(), Some(&Place::Line(8)), "the place waits for the other document");
+    f.update(FilesMsg::DropOpen);
+    f.update(FilesMsg::WhenOpen(Place::Line(9)));
+    assert_eq!(f.update(FilesMsg::ByHand), [Effect::Place(Place::Line(9))]);
+    assert_eq!(f.place(), None, "the user moved the view");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-1: the view gives what the root and the screen read of the library: the open document and
+// the one that opens, the notes, the question and the held key.
+#[test]
+fn the_view_gives_what_the_root_reads() {
+    use crate::core::app::FilesMsg;
+    let (root, mut f) = repo("view");
+    let shown = f.current().cloned();
+    let _ = f.open(root.join("code.rs"), Instant::now());
+    let view = f.view();
+    assert_eq!((view.current, view.opening), (shown.as_ref(), Some(&root.join("code.rs"))));
+    assert_eq!((view.notes_dir, view.root), (root.join("docs").as_path(), root.as_path()));
+    assert!(view.prompt.is_none() && !view.confirm && view.peek.is_none() && view.peek_ends.is_none());
+    let at = Instant::now();
+    f.update(FilesMsg::Peek(crate::core::app::peek::Msg::Hold { other: crate::core::app::peek::Other::Main, at, doc: false }));
+    assert_eq!(f.view().peek, Some(crate::core::app::peek::Other::Main));
+    assert!(f.view().peek_ends.is_some_and(|end| end > at), "the key counts as up later");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-29, FILES-100: zendo looks whether the recap of the worktree is out of date at most every
+// ten minutes, and the view gives the time of the next look; a change of the base makes the next
+// look go now.
+#[test]
+fn the_recap_of_the_worktree_is_checked_at_most_every_ten_minutes() {
+    use crate::core::app::{FilesMsg, RECAP_EVERY};
+    let (root, mut f) = repo("recap-check");
+    let at = Instant::now();
+    assert_eq!(f.view().recap_next, None, "no look yet: it goes now");
+    assert_eq!(f.update(FilesMsg::RecapCheck(at)), [Effect::RecapDue]);
+    assert_eq!(f.view().recap_next, Some(at + RECAP_EVERY));
+    assert!(f.update(FilesMsg::RecapCheck(at + RECAP_EVERY - std::time::Duration::from_secs(1))).is_empty(), "too soon");
+    assert_eq!(f.update(FilesMsg::RecapCheck(at + RECAP_EVERY)), [Effect::RecapDue]);
+    f.update(FilesMsg::RecapAgain);
+    assert_eq!(f.view().recap_next, None, "the base changed");
+    assert_eq!(f.update(FilesMsg::RecapCheck(at + RECAP_EVERY)), [Effect::RecapDue]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// STRUCT-1, STRUCT-13, LENGTH-1, FIND-34: the library answers what `project-structure.toml` says, with plain
+// data: the templates with the folders that use them, the rules and the word limit of a file, the
+// forms of a requirement ID; with no structure it says nothing.
+#[test]
+fn the_library_answers_what_the_structure_says() {
+    let (root, mut f) = repo("structure-answers");
+    assert!(f.templates().is_empty() && f.rules_for(Path::new("docs/a.md")).is_empty() && f.tag_patterns().is_empty());
+    assert!(!f.view().has_structure, "no structure yet");
+    let text = "[project]\nclaude = \"be brief\"\ntag_patterns = ['[A-Z]+-\\d+']\n\n[[entry]]\npath = \"docs\"\nwords = 500\ntemplate = \"docs/t.md\"\n";
+    let structure = toml::from_str(text).expect("a structure");
+    let _ = f.structure_loaded(StructureNow { structure: Some(Ok(structure)), issues: 0, seen: None });
+    assert!(f.view().has_structure);
+    assert_eq!(f.templates(), [("docs/t.md".to_string(), "docs".to_string())]);
+    assert!(f.rules_for(Path::new("docs/a.md")).contains("be brief"));
+    assert_eq!((f.words_for(Path::new("docs/a.md")), f.words_for(Path::new("code.rs"))), (Some(500), None));
+    assert_eq!(f.tag_patterns(), ["[A-Z]+-\\d+"]);
+    assert_eq!(f.titles().len(), 2, "the notes with their titles");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// The actions `read.next_note` and `read.prev_note`, which no requirement of docs/zendo covers:
+// the step to the next or the previous note stays within the notes, from the open one, and tells
+// that a note shows; with no notes nothing steps.
+#[test]
+fn a_step_to_a_note_stays_within_the_notes() {
+    use crate::core::app::FilesMsg;
+    let (root, mut f) = repo("step-note");
+    let first = f.notes()[0].path.clone();
+    let last = f.notes()[1].path.clone();
+    assert_eq!(f.current(), Some(&first));
+    assert_eq!(f.update(FilesMsg::StepNote(-1)), [Effect::Stepped], "before the first: the first");
+    assert_eq!(f.current(), Some(&first));
+    assert_eq!(f.update(FilesMsg::StepNote(5)), [Effect::Stepped], "past the last: the last");
+    assert_eq!(f.current(), Some(&last));
+    let mut empty = Files::blank(Store::new(root.clone(), root.join("none")), crate::testing::now());
+    assert!(empty.update(FilesMsg::StepNote(1)).is_empty(), "no notes");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -214,7 +214,7 @@ pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
 
 /// Send the chat input: the chips in it bring their text as context.
 pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
-    let absent = app.docs.files().absent().clone();
+    let absent = app.docs.library_view().absent.clone();
     // The choice of the open document in this input goes with the question, also to a side chat or
     // a fork (TOOLS-3).
     let with_doc = crate::core::app::chip_keys::tools::chosen(app);

@@ -120,9 +120,9 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     assert_eq!(saved.len(), 1, "{:?}", notes(&root));
     let text = std::fs::read_to_string(root.join("docs/notes").join(&saved[0])).unwrap();
     assert!(text.starts_with("# Tea\n") && text.contains("A line of text."), "{text}");
-    assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()), "the same file");
+    assert_eq!(a.docs.library_view().current.map(std::path::PathBuf::as_path), Some(root.join(DESIGN).as_path()), "the same file");
     assert_eq!((a.docs.writer().mode(), a.focus, a.docs.writer().view().row(), a.docs.writer().view().anchor(), a.docs.writer().view().scroll()), (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll));
-    assert!(a.docs.files().notes().iter().any(|n| n.title == "Tea"), "the new note is in the notes list");
+    assert!(a.docs.titles().iter().any(|(_, title)| title == "Tea"), "the new note is in the notes list");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -161,7 +161,7 @@ async fn n_opens_the_float() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, zendo::core::app::Focus::Tree, "back in the Notes view");
     key(&mut a, KeyCode::Enter);
-    assert!(a.docs.writer().float().is_none() && a.docs.writer().mode() == Mode::Read && a.docs.files().current().is_some(), "a note that is there opens in the note pane");
+    assert!(a.docs.writer().float().is_none() && a.docs.writer().mode() == Mode::Read && a.docs.library_view().current.is_some(), "a note that is there opens in the note pane");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -192,10 +192,10 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     typ(&mut a, "Green builds");
     a.save();
     let saved = a.docs.writer().path().cloned().expect("the float has a file");
-    assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()), "the document behind stays open");
+    assert_eq!(a.docs.library_view().current.map(std::path::PathBuf::as_path), Some(root.join(DESIGN).as_path()), "the document behind stays open");
     assert_eq!(zendo::core::app::info::scope(&a, zendo::core::editor::Pass::Front), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()));
+    assert_eq!(a.docs.library_view().current.map(std::path::PathBuf::as_path), Some(root.join(DESIGN).as_path()));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -707,7 +707,7 @@ async fn place_applies_at_close(off: Option<String>) {
     open_step(&mut a, NOTE, Some(1));
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
-    assert_eq!(a.docs.files().current_path(), Some(root.join(NOTE).as_path()));
+    assert_eq!(a.docs.library_view().current.map(std::path::PathBuf::as_path), Some(root.join(NOTE).as_path()));
     let line_1 = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[0];
     assert_eq!((a.docs.writer().view().scroll(), a.docs.writer().view().cursor().0), (0, line_1), "the place of the step applied: the row of its line 1");
     a.stop_all();

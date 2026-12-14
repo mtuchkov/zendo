@@ -11,9 +11,9 @@ pub(super) fn here(app: &App) -> Here {
     (
         app.state.session,
         app.docs
-            .files()
-            .opening()
-            .or(app.docs.files().current())
+            .library_view()
+            .opening
+            .or(app.docs.library_view().current)
             .cloned(),
     )
 }
@@ -21,7 +21,6 @@ pub(super) fn here(app: &App) -> Here {
 /// The checkout of the active agent session: its worktree, or the main checkout.
 fn session_root(app: &App) -> PathBuf {
     app.docs
-        .files()
         .worktree_of(app.state.session)
         .map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt))
 }
@@ -36,7 +35,7 @@ pub(super) fn ask_link(
     at: Option<(&Path, usize)>,
     or: NoLink,
 ) -> bool {
-    let notes = crate::core::app::version::session_path(app, &app.docs.files().store().dir);
+    let notes = crate::core::app::version::session_path(app, app.docs.library_view().notes_dir);
     let code = at
         .zip(texts.first())
         .and_then(|(at, (text, _))| code_line(app, at, text));

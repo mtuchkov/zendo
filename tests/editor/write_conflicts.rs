@@ -53,10 +53,23 @@ async fn a_conflict_keeps_both_versions() {
     let mut a = writes_first_line(&root);
     outside_changes_first_line(&mut a, &root);
     let path = root.join(A);
-    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"), "the file keeps the version from outside");
-    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the backup has the text of zendo");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A theirs\n\nfirst\n"),
+        "the file keeps the version from outside"
+    );
+    assert_eq!(
+        read(&backup(&path)).as_deref(),
+        Some("# A mine\n\nfirst\n"),
+        "the backup has the text of zendo"
+    );
     let shown = screen(&mut a);
-    assert!(shown.contains("two versions") && shown.contains("− # A mine") && shown.contains("keep the file"), "{shown}");
+    assert!(
+        shown.contains("two versions")
+            && shown.contains("− # A mine")
+            && shown.contains("keep the file"),
+        "{shown}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -84,15 +97,33 @@ async fn no_write_while_a_backup_waits() {
     outside_changes_first_line(&mut a, &root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    assert!(!screen(&mut a).contains("two versions"), "esc decides later");
+    assert!(
+        !screen(&mut a).contains("two versions"),
+        "esc decides later"
+    );
     a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
     a.save();
-    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"), "no write of the file");
-    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the backup keeps its text");
-    assert!(screen(&mut a).contains("two versions"), "the write brings the question again");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A theirs\n\nfirst\n"),
+        "no write of the file"
+    );
+    assert_eq!(
+        read(&backup(&path)).as_deref(),
+        Some("# A mine\n\nfirst\n"),
+        "the backup keeps its text"
+    );
+    assert!(
+        screen(&mut a).contains("two versions"),
+        "the write brings the question again"
+    );
     key(&mut a, KeyCode::Char('y'));
-    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"), "the write that waited ran on the text of zendo");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A mine\n\nfirst word\n"),
+        "the write that waited ran on the text of zendo"
+    );
     assert!(!backup(&path).exists());
     assert!(!screen(&mut a).contains("two versions"));
     let _ = std::fs::remove_dir_all(&root);
@@ -107,8 +138,15 @@ async fn the_choice_of_the_file_keeps_the_version_from_outside() {
     outside_changes_first_line(&mut a, &root);
     let path = root.join(A);
     key(&mut a, KeyCode::Char('n'));
-    assert!(!a.docs.writer().editor().dirty, "the version that stays is saved");
-    assert!(!flash(&a).contains("edits since the question"), "S74-23 (m22): no edits, no word of them: {}", flash(&a));
+    assert!(
+        !a.docs.writer().editor().dirty,
+        "the version that stays is saved"
+    );
+    assert!(
+        !flash(&a).contains("edits since the question"),
+        "S74-23 (m22): no edits, no word of them: {}",
+        flash(&a)
+    );
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert!(!backup(&path).exists());
@@ -128,7 +166,10 @@ async fn a_choice_over_a_changed_file_shows_the_conflict_again() {
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A again\n\nfirst\n"));
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
-    assert!(screen(&mut a).contains("two versions"), "the question again");
+    assert!(
+        screen(&mut a).contains("two versions"),
+        "the question again"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -137,16 +178,29 @@ async fn a_choice_over_a_changed_file_shows_the_conflict_again() {
 // from before the write back into the file.
 #[tokio::test]
 async fn the_backup_of_a_stopped_write_is_reconciled_at_the_start() {
-    let root = repo("conflict-recovery", &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\nsecond\n")]);
+    let root = repo(
+        "conflict-recovery",
+        &[
+            (A, "# A\n\nfir"),
+            (&format!("{A}~~"), "# A\n\nfirst\nsecond\n"),
+        ],
+    );
     let mut a = app(&root);
     a.tick();
     let shown = screen(&mut a);
-    assert!(shown.contains("second") && shown.contains("− second"), "{shown}");
+    assert!(
+        shown.contains("second") && shown.contains("− second"),
+        "{shown}"
+    );
     let path = root.join(A);
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A\n\nfirst\nsecond\n"));
     assert!(!backup(&path).exists());
-    assert_eq!(a.docs.files().body_of(&path), Some("# A\n\nfirst\nsecond\n"), "the library has the text that stays");
+    assert_eq!(
+        a.docs.body_of(&path),
+        Some("# A\n\nfirst\nsecond\n"),
+        "the library has the text that stays"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -154,14 +208,24 @@ async fn the_backup_of_a_stopped_write_is_reconciled_at_the_start() {
 // names: the start finds it.
 #[tokio::test]
 async fn the_backup_of_a_linked_open_document_is_found_at_the_start() {
-    let root = repo("conflict-link", &[("away/plan.md", "# Plan\n\nhal"), ("away/plan.md~~", "# Plan\n\nhalf and whole\n"), ("docs/notes/b.md", "# B\n")]);
+    let root = repo(
+        "conflict-link",
+        &[
+            ("away/plan.md", "# Plan\n\nhal"),
+            ("away/plan.md~~", "# Plan\n\nhalf and whole\n"),
+            ("docs/notes/b.md", "# B\n"),
+        ],
+    );
     std::os::unix::fs::symlink(root.join("away/plan.md"), root.join("docs/plan.md")).unwrap();
     let mut a = app(&root);
     a.open_file(root.join("docs/plan.md"));
     a.tick();
     a.look();
     let shown = screen(&mut a);
-    assert!(shown.contains("second") && shown.contains("plan.md~~"), "{shown}");
+    assert!(
+        shown.contains("second") && shown.contains("plan.md~~"),
+        "{shown}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -177,12 +241,18 @@ async fn no_valid_version_shows_a_failure_and_looks_again() {
     let mut a = app(&root);
     a.tick();
     let said = a.status.view().said.unwrap_or_default();
-    assert!(said.contains("2026-11-20-a.md~~") && said.contains("delete"), "{said}");
+    assert!(
+        said.contains("2026-11-20-a.md~~") && said.contains("delete"),
+        "{said}"
+    );
     assert_eq!(std::fs::read(&path).unwrap(), b"\xff\xfe");
     assert_eq!(std::fs::read(backup(&path)).unwrap(), b"\xfe\xff");
     std::fs::write(&path, "# A\n\nfixed\n").unwrap();
     a.look();
-    assert!(screen(&mut a).contains("two versions"), "the file has text now: the question shows");
+    assert!(
+        screen(&mut a).contains("two versions"),
+        "the file has text now: the question shows"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -212,7 +282,10 @@ async fn a_failed_keep_is_told_and_the_next_save_keeps_both() {
     let said = flash(&a);
     std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(said.contains("only in the editor"), "{said}");
-    assert!(a.docs.writer().editor().dirty, "the text of zendo is not saved");
+    assert!(
+        a.docs.writer().editor().dirty,
+        "the text of zendo is not saved"
+    );
     a.save();
     let path = root.join(A);
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
@@ -232,8 +305,16 @@ async fn a_backup_deleted_by_hand_writes_nothing_over_the_file() {
     a.look();
     std::fs::remove_file(backup(&path)).unwrap();
     a.look();
-    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"), "the version from outside stays");
-    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo is kept again");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A theirs\n\nfirst\n"),
+        "the version from outside stays"
+    );
+    assert_eq!(
+        read(&backup(&path)).as_deref(),
+        Some("# A mine\n\nfirst\n"),
+        "the text of zendo is kept again"
+    );
     assert!(screen(&mut a).contains("two versions"));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -252,13 +333,20 @@ async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
     std::fs::remove_file(backup(&path)).unwrap();
     key(&mut a, KeyCode::Char('n'));
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst word\n"));
-    assert!(flash(&a).contains("edits since the question"), "{}", flash(&a));
+    assert!(
+        flash(&a).contains("edits since the question"),
+        "{}",
+        flash(&a)
+    );
     assert_eq!(a.docs.writer().editor().text(), "# A theirs\n\nfirst word");
     // S74-18 (m17): the merged text was the write that ended: a change from outside reaches the
     // editor again.
     std::fs::write(&path, "# A theirs\n\nfirst word\n\nmore\n").unwrap();
     a.look();
-    assert_eq!(a.docs.writer().editor().text(), "# A theirs\n\nfirst word\n\nmore");
+    assert_eq!(
+        a.docs.writer().editor().text(),
+        "# A theirs\n\nfirst word\n\nmore"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -277,7 +365,11 @@ async fn equal_files_keep_the_edits_since_the_question() {
     a.look();
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"));
     assert!(!backup(&path).exists());
-    assert!(!flash(&a).contains("edits since the question"), "the edits were made on this version: {}", flash(&a));
+    assert!(
+        !flash(&a).contains("edits since the question"),
+        "the edits were made on this version: {}",
+        flash(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -285,7 +377,13 @@ async fn equal_files_keep_the_edits_since_the_question() {
 // while the question waited are written.
 #[tokio::test]
 async fn keep_the_file_of_a_stopped_write_writes_its_edits() {
-    let root = repo("conflict-recovery-edits", &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\nsecond\n")]);
+    let root = repo(
+        "conflict-recovery-edits",
+        &[
+            (A, "# A\n\nfir"),
+            (&format!("{A}~~"), "# A\n\nfirst\nsecond\n"),
+        ],
+    );
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.tick();
@@ -310,8 +408,17 @@ async fn a_rename_waits_for_the_choice() {
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
     let (path, target) = (root.join(A), root.join("docs/notes/z.md"));
-    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Move { old: path.clone(), target: target.clone(), done: Some("renamed") })]);
-    assert!(path.exists() && backup(&path).exists() && !target.exists(), "the runtime does not move it");
+    a.perform_now(vec![zendo::core::app::Cmd::File(
+        zendo::core::app::FileOp::Move {
+            old: path.clone(),
+            target: target.clone(),
+            done: Some("renamed"),
+        },
+    )]);
+    assert!(
+        path.exists() && backup(&path).exists() && !target.exists(),
+        "the runtime does not move it"
+    );
     assert!(flash(&a).contains("a.md~~"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -324,10 +431,19 @@ async fn the_core_asks_for_no_move_while_a_backup_waits() {
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
     let path = root.join(A);
-    let held = a.step(|app, cmds| zendo::core::app::conflict::holds_op(app, cmds, &zendo::core::app::FileOp::Delete { path: path.clone() }));
+    let held = a.step(|app, cmds| {
+        zendo::core::app::conflict::holds_op(
+            app,
+            cmds,
+            &zendo::core::app::FileOp::Delete { path: path.clone() },
+        )
+    });
     assert!(held && path.exists());
     assert!(flash(&a).contains("choose it first"), "{}", flash(&a));
-    assert!(screen(&mut a).contains("two versions"), "the question shows again");
+    assert!(
+        screen(&mut a).contains("two versions"),
+        "the question shows again"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -339,9 +455,19 @@ async fn the_answers_take_a_click() {
     let root = repo("conflict-click", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
     draw(&mut a, 120, 40);
-    let at = a.place_of(&zendo::core::app::Target::ConflictAnswer(true)).expect("the answer is on the screen");
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: at.x, row: at.y, modifiers: KeyModifiers::NONE });
+    let at = a
+        .place_of(&zendo::core::app::Target::ConflictAnswer(true))
+        .expect("the answer is on the screen");
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: at.x,
+            row: at.y,
+            modifiers: KeyModifiers::NONE,
+        });
     }
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
     let _ = std::fs::remove_dir_all(&root);
@@ -352,7 +478,10 @@ async fn the_answers_take_a_click() {
 #[tokio::test]
 async fn the_question_fits_a_small_screen() {
     let long = "a long paragraph of the note ".repeat(12);
-    let root = repo("conflict-small", &[(A, &format!("# A\n\n{long}1\n\n{long}2\n\n{long}3\n"))]);
+    let root = repo(
+        "conflict-small",
+        &[(A, &format!("# A\n\n{long}1\n\n{long}2\n\n{long}3\n"))],
+    );
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.tick();
@@ -363,7 +492,10 @@ async fn the_question_fits_a_small_screen() {
     std::fs::write(root.join(A), "# A theirs\n").unwrap();
     a.reload();
     let shown = draw(&mut a, 80, 24).join("\n");
-    assert!(shown.contains("Which version") && shown.contains("keep the file"), "{shown}");
+    assert!(
+        shown.contains("Which version") && shown.contains("keep the file"),
+        "{shown}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -371,20 +503,31 @@ async fn the_question_fits_a_small_screen() {
 // question back, also for a backup with no file.
 #[tokio::test]
 async fn a_refused_operation_and_an_open_bring_the_question_back() {
-    let root = repo("conflict-refused-again", &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\n")]);
+    let root = repo(
+        "conflict-refused-again",
+        &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\n")],
+    );
     let mut a = app(&root);
     a.tick();
     assert!(screen(&mut a).contains("two versions"));
     key(&mut a, KeyCode::Esc);
     let path = root.join(A);
-    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: path.clone() })]);
+    a.perform_now(vec![zendo::core::app::Cmd::File(
+        zendo::core::app::FileOp::Delete { path: path.clone() },
+    )]);
     assert!(path.exists(), "the delete does not happen");
-    assert!(screen(&mut a).contains("two versions"), "the refusal brings the question back");
+    assert!(
+        screen(&mut a).contains("two versions"),
+        "the refusal brings the question back"
+    );
     key(&mut a, KeyCode::Esc);
     std::fs::remove_file(&path).unwrap();
     a.open_file(path.clone());
     a.tick();
-    assert!(screen(&mut a).contains("two versions"), "the open of the file brings the question back");
+    assert!(
+        screen(&mut a).contains("two versions"),
+        "the open of the file brings the question back"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -399,15 +542,41 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
     std::fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
     outside_changes_first_line(&mut a, &root);
     let asked = a.docs.conflicts_view().words;
-    assert!(asked.contains("a second version") && asked.contains("keeps it apart") && !asked.contains("keeps the text of zendo"), "{asked}");
-    assert!(a.docs.writer().editor().dirty, "S74-23 (n2): the text of zendo is in no file: not saved");
+    assert!(
+        asked.contains("a second version")
+            && asked.contains("keeps it apart")
+            && !asked.contains("keeps the text of zendo"),
+        "{asked}"
+    );
+    assert!(
+        a.docs.writer().editor().dirty,
+        "S74-23 (n2): the text of zendo is in no file: not saved"
+    );
     key(&mut a, KeyCode::Char('y'));
-    assert_eq!(read(&path).as_deref(), Some("# A older\n\nfirst\n"), "the version that the user chose");
-    assert_eq!(a.docs.files().body_of(&path), Some("# A older\n\nfirst\n"), "S74-23 (n4): the library has the version that the user chose");
-    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo, kept apart");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A older\n\nfirst\n"),
+        "the version that the user chose"
+    );
+    assert_eq!(
+        a.docs.body_of(&path),
+        Some("# A older\n\nfirst\n"),
+        "S74-23 (n4): the library has the version that the user chose"
+    );
+    assert_eq!(
+        read(&backup(&path)).as_deref(),
+        Some("# A mine\n\nfirst\n"),
+        "the text of zendo, kept apart"
+    );
     let asked = a.docs.conflicts_view().words;
-    assert!(asked.contains("keeps the text of zendo"), "the question of the text of zendo: {asked}");
-    assert!(asked.contains("keeps the version that you chose"), "S74-28 (M18): {asked}");
+    assert!(
+        asked.contains("keeps the text of zendo"),
+        "the question of the text of zendo: {asked}"
+    );
+    assert!(
+        asked.contains("keeps the version that you chose"),
+        "S74-28 (M18): {asked}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -424,7 +593,11 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     typ(&mut a, " word");
     std::fs::copy(backup(&path), &path).unwrap();
     a.look();
-    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"), "the words go into the file");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A mine\n\nfirst word\n"),
+        "the words go into the file"
+    );
 
     let root = repo("conflict-unsaved-y", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
@@ -432,7 +605,9 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     key(&mut a, KeyCode::Esc);
     a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
-    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: path.clone() })]);
+    a.perform_now(vec![zendo::core::app::Cmd::File(
+        zendo::core::app::FileOp::Delete { path: path.clone() },
+    )]);
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"));
     let _ = std::fs::remove_dir_all(&root);
@@ -451,10 +626,21 @@ async fn edits_that_meet_the_version_that_stays_are_kept() {
     a.save();
     key(&mut a, KeyCode::Char('n'));
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
-    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine too\n\nfirst\n"), "the text of zendo is kept");
-    assert!(flash(&a).contains("meet the version that stays"), "{}", flash(&a));
+    assert_eq!(
+        read(&backup(&path)).as_deref(),
+        Some("# A mine too\n\nfirst\n"),
+        "the text of zendo is kept"
+    );
+    assert!(
+        flash(&a).contains("meet the version that stays"),
+        "{}",
+        flash(&a)
+    );
     let asked = a.docs.conflicts_view().words;
-    assert!(asked.contains("keeps the version that you chose"), "S74-28 (M13): {asked}");
+    assert!(
+        asked.contains("keeps the version that you chose"),
+        "S74-28 (M13): {asked}"
+    );
     assert!(screen(&mut a).contains("two versions"));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -483,14 +669,26 @@ async fn a_version_with_no_text_keeps_the_text_of_zendo_in_the_editor() {
 #[tokio::test]
 async fn a_refused_move_onto_an_orphan_backup_brings_its_question() {
     let b = "docs/notes/2026-11-21-b.md";
-    let root = repo("conflict-move-orphan", &[(&format!("{A}~~"), "# A\n\nbefore\n"), (b, "# B\n")]);
+    let root = repo(
+        "conflict-move-orphan",
+        &[(&format!("{A}~~"), "# A\n\nbefore\n"), (b, "# B\n")],
+    );
     let mut a = app(&root);
     a.tick();
     assert!(screen(&mut a).contains("two versions"));
     key(&mut a, KeyCode::Esc);
-    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Move { old: root.join(b), target: root.join(A), done: Some("renamed") })]);
+    a.perform_now(vec![zendo::core::app::Cmd::File(
+        zendo::core::app::FileOp::Move {
+            old: root.join(b),
+            target: root.join(A),
+            done: Some("renamed"),
+        },
+    )]);
     assert!(root.join(b).exists() && !root.join(A).exists());
-    assert!(screen(&mut a).contains("two versions"), "the question of the target comes back");
+    assert!(
+        screen(&mut a).contains("two versions"),
+        "the question of the target comes back"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -499,26 +697,46 @@ async fn a_refused_move_onto_an_orphan_backup_brings_its_question() {
 #[tokio::test]
 async fn the_question_shows_every_lost_change() {
     let paragraph = |n: usize, who: &str| format!("paragraph {n} {who}");
-    let base: String = (0..12).map(|n| format!("{}\n\n", paragraph(n, "base"))).collect();
+    let base: String = (0..12)
+        .map(|n| format!("{}\n\n", paragraph(n, "base")))
+        .collect();
     let root = repo("conflict-all-changes", &[(A, &format!("# A\n\n{base}"))]);
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    let mine: String = (0..12).map(|n| format!("{}\n\n", paragraph(n, "mine"))).collect();
-    a.editor(zendo::core::editor::Msg::Retitle(format!("# A\n\n{}", mine.trim_end())));
-    let theirs: String = (0..12).map(|n| format!("{}\n\n", paragraph(n, "theirs"))).collect();
+    let mine: String = (0..12)
+        .map(|n| format!("{}\n\n", paragraph(n, "mine")))
+        .collect();
+    a.editor(zendo::core::editor::Msg::Retitle(format!(
+        "# A\n\n{}",
+        mine.trim_end()
+    )));
+    let theirs: String = (0..12)
+        .map(|n| format!("{}\n\n", paragraph(n, "theirs")))
+        .collect();
     std::fs::write(root.join(A), format!("# A\n\n{theirs}")).unwrap();
     a.reload();
     let shown = draw(&mut a, 80, 24).join("\n");
-    assert!(shown.contains("− paragraph 0 mine") && shown.contains("keep the file"), "{shown}");
-    assert!(!shown.contains("− paragraph 11 mine"), "the list scrolls: {shown}");
+    assert!(
+        shown.contains("− paragraph 0 mine") && shown.contains("keep the file"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("− paragraph 11 mine"),
+        "the list scrolls: {shown}"
+    );
     for _ in 0..40 {
         key(&mut a, KeyCode::Down);
     }
     let shown = draw(&mut a, 80, 24).join("\n");
-    assert!(shown.contains("− paragraph 11 mine") && shown.contains("+ paragraph 11 theirs") && shown.contains("keep the file"), "{shown}");
+    assert!(
+        shown.contains("− paragraph 11 mine")
+            && shown.contains("+ paragraph 11 theirs")
+            && shown.contains("keep the file"),
+        "{shown}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -536,7 +754,12 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     a.quit();
     assert!(!a.quit, "zendo stays open");
     let said = flash(&a);
-    assert!(said.contains("2026-11-20-a.md") && said.contains("waits for the choice of a version") && said.contains("quit again"), "{said}");
+    assert!(
+        said.contains("2026-11-20-a.md")
+            && said.contains("waits for the choice of a version")
+            && said.contains("quit again"),
+        "{said}"
+    );
     a.quit();
     assert!(a.quit, "the second quit leaves");
     let _ = std::fs::remove_dir_all(&root);
@@ -578,7 +801,13 @@ async fn the_choice_of_a_foreign_backup_keeps_the_text_of_zendo_apart() {
 // of the backup: in the file or in a new `name~~`.
 #[tokio::test]
 async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
-    let root = repo("conflict-recovery-typed", &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\nsecond\n")]);
+    let root = repo(
+        "conflict-recovery-typed",
+        &[
+            (A, "# A\n\nfir"),
+            (&format!("{A}~~"), "# A\n\nfirst\nsecond\n"),
+        ],
+    );
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.tick();
@@ -587,11 +816,21 @@ async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
     key(&mut a, KeyCode::Char('i'));
     a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 3 });
     typ(&mut a, " typed");
-    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: root.join(A) })]);
+    a.perform_now(vec![zendo::core::app::Cmd::File(
+        zendo::core::app::FileOp::Delete { path: root.join(A) },
+    )]);
     key(&mut a, KeyCode::Char('y'));
     let path = root.join(A);
-    let kept = [read(&path), read(&backup(&path))].into_iter().flatten().any(|text| text.contains("typed"));
-    assert!(kept, "the typed words are in a file: {:?} {:?}", read(&path), read(&backup(&path)));
+    let kept = [read(&path), read(&backup(&path))]
+        .into_iter()
+        .flatten()
+        .any(|text| text.contains("typed"));
+    assert!(
+        kept,
+        "the typed words are in a file: {:?} {:?}",
+        read(&path),
+        read(&backup(&path))
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -606,14 +845,27 @@ async fn a_save_that_meets_a_foreign_backup_marks_the_text_not_saved() {
     std::fs::write(&path, "# A theirs\n\nfirst\n").unwrap();
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
-    assert!(a.docs.writer().editor().dirty, "the text of zendo is not saved");
+    assert!(
+        a.docs.writer().editor().dirty,
+        "the text of zendo is not saved"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A file and a backup that differ in each of 12 paragraphs: 36 rows in the list of the changes.
 fn twelve_changes(name: &str) -> (PathBuf, App) {
-    let text = |who: &str| format!("# A\n\n{}", (0..12).map(|n| format!("paragraph {n} {who}\n\n")).collect::<String>());
-    let root = repo(name, &[(A, &text("theirs")), (&format!("{A}~~"), &text("mine"))]);
+    let text = |who: &str| {
+        format!(
+            "# A\n\n{}",
+            (0..12)
+                .map(|n| format!("paragraph {n} {who}\n\n"))
+                .collect::<String>()
+        )
+    };
+    let root = repo(
+        name,
+        &[(A, &text("theirs")), (&format!("{A}~~"), &text("mine"))],
+    );
     let mut a = app(&root);
     a.tick();
     (root, a)
@@ -623,16 +875,30 @@ fn twelve_changes(name: &str) -> (PathBuf, App) {
 /// answers.
 fn question_rows(a: &mut App, w: u16, h: u16) -> Vec<String> {
     let rows = draw(a, w, h);
-    let top = rows.iter().position(|row| row.contains("two versions")).expect("the question");
-    let bottom = rows.iter().position(|row| row.contains("keep the file")).expect("the answers");
+    let top = rows
+        .iter()
+        .position(|row| row.contains("two versions"))
+        .expect("the question");
+    let bottom = rows
+        .iter()
+        .position(|row| row.contains("keep the file"))
+        .expect("the answers");
     let inner = |row: &String| row.split('│').nth(1).unwrap_or_default().trim().to_string();
     rows[top + 1..bottom].iter().map(inner).collect()
 }
 
 /// The rows of the list that show, and the counts of the rows of more above and below.
 fn list_of(rows: &[String]) -> (Vec<String>, usize, usize) {
-    let count = |mark: &str| rows.iter().find_map(|row| row.strip_prefix(mark)?.split(' ').next()?.parse().ok()).unwrap_or(0);
-    let shown = rows.iter().filter(|row| row.starts_with("line ") || row.starts_with("− ") || row.starts_with("+ ")).cloned().collect();
+    let count = |mark: &str| {
+        rows.iter()
+            .find_map(|row| row.strip_prefix(mark)?.split(' ').next()?.parse().ok())
+            .unwrap_or(0)
+    };
+    let shown = rows
+        .iter()
+        .filter(|row| row.starts_with("line ") || row.starts_with("− ") || row.starts_with("+ "))
+        .cloned()
+        .collect();
     (shown, count("↑ "), count("↓ "))
 }
 
@@ -647,22 +913,42 @@ async fn the_list_of_the_changes_moves_by_pages_and_counts_the_rest() {
     key(&mut a, KeyCode::End);
     let (end, above, below) = list_of(&question_rows(&mut a, 80, 24));
     assert_eq!((above + end.len(), below), (36, 0), "{end:?}");
-    assert_eq!(end.last().map(String::as_str), Some("+ paragraph 11 theirs"));
+    assert_eq!(
+        end.last().map(String::as_str),
+        Some("+ paragraph 11 theirs")
+    );
     key(&mut a, KeyCode::Up);
     let (up, above_up, _) = list_of(&question_rows(&mut a, 80, 24));
-    assert_eq!(above_up, above - 1, "one up at the end moves the list: {up:?}");
+    assert_eq!(
+        above_up,
+        above - 1,
+        "one up at the end moves the list: {up:?}"
+    );
     // S77-9: a page up from the end ends right above the first row that showed.
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::PageUp);
     let (paged, paged_above, paged_below) = list_of(&question_rows(&mut a, 80, 24));
-    assert_eq!(paged_above + paged.len(), above, "the page up ends at row {above} - 1: {paged:?}");
+    assert_eq!(
+        paged_above + paged.len(),
+        above,
+        "the page up ends at row {above} - 1: {paged:?}"
+    );
     assert_eq!(paged_below, 36 - above, "{paged:?}");
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::PageDown);
     let (page, above, _) = list_of(&question_rows(&mut a, 80, 24));
-    assert_eq!(above, shown.len(), "a page is the rows that showed: {page:?}");
+    assert_eq!(
+        above,
+        shown.len(),
+        "a page is the rows that showed: {page:?}"
+    );
     use ratatui::crossterm::event::{KeyModifiers, MouseEvent, MouseEventKind};
-    a.on_mouse(MouseEvent { kind: MouseEventKind::ScrollDown, column: 40, row: 12, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::ScrollDown,
+        column: 40,
+        row: 12,
+        modifiers: KeyModifiers::NONE,
+    });
     let (_, wheeled, _) = list_of(&question_rows(&mut a, 80, 24));
     assert_eq!(wheeled, above + 1, "the wheel moves the list");
     let _ = std::fs::remove_dir_all(&root);
@@ -673,14 +959,24 @@ async fn the_list_of_the_changes_moves_by_pages_and_counts_the_rest() {
 async fn a_long_row_of_the_list_is_cut() {
     let wide = "漢".repeat(40);
     let long = "word ".repeat(30);
-    let root = repo("conflict-cut", &[(A, "# A\n"), (&format!("{A}~~"), &format!("# A\n\n{wide}\n\n{long}\n"))]);
+    let root = repo(
+        "conflict-cut",
+        &[
+            (A, "# A\n"),
+            (&format!("{A}~~"), &format!("# A\n\n{wide}\n\n{long}\n")),
+        ],
+    );
     let mut a = app(&root);
     a.tick();
     let rows = question_rows(&mut a, 80, 24);
     let cut: Vec<&String> = rows.iter().filter(|row| row.starts_with("− ")).collect();
     assert_eq!(cut.len(), 2, "{rows:?}");
     // A cell of the screen is one char of a row: a wide char and the blank of its second cell.
-    assert!(cut.iter().all(|row| row.ends_with('…') && row.chars().count() <= 68), "{cut:?}");
+    assert!(
+        cut.iter()
+            .all(|row| row.ends_with('…') && row.chars().count() <= 68),
+        "{cut:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -690,9 +986,15 @@ async fn a_long_row_of_the_list_is_cut() {
 async fn the_words_of_the_question_stay_on_a_small_screen() {
     let (root, mut a) = twelve_changes("conflict-small-words");
     let shown = question_rows(&mut a, 80, 12).join(" ");
-    assert!(shown.contains("Which version stays?") && shown.contains("12 changes of"), "{shown}");
+    assert!(
+        shown.contains("Which version stays?") && shown.contains("12 changes of"),
+        "{shown}"
+    );
     let (list, _, below) = list_of(&question_rows(&mut a, 80, 12));
-    assert!(!list.is_empty() && list.len() + below == 36, "{list:?} {below}");
+    assert!(
+        !list.is_empty() && list.len() + below == 36,
+        "{list:?} {below}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -723,11 +1025,17 @@ async fn edits_that_make_the_version_that_stays_say_nothing() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Retitle("# A theirs\n\nfirst".into()));
+    a.editor(zendo::core::editor::Msg::Retitle(
+        "# A theirs\n\nfirst".into(),
+    ));
     a.save();
     key(&mut a, KeyCode::Char('n'));
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
-    assert!(!flash(&a).contains("edits since the question"), "{}", flash(&a));
+    assert!(
+        !flash(&a).contains("edits since the question"),
+        "{}",
+        flash(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -746,7 +1054,11 @@ fn failed_save(root: &Path, leave: bool) -> App {
     let said = flash(&a);
     std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(said.contains("not saved"), "{said}");
-    assert_eq!(read(&root.join(A)).as_deref(), Some("# A\n\nfirst\n"), "the write failed");
+    assert_eq!(
+        read(&root.join(A)).as_deref(),
+        Some("# A\n\nfirst\n"),
+        "the write failed"
+    );
     a
 }
 
@@ -756,7 +1068,11 @@ fn failed_save(root: &Path, leave: bool) -> App {
 async fn a_failed_write_keeps_the_text_as_not_saved() {
     let root = repo("failed-not-saved", &[(A, "# A\n\nfirst\n")]);
     let a = failed_save(&root, false);
-    assert_eq!(a.docs.writer().editor().text(), "# A mine\n\nfirst", "the editor has the word");
+    assert_eq!(
+        a.docs.writer().editor().text(),
+        "# A mine\n\nfirst",
+        "the editor has the word"
+    );
     assert!(a.docs.writer().editor().dirty, "the word is not saved");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -792,11 +1108,20 @@ async fn a_change_from_outside_after_a_failed_write_merges_at_the_quit() {
     std::fs::write(root.join(A), "# A\n\nfirst\ntheirs\n").unwrap();
     a.reload();
     // S76-20 (M2): the load keeps the failed text, which waits for its write, as the model's.
-    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A mine\n\nfirst\n"));
+    assert_eq!(a.docs.body_of(&root.join(A)), Some("# A mine\n\nfirst\n"));
     a.quit();
-    let (file, kept) = (read(&root.join(A)).unwrap_or_default(), read(&backup(&root.join(A))).unwrap_or_default());
-    assert!(file.contains("theirs"), "the version from outside stays: {file:?}");
-    assert!(file.contains("# A mine") || kept.contains("# A mine"), "the failed text stays: {file:?} {kept:?}");
+    let (file, kept) = (
+        read(&root.join(A)).unwrap_or_default(),
+        read(&backup(&root.join(A))).unwrap_or_default(),
+    );
+    assert!(
+        file.contains("theirs"),
+        "the version from outside stays: {file:?}"
+    );
+    assert!(
+        file.contains("# A mine") || kept.contains("# A mine"),
+        "the failed text stays: {file:?} {kept:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -807,14 +1132,20 @@ async fn a_deleted_document_is_not_written_at_the_quit() {
     let root = repo("failed-deleted", &[(A, "# A\n\nfirst\n")]);
     let mut a = failed_save(&root, true);
     let path = root.join(A);
-    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: path.clone() })]);
+    a.perform_now(vec![zendo::core::app::Cmd::File(
+        zendo::core::app::FileOp::Delete { path: path.clone() },
+    )]);
     assert!(!path.exists(), "the delete");
     a.quit();
     assert!(!path.exists(), "the deleted document comes back");
     std::fs::write(&path, "# A other\n").unwrap();
     a.reload();
     a.quit();
-    assert_eq!(read(&path).as_deref(), Some("# A other\n"), "the file from outside stays");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A other\n"),
+        "the file from outside stays"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -825,7 +1156,13 @@ async fn a_renamed_document_gets_its_failed_text_at_the_quit() {
     let root = repo("failed-renamed", &[(A, "# A\n\nfirst\n")]);
     let mut a = failed_save(&root, true);
     let (path, target) = (root.join(A), root.join("docs/notes/2026-11-20-b.md"));
-    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Move { old: path.clone(), target: target.clone(), done: Some("renamed") })]);
+    a.perform_now(vec![zendo::core::app::Cmd::File(
+        zendo::core::app::FileOp::Move {
+            old: path.clone(),
+            target: target.clone(),
+            done: Some("renamed"),
+        },
+    )]);
     a.quit();
     assert_eq!(read(&target).as_deref(), Some("# A mine\n\nfirst\n"));
     assert!(!path.exists());
@@ -842,10 +1179,21 @@ async fn a_document_deleted_outside_after_a_failed_write_is_written_again_and_to
     std::fs::remove_file(&path).unwrap();
     a.reload();
     a.quit();
-    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst\n"), "the text goes to its path again");
+    assert_eq!(
+        read(&path).as_deref(),
+        Some("# A mine\n\nfirst\n"),
+        "the text goes to its path again"
+    );
     // S76-22: the words go to the terminal after the exit, which clears the screen.
-    let said = zendo::core::app::conflict::exit_words(&a).unwrap_or_default().to_string();
-    assert!(said.contains("written again") && said.contains("2026-11-20-a.md") && said.contains("deleted outside"), "{said}");
+    let said = zendo::core::app::conflict::exit_words(&a)
+        .unwrap_or_default()
+        .to_string();
+    assert!(
+        said.contains("written again")
+            && said.contains("2026-11-20-a.md")
+            && said.contains("deleted outside"),
+        "{said}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -882,7 +1230,10 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
     a.quit();
     let leaves = a.quit;
     std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(stays && leaves, "the first quit stays for the failed write, the second leaves");
+    assert!(
+        stays && leaves,
+        "the first quit stays for the failed write, the second leaves"
+    );
     assert_eq!(zendo::core::app::conflict::exit_words(&a), None);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -894,15 +1245,38 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
 async fn a_write_that_runs_shows_in_the_status_bar() {
     let root = repo("write-shows", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
-    let save = ratatui::crossterm::event::KeyEvent::new(KeyCode::Esc, ratatui::crossterm::event::KeyModifiers::NONE);
+    let save = ratatui::crossterm::event::KeyEvent::new(
+        KeyCode::Esc,
+        ratatui::crossterm::event::KeyModifiers::NONE,
+    );
     let commands = a.commands_of(zendo::core::app::Msg::Key(save), a.now());
-    assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Writes(zendo::core::writes::Cmd::Write { .. })))), "the save asks for the write: {commands:?}");
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Writes(
+                zendo::core::writes::Cmd::Write { .. }
+            ))
+        )),
+        "the save asks for the write: {commands:?}"
+    );
     let bar = |a: &mut App| status_bar(&draw(a, 120, 30));
-    assert!(!bar(&mut a).contains("saving…"), "a write that has just started covers nothing: {}", bar(&mut a));
+    assert!(
+        !bar(&mut a).contains("saving…"),
+        "a write that has just started covers nothing: {}",
+        bar(&mut a)
+    );
     a.pass(zendo::core::app::wake::SAVING_AFTER);
-    assert!(bar(&mut a).contains("saving…"), "the write waits: {}", bar(&mut a));
+    assert!(
+        bar(&mut a).contains("saving…"),
+        "the write waits: {}",
+        bar(&mut a)
+    );
     a.perform_now(commands);
-    assert!(!bar(&mut a).contains("saving…"), "the write ended: {}", bar(&mut a));
+    assert!(
+        !bar(&mut a).contains("saving…"),
+        "the write ended: {}",
+        bar(&mut a)
+    );
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
     let _ = std::fs::remove_dir_all(&root);
 }

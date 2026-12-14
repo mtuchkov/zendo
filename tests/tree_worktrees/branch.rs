@@ -424,7 +424,7 @@ async fn a_peek_with_a_recap_hashes_no_text_on_a_draw() {
     let bytes = zendo::core::ui::bytes_hashed();
     draw(&mut a, 120, 30);
     let bytes = zendo::core::ui::bytes_hashed() - bytes;
-    assert!(a.docs.files().peek().on().is_some(), "the peek goes on");
+    assert!(a.docs.library_view().peek.is_some(), "the peek goes on");
     assert!(
         bytes < body.len() / 8,
         "a draw hashes no text in the size of the note: {bytes} of {}",

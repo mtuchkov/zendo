@@ -198,7 +198,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
                 works: false,
                 at: String::new(),
             });
-            assert!(a.docs.files().prompt().is_some(), "the rename field");
+            assert!(a.docs.library_view().prompt.is_some(), "the rename field");
         }),
     ];
     for (name, opens, setup) in setups {

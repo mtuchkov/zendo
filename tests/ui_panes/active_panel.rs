@@ -70,7 +70,7 @@ fn state(a: &zendo::runtime::Driver) -> String {
         a.docs.writer().editor().text(),
         a.docs.writer().view().cursor(),
         a.docs.tree_view().sel,
-        a.docs.files().current()
+        a.docs.library_view().current
     )
 }
 

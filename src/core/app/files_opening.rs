@@ -44,14 +44,31 @@ impl Files {
         }
         self.opens += 1;
         self.place = None;
-        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false, since: at, wrap: None, asks: Vec::new(), changed: None });
-        Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
+        self.opening = Some(Opening {
+            ticket: self.opens,
+            path: path.clone(),
+            write: false,
+            since: at,
+            wrap: None,
+            asks: Vec::new(),
+            changed: None,
+        });
+        Some(Effect::Open {
+            ticket: self.opens,
+            text: self.body_of(&path).map(str::to_string),
+            path,
+        })
     }
 
     /// The answer of the open `ticket`: `path` is the current document, with the note `read` of
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
-    pub(super) fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Effect> {
+    pub(super) fn opened(
+        &mut self,
+        ticket: u64,
+        path: PathBuf,
+        read: Option<Note>,
+    ) -> Option<Effect> {
         let o = self.opening.as_mut().filter(|o| o.path == path)?;
         if !o.takes(ticket) {
             // The ask of a dropped answer is no ask any more: a way back to its wrap asks again.
@@ -73,11 +90,38 @@ impl Files {
         unknown.then(|| self.reload())
     }
 
+    /// The answer of the open `ticket` of `path`: when it is of the open of now, its document shows,
+    /// after the load that a file that the library did not know asks for (DOC-9, TICKET-1).
+    pub(super) fn answer_of_open(
+        &mut self,
+        ticket: u64,
+        path: PathBuf,
+        read: Option<Note>,
+    ) -> Vec<Effect> {
+        let Some(write) = self
+            .opening
+            .as_ref()
+            .filter(|o| o.path == path)
+            .map(|o| o.write)
+        else {
+            return Vec::new();
+        };
+        let load = self.opened(ticket, path.clone(), read);
+        let shown = self.opening.is_none() && self.current.as_ref() == Some(&path);
+        load.into_iter()
+            .chain(shown.then_some(Effect::Shown { write }))
+            .collect()
+    }
+
     /// Why the document that shows could not be read: it is no new note (S71-21). A load that
     /// brings a text of the file ends it (S71-24).
     pub fn refused(&self) -> Option<&str> {
-        let shows = |path: &PathBuf| self.current.as_ref() == Some(path) && self.body_of(path).is_none();
-        self.refused.as_ref().filter(|(path, _)| shows(path)).map(|(_, why)| why.as_str())
+        let shows =
+            |path: &PathBuf| self.current.as_ref() == Some(path) && self.body_of(path).is_none();
+        self.refused
+            .as_ref()
+            .filter(|(path, _)| shows(path))
+            .map(|(_, why)| why.as_str())
     }
 
     /// The document that opens, while its answer has not come.
@@ -107,17 +151,25 @@ impl Files {
             o.wrap = Some(wrap);
             o.changed = (!o.asks.iter().any(|(_, w)| *w == wrap)).then_some(now);
         }
-        o.changed.filter(|at| now.saturating_duration_since(*at) >= REWRAP_AFTER)?;
+        o.changed
+            .filter(|at| now.saturating_duration_since(*at) >= REWRAP_AFTER)?;
         o.changed = None;
         self.opens += 1;
         o.ticket = self.opens;
         let path = o.path.clone();
-        Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
+        Some(Effect::Open {
+            ticket: self.opens,
+            text: self.body_of(&path).map(str::to_string),
+            path,
+        })
     }
 
     /// When a wrap that no command asked for has stayed long enough to ask.
     pub fn rewrap_at(&self) -> Option<Instant> {
-        self.opening.as_ref().and_then(|o| o.changed).map(|at| at + REWRAP_AFTER)
+        self.opening
+            .as_ref()
+            .and_then(|o| o.changed)
+            .map(|at| at + REWRAP_AFTER)
     }
 
     /// Write mode starts on the document that opens, when it shows.
@@ -142,7 +194,10 @@ impl Files {
     /// The file that opens has the new name that `follow` gives it: the open goes on under that
     /// name with a new ticket, from when it started, at its place, with the note of a spec task,
     /// and starts write mode as it would have (B4B-262, B4B-283, B4B-312). None when no open moved.
-    pub(super) fn open_moved(&mut self, follow: impl Fn(&std::path::Path) -> Option<PathBuf>) -> Option<Effect> {
+    pub(super) fn open_moved(
+        &mut self,
+        follow: impl Fn(&std::path::Path) -> Option<PathBuf>,
+    ) -> Option<Effect> {
         let o = self.opening.as_ref()?;
         let (to, since, write) = (follow(&o.path)?, o.since, o.write);
         let place = self.place.take();

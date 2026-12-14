@@ -158,7 +158,10 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(new.clone()), "[→]");
     assert_eq!(selected(&a), new, "the new place is selected");
     assert_eq!(
-        a.docs.files().current_path(),
+        a.docs
+            .library_view()
+            .current
+            .map(std::path::PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "and its file opens"
     );
@@ -231,7 +234,10 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     a.tree(zendo::core::tree::Msg::Reveal(old.clone()));
     common::key(&mut a, ratatui::crossterm::event::KeyCode::Enter);
     assert_eq!(
-        a.docs.files().current_path(),
+        a.docs
+            .library_view()
+            .current
+            .map(std::path::PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "enter follows the move"
     );

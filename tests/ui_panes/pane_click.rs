@@ -179,7 +179,7 @@ fn behind(a: &App) -> String {
         a.focus,
         a.docs.writer().mode(),
         a.docs.tree_view().sel,
-        a.docs.files().current().cloned(),
+        a.docs.library_view().current.cloned(),
         a.docs.writer().float().is_some(),
         a.agent.view().shown(),
         a.state.widths,

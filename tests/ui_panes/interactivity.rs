@@ -83,7 +83,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     let info = ToolInfo { place: Some("docs/a.md".into()), line: Some(5), ..Default::default() };
     a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Done, info));
     click_the_file(&mut a);
-    assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
+    assert_eq!(a.docs.library_view().current.map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
     assert_eq!(a.docs.writer().view().row(), zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[4], "at the row of its line 5");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -118,7 +118,7 @@ fn click_a_titled_step_at(name: &str, title: &str, line: u32, output: Vec<String
         _ => a.on_agent(tool("r1", title, "read", ToolState::Done, info)),
     }
     click_the_file(&mut a);
-    assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
+    assert_eq!(a.docs.library_view().current.map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
     (root, a)
 }
 
@@ -148,7 +148,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     assert!(s.contains("kept one") && s.contains("Read docs/a.md"), "the window shows with the title of the step: {s}");
     key(&mut a, KeyCode::Esc);
     assert_eq!(window_lines(&a), None, "esc closes the window");
-    assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file stays");
+    assert_eq!(a.docs.library_view().current.map(|p| p.ends_with("docs/a.md")), Some(true), "the file stays");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -316,7 +316,7 @@ fn step_answer(core: &mut zendo::core::app::App, why: zendo::core::app::Why) -> 
 
 /// The document on the screen, or the one that opens.
 fn shown_doc(core: &zendo::core::app::App) -> Option<std::path::PathBuf> {
-    core.docs.files().opening().or(core.docs.files().current()).cloned()
+    core.docs.library_view().opening.or(core.docs.library_view().current).cloned()
 }
 
 // INTER-9, TICKET-1, TICKET-3, TICKET-6 (S81-74, A5R-1): two quick clicks on the files of two
@@ -405,14 +405,14 @@ fn click_waits(name: &str) -> (std::path::PathBuf, App, Option<std::path::PathBu
 fn click_waits_after(name: &str, before: Change) -> (std::path::PathBuf, App, Option<std::path::PathBuf>) {
     let (root, mut a) = chat(name);
     before(&mut a);
-    let before = a.docs.files().opening().or(a.docs.files().current()).cloned();
+    let before = a.docs.library_view().opening.or(a.docs.library_view().current).cloned();
     a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, "docs/a.md".into(), Some(1), None));
     (root, a, before)
 }
 
 /// The document on the screen of a driver, or the one that opens.
 fn driver_doc(a: &App) -> Option<std::path::PathBuf> {
-    a.docs.files().opening().or(a.docs.files().current()).cloned()
+    a.docs.library_view().opening.or(a.docs.library_view().current).cloned()
 }
 
 // INTER-9, TICKET-1 (A5R-40): the user opens the theme picker after a click on the file of a step;
