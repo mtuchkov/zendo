@@ -338,7 +338,6 @@ digraph app {
   subgraph "cluster_core::app::cmd" {
     label="core::app::cmd";
     "core::app::cmd::Cmd" [label="Cmd"];
-    "core::app::cmd::FindCmd" [label="FindCmd"];
     "core::app::cmd::PasteInto" [label="PasteInto"];
     "core::app::cmd::Why" [label="Why"];
     "core::app::cmd::FileOp" [label="FileOp"];
@@ -465,10 +464,6 @@ digraph app {
     label="core::app::files_state::files_msg";
     "core::app::files_state::files_msg::Msg" [label="Msg"];
   }
-  subgraph "cluster_core::app::files_state::find_part" {
-    label="core::app::files_state::find_part";
-    "core::app::files_state::find_part::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_core::app::files_state::new" {
     label="core::app::files_state::new";
     "core::app::files_state::new::fn" [label="fn", shape=note];
@@ -505,41 +500,6 @@ digraph app {
   subgraph "cluster_core::app::find" {
     label="core::app::find";
     "core::app::find::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::app::find::find_list" {
-    label="core::app::find::find_list";
-    "core::app::find::find_list::FindMode" [label="FindMode"];
-    "core::app::find::find_list::Row" [label="Row"];
-    "core::app::find::find_list::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::app::find::find_list::dir" {
-    label="core::app::find::find_list::dir";
-    "core::app::find::find_list::dir::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::app::find::model" {
-    label="core::app::find::model";
-    "core::app::find::model::fn" [label="fn", shape=note];
-    "core::app::find::model::FindItem" [label="FindItem"];
-    "core::app::find::model::Find" [label="Find"];
-  }
-  subgraph "cluster_core::app::find::model::find_msg" {
-    label="core::app::find::model::find_msg";
-    "core::app::find::model::find_msg::Msg" [label="Msg"];
-    "core::app::find::model::find_msg::Out" [label="Out"];
-    "core::app::find::model::find_msg::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::app::find::model::find_rank" {
-    label="core::app::find::model::find_rank";
-    "core::app::find::model::find_rank::PathMatch" [label="PathMatch"];
-    "core::app::find::model::find_rank::TextMatch" [label="TextMatch"];
-    "core::app::find::model::find_rank::Ranked" [label="Ranked"];
-    "core::app::find::model::find_rank::Searched" [label="Searched"];
-  }
-  subgraph "cluster_core::app::find::model::find_symbols" {
-    label="core::app::find::model::find_symbols";
-    "core::app::find::model::find_symbols::Symbols" [label="Symbols"];
-    "core::app::find::model::find_symbols::Msg" [label="Msg"];
-    "core::app::find::model::find_symbols::Ask" [label="Ask"];
   }
   subgraph "cluster_core::app::fit" {
     label="core::app::fit";
@@ -1208,6 +1168,58 @@ digraph app {
     label="core::editor::writer::pass";
     "core::editor::writer::pass::Pass" [label="Pass"];
     "core::editor::writer::pass::Seen" [label="Seen"];
+  }
+  subgraph "cluster_core::find" {
+    label="core::find";
+    "core::find::FindItem" [label="FindItem"];
+    "core::find::Find" [label="Find"];
+  }
+  subgraph "cluster_core::find::cmd" {
+    label="core::find::cmd";
+    "core::find::cmd::Cmd" [label="Cmd"];
+    "core::find::cmd::WorkerCmd" [label="WorkerCmd"];
+  }
+  subgraph "cluster_core::find::list" {
+    label="core::find::list";
+    "core::find::list::Library" [label="Library"];
+    "core::find::list::Of" [label="Of"];
+    "core::find::list::Row" [label="Row"];
+    "core::find::list::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::find::list::dir" {
+    label="core::find::list::dir";
+    "core::find::list::dir::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::find::mode" {
+    label="core::find::mode";
+    "core::find::mode::FindMode" [label="FindMode"];
+  }
+  subgraph "cluster_core::find::msg" {
+    label="core::find::msg";
+    "core::find::msg::Msg" [label="Msg"];
+    "core::find::msg::News" [label="News"];
+    "core::find::msg::Out" [label="Out"];
+  }
+  subgraph "cluster_core::find::query" {
+    label="core::find::query";
+    "core::find::query::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::find::rank" {
+    label="core::find::rank";
+    "core::find::rank::PathMatch" [label="PathMatch"];
+    "core::find::rank::TextMatch" [label="TextMatch"];
+    "core::find::rank::Ranked" [label="Ranked"];
+    "core::find::rank::Searched" [label="Searched"];
+  }
+  subgraph "cluster_core::find::symbols" {
+    label="core::find::symbols";
+    "core::find::symbols::Symbols" [label="Symbols"];
+    "core::find::symbols::Msg" [label="Msg"];
+    "core::find::symbols::Ask" [label="Ask"];
+  }
+  subgraph "cluster_core::find::view" {
+    label="core::find::view";
+    "core::find::view::View" [label="View"];
   }
   subgraph "cluster_core::fonts" {
     label="core::fonts";
@@ -4571,7 +4583,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "agent::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="uses"];
-  "core::app::cmd::Cmd" -> "core::app::cmd::FindCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::PasteInto" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="uses"];
@@ -4591,6 +4602,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::docs::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::Cmd" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::find::cmd::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::fonts::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::fonts::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::link_open::Cmd" [label="has"];
@@ -4615,9 +4627,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "telemetry::Event" [label="has"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
   "core::app::cmd::Cmd" -> "text::shared::Shared" [label="has"];
-  "core::app::cmd::FindCmd" -> "docs::grep::Ask" [label="has"];
-  "core::app::cmd::FindCmd" -> "docs::grep::DirAsk" [label="has"];
-  "core::app::cmd::FindCmd" -> "setup::config::repo_file::Sources" [label="has"];
   "core::app::cmd::Why" -> "core::app::files_state::place::StepOutput" [label="has"];
   "core::app::cmd::Why" -> "core::app::peek::Other" [label="has"];
   "core::app::cmd::Why" -> "core::shared::latest::Ticket" [label="has"];
@@ -4784,12 +4793,7 @@ digraph app {
   "core::app::code_nav::search::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::code_nav::search::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::find::fn" [label="uses"];
-  "core::app::code_nav::search::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
-  "core::app::code_nav::search::fn" -> "core::app::find::model::find_symbols::Symbols" [label="uses"];
-  "core::app::code_nav::search::fn" -> "core::app::find::model::find_symbols::Ask" [label="reads"];
-  "core::app::code_nav::search::fn" -> "core::app::find::model::find_symbols::Ask" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::App" [label="reads"];
@@ -4797,7 +4801,6 @@ digraph app {
   "core::app::code_nav::search::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::code_nav::search::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::lsp::msgs::Other" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::shared::Focus" [label="uses"];
@@ -5016,7 +5019,7 @@ digraph app {
   "core::app::field_keys::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::field_keys::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::field_keys::fn" -> "core::app::files_apply::fn" [label="uses"];
-  "core::app::field_keys::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
+  "core::app::field_keys::fn" -> "core::app::find::fn" [label="uses"];
   "core::app::field_keys::fn" -> "core::app::held::fn" [label="uses"];
   "core::app::field_keys::fn" -> "core::app::held::model::Ask" [label="uses"];
   "core::app::field_keys::fn" -> "core::app::held::model::Told" [label="uses"];
@@ -5062,7 +5065,6 @@ digraph app {
   "core::app::files::fn" -> "core::app::files_open::fn" [label="uses"];
   "core::app::files::fn" -> "core::app::files_state::place::Place" [label="uses"];
   "core::app::files::fn" -> "core::app::find::fn" [label="uses"];
-  "core::app::files::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
   "core::app::files::fn" -> "core::app::float::fn" [label="uses"];
   "core::app::files::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::files::fn" -> "core::app::App" [label="reads"];
@@ -5168,10 +5170,6 @@ digraph app {
   "core::app::files_state::field::fn" -> "core::app::files_state::Files" [label="uses"];
   "core::app::files_state::field::fn" -> "text::field::Field" [label="uses"];
   "core::app::files_state::field::fn" -> "text::field::Typed" [label="uses"];
-  "core::app::files_state::find_part::fn" -> "core::app::files_state::Files" [label="reads"];
-  "core::app::files_state::find_part::fn" -> "core::app::files_state::Files" [label="uses"];
-  "core::app::files_state::find_part::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
-  "core::app::files_state::find_part::fn" -> "core::app::find::model::find_msg::Out" [label="uses"];
   "core::app::files_state::files_msg::Msg" -> "core::app::cmd::FileOp" [label="has"];
   "core::app::files_state::files_msg::Msg" -> "core::app::cmd::Refusal" [label="has"];
   "core::app::files_state::files_msg::Msg" -> "core::app::cmd::wrap::Wrap" [label="has"];
@@ -5250,10 +5248,6 @@ digraph app {
   "core::app::files_state::Files" -> "core::app::files_state::place::Place" [label="has"];
   "core::app::files_state::Files" -> "core::app::files_state::place::Place" [label="uses"];
   "core::app::files_state::Files" -> "core::app::files_state::tree::fn" [label="uses"];
-  "core::app::files_state::Files" -> "core::app::find::model::Find" [label="has"];
-  "core::app::files_state::Files" -> "core::app::find::model::Find" [label="uses"];
-  "core::app::files_state::Files" -> "core::app::find::model::find_msg::Msg" [label="uses"];
-  "core::app::files_state::Files" -> "core::app::find::model::find_msg::Out" [label="uses"];
   "core::app::files_state::Files" -> "core::app::peek::Peek" [label="has"];
   "core::app::files_state::Files" -> "core::app::peek::Peek" [label="reads"];
   "core::app::files_state::Files" -> "core::app::peek::Peek" [label="uses"];
@@ -5312,13 +5306,6 @@ digraph app {
   "core::app::find::fn" -> "core::app::files::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::files_state::place::Place" [label="uses"];
-  "core::app::find::fn" -> "core::app::find::find_list::FindMode" [label="uses"];
-  "core::app::find::fn" -> "core::app::find::find_list::fn" [label="uses"];
-  "core::app::find::fn" -> "core::app::find::model::fn" [label="uses"];
-  "core::app::find::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
-  "core::app::find::fn" -> "core::app::find::model::find_msg::Out" [label="uses"];
-  "core::app::find::fn" -> "core::app::find::model::find_msg::fn" [label="uses"];
-  "core::app::find::fn" -> "core::app::find::model::find_symbols::Symbols" [label="uses"];
   "core::app::find::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::jumps::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::lsp::fn" [label="uses"];
@@ -5338,9 +5325,12 @@ digraph app {
   "core::app::find::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::find::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::find::fn" -> "core::docs::Msg" [label="uses"];
+  "core::app::find::fn" -> "core::docs::Cmd" [label="uses"];
   "core::app::find::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::find::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::find::fn" -> "core::editor::Msg" [label="uses"];
+  "core::app::find::fn" -> "core::find::msg::Msg" [label="uses"];
+  "core::app::find::fn" -> "core::find::msg::Out" [label="uses"];
   "core::app::find::fn" -> "core::hold::Msg" [label="uses"];
   "core::app::find::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::find::fn" -> "core::picker::ThemePicker" [label="reads"];
@@ -5352,109 +5342,12 @@ digraph app {
   "core::app::find::fn" -> "docs::find_rules::FindRules" [label="uses"];
   "core::app::find::fn" -> "keys::Keymap" [label="reads"];
   "core::app::find::fn" -> "keys::act::resolve::fn" [label="uses"];
+  "core::app::find::fn" -> "lsp::symbols::Symbol" [label="uses"];
   "core::app::find::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::find::fn" -> "setup::config::UserConfig" [label="reads"];
   "core::app::find::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::find::fn" -> "setup::state::State" [label="reads"];
   "core::app::find::fn" -> "setup::state::Opened" [label="uses"];
-  "core::app::find::find_list::dir::fn" -> "core::app::find::find_list::FindMode" [label="uses"];
-  "core::app::find::find_list::dir::fn" -> "core::app::find::find_list::Row" [label="uses"];
-  "core::app::find::find_list::dir::fn" -> "core::app::find::find_list::fn" [label="uses"];
-  "core::app::find::find_list::dir::fn" -> "core::app::chat_view::frozen::Rows" [label="uses"];
-  "core::app::find::find_list::dir::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::find::find_list::dir::fn" -> "core::app::App" [label="reads"];
-  "core::app::find::find_list::dir::fn" -> "core::app::App" [label="uses"];
-  "core::app::find::find_list::dir::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::find::find_list::fn" -> "core::app::app_config::Config" [label="reads"];
-  "core::app::find::find_list::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::files_apply::fn" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::find::find_list::dir::fn" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::find::find_list::FindMode" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::find::find_list::Row" [label="reads"];
-  "core::app::find::find_list::fn" -> "core::app::find::find_list::Row" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::find::model::fn" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::find::model::FindItem" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::chat_view::frozen::Rows" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::App" [label="reads"];
-  "core::app::find::find_list::fn" -> "core::app::App" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::overlays::Overlay" [label="uses"];
-  "core::app::find::find_list::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::find::find_list::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::find::find_list::fn" -> "core::docs::Msg" [label="uses"];
-  "core::app::find::find_list::fn" -> "docs::find_member::fn" [label="uses"];
-  "core::app::find::find_list::fn" -> "docs::find_rules::Order" [label="uses"];
-  "core::app::find::find_list::fn" -> "docs::grep::Out" [label="uses"];
-  "core::app::find::find_list::fn" -> "setup::state::State" [label="reads"];
-  "core::app::find::model::FindItem" -> "docs::grep::Snippet" [label="has"];
-  "core::app::find::model::Find" -> "core::app::cmd::FindCmd" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::find_list::FindMode" [label="has"];
-  "core::app::find::model::Find" -> "core::app::find::find_list::FindMode" [label="reads"];
-  "core::app::find::model::Find" -> "core::app::find::find_list::FindMode" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::FindItem" [label="has"];
-  "core::app::find::model::Find" -> "core::app::find::model::FindItem" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_msg::Msg" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_msg::Out" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::PathMatch" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::TextMatch" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::Ranked" [label="has"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::Ranked" [label="reads"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::Ranked" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::Searched" [label="has"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::Searched" [label="reads"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_rank::Searched" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_symbols::Symbols" [label="has"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_symbols::Symbols" [label="uses"];
-  "core::app::find::model::Find" -> "core::app::find::model::find_symbols::Msg" [label="uses"];
-  "core::app::find::model::Find" -> "core::shared::latest::Latest" [label="has"];
-  "core::app::find::model::Find" -> "core::shared::latest::Latest" [label="reads"];
-  "core::app::find::model::Find" -> "docs::find_member::fn" [label="uses"];
-  "core::app::find::model::Find" -> "docs::find_rules::Order" [label="has"];
-  "core::app::find::model::Find" -> "docs::find_rules::Order" [label="reads"];
-  "core::app::find::model::Find" -> "docs::find_rules::Order" [label="uses"];
-  "core::app::find::model::Find" -> "docs::find_rules::FindRules" [label="has"];
-  "core::app::find::model::Find" -> "docs::find_rules::FindRules" [label="reads"];
-  "core::app::find::model::Find" -> "docs::find_rules::FindRules" [label="uses"];
-  "core::app::find::model::Find" -> "docs::grep::fn" [label="uses"];
-  "core::app::find::model::Find" -> "docs::grep::Snippet" [label="uses"];
-  "core::app::find::model::Find" -> "docs::grep::Hit" [label="has"];
-  "core::app::find::model::Find" -> "docs::grep::Hit" [label="uses"];
-  "core::app::find::model::Find" -> "docs::grep::Ask" [label="uses"];
-  "core::app::find::model::Find" -> "docs::grep::DirAsk" [label="uses"];
-  "core::app::find::model::Find" -> "docs::grep::Out" [label="uses"];
-  "core::app::find::model::Find" -> "docs::notes::Note" [label="has"];
-  "core::app::find::model::Find" -> "docs::notes::Note" [label="uses"];
-  "core::app::find::model::Find" -> "docs::search::fn" [label="uses"];
-  "core::app::find::model::Find" -> "text::code_kinds::CodeKinds" [label="has"];
-  "core::app::find::model::Find" -> "text::code_kinds::CodeKinds" [label="uses"];
-  "core::app::find::model::Find" -> "text::field::Field" [label="has"];
-  "core::app::find::model::Find" -> "text::field::Field" [label="reads"];
-  "core::app::find::model::Find" -> "text::field::Field" [label="uses"];
-  "core::app::find::model::Find" -> "text::markdown::kept::Kept" [label="has"];
-  "core::app::find::model::Find" -> "text::markdown::kept::Kept" [label="uses"];
-  "core::app::find::model::find_msg::Msg" -> "core::app::find::model::FindItem" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "core::app::find::model::find_symbols::Symbols" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "docs::find_rules::FindRules" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "docs::grep::Out" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "docs::notes::Note" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "lsp::symbols::Symbol" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "setup::config::repo_file::Sources" [label="has"];
-  "core::app::find::model::find_msg::Msg" -> "text::markdown::kept::Kept" [label="has"];
-  "core::app::find::model::find_msg::Out" -> "core::app::cmd::FindCmd" [label="has"];
-  "core::app::find::model::find_msg::Out" -> "core::app::find::model::find_symbols::Ask" [label="has"];
-  "core::app::find::model::find_msg::Out" -> "core::shared::latest::Ticket" [label="has"];
-  "core::app::find::model::find_msg::Out" -> "text::field::Typed" [label="has"];
-  "core::app::find::model::find_msg::fn" -> "docs::grep::fn" [label="uses"];
-  "core::app::find::model::find_rank::Ranked" -> "core::app::find::model::find_rank::PathMatch" [label="has"];
-  "core::app::find::model::find_rank::Ranked" -> "core::app::find::model::find_rank::TextMatch" [label="has"];
-  "core::app::find::model::find_rank::Searched" -> "docs::grep::Ask" [label="has"];
-  "core::app::find::model::find_symbols::Symbols" -> "core::app::find::model::find_symbols::Msg" [label="uses"];
-  "core::app::find::model::find_symbols::Symbols" -> "core::app::find::model::find_symbols::Ask" [label="uses"];
-  "core::app::find::model::find_symbols::Symbols" -> "lsp::symbols::Symbol" [label="has"];
-  "core::app::find::model::find_symbols::Symbols" -> "lsp::symbols::Symbol" [label="uses"];
-  "core::app::find::model::find_symbols::Msg" -> "lsp::symbols::Symbol" [label="has"];
   "core::app::fit::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::fit::fn" -> "core::app::delta::fn" [label="uses"];
@@ -6114,7 +6007,6 @@ digraph app {
   "core::app::msg::Msg" -> "docs::disk::StructureNow" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::RecapInput" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::Opened" [label="has"];
-  "core::app::msg::Msg" -> "docs::grep::Out" [label="has"];
   "core::app::msg::Msg" -> "docs::notes::Note" [label="has"];
   "core::app::msg::Msg" -> "docs::tree::scan::Scanned" [label="has"];
   "core::app::msg::Msg" -> "session::facts::News" [label="has"];
@@ -6154,10 +6046,8 @@ digraph app {
   "core::app::new::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::new::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::files::fn" [label="uses"];
-  "core::app::new::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::files_state::Files" [label="uses"];
   "core::app::new::fn" -> "core::app::find::fn" [label="uses"];
-  "core::app::new::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
   "core::app::new::fn" -> "core::app::fonts::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::forks::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::info::fn" [label="uses"];
@@ -6647,8 +6537,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::files_state::files_msg::Msg" [label="uses"];
   "core::app::step::fn" -> "core::app::files_open::fn" [label="uses"];
-  "core::app::step::fn" -> "core::app::find::find_list::fn" [label="uses"];
-  "core::app::step::fn" -> "core::app::find::model::find_msg::Msg" [label="uses"];
   "core::app::step::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::fit::chat::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::fonts::fn" [label="uses"];
@@ -7850,6 +7738,9 @@ digraph app {
   "core::docs::Docs" -> "core::editor::Msg" [label="uses"];
   "core::docs::Docs" -> "core::editor::Out" [label="uses"];
   "core::docs::Docs" -> "core::editor::fn" [label="uses"];
+  "core::docs::Docs" -> "core::find::msg::Msg" [label="uses"];
+  "core::docs::Docs" -> "core::find::Find" [label="has"];
+  "core::docs::Docs" -> "core::find::Find" [label="uses"];
   "core::docs::Docs" -> "core::logs::Logs" [label="has"];
   "core::docs::Docs" -> "core::logs::Logs" [label="uses"];
   "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
@@ -7872,7 +7763,6 @@ digraph app {
   "core::docs::Docs" -> "text::merge3::fn" [label="uses"];
   "core::docs::Docs" -> "text::shared::Shared" [label="uses"];
   "core::docs::Msg" -> "core::app::files_state::files_msg::Msg" [label="has"];
-  "core::docs::Msg" -> "core::app::find::model::find_msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::app::files_state::tree_msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::conflicts::Msg" [label="has"];
   "core::docs::Msg" -> "core::docs::large::registry::Msg" [label="has"];
@@ -7880,6 +7770,7 @@ digraph app {
   "core::docs::Msg" -> "core::docs::News" [label="has"];
   "core::docs::Msg" -> "core::editor::read::Msg" [label="has"];
   "core::docs::Msg" -> "core::editor::Msg" [label="has"];
+  "core::docs::Msg" -> "core::find::msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::logs::Msg" [label="has"];
   "core::docs::Msg" -> "core::tabs::Msg" [label="has"];
   "core::docs::Msg" -> "core::work::msg::Msg" [label="has"];
@@ -7888,21 +7779,23 @@ digraph app {
   "core::docs::News" -> "core::conflicts::Found" [label="has"];
   "core::docs::News" -> "core::docs::large::News" [label="has"];
   "core::docs::News" -> "core::editor::News" [label="has"];
+  "core::docs::News" -> "core::find::msg::News" [label="has"];
   "core::docs::News" -> "core::tabs::News" [label="has"];
   "core::docs::News" -> "core::work::msg::News" [label="has"];
   "core::docs::News" -> "core::writes::msg::News" [label="has"];
   "core::docs::Cmd" -> "core::conflicts::Cmd" [label="has"];
   "core::docs::Cmd" -> "core::editor::Cmd" [label="has"];
+  "core::docs::Cmd" -> "core::find::cmd::Cmd" [label="has"];
   "core::docs::Cmd" -> "core::tabs::Cmd" [label="has"];
   "core::docs::Cmd" -> "core::work::msg::Cmd" [label="has"];
   "core::docs::Cmd" -> "core::writes::msg::Cmd" [label="has"];
   "core::docs::Out" -> "core::app::cmd::Cmd" [label="has"];
   "core::docs::Out" -> "core::app::effect::Effect" [label="has"];
-  "core::docs::Out" -> "core::app::find::model::find_msg::Out" [label="has"];
   "core::docs::Out" -> "core::app::files_state::tree_msg::Out" [label="has"];
   "core::docs::Out" -> "core::docs::large::Out" [label="has"];
   "core::docs::Out" -> "core::docs::Cmd" [label="has"];
   "core::docs::Out" -> "core::editor::Out" [label="has"];
+  "core::docs::Out" -> "core::find::msg::Out" [label="has"];
   "core::docs::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::Out" -> "core::tabs::Out" [label="has"];
   "core::docs::Out" -> "core::work::msg::Out" [label="has"];
@@ -7912,6 +7805,8 @@ digraph app {
   "core::docs::fn" -> "core::docs::Cmd" [label="uses"];
   "core::docs::fn" -> "core::docs::Out" [label="uses"];
   "core::docs::fn" -> "core::editor::Out" [label="uses"];
+  "core::docs::fn" -> "core::find::msg::Msg" [label="uses"];
+  "core::docs::fn" -> "core::find::msg::Out" [label="uses"];
   "core::docs::fn" -> "core::tabs::Out" [label="uses"];
   "core::editor::edits::fn" -> "core::editor::Out" [label="uses"];
   "core::editor::edits::fn" -> "text::edit::fn" [label="uses"];
@@ -8052,6 +7947,106 @@ digraph app {
   "core::editor::fn" -> "core::editor::Out" [label="uses"];
   "core::editor::fn" -> "text::edit::fn" [label="uses"];
   "core::editor::fn" -> "text::editor::Editor" [label="uses"];
+  "core::find::cmd::Cmd" -> "core::find::cmd::WorkerCmd" [label="has"];
+  "core::find::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::find::cmd::WorkerCmd" -> "docs::grep::Ask" [label="has"];
+  "core::find::cmd::WorkerCmd" -> "docs::grep::DirAsk" [label="has"];
+  "core::find::cmd::WorkerCmd" -> "setup::config::repo_file::Sources" [label="has"];
+  "core::find::list::dir::fn" -> "core::find::list::Of" [label="reads"];
+  "core::find::list::dir::fn" -> "core::find::list::Of" [label="uses"];
+  "core::find::list::dir::fn" -> "core::find::list::Row" [label="uses"];
+  "core::find::list::dir::fn" -> "core::find::list::fn" [label="uses"];
+  "core::find::list::dir::fn" -> "core::find::mode::FindMode" [label="uses"];
+  "core::find::list::dir::fn" -> "core::find::Find" [label="reads"];
+  "core::find::list::Of" -> "core::find::list::Library" [label="has"];
+  "core::find::list::Of" -> "core::find::Find" [label="has"];
+  "core::find::list::fn" -> "core::find::list::dir::fn" [label="uses"];
+  "core::find::list::fn" -> "core::find::list::Library" [label="reads"];
+  "core::find::list::fn" -> "core::find::list::Library" [label="uses"];
+  "core::find::list::fn" -> "core::find::list::Of" [label="reads"];
+  "core::find::list::fn" -> "core::find::list::Of" [label="uses"];
+  "core::find::list::fn" -> "core::find::list::Row" [label="reads"];
+  "core::find::list::fn" -> "core::find::list::Row" [label="uses"];
+  "core::find::list::fn" -> "core::find::mode::FindMode" [label="uses"];
+  "core::find::list::fn" -> "core::find::msg::Msg" [label="uses"];
+  "core::find::list::fn" -> "core::find::FindItem" [label="uses"];
+  "core::find::list::fn" -> "core::find::Find" [label="reads"];
+  "core::find::list::fn" -> "core::find::Find" [label="uses"];
+  "core::find::list::fn" -> "docs::find_member::fn" [label="uses"];
+  "core::find::list::fn" -> "docs::find_rules::Order" [label="uses"];
+  "core::find::msg::Msg" -> "core::find::msg::News" [label="has"];
+  "core::find::msg::Msg" -> "core::find::FindItem" [label="has"];
+  "core::find::msg::Msg" -> "docs::find_rules::FindRules" [label="has"];
+  "core::find::msg::Msg" -> "lsp::symbols::Symbol" [label="has"];
+  "core::find::msg::Msg" -> "setup::config::repo_file::Sources" [label="has"];
+  "core::find::msg::News" -> "core::shared::latest::Ticket" [label="has"];
+  "core::find::msg::News" -> "docs::grep::Out" [label="has"];
+  "core::find::msg::News" -> "docs::notes::Note" [label="has"];
+  "core::find::msg::News" -> "text::markdown::kept::Kept" [label="has"];
+  "core::find::msg::Out" -> "core::find::cmd::Cmd" [label="has"];
+  "core::find::msg::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::find::msg::Out" -> "text::field::Typed" [label="has"];
+  "core::find::query::fn" -> "docs::grep::fn" [label="uses"];
+  "core::find::rank::Ranked" -> "core::find::rank::PathMatch" [label="has"];
+  "core::find::rank::Ranked" -> "core::find::rank::TextMatch" [label="has"];
+  "core::find::rank::Searched" -> "docs::grep::Ask" [label="has"];
+  "core::find::symbols::Symbols" -> "core::find::symbols::Msg" [label="uses"];
+  "core::find::symbols::Symbols" -> "core::find::symbols::Ask" [label="uses"];
+  "core::find::symbols::Symbols" -> "lsp::symbols::Symbol" [label="has"];
+  "core::find::symbols::Symbols" -> "lsp::symbols::Symbol" [label="uses"];
+  "core::find::symbols::Msg" -> "lsp::symbols::Symbol" [label="has"];
+  "core::find::FindItem" -> "docs::grep::Snippet" [label="has"];
+  "core::find::Find" -> "core::find::cmd::Cmd" [label="uses"];
+  "core::find::Find" -> "core::find::cmd::WorkerCmd" [label="uses"];
+  "core::find::Find" -> "core::find::list::Library" [label="uses"];
+  "core::find::Find" -> "core::find::mode::FindMode" [label="has"];
+  "core::find::Find" -> "core::find::mode::FindMode" [label="reads"];
+  "core::find::Find" -> "core::find::mode::FindMode" [label="uses"];
+  "core::find::Find" -> "core::find::msg::Msg" [label="uses"];
+  "core::find::Find" -> "core::find::msg::News" [label="uses"];
+  "core::find::Find" -> "core::find::msg::Out" [label="uses"];
+  "core::find::Find" -> "core::find::query::fn" [label="uses"];
+  "core::find::Find" -> "core::find::rank::PathMatch" [label="uses"];
+  "core::find::Find" -> "core::find::rank::TextMatch" [label="uses"];
+  "core::find::Find" -> "core::find::rank::Ranked" [label="has"];
+  "core::find::Find" -> "core::find::rank::Ranked" [label="reads"];
+  "core::find::Find" -> "core::find::rank::Ranked" [label="uses"];
+  "core::find::Find" -> "core::find::rank::Searched" [label="has"];
+  "core::find::Find" -> "core::find::rank::Searched" [label="reads"];
+  "core::find::Find" -> "core::find::rank::Searched" [label="uses"];
+  "core::find::Find" -> "core::find::symbols::Symbols" [label="has"];
+  "core::find::Find" -> "core::find::symbols::Symbols" [label="uses"];
+  "core::find::Find" -> "core::find::symbols::Msg" [label="uses"];
+  "core::find::Find" -> "core::find::view::View" [label="uses"];
+  "core::find::Find" -> "core::find::FindItem" [label="has"];
+  "core::find::Find" -> "core::find::FindItem" [label="uses"];
+  "core::find::Find" -> "core::shared::latest::Latest" [label="has"];
+  "core::find::Find" -> "core::shared::latest::Latest" [label="reads"];
+  "core::find::Find" -> "docs::find_member::fn" [label="uses"];
+  "core::find::Find" -> "docs::find_rules::Order" [label="has"];
+  "core::find::Find" -> "docs::find_rules::Order" [label="reads"];
+  "core::find::Find" -> "docs::find_rules::Order" [label="uses"];
+  "core::find::Find" -> "docs::find_rules::FindRules" [label="has"];
+  "core::find::Find" -> "docs::find_rules::FindRules" [label="reads"];
+  "core::find::Find" -> "docs::find_rules::FindRules" [label="uses"];
+  "core::find::Find" -> "docs::grep::fn" [label="uses"];
+  "core::find::Find" -> "docs::grep::Snippet" [label="uses"];
+  "core::find::Find" -> "docs::grep::Hit" [label="has"];
+  "core::find::Find" -> "docs::grep::Hit" [label="uses"];
+  "core::find::Find" -> "docs::grep::Ask" [label="uses"];
+  "core::find::Find" -> "docs::grep::DirAsk" [label="uses"];
+  "core::find::Find" -> "docs::grep::Out" [label="uses"];
+  "core::find::Find" -> "docs::notes::Note" [label="has"];
+  "core::find::Find" -> "docs::notes::Note" [label="uses"];
+  "core::find::Find" -> "docs::search::fn" [label="uses"];
+  "core::find::Find" -> "text::code_kinds::CodeKinds" [label="has"];
+  "core::find::Find" -> "text::code_kinds::CodeKinds" [label="uses"];
+  "core::find::Find" -> "text::field::Field" [label="has"];
+  "core::find::Find" -> "text::field::Field" [label="reads"];
+  "core::find::Find" -> "text::field::Field" [label="uses"];
+  "core::find::Find" -> "text::field::Typed" [label="uses"];
+  "core::find::Find" -> "text::markdown::kept::Kept" [label="has"];
+  "core::find::Find" -> "text::markdown::kept::Kept" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Font" [label="has"];
   "core::fonts::FontTip" -> "core::fonts::Font" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Key" [label="uses"];
@@ -8939,15 +8934,14 @@ digraph app {
   "core::ui::field::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::field::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::field::fn" -> "text::field::Field" [label="uses"];
-  "core::ui::find::fn" -> "core::app::find::find_list::FindMode" [label="uses"];
-  "core::ui::find::fn" -> "core::app::find::model::FindItem" [label="reads"];
-  "core::ui::find::fn" -> "core::app::find::model::FindItem" [label="uses"];
   "core::ui::find::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::find::fn" -> "core::app::App" [label="reads"];
   "core::ui::find::fn" -> "core::app::App" [label="uses"];
   "core::ui::find::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::find::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::find::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
+  "core::ui::find::fn" -> "core::find::FindItem" [label="reads"];
+  "core::ui::find::fn" -> "core::find::FindItem" [label="uses"];
   "core::ui::find::fn" -> "core::shared::At" [label="uses"];
   "core::ui::find::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::ui::find::fn" -> "core::ui::find_query::fn" [label="uses"];
@@ -8966,7 +8960,6 @@ digraph app {
   "core::ui::find::fn" -> "docs::grep::Snippet" [label="uses"];
   "core::ui::find::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::find::fn" -> "text::decor::Decor" [label="uses"];
-  "core::ui::find_query::fn" -> "core::app::find::find_list::FindMode" [label="uses"];
   "core::ui::find_query::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::find_query::fn" -> "core::app::App" [label="reads"];
   "core::ui::find_query::fn" -> "core::app::App" [label="uses"];
@@ -8979,7 +8972,6 @@ digraph app {
   "core::ui::find_query::fn" -> "docs::find_rules::Order" [label="uses"];
   "core::ui::find_query::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::app::code_nav::search::fn" [label="uses"];
-  "core::ui::find_symbols::fn" -> "core::app::find::find_list::FindMode" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::app::App" [label="reads"];
   "core::ui::find_symbols::fn" -> "core::app::App" [label="uses"];
@@ -10230,7 +10222,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::count::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::files_apply::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::files_state::files_msg::Msg" [label="uses"];
-  "runtime::driver::Driver" -> "core::app::find::find_list::fn" [label="uses"];
+  "runtime::driver::Driver" -> "core::app::find::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::fit::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::lsp::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::App" [label="has"];
@@ -10501,6 +10493,7 @@ digraph app {
   "runtime::guard::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::guard::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::guard::fn" -> "core::docs::Cmd" [label="uses"];
+  "runtime::guard::fn" -> "core::find::cmd::Cmd" [label="uses"];
   "runtime::guard::fn" -> "core::status::Msg" [label="uses"];
   "runtime::guard::fn" -> "runtime::guard::Asked" [label="uses"];
   "runtime::guard::fn" -> "runtime::perform::Context" [label="uses"];
@@ -10521,6 +10514,8 @@ digraph app {
   "runtime::guard::Asked" -> "core::docs::large::LargeCmd" [label="has"];
   "runtime::guard::Asked" -> "core::docs::News" [label="uses"];
   "runtime::guard::Asked" -> "core::docs::Cmd" [label="uses"];
+  "runtime::guard::Asked" -> "core::find::cmd::Cmd" [label="uses"];
+  "runtime::guard::Asked" -> "core::find::msg::News" [label="uses"];
   "runtime::guard::Asked" -> "core::fonts::Msg" [label="uses"];
   "runtime::guard::Asked" -> "core::fonts::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::rekey::msg::Msg" [label="uses"];
@@ -10635,6 +10630,8 @@ digraph app {
   "runtime::perform::fn" -> "core::docs::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::editor::News" [label="uses"];
   "runtime::perform::fn" -> "core::editor::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::find::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::find::msg::News" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::Cmd" [label="uses"];
@@ -10713,6 +10710,7 @@ digraph app {
   "runtime::perform_files::fn" -> "core::app::fit::fn" [label="uses"];
   "runtime::perform_files::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_files::fn" -> "core::docs::News" [label="uses"];
+  "runtime::perform_files::fn" -> "core::find::msg::News" [label="uses"];
   "runtime::perform_files::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "runtime::perform_files::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "runtime::perform_files::fn" -> "core::work::msg::News" [label="uses"];
@@ -10821,10 +10819,14 @@ digraph app {
   "runtime::services::Services" -> "agent::AgentHandle" [label="uses"];
   "runtime::services::Services" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::services::Services" -> "core::app::cmd::FindCmd" [label="uses"];
   "runtime::services::Services" -> "core::app::msg::Msg" [label="has"];
   "runtime::services::Services" -> "core::app::msg::Msg" [label="uses"];
   "runtime::services::Services" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::services::Services" -> "core::docs::News" [label="uses"];
+  "runtime::services::Services" -> "core::docs::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::find::cmd::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::find::cmd::WorkerCmd" [label="uses"];
+  "runtime::services::Services" -> "core::find::msg::News" [label="uses"];
   "runtime::services::Services" -> "core::lsp::msgs::LspCmd" [label="uses"];
   "runtime::services::Services" -> "core::music::Msg" [label="uses"];
   "runtime::services::Services" -> "core::terms_io::TermCmd" [label="uses"];

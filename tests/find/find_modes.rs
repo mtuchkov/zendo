@@ -7,13 +7,17 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use zendo::core::app::{FindMode, Focus, Mode};
+use zendo::core::app::{Focus, Mode};
+use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
     ("docs/find.md", "# Find\n\nThe find panel.\n"),
     ("src/find.rs", "// find\nfn main() {}\n"),
-    ("docs/notes/2026-11-17-find-idea.md", "# Find idea\n\nAn idea.\n"),
+    (
+        "docs/notes/2026-11-17-find-idea.md",
+        "# Find idea\n\nAn idea.\n",
+    ),
     ("docs/other.md", "# Other\n\nWe find things here.\n"),
 ];
 
@@ -22,7 +26,12 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs.files().find().items().iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
+    a.docs
+        .find()
+        .items()
+        .iter()
+        .map(|i| i.path.strip_prefix(root).unwrap().display().to_string())
+        .collect()
 }
 
 fn query(a: &mut App, q: &str) {
@@ -37,19 +46,36 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     let root = repo("find-modes-tab", &FILES);
     let mut a = app(&root);
     alt(&mut a, '/');
-    assert_eq!(a.docs.files().find().mode(), FindMode::Docs, "FIND-27");
+    assert_eq!(a.docs.find().mode(), FindMode::Docs, "FIND-27");
     query(&mut a, "find");
-    assert_eq!(listed(&a, &root), vec!["docs/find.md", "docs/other.md"], "Docs: by path, then by text; no note, no code");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["docs/find.md", "docs/other.md"],
+        "Docs: by path, then by text; no note, no code"
+    );
     key(&mut a, KeyCode::Tab);
-    assert_eq!((a.docs.files().find().mode(), listed(&a, &root)), (FindMode::Code, vec!["src/find.rs".to_string()]), "Code: by path and by text");
+    assert_eq!(
+        (a.docs.find().mode(), listed(&a, &root)),
+        (FindMode::Code, vec!["src/find.rs".to_string()]),
+        "Code: by path and by text"
+    );
     key(&mut a, KeyCode::Tab);
     let all = listed(&a, &root);
-    assert_eq!(a.docs.files().find().mode(), FindMode::All);
+    assert_eq!(a.docs.find().mode(), FindMode::All);
     assert_eq!(all.len(), 4, "{all:?}");
-    assert_eq!(all[3], "docs/other.md", "All: the matches by path, then by text");
+    assert_eq!(
+        all[3], "docs/other.md",
+        "All: the matches by path, then by text"
+    );
     key(&mut a, KeyCode::Tab);
-    assert_eq!((a.docs.files().find().mode(), listed(&a, &root)), (FindMode::Notes, vec!["docs/notes/2026-11-17-find-idea.md".to_string()]));
-    assert_eq!(a.docs.files().find().query().text(), "find", "the query stays");
+    assert_eq!(
+        (a.docs.find().mode(), listed(&a, &root)),
+        (
+            FindMode::Notes,
+            vec!["docs/notes/2026-11-17-find-idea.md".to_string()]
+        )
+    );
+    assert_eq!(a.docs.find().query().text(), "find", "the query stays");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -59,9 +85,14 @@ async fn shift_tab_goes_to_the_previous_mode() {
     let root = repo("find-modes-back", &FILES);
     let mut a = app(&root);
     alt(&mut a, '/');
-    for want in [FindMode::Notes, FindMode::All, FindMode::Code, FindMode::Docs] {
+    for want in [
+        FindMode::Notes,
+        FindMode::All,
+        FindMode::Code,
+        FindMode::Docs,
+    ] {
         a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
-        assert_eq!(a.docs.files().find().mode(), want);
+        assert_eq!(a.docs.find().mode(), want);
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -76,17 +107,42 @@ async fn the_modes_stand_above_the_query() {
     let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let rows: Vec<String> = (0..40).map(|y| (0..140).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
-    let modes = rows.iter().position(|r| r.contains("Notes") && r.contains("Docs") && r.contains("Code") && r.contains("All")).expect("a mode row");
-    let query = rows.iter().position(|r| r.contains(" / ")).expect("the query row");
+    let rows: Vec<String> = (0..40)
+        .map(|y| (0..140).map(|x| buf[(x, y)].symbol().to_string()).collect())
+        .collect();
+    let modes = rows
+        .iter()
+        .position(|r| {
+            r.contains("Notes") && r.contains("Docs") && r.contains("Code") && r.contains("All")
+        })
+        .expect("a mode row");
+    let query = rows
+        .iter()
+        .position(|r| r.contains(" / "))
+        .expect("the query row");
     assert!(modes < query, "{}", rows.join("\n"));
     let row = &rows[modes];
-    assert!(row.find("tab").unwrap() < row.find("Notes").unwrap(), "{row}");
-    assert!(row.find("Notes").unwrap() < row.find("Docs").unwrap() && row.find("Code").unwrap() < row.find("All").unwrap());
+    assert!(
+        row.find("tab").unwrap() < row.find("Notes").unwrap(),
+        "{row}"
+    );
+    assert!(
+        row.find("Notes").unwrap() < row.find("Docs").unwrap()
+            && row.find("Code").unwrap() < row.find("All").unwrap()
+    );
     let t = zendo::core::app::info::theme(&a);
-    let bg = |word: &str| buf[(row[..row.find(word).unwrap()].chars().count() as u16, modes as u16)].bg;
+    let bg = |word: &str| {
+        buf[(
+            row[..row.find(word).unwrap()].chars().count() as u16,
+            modes as u16,
+        )]
+            .bg
+    };
     assert_eq!(bg("Docs"), t.acc, "the active mode");
-    assert_eq!((bg("Notes"), bg("Code"), bg("All")), (t.acc2, t.acc2, t.acc2));
+    assert_eq!(
+        (bg("Notes"), bg("Code"), bg("All")),
+        (t.acc2, t.acc2, t.acc2)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -98,10 +154,17 @@ async fn notes_mode_keeps_questions() {
     alt(&mut a, '/');
     typ(&mut a, "?what is find");
     key(&mut a, KeyCode::Enter);
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "Docs mode does not ask");
+    assert!(
+        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        "Docs mode does not ask"
+    );
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer().mode(), Mode::Read, "Notes mode asks the agent");
+    assert_eq!(
+        a.docs.writer().mode(),
+        Mode::Read,
+        "Notes mode asks the agent"
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -119,7 +182,9 @@ async fn slash_opens_find_where_no_text_is_typed() {
         ("transcript", true, |a| {
             a.open_panel();
             a.focus_on(Focus::Claude);
-            a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(true)));
+            a.agent_msg(zendo::core::agent::Msg::View(
+                zendo::core::app::ViewMsg::Focus(true),
+            ));
         }),
         ("write", false, |a| key(a, KeyCode::Char('i'))),
         ("chat input", false, |a| {
@@ -128,7 +193,10 @@ async fn slash_opens_find_where_no_text_is_typed() {
         }),
         ("rename field", false, |a| {
             alt(a, 'b');
-            a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/find.md".into()), 'r'), works: false });
+            a.files(zendo::core::app::FilesMsg::Tree {
+                act: zendo::core::app::TreeAct::File(Some("docs/find.md".into()), 'r'),
+                works: false,
+            });
             assert!(a.docs.files().prompt().is_some(), "the rename field");
         }),
     ];
@@ -139,7 +207,11 @@ async fn slash_opens_find_where_no_text_is_typed() {
         setup(&mut a);
         draw(&mut a, 140, 40);
         key(&mut a, KeyCode::Char('/'));
-        assert_eq!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), opens, "{name}");
+        assert_eq!(
+            a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+            opens,
+            "{name}"
+        );
         a.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -154,7 +226,7 @@ async fn find_opens_in_docs_mode() {
     key(&mut a, KeyCode::Tab);
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!(a.docs.files().find().mode(), FindMode::Docs);
+    assert_eq!(a.docs.find().mode(), FindMode::Docs);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -173,7 +245,15 @@ async fn docs_mode_has_no_notes_and_no_code() {
 // is not code by path only; with an empty query the recent ones.
 #[tokio::test]
 async fn code_mode_finds_code_by_path_and_text() {
-    let root = repo("find-modes-code", &[("src/main.rs", "// find\n"), ("src/find.rs", "\n"), ("src/notes.txt", "find\n"), ("docs/a.md", "# A\n")]);
+    let root = repo(
+        "find-modes-code",
+        &[
+            ("src/main.rs", "// find\n"),
+            ("src/find.rs", "\n"),
+            ("src/notes.txt", "find\n"),
+            ("docs/a.md", "# A\n"),
+        ],
+    );
     let mut a = app(&root);
     a.open_file(root.join("src/main.rs"));
     a.tick();
@@ -183,7 +263,11 @@ async fn code_mode_finds_code_by_path_and_text() {
     key(&mut a, KeyCode::Tab);
     assert_eq!(listed(&a, &root), vec!["src/main.rs"], "the recent code");
     query(&mut a, "find");
-    assert_eq!(listed(&a, &root), vec!["src/find.rs", "src/main.rs"], "the path first, then the text of main.rs, not of notes.txt");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["src/find.rs", "src/main.rs"],
+        "the path first, then the text of main.rs, not of notes.txt"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -192,13 +276,25 @@ async fn code_mode_finds_code_by_path_and_text() {
 async fn all_mode_finds_every_kind() {
     let root = repo("find-modes-all", &FILES);
     let mut a = app(&root);
-    for f in ["src/find.rs", "docs/notes/2026-11-17-find-idea.md", "docs/find.md", "docs/other.md"] {
+    for f in [
+        "src/find.rs",
+        "docs/notes/2026-11-17-find-idea.md",
+        "docs/find.md",
+        "docs/other.md",
+    ] {
         a.open_file(root.join(f));
         a.tick();
     }
     alt(&mut a, '/');
     key(&mut a, KeyCode::Tab);
     key(&mut a, KeyCode::Tab);
-    assert_eq!(listed(&a, &root), vec!["docs/find.md", "docs/notes/2026-11-17-find-idea.md", "src/find.rs"]);
+    assert_eq!(
+        listed(&a, &root),
+        vec![
+            "docs/find.md",
+            "docs/notes/2026-11-17-find-idea.md",
+            "src/find.rs"
+        ]
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

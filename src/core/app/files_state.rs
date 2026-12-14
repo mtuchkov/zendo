@@ -1,9 +1,9 @@
-//! The files: which documents there are and which one is open, the file tree, the find panel, and
-//! the questions about a file (ADR 0008). The files do not see the app: a change in the chat, the
+//! The files: which documents there are and which one is open, the file tree, and the questions
+//! about a file (ADR 0008). The files do not see the app: a change in the chat, the
 //! sessions or the focus goes back as an `Effect`. The file actions are in `files_ops.rs` and
 //! `files_new.rs`, the tree in `files_tree.rs`, its keys in `tree_keys.rs`.
 use super::peek::Peek;
-use super::{At, Effect, FilePrompt, Find, Latest, Ticket, WorktreeUi};
+use super::{At, Effect, FilePrompt, Latest, Ticket, WorktreeUi};
 use crate::docs::notes::{Note, Store};
 use crate::docs::tree::Tree;
 use std::path::{Path, PathBuf};
@@ -40,8 +40,6 @@ pub struct Files {
     tree_h: usize,
     /// The open document that last showed the selection of the tree again (FILES-90).
     shown_for: Option<PathBuf>,
-    /// `alt-/`: the find panel and the recent files (FIND-1).
-    find: Find,
     /// `delete`, `f2` or `m` on a file: the question in the status bar; the last question that got
     /// a key, which opens again when its operation waits, with why it waits (B4B-245, B4B-261).
     prompt: Option<FilePrompt>,
@@ -106,7 +104,12 @@ impl Files {
     /// The files of the store at the time `at`, before a document came: the runtime loads
     /// them, and the newest note is the open document then.
     pub fn blank(store: Store, at: At) -> Self {
-        Self { store, today: at.today(), first: true, ..Self::default() }
+        Self {
+            store,
+            today: at.today(),
+            first: true,
+            ..Self::default()
+        }
     }
 
     pub fn store(&self) -> &Store {
@@ -124,10 +127,6 @@ impl Files {
 
     pub fn current_path(&self) -> Option<&Path> {
         self.current.as_deref()
-    }
-
-    pub fn find(&self) -> &Find {
-        &self.find
     }
 
     pub fn prompt(&self) -> Option<&FilePrompt> {
@@ -196,14 +195,30 @@ impl Files {
         // (S75-9).
         self.disk.take_again();
         let (ticket, replaces) = self.notes.start();
-        Effect::Load { ticket, replaces, dir: self.store.dir.clone(), extra: self.extra.clone() }
+        Effect::Load {
+            ticket,
+            replaces,
+            dir: self.store.dir.clone(),
+            extra: self.extra.clone(),
+        }
     }
 
     /// The answer to `reload`: `loaded` is sorted, the newest first, and `gone` are the files
     /// from outside the notes folder that are there no more. A document whose write waits keeps
     /// the text of the model: the disk has it later. False for an answer that is old.
-    fn loaded(&mut self, ticket: Ticket, mut loaded: Vec<Note>, gone: &[PathBuf], waits: impl Fn(&Path) -> bool) -> bool {
-        let mine: Vec<Note> = self.notes().iter().filter(|n| waits(&n.path)).cloned().collect();
+    fn loaded(
+        &mut self,
+        ticket: Ticket,
+        mut loaded: Vec<Note>,
+        gone: &[PathBuf],
+        waits: impl Fn(&Path) -> bool,
+    ) -> bool {
+        let mine: Vec<Note> = self
+            .notes()
+            .iter()
+            .filter(|n| waits(&n.path))
+            .cloned()
+            .collect();
         loaded.retain(|n| !mine.iter().any(|m| m.path == n.path));
         loaded.extend(mine);
         loaded.sort_by_key(|n| std::cmp::Reverse(n.modified));
@@ -213,11 +228,14 @@ impl Files {
         self.load_failed = false;
         // The open document stays, also while it has no version in the session (FILES-40).
         let open = self.current.clone();
-        self.extra.retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
+        self.extra
+            .retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
         self.fill_notes_view(self.today);
         // An open that waits gives the first document itself.
-        let first = std::mem::take(&mut self.first) && self.current.is_none() && self.opening.is_none();
-        let known = |p: &PathBuf| self.extra.contains(p) || self.notes().iter().any(|n| &n.path == p);
+        let first =
+            std::mem::take(&mut self.first) && self.current.is_none() && self.opening.is_none();
+        let known =
+            |p: &PathBuf| self.extra.contains(p) || self.notes().iter().any(|n| &n.path == p);
         if first || self.current.as_ref().is_some_and(|p| !known(p)) {
             self.current = self.notes().first().map(|n| n.path.clone());
         }
@@ -232,8 +250,17 @@ impl Files {
             return Vec::new();
         }
         let news = !std::mem::replace(&mut self.load_failed, true);
-        let said = news.then(|| Effect::flash(format!("the notes stay as they were: {error}"))).flatten();
-        [Some(Effect::Loaded), said, self.disk.take_again().then(|| self.reload())].into_iter().flatten().collect()
+        let said = news
+            .then(|| Effect::flash(format!("the notes stay as they were: {error}")))
+            .flatten();
+        [
+            Some(Effect::Loaded),
+            said,
+            self.disk.take_again().then(|| self.reload()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     fn show_note(&mut self, i: usize) {
@@ -253,30 +280,28 @@ impl Files {
     }
 }
 
-#[path = "files_tree.rs"]
-mod tree;
-#[path = "files_text.rs"]
-mod text;
-#[path = "files_opening.rs"]
-mod opening;
 #[path = "files_disk.rs"]
 pub(crate) mod disk;
-#[path = "files_new.rs"]
-pub(crate) mod new;
-#[path = "files_ops.rs"]
-pub(crate) mod ops;
-#[path = "tree_keys.rs"]
-pub(crate) mod tree_keys;
-#[path = "files_msg.rs"]
-pub(crate) mod files_msg;
-#[path = "tree_msg.rs"]
-pub(crate) mod tree_msg;
 #[path = "files_field.rs"]
 pub(crate) mod field;
-#[path = "files_find.rs"]
-pub(crate) mod find_part;
 #[path = "file_prompt.rs"]
 pub(crate) mod file_prompt;
+#[path = "files_msg.rs"]
+pub(crate) mod files_msg;
+#[path = "files_new.rs"]
+pub(crate) mod new;
+#[path = "files_opening.rs"]
+mod opening;
+#[path = "files_ops.rs"]
+pub(crate) mod ops;
+#[path = "files_text.rs"]
+mod text;
+#[path = "files_tree.rs"]
+mod tree;
+#[path = "tree_keys.rs"]
+pub(crate) mod tree_keys;
+#[path = "tree_msg.rs"]
+pub(crate) mod tree_msg;
 
 #[cfg(test)]
 #[path = "files_state_tests.rs"]

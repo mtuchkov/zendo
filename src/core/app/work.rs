@@ -279,7 +279,7 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
             wanted.extend([read, written].map(|width| (note.path.clone(), usize::from(width))));
         }
     }
-    let find = app.docs.files().find();
+    let find = app.docs.find();
     wanted.extend(
         find.preview()
             .zip(find.preview_rows())

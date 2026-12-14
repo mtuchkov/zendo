@@ -16,7 +16,10 @@ fn slow(command: Cmd, _: &Context) -> Vec<Msg> {
         Cmd::Write { file, text } => {
             let text = text.made();
             text.strip_prefix("held:").into_iter().for_each(held_here);
-            vec![Msg::Wrote { file, failure: Some(text) }]
+            vec![Msg::Wrote {
+                file,
+                failure: Some(text),
+            }]
         }
         Cmd::LoadState { root } => {
             held_here(&root.to_string_lossy());
@@ -30,7 +33,10 @@ fn slow(command: Cmd, _: &Context) -> Vec<Msg> {
 const LIMIT: Duration = WITHIN;
 
 fn write(text: &str) -> Cmd {
-    Cmd::Write { file: Own::State, text: text.to_string().into() }
+    Cmd::Write {
+        file: Own::State,
+        text: text.to_string().into(),
+    }
 }
 
 /// A write that waits while the test holds `key`; it answers with the text `held:<key>`.
@@ -48,7 +54,10 @@ fn held_read(key: &str) -> Cmd {
 
 fn text(msg: Option<Msg>) -> String {
     match msg {
-        Some(Msg::Wrote { failure: Some(text), .. }) => text,
+        Some(Msg::Wrote {
+            failure: Some(text),
+            ..
+        }) => text,
         other => panic!("not the answer of a write: {other:?}"),
     }
 }
@@ -74,10 +83,16 @@ async fn writes_end_in_the_order_of_their_requests() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(slow, Context::default(), results);
     executor.run(held_write("order"));
-    ["second", "third"].into_iter().for_each(|text| executor.run(write(text)));
+    ["second", "third"]
+        .into_iter()
+        .for_each(|text| executor.run(write(text)));
     started("order");
     let_go("order");
-    let order = [text(answers.recv().await), text(answers.recv().await), text(answers.recv().await)];
+    let order = [
+        text(answers.recv().await),
+        text(answers.recv().await),
+        text(answers.recv().await),
+    ];
     assert_eq!(order, ["held:order", "second", "third"]);
     executor.finish(LIMIT);
 }
@@ -92,7 +107,10 @@ fn blocking_read(command: Cmd, _: &Context) -> Vec<Msg> {
     match command {
         Cmd::Read { .. } => {
             READ_GATE.set_within(WITHIN * 2);
-            vec![Msg::Wrote { file: Own::State, failure: Some("read".into()) }]
+            vec![Msg::Wrote {
+                file: Own::State,
+                failure: Some("read".into()),
+            }]
         }
         Cmd::CheckApi(_) => vec![Msg::ApiChecked(None)],
         other => panic!("not a command of the test: {other:?}"),
@@ -106,13 +124,28 @@ async fn a_blocking_call_does_not_hold_the_executor() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(blocking_read, Context::default(), results);
     let file = std::path::PathBuf::from("/blocked/a.md");
-    executor.run(Cmd::Read { why: crate::core::app::Why::Tab(file.clone()), source: crate::docs::disk::Source::IsFile(file) });
-    let api = crate::agent::api::Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
+    executor.run(Cmd::Read {
+        why: crate::core::app::Why::Tab(file.clone()),
+        source: crate::docs::disk::Source::IsFile(file),
+    });
+    let api = crate::agent::api::Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    };
     executor.run(Cmd::CheckApi(api));
     let first = tokio::time::timeout(WITHIN, answers.recv()).await;
-    assert!(matches!(first, Ok(Some(Msg::ApiChecked(None)))), "the answer of the agent comes first: {first:?}");
+    assert!(
+        matches!(first, Ok(Some(Msg::ApiChecked(None)))),
+        "the answer of the agent comes first: {first:?}"
+    );
     READ_GATE.set();
-    assert_eq!(text(answers.recv().await), "read", "the read ends after the gate opens");
+    assert_eq!(
+        text(answers.recv().await),
+        "read",
+        "the read ends after the gate opens"
+    );
     executor.finish(LIMIT);
 }
 
@@ -123,7 +156,10 @@ fn let_go_at_close(executor: &Executor, key: &str, close: usize) -> std::thread:
     let (key, closes) = (key.to_string(), executor.lane.closes());
     std::thread::spawn(move || {
         started(&key);
-        wait_until(&format!("the exit closes the lane the {close}th time"), || closes() >= close);
+        wait_until(
+            &format!("the exit closes the lane the {close}th time"),
+            || closes() >= close,
+        );
         let_go(&key);
     })
 }
@@ -138,12 +174,17 @@ fn the_exit_waits_for_the_writes() {
     started("exit-waits");
     let gate = let_go_at_close(&executor, "exit-waits", 1);
     executor.finish(LIMIT);
-    assert_eq!([text(answers.try_recv().ok()), text(answers.try_recv().ok())], ["held:exit-waits", "0"]);
+    assert_eq!(
+        [text(answers.try_recv().ok()), text(answers.try_recv().ok())],
+        ["held:exit-waits", "0"]
+    );
     gate.join().unwrap();
 }
 
 /// The next look at the disk among the results, within `WITHIN`: the source looks each second.
-async fn next_look(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Option<crate::docs::disk::Seen> {
+async fn next_look(
+    answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>,
+) -> Option<crate::docs::disk::Seen> {
     let end = tokio::time::Instant::now() + WITHIN;
     loop {
         match tokio::time::timeout_at(end, answers.recv()).await {
@@ -159,15 +200,25 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
     // SUB-3, TICKET-1: the source of the disk looks first; then a note comes, and a look that the
     // core asked for tells two notes. The note goes: the source tells it, because it compares the
     // disk with the last fact that the core got, also from a look of the core.
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-executor-looks-{}", crate::runtime::test_folder::tag())));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-executor-looks-{}",
+        crate::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let look = crate::docs::disk::Look { root: root.clone(), notes: root.join("docs"), number: 1, ..Default::default() };
+    let look = crate::docs::disk::Look {
+        root: root.clone(),
+        notes: root.join("docs"),
+        number: 1,
+        ..Default::default()
+    };
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
     executor.subscribe(&[crate::core::app::Sub::Disk(look.clone())]);
-    let first = next_look(&mut answers).await.expect("the first look of the source");
+    let first = next_look(&mut answers)
+        .await
+        .expect("the first look of the source");
     assert_eq!(first.notes.0, 1);
     std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
     executor.run(Cmd::LookAtDisk(look));
@@ -178,24 +229,36 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
     executor.subscribe(&[]);
     executor.finish(LIMIT);
     let _ = std::fs::remove_dir_all(&root);
-    assert_eq!(told.map(|seen| seen.notes.0), Some(1), "the source tells that the note is gone");
+    assert_eq!(
+        told.map(|seen| seen.notes.0),
+        Some(1),
+        "the source tells that the note is gone"
+    );
 }
 
 /// A write and a read of the state as `slow`; each other command answers with its name.
 fn hangs(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
         Cmd::Write { .. } | Cmd::LoadState { .. } => slow(command, context),
-        other => vec![Msg::Wrote { file: Own::State, failure: Some(format!("{other:?}")) }],
+        other => vec![Msg::Wrote {
+            file: Own::State,
+            failure: Some(format!("{other:?}")),
+        }],
     }
 }
 
 /// The texts of the answers of the writes that are there now.
 fn answered(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<String> {
-    std::iter::from_fn(|| answers.try_recv().ok()).map(|msg| text(Some(msg))).collect()
+    std::iter::from_fn(|| answers.try_recv().ok())
+        .map(|msg| text(Some(msg)))
+        .collect()
 }
 
 /// The texts of the next `count` answers of the writes, each within `WITHIN`.
-fn next_answers(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, count: usize) -> Vec<String> {
+fn next_answers(
+    answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>,
+    count: usize,
+) -> Vec<String> {
     let mut got = Vec::new();
     wait_until(&format!("{count} answers of writes"), || {
         got.extend(answered(answers));
@@ -221,13 +284,24 @@ fn the_exit_has_a_time_limit_and_loses_no_write() {
         executor.run(write("0"));
         started(&read);
         let asked = Instant::now();
-        assert_eq!(executor.finish(Duration::from_millis(300)), Some("the write of the state of zendo"));
+        assert_eq!(
+            executor.finish(Duration::from_millis(300)),
+            Some("the write of the state of zendo")
+        );
         let took = asked.elapsed();
         let_go(&first);
-        assert_eq!(next_answers(&mut answers, 2), [format!("held:{first}"), "0".to_string()], "the writes behind the read are done, in their order");
+        assert_eq!(
+            next_answers(&mut answers, 2),
+            [format!("held:{first}"), "0".to_string()],
+            "the writes behind the read are done, in their order"
+        );
         let_go(&read);
         executor.give_up();
-        over("the exit with a read that hangs", took, Duration::from_millis(1000))
+        over(
+            "the exit with a read that hangs",
+            took,
+            Duration::from_millis(1000),
+        )
     });
 }
 
@@ -263,7 +337,10 @@ fn the_exit_does_not_give_up_a_write_that_runs() {
         executor.run(held_write(&key));
         executor.run(write("0"));
         let asked = Instant::now();
-        assert_eq!(executor.finish(Duration::from_millis(100)), Some("the write of the state of zendo"));
+        assert_eq!(
+            executor.finish(Duration::from_millis(100)),
+            Some("the write of the state of zendo")
+        );
         let took = asked.elapsed();
         assert!(answered(&mut answers).is_empty(), "the write still runs");
         // The drop waits for them within the limit: its exit is the second close of the lane.
@@ -272,7 +349,11 @@ fn the_exit_does_not_give_up_a_write_that_runs() {
         let done = answered(&mut answers);
         gate.join().unwrap();
         over("the limit of the exit", took, Duration::from_millis(700))?;
-        (done == [format!("held:{key}"), "0".to_string()]).then_some(()).ok_or_else(|| format!("the drop did not wait for the writes within its limit: {done:?}"))
+        (done == [format!("held:{key}"), "0".to_string()])
+            .then_some(())
+            .ok_or_else(|| {
+                format!("the drop did not wait for the writes within its limit: {done:?}")
+            })
     });
 }
 
@@ -294,7 +375,9 @@ fn an_executor_that_is_dropped_does_its_writes() {
         drop(executor);
         let done = answered(&mut answers);
         gate.join().unwrap();
-        (done == [format!("held:{key}"), "0".to_string()]).then_some(()).ok_or_else(|| format!("the drop did not do the writes within its limit: {done:?}"))
+        (done == [format!("held:{key}"), "0".to_string()])
+            .then_some(())
+            .ok_or_else(|| format!("the drop did not do the writes within its limit: {done:?}"))
     });
 }
 
@@ -303,18 +386,31 @@ async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
     // SUB-3, TICKET-1: the executor gives a scan of the tree that the core asked for to the
     // sources, which keep one sequence of the facts of the tree; no thread of a command does it.
     use crate::docs::tree::{Scan, Want};
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-executor-scan-{}", crate::runtime::test_folder::tag())));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-executor-scan-{}",
+        crate::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let scan = Scan { root: root.clone(), want: Want::Under { under: root.clone(), text: false }, notes: None, named: Vec::new() };
+    let scan = Scan {
+        root: root.clone(),
+        want: Want::Under {
+            under: root.clone(),
+            text: false,
+        },
+        notes: None,
+        named: Vec::new(),
+    };
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::new(root.clone()), results);
     executor.run(Cmd::ScanTree(scan));
     let answer = tokio::time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
     let _ = std::fs::remove_dir_all(&root);
-    let Ok(Some(Msg::TreeScanned(found))) = answer else { panic!("not the answer of the sources: {answer:?}") };
+    let Ok(Some(Msg::TreeScanned(found))) = answer else {
+        panic!("not the answer of the sources: {answer:?}")
+    };
     assert_eq!(found.files, vec![std::path::PathBuf::from("docs/a.md")]);
 }
 
@@ -324,15 +420,26 @@ async fn the_music_output_comes_to_the_core_by_itself() {
     // tick of the loop, as a message of the music that the root wraps.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::default(), results);
-    executor.run(Cmd::Music(crate::core::music::Cmd::Start(crate::core::music::Output::Test)));
+    executor.run(Cmd::Music(crate::core::music::Cmd::Start(
+        crate::core::music::Output::Test,
+    )));
     let told = answers.try_recv().ok();
     executor.finish(LIMIT);
-    assert!(matches!(told, Some(Msg::Music(crate::core::music::Msg::Output(true)))), "{told:?}");
+    assert!(
+        matches!(
+            told,
+            Some(Msg::Music(crate::core::music::Msg::Output(true)))
+        ),
+        "{told:?}"
+    );
 }
 
 /// As `slow`; a write of the text "boom" panics, as a defect in a command does.
 fn bomb(command: Cmd, cx: &Context) -> Vec<Msg> {
-    assert!(!matches!(&command, Cmd::Write { text: crate::core::app::cmd::own_text::OwnText::Made(text), .. } if text == "boom"), "a defect in a command");
+    assert!(
+        !matches!(&command, Cmd::Write { text: crate::core::app::cmd::own_text::OwnText::Made(text), .. } if text == "boom"),
+        "a defect in a command"
+    );
     slow(command, cx)
 }
 
@@ -342,12 +449,24 @@ async fn a_panic_in_an_ordered_command_keeps_the_lane() {
     // lane does the write behind it.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(bomb, Context::default(), results);
-    executor.run(Cmd::Write { file: Own::State, text: "boom".into() });
+    executor.run(Cmd::Write {
+        file: Own::State,
+        text: "boom".into(),
+    });
     executor.run(write("0"));
-    let first = tokio::time::timeout(WITHIN, answers.recv()).await.ok().flatten();
-    let second = tokio::time::timeout(WITHIN, answers.recv()).await.ok().flatten();
+    let first = tokio::time::timeout(WITHIN, answers.recv())
+        .await
+        .ok()
+        .flatten();
+    let second = tokio::time::timeout(WITHIN, answers.recv())
+        .await
+        .ok()
+        .flatten();
     executor.finish(LIMIT);
-    assert!(text(first).contains("a defect in a command"), "the failure of the write that panicked");
+    assert!(
+        text(first).contains("a defect in a command"),
+        "the failure of the write that panicked"
+    );
     assert_eq!(text(second), "0", "the write after it");
 }
 
@@ -359,10 +478,16 @@ async fn a_panic_in_a_plain_command_gives_an_answer() {
     }
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(plain, Context::default(), results);
-    executor.run(Cmd::Tips { ask: crate::core::tips::Cmd::Load(Default::default()), layers: Default::default() });
+    executor.run(Cmd::Tips {
+        ask: crate::core::tips::Cmd::Load(Default::default()),
+        layers: Default::default(),
+    });
     let got = tokio::time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
-    assert!(matches!(&got, Ok(Some(Msg::Status(crate::core::status::Msg::CommandFailed { command, error }))) if command == "Tips" && error.contains("a defect in a read")), "{got:?}");
+    assert!(
+        matches!(&got, Ok(Some(Msg::Status(crate::core::status::Msg::CommandFailed { command, error }))) if command == "Tips" && error.contains("a defect in a read")),
+        "{got:?}"
+    );
 }
 
 // DOC-3, TICKET-10 (D25-5): the highlight goes through the dedupe of the executor: a frame whose
@@ -375,17 +500,27 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
     let context = Context::default();
     let decor = std::sync::Arc::clone(&context.decor);
     let mut executor = Executor::start_with(super::perform, context, results);
-    let lines: String = (0..2_000).map(|i| format!("let x{i} = {i}; // n\n")).collect();
+    let lines: String = (0..2_000)
+        .map(|i| format!("let x{i} = {i}; // n\n"))
+        .collect();
     let mut kept = crate::text::markdown::Kept::code("rs");
     kept.update(&crate::text::markdown::plain(&lines), 80, None);
     let ask = || Cmd::Highlight(Box::new(Highlight::Frame(asks(&kept, 1_950..2_000))));
     executor.run(ask());
-    assert!(matches!(answers.recv().await, Some(Msg::Highlighted)), "the window has its colors");
+    assert!(
+        matches!(answers.recv().await, Some(Msg::Highlighted)),
+        "the window has its colors"
+    );
     executor.run(ask());
     // Each command that the ask started ended, and none answered.
     let mut told = Vec::new();
-    executor.drain(&mut answers, |msg| told.push(format!("{msg:?}"))).await;
-    assert!(told.is_empty(), "the cache has the window: no answer: {told:?}");
+    executor
+        .drain(&mut answers, |msg| told.push(format!("{msg:?}")))
+        .await;
+    assert!(
+        told.is_empty(),
+        "the cache has the window: no answer: {told:?}"
+    );
     assert_eq!(decor.lock().unwrap().parses(), 0, "no parse runs");
     executor.finish(LIMIT);
 }
@@ -393,13 +528,33 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
 /// A write of a document that answers with its body, and waits while the test holds its path;
 /// each other command as `slow`.
 fn slow_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, .. })) = command else { return slow(command, context) };
+    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
+        path,
+        body,
+        ..
+    })) = command
+    else {
+        return slow(command, context);
+    };
     held_here(&path.to_string_lossy());
-    vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(body) }))]
+    vec![Msg::Docs(crate::core::docs::News::Writes(
+        crate::core::writes::News::Written {
+            path,
+            result: Ok(body),
+        },
+    ))]
 }
 
 fn write_note(name: &str, body: &str) -> Cmd {
-    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: body.into(), base: None, queued: false, new: false }))
+    Cmd::Docs(crate::core::docs::Cmd::Writes(
+        crate::core::writes::Cmd::Write {
+            path: std::path::PathBuf::from(format!("/notes/{name}.md")),
+            body: body.into(),
+            base: None,
+            queued: false,
+            new: false,
+        },
+    ))
 }
 
 /// A write of the note `name` that waits until the test lets `/notes/<name>.md` go.
@@ -411,9 +566,22 @@ fn held_write_note(name: &str, body: &str) -> Cmd {
 /// The answers that are there now: the body of a write of a document, the text of another write.
 fn answers_now(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<String> {
     std::iter::from_fn(|| answers.try_recv().ok())
-        .filter(|msg| !matches!(msg, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Ended { .. }))))
+        .filter(|msg| {
+            !matches!(
+                msg,
+                Msg::Docs(crate::core::docs::News::Writes(
+                    crate::core::writes::News::Ended { .. }
+                ))
+            )
+        })
         .map(|msg| match msg {
-            Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(body) })) => format!("{}:{body}", path.file_stem().unwrap_or_default().to_string_lossy()),
+            Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written {
+                path,
+                result: Ok(body),
+            })) => format!(
+                "{}:{body}",
+                path.file_stem().unwrap_or_default().to_string_lossy()
+            ),
             other => text(Some(other)),
         })
         .collect()
@@ -431,10 +599,13 @@ fn an_ordered_command_waits_for_the_writes_of_documents_before_it() {
     executor.run(write("0"));
     started("/notes/ordered-a.md");
     let mut got = Vec::new();
-    wait_until("the answer of the second document, which did not wait for the first", || {
-        got.extend(answers_now(&mut answers));
-        !got.is_empty()
-    });
+    wait_until(
+        "the answer of the second document, which did not wait for the first",
+        || {
+            got.extend(answers_now(&mut answers));
+            !got.is_empty()
+        },
+    );
     assert_eq!(got, ["ordered-b:b"], "the command in order did not wait");
     let_go("/notes/ordered-a.md");
     assert_eq!(executor.finish(LIMIT), None);
@@ -463,14 +634,21 @@ fn the_exit_waits_for_the_writes_of_documents() {
         let mut executor = Executor::start_with(slow_notes, Context::default(), results);
         executor.run(held_write_note(&name, "a"));
         started(&format!("/notes/{name}.md"));
-        assert_eq!(executor.finish(Duration::from_millis(100)), Some("the write of a document"));
+        assert_eq!(
+            executor.finish(Duration::from_millis(100)),
+            Some("the write of a document")
+        );
         assert!(answers_now(&mut answers).is_empty(), "the write still runs");
         // The drop waits for them within the limit: its exit is the second close of the lane.
         let gate = let_go_at_close(&executor, &format!("/notes/{name}.md"), 2);
         drop(executor);
         let done = answers_now(&mut answers);
         gate.join().unwrap();
-        (done == [format!("{name}:a")]).then_some(()).ok_or_else(|| format!("the drop did not wait for the write within its limit: {done:?}"))
+        (done == [format!("{name}:a")])
+            .then_some(())
+            .ok_or_else(|| {
+                format!("the drop did not wait for the write within its limit: {done:?}")
+            })
     });
 }
 
@@ -482,11 +660,15 @@ struct Held {
     started: Vec<String>,
 }
 
-static DISK: std::sync::Mutex<Held> = std::sync::Mutex::new(Held { held: Vec::new(), started: Vec::new() });
+static DISK: std::sync::Mutex<Held> = std::sync::Mutex::new(Held {
+    held: Vec::new(),
+    started: Vec::new(),
+});
 static CHANGED: std::sync::Condvar = std::sync::Condvar::new();
 
 fn disk() -> std::sync::MutexGuard<'static, Held> {
-    DISK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    DISK.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The commands with `key` wait until the test lets them go.
@@ -503,14 +685,23 @@ fn let_go(key: &str) {
 fn held_here(key: &str) {
     disk().started.push(key.to_string());
     CHANGED.notify_all();
-    drop(CHANGED.wait_timeout_while(disk(), WITHIN * 2, |disk| disk.held.iter().any(|held| held == key)));
+    drop(CHANGED.wait_timeout_while(disk(), WITHIN * 2, |disk| {
+        disk.held.iter().any(|held| held == key)
+    }));
 }
 
 /// Waits until a command with `key` started, at most `WITHIN`.
 fn started(key: &str) {
-    let (held, waited) = CHANGED.wait_timeout_while(disk(), WITHIN, |disk| !disk.started.iter().any(|started| started == key)).unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (held, waited) = CHANGED
+        .wait_timeout_while(disk(), WITHIN, |disk| {
+            !disk.started.iter().any(|started| started == key)
+        })
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     drop(held);
-    assert!(!waited.timed_out(), "not within {WITHIN:?}: the command {key} starts");
+    assert!(
+        !waited.timed_out(),
+        "not within {WITHIN:?}: the command {key} starts"
+    );
 }
 
 fn was_started(key: &str) -> bool {
@@ -519,13 +710,34 @@ fn was_started(key: &str) -> bool {
 
 /// A write of a document that waits while its path is held, and fails when its body is "fails".
 fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path, body, .. })) = command else { return slow(command, context) };
+    let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
+        path,
+        body,
+        ..
+    })) = command
+    else {
+        return slow(command, context);
+    };
     held_here(&path.to_string_lossy());
     if body == "outside" {
-        return vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { path, disk: "theirs".into() }))];
+        return vec![Msg::Docs(crate::core::docs::News::Writes(
+            crate::core::writes::News::Outside {
+                path,
+                disk: "theirs".into(),
+            },
+        ))];
     }
-    let result = if body == "fails" { Err(format!("{}: no room", path.file_name().unwrap().to_string_lossy())) } else { Ok(body) };
-    vec![Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result }))]
+    let result = if body == "fails" {
+        Err(format!(
+            "{}: no room",
+            path.file_name().unwrap().to_string_lossy()
+        ))
+    } else {
+        Ok(body)
+    };
+    vec![Msg::Docs(crate::core::docs::News::Writes(
+        crate::core::writes::News::Written { path, result },
+    ))]
 }
 
 fn note_path(name: &str) -> std::path::PathBuf {
@@ -535,7 +747,15 @@ fn note_path(name: &str) -> std::path::PathBuf {
 /// A write of the note `name` that waits until the test lets it go.
 fn held_note(name: &str, body: &str) -> Cmd {
     hold(&note_path(name).to_string_lossy());
-    Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { path: note_path(name), body: body.into(), base: None, queued: false, new: false }))
+    Cmd::Docs(crate::core::docs::Cmd::Writes(
+        crate::core::writes::Cmd::Write {
+            path: note_path(name),
+            body: body.into(),
+            base: None,
+            queued: false,
+            new: false,
+        },
+    ))
 }
 
 /// Lets the write of the note `name` go.
@@ -551,7 +771,13 @@ fn note_started(name: &str) {
 /// A question of the thread `key` that reads the notes `reads`, which the core names.
 fn prompt(key: &str, reads: &[&str]) -> Cmd {
     let reads = reads.iter().map(|name| note_path(name)).collect();
-    Cmd::Agent(crate::agent::Cmd::Prompt { key: key.into(), known: None, text: "a question".into(), attach: Vec::new(), reads })
+    Cmd::Agent(crate::agent::Cmd::Prompt {
+        key: key.into(),
+        known: None,
+        text: "a question".into(),
+        attach: Vec::new(),
+        reads,
+    })
 }
 
 fn cancel(key: &str) -> Cmd {
@@ -559,7 +785,11 @@ fn cancel(key: &str) -> Cmd {
 }
 
 /// The executor with the fake disk and a fake agent, whose commands come to the second value.
-fn with_agent() -> (Executor, tokio::sync::mpsc::UnboundedReceiver<crate::agent::Cmd>, tokio::sync::mpsc::UnboundedReceiver<Msg>) {
+fn with_agent() -> (
+    Executor,
+    tokio::sync::mpsc::UnboundedReceiver<crate::agent::Cmd>,
+    tokio::sync::mpsc::UnboundedReceiver<Msg>,
+) {
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(held_notes, Context::default(), results);
     let (agent, asked) = crate::agent::AgentHandle::fake();
@@ -569,12 +799,27 @@ fn with_agent() -> (Executor, tokio::sync::mpsc::UnboundedReceiver<crate::agent:
 
 /// The commands that the agent got by now: their kinds and threads.
 fn sent(asked: &mut tokio::sync::mpsc::UnboundedReceiver<crate::agent::Cmd>) -> Vec<String> {
-    std::iter::from_fn(|| asked.try_recv().ok()).map(|c| format!("{c:?}").split([',', '}']).next().unwrap_or_default().replace(" {", "").trim().to_string()).collect()
+    std::iter::from_fn(|| asked.try_recv().ok())
+        .map(|c| {
+            format!("{c:?}")
+                .split([',', '}'])
+                .next()
+                .unwrap_or_default()
+                .replace(" {", "")
+                .trim()
+                .to_string()
+        })
+        .collect()
 }
 
 /// The loop wakes when the writes of a question end, and the questions go (S72-7).
 async fn woken(executor: &Executor) {
-    assert!(tokio::time::timeout(WITHIN, executor.wake().notified()).await.is_ok(), "not within {WITHIN:?}: the loop wakes");
+    assert!(
+        tokio::time::timeout(WITHIN, executor.wake().notified())
+            .await
+            .is_ok(),
+        "not within {WITHIN:?}: the loop wakes"
+    );
     executor.service_messages();
 }
 
@@ -587,10 +832,20 @@ async fn a_question_goes_after_the_write_of_its_note() {
     executor.run(held_note("asks", "saved"));
     note_started("asks");
     executor.run(prompt("k", &["asks"]));
-    executor.run(Cmd::Agent(crate::agent::Cmd::Model { key: "k".into(), model: "m".into() }));
+    executor.run(Cmd::Agent(crate::agent::Cmd::Model {
+        key: "k".into(),
+        model: "m".into(),
+    }));
     executor.run(cancel("other"));
-    executor.run(Cmd::Agent(crate::agent::Cmd::Answer { request: 1, option: None }));
-    assert_eq!(sent(&mut asked), ["Cancel key: \"other\"", "Answer request: 1"], "the question went before the write ended");
+    executor.run(Cmd::Agent(crate::agent::Cmd::Answer {
+        request: 1,
+        option: None,
+    }));
+    assert_eq!(
+        sent(&mut asked),
+        ["Cancel key: \"other\"", "Answer request: 1"],
+        "the question went before the write ended"
+    );
     let_note_go("asks");
     woken(&executor).await;
     assert_eq!(sent(&mut asked), ["Prompt key: \"k\"", "Model key: \"k\""]);
@@ -619,12 +874,25 @@ async fn a_question_whose_note_was_not_saved_does_not_go() {
     executor.run(held_note("fails", "fails"));
     executor.run(prompt("k", &["fails"]));
     executor.run(Cmd::Agent(crate::agent::Cmd::Forget { key: "k".into() }));
-    executor.run(Cmd::Agent(crate::agent::Cmd::Open { key: "k".into(), known: None }));
+    executor.run(Cmd::Agent(crate::agent::Cmd::Open {
+        key: "k".into(),
+        known: None,
+    }));
     let_note_go("fails");
     woken(&executor).await;
-    assert_eq!(sent(&mut asked), ["Forget key: \"k\"", "Open key: \"k\""], "a Forget drops the question that waits");
-    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
-    assert!(told.iter().any(|m| m.contains("TurnEnd") && m.contains("cancelled")), "{told:?}");
+    assert_eq!(
+        sent(&mut asked),
+        ["Forget key: \"k\"", "Open key: \"k\""],
+        "a Forget drops the question that waits"
+    );
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok())
+        .map(|m| format!("{m:?}"))
+        .collect();
+    assert!(
+        told.iter()
+            .any(|m| m.contains("TurnEnd") && m.contains("cancelled")),
+        "{told:?}"
+    );
     executor.finish(LIMIT);
 
     let (mut executor, mut asked, mut answers) = with_agent();
@@ -633,8 +901,14 @@ async fn a_question_whose_note_was_not_saved_does_not_go() {
     let_note_go("fails-2");
     woken(&executor).await;
     assert!(sent(&mut asked).is_empty());
-    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
-    assert!(told.iter().any(|m| m.contains("QuestionNotSent") && m.contains("fails-2.md: no room")), "{told:?}");
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok())
+        .map(|m| format!("{m:?}"))
+        .collect();
+    assert!(
+        told.iter()
+            .any(|m| m.contains("QuestionNotSent") && m.contains("fails-2.md: no room")),
+        "{told:?}"
+    );
     executor.finish(LIMIT);
 }
 
@@ -650,8 +924,14 @@ async fn a_cancel_drops_a_question_that_waits() {
     executor.finish(LIMIT);
     executor.service_messages();
     assert!(sent(&mut asked).is_empty());
-    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
-    assert!(told.iter().any(|m| m.contains("TurnEnd") && m.contains("cancelled")), "{told:?}");
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok())
+        .map(|m| format!("{m:?}"))
+        .collect();
+    assert!(
+        told.iter()
+            .any(|m| m.contains("TurnEnd") && m.contains("cancelled")),
+        "{told:?}"
+    );
 }
 
 #[tokio::test]
@@ -661,8 +941,14 @@ async fn an_open_of_the_thread_waits_behind_its_question() {
     executor.run(held_note("open", "saved"));
     note_started("open");
     executor.run(prompt("k", &["open"]));
-    executor.run(Cmd::Agent(crate::agent::Cmd::Open { key: "k".into(), known: None }));
-    assert!(sent(&mut asked).is_empty(), "the Open went before the question");
+    executor.run(Cmd::Agent(crate::agent::Cmd::Open {
+        key: "k".into(),
+        known: None,
+    }));
+    assert!(
+        sent(&mut asked).is_empty(),
+        "the Open went before the question"
+    );
     let_note_go("open");
     woken(&executor).await;
     assert_eq!(sent(&mut asked), ["Prompt key: \"k\"", "Open key: \"k\""]);
@@ -679,14 +965,23 @@ async fn a_question_whose_note_changed_outside_does_not_go() {
     let_note_go("changed");
     woken(&executor).await;
     assert!(sent(&mut asked).is_empty());
-    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
-    assert!(told.iter().any(|m| m.contains("QuestionNotSent") && m.contains("changed outside zendo")), "{told:?}");
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok())
+        .map(|m| format!("{m:?}"))
+        .collect();
+    assert!(
+        told.iter()
+            .any(|m| m.contains("QuestionNotSent") && m.contains("changed outside zendo")),
+        "{told:?}"
+    );
     executor.finish(LIMIT);
 }
 
 /// An executor with the telemetry on, in a folder of the test `name`, and the folder.
 fn measured(name: &str) -> (Executor, std::path::PathBuf) {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-executor-{name}-{}", crate::runtime::test_folder::tag())));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-executor-{name}-{}",
+        crate::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&dir);
     let (results, _answers) = unbounded_channel();
     let executor = Executor::start_with(|_, _| Vec::new(), Context::default(), results);
@@ -696,7 +991,10 @@ fn measured(name: &str) -> (Executor, std::path::PathBuf) {
 
 /// The records of the kind `kind` in the log of `dir`.
 fn records(dir: &std::path::Path, kind: &str) -> Vec<serde_json::Value> {
-    crate::telemetry::read(dir).into_iter().filter(|record| record["kind"] == kind).collect()
+    crate::telemetry::read(dir)
+        .into_iter()
+        .filter(|record| record["kind"] == kind)
+        .collect()
 }
 
 // BUDGET-3, BUDGET-5 (S81-20): a cycle with a paste of 20 ms and two cursor keys of 1 ms each, and
@@ -716,9 +1014,19 @@ async fn a_slow_cycle_gets_a_record() {
     let _ = executor.finish(LIMIT);
     let cycles = records(&dir, "slow_cycle");
     assert_eq!(cycles.len(), 1, "{cycles:?}");
-    assert_eq!((cycles[0]["messages"]["Paste"]["count"].as_u64(), cycles[0]["messages"]["Paste"]["micros"].as_u64()), (Some(1), Some(20_000)));
+    assert_eq!(
+        (
+            cycles[0]["messages"]["Paste"]["count"].as_u64(),
+            cycles[0]["messages"]["Paste"]["micros"].as_u64()
+        ),
+        (Some(1), Some(20_000))
+    );
     assert_eq!(cycles[0]["messages"]["Key"]["count"].as_u64(), Some(2));
-    assert_eq!(records(&dir, "slow_update").len(), 1, "the paste is a slow update too (BUDGET-6)");
+    assert_eq!(
+        records(&dir, "slow_update").len(),
+        1,
+        "the paste is a slow update too (BUDGET-6)"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -730,16 +1038,36 @@ async fn the_digest_of_a_minute_goes_out_at_the_tick_and_at_the_end() {
     let (mut executor, dir) = measured("minutes");
     let now = crate::runtime::digest::minute_of(chrono::Utc::now());
     executor.wrote(now - 2, Duration::from_millis(3));
-    assert!(executor.due().is_some_and(|at| at <= std::time::Instant::now()), "the minute that ended is due");
+    assert!(
+        executor
+            .due()
+            .is_some_and(|at| at <= std::time::Instant::now()),
+        "the minute that ended is due"
+    );
     executor.housekeep();
-    assert!(executor.minutes.borrow_mut().flush().is_none(), "the wake sent the minute that ended");
+    assert!(
+        executor.minutes.borrow_mut().flush().is_none(),
+        "the wake sent the minute that ended"
+    );
     executor.wrote(now, Duration::from_millis(4));
-    let due = executor.due().expect("the minute that runs is due at its end");
-    assert!(due <= std::time::Instant::now() + Duration::from_secs(61), "{due:?}");
+    let due = executor
+        .due()
+        .expect("the minute that runs is due at its end");
+    assert!(
+        due <= std::time::Instant::now() + Duration::from_secs(61),
+        "{due:?}"
+    );
     executor.housekeep();
     let _ = executor.finish(LIMIT);
     let digests = records(&dir, "frame_writes");
-    assert_eq!(digests.iter().map(|record| record["count"].as_u64()).collect::<Vec<_>>(), [Some(1), Some(1)], "{digests:?}");
+    assert_eq!(
+        digests
+            .iter()
+            .map(|record| record["count"].as_u64())
+            .collect::<Vec<_>>(),
+        [Some(1), Some(1)],
+        "{digests:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -749,10 +1077,25 @@ async fn the_digest_of_a_minute_goes_out_at_the_tick_and_at_the_end() {
 async fn the_end_writes_the_count_of_the_dropped_records() {
     let (mut executor, dir) = measured("dropped");
     let start = std::time::Instant::now();
-    (0..13u32).for_each(|n| executor.updated("Key", (start + Duration::from_millis(u64::from(n) * 5), start + Duration::from_millis(u64::from(n) * 5 + 5))));
+    (0..13u32).for_each(|n| {
+        executor.updated(
+            "Key",
+            (
+                start + Duration::from_millis(u64::from(n) * 5),
+                start + Duration::from_millis(u64::from(n) * 5 + 5),
+            ),
+        )
+    });
     let _ = executor.finish(LIMIT);
     let dropped = records(&dir, "slow_dropped");
-    assert_eq!(dropped.iter().map(|record| record["dropped"].as_u64()).collect::<Vec<_>>(), [Some(3)], "{dropped:?}");
+    assert_eq!(
+        dropped
+            .iter()
+            .map(|record| record["dropped"].as_u64())
+            .collect::<Vec<_>>(),
+        [Some(3)],
+        "{dropped:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -764,18 +1107,28 @@ fn the_whole_exit_keeps_one_limit() {
     let mut run = 0;
     within_three_runs_now(|| {
         run += 1;
-        let (key, log) = (format!("one-limit-{run}"), std::sync::Arc::new(Signal::new()));
+        let (key, log) = (
+            format!("one-limit-{run}"),
+            std::sync::Arc::new(Signal::new()),
+        );
         let dir = crate::runtime::test_folder::temp(&format!("zendo-exit-one-limit-{run}"));
         let _ = std::fs::remove_dir_all(&dir);
         let (results, _answers) = unbounded_channel();
         let mut executor = Executor::start_with(slow, Context::default(), results);
-        let (writes, gate) = (std::sync::Arc::clone(&log), std::sync::Arc::new(Signal::new()));
+        let (writes, gate) = (
+            std::sync::Arc::clone(&log),
+            std::sync::Arc::new(Signal::new()),
+        );
         let held = std::sync::Arc::clone(&gate);
-        executor.set_telemetry(crate::telemetry::Telemetry::writing(&dir, 1, move |_, _| {
-            writes.set();
-            held.set_within(WITHIN * 2);
-            Ok(())
-        }));
+        executor.set_telemetry(crate::telemetry::Telemetry::writing(
+            &dir,
+            1,
+            move |_, _| {
+                writes.set();
+                held.set_within(WITHIN * 2);
+                Ok(())
+            },
+        ));
         executor.measure(serde_json::json!({ "kind": "probe" }));
         executor.run(held_write(&key));
         started(&key);
@@ -798,13 +1151,29 @@ static PREVIEWS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new()
 /// fake slow service.
 fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
-        Cmd::FindPreview { ticket, line, .. } => {
-            PREVIEWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line);
+        Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Preview {
+            ticket,
+            line,
+            ..
+        })) => {
+            PREVIEWS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(line);
             held_here(&format!("preview-{line}"));
-            vec![Msg::FindPreview { ticket, note: None, kept: None }]
+            vec![Msg::Docs(crate::core::docs::News::Find(
+                crate::core::find::News::Preview {
+                    ticket,
+                    note: None,
+                    kept: None,
+                },
+            ))]
         }
         Cmd::LoadNotes { dir, .. } => {
-            PREVIEWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(dir.to_string_lossy().len());
+            PREVIEWS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(dir.to_string_lossy().len());
             Vec::new()
         }
         other => slow(other, context),
@@ -812,7 +1181,15 @@ fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
 }
 
 fn preview(ticket: crate::core::app::Ticket, line: usize) -> Cmd {
-    Cmd::FindPreview { ticket, path: "a.md".into(), line, width: 80, height: 20 }
+    Cmd::Docs(crate::core::docs::Cmd::Find(
+        crate::core::find::Cmd::Preview {
+            ticket,
+            path: "a.md".into(),
+            line,
+            width: 80,
+            height: 20,
+        },
+    ))
 }
 
 #[tokio::test]
@@ -826,11 +1203,25 @@ async fn a_cancelled_request_gives_no_answer() {
     hold("preview-7001");
     executor.run(preview(first, 7001));
     started("preview-7001");
-    executor.run(Cmd::cancel(crate::core::app::Task::Preview, replaced).expect("the replaced ticket"));
+    executor
+        .run(Cmd::cancel(crate::core::app::Task::Preview, replaced).expect("the replaced ticket"));
     executor.run(preview(second, 7002));
     let_go("preview-7001");
     let mut answered = Vec::new();
-    executor.drain(&mut answers, |msg| answered.extend(if let Msg::FindPreview { ticket, .. } = msg { Some(ticket) } else { None })).await;
+    executor
+        .drain(&mut answers, |msg| {
+            answered.extend(
+                if let Msg::Docs(crate::core::docs::News::Find(
+                    crate::core::find::News::Preview { ticket, .. },
+                )) = msg
+                {
+                    Some(ticket)
+                } else {
+                    None
+                },
+            )
+        })
+        .await;
     assert_eq!(answered, [second], "only the newer request answers");
     assert_eq!(executor.aborts.len(), 0, "the ended tasks leave no handle");
 }
@@ -846,12 +1237,28 @@ fn a_cancelled_request_that_waits_does_not_start() {
     executor.run(held_write("before-load"));
     // A folder whose name has 7,003 chars names this load in the list of the fake service.
     let dir = std::path::PathBuf::from("/".repeat(7003));
-    executor.run(Cmd::LoadNotes { ticket, dir, extra: Vec::new(), open: None });
-    executor.run(Cmd::cancel(crate::core::app::Task::Notes, tickets.cancel()).expect("the ticket that waits"));
+    executor.run(Cmd::LoadNotes {
+        ticket,
+        dir,
+        extra: Vec::new(),
+        open: None,
+    });
+    executor.run(
+        Cmd::cancel(crate::core::app::Task::Notes, tickets.cancel())
+            .expect("the ticket that waits"),
+    );
     // The lane does the write, then comes to the load.
     let_go("before-load");
-    wait_until("the lane does the write and comes to the load", || executor.idle());
-    assert!(!PREVIEWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&7003), "the load did not start");
+    wait_until("the lane does the write and comes to the load", || {
+        executor.idle()
+    });
+    assert!(
+        !PREVIEWS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&7003),
+        "the load did not start"
+    );
     assert_eq!(executor.aborts.len(), 0, "the load left no handle");
 }
 
@@ -859,9 +1266,15 @@ fn a_cancelled_request_that_waits_does_not_start() {
 /// `slow_preview`: a fake slow disk.
 fn slow_step_read(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
-        Cmd::Read { why: why @ crate::core::app::Why::Step { line, .. }, .. } => {
+        Cmd::Read {
+            why: why @ crate::core::app::Why::Step { line, .. },
+            ..
+        } => {
             held_here(&format!("step-{}", line.unwrap_or_default()));
-            vec![Msg::WasRead { why, text: Some(String::new()) }]
+            vec![Msg::WasRead {
+                why,
+                text: Some(String::new()),
+            }]
         }
         other => slow_preview(other, context),
     }
@@ -869,8 +1282,16 @@ fn slow_step_read(command: Cmd, context: &Context) -> Vec<Msg> {
 
 /// The read of the file of a step click on the line `line`.
 fn step_read(ticket: crate::core::app::Ticket, line: u32) -> Cmd {
-    let why = crate::core::app::Why::Step { place: "docs/a.md".into(), line: Some(line), output: None, ticket };
-    Cmd::Read { why, source: crate::docs::disk::Source::File("/nowhere/docs/a.md".into()) }
+    let why = crate::core::app::Why::Step {
+        place: "docs/a.md".into(),
+        line: Some(line),
+        output: None,
+        ticket,
+    };
+    Cmd::Read {
+        why,
+        source: crate::docs::disk::Source::File("/nowhere/docs/a.md".into()),
+    }
 }
 
 #[tokio::test]
@@ -884,13 +1305,33 @@ async fn a_cancelled_read_of_the_file_of_a_step_gives_no_answer() {
     hold("step-1");
     executor.run(step_read(first, 1));
     started("step-1");
-    assert_eq!(executor.aborts.len(), 1, "the read that runs has its abort handle");
+    assert_eq!(
+        executor.aborts.len(),
+        1,
+        "the read that runs has its abort handle"
+    );
     executor.run(Cmd::cancel(crate::core::app::Task::Step, replaced).expect("the replaced ticket"));
     executor.run(step_read(second, 2));
     let_go("step-1");
-    let ticket_of = |msg| if let Msg::WasRead { why: crate::core::app::Why::Step { ticket, .. }, .. } = msg { Some(ticket) } else { None };
+    let ticket_of = |msg| {
+        if let Msg::WasRead {
+            why: crate::core::app::Why::Step { ticket, .. },
+            ..
+        } = msg
+        {
+            Some(ticket)
+        } else {
+            None
+        }
+    };
     let mut answered = Vec::new();
-    executor.drain(&mut answers, |msg| answered.extend(ticket_of(msg))).await;
-    assert_eq!(answered, [second], "only the read of the later click answers");
+    executor
+        .drain(&mut answers, |msg| answered.extend(ticket_of(msg)))
+        .await;
+    assert_eq!(
+        answered,
+        [second],
+        "only the read of the later click answers"
+    );
     assert_eq!(executor.aborts.len(), 0, "the ended reads leave no handle");
 }

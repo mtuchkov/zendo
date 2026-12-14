@@ -10,7 +10,18 @@ use std::collections::BTreeSet;
 /// The global actions that choose what the chat pane shows: an agent session or a terminal.
 pub(crate) fn session_action(act: crate::keys::GlobalAct) -> bool {
     use crate::keys::GlobalAct::*;
-    matches!(act, NextSession | PrevSession | Terminal | TerminalRun | Session0 | Session1 | Session2 | Session3 | Session4)
+    matches!(
+        act,
+        NextSession
+            | PrevSession
+            | Terminal
+            | TerminalRun
+            | Session0
+            | Session1
+            | Session2
+            | Session3
+            | Session4
+    )
 }
 
 /// An input event came; the time of its message is the time at which the input thread read
@@ -72,12 +83,21 @@ pub(crate) fn count_selection(app: &mut App, cmds: &mut Commands, region: Region
         Region::Panel => Pane::Transcript,
         Region::Delta => Pane::Delta,
     };
-    did_by_mouse(app, cmds, pane, if to_chat { "add_to_chat" } else { "copy" });
+    did_by_mouse(
+        app,
+        cmds,
+        pane,
+        if to_chat { "add_to_chat" } else { "copy" },
+    );
 }
 
 /// A click on the button of an agent session or of the `F5` terminal.
 pub(crate) fn count_session_button(app: &mut App, cmds: &mut Commands, n: usize) {
-    let act = if n < SESSIONS { format!("session_{n}") } else { "terminal".to_string() };
+    let act = if n < SESSIONS {
+        format!("session_{n}")
+    } else {
+        "terminal".to_string()
+    };
     if n <= SESSIONS {
         did_by_mouse(app, cmds, Pane::Global, &act);
     }
@@ -85,7 +105,10 @@ pub(crate) fn count_session_button(app: &mut App, cmds: &mut Commands, n: usize)
 
 /// The time of this step for the measurements.
 fn stamp(app: &App) -> crate::responsiveness::Stamp {
-    crate::responsiveness::Stamp { instant: app.now.instant, wall: app.now.local.with_timezone(&chrono::Utc) }
+    crate::responsiveness::Stamp {
+        instant: app.now.instant,
+        wall: app.now.local.with_timezone(&chrono::Utc),
+    }
 }
 
 /// The events of the actions that ended go to the log, which the runtime writes (TELEM-1).
@@ -97,10 +120,17 @@ fn record(app: &mut App, cmds: &mut Commands) {
 /// The work in the background that the user waits for: the walk and the search of the find
 /// panel, and the answer to each question of each thread.
 fn in_flight(app: &App) -> BTreeSet<Work> {
-    let f = &app.docs.files().find();
-    let walk = f.walking(app.overlays.has(Overlay::Find)).then_some(Work::Walk);
+    let f = &app.docs.find();
+    let walk = f
+        .walking(app.overlays.has(Overlay::Find))
+        .then_some(Work::Walk);
     let search = f.searching().map(Work::Search);
-    let answers = app.agent.threads().values().flat_map(|t| t.waiting()).map(Work::Answer);
+    let answers = app
+        .agent
+        .threads()
+        .values()
+        .flat_map(|t| t.waiting())
+        .map(Work::Answer);
     walk.into_iter().chain(search).chain(answers).collect()
 }
 

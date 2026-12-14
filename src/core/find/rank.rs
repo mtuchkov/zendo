@@ -2,9 +2,9 @@
 //! query and each walk (find-sort.md, find-regex.md): a list that is made again on a key, a title or
 //! a page reads no path and no rule again (FIND-36, FIND-46, FIND-61, FIND-67).
 use super::Find;
-use super::find_msg::Out;
-use crate::docs::find_rules::Order;
+use super::msg::Out;
 use crate::docs::find_member;
+use crate::docs::find_rules::Order;
 use crate::docs::grep::{self, Ask, Hit};
 use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
@@ -58,7 +58,10 @@ impl Find {
     /// The files whose path matches the query of the list, in the order of the walk (FIND-9).
     pub fn path_matches(&self) -> impl Iterator<Item = (&PathBuf, &PathMatch)> {
         let files = self.files().unwrap_or_default();
-        self.ranked.paths.iter().filter_map(|(i, m)| Some((files.get(*i)?, m)))
+        self.ranked
+            .paths
+            .iter()
+            .filter_map(|(i, m)| Some((files.get(*i)?, m)))
     }
 
     /// The matches in the text in the order of rank: the whole ID first, the most hits first, then
@@ -73,43 +76,78 @@ impl Find {
         grep::shown_of(&self.roots.0, p)
     }
 
+    /// The path of `p` from the root of the repository, the first root of the walk.
+    pub(super) fn rel(&self, p: &Path) -> String {
+        let root = self
+            .roots
+            .0
+            .first()
+            .map(PathBuf::as_path)
+            .unwrap_or(Path::new(""));
+        p.strip_prefix(root).unwrap_or(p).display().to_string()
+    }
+
     /// The query `ask` is the query of the list now; `blank`: it is empty.
-    pub(in crate::core::app::find::model) fn search_for(&mut self, ask: Option<Ask>, blank: bool) {
+    pub(super) fn search_for(&mut self, ask: Option<Ask>, blank: bool) {
         self.searched = Searched { ask, blank };
         self.rank_paths();
     }
 
     /// The files of a walk came with their paths in lower case, which the worker made: the matches
     /// of the query by path follow.
-    pub(in crate::core::app::find::model) fn walked(&mut self, lower: Vec<String>) {
+    pub(super) fn walked(&mut self, lower: Vec<String>) {
         self.ranked.lower = lower;
         self.rank_paths();
     }
 
     /// The files whose path matches the query of the list, with their modes: once for each query,
     /// walk, and read of the syntaxes or the rules, in rank; dir has its pages (FIND-62).
-    pub(in crate::core::app::find::model) fn rank_paths(&mut self) {
-        let query = self.searched().filter(|_| self.order == Order::Rank).and_then(Ask::path_query);
+    pub(super) fn rank_paths(&mut self) {
+        let query = self
+            .searched()
+            .filter(|_| self.order == Order::Rank)
+            .and_then(Ask::path_query);
         let files = self.files().unwrap_or_default();
-        let found = query.map(|q| self.ranked.lower.iter().enumerate().filter(|(_, low)| q.matches_lower(low)).map(|(i, _)| i).collect::<Vec<_>>());
-        let paths = found.unwrap_or_default().into_iter().filter_map(|i| Some((i, self.path_match(files.get(i)?)))).collect();
+        let found = query.map(|q| {
+            self.ranked
+                .lower
+                .iter()
+                .enumerate()
+                .filter(|(_, low)| q.matches_lower(low))
+                .map(|(i, _)| i)
+                .collect::<Vec<_>>()
+        });
+        let paths = found
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|i| Some((i, self.path_match(files.get(i)?))))
+            .collect();
         self.ranked.paths = paths;
     }
 
     fn path_match(&self, p: &Path) -> PathMatch {
         let shown = self.shown(p);
-        let kind_text = find_member::is_md(p) || self.code().is_code(p) || self.rules().included(&shown);
-        PathMatch { modes: self.modes_of(p, &shown), kind_text }
+        let kind_text =
+            find_member::is_md(p) || self.code().is_code(p) || self.rules().included(&shown);
+        PathMatch {
+            modes: self.modes_of(p, &shown),
+            kind_text,
+        }
     }
 
     /// The matches in the text came: they sort in the order of rank once, each with its modes
     /// (FIND-61).
-    pub(in crate::core::app::find::model) fn rank_hits(&mut self, mut hits: Vec<Hit>) {
-        hits.sort_by(|a, b| (!a.exact, Reverse(a.count), &a.path).cmp(&(!b.exact, Reverse(b.count), &b.path)));
+    pub(super) fn rank_hits(&mut self, mut hits: Vec<Hit>) {
+        hits.sort_by(|a, b| {
+            (!a.exact, Reverse(a.count), &a.path).cmp(&(!b.exact, Reverse(b.count), &b.path))
+        });
         let query = self.searched().and_then(Ask::path_query);
         let text = hits.iter().map(|h| {
             let shown = self.shown(&h.path);
-            TextMatch { modes: self.modes_of(&h.path, &shown), by_path: query.as_ref().is_some_and(|q| q.matches(&shown)) }
+            TextMatch {
+                modes: self.modes_of(&h.path, &shown),
+                by_path: query.as_ref().is_some_and(|q| q.matches(&shown)),
+            }
         });
         self.ranked.text = text.collect();
         self.hits = hits;
@@ -123,7 +161,7 @@ impl Find {
 
     /// The panel opens or closes: the files of the walk, their titles, the matches and the pages
     /// go, the worker forgets them too (ADR 0038).
-    pub(in crate::core::app::find::model) fn forget_walk(&mut self) {
+    pub(super) fn forget_walk(&mut self) {
         (self.files, self.ranked) = (None, Ranked::default());
         self.forget_hits();
         self.forget_meta();
@@ -131,18 +169,22 @@ impl Find {
     }
 
     /// The matches in the text go: a new query, or a switch of the order.
-    pub(in crate::core::app::find::model) fn forget_hits(&mut self) {
+    pub(super) fn forget_hits(&mut self) {
         self.hits.clear();
         self.ranked.text.clear();
     }
 
     /// What the worker sent: the rules, the files and the kinds of this open of the panel, the hits
     /// of the last query; the list follows.
-    pub(in crate::core::app::find::model) fn found(&mut self, out: grep::Out, open: bool) -> Vec<Out> {
+    pub(super) fn found(&mut self, out: grep::Out, open: bool) -> Vec<Out> {
         match out {
             grep::Out::Rules { open: n, rules } if open && n == self.opened => {
                 // The order of the settings of this open, unless the user switched it (FIND-60).
-                let order = if self.switched { self.order } else { rules.order() };
+                let order = if self.switched {
+                    self.order
+                } else {
+                    rules.order()
+                };
                 let page = order == Order::Dir && rules.page() != self.rules.page();
                 let again = order != self.order || page;
                 (self.order, self.rules) = (order, *rules);
@@ -152,7 +194,11 @@ impl Find {
                 }
                 self.kinds_changed();
             }
-            grep::Out::Files { open: n, files, lower } if open && n == self.opened => {
+            grep::Out::Files {
+                open: n,
+                files,
+                lower,
+            } if open && n == self.opened => {
                 self.files = Some(files.to_vec());
                 self.walked(lower);
             }
@@ -164,7 +210,17 @@ impl Find {
                 self.rank_hits(hits);
                 self.running = false;
             }
-            grep::Out::Page { seq, fill, from, to, paths, hits, end } if seq == self.seq && self.awaited(fill, from) => self.page_came((paths, hits, end), to),
+            grep::Out::Page {
+                seq,
+                fill,
+                from,
+                to,
+                paths,
+                hits,
+                end,
+            } if seq == self.seq && self.awaited(fill, from) => {
+                self.page_came((paths, hits, end), to)
+            }
             _ => return Vec::new(),
         }
         vec![Out::List]

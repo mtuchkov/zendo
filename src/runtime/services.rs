@@ -10,7 +10,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
 use crate::agent::{AgentHandle, Event};
-use crate::core::app::{Cmd, FindCmd, Msg, TermCmd};
+use crate::core::app::{Cmd, Msg, TermCmd};
+use crate::core::find::WorkerCmd;
 use crate::session::{Resume, Sessions};
 
 pub struct Services {
@@ -258,13 +259,14 @@ impl Services {
             }
             other => other,
         };
-        let Cmd::Find(find) = command else {
+        let Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Worker(find))) = command
+        else {
             return Some(command);
         };
         let (wake, walk) = (self.wake.clone(), self.walk);
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
-            FindCmd::Walk {
+            WorkerCmd::Walk {
                 roots,
                 notes,
                 plugins,
@@ -279,17 +281,17 @@ impl Services {
                     layers,
                 }),
             ),
-            FindCmd::Search { seq, ask, dir } => finder.search(seq, ask, dir),
-            FindCmd::More {
+            WorkerCmd::Search { seq, ask, dir } => finder.search(seq, ask, dir),
+            WorkerCmd::More {
                 seq,
                 view,
                 want,
                 fill,
                 place,
             } => finder.more(seq, view, want, fill, place),
-            FindCmd::Halt { fill } => finder.halt(fill),
-            FindCmd::Stop { seq } => finder.stop(seq),
-            FindCmd::Close { seq } => finder.close(seq),
+            WorkerCmd::Halt { fill } => finder.halt(fill),
+            WorkerCmd::Stop { seq } => finder.stop(seq),
+            WorkerCmd::Close { seq } => finder.close(seq),
         }
         None
     }
@@ -301,7 +303,12 @@ impl Services {
 
     /// The messages that the services have now, without a wait.
     pub fn poll(&mut self) -> Vec<Msg> {
-        let found = self.finder.iter().flat_map(Worker::poll).map(Msg::Found);
+        // What the worker sent is the news of the find panel in the docs group (COMP-6).
+        let found = self.finder.iter().flat_map(Worker::poll).map(|out| {
+            Msg::Docs(crate::core::docs::News::Find(
+                crate::core::find::News::Found(out),
+            ))
+        });
         found
             .chain(self.terms.news().map(|news| Msg::Terms(Box::new(news))))
             .collect()
@@ -309,7 +316,11 @@ impl Services {
 
     /// The next message of a service, after a wait of at most `timeout`: for a test.
     pub fn wait(&mut self, timeout: Duration) -> Option<Msg> {
-        self.finder.as_ref()?.wait(timeout).map(Msg::Found)
+        self.finder.as_ref()?.wait(timeout).map(|out| {
+            Msg::Docs(crate::core::docs::News::Find(
+                crate::core::find::News::Found(out),
+            ))
+        })
     }
 }
 

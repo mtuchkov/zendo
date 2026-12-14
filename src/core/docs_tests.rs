@@ -424,3 +424,26 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     let on = crate::core::editor::Out::OnAnnotation;
     assert!(matches!(&clicked[..], [Out::Do(super::Cmd::Editor(EditorCmd::Annotation { click: 7, .. })), Out::Editor(out)] if *out == on), "{clicked:?}");
 }
+
+// COMP-6, FIND-36, FIND-3, TEXT-3: what the find panel asks the runtime for goes up as a command of
+// the group, the worker, the titles and the preview alike; what the runtime tells the panel comes
+// to the group as its news, which the group gives to the panel; a paste in the query goes to the
+// panel, and what it did goes up as the words of a field.
+#[test]
+fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
+    use crate::core::find::{Cmd as FindCmd, Msg as FindMsg, News as FindNews, Out as FindOut, WorkerCmd};
+    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let open = FindMsg::Open { seed: String::new(), patterns: Vec::new(), roots: (vec!["/r".into()], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), code: None };
+    let opened = d.update(Msg::Find(open));
+    assert!(matches!(&opened[..], [Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Walk { .. }))), Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Stop { .. }))), Out::Find(FindOut::List)]), "{opened:?}");
+    let files = crate::docs::grep::Out::Files { open: 1, files: vec![PathBuf::from("/r/a.md")].into(), lower: vec!["a.md".into()] };
+    assert!(matches!(&d.update(Msg::News(News::Find(FindNews::Found(files)), at))[..], [Out::Find(FindOut::List)]));
+    assert_eq!(d.find().files(), Some(&[PathBuf::from("/r/a.md")][..]), "the panel took the files of its walk");
+    let pasted = d.update(Msg::Field { at: FieldAt::Find, msg: FieldMsg::Paste("alpha".into()) });
+    assert!(matches!(&pasted[..], [Out::Typed(crate::text::field::Typed::Changed)]), "{pasted:?}");
+    assert_eq!(d.find().query().text(), "alpha");
+    let item = crate::core::find::FindItem { path: "/r/a.md".into(), title: "A".into(), at: None, snippets: vec![], path_hits: vec![] };
+    d.update(Msg::Find(FindMsg::Fit { width: 80, height: 20 }));
+    let listed = d.update(Msg::Find(FindMsg::Listed { counts: [0, 1, 0, 1], cut: [false; 4], items: vec![item], wanted: vec!["/r/b.md".into()], last: None }));
+    assert!(matches!(&listed[..], [Out::Do(super::Cmd::Find(FindCmd::Titles { .. })), Out::Do(super::Cmd::Find(FindCmd::Preview { .. }))]), "{listed:?}");
+}

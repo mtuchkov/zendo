@@ -43,8 +43,8 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     assert_eq!(paths, vec![&new], "the answer from before the move changes nothing");
 }
 
-fn app_time() -> chrono::DateTime<Local> {
-    chrono::DateTime::from_timestamp(1_795_000_000, 0).expect("a time").with_timezone(&Local)
+fn app_time() -> chrono::DateTime<chrono::Local> {
+    chrono::DateTime::from_timestamp(1_795_000_000, 0).expect("a time").with_timezone(&chrono::Local)
 }
 
 #[test]
@@ -970,7 +970,7 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
     let read = crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel: "a.md".into(), ticket: crate::core::app::Latest::<()>::default().start().0, root: "/r".into(), rev: None });
     outs.into_iter().chain([crate::core::docs::Out::Do(read.clone())]).for_each(|out| super::docs_said(&mut app, &mut cmds, out));
     assert!(matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Editor(_))]), "the room of the first save: {:?}", cmds.root);
-    assert!(matches!(&cmds.files[..], [Cmd::Docs(c)] if *c == read), "{:?}", cmds.files);
+    assert!(matches!(&cmds.files[..], [Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel, .. }))] if rel == "a.md"), "{:?}", cmds.files);
 }
 
 // BUDGET-1, COMP-3: a command of the editor that comes to the root unlifted, in the out of the
@@ -982,4 +982,26 @@ fn a_command_in_the_out_of_the_editor_is_not_dropped() {
     let spare = crate::core::editor::Cmd::Spare { bytes: 64 };
     super::docs_said(&mut app, &mut cmds, crate::core::docs::Out::Editor(crate::core::editor::Out::Do(spare.clone())));
     assert!(matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Editor(c))] if *c == spare), "{:?}", cmds.root);
+}
+
+// FIND-40, COMP-6: a command of the find panel goes with the commands of the root, in the order of
+// the step, as the root sent it before the docs group: a stop of the search goes before the next
+// command of the step.
+#[test]
+fn a_command_of_the_find_panel_goes_in_the_order_of_the_root() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let stop = crate::core::find::Cmd::Worker(crate::core::find::WorkerCmd::Stop { seq: 1 });
+    super::docs_said(
+        &mut app,
+        &mut cmds,
+        crate::core::docs::Out::Do(crate::core::docs::Cmd::Find(stop)),
+    );
+    assert!(
+        matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Find(_))])
+            && cmds.files.is_empty(),
+        "root {:?}, files {:?}",
+        cmds.root,
+        cmds.files
+    );
 }

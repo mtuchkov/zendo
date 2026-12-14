@@ -13,68 +13,104 @@ pub enum Msg {
     /// The terminal got or lost the focus.
     Focus(bool),
     /// The terminal has this size now (LAYOUT-4).
-    Resize { width: u16, height: u16 },
+    Resize {
+        width: u16,
+        height: u16,
+    },
     /// The terminal told its keyboard protocol when its modes went on; `legacy`: not the kitty
     /// protocol, where `ctrl-shift-s` comes as `ctrl-s`.
-    Keyboard { legacy: bool },
+    Keyboard {
+        legacy: bool,
+    },
     Agent(Event),
     /// The poll of the services, until each of them is a subscription.
     Tick,
-    /// The find service has a result: the files of the repository, or the matches of a query.
-    Found(crate::docs::grep::Out),
-    /// The titles of files, and whether each is text, for the rows of the find panel.
-    FindMeta(Vec<(PathBuf, String, bool)>),
-    /// The file of the selected row of the find panel, and the blocks of its body with the rows
-    /// around the match rendered; none: it does not read.
-    FindPreview { ticket: Ticket, note: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>> },
     /// The cache of the view has new highlight of code: the screen draws it (DOC-6).
     Highlighted,
     /// The writer wrote, at the time of this message, a frame that is not older than the frame
     /// with this number: the number of `Frame` messages before it (RESP-1, FRAME-7).
-    Drawn { frame: u64 },
+    Drawn {
+        frame: u64,
+    },
     /// The runtime draws the screen after messages: the thread that the chat shows lays the items
     /// of its window that the events since the last fit changed (MODEL-7). An event lays nothing:
     /// a burst of events before one draw costs one layout.
     Frame,
     /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
-    Wrote { file: Own, failure: Option<String> },
+    Wrote {
+        file: Own,
+        failure: Option<String>,
+    },
     /// A message of the status bar, which the root passes on to the status bar (COMP-5): the
     /// runtime tells with it a failure that the user sees there, a command that ended by a defect
     /// of zendo and a watch that did not start (COMMAND-2, FAIL-1).
     Status(crate::core::status::Msg),
     /// The hash of a text of the library, which the runtime made (BUDGET-1).
-    NoteHashed { body: crate::text::shared::Shared, hash: String },
+    NoteHashed {
+        body: crate::text::shared::Shared,
+        hash: String,
+    },
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
-    QuestionNotSent { key: String, why: String },
+    QuestionNotSent {
+        key: String,
+        why: String,
+    },
     /// A message of the question of the limit of the watches, which the root passes on to the
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
     WatchLimit(crate::core::watch_limit::Msg),
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
-    NotePlaced { asked: PathBuf, at: PathBuf },
+    NotePlaced {
+        asked: PathBuf,
+        at: PathBuf,
+    },
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
     /// the notes folder that are there no more.
-    NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>, busy: Vec<PathBuf> },
+    NotesLoaded {
+        ticket: Ticket,
+        notes: Vec<Note>,
+        gone: Vec<PathBuf>,
+        busy: Vec<PathBuf>,
+    },
     /// The load of the documents failed: the notes folder cannot be read (FAIL-1).
-    NotesFailed { ticket: Ticket, error: String },
+    NotesFailed {
+        ticket: Ticket,
+        error: String,
+    },
     /// An answer of the runtime to the search of a link, which the root passes on to it (COMP-5,
     /// COMP-6): what the link at a cursor opens (LINK-3, TICKET-1), and whether the program of the
     /// system took a web address (LINK-4, LINK-12).
     LinkOpen(crate::core::link_open::News),
     /// A text that the core asked for; none when there is no such file or commit.
-    WasRead { why: Why, text: Option<String> },
+    WasRead {
+        why: Why,
+        text: Option<String>,
+    },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
     /// the blocks of its body; no blocks: it could not be read (DOC-9). `refused`: why a file that
     /// is there could not be read, without its name (S71-21, S71-28).
-    DocumentOpened { ticket: u64, path: PathBuf, read: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>>, refused: Option<String> },
+    DocumentOpened {
+        ticket: u64,
+        path: PathBuf,
+        read: Option<Box<Note>>,
+        kept: Option<Box<crate::text::markdown::Kept>>,
+        refused: Option<String>,
+    },
     /// The answer of the open `ticket` of `path`, a file longer than `budget`: it opens from the
     /// windows of a large document, with that budget, and is not read whole (A6b draft).
-    LargeOpened { ticket: u64, path: PathBuf, budget: u64 },
+    LargeOpened {
+        ticket: u64,
+        path: PathBuf,
+        budget: u64,
+    },
     /// The saved state of zendo and the undo history.
     StateLoaded(Saved),
     /// The light models on the machine: the one of the names, the one of the key hints.
-    ApiFound { names: Option<crate::agent::api::Api>, hints: Option<crate::agent::api::Api> },
+    ApiFound {
+        names: Option<crate::agent::api::Api>,
+        hints: Option<crate::agent::api::Api>,
+    },
     /// A message of a child of the agent group, which the root passes on to the group (COMP-5):
     /// the runtime tells with it what the source of the message board saw, the answer of the
     /// journal, and the answers about the checkouts of the forks (COMP-6).
@@ -111,15 +147,29 @@ pub enum Msg {
     /// The screens of the terminals that changed.
     Screens(Vec<(usize, crate::session::Snap)>),
     /// The program of a terminal did not start.
-    TermFailed { n: usize, error: String },
+    TermFailed {
+        n: usize,
+        error: String,
+    },
     /// The light model can be used, or not: the answer of the check.
     ApiChecked(Option<crate::agent::api::Api>),
     /// The answer of the light model to one question, or its error.
-    ApiAnswer { question: crate::agent::api::Question, result: Result<String, String> },
+    ApiAnswer {
+        question: crate::agent::api::Question,
+        result: Result<String, String>,
+    },
     /// The changes of a worktree, for its recap.
-    WorktreeDiff { wt: PathBuf, diff: String, name: String, base: Option<String> },
+    WorktreeDiff {
+        wt: PathBuf,
+        diff: String,
+        name: String,
+        base: Option<String>,
+    },
     /// The files of the repository, for the `@` suggestions of an agent session.
-    FilesListed { session: usize, files: Vec<PathBuf> },
+    FilesListed {
+        session: usize,
+        files: Vec<PathBuf>,
+    },
     /// A message of the question about the syntaxes (SYNTAX-1, SYNTAX-2), and the news of the
     /// plugin folder of the syntaxes and of their load (SYNTAX-5).
     Syntax(crate::core::syntax_ask::Msg),
@@ -127,30 +177,52 @@ pub enum Msg {
     /// config (CODEXCLI-6) and the font recipe (CMD-31).
     Codex(crate::core::codex_trust::Msg),
     /// The folders in a folder of the repository.
-    FoldersListed { parent: String, names: Vec<PathBuf> },
+    FoldersListed {
+        parent: String,
+        names: Vec<PathBuf>,
+    },
     /// A message of the base window of the worktree changed view: what git told (FILES-91 to
     /// FILES-95).
     Base(crate::core::base_pick::Msg),
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
     /// chat also the files that the text names (`Dropped`).
-    Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>> },
+    Clipboard {
+        into: PasteInto,
+        image: Option<PathBuf>,
+        text: Option<String>,
+        files: Option<Vec<PathBuf>>,
+    },
     /// A message of the pointer, which the root passes on to the pointer (COMP-5): the short
     /// timer of a drag at the edge of the transcript, and the text of a mouse selection as the
     /// last frame showed it.
     Mouse(crate::core::pointer::Msg),
     /// The files that a text pasted into the chat names, when it is nothing but paths of files
     /// that are there: what a terminal pastes when files are dropped on it.
-    Dropped { text: String, files: Option<Vec<PathBuf>> },
+    Dropped {
+        text: String,
+        files: Option<Vec<PathBuf>>,
+    },
     /// What the file of a chip gave.
-    ChipOpened { session: usize, ticket: Ticket, label: String, opened: crate::docs::disk::Opened },
+    ChipOpened {
+        session: usize,
+        ticket: Ticket,
+        label: String,
+        opened: crate::docs::disk::Opened,
+    },
     /// The input of a recap; none: no file needs one, or its file is not there.
-    RecapInput { auto: bool, input: Option<Box<crate::docs::disk::RecapInput>> },
+    RecapInput {
+        auto: bool,
+        input: Option<Box<crate::docs::disk::RecapInput>>,
+    },
     /// What a look at the disk found.
     DiskSeen(Box<crate::docs::disk::Seen>),
     /// `project-structure.toml` as it is now.
     StructureLoaded(Box<crate::docs::disk::StructureNow>),
     /// The files whose text differs from the last visit that counted, for the ask `ticket`.
-    FilesMarked { ticket: Ticket, marks: std::collections::BTreeSet<PathBuf> },
+    FilesMarked {
+        ticket: Ticket,
+        marks: std::collections::BTreeSet<PathBuf>,
+    },
     /// What the runtime tells the docs group, which the root passes on to the group (COMP-5,
     /// COMP-6): room for the text of the next save (BUDGET-1) and the answer of a scan, a read or a
     /// save of a large document (A6b draft).
@@ -158,9 +230,15 @@ pub enum Msg {
     /// The answer to a scan of the file tree.
     TreeScanned(Box<crate::docs::tree::Scanned>),
     /// A file operation ended. A new file comes with its first text.
-    FileDone { op: FileOp, result: Result<Option<String>, Refusal> },
+    FileDone {
+        op: FileOp,
+        result: Result<Option<String>, Refusal>,
+    },
     /// The change of a setting in the config ended.
-    ConfigSet { setting: Setting, failure: Option<String> },
+    ConfigSet {
+        setting: Setting,
+        failure: Option<String>,
+    },
     /// The languages of a checkout, or an event of a language server (ADR 0037).
     Lsp(crate::core::lsp::News),
 }

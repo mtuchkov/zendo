@@ -5,7 +5,8 @@ use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use zendo::core::app::{FindMode, Focus};
+use zendo::core::app::Focus;
+use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {
@@ -14,12 +15,23 @@ fn alt(a: &mut App, c: char) {
 
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs.files().find().items().iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
+    a.docs
+        .find()
+        .items()
+        .iter()
+        .map(|i| i.path.strip_prefix(root).unwrap().display().to_string())
+        .collect()
 }
 
 /// The files with matches in the text that the search told, relative to the repository.
 fn searched(a: &App, root: &Path) -> Vec<String> {
-    let mut hits: Vec<String> = a.docs.files().find().text_hits().iter().map(|h| h.path.strip_prefix(root).unwrap().display().to_string()).collect();
+    let mut hits: Vec<String> = a
+        .docs
+        .find()
+        .text_hits()
+        .iter()
+        .map(|h| h.path.strip_prefix(root).unwrap().display().to_string())
+        .collect();
     hits.sort();
     hits
 }
@@ -28,7 +40,11 @@ fn searched(a: &App, root: &Path) -> Vec<String> {
 /// query `zebra`.
 fn paged(name: &str, files: &[(&str, &str)], page: usize) -> (std::path::PathBuf, App) {
     let root = repo(name, files);
-    std::fs::write(root.join("zendo-config.toml"), format!("[find]\nsort = \"dir\"\npage = {page}\n")).unwrap();
+    std::fs::write(
+        root.join("zendo-config.toml"),
+        format!("[find]\nsort = \"dir\"\npage = {page}\n"),
+    )
+    .unwrap();
     let mut a = app(&root);
     alt(&mut a, '/');
     typ(&mut a, "zebra");
@@ -38,17 +54,22 @@ fn paged(name: &str, files: &[(&str, &str)], page: usize) -> (std::path::PathBuf
 
 /// The mode row of the panel.
 fn mode_row(a: &mut App) -> String {
-    draw(a, 140, 40).into_iter().find(|r| r.contains("Notes") && r.contains("All")).unwrap_or_default()
+    draw(a, 140, 40)
+        .into_iter()
+        .find(|r| r.contains("Notes") && r.contains("All"))
+        .unwrap_or_default()
 }
 
 /// The screen has the last row that searches more in dir.
 fn more_row(a: &mut App) -> bool {
-    draw(a, 140, 40).iter().any(|l| l.contains("enter to search more") && !l.contains("directory order"))
+    draw(a, 140, 40)
+        .iter()
+        .any(|l| l.contains("enter to search more") && !l.contains("directory order"))
 }
 
 /// Open the last row of the list, and wait for the search.
 fn open_last(a: &mut App) {
-    for _ in 0..=a.docs.files().find().items().len() {
+    for _ in 0..=a.docs.find().items().len() {
         key(a, KeyCode::Down);
     }
     key(a, KeyCode::Enter);
@@ -59,7 +80,11 @@ fn open_last(a: &mut App) {
 // searches more; opening it adds the next page below the list and selects its first row.
 #[tokio::test]
 async fn dir_comes_in_pages_in_the_order_of_the_paths() {
-    let files = [("a/b.md", "# B\n\nzebra\n"), ("a-c.md", "# C\n\nzebra\n"), ("d.md", "# D\n\nzebra\n")];
+    let files = [
+        ("a/b.md", "# B\n\nzebra\n"),
+        ("a-c.md", "# C\n\nzebra\n"),
+        ("d.md", "# D\n\nzebra\n"),
+    ];
     let (root, mut a) = paged("find-pages-pages", &files, 2);
     assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md"]);
     assert!(more_row(&mut a), "the row that searches more");
@@ -67,10 +92,13 @@ async fn dir_comes_in_pages_in_the_order_of_the_paths() {
     assert!(row.contains("Docs 2+"), "{row}");
     open_last(&mut a);
     assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md", "d.md"]);
-    assert_eq!(a.docs.files().find().sel(), 2, "the first row of the new page");
+    assert_eq!(a.docs.find().sel(), 2, "the first row of the new page");
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 3 ") && !more_row(&mut a), "{row}");
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "no file opens");
+    assert!(
+        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        "no file opens"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -78,13 +106,29 @@ async fn dir_comes_in_pages_in_the_order_of_the_paths() {
 // after it waits for its page.
 #[tokio::test]
 async fn a_path_after_the_stop_waits_for_its_page() {
-    let files = [("a.md", "# A\n\nzebra\n"), ("b-zebra.md", "# B\n"), ("c.md", "# C\n\nzebra\n")];
+    let files = [
+        ("a.md", "# A\n\nzebra\n"),
+        ("b-zebra.md", "# B\n"),
+        ("c.md", "# C\n\nzebra\n"),
+    ];
     let (root, mut a) = paged("find-pages-stop", &files, 1);
     assert_eq!(listed(&a, &root), vec!["a.md"]);
-    assert_eq!(searched(&a, &root), vec!["a.md"], "no match after the stop is sent");
+    assert_eq!(
+        searched(&a, &root),
+        vec!["a.md"],
+        "no match after the stop is sent"
+    );
     open_last(&mut a);
-    assert_eq!(listed(&a, &root), vec!["a.md", "b-zebra.md"], "the match by path in its page");
-    assert_eq!(searched(&a, &root), vec!["a.md"], "no match after the next stop is sent");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["a.md", "b-zebra.md"],
+        "the match by path in its page"
+    );
+    assert_eq!(
+        searched(&a, &root),
+        vec!["a.md"],
+        "no match after the next stop is sent"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -92,13 +136,24 @@ async fn a_path_after_the_stop_waits_for_its_page() {
 // page.
 #[tokio::test]
 async fn a_new_mode_in_dir_fills_its_page() {
-    let files = [("a.md", "# A\n\nzebra\n"), ("b.md", "# B\n\nzebra\n"), ("c.md", "# C\n\nzebra\n"), ("z/x.rs", "// zebra\n"), ("z/y.rs", "// zebra\n"), ("z/z.rs", "// zebra\n")];
+    let files = [
+        ("a.md", "# A\n\nzebra\n"),
+        ("b.md", "# B\n\nzebra\n"),
+        ("c.md", "# C\n\nzebra\n"),
+        ("z/x.rs", "// zebra\n"),
+        ("z/y.rs", "// zebra\n"),
+        ("z/z.rs", "// zebra\n"),
+    ];
     let (root, mut a) = paged("find-pages-mode", &files, 2);
     assert_eq!(searched(&a, &root), vec!["a.md", "b.md"], "a page of Docs");
     key(&mut a, KeyCode::Tab);
-    assert_eq!(a.docs.files().find().mode(), FindMode::Code);
+    assert_eq!(a.docs.find().mode(), FindMode::Code);
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["z/x.rs", "z/y.rs"], "a page of Code");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["z/x.rs", "z/y.rs"],
+        "a page of Code"
+    );
     assert!(more_row(&mut a), "z/z.rs is not searched yet");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -107,14 +162,18 @@ async fn a_new_mode_in_dir_fills_its_page() {
 // selection stays on the last file.
 #[tokio::test]
 async fn the_end_removes_the_more_row() {
-    let files = [("a.md", "# A\n\nzebra\n"), ("b.md", "# B\n\nzebra\n"), ("c.md", "# C\n")];
+    let files = [
+        ("a.md", "# A\n\nzebra\n"),
+        ("b.md", "# B\n\nzebra\n"),
+        ("c.md", "# C\n"),
+    ];
     let (root, mut a) = paged("find-pages-end", &files, 2);
     assert!(more_row(&mut a) && mode_row(&mut a).contains("Docs 2+"));
     open_last(&mut a);
     assert_eq!(listed(&a, &root), vec!["a.md", "b.md"]);
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 2 ") && !more_row(&mut a), "{row}");
-    assert_eq!(a.docs.files().find().sel(), 1, "the last file");
+    assert_eq!(a.docs.find().sel(), 1, "the last file");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -123,8 +182,15 @@ async fn the_end_removes_the_more_row() {
 // before the pages came.
 #[tokio::test]
 async fn an_empty_query_ignores_the_order() {
-    let root = repo("find-pages-empty", &[("a.md", "# A\n"), ("b.md", "# B\n"), ("c.md", "# C\n")]);
-    std::fs::write(root.join("zendo-config.toml"), "[find]\nsort = \"dir\"\npage = 1\n").unwrap();
+    let root = repo(
+        "find-pages-empty",
+        &[("a.md", "# A\n"), ("b.md", "# B\n"), ("c.md", "# C\n")],
+    );
+    std::fs::write(
+        root.join("zendo-config.toml"),
+        "[find]\nsort = \"dir\"\npage = 1\n",
+    )
+    .unwrap();
     let mut a = app(&root);
     for f in ["a.md", "b.md", "c.md"] {
         a.focus_on(Focus::Note);
@@ -133,7 +199,15 @@ async fn an_empty_query_ignores_the_order() {
     }
     alt(&mut a, '/');
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["b.md", "a.md"], "the recent files without the open one");
-    assert!(!draw(&mut a, 140, 40).iter().any(|l| l.contains("to search more")));
+    assert_eq!(
+        listed(&a, &root),
+        vec!["b.md", "a.md"],
+        "the recent files without the open one"
+    );
+    assert!(
+        !draw(&mut a, 140, 40)
+            .iter()
+            .any(|l| l.contains("to search more"))
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

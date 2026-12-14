@@ -223,7 +223,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         return if app.agent.link().ready() { crate::core::app::info::agent_short(app) } else { String::new() };
     }
     if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
-        return format!("{} files", app.docs.files().find().items().len());
+        return format!("{} files", app.docs.find().items().len());
     }
     match app.docs.writer().seen(pass).mode() {
         Mode::Write => {

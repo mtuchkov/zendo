@@ -147,7 +147,7 @@ pub(super) fn not_utf8() -> std::io::Error {
 /// The read of the preview of the find panel, away from the loop of the UI: the file, and the
 /// blocks of its body at the width `size.0`, with only the rows of a screen of `size.1` rows
 /// around the source line `line` rendered (FIND-3, BUDGET-1).
-pub(super) fn find_preview(context: &Context, ticket: crate::core::app::Ticket, path: &Path, line: usize, (width, height): (usize, usize)) -> Msg {
+pub(super) fn find_preview(context: &Context, ticket: crate::core::app::Ticket, path: &Path, line: usize, (width, height): (usize, usize)) -> crate::core::find::News {
     use crate::text::markdown::Kept;
     // A large document has no preview: it is not read whole (A6b draft).
     let note = (!notes::larger_than(path, context.large)).then(|| notes::load_in(&context.locks, path).ok()).flatten();
@@ -156,7 +156,7 @@ pub(super) fn find_preview(context: &Context, ticket: crate::core::app::Ticket, 
         kept.open(&crate::text::markdown::plain(note.body()), width, line, (height, height));
         Box::new(kept)
     });
-    Msg::FindPreview { ticket, note: note.map(Box::new), kept }
+    crate::core::find::News::Preview { ticket, note: note.map(Box::new), kept }
 }
 
 /// The highlight of the code of a window into the cache of the view, away from the loop (DOC-3,

@@ -2,6 +2,21 @@
 use super::*;
 use crate::docs::grep::{Ask, Out};
 
+/// A command of the worker of the find panel, as the docs group sends it.
+fn worker(ask: WorkerCmd) -> Cmd {
+    Cmd::Docs(crate::core::docs::Cmd::Find(
+        crate::core::find::Cmd::Worker(ask),
+    ))
+}
+
+/// What the worker sent, in the news of the find panel.
+fn found(msg: Msg) -> Option<Out> {
+    match msg {
+        Msg::Docs(crate::core::docs::News::Find(crate::core::find::News::Found(out))) => Some(out),
+        _ => None,
+    }
+}
+
 // COMMAND-1, FIND-36, FIND-39: a command of the find panel goes to the find service, which
 // answers later with messages; a command of no service comes back for the executor.
 #[test]
@@ -23,7 +38,7 @@ fn a_find_command_goes_to_the_find_service() {
     ));
     assert!(
         services
-            .take(Cmd::Find(FindCmd::Walk {
+            .take(worker(WorkerCmd::Walk {
                 roots: vec![root.clone()],
                 notes: Vec::new(),
                 plugins: root.join("no-plugins"),
@@ -33,9 +48,10 @@ fn a_find_command_goes_to_the_find_service() {
             }))
             .is_none()
     );
-    let Some(Msg::Found(Out::Files { files, .. })) =
-        std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN))
-            .find(|m| !matches!(m, Msg::Found(Out::Rules { .. })))
+    let Some(Out::Files { files, .. }) =
+        std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN).map(found))
+            .flatten()
+            .find(|m| !matches!(m, Out::Rules { .. }))
     else {
         panic!("the files of the walk")
     };
@@ -46,16 +62,17 @@ fn a_find_command_goes_to_the_find_service() {
     };
     assert!(
         services
-            .take(Cmd::Find(FindCmd::Search {
+            .take(worker(WorkerCmd::Search {
                 seq: 1,
                 ask,
                 dir: None
             }))
             .is_none()
     );
-    let Some(Msg::Found(Out::Hits { seq: 1, hits })) =
-        std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN))
-            .find(|m| !matches!(m, Msg::Found(Out::Code { .. })))
+    let Some(Out::Hits { seq: 1, hits }) =
+        std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN).map(found))
+            .flatten()
+            .find(|m| !matches!(m, Out::Code { .. }))
     else {
         panic!("the matches of the search")
     };

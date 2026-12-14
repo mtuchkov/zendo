@@ -5,10 +5,12 @@
 
 use crate::common;
 use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use std::path::Path;
-use zendo::core::app::FindMode;
 use zendo::core::app::overlays::Overlay;
+use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
 /// The screen of the tests: the list stands beside the preview.
@@ -22,31 +24,52 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn mouse(a: &mut App, kind: MouseEventKind, (x, y): (usize, usize)) {
-    a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind,
+        column: x as u16,
+        row: y as u16,
+        modifiers: KeyModifiers::NONE,
+    });
     a.tick();
 }
 
 /// The rows of the list on the screen, the columns of the list only.
 fn list_rows(a: &mut App) -> Vec<String> {
-    draw(a, SCREEN.0, SCREEN.1).into_iter().map(|r| r.chars().take(LIST).collect()).collect()
+    draw(a, SCREEN.0, SCREEN.1)
+        .into_iter()
+        .map(|r| r.chars().take(LIST).collect())
+        .collect()
 }
 
 /// The cell of the list on the screen that shows `text`: below the row of the modes of the panel,
 /// not in the tab row.
 fn cell_of(a: &mut App, text: &str) -> (usize, usize) {
     let rows = list_rows(a);
-    let modes = rows.iter().position(|r| r.contains(" tab ")).unwrap_or_else(|| panic!("the modes: {rows:#?}"));
-    let y = (modes..rows.len()).find(|y| rows[*y].contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
-    (rows[y][..rows[y].find(text).unwrap()].chars().count() + 1, y)
+    let modes = rows
+        .iter()
+        .position(|r| r.contains(" tab "))
+        .unwrap_or_else(|| panic!("the modes: {rows:#?}"));
+    let y = (modes..rows.len())
+        .find(|y| rows[*y].contains(text))
+        .unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    (
+        rows[y][..rows[y].find(text).unwrap()].chars().count() + 1,
+        y,
+    )
 }
 
 fn selected(a: &App) -> usize {
-    a.docs.files().find().sel()
+    a.docs.find().sel()
 }
 
 /// The path of the item `i` of the list, from the repository.
 fn item(a: &App, root: &Path, i: usize) -> String {
-    a.docs.files().find().items()[i].path.strip_prefix(root).unwrap().display().to_string()
+    a.docs.find().items()[i]
+        .path
+        .strip_prefix(root)
+        .unwrap()
+        .display()
+        .to_string()
 }
 
 /// The panel opens, the query `q` runs, and `tabs` presses of `tab` from Docs reach the mode.
@@ -74,10 +97,21 @@ const MODES: [(&str, &str); 8] = [
 async fn the_mouse_works_in_every_mode() {
     let root = repo("find-list-mouse", &MODES);
     let mut a = app(&root);
-    for (tabs, mode) in [FindMode::Docs, FindMode::Code, FindMode::All, FindMode::Notes].into_iter().enumerate() {
+    for (tabs, mode) in [
+        FindMode::Docs,
+        FindMode::Code,
+        FindMode::All,
+        FindMode::Notes,
+    ]
+    .into_iter()
+    .enumerate()
+    {
         panel(&mut a, "find", tabs);
-        assert_eq!(a.docs.files().find().mode(), mode);
-        assert!(a.docs.files().find().items().len() >= 2, "{mode:?}: two rows at least");
+        assert_eq!(a.docs.find().mode(), mode);
+        assert!(
+            a.docs.find().items().len() >= 2,
+            "{mode:?}: two rows at least"
+        );
         let (first, second) = (item(&a, &root, 0), item(&a, &root, 1));
         let at = cell_of(&mut a, &first);
         mouse(&mut a, MouseEventKind::ScrollDown, at);
@@ -88,8 +122,15 @@ async fn the_mouse_works_in_every_mode() {
         let row = cell_of(&mut a, &second);
         mouse(&mut a, MouseEventKind::Down(MouseButton::Left), row);
         mouse(&mut a, MouseEventKind::Up(MouseButton::Left), row);
-        assert!(!a.overlays.has(Overlay::Find), "{mode:?}: the click opened the row");
-        assert_eq!(a.docs.files().current(), Some(&root.join(&second)), "{mode:?}");
+        assert!(
+            !a.overlays.has(Overlay::Find),
+            "{mode:?}: the click opened the row"
+        );
+        assert_eq!(
+            a.docs.files().current(),
+            Some(&root.join(&second)),
+            "{mode:?}"
+        );
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -97,20 +138,37 @@ async fn the_mouse_works_in_every_mode() {
 /// 30 docs that the query `tea` finds in their text, each with two lines of its snippet: each
 /// result takes three rows of the list.
 fn teas() -> Vec<(String, String)> {
-    (0..30).map(|n| (format!("docs/d{n:02}.md"), format!("# Doc {n:02}\n\ntea {n:02} one\n\ntea {n:02} two\n"))).collect()
+    (0..30)
+        .map(|n| {
+            (
+                format!("docs/d{n:02}.md"),
+                format!("# Doc {n:02}\n\ntea {n:02} one\n\ntea {n:02} two\n"),
+            )
+        })
+        .collect()
 }
 
 /// The rows of the whole list, in its order, by what each shows: the path of a result, then the
 /// lines of its snippet.
 fn whole_list(a: &App, root: &Path) -> Vec<String> {
-    let items = a.docs.files().find().items();
-    (0..items.len()).flat_map(|i| [item(a, root, i), items[i].snippets[0].text.clone(), items[i].snippets[1].text.clone()]).collect()
+    let items = a.docs.find().items();
+    (0..items.len())
+        .flat_map(|i| {
+            [
+                item(a, root, i),
+                items[i].snippets[0].text.clone(),
+                items[i].snippets[1].text.clone(),
+            ]
+        })
+        .collect()
 }
 
 /// The rows of the whole list that the screen shows, by their place in it.
 fn visible(a: &mut App, whole: &[String]) -> Vec<usize> {
     let rows = list_rows(a);
-    rows.iter().filter_map(|r| whole.iter().position(|w| r.contains(w.as_str()))).collect()
+    rows.iter()
+        .filter_map(|r| whole.iter().position(|w| r.contains(w.as_str())))
+        .collect()
 }
 
 // FIND-80, FIND-81: a result with the lines of its snippet counts by its rows on the screen: a
@@ -119,23 +177,43 @@ fn visible(a: &mut App, whole: &[String]) -> Vec<usize> {
 #[tokio::test]
 async fn a_page_step_skips_no_visible_row() {
     let owned = teas();
-    let files: Vec<(&str, &str)> = owned.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    let files: Vec<(&str, &str)> = owned
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
     let root = repo("find-list-pages", &files);
     let mut a = app(&root);
     panel(&mut a, "tea", 0);
     let whole = whole_list(&a, &root);
     assert_eq!(whole.len(), 90, "{whole:?}");
-    for (code, down) in [(KeyCode::PageDown, true), (KeyCode::PageDown, true), (KeyCode::PageUp, false), (KeyCode::PageUp, false)] {
+    for (code, down) in [
+        (KeyCode::PageDown, true),
+        (KeyCode::PageDown, true),
+        (KeyCode::PageUp, false),
+        (KeyCode::PageUp, false),
+    ] {
         let (before, sel) = (visible(&mut a, &whole), selected(&a));
         key(&mut a, code);
         let after = visible(&mut a, &whole);
-        let (first, last) = (|v: &[usize]| v.iter().min().copied().unwrap_or(0), |v: &[usize]| v.iter().max().copied().unwrap_or(0));
+        let (first, last) = (
+            |v: &[usize]| v.iter().min().copied().unwrap_or(0),
+            |v: &[usize]| v.iter().max().copied().unwrap_or(0),
+        );
         let moved = selected(&a).abs_diff(sel);
-        assert!(moved > 1, "{code:?}: a page moves by several results, not {moved}");
+        assert!(
+            moved > 1,
+            "{code:?}: a page moves by several results, not {moved}"
+        );
         if down {
-            assert!(first(&after) <= last(&before) + 1, "{code:?} skipped rows: before {before:?}, after {after:?}");
+            assert!(
+                first(&after) <= last(&before) + 1,
+                "{code:?} skipped rows: before {before:?}, after {after:?}"
+            );
         } else {
-            assert!(last(&after) + 1 >= first(&before), "{code:?} skipped rows: before {before:?}, after {after:?}");
+            assert!(
+                last(&after) + 1 >= first(&before),
+                "{code:?} skipped rows: before {before:?}, after {after:?}"
+            );
         }
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -145,14 +223,25 @@ async fn a_page_step_skips_no_visible_row() {
 // the rows that the list shows.
 #[tokio::test]
 async fn a_page_of_one_row_results_is_the_rows_of_the_list() {
-    let owned: Vec<(String, String)> = (0..60).map(|n| (format!("src/f{n:02}.rs"), "fn f() {}\n".to_string())).collect();
-    let files: Vec<(&str, &str)> = owned.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    let owned: Vec<(String, String)> = (0..60)
+        .map(|n| (format!("src/f{n:02}.rs"), "fn f() {}\n".to_string()))
+        .collect();
+    let files: Vec<(&str, &str)> = owned
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
     let root = repo("find-list-rows", &files);
     let mut a = app(&root);
     panel(&mut a, "src", 1);
-    assert_eq!(a.docs.files().find().mode(), FindMode::Code);
-    let shown = list_rows(&mut a).iter().filter(|r| r.contains("src/f")).count();
-    assert!(shown > 5 && shown < 60, "the list shows a part of the results: {shown}");
+    assert_eq!(a.docs.find().mode(), FindMode::Code);
+    let shown = list_rows(&mut a)
+        .iter()
+        .filter(|r| r.contains("src/f"))
+        .count();
+    assert!(
+        shown > 5 && shown < 60,
+        "the list shows a part of the results: {shown}"
+    );
     key(&mut a, KeyCode::PageDown);
     assert_eq!(selected(&a), shown, "a page of the rows on the screen");
     key(&mut a, KeyCode::PageUp);
@@ -164,10 +253,14 @@ async fn a_page_of_one_row_results_is_the_rows_of_the_list() {
 /// `settings` of `[find]`.
 fn with_more(name: &str, files: &[(&str, &str)], settings: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, files);
-    std::fs::write(root.join("zendo-config.toml"), format!("[find]\n{settings}")).unwrap();
+    std::fs::write(
+        root.join("zendo-config.toml"),
+        format!("[find]\n{settings}"),
+    )
+    .unwrap();
     let mut a = app(&root);
     panel(&mut a, "zebra", 0);
-    assert!(a.docs.files().find().more(), "the row that searches more");
+    assert!(a.docs.find().more(), "the row that searches more");
     (root, a)
 }
 
@@ -183,11 +276,15 @@ fn click_more(a: &mut App) {
 // `enter` does, and opens no file.
 #[tokio::test]
 async fn a_click_on_the_more_row_in_dir_adds_the_next_page() {
-    let files = [("a.md", "# A\n\nzebra\n"), ("b.md", "# B\n\nzebra\n"), ("c.md", "# C\n\nzebra\n")];
+    let files = [
+        ("a.md", "# A\n\nzebra\n"),
+        ("b.md", "# B\n\nzebra\n"),
+        ("c.md", "# C\n\nzebra\n"),
+    ];
     let (root, mut a) = with_more("find-list-more-dir", &files, "sort = \"dir\"\npage = 2\n");
-    assert_eq!(a.docs.files().find().items().len(), 2);
+    assert_eq!(a.docs.find().items().len(), 2);
     click_more(&mut a);
-    assert_eq!(a.docs.files().find().items().len(), 3, "the next page");
+    assert_eq!(a.docs.find().items().len(), 3, "the next page");
     assert!(a.overlays.has(Overlay::Find), "no file opens");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -196,10 +293,14 @@ async fn a_click_on_the_more_row_in_dir_adds_the_next_page() {
 // dir, as `enter` does.
 #[tokio::test]
 async fn a_click_on_the_more_row_in_rank_switches_to_dir() {
-    let files = [("zebra-a.md", "# A\n"), ("zebra-b.md", "# B\n"), ("zebra-c.md", "# C\n")];
+    let files = [
+        ("zebra-a.md", "# A\n"),
+        ("zebra-b.md", "# B\n"),
+        ("zebra-c.md", "# C\n"),
+    ];
     let (root, mut a) = with_more("find-list-more-rank", &files, "rank_by_path = 2\n");
     click_more(&mut a);
-    assert_eq!(a.docs.files().find().order(), zendo::docs::find_rules::Order::Dir);
+    assert_eq!(a.docs.find().order(), zendo::docs::find_rules::Order::Dir);
     assert!(a.overlays.has(Overlay::Find), "no file opens");
     let _ = std::fs::remove_dir_all(&root);
 }

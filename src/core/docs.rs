@@ -8,8 +8,10 @@ use crate::core::app::{Files, Writer};
 /// The models of the docs group.
 #[derive(Default)]
 pub struct Docs {
-    /// The documents and the open one, the file tree, the find panel, the questions about a file.
+    /// The documents and the open one, the file tree, the questions about a file.
     files: Files,
+    /// `alt-/`: the find panel and the recent files (FIND-1).
+    find: crate::core::find::Find,
     /// The note pane and the float: the draft in the editor and its view (the read cursor, the
     /// selection, the scroll), the float, the mark of "say it here".
     writer: Writer,
@@ -39,7 +41,7 @@ pub enum Msg {
     Files(crate::core::app::FilesMsg),
     Editor(crate::core::editor::Msg),
     Reader(crate::core::editor::read::Msg),
-    Find(crate::core::app::FindMsg),
+    Find(crate::core::find::Msg),
     Tree(crate::core::app::TreeMsg),
     Work(crate::core::work::Msg),
     Writes(crate::core::writes::Msg),
@@ -88,10 +90,13 @@ pub enum News {
     /// What the runtime tells the work: a diff of the delta pane, the text of its changes, or the
     /// text of its base (WORK-8, WORK-14).
     Work(crate::core::work::News),
+    /// What the runtime tells the find panel: the answers of its worker, the titles of files, the
+    /// file of its preview (FIND-36).
+    Find(crate::core::find::News),
 }
 
 /// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub enum Cmd {
     /// A command of the backups that wait (WRITE-23).
     Conflicts(crate::core::conflicts::Cmd),
@@ -105,6 +110,9 @@ pub enum Cmd {
     /// A command of the editor: the room of a first save, the message of an annotation (BUDGET-1,
     /// DOC-23).
     Editor(crate::core::editor::Cmd),
+    /// A command of the find panel: for its worker, the titles of files, the file of its preview
+    /// (ADR 0017, FIND-3).
+    Find(crate::core::find::Cmd),
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -116,7 +124,8 @@ pub enum Out {
     Files(crate::core::app::Effect),
     /// What the editor and its read view tell (COMP-3).
     Editor(crate::core::editor::Out),
-    Find(crate::core::app::FindOut),
+    /// What the find panel tells (COMP-3).
+    Find(crate::core::find::Out),
     Tree(crate::core::app::TreeOut),
     Work(crate::core::work::Out),
     Writes(crate::core::writes::Out),
@@ -163,6 +172,24 @@ fn editor_said(out: crate::core::editor::Out) -> Out {
     }
 }
 
+/// What the find panel tells: a command goes on as a command of the group, and what a key did in
+/// its query as the words of a field.
+fn find_said(out: crate::core::find::Out) -> Out {
+    match out {
+        crate::core::find::Out::Do(ask) => Out::Do(Cmd::Find(ask)),
+        crate::core::find::Out::Typed(typed) => Out::Typed(typed),
+        out => Out::Find(out),
+    }
+}
+
+/// A key or a paste in the query of the find panel, as its message.
+fn field_of_find(msg: FieldMsg) -> crate::core::find::Msg {
+    match msg {
+        FieldMsg::Key { act, key } => crate::core::find::Msg::Key { act, key },
+        FieldMsg::Paste(text) => crate::core::find::Msg::Paste(text),
+    }
+}
+
 /// What the tree tells: a scan goes on as a command.
 fn tree_said(out: crate::core::app::TreeOut) -> Out {
     match out {
@@ -177,9 +204,14 @@ impl Docs {
         Docs { files, ..Docs::default() }
     }
 
-    /// The documents and the open one, the file tree, the find panel, the questions about a file.
+    /// The documents and the open one, the file tree, the questions about a file.
     pub fn files(&self) -> &Files {
         &self.files
+    }
+
+    /// The find panel and the recent files (FIND-1).
+    pub fn find(&self) -> &crate::core::find::Find {
+        &self.find
     }
 
     /// The note pane and the float.
@@ -340,6 +372,7 @@ impl Docs {
             Msg::News(News::Tabs(news), _) => self.update(Msg::Tabs(crate::core::tabs::Msg::News(news))),
             Msg::News(News::Writes(news), at) => loads::writes_news(self, news, at),
             Msg::News(News::Work(news), _) => self.update(Msg::Work(crate::core::work::Msg::News(news))),
+            Msg::News(News::Find(news), _) => self.update(Msg::Find(crate::core::find::Msg::News(news))),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -357,10 +390,11 @@ impl Docs {
             Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path, done })) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),
+            Msg::Field { at: FieldAt::Find, msg } => self.find.update(field_of_find(msg)).into_iter().map(find_said).collect(),
             Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => crate::core::app::files_tree::update(&mut self.files, msg).into_iter().map(tree_said).collect(),
-            Msg::Find(msg) => crate::core::app::files_find::update(&mut self.files, msg).into_iter().map(Out::Find).collect(),
+            Msg::Find(msg) => self.find.update(msg).into_iter().map(find_said).collect(),
             Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),
             Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(editor_said).collect(),
         }

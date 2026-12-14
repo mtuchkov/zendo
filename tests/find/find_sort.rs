@@ -3,9 +3,12 @@
 
 use crate::common;
 use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use std::path::Path;
-use zendo::core::app::{FindMode, Focus};
+use zendo::core::app::Focus;
+use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {
@@ -21,14 +24,22 @@ fn open(a: &mut App, root: &Path, rel: &str) {
 
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs.files().find().items().iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
+    a.docs
+        .find()
+        .items()
+        .iter()
+        .map(|i| i.path.strip_prefix(root).unwrap().display().to_string())
+        .collect()
 }
 
 // FIND-61: rank cuts the matches by path of a mode after the sort, so a recent file whose path
 // sorts after the limit still comes first, and the mode shows no more rows than the limit.
 #[tokio::test]
 async fn a_recent_file_is_not_cut_before_the_sort() {
-    let names: Vec<String> = (0..60).map(|i| format!("docs/a{i:02}.md")).chain(["docs/z.md".to_string()]).collect();
+    let names: Vec<String> = (0..60)
+        .map(|i| format!("docs/a{i:02}.md"))
+        .chain(["docs/z.md".to_string()])
+        .collect();
     let files: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "# A file\n")).collect();
     let root = repo("find-sort-cut", &files);
     let mut a = app(&root);
@@ -38,9 +49,17 @@ async fn a_recent_file_is_not_cut_before_the_sort() {
     typ(&mut a, "md");
     a.settle_find();
     let list = listed(&a, &root);
-    assert_eq!(list.get(..2), Some(&["docs/a59.md".to_string(), "docs/z.md".to_string()][..]), "the recent files first, also after the limit of the paths");
+    assert_eq!(
+        list.get(..2),
+        Some(&["docs/a59.md".to_string(), "docs/z.md".to_string()][..]),
+        "the recent files first, also after the limit of the paths"
+    );
     let rest: Vec<String> = (0..48).map(|i| format!("docs/a{i:02}.md")).collect();
-    assert_eq!(list.get(2..), Some(&rest[..]), "then by path, and the limit of the matches by path cuts the rest");
+    assert_eq!(
+        list.get(2..),
+        Some(&rest[..]),
+        "then by path, and the limit of the matches by path cuts the rest"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -49,7 +68,10 @@ async fn a_recent_file_is_not_cut_before_the_sort() {
 #[tokio::test]
 async fn a_file_that_is_not_text_takes_no_place_of_the_limit() {
     let names: Vec<String> = (0..51).map(|i| format!("src/c{i:02}.rs")).collect();
-    let mut files: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "fn main() {}\n")).collect();
+    let mut files: Vec<(&str, &str)> = names
+        .iter()
+        .map(|n| (n.as_str(), "fn main() {}\n"))
+        .collect();
     files.push(("src/a.bin", "\0\0binary\0"));
     let root = repo("find-sort-binary", &files);
     let mut a = app(&root);
@@ -58,7 +80,11 @@ async fn a_file_that_is_not_text_takes_no_place_of_the_limit() {
     typ(&mut a, "src");
     a.settle_find();
     let want: Vec<String> = (0..50).map(|i| format!("src/c{i:02}.rs")).collect();
-    assert_eq!(listed(&a, &root), want, "the binary file is no row and takes no place");
+    assert_eq!(
+        listed(&a, &root),
+        want,
+        "the binary file is no row and takes no place"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -67,7 +93,10 @@ async fn a_file_that_is_not_text_takes_no_place_of_the_limit() {
 #[tokio::test]
 async fn only_the_files_within_the_limit_ask_for_their_title() {
     let names: Vec<String> = (0..120).map(|i| format!("src/c{i:03}.rs")).collect();
-    let files: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "fn main() {}\n")).collect();
+    let files: Vec<(&str, &str)> = names
+        .iter()
+        .map(|n| (n.as_str(), "fn main() {}\n"))
+        .collect();
     let root = repo("find-sort-asked", &files);
     let mut a = app(&root);
     alt(&mut a, '/');
@@ -75,9 +104,18 @@ async fn only_the_files_within_the_limit_ask_for_their_title() {
     typ(&mut a, "src");
     a.settle_find();
     assert_eq!(listed(&a, &root).len(), 50);
-    let asked: Vec<String> = a.docs.files().find().asked().iter().map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect();
+    let asked: Vec<String> = a
+        .docs
+        .find()
+        .asked()
+        .iter()
+        .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
+        .collect();
     let want: Vec<String> = (0..50).map(|i| format!("src/c{i:03}.rs")).collect();
-    assert_eq!(asked, want, "the files within the limit ask, and no file after it");
+    assert_eq!(
+        asked, want,
+        "the files within the limit ask, and no file after it"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -91,7 +129,10 @@ fn with_settings(name: &str, files: &[(&str, &str)], settings: &str) -> (std::pa
 
 /// The line of the screen with the query and its buttons.
 fn query_line(a: &mut App) -> String {
-    draw(a, 140, 40).into_iter().find(|r| r.contains("[.*]")).unwrap_or_default()
+    draw(a, 140, 40)
+        .into_iter()
+        .find(|r| r.contains("[.*]"))
+        .unwrap_or_default()
 }
 
 /// The order that the button after `[.*]` shows.
@@ -108,18 +149,26 @@ fn button(a: &mut App) -> &'static str {
 fn click_order(a: &mut App) {
     draw(a, 140, 40);
     let r = a.screen().find_order().expect("the order button");
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 1, row: r.y, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: r.x + 1,
+        row: r.y,
+        modifiers: KeyModifiers::NONE,
+    });
 }
 
 fn to_mode(a: &mut App, m: FindMode) {
-    while a.docs.files().find().mode() != m {
+    while a.docs.find().mode() != m {
         key(a, KeyCode::Tab);
     }
 }
 
 /// The mode row of the panel.
 fn mode_row(a: &mut App) -> String {
-    draw(a, 140, 40).into_iter().find(|r| r.contains("Notes") && r.contains("All")).unwrap_or_default()
+    draw(a, 140, 40)
+        .into_iter()
+        .find(|r| r.contains("Notes") && r.contains("All"))
+        .unwrap_or_default()
 }
 
 // FIND-59, FIND-60: the open takes the order of the settings; a click on the button and
@@ -127,21 +176,32 @@ fn mode_row(a: &mut App) -> String {
 // keep it; the next open takes the settings again.
 #[tokio::test]
 async fn the_order_button_switches_and_selects_the_first_row() {
-    let files = [("b.md", "# B\n\nzebra\n\nzebra\n"), ("a/c.md", "# C\n\nzebra\n")];
+    let files = [
+        ("b.md", "# B\n\nzebra\n\nzebra\n"),
+        ("a/c.md", "# C\n\nzebra\n"),
+    ];
     let (root, mut a) = with_settings("find-sort-button", &files, "[find]\nsort = \"dir\"\n");
     alt(&mut a, '/');
     typ(&mut a, "zebra");
     a.settle_find();
     assert_eq!(button(&mut a), "dir");
-    assert_eq!(listed(&a, &root), vec!["a/c.md", "b.md"], "the order of the paths");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["a/c.md", "b.md"],
+        "the order of the paths"
+    );
     key(&mut a, KeyCode::Down);
-    assert_eq!(a.docs.files().find().sel(), 1);
+    assert_eq!(a.docs.find().sel(), 1);
     click_order(&mut a);
-    assert!(a.docs.files().find().running(), "the search runs again");
+    assert!(a.docs.find().running(), "the search runs again");
     a.settle_find();
     assert_eq!(button(&mut a), "rank");
-    assert_eq!(listed(&a, &root), vec!["b.md", "a/c.md"], "the most hits first");
-    assert_eq!(a.docs.files().find().sel(), 0, "the first row");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["b.md", "a/c.md"],
+        "the most hits first"
+    );
+    assert_eq!(a.docs.find().sel(), 0, "the first row");
     typ(&mut a, " ");
     a.settle_find();
     assert_eq!(button(&mut a), "rank", "the query keeps the order");
@@ -162,7 +222,13 @@ async fn the_order_button_switches_and_selects_the_first_row() {
 /// `limits` in `[find]`.
 fn limited_by(name: &str, limits: &str) -> (std::path::PathBuf, App) {
     let five = "# B\n\nzebra\n\nzebra\n\nzebra\n\nzebra\n\nzebra\n";
-    let files = [("zebra-a.md", "# A\n"), ("zebra-b.md", five), ("zebra-z.md", "# Z\n"), ("x.md", "# X\n\nzebra\n\nzebra\n\nzebra\n"), ("y.md", "# Y\n\nzebra\n")];
+    let files = [
+        ("zebra-a.md", "# A\n"),
+        ("zebra-b.md", five),
+        ("zebra-z.md", "# Z\n"),
+        ("x.md", "# X\n\nzebra\n\nzebra\n\nzebra\n"),
+        ("y.md", "# Y\n\nzebra\n"),
+    ];
     let (root, mut a) = with_settings(name, &files, &format!("[find]\n{limits}"));
     open(&mut a, &root, "zebra-z.md");
     alt(&mut a, '/');
@@ -177,7 +243,7 @@ fn limited(name: &str) -> (std::path::PathBuf, App) {
 
 /// Select the last row of the list.
 fn to_last(a: &mut App) {
-    for _ in 0..a.docs.files().find().items().len() {
+    for _ in 0..a.docs.find().items().len() {
         key(a, KeyCode::Down);
     }
 }
@@ -192,26 +258,46 @@ async fn rank_cuts_after_the_sort() {
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 3+") && row.contains("All 3+"), "{row}");
     let screen = draw(&mut a, 140, 40);
-    assert!(screen.iter().any(|l| l.contains("enter to search more in directory order")), "{screen:#?}");
+    assert!(
+        screen
+            .iter()
+            .any(|l| l.contains("enter to search more in directory order")),
+        "{screen:#?}"
+    );
     to_last(&mut a);
     key(&mut a, KeyCode::Enter);
     a.settle_find();
     assert_eq!(button(&mut a), "dir");
-    assert_eq!(a.docs.files().find().sel(), 0, "the first row");
-    assert_eq!(listed(&a, &root), vec!["x.md", "y.md", "zebra-a.md", "zebra-b.md", "zebra-z.md"], "every match in the order of the paths");
+    assert_eq!(a.docs.find().sel(), 0, "the first row");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["x.md", "y.md", "zebra-a.md", "zebra-b.md", "zebra-z.md"],
+        "every match in the order of the paths"
+    );
     let screen = draw(&mut a, 140, 40);
-    assert!(!screen.iter().any(|l| l.contains("to search more in directory order")), "dir has no limit of rank");
+    assert!(
+        !screen
+            .iter()
+            .any(|l| l.contains("to search more in directory order")),
+        "dir has no limit of rank"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 // FIND-61, FIND-63: the limit of the matches by path alone shows `+` and the row that searches more.
 #[tokio::test]
 async fn a_cut_by_path_alone_shows_more() {
-    let (root, mut a) = limited_by("find-sort-path-cut", "rank_by_path = 2\nrank_by_text = 50\n");
-    assert_eq!(listed(&a, &root), vec!["zebra-z.md", "zebra-a.md", "x.md", "y.md"]);
+    let (root, mut a) = limited_by(
+        "find-sort-path-cut",
+        "rank_by_path = 2\nrank_by_text = 50\n",
+    );
+    assert_eq!(
+        listed(&a, &root),
+        vec!["zebra-z.md", "zebra-a.md", "x.md", "y.md"]
+    );
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 4+") && row.contains("All 4+"), "{row}");
-    assert!(a.docs.files().find().more());
+    assert!(a.docs.find().more());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -219,14 +305,21 @@ async fn a_cut_by_path_alone_shows_more() {
 // zendo has not read, does not make `+`.
 #[tokio::test]
 async fn a_file_of_no_known_text_past_the_limit_is_no_cut() {
-    let (root, mut a) = with_settings("find-sort-png-cut", &[("src/a.rs", "fn main() {}\n"), ("src/b.png", "\u{1}PNG\0\0")], "[find]\nrank_by_path = 1\n");
+    let (root, mut a) = with_settings(
+        "find-sort-png-cut",
+        &[
+            ("src/a.rs", "fn main() {}\n"),
+            ("src/b.png", "\u{1}PNG\0\0"),
+        ],
+        "[find]\nrank_by_path = 1\n",
+    );
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Code);
     typ(&mut a, "src");
     a.settle_find();
     assert_eq!(listed(&a, &root), vec!["src/a.rs"]);
     let row = mode_row(&mut a);
-    assert!(row.contains("Code 1 ") && !a.docs.files().find().more(), "{row}");
+    assert!(row.contains("Code 1 ") && !a.docs.find().more(), "{row}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -234,20 +327,50 @@ async fn a_file_of_no_known_text_past_the_limit_is_no_cut() {
 // those files only; Code, with no file in that page, fills its page on the way to All.
 #[tokio::test]
 async fn dir_lists_one_page_of_the_mode_in_view() {
-    let files = [("a/b.md", "# B\n\nzebra\n"), ("a-c.md", "# C\n\nzebra\n"), ("d.md", "# D\n\nzebra\n"), ("e-zebra.txt", "zebra\n")];
-    let (root, mut a) = with_settings("find-sort-dir-page", &files, "[find]\nsort = \"dir\"\npage = 2\n");
+    let files = [
+        ("a/b.md", "# B\n\nzebra\n"),
+        ("a-c.md", "# C\n\nzebra\n"),
+        ("d.md", "# D\n\nzebra\n"),
+        ("e-zebra.txt", "zebra\n"),
+    ];
+    let (root, mut a) = with_settings(
+        "find-sort-dir-page",
+        &files,
+        "[find]\nsort = \"dir\"\npage = 2\n",
+    );
     alt(&mut a, '/');
     typ(&mut a, "zebra");
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md"], "a page of Docs");
-    let asked: Vec<String> = a.docs.files().find().asked().iter().map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect();
-    assert!(!asked.iter().any(|p| p == "d.md" || p == "e-zebra.txt"), "{asked:?}");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["a/b.md", "a-c.md"],
+        "a page of Docs"
+    );
+    let asked: Vec<String> = a
+        .docs
+        .find()
+        .asked()
+        .iter()
+        .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
+        .collect();
+    assert!(
+        !asked.iter().any(|p| p == "d.md" || p == "e-zebra.txt"),
+        "{asked:?}"
+    );
     to_mode(&mut a, FindMode::Code);
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["e-zebra.txt"], "Code fills its page up to the end");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["e-zebra.txt"],
+        "Code fills its page up to the end"
+    );
     to_mode(&mut a, FindMode::All);
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md", "d.md", "e-zebra.txt"], "All shows every file up to the stop");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["a/b.md", "a-c.md", "d.md", "e-zebra.txt"],
+        "All shows every file up to the stop"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -255,10 +378,17 @@ async fn dir_lists_one_page_of_the_mode_in_view() {
 type Files<'a> = &'a [(&'a str, &'a str)];
 
 /// A repository with `files` and `settings` in its config, and a notes repo outside it with `notes`.
-fn with_notes_repo(name: &str, (files, notes): (Files, Files), settings: &str) -> (std::path::PathBuf, std::path::PathBuf, App) {
+fn with_notes_repo(
+    name: &str,
+    (files, notes): (Files, Files),
+    settings: &str,
+) -> (std::path::PathBuf, std::path::PathBuf, App) {
     let root = repo(name, files);
     std::fs::write(root.join("zendo-config.toml"), settings).unwrap();
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-{name}-repo-{}", zendo::runtime::test_folder::tag())));
+    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-ui-{name}-repo-{}",
+        zendo::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (rel, text) in notes {
@@ -270,7 +400,11 @@ fn with_notes_repo(name: &str, (files, notes): (Files, Files), settings: &str) -
         agent: env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
         agent_env: Default::default(),
         offline: false,
-        notes_repo: Some(zendo::setup::config::NotesRepo { path: dir.clone(), machine: "m".into(), sync_seconds: 15 }),
+        notes_repo: Some(zendo::setup::config::NotesRepo {
+            path: dir.clone(),
+            machine: "m".into(),
+            sync_seconds: 15,
+        }),
         notes_off: None,
         user_config: root.join("zendo-config.toml"),
         programs: Default::default(),
@@ -283,14 +417,30 @@ fn with_notes_repo(name: &str, (files, notes): (Files, Files), settings: &str) -
 // have the same path to sort by, and both show.
 #[tokio::test]
 async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
-    let (root, notes, mut a) = with_notes_repo("find-sort-dir-notes", (&[("notes/x-zebra.md", "# Doc\n")], &[("x-zebra.md", "# Note\n")]), "[find]\nsort = \"dir\"\n");
+    let (root, notes, mut a) = with_notes_repo(
+        "find-sort-dir-notes",
+        (
+            &[("notes/x-zebra.md", "# Doc\n")],
+            &[("x-zebra.md", "# Note\n")],
+        ),
+        "[find]\nsort = \"dir\"\n",
+    );
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::All);
     typ(&mut a, "zebra");
     a.settle_find();
-    let got: Vec<std::path::PathBuf> = a.docs.files().find().items().iter().map(|i| i.path.clone()).collect();
+    let got: Vec<std::path::PathBuf> = a
+        .docs
+        .find()
+        .items()
+        .iter()
+        .map(|i| i.path.clone())
+        .collect();
     assert_eq!(got.len(), 2, "{got:?}");
-    assert!(got.contains(&root.join("notes/x-zebra.md")) && got.contains(&notes.join("x-zebra.md")), "{got:?}");
+    assert!(
+        got.contains(&root.join("notes/x-zebra.md")) && got.contains(&notes.join("x-zebra.md")),
+        "{got:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
 }
@@ -299,20 +449,43 @@ async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
 // the matches by path, as a recent file of the repository does.
 #[tokio::test]
 async fn a_recent_note_of_the_notes_repo_comes_first() {
-    let (root, notes, mut a) = with_notes_repo("find-sort-recent-note", (&[("docs/x.md", "# X\n")], &[("a-zebra.md", "# A\n"), ("b-zebra.md", "# B\n")]), "");
+    let (root, notes, mut a) = with_notes_repo(
+        "find-sort-recent-note",
+        (
+            &[("docs/x.md", "# X\n")],
+            &[("a-zebra.md", "# A\n"), ("b-zebra.md", "# B\n")],
+        ),
+        "",
+    );
     // The start can show a note, which counts as seen: b-zebra.md is opened last, after a-zebra.md.
     for name in ["a-zebra.md", "b-zebra.md"] {
         a.focus_on(Focus::Note);
         a.open_file(notes.join(name));
         a.tick();
     }
-    until(&mut a, "the note is the most recent file", |a| a.state.recent.first().is_some_and(|o| o.path.ends_with("b-zebra.md"))).await;
+    until(&mut a, "the note is the most recent file", |a| {
+        a.state
+            .recent
+            .first()
+            .is_some_and(|o| o.path.ends_with("b-zebra.md"))
+    })
+    .await;
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Notes);
     typ(&mut a, "zebra");
     a.settle_find();
-    let got: Vec<std::path::PathBuf> = a.docs.files().find().items().iter().map(|i| i.path.clone()).collect();
-    assert_eq!(got, [notes.join("b-zebra.md"), notes.join("a-zebra.md")], "the recent note first");
+    let got: Vec<std::path::PathBuf> = a
+        .docs
+        .find()
+        .items()
+        .iter()
+        .map(|i| i.path.clone())
+        .collect();
+    assert_eq!(
+        got,
+        [notes.join("b-zebra.md"), notes.join("a-zebra.md")],
+        "the recent note first"
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
 }
@@ -324,11 +497,21 @@ async fn a_more_row_opens_no_file() {
     draw(&mut a, 140, 40);
     to_last(&mut a);
     draw(&mut a, 140, 40);
-    assert!(a.docs.files().find().preview_rows().is_none() && a.docs.files().find().preview().is_none(), "no preview");
+    assert!(
+        a.docs.find().preview_rows().is_none() && a.docs.find().preview().is_none(),
+        "no preview"
+    );
     key(&mut a, KeyCode::Enter);
     a.settle_find();
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "the panel stays open");
-    assert_eq!(a.docs.files().current(), Some(&root.join("zebra-z.md")), "no file opens");
+    assert!(
+        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        "the panel stays open"
+    );
+    assert_eq!(
+        a.docs.files().current(),
+        Some(&root.join("zebra-z.md")),
+        "no file opens"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -336,16 +519,30 @@ async fn a_more_row_opens_no_file() {
 // there.
 #[tokio::test]
 async fn the_tree_filter_has_no_order_button() {
-    let root = repo("find-sort-tree-filter", &[("docs/a-1.md", "# A\n"), ("docs/b-2.md", "# B\n")]);
+    let root = repo(
+        "find-sort-tree-filter",
+        &[("docs/a-1.md", "# A\n"), ("docs/b-2.md", "# B\n")],
+    );
     let mut a = app(&root);
     alt(&mut a, 'b');
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('`'));
     typ(&mut a, "a-");
     let line = query_line(&mut a);
-    assert!(!line.contains("[rank]") && !line.contains("[dir]"), "{line}");
+    assert!(
+        !line.contains("[rank]") && !line.contains("[dir]"),
+        "{line}"
+    );
     assert!(a.screen().find_order().is_none(), "no button to click");
-    let rows = |a: &App| a.docs.files().tree().rows().iter().map(|r| r.rel.display().to_string()).collect::<Vec<_>>();
+    let rows = |a: &App| {
+        a.docs
+            .files()
+            .tree()
+            .rows()
+            .iter()
+            .map(|r| r.rel.display().to_string())
+            .collect::<Vec<_>>()
+    };
     let before = rows(&a);
     alt(&mut a, 's');
     assert!(a.docs.files().filtering(), "the filter stays");
@@ -358,18 +555,36 @@ async fn the_tree_filter_has_no_order_button() {
 // this before the order button came.
 #[tokio::test]
 async fn all_shows_the_first_row_of_a_file() {
-    let files = [("zebra.md", "# Z\n\nzebra\n"), ("x.md", "# X\n\nzebra\n\nzebra\n\nzebra\n")];
-    let (root, mut a) = with_settings("find-sort-all-first", &files, "[find.code]\ninclude = { glob = [\"z*.md\"] }\n");
+    let files = [
+        ("zebra.md", "# Z\n\nzebra\n"),
+        ("x.md", "# X\n\nzebra\n\nzebra\n\nzebra\n"),
+    ];
+    let (root, mut a) = with_settings(
+        "find-sort-all-first",
+        &files,
+        "[find.code]\ninclude = { glob = [\"z*.md\"] }\n",
+    );
     alt(&mut a, '/');
     typ(&mut a, "zebra");
     a.settle_find();
     to_mode(&mut a, FindMode::Code);
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["zebra.md"], "the file is in Code too");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["zebra.md"],
+        "the file is in Code too"
+    );
     to_mode(&mut a, FindMode::All);
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["zebra.md", "x.md"], "one row, by path first");
-    assert!(a.docs.files().find().items()[0].snippets.is_empty(), "the row by path shows no text");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["zebra.md", "x.md"],
+        "one row, by path first"
+    );
+    assert!(
+        a.docs.find().items()[0].snippets.is_empty(),
+        "the row by path shows no text"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -377,18 +592,33 @@ async fn all_shows_the_first_row_of_a_file() {
 // the matches in its text.
 #[tokio::test]
 async fn a_dir_row_marks_the_path_and_shows_the_text() {
-    let files = [("a/b.md", "# B\n\nzebra\n"), ("a-c.md", "# C\n\nzebra\n"), ("zebra.md", "# Z\n\nzebra 1\n\nzebra 2\n\nzebra 3\n")];
+    let files = [
+        ("a/b.md", "# B\n\nzebra\n"),
+        ("a-c.md", "# C\n\nzebra\n"),
+        ("zebra.md", "# Z\n\nzebra 1\n\nzebra 2\n\nzebra 3\n"),
+    ];
     let (root, mut a) = with_settings("find-sort-dir-row", &files, "[find]\nsort = \"dir\"\n");
     alt(&mut a, '/');
     typ(&mut a, "zebra");
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md", "zebra.md"], "the order of the paths, folder by folder");
-    let items = a.docs.files().find().items();
-    assert!(items[0].path_hits.is_empty() && items[0].snippets.len() == 1, "a match in the text only");
+    assert_eq!(
+        listed(&a, &root),
+        vec!["a/b.md", "a-c.md", "zebra.md"],
+        "the order of the paths, folder by folder"
+    );
+    let items = a.docs.find().items();
+    assert!(
+        items[0].path_hits.is_empty() && items[0].snippets.len() == 1,
+        "a match in the text only"
+    );
     assert_eq!(items[2].path_hits, vec![(0, 5)], "the match in the path");
     assert_eq!(items[2].snippets.len(), 2, "up to two lines of the text");
     let screen = draw(&mut a, 140, 40);
-    assert!(screen.iter().any(|l| l.contains("zebra 1")) && !screen.iter().any(|l| l.contains("zebra 3")), "{screen:#?}");
+    assert!(
+        screen.iter().any(|l| l.contains("zebra 1"))
+            && !screen.iter().any(|l| l.contains("zebra 3")),
+        "{screen:#?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -408,16 +638,28 @@ async fn the_buttons_fit_a_narrow_panel() {
             assert!(regex.is_some() && order.is_some(), "40: both buttons");
         }
         // A line with no room has no button.
-        let Some(y) = regex.or(order).map(|r| usize::from(r.y)) else { continue };
+        let Some(y) = regex.or(order).map(|r| usize::from(r.y)) else {
+            continue;
+        };
         let line: Vec<char> = lines[y].chars().collect();
-        let slash = line.iter().position(|c| *c == '/').unwrap_or_else(|| panic!("{w}: the prompt is covered: {:?}", lines[y]));
+        let slash = line
+            .iter()
+            .position(|c| *c == '/')
+            .unwrap_or_else(|| panic!("{w}: the prompt is covered: {:?}", lines[y]));
         for r in [regex, order].into_iter().flatten() {
-            assert!(usize::from(r.x) > slash + 1 && r.right() <= w, "{w}: {r:?} covers the prompt or leaves the line: {:?}", lines[y]);
+            assert!(
+                usize::from(r.x) > slash + 1 && r.right() <= w,
+                "{w}: {r:?} covers the prompt or leaves the line: {:?}",
+                lines[y]
+            );
         }
         if let (Some(r), Some(o)) = (regex, order) {
             assert!(r.right() < o.x, "{w}: the buttons overlap: {:?}", lines[y]);
         }
     }
-    assert!(only_regex, "a width with room for [.*] only shows [.*] without the order button");
+    assert!(
+        only_regex,
+        "a width with room for [.*] only shows [.*] without the order button"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

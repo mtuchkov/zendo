@@ -5,7 +5,8 @@ use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use zendo::core::app::{FindMode, Focus};
+use zendo::core::app::Focus;
+use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {
@@ -14,19 +15,24 @@ fn alt(a: &mut App, c: char) {
 
 /// The paths of the list, without the config of the test app, which is in the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    let paths = a.docs.files().find().items().iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string());
+    let paths = a
+        .docs
+        .find()
+        .items()
+        .iter()
+        .map(|i| i.path.strip_prefix(root).unwrap().display().to_string());
     paths.filter(|p| p != "zendo-config.toml").collect()
 }
 
 fn to_mode(a: &mut App, m: FindMode) {
-    while a.docs.files().find().mode() != m {
+    while a.docs.find().mode() != m {
         key(a, KeyCode::Tab);
     }
 }
 
 /// Replace the query with `q` and wait for the search.
 fn query(a: &mut App, q: &str) {
-    while !a.docs.files().find().query().is_empty() {
+    while !a.docs.find().query().is_empty() {
         key(a, KeyCode::Backspace);
     }
     typ(a, q);
@@ -46,13 +52,24 @@ fn with_rules(name: &str, files: &[(&str, &str)], rules: &str) -> (std::path::Pa
 #[tokio::test]
 async fn include_and_exclude_change_a_mode() {
     let rules = "[find.code]\ninclude = { ext = [\"avsc\"] }\nexclude = { glob = [\"gen/**\"] }\n";
-    let (root, mut a) = with_rules("find-rules-mode", &[("s.avsc", "zebra\n"), ("gen/g.rs", "zebra\n")], rules);
+    let (root, mut a) = with_rules(
+        "find-rules-mode",
+        &[("s.avsc", "zebra\n"), ("gen/g.rs", "zebra\n")],
+        rules,
+    );
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "zebra");
-    assert_eq!(listed(&a, &root), ["s.avsc"], "the include by text, not the excluded file");
+    assert_eq!(
+        listed(&a, &root),
+        ["s.avsc"],
+        "the include by text, not the excluded file"
+    );
     query(&mut a, "g.rs");
-    assert!(listed(&a, &root).is_empty(), "the excluded file not by path either");
+    assert!(
+        listed(&a, &root).is_empty(),
+        "the excluded file not by path either"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -60,7 +77,16 @@ async fn include_and_exclude_change_a_mode() {
 #[tokio::test]
 async fn a_global_exclude_hides_a_file_in_every_mode() {
     let rules = "[find]\nexclude = { glob = [\"vendor/**\"] }\n";
-    let (root, mut a) = with_rules("find-rules-global", &[("vendor/v.md", "# V\n\nzebra\n"), ("vendor/v.rs", "zebra\n"), ("docs/a.md", "# A\n"), ("docs/b.md", "# B\n\nzebra vendor\n")], rules);
+    let (root, mut a) = with_rules(
+        "find-rules-global",
+        &[
+            ("vendor/v.md", "# V\n\nzebra\n"),
+            ("vendor/v.rs", "zebra\n"),
+            ("docs/a.md", "# A\n"),
+            ("docs/b.md", "# B\n\nzebra vendor\n"),
+        ],
+        rules,
+    );
     for f in ["vendor/v.md", "docs/a.md"] {
         a.focus_on(Focus::Note);
         a.open_file(root.join(f));
@@ -69,12 +95,25 @@ async fn a_global_exclude_hides_a_file_in_every_mode() {
     alt(&mut a, '/');
     a.settle_find();
     query(&mut a, "zebra");
-    assert_eq!(listed(&a, &root), ["docs/b.md"], "a file that no rule names shows");
-    for m in [FindMode::Docs, FindMode::Code, FindMode::All, FindMode::Notes] {
+    assert_eq!(
+        listed(&a, &root),
+        ["docs/b.md"],
+        "a file that no rule names shows"
+    );
+    for m in [
+        FindMode::Docs,
+        FindMode::Code,
+        FindMode::All,
+        FindMode::Notes,
+    ] {
         to_mode(&mut a, m);
         for q in ["", "zebra", "vendor"] {
             query(&mut a, q);
-            assert!(listed(&a, &root).iter().all(|p| !p.starts_with("vendor/")), "{m:?} {q:?}: {:?}", listed(&a, &root));
+            assert!(
+                listed(&a, &root).iter().all(|p| !p.starts_with("vendor/")),
+                "{m:?} {q:?}: {:?}",
+                listed(&a, &root)
+            );
         }
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -85,7 +124,11 @@ async fn a_global_exclude_hides_a_file_in_every_mode() {
 #[tokio::test]
 async fn a_file_in_two_modes_shows_in_each_and_once_in_all() {
     let rules = "[find.code]\ninclude = { glob = [\"docs/api.md\"] }\n";
-    let (root, mut a) = with_rules("find-rules-two", &[("docs/api.md", "# API\n\nzebra\n"), ("docs/b.md", "# B\n")], rules);
+    let (root, mut a) = with_rules(
+        "find-rules-two",
+        &[("docs/api.md", "# API\n\nzebra\n"), ("docs/b.md", "# B\n")],
+        rules,
+    );
     alt(&mut a, '/');
     for q in ["zebra", "api"] {
         query(&mut a, q);
@@ -103,11 +146,24 @@ async fn a_file_in_two_modes_shows_in_each_and_once_in_all() {
 #[tokio::test]
 async fn the_first_rule_wins() {
     let rules = "[find]\nexclude = { ext = [\"lock\"] }\n[find.code]\ninclude = { ext = [\"lock\", \"avsc\", \"dat\"] }\nexclude = { ext = [\"avsc\"] }\n";
-    let (root, mut a) = with_rules("find-rules-order", &[("a.lock", "zebra\n"), ("b.avsc", "zebra\n"), ("c.rs", "zebra\n"), ("d.dat", "zebra\n")], rules);
+    let (root, mut a) = with_rules(
+        "find-rules-order",
+        &[
+            ("a.lock", "zebra\n"),
+            ("b.avsc", "zebra\n"),
+            ("c.rs", "zebra\n"),
+            ("d.dat", "zebra\n"),
+        ],
+        rules,
+    );
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "zebra");
-    assert_eq!(listed(&a, &root), ["c.rs", "d.dat"], "the include of d.dat, not a.lock or b.avsc");
+    assert_eq!(
+        listed(&a, &root),
+        ["c.rs", "d.dat"],
+        "the include of d.dat, not a.lock or b.avsc"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -116,29 +172,66 @@ async fn the_first_rule_wins() {
 #[tokio::test]
 async fn a_rule_matches_a_long_extension_and_a_note() {
     let rules = "[find.code]\nexclude = { ext = [\"pb.txt\"], glob = [\"*.rs\"] }\n";
-    let (root, mut a) = with_rules("find-rules-match", &[("a.pb.txt", "x\n"), ("b.txt", "x\n"), ("top.rs", "x\n"), ("src/deep.rs", "x\n")], rules);
+    let (root, mut a) = with_rules(
+        "find-rules-match",
+        &[
+            ("a.pb.txt", "x\n"),
+            ("b.txt", "x\n"),
+            ("top.rs", "x\n"),
+            ("src/deep.rs", "x\n"),
+        ],
+        rules,
+    );
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Code);
     query(&mut a, ".");
-    assert_eq!(listed(&a, &root), ["b.txt", "src/deep.rs"], "`*` stays in one folder");
+    assert_eq!(
+        listed(&a, &root),
+        ["b.txt", "src/deep.rs"],
+        "`*` stays in one folder"
+    );
     let _ = std::fs::remove_dir_all(&root);
     // A note of a notes repo outside the repository.
     let root = repo("find-rules-match-notes", &[("docs/a.md", "# A\n")]);
-    std::fs::write(root.join("zendo-config.toml"), "[find.notes]\nexclude = { glob = [\"notes/x/**\"] }\n").unwrap();
-    let notes = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-find-rules-notes-{}", zendo::runtime::test_folder::tag())));
+    std::fs::write(
+        root.join("zendo-config.toml"),
+        "[find.notes]\nexclude = { glob = [\"notes/x/**\"] }\n",
+    )
+    .unwrap();
+    let notes = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-ui-find-rules-notes-{}",
+        zendo::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&notes);
     std::fs::create_dir_all(notes.join("x")).unwrap();
     std::fs::write(notes.join("x/2026-12-11-a.md"), "# A\n\nzebra\n").unwrap();
     std::fs::write(notes.join("2026-12-11-b.md"), "# B\n\nzebra\n").unwrap();
     let mut cfg = config(&root);
-    (cfg.notes_dir, cfg.notes_repo) = (notes.clone(), Some(zendo::setup::config::NotesRepo { path: notes.clone(), machine: "m".into(), sync_seconds: 15 }));
+    (cfg.notes_dir, cfg.notes_repo) = (
+        notes.clone(),
+        Some(zendo::setup::config::NotesRepo {
+            path: notes.clone(),
+            machine: "m".into(),
+            sync_seconds: 15,
+        }),
+    );
     let mut a = App::new(cfg).unwrap();
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Notes);
     for q in ["zebra", "2026"] {
         query(&mut a, q);
-        let got: Vec<_> = a.docs.files().find().items().iter().map(|i| i.path.clone()).collect();
-        assert_eq!(got, [notes.join("2026-12-11-b.md")], "{q}: notes/x/** leaves out x/2026-12-11-a.md");
+        let got: Vec<_> = a
+            .docs
+            .find()
+            .items()
+            .iter()
+            .map(|i| i.path.clone())
+            .collect();
+        assert_eq!(
+            got,
+            [notes.join("2026-12-11-b.md")],
+            "{q}: notes/x/** leaves out x/2026-12-11-a.md"
+        );
     }
     let _ = std::fs::remove_dir_all(&notes);
     let _ = std::fs::remove_dir_all(&root);
@@ -153,7 +246,11 @@ async fn a_new_rule_counts_at_the_next_open() {
     query(&mut a, "zebra");
     assert_eq!(listed(&a, &root), ["a.rs"]);
     key(&mut a, KeyCode::Esc);
-    std::fs::write(root.join("zendo-config.toml"), "[find]\nexclude = { ext = [\"rs\"] }\n").unwrap();
+    std::fs::write(
+        root.join("zendo-config.toml"),
+        "[find]\nexclude = { ext = [\"rs\"] }\n",
+    )
+    .unwrap();
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "zebra");
@@ -166,26 +263,56 @@ async fn a_new_rule_counts_at_the_next_open() {
 #[tokio::test]
 async fn an_included_file_is_not_a_note() {
     let rules = "[find.notes]\ninclude = { glob = [\"ideas/**\"] }\n";
-    let notes = [("docs/notes/2026-12-10-m.md", "# M\n"), ("docs/notes/2026-12-11-n.md", "# N\n")];
-    let (root, mut a) = with_rules("find-rules-note", &[notes[0], notes[1], ("ideas/i.md", "# I\n\nzebra\n")], rules);
+    let notes = [
+        ("docs/notes/2026-12-10-m.md", "# M\n"),
+        ("docs/notes/2026-12-11-n.md", "# N\n"),
+    ];
+    let (root, mut a) = with_rules(
+        "find-rules-note",
+        &[notes[0], notes[1], ("ideas/i.md", "# I\n\nzebra\n")],
+        rules,
+    );
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Notes);
     a.settle_find();
     let list = listed(&a, &root);
-    assert!(!list.is_empty() && list.iter().all(|p| p.starts_with("docs/notes/")), "the notes by age only, not ideas/i.md: {list:?}");
+    assert!(
+        !list.is_empty() && list.iter().all(|p| p.starts_with("docs/notes/")),
+        "the notes by age only, not ideas/i.md: {list:?}"
+    );
     query(&mut a, "zebra");
     assert_eq!(listed(&a, &root), ["ideas/i.md"], "in Notes mode by text");
     query(&mut a, "? zebra");
-    assert!(!listed(&a, &root).contains(&"ideas/i.md".to_string()), "`?` asks about the notes, not ideas/i.md");
+    assert!(
+        !listed(&a, &root).contains(&"ideas/i.md".to_string()),
+        "`?` asks about the notes, not ideas/i.md"
+    );
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Note);
     a.open_file(root.join("ideas/i.md"));
-    until(&mut a, "ideas/i.md shows", |a| a.docs.files().note().is_some_and(|n| n.path == root.join("ideas/i.md"))).await;
+    until(&mut a, "ideas/i.md shows", |a| {
+        a.docs
+            .files()
+            .note()
+            .is_some_and(|n| n.path == root.join("ideas/i.md"))
+    })
+    .await;
     a.editor(zendo::core::editor::Msg::Mode(zendo::core::app::Mode::Read));
     let screen = draw(&mut a, 120, 40);
-    assert!(!screen.iter().any(|l| l.contains(zendo::core::app::SPEC_BUTTON)), "no note to spec:\n{}", screen.join("\n"));
+    assert!(
+        !screen
+            .iter()
+            .any(|l| l.contains(zendo::core::app::SPEC_BUTTON)),
+        "no note to spec:\n{}",
+        screen.join("\n")
+    );
     key(&mut a, KeyCode::Char('s'));
-    let asked = a.agent.threads().values().flat_map(|t| t.items.iter()).any(|i| matches!(i, zendo::core::app::Item::User(_)));
+    let asked = a
+        .agent
+        .threads()
+        .values()
+        .flat_map(|t| t.items.iter())
+        .any(|i| matches!(i, zendo::core::app::Item::User(_)));
     assert!(!asked, "`s` sends no task for the included file");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -193,13 +320,18 @@ async fn an_included_file_is_not_a_note() {
 
 /// The modes of the list, the files of each.
 fn lists(a: &mut App, root: &Path) -> Vec<(FindMode, Vec<String>)> {
-    [FindMode::Notes, FindMode::Docs, FindMode::Code, FindMode::All]
-        .into_iter()
-        .map(|m| {
-            to_mode(a, m);
-            (m, listed(a, root))
-        })
-        .collect()
+    [
+        FindMode::Notes,
+        FindMode::Docs,
+        FindMode::Code,
+        FindMode::All,
+    ]
+    .into_iter()
+    .map(|m| {
+        to_mode(a, m);
+        (m, listed(a, root))
+    })
+    .collect()
 }
 
 static CASE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -233,7 +365,7 @@ proptest::proptest! {
             let (root, mut a) = with_rules(&format!("find-rules-prop-{n}"), &files, &toml);
             alt(&mut a, '/');
             query(&mut a, q);
-            let sorted = a.docs.files().find().order().name();
+            let sorted = a.docs.find().order().name();
             let lists = lists(&mut a, &root);
             let _ = std::fs::remove_dir_all(&root);
             (sorted, lists)
@@ -255,14 +387,29 @@ proptest::proptest! {
 /// above the number of files (FIND-59, FIND-61, FIND-62).
 fn with_order(rules: &[&str], order: &str) -> String {
     let n = FILES.len() + 1;
-    let top = format!("[find]\nsort = \"{order}\"\npage = {n}\nrank_by_path = {n}\nrank_by_text = {n}\n");
-    let find = rules.iter().filter_map(|r| r.strip_prefix("[find]\n")).collect::<String>();
-    let rest = rules.iter().filter(|r| !r.starts_with("[find]\n")).copied().collect::<String>();
+    let top =
+        format!("[find]\nsort = \"{order}\"\npage = {n}\nrank_by_path = {n}\nrank_by_text = {n}\n");
+    let find = rules
+        .iter()
+        .filter_map(|r| r.strip_prefix("[find]\n"))
+        .collect::<String>();
+    let rest = rules
+        .iter()
+        .filter(|r| !r.starts_with("[find]\n"))
+        .copied()
+        .collect::<String>();
     format!("{top}{find}{rest}")
 }
 
 /// The files of the generated repositories.
-const FILES: [&str; 6] = ["a/x.md", "a/y.rs", "b/z.md", "b/w.txt", "docs/notes/2026-12-11-n.md", "c.toml"];
+const FILES: [&str; 6] = [
+    "a/x.md",
+    "a/y.rs",
+    "b/z.md",
+    "b/w.txt",
+    "docs/notes/2026-12-11-n.md",
+    "c.toml",
+];
 
 /// The generated rules; of two rules of one table the first counts.
 const RULES: [&str; 5] = [
@@ -278,9 +425,17 @@ const RULES: [&str; 5] = [
 fn shown(f: &str, m: usize, rules: &[&str], q: &str) -> bool {
     let on = |i: usize| rules.contains(&RULES[i]);
     let md = f.ends_with(".md");
-    let kind = if md && f.starts_with("docs/notes/") { 0 } else if md { 1 } else { 2 };
+    let kind = if md && f.starts_with("docs/notes/") {
+        0
+    } else if md {
+        1
+    } else {
+        2
+    };
     let out = (on(0) && f.starts_with("a/")) || (m == 1 && on(3) && f.starts_with("b/"));
-    let include = (m == 2 && on(1) && md) || (m == 1 && on(2) && f.ends_with(".rs")) || (m == 0 && on(4) && f.starts_with("b/"));
+    let include = (m == 2 && on(1) && md)
+        || (m == 1 && on(2) && f.ends_with(".rs"))
+        || (m == 0 && on(4) && f.starts_with("b/"));
     let takes = if out {
         None
     } else if include {

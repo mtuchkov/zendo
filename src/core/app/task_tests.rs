@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn a_cancel_names_the_field_and_the_ticket() {
     let ticket = crate::core::app::Latest::<()>::default().start().0;
-    let preview = Cmd::FindPreview { ticket, path: "a.md".into(), line: 0, width: 80, height: 20 };
+    let preview = Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Preview { ticket, path: "a.md".into(), line: 0, width: 80, height: 20 }));
     assert_eq!(preview.task(), Some((Task::Preview, ticket)));
     assert!(matches!(Cmd::cancel(Task::Preview, Some(ticket)), Some(Cmd::Cancel(Task::Preview, t)) if t == ticket));
     // The read of the file of a step click (A5R-2).
@@ -35,7 +35,7 @@ fn the_root_gives_each_cancel_with_its_field() {
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     // The preview of find.
     let mut cmds = Commands::default();
-    crate::core::app::find::find_said(&mut app, &mut cmds, crate::core::app::FindOut::Cancel(ticket));
+    crate::core::app::find::find_said(&mut app, &mut cmds, crate::core::find::Out::Cancel(ticket));
     assert_eq!(cancels(cmds), [(Task::Preview, ticket)]);
     // The chip window of session 0: a double-click on a chip of a file, then the close.
     let mut cmds = Commands::default();

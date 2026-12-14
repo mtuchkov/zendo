@@ -104,8 +104,6 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         },
         Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
         Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(context, ticket, path, text, (wrap, visible))],
-        Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect())],
-        Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(context, ticket, &path, line, (width, height))],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Tips { ask, layers } => tips(ask, &layers, context),
         Cmd::WorktreeDiff { root, wt, base, name } => {
@@ -143,7 +141,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 /// them before.
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
-        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
+        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
         // The runtime takes these before `perform`: the loop writes the first two to its
         // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
         // defect, whose failure the guard gives to the core (COMMAND-2).
@@ -193,7 +191,20 @@ fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
         crate::core::docs::Cmd::Writes(write) => files::write_note(context, write),
         crate::core::docs::Cmd::Work(ask) => vec![files::work(context, ask)],
         crate::core::docs::Cmd::Editor(ask) => editor(ask),
+        crate::core::docs::Cmd::Find(ask) => find(ask, context),
     }
+}
+
+/// A command of the find panel: the titles of files and the file of its preview come back in the
+/// news of the docs group (COMP-6); the service of the worker took each command of the worker
+/// before (`Services::take`, ADR 0017).
+fn find(ask: crate::core::find::Cmd, context: &Context) -> Vec<Msg> {
+    let news = match ask {
+        crate::core::find::Cmd::Worker(_) => return Vec::new(),
+        crate::core::find::Cmd::Titles { paths } => crate::core::find::News::Titles(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect()),
+        crate::core::find::Cmd::Preview { ticket, path, line, width, height } => files::find_preview(context, ticket, &path, line, (width, height)),
+    };
+    vec![Msg::Docs(crate::core::docs::News::Find(news))]
 }
 
 /// A command of the editor: the room for the text of a save, made off the loop, comes back in the

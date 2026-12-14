@@ -2,7 +2,7 @@
 //! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13); the Symbols tab has its own
 //! query line and rows (`find_symbols.rs`); the query line of the other modes is `find_query.rs`.
 use super::*;
-use crate::core::app::{FindItem, FindMode};
+use crate::core::find::FindItem;
 pub(crate) use super::find_query::draw_regex_button;
 
 /// A panel narrower than this shows the preview under the list (FIND-13).
@@ -73,19 +73,11 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
 /// FIND-26, FIND-43, FIND-63). The Symbols tab stands before All while code opened the panel, with
 /// the number of its rows (NAV-29, NAV-30).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
-    let find = app.docs.files().find();
+    let view = app.docs.find().view();
     let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(crate::keys::Pane::List, "next_mode")), Style::new().fg(t.dim))];
-    for m in FindMode::order(find.symbols().is_some()) {
-        let tail = match (*m, find.symbols(), FindMode::ALL.iter().position(|a| a == m)) {
-            (FindMode::Symbols, Some(tab), _) if tab.waits() => " …".into(),
-            (FindMode::Symbols, Some(tab), _) => format!(" {}", tab.rows().len()),
-            _ if find.query().trim().is_empty() || find.query().starts_with('?') => String::new(),
-            _ if find.running() => " …".into(),
-            (_, _, Some(i)) => format!(" {}{}", find.counts()[i], if find.cut()[i] { "+" } else { "" }),
-            (_, _, None) => String::new(),
-        };
-        let bg = if *m == find.mode() { t.acc } else { t.acc2 };
-        spans.push(Span::styled(format!(" {}{tail} ", m.name()), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
+    for (name, tail, on) in view.modes {
+        let bg = if on { t.acc } else { t.acc2 };
+        spans.push(Span::styled(format!(" {name}{tail} "), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
         spans.push(Span::raw(" "));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), row);
@@ -98,7 +90,7 @@ fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(L
     if super::find_symbols::shows(app) {
         return super::find_symbols::lines(app, t, w);
     }
-    let find = app.docs.files().find();
+    let find = app.docs.find();
     let mut lines = Vec::new();
     for (i, item) in find.items().iter().enumerate() {
         lines.push((item_row(app, t, item, i == find.sel(), w as usize, now), Some(i)));
@@ -182,14 +174,14 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let mut lines = list_lines(app, t, area.width, fr.now());
     fr.find_list = Some(area);
     if lines.iter().all(|(_, item)| item.is_none()) {
-        let empty = match app.docs.files().find().query().is_empty() {
+        let empty = match app.docs.find().query().is_empty() {
             _ if super::find_symbols::shows(app) => super::find_symbols::empty(app),
             true => "No recent files yet.",
             false => "Nothing found.",
         };
         lines.push((Line::styled(format!("    {empty}"), Style::new().fg(t.dim)), None));
     }
-    let sel = app.docs.files().find().sel();
+    let sel = app.docs.find().sel();
     let at = lines.iter().position(|(_, item)| *item == Some(sel)).unwrap_or(0);
     let skip = (at + 1).saturating_sub(area.height as usize);
     let shown: Vec<(Line<'static>, Option<usize>)> = lines.into_iter().skip(skip).take(usize::from(area.height)).collect();
@@ -203,7 +195,7 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
 /// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
 fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &crate::text::decor::Decor), t: &Theme, area: Rect) {
-    let find = app.docs.files().find();
+    let find = app.docs.find();
     let (Some(note), Some((kept, _))) = (find.preview(), find.preview_rows()) else { return };
     let (inner, width) = (preview_column(app, area), kept.width());
     let height = usize::from(inner.height);
