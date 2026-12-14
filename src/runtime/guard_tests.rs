@@ -172,6 +172,19 @@ fn a_diff_that_panics_answers_that_it_failed() {
     assert!(matches!(&answers[..], [Msg::DiffFailed(7), Msg::Status(crate::core::status::Msg::CommandFailed { .. })]), "{answers:?}");
 }
 
+// COMMAND-2, FAIL-1, WRITE-23, COMP-6: a command of a backup that panics answers through the docs
+// group with the failure, which the question of the backup shows; its kind keeps the name
+// `Reconcile` that the user saw before the docs group wrapped it.
+#[test]
+fn a_command_of_a_backup_that_panics_answers_its_failure() {
+    use crate::core::conflicts::{Cmd as BackupCmd, Found};
+    let look = Cmd::Docs(crate::core::docs::Cmd::Conflicts(BackupCmd::Look { path: "/r/a.md".into() }));
+    assert_eq!(name_of(&look), "Reconcile");
+    let answers = failed(look);
+    let failure = |found: &Found| matches!(found, Found::Failed(error) if error.contains("a defect in a command"));
+    assert!(matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Backup { path, found })] if path.ends_with("a.md") && failure(found)), "{answers:?}");
+}
+
 // WORK-17, FAIL-1: a read of the base of the delta that panics answers its ticket with a missing
 // base and the failure, so that the delta says why and shows no new file.
 #[test]

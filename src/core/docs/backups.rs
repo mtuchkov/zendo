@@ -187,7 +187,15 @@ impl Docs {
         let disk = self.files.body_of(&path).map(str::to_string);
         self.writes_update(WritesMsg::Hold { path: path.clone(), text: Some(own.clone()), disk });
         let outs = self.conflicts.update(ConflictsMsg::Keep { path, text: own, chosen });
-        outs.into_iter().filter_map(|out| if let ConflictsOut::Ask(r) = out { Some(Out::Do(Cmd::Conflicts(r))) } else { None }).collect()
+        let said = |out| match out {
+            ConflictsOut::Ask(r) => Some(Out::Do(Cmd::Conflicts(r))),
+            // The `WritesMsg::Hold` above holds the writes of the file already, with the text of
+            // zendo and what the disk has: the keep needs no second hold.
+            ConflictsOut::Hold(_) => None,
+            // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`).
+            ConflictsOut::Done { .. } | ConflictsOut::Flash(_) | ConflictsOut::Unsaved(_) | ConflictsOut::Explain { .. } => None,
+        };
+        outs.into_iter().filter_map(said).collect()
     }
 }
 
