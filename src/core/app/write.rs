@@ -106,8 +106,14 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: crate::core::editor::Msg) -> Op
             crate::core::docs::Out::Editor(Out::Edited) => edited = true,
             crate::core::docs::Out::Editor(Out::Copy(text)) => cmds.copy(text),
             crate::core::docs::Out::Editor(Out::Unused) => return None,
-            // Write mode takes no history, and the other children tell nothing here.
-            _ => {}
+            // A command of the editor goes with the commands of the root, and the other outs of
+            // the editor go where `docs_said` names their readers.
+            out @ (crate::core::docs::Out::Do(_) | crate::core::docs::Out::Editor(Out::Do(_) | Out::History { .. } | Out::SaveText(_) | Out::Steps(_) | Out::OnAnnotation)) => crate::core::app::files_apply::docs_said(app, cmds, out),
+            // The docs group gives a message of the editor to the editor alone, so no other child
+            // tells anything here; what one would tell, the root does as for any message.
+            out @ (crate::core::docs::Out::Files(_) | crate::core::docs::Out::Find(_) | crate::core::docs::Out::Tree(_) | crate::core::docs::Out::Work(_) | crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Tabs(_) | crate::core::docs::Out::Logs | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Write(_) | crate::core::docs::Out::Cmd(_) | crate::core::docs::Out::Large(_) | crate::core::docs::Out::TabsCancel { .. } | crate::core::docs::Out::Explain { .. }) => {
+                crate::core::app::files_apply::docs_said(app, cmds, out)
+            }
         }
     }
     Some(edited)

@@ -57,6 +57,7 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
 pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
     let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveWord { right }));
     let steps = outs.iter().map(|out| if let crate::core::docs::Out::Editor(crate::core::editor::Out::Steps(n)) = out { *n } else { 0 }).sum();
+    outs.into_iter().for_each(|out| crate::core::app::files_apply::docs_said(app, cmds, out));
     crate::core::app::work::interact(app, cmds, steps);
 }
 

@@ -972,3 +972,14 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
     assert!(matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Editor(_))]), "the room of the first save: {:?}", cmds.root);
     assert!(matches!(&cmds.files[..], [Cmd::Docs(c)] if *c == read), "{:?}", cmds.files);
 }
+
+// BUDGET-1, COMP-3: a command of the editor that comes to the root unlifted, in the out of the
+// editor, goes the way of a lifted one: no arm of the router drops it.
+#[test]
+fn a_command_in_the_out_of_the_editor_is_not_dropped() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let spare = crate::core::editor::Cmd::Spare { bytes: 64 };
+    super::docs_said(&mut app, &mut cmds, crate::core::docs::Out::Editor(crate::core::editor::Out::Do(spare.clone())));
+    assert!(matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Editor(c))] if *c == spare), "{:?}", cmds.root);
+}

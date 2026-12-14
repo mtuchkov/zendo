@@ -270,7 +270,7 @@ impl Docs {
 
     /// The editors and the writes that wait follow a moved file. They tell nothing for a move.
     fn follow_writes(&mut self, old: std::path::PathBuf, new: std::path::PathBuf) {
-        let mut said: Vec<Out> = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(Out::Editor).collect();
+        let mut said: Vec<Out> = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(super::editor_said).collect();
         said.extend(self.writes_update(crate::core::writes::Msg::Renamed { old, new }).into_iter().map(Out::Writes));
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
