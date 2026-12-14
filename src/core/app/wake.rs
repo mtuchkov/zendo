@@ -162,7 +162,6 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app
         .docs
-        .files()
         .tree_view()
         .hint_until
         .filter(|t| now < *t)

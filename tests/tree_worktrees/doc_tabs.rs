@@ -971,6 +971,7 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some("docs/b.md".into()), 'r'),
         works: false,
+        at: String::new(),
     });
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
@@ -1033,6 +1034,7 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some(".worktrees/1/docs/b.md".into()), 'r'),
         works: false,
+        at: String::new(),
     });
     for _ in 0..60 {
         key(&mut a, KeyCode::Backspace);
@@ -1089,6 +1091,7 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'),
         works: false,
+        at: String::new(),
     });
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
@@ -1250,6 +1253,7 @@ async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some("docs/b.md".into()), 'r'),
         works: false,
+        at: String::new(),
     });
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
@@ -1431,13 +1435,13 @@ async fn a_rule_of_git_that_goes_takes_the_foreign_color_away() {
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
     // The source of the tree, which runs while the tree shows, walks the whole tree again after a
     // change of the rules of git.
-    a.step(zendo::core::app::tree::toggle_tree);
+    a.step(zendo::core::app::modes::toggle_tree);
     a.tick();
     std::fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
-    let walks = a.docs.files().tree_view().walks;
-    a.tree(zendo::core::app::TreeMsg::ScanAgain);
+    let walks = a.docs.tree_view().walks;
+    a.tree(zendo::core::tree::Msg::ScanAgain);
     a.tick();
-    assert!(a.docs.files().tree_view().walks > walks, "the walk came");
+    assert!(a.docs.tree_view().walks > walks, "the walk came");
     assert_eq!(
         tab_colors(&mut a, "gen.md"),
         (theme.bg, theme.acc2),
@@ -1504,15 +1508,11 @@ async fn an_edit_of_a_rule_file_shows_with_the_tree_hidden() {
     a.tick();
     assert!(!a.state.tree, "the tree is hidden");
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
-    let walks = a.docs.files().tree_view().walks;
+    let walks = a.docs.tree_view().walks;
     std::fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
     a.look();
     a.tick();
-    assert_eq!(
-        a.docs.files().tree_view().walks,
-        walks,
-        "no walk of the tree"
-    );
+    assert_eq!(a.docs.tree_view().walks, walks, "no walk of the tree");
     assert_eq!(
         tab_colors(&mut a, "gen.md"),
         (theme.bg, theme.acc2),

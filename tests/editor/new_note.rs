@@ -10,7 +10,10 @@ use zendo::core::app::{Focus, Mode};
 const A: &str = "docs/notes/2026-11-20-a.md";
 
 fn today() -> String {
-    zendo::runtime::clock::now().today().format("%Y-%m-%d").to_string()
+    zendo::runtime::clock::now()
+        .today()
+        .format("%Y-%m-%d")
+        .to_string()
 }
 
 // NOTE-35, WRITE-10: a new note whose name a file on the disk has, which the model does not
@@ -29,15 +32,33 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     // Another program made a note a moment ago: no look at the disk told the model yet.
     std::fs::write(&theirs, "# Plan\n\nthe plan of the other program\n").unwrap();
     a.save();
-    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "# Plan\n\nthe plan of the other program\n", "the file of the other program is as it was");
+    assert_eq!(
+        std::fs::read_to_string(&theirs).unwrap(),
+        "# Plan\n\nthe plan of the other program\n",
+        "the file of the other program is as it was"
+    );
     let mine = root.join(format!("docs/notes/{}-plan-2.md", today()));
-    assert!(std::fs::read_to_string(&mine).is_ok_and(|text| text.contains("mine")), "the new note has the next free name");
-    assert_eq!((a.docs.writer().path(), a.docs.files().current()), (Some(&mine), Some(&mine)), "the editor and the open document follow the file");
+    assert!(
+        std::fs::read_to_string(&mine).is_ok_and(|text| text.contains("mine")),
+        "the new note has the next free name"
+    );
+    assert_eq!(
+        (a.docs.writer().path(), a.docs.files().current()),
+        (Some(&mine), Some(&mine)),
+        "the editor and the open document follow the file"
+    );
     // The next save goes to the same file, with no merge.
     typ(&mut a, " and more");
     a.save();
-    assert!(std::fs::read_to_string(&mine).unwrap().contains("mine and more"));
-    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "# Plan\n\nthe plan of the other program\n");
+    assert!(
+        std::fs::read_to_string(&mine)
+            .unwrap()
+            .contains("mine and more")
+    );
+    assert_eq!(
+        std::fs::read_to_string(&theirs).unwrap(),
+        "# Plan\n\nthe plan of the other program\n"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -46,11 +67,21 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
 #[tokio::test]
 async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     let theirs = format!(".worktrees/1/docs/notes/{}-plan.md", today());
-    let root = repo("new-note-worktree", &[(A, "# A\n\nfirst\n"), (".worktrees/1/.git", "gitdir: ../../.git\n"), (&theirs, "# Plan\n\nthe plan of this morning\n")]);
+    let root = repo(
+        "new-note-worktree",
+        &[
+            (A, "# A\n\nfirst\n"),
+            (".worktrees/1/.git", "gitdir: ../../.git\n"),
+            (&theirs, "# Plan\n\nthe plan of this morning\n"),
+        ],
+    );
     let mut a = app(&root);
     a.switch_session(1);
     a.look();
-    assert!(a.docs.files().worktree_of(1).is_some(), "session 1 has its worktree");
+    assert!(
+        a.docs.files().worktree_of(1).is_some(),
+        "session 1 has its worktree"
+    );
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     a.focus_on(Focus::Note);
     typ(&mut a, "Plan");
@@ -58,7 +89,11 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     typ(&mut a, "mine");
     a.save();
     a.tick();
-    assert_eq!(std::fs::read_to_string(root.join(&theirs)).unwrap(), "# Plan\n\nthe plan of this morning\n", "the note of this morning is as it was");
+    assert_eq!(
+        std::fs::read_to_string(root.join(&theirs)).unwrap(),
+        "# Plan\n\nthe plan of this morning\n",
+        "the note of this morning is as it was"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -76,7 +111,14 @@ fn new_note(a: &mut zendo::runtime::Driver, title: &str, text: &str) {
 #[tokio::test]
 async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
     let wt_a = format!(".worktrees/1/{A}");
-    let root = repo("new-note-keeps", &[(A, "# A\n\nfirst\n"), (".worktrees/1/.git", "gitdir: ../../.git\n"), (&wt_a, "# A\n\nof the worktree\n")]);
+    let root = repo(
+        "new-note-keeps",
+        &[
+            (A, "# A\n\nfirst\n"),
+            (".worktrees/1/.git", "gitdir: ../../.git\n"),
+            (&wt_a, "# A\n\nof the worktree\n"),
+        ],
+    );
     let plan = format!(".worktrees/1/docs/notes/{}-plan.md", today());
     {
         let mut a = app(&root);
@@ -88,7 +130,10 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.step(zendo::core::app::files::finish_write);
         a.tick();
         draw(&mut a, 120, 30);
-        assert!(a.docs.logs().get(&plan).is_some(), "the note of this morning has its undo history");
+        assert!(
+            a.docs.logs().get(&plan).is_some(),
+            "the note of this morning has its undo history"
+        );
         // The user goes on with another document, and quits.
         a.open_file(root.join(A));
         a.tick();
@@ -103,15 +148,28 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.look();
         a.tick();
     }
-    assert!(a.docs.logs().get(&plan).is_some() && a.state.recent.iter().any(|r| r.path == plan), "the second run knows the note of this morning");
+    assert!(
+        a.docs.logs().get(&plan).is_some() && a.state.recent.iter().any(|r| r.path == plan),
+        "the second run knows the note of this morning"
+    );
     new_note(&mut a, "Plan", "of the afternoon");
     a.save();
     a.tick();
     let second = format!(".worktrees/1/docs/notes/{}-plan-2.md", today());
-    assert_eq!(std::fs::read_to_string(root.join(&plan)).unwrap(), before, "the note of this morning is as it was");
+    assert_eq!(
+        std::fs::read_to_string(root.join(&plan)).unwrap(),
+        before,
+        "the note of this morning is as it was"
+    );
     assert_eq!(a.docs.writer().path(), Some(&root.join(&second)));
-    assert!(a.docs.logs().get(&plan).is_some(), "the note of this morning keeps its undo history");
-    assert!(a.state.recent.iter().any(|r| r.path == plan), "the note of this morning keeps its place in the recent files");
+    assert!(
+        a.docs.logs().get(&plan).is_some(),
+        "the note of this morning keeps its undo history"
+    );
+    assert!(
+        a.state.recent.iter().any(|r| r.path == plan),
+        "the note of this morning keeps its place in the recent files"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -130,7 +188,11 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
-        a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(rel), 'd'), works: false });
+        a.files(zendo::core::app::FilesMsg::Tree {
+            act: zendo::core::app::TreeAct::File(Some(rel), 'd'),
+            works: false,
+            at: String::new(),
+        });
         key(&mut a, KeyCode::Char('y'));
         a.tick();
         assert!(!path.exists(), "the note is deleted");
@@ -138,7 +200,11 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         a.tick();
     }
     let plan = format!("{}-plan.md", today());
-    assert_eq!(names, [plan.clone(), plan.clone(), plan], "each new note has the free name");
+    assert_eq!(
+        names,
+        [plan.clone(), plan.clone(), plan],
+        "each new note has the free name"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -154,10 +220,18 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     a.tick();
     a.focus_on(Focus::Note);
     let flash = |a: &zendo::runtime::Driver| a.status.view().said.unwrap_or_default();
-    assert!(flash(&a).contains("latin.md: the file is not UTF-8 text"), "{}", flash(&a));
+    assert!(
+        flash(&a).contains("latin.md: the file is not UTF-8 text"),
+        "{}",
+        flash(&a)
+    );
     assert_eq!(a.docs.files().current(), Some(&latin));
     key(&mut a, KeyCode::Char('i'));
-    assert_ne!(a.docs.writer().mode(), Mode::Write, "no new note over the file");
+    assert_ne!(
+        a.docs.writer().mode(),
+        Mode::Write,
+        "no new note over the file"
+    );
     assert!(flash(&a).contains("not UTF-8"), "{}", flash(&a));
     assert_eq!(std::fs::read(&latin).unwrap(), b"caf\xE9\n");
     let _ = std::fs::remove_dir_all(&root);
@@ -167,7 +241,10 @@ const B: &str = "docs/notes/2026-11-19-b.md";
 
 /// The app on the notes A and B with A open; a second zendo holds the lock of A, with `A~~` beside
 /// it, while `during` runs.
-fn busy_a(root: &std::path::Path, during: impl FnOnce(&mut zendo::runtime::Driver)) -> zendo::runtime::Driver {
+fn busy_a(
+    root: &std::path::Path,
+    during: impl FnOnce(&mut zendo::runtime::Driver),
+) -> zendo::runtime::Driver {
     let mut a = app(root);
     a.open_file(root.join(A));
     a.tick();
@@ -187,10 +264,17 @@ fn busy_a(root: &std::path::Path, during: impl FnOnce(&mut zendo::runtime::Drive
 async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
     let root = repo("new-note-busy-read", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
     let a = busy_a(&root, |a| a.reload());
-    assert_eq!(a.docs.files().current(), Some(&root.join(A)), "the open note stays");
+    assert_eq!(
+        a.docs.files().current(),
+        Some(&root.join(A)),
+        "the open note stays"
+    );
     let _ = std::fs::remove_dir_all(&root);
 
-    let root = repo("new-note-busy-write", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
+    let root = repo(
+        "new-note-busy-write",
+        &[(A, "# A\n\nfirst\n"), (B, "# B\n")],
+    );
     let mut a = busy_a(&root, |a| {
         a.focus_on(Focus::Note);
         key(a, KeyCode::Char('i'));
@@ -199,7 +283,10 @@ async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
         a.reload();
     });
     a.save();
-    assert_eq!(std::fs::read_to_string(root.join(A)).unwrap(), "XYZ# A\n\nfirst\n");
+    assert_eq!(
+        std::fs::read_to_string(root.join(A)).unwrap(),
+        "XYZ# A\n\nfirst\n"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -220,11 +307,17 @@ async fn a_refused_open_ends_when_the_file_reads() {
     a.open_file(latin.clone());
     a.tick();
     let screen = draw(&mut a, 120, 30).join("\n");
-    assert!(screen.contains("not UTF-8") && !screen.contains("No notes yet"), "{screen}");
+    assert!(
+        screen.contains("not UTF-8") && !screen.contains("No notes yet"),
+        "{screen}"
+    );
     std::fs::write(&latin, "café\n").unwrap();
     a.open_file(latin.clone());
     a.tick();
-    assert!(a.docs.files().refused().is_none(), "the open again read the file");
+    assert!(
+        a.docs.files().refused().is_none(),
+        "the open again read the file"
+    );
     let other = root.join("docs/notes/other.md");
     std::fs::write(&other, b"caf\xE9\n").unwrap();
     a.open_file(other.clone());
@@ -234,7 +327,12 @@ async fn a_refused_open_ends_when_the_file_reads() {
     a.reload();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "a load with the text of the file ends the reason: {}", said(&a));
+    assert_eq!(
+        a.docs.writer().mode(),
+        Mode::Write,
+        "a load with the text of the file ends the reason: {}",
+        said(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -262,7 +360,10 @@ async fn an_open_of_a_fixed_file_has_no_old_reason() {
 // FAIL-6 (S71-24): the message of a busy open names the file once.
 #[tokio::test]
 async fn a_busy_open_names_its_file_once() {
-    let root = repo("new-note-busy-open", &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n")]);
+    let root = repo(
+        "new-note-busy-open",
+        &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n")],
+    );
     let mut a = app(&root);
     let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join("docs/plan.md")).unwrap();
     std::fs::write(root.join("docs/plan.md~~"), "# Plan\n").unwrap();
@@ -296,7 +397,10 @@ async fn an_open_of_a_refused_file_that_went_has_no_old_reason() {
 // zendo ends: the look of the disk sees its backup go.
 #[tokio::test]
 async fn a_busy_note_is_read_again_after_the_write() {
-    let root = repo("new-note-busy-again", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
+    let root = repo(
+        "new-note-busy-again",
+        &[(A, "# A\n\nfirst\n"), (B, "# B\n")],
+    );
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.tick();
@@ -305,11 +409,19 @@ async fn a_busy_note_is_read_again_after_the_write() {
     std::fs::write(&backup, "# A\n\nfirst\n").unwrap();
     std::fs::write(root.join(A), "# A\n\nsecond\n").unwrap();
     a.look();
-    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A\n\nfirst\n"), "the busy read keeps the text");
+    assert_eq!(
+        a.docs.files().body_of(&root.join(A)),
+        Some("# A\n\nfirst\n"),
+        "the busy read keeps the text"
+    );
     std::fs::remove_file(&backup).unwrap();
     drop(held);
     a.look();
-    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A\n\nsecond\n"), "read again after the write");
+    assert_eq!(
+        a.docs.files().body_of(&root.join(A)),
+        Some("# A\n\nsecond\n"),
+        "read again after the write"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -317,7 +429,10 @@ async fn a_busy_note_is_read_again_after_the_write() {
 // again when the write of the second zendo ends, with looks only: the look counts its backup.
 #[tokio::test]
 async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
-    let root = repo("new-note-busy-open-again", &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n\nfirst\n")]);
+    let root = repo(
+        "new-note-busy-open-again",
+        &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n\nfirst\n")],
+    );
     let plan = root.join("docs/plan.md");
     let mut a = app(&root);
     a.open_file(plan.clone());
@@ -326,16 +441,41 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
     std::fs::write(root.join("docs/plan.md~~"), "# Plan\n\nfirst\n").unwrap();
     std::fs::write(&plan, "# Plan\n\nsecond\n").unwrap();
     a.look();
-    assert_eq!(a.docs.files().body_of(&plan), Some("# Plan\n\nfirst\n"), "the busy read keeps the text");
+    assert_eq!(
+        a.docs.files().body_of(&plan),
+        Some("# Plan\n\nfirst\n"),
+        "the busy read keeps the text"
+    );
     // While the write runs, a look sees the backup of the open file: no load again (W72-4 for a
     // file whose backup the look does not count).
-    let look = zendo::core::app::sub::subscriptions(&a).into_iter().find_map(|sub| if let zendo::core::app::Sub::Disk(look) = sub { Some(look) } else { None }).unwrap();
-    let asked = a.commands_of(zendo::core::app::Msg::DiskSeen(Box::new(zendo::runtime::disk_look::look(&look))), zendo::runtime::clock::now());
-    assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. })), "{asked:?}");
+    let look = zendo::core::app::sub::subscriptions(&a)
+        .into_iter()
+        .find_map(|sub| {
+            if let zendo::core::app::Sub::Disk(look) = sub {
+                Some(look)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    let asked = a.commands_of(
+        zendo::core::app::Msg::DiskSeen(Box::new(zendo::runtime::disk_look::look(&look))),
+        zendo::runtime::clock::now(),
+    );
+    assert!(
+        !asked
+            .iter()
+            .any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. })),
+        "{asked:?}"
+    );
     std::fs::remove_file(root.join("docs/plan.md~~")).unwrap();
     drop(held);
     a.look();
-    assert_eq!(a.docs.files().body_of(&plan), Some("# Plan\n\nsecond\n"), "read again after the write");
+    assert_eq!(
+        a.docs.files().body_of(&plan),
+        Some("# Plan\n\nsecond\n"),
+        "read again after the write"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -343,7 +483,10 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
 // its text: a save in write mode is built on it, with no merge that doubles it.
 #[tokio::test]
 async fn a_busy_file_outside_the_notes_keeps_its_text() {
-    let root = repo("new-note-busy-outside", &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n\nfirst\n")]);
+    let root = repo(
+        "new-note-busy-outside",
+        &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n\nfirst\n")],
+    );
     let plan = root.join("docs/plan.md");
     let mut a = app(&root);
     a.open_file(plan.clone());
@@ -358,7 +501,10 @@ async fn a_busy_file_outside_the_notes_keeps_its_text() {
     std::fs::remove_file(root.join("docs/plan.md~~")).unwrap();
     drop(held);
     a.save();
-    assert_eq!(std::fs::read_to_string(&plan).unwrap(), "XYZ# Plan\n\nfirst\n");
+    assert_eq!(
+        std::fs::read_to_string(&plan).unwrap(),
+        "XYZ# Plan\n\nfirst\n"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -371,7 +517,11 @@ async fn a_refused_file_is_named_whatever_its_name() {
     let mut a = app(&root);
     a.open_file(root.join("docs/text"));
     a.tick();
-    assert!(said(&a).starts_with("text: the file is not UTF-8 text"), "{}", said(&a));
+    assert!(
+        said(&a).starts_with("text: the file is not UTF-8 text"),
+        "{}",
+        said(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -397,18 +547,42 @@ async fn a_new_note_written_again_takes_a_free_name() {
     a.reload();
     std::fs::write(&theirs, "# Other\n").unwrap();
     a.quit();
-    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "# Other\n", "the other file is as it was");
+    assert_eq!(
+        std::fs::read_to_string(&theirs).unwrap(),
+        "# Other\n",
+        "the other file is as it was"
+    );
     let mine = notes.join(format!("{}-fresh-2.md", today()));
-    assert!(std::fs::read_to_string(&mine).is_ok_and(|text| text.contains("mine")), "the note has the next free name");
-    assert!(!notes.join(format!("{}-fresh.md~~", today())).exists(), "no backup");
-    assert_eq!(zendo::core::app::conflict::exit_words(&a), None, "S76-22: a new note had no file that another program deleted");
+    assert!(
+        std::fs::read_to_string(&mine).is_ok_and(|text| text.contains("mine")),
+        "the note has the next free name"
+    );
+    assert!(
+        !notes.join(format!("{}-fresh.md~~", today())).exists(),
+        "no backup"
+    );
+    assert_eq!(
+        zendo::core::app::conflict::exit_words(&a),
+        None,
+        "S76-22: a new note had no file that another program deleted"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// The texts of the notes of `root`, by the name of their file.
 fn notes(root: &std::path::Path) -> std::collections::BTreeMap<String, String> {
     let dir = root.join("docs/notes");
-    std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).unwrap())).collect()
+    std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
+        .map(|e| {
+            (
+                e.file_name().to_string_lossy().into_owned(),
+                std::fs::read_to_string(e.path()).unwrap(),
+            )
+        })
+        .collect()
 }
 
 // NOTE-35, WRITE-10, FLOAT-20 (S76-27): the core asked for the move of a note, and before the
@@ -430,9 +604,21 @@ async fn a_new_note_at_the_name_of_a_waiting_move_loses_nothing() {
     a.move_asked(&root.join(&name), &moved);
     a.save();
     let texts = notes(&root);
-    assert_eq!(std::fs::read_to_string(&moved).ok().as_deref(), Some("# Plan\n\nthe first plan\n"), "the moved note keeps its text: {texts:?}");
-    let mine: Vec<&String> = texts.iter().filter(|(_, text)| text.contains("mine")).map(|(name, _)| name).collect();
-    assert_eq!(mine.len(), 1, "the new note is in a file of its own: {texts:?}");
+    assert_eq!(
+        std::fs::read_to_string(&moved).ok().as_deref(),
+        Some("# Plan\n\nthe first plan\n"),
+        "the moved note keeps its text: {texts:?}"
+    );
+    let mine: Vec<&String> = texts
+        .iter()
+        .filter(|(_, text)| text.contains("mine"))
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(
+        mine.len(),
+        1,
+        "the new note is in a file of its own: {texts:?}"
+    );
     assert_ne!(root.join("docs/notes").join(mine[0]), moved);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -450,8 +636,16 @@ async fn a_refused_move_takes_its_second_move_back_with_it() {
     a.move_asked(&folder.join("b.md"), &folder.join("c.md"));
     a.reload();
     let texts = notes(&root);
-    assert_eq!(texts.get("a.md").map(String::as_str), Some("# A\n"), "{texts:?}");
-    assert_eq!(texts.get("b.md").map(String::as_str), Some("# Foreign\n"), "the file of the other program stays: {texts:?}");
+    assert_eq!(
+        texts.get("a.md").map(String::as_str),
+        Some("# A\n"),
+        "{texts:?}"
+    );
+    assert_eq!(
+        texts.get("b.md").map(String::as_str),
+        Some("# Foreign\n"),
+        "the file of the other program stays: {texts:?}"
+    );
     assert!(!texts.contains_key("c.md"), "{texts:?}");
     let _ = std::fs::remove_dir_all(&root);
 }

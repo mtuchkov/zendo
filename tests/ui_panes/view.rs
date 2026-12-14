@@ -97,8 +97,8 @@ fn places(app: &zendo::core::app::App) -> (usize, usize, usize, usize, usize, Fo
         app.docs.writer().view().scroll(),
         app.docs.writer().view().row(),
         app.docs.writer().view().col(),
-        app.docs.files().tree_view().sel,
-        app.docs.files().tree_view().scroll,
+        app.docs.tree_view().sel,
+        app.docs.tree_view().scroll,
         app.focus,
         (
             app.agent.view().rows(app.agent.threads()).len(),

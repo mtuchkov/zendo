@@ -540,7 +540,6 @@ async fn the_tree_filter_has_no_order_button() {
     assert!(a.screen().find_order().is_none(), "no button to click");
     let rows = |a: &App| {
         a.docs
-            .files()
             .tree_view()
             .rows
             .iter()
@@ -549,10 +548,7 @@ async fn the_tree_filter_has_no_order_button() {
     };
     let before = rows(&a);
     alt(&mut a, 's');
-    assert!(
-        a.docs.files().tree_view().filter.is_some(),
-        "the filter stays"
-    );
+    assert!(a.docs.tree_view().filter.is_some(), "the filter stays");
     assert_eq!(rows(&a), before, "list.sort does nothing");
     let _ = std::fs::remove_dir_all(&root);
 }

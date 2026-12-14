@@ -139,7 +139,7 @@ fn tree_in(a: &mut App, view: View) {
     if !a.state.tree {
         a.toggle_tree();
     }
-    while a.docs.files().tree_view().view != view {
+    while a.docs.tree_view().view != view {
         key(a, KeyCode::Char('v'));
     }
     a.focus_on(Focus::Tree);
@@ -177,10 +177,7 @@ async fn a_worktree_view_without_a_worktree_names_no_branch() {
     tree_in(&mut a, View::Worktree);
     a.switch_session(2);
     a.focus_on(Focus::Tree);
-    assert!(
-        a.docs.files().tree_view().view.is_worktree(),
-        "the view stays"
-    );
+    assert!(a.docs.tree_view().view.is_worktree(), "the view stays");
     assert!(
         !names(&mut a, "main") && !names(&mut a, "agent"),
         "no branch\n{}",

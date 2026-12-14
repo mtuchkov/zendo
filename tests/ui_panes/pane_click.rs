@@ -178,7 +178,7 @@ fn behind(a: &App) -> String {
         "focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}",
         a.focus,
         a.docs.writer().mode(),
-        a.docs.files().tree_view().sel,
+        a.docs.tree_view().sel,
         a.docs.files().current().cloned(),
         a.docs.writer().float().is_some(),
         a.agent.view().shown(),

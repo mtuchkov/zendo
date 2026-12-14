@@ -80,13 +80,12 @@ fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
 /// Tick until the worktree changed view has the answer of git (ADR 0009), at most `WITHIN`.
 fn settle(a: &mut App) {
     tick_until(a, "the answer of git in the worktree changed view", |a| {
-        !a.docs.files().tree_view().scanning
+        !a.docs.tree_view().scanning
     });
 }
 
 fn files(a: &App) -> Vec<String> {
     a.docs
-        .files()
         .tree_view()
         .files
         .iter()
@@ -116,7 +115,6 @@ fn the_worktree_view_lists_the_files_of_the_session_worktree() {
     );
     let rows: Vec<String> = a
         .docs
-        .files()
         .tree_view()
         .rows
         .iter()
@@ -149,7 +147,6 @@ fn the_changed_view_lists_what_differs_from_main() {
     );
     assert!(
         a.docs
-            .files()
             .tree_view()
             .deleted
             .contains(Path::new(".worktrees/1/b.md")),
@@ -158,7 +155,7 @@ fn the_changed_view_lists_what_differs_from_main() {
 
     // A deleted file does not open.
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(
+    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
         Path::new(".worktrees/1/b.md"),
     )));
     key(&mut a, KeyCode::Enter);
@@ -173,7 +170,7 @@ fn the_changed_view_lists_what_differs_from_main() {
 
     // A new change shows without a restart.
     write(wt.join("c.md"), "# c\n\nchanged too\n");
-    a.tree(zendo::core::app::TreeMsg::ScanAgain);
+    a.tree(zendo::core::tree::Msg::ScanAgain);
     a.tick();
     settle(&mut a);
     assert!(
@@ -198,13 +195,13 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     // The step alone: the scan is a command that the runtime has not done yet.
     a.alone(|app, cmds| zendo::core::app::chat::switch_session(app, cmds, 1));
     assert!(
-        a.docs.files().tree_view().scanning,
+        a.docs.tree_view().scanning,
         "git runs away from the UI loop"
     );
     assert!(
-        a.docs.files().tree_view().files.is_empty(),
+        a.docs.tree_view().files.is_empty(),
         "{:?}",
-        a.docs.files().tree_view().files
+        a.docs.tree_view().files
     );
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
     term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::now())))
@@ -236,9 +233,9 @@ fn the_changed_view_selects_the_open_file_when_git_answers() {
     a.open_file(root.join(".worktrees/1/c.md"));
     key(&mut a, KeyCode::Char('v'));
     a.settle();
-    assert_eq!(a.docs.files().tree_view().view, View::WorktreeChanged);
+    assert_eq!(a.docs.tree_view().view, View::WorktreeChanged);
     settle(&mut a);
-    let t = a.docs.files().tree_view();
+    let t = a.docs.tree_view();
     assert_eq!(
         t.rows.get(t.sel).map(|r| r.rel.clone()),
         Some(PathBuf::from(".worktrees/1/c.md"))
@@ -259,7 +256,7 @@ fn a_reveal_while_git_reads_selects_the_file_in_the_new_rows() {
     write(root.join(".worktrees/1/b.md"), "# b\n\nchanged\n");
     a.toggle_tree();
     settle(&mut a);
-    let t = a.docs.files().tree_view();
+    let t = a.docs.tree_view();
     assert_eq!(
         t.rows.get(t.sel).map(|r| r.rel.clone()),
         Some(PathBuf::from(".worktrees/1/c.md"))
@@ -273,15 +270,11 @@ fn a_git_error_shows_in_the_changed_view() {
     git(&root, &["branch", "-m", "main", "trunk"]);
     let mut a = tree_in(&root, View::WorktreeChanged);
     settle(&mut a);
-    assert!(a.docs.files().tree_view().files.is_empty());
+    assert!(a.docs.tree_view().files.is_empty());
     assert!(
-        a.docs
-            .files()
-            .tree_view()
-            .error
-            .is_some_and(|e| e.contains("main")),
+        a.docs.tree_view().error.is_some_and(|e| e.contains("main")),
         "{:?}",
-        a.docs.files().tree_view().error
+        a.docs.tree_view().error
     );
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("Cannot read the changes"), "{screen}");
@@ -294,20 +287,20 @@ async fn the_worktree_views_follow_the_agent_session() {
     let root = repo("session");
     let mut a = tree_in(&root, View::Worktree);
     assert_eq!(
-        a.docs.files().tree_view().worktree.as_deref(),
+        a.docs.tree_view().worktree.as_deref(),
         Some(Path::new(".worktrees/1"))
     );
     a.switch_session(2);
     a.settle();
     assert_eq!(
-        a.docs.files().tree_view().worktree,
+        a.docs.tree_view().worktree,
         None,
         "agent session 3 has no worktree"
     );
     assert!(
-        a.docs.files().tree_view().files.is_empty(),
+        a.docs.tree_view().files.is_empty(),
         "{:?}",
-        a.docs.files().tree_view().files
+        a.docs.tree_view().files
     );
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(
@@ -318,14 +311,14 @@ async fn the_worktree_views_follow_the_agent_session() {
     key(&mut a, KeyCode::Char('v'));
     a.settle();
     assert!(
-        !a.docs.files().tree_view().view.is_worktree(),
+        !a.docs.tree_view().view.is_worktree(),
         "v skips the worktree views: {:?}",
-        a.docs.files().tree_view().view
+        a.docs.tree_view().view
     );
     a.switch_session(1);
     a.settle();
     assert_eq!(
-        a.docs.files().tree_view().worktree.as_deref(),
+        a.docs.tree_view().worktree.as_deref(),
         Some(Path::new(".worktrees/1"))
     );
 }
@@ -336,7 +329,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     let root = repo("open");
     let mut a = tree_in(&root, View::Worktree);
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(
+    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
         Path::new(".worktrees/1/a.md"),
     )));
     key(&mut a, KeyCode::Enter);
@@ -376,7 +369,7 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     // KEYMAP-11 (review R2B-9): the popup names the first key of `yes` of the keymap.
     let mut a = tree_with_keys(&root, View::Worktree, "[question]\nyes = [\"f9\", \"y\"]\n");
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(
+    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
         Path::new(".worktrees/1/a.md"),
     )));
 
@@ -389,7 +382,7 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     // The agent of the session answers: a popup asks first; a key other than y cancels.
     ask_slow_in(&mut a, 1);
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(
+    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
         Path::new(".worktrees/1/a.md"),
     )));
     key(&mut a, KeyCode::Delete);
@@ -990,6 +983,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some(PathBuf::from("b.md")), 'r'),
         works: false,
+        at: String::new(),
     });
     for _ in 0.."b.md".len() {
         key(&mut a, KeyCode::Backspace);
@@ -1148,7 +1142,6 @@ fn session_0_shows_the_changes_against_origin_main() {
     settle(&mut a);
     let rows: Vec<String> = a
         .docs
-        .files()
         .tree_view()
         .rows
         .iter()
@@ -1182,10 +1175,6 @@ fn session_0_cannot_choose_the_worktree_view() {
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Text));
     a.focus_on(Focus::Tree);
     key(&mut a, KeyCode::Char('v'));
-    assert_eq!(
-        a.docs.files().tree_view().view,
-        View::WorktreeChanged,
-        "v passes W"
-    );
+    assert_eq!(a.docs.tree_view().view, View::WorktreeChanged, "v passes W");
     let _ = std::fs::remove_dir_all(&root);
 }

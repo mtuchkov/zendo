@@ -10,19 +10,10 @@ pub fn scan_tree(app: &mut App, cmds: &mut Commands) {
         let worktree = app.docs.files().worktree_of(app.state.session);
         // SESSIONS-23: agent session 0 works in the main checkout.
         let (root, main) = (app.cfg.root.clone(), app.state.session == 0);
-        super::tree::tree(
-            app,
-            cmds,
-            crate::core::app::TreeMsg::Scan {
-                root,
-                notes,
-                worktree,
-                main,
-            },
-        );
+        super::tree::scan(app, cmds, root, notes, worktree, main);
     } else {
         let (root, under) = (app.cfg.root.clone(), app.cfg.notes_dir.clone());
-        super::tree::tree(app, cmds, crate::core::app::TreeMsg::ScanIn { root, under });
+        super::tree::scan_in(app, cmds, root, under);
     }
 }
 
@@ -363,7 +354,7 @@ pub fn base_pick(app: &App) -> &crate::core::base_pick::BasePick {
 /// The name of the worktree changed view that shows now is a button (FILES-91).
 pub fn base_armed(app: &App) -> bool {
     let armed = app.base_pick.armed().map(|l| &l.dir);
-    armed.is_some() && app.docs.files().tree_view().changes_shown.as_ref() == armed
+    armed.is_some() && super::tree::changes_shown(app).as_ref() == armed
 }
 
 /// The open side panels (SIDE-6).

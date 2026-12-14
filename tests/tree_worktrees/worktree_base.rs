@@ -74,7 +74,7 @@ fn changed_view(root: &Path) -> App {
     let mut a = app(root);
     a.toggle_tree();
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
-    settle(&mut a, |a| !a.docs.files().tree_view().files.is_empty());
+    settle(&mut a, |a| !a.docs.tree_view().files.is_empty());
     a
 }
 
@@ -95,14 +95,13 @@ fn settle(a: &mut App, done: impl Fn(&App) -> bool) {
     tick_until_told(
         a,
         "the tree view with the answer of git",
-        |a| done(a) && !a.docs.files().tree_view().scanning,
+        |a| done(a) && !a.docs.tree_view().scanning,
         tell,
     );
 }
 
 fn files(a: &App) -> Vec<String> {
     a.docs
-        .files()
         .tree_view()
         .files
         .iter()
@@ -187,7 +186,7 @@ fn a_chosen_branch_becomes_the_base_of_the_changed_view() {
     enter(&mut a, "");
     assert!(pick(&a).window().is_none(), "the window closes");
     settle(&mut a, |a| files(a) == [".worktrees/1/b.md"]);
-    assert_eq!(a.docs.files().tree_view().base, Some("topic"));
+    assert_eq!(a.docs.tree_view().base, Some("topic"));
     assert!(screen(&frame(&mut a)).contains("worktree Δ vs topic"));
     let _ = std::fs::remove_dir_all(root.parent().unwrap());
 }
@@ -225,11 +224,7 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     assert!(shown.contains(&error), "the whole error: {error}");
     key(&mut a, KeyCode::Esc);
     assert!(pick(&a).window().is_none());
-    assert_eq!(
-        a.docs.files().tree_view().base,
-        Some("main"),
-        "the base stays"
-    );
+    assert_eq!(a.docs.tree_view().base, Some("main"), "the base stays");
 
     open_window(&mut a);
     enter(&mut a, "far");
@@ -239,7 +234,7 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
         git(&root, &["branch", "--list", "far"]).contains("far"),
         "a local branch now"
     );
-    assert_eq!(a.docs.files().tree_view().base, Some("far"));
+    assert_eq!(a.docs.tree_view().base, Some("far"));
     settle(&mut a, |a| {
         files(a) == [".worktrees/1/a.md", ".worktrees/1/b.md"]
     });
@@ -288,7 +283,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
 
     open_window(&mut a);
     enter(&mut a, "topic");
-    settle(&mut a, |a| a.docs.files().tree_view().base == Some("topic"));
+    settle(&mut a, |a| a.docs.tree_view().base == Some("topic"));
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base topic".into(), "# b\n".into()),

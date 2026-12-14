@@ -46,22 +46,28 @@ fn session_works(app: &App, n: usize) -> bool {
 }
 
 /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
+/// A new file or folder starts in the folder of the selection of the tree.
 pub(crate) fn tree_act(app: &mut App, cmds: &mut Commands, act: TreeAct) {
-    let works = session_works(app, app.state.session);
+    let tree = app.docs.tree_view();
+    let (works, at) = (
+        tree.worktree_view && session_works(app, app.state.session),
+        tree.folder,
+    );
     crate::core::app::files_apply::docs_msg(
         app,
         cmds,
-        crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act, works }),
+        crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act, works, at }),
     );
 }
 
 /// The popup is open: `y` goes on with the action; any other key drops it.
 pub(crate) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let yes = app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
+    let at = app.docs.tree_view().folder;
     crate::core::app::files_apply::docs_msg(
         app,
         cmds,
-        crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Confirm(yes)),
+        crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Confirm { yes, at }),
     );
 }
 
@@ -76,7 +82,7 @@ pub fn confirm_text(app: &App) -> Option<String> {
 
 /// The time of the next look at the changes of the worktree for its recap.
 pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
-    let tree = app.docs.files().tree_view();
+    let tree = app.docs.tree_view();
     let ready = app.state.tree
         && tree.view.is_worktree()
         && app.agent.jobs().free()
@@ -97,21 +103,7 @@ pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
 pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
     let ready =
         app.state.tree && app.agent.jobs().free() && app.agent.link().ready() && !app.cfg.offline;
-    let recap = |o| {
-        if let TreeOut::Recap { wt, base, name } = o {
-            Some((wt, base, name))
-        } else {
-            None
-        }
-    };
-    let Some((wt, base, name)) = ready
-        .then(|| {
-            super::tree::tree(app, cmds, TreeMsg::Recap)
-                .into_iter()
-                .find_map(recap)
-        })
-        .flatten()
-    else {
+    let Some(diff) = ready.then(|| super::tree::recap_ask(app, cmds)).flatten() else {
         return;
     };
     if app
@@ -129,12 +121,7 @@ pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
         crate::core::docs::Msg::Files(FilesMsg::RecapChecked(app.now.instant)),
     );
     // The runtime reads the changes from git; the recap starts with its answer.
-    cmds.push(Cmd::WorktreeDiff {
-        root: app.cfg.root.clone(),
-        wt,
-        base,
-        name,
-    });
+    cmds.push(diff);
 }
 
 /// The changes of the worktree `wt` came: the recap starts when they differ from those of

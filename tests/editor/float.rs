@@ -155,7 +155,7 @@ async fn n_opens_the_float() {
     assert!(in_float(&a), "n in read mode");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!((a.docs.files().tree_view().view, a.focus), (zendo::docs::tree::View::Notes, zendo::core::app::Focus::Tree));
+    assert_eq!((a.docs.tree_view().view, a.focus), (zendo::docs::tree::View::Notes, zendo::core::app::Focus::Tree));
     key(&mut a, KeyCode::Char('n'));
     assert!(in_float(&a), "n in the Notes view");
     key(&mut a, KeyCode::Esc);
@@ -634,7 +634,7 @@ async fn a_paste_goes_into_the_float_on_top() {
     assert!(a.docs.writer().editor().text().contains("PASTED") && a.docs.find_view().query.text().is_empty(), "over the find panel");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
-    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(NOTE.into()), 'r'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(NOTE.into()), 'r'), works: false, at: String::new() });
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(a.docs.writer().editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer().editor().text());

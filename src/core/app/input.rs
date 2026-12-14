@@ -152,7 +152,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     if slash && super::chat::input(app, cmds, crate::core::app::ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, crate::core::app::ComposerOut::Slash)) {
         return;
     }
-    if app.docs.files().tree_view().filter.is_some() && key_pane(app) == Pane::Tree {
+    if app.docs.tree_view().filter.is_some() && key_pane(app) == Pane::Tree {
         return crate::core::app::tree::key_tree_find(app, cmds, k);
     }
     let pane = key_pane(app);
@@ -205,14 +205,14 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
     let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
     let field = app.docs.files().prompt().is_some() || app.docs.files().worktree().confirm.is_some() || app.docs.writer().float().is_some() || app.agent.hold().is_some();
     let pane = key_pane(app);
-    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files().tree_view().filter.is_some() && pane == Pane::Tree;
+    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.tree_view().filter.is_some() && pane == Pane::Tree;
     slash && (field || typing || app.music.asking || app.agent.cli().view().is_some() || crate::core::app::terminal::pane_terminal(app, Pass::Front).is_some())
 }
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::keys::Pane) -> bool {
     match act {
         GlobalAct::Quit => quit(app, cmds),
-        GlobalAct::ToggleTree => crate::core::app::tree::toggle_tree(app, cmds),
+        GlobalAct::ToggleTree => crate::core::app::modes::toggle_tree(app, cmds),
         GlobalAct::NewNote => crate::core::app::float::open_float(app, cmds),
         GlobalAct::Music => crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Toggle),
         GlobalAct::Find => crate::core::app::find::open_find(app, cmds),

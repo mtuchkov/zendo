@@ -101,17 +101,13 @@ src/core/app/file_prompt.rs
 src/core/app/files.rs
 src/core/app/files_apply.rs
 src/core/app/files_apply_tests.rs
-src/core/app/files_disk.rs
 src/core/app/files_msg.rs
-src/core/app/files_new.rs
 src/core/app/files_open.rs
 src/core/app/files_opening.rs
 src/core/app/files_ops_tests.rs
 src/core/app/files_place.rs
 src/core/app/files_state_tests.rs
-src/core/app/files_text.rs
 src/core/app/find.rs
-src/core/app/fit.rs
 src/core/app/fit_chat.rs
 src/core/app/fit_model.rs
 src/core/app/fit_place.rs
@@ -159,7 +155,6 @@ src/core/app/spec_tests.rs
 src/core/app/step.rs
 src/core/app/steps.rs
 src/core/app/steps_tests.rs
-src/core/app/sub.rs
 src/core/app/syntax_question.rs
 src/core/app/syntax_question_tests.rs
 src/core/app/tab.rs
@@ -178,13 +173,11 @@ src/core/app/transcript_mouse.rs
 src/core/app/transcript_places.rs
 src/core/app/transcript_rows_tests.rs
 src/core/app/transcript_tests.rs
-src/core/app/tree_keys.rs
 src/core/app/undo.rs
 src/core/app/unhandled_tests.rs
 src/core/app/upgrade.rs
 src/core/app/version.rs
 src/core/app/version_tests.rs
-src/core/app/worktree_tests.rs
 src/core/app/write.rs
 src/core/app/write_large.rs
 src/core/app/write_large_props_tests.rs
@@ -232,7 +225,6 @@ src/core/docs/large/write_tests.rs
 src/core/docs/large_tests.rs
 src/core/docs/loads.rs
 src/core/docs/move_names.rs
-src/core/docs/moves.rs
 src/core/docs_tests.rs
 src/core/editor.rs
 src/core/editor/edits.rs
@@ -420,7 +412,6 @@ src/docs/tree/base_tests.rs
 src/docs/tree/fold.rs
 src/docs/tree/listing.rs
 src/docs/tree/listing_tests.rs
-src/docs/tree/mod.rs
 src/docs/tree/mod_tests.rs
 src/docs/tree/notes.rs
 src/docs/tree/scan.rs
@@ -524,7 +515,6 @@ src/runtime/folder_watch_tests.rs
 src/runtime/frames.rs
 src/runtime/frames_tests.rs
 src/runtime/guard.rs
-src/runtime/lane.rs
 src/runtime/lane_tests.rs
 src/runtime/large_save.rs
 src/runtime/large_save_tests.rs
@@ -545,7 +535,6 @@ src/runtime/range_read_tests.rs
 src/runtime/range_scan.rs
 src/runtime/range_scan_tests.rs
 src/runtime/sources.rs
-src/runtime/sources_tests.rs
 src/runtime/syntax_load.rs
 src/runtime/syntax_load_tests.rs
 src/runtime/syntax_watch.rs
@@ -576,7 +565,6 @@ src/runtime/tree_git_tests.rs
 src/runtime/tree_walk.rs
 src/runtime/tree_walk_tests.rs
 src/runtime/tree_watch.rs
-src/runtime/tree_watch_tests.rs
 src/runtime/tree_watcher.rs
 src/runtime/tree_watcher_tests.rs
 src/runtime/tree_watching.rs
@@ -914,7 +902,6 @@ tests/chat/agent_names.rs
 tests/chat/chat_flows.rs
 tests/chat/chat_history.rs
 tests/chat/chat_queue.rs
-tests/chat/chat_tools.rs
 tests/chat/chip_view.rs
 tests/chat/codex_hooks.rs
 tests/chat/side_chats.rs
@@ -933,7 +920,6 @@ tests/code_nav/code_hover.rs
 tests/code_nav/code_keys.rs
 tests/code_nav/code_navigation.rs
 tests/code_nav/code_search.rs
-tests/code_nav/history.rs
 tests/code_nav/language_servers.rs
 tests/code_nav/lsp_client.rs
 tests/common/claude.rs
@@ -945,7 +931,6 @@ tests/editor/decoration.rs
 tests/editor/delta_pane.rs
 tests/editor/document_text.rs
 tests/editor/float.rs
-tests/editor/new_note.rs
 tests/editor/note_to_spec.rs
 tests/editor/notes_repo.rs
 tests/editor/read_window_marks.rs
@@ -1010,7 +995,6 @@ tests/tree_worktrees/forks.rs
 tests/tree_worktrees/page_moves.rs
 tests/tree_worktrees/rename.rs
 tests/tree_worktrees/tree_open.rs
-tests/tree_worktrees/tree_text.rs
 tests/tree_worktrees/watch_limit.rs
 tests/tree_worktrees/work.rs
 tests/tree_worktrees/worktree_submodules.rs

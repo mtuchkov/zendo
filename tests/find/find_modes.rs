@@ -196,6 +196,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
             a.files(zendo::core::app::FilesMsg::Tree {
                 act: zendo::core::app::TreeAct::File(Some("docs/find.md".into()), 'r'),
                 works: false,
+                at: String::new(),
             });
             assert!(a.docs.files().prompt().is_some(), "the rename field");
         }),

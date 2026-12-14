@@ -1,49 +1,41 @@
-//! The files and the disk: `project-structure.toml` and the tree view that follows it, the fit of
-//! the tree to the screen, and the changes that come from outside zendo.
+//! The files and the disk: `project-structure.toml`, and the changes that come from outside
+//! zendo.
 use super::{Effect, Files};
 use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
-use crate::docs::tree::View;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 impl Files {
-    /// The saved tree view, else the structure when the repo has one, else docs.
-    pub(super) fn apply_tree_view(&mut self, saved: &str, all: bool) {
-        let has = self.tree.structure.as_ref().is_some_and(|s| s.main().next().is_some());
-        self.tree.view = match View::from_name(saved) {
-            Some(View::Structure) if !has => View::Docs,
-            Some(v) => v,
-            None if all => View::Text,
-            None if has => View::Structure,
-            None => View::Docs,
-        };
-    }
-
     /// `project-structure.toml` as the runtime read it; the reason stays when it does not parse.
-    /// `saved` and `all` are the tree view that the state keeps.
-    pub(super) fn structure_loaded(&mut self, now: StructureNow, saved: &str, all: bool) -> Option<Effect> {
+    pub(super) fn structure_loaded(&mut self, now: StructureNow) -> Option<Effect> {
         let mut said = None;
         match now.structure {
             Some(Ok(s)) => {
-                self.tree.structure = Some(s);
+                self.structure = Some(s);
                 self.structure_error = None;
                 if now.issues > 0 {
-                    said = Effect::flash(format!("{}: {} thing(s) zendo does not understand · zendo doctor --fix", structure::FILE, now.issues));
+                    said = Effect::flash(format!(
+                        "{}: {} thing(s) zendo does not understand · zendo doctor --fix",
+                        structure::FILE,
+                        now.issues
+                    ));
                 }
             }
             Some(Err(e)) => {
                 self.structure_error = Some(e.lines().next().unwrap_or("").to_string());
-                said = Effect::flash(format!("{} does not parse · zendo doctor --fix", structure::FILE));
+                said = Effect::flash(format!(
+                    "{} does not parse · zendo doctor --fix",
+                    structure::FILE
+                ));
             }
             None => {
-                self.tree.structure = None;
+                self.structure = None;
                 self.structure_error = None;
             }
         }
         self.structure_seen = now.seen;
-        self.apply_tree_view(saved, all);
         said
     }
 
@@ -67,20 +59,45 @@ impl Files {
         self.first_words = seen.prompt;
         self.rule_stamps = seen.stamps;
         self.branches.extend(seen.branches);
-        let here = seen.open.filter(|(path, _)| self.current.as_ref() == Some(path));
-        self.missing = here.as_ref().filter(|(_, there)| !there).map(|(path, _)| path.clone());
+        let here = seen
+            .open
+            .filter(|(path, _)| self.current.as_ref() == Some(path));
+        self.missing = here
+            .as_ref()
+            .filter(|(_, there)| !there)
+            .map(|(path, _)| path.clone());
         // The open document came into being in the checkout of the session (FILES-44).
-        let came = here.is_some_and(|(_, there)| there) && self.peek.on().is_none() && self.note().is_none();
+        let came = here.is_some_and(|(_, there)| there)
+            && self.peek.on().is_none()
+            && self.note().is_none();
         let structure = seen.structure != self.structure_seen;
         self.structure_seen = seen.structure;
         let notes = self.disk.seen(seen.notes, &seen.backups);
-        Changed { structure, notes, worktree, follow, absent, git, came }
+        Changed {
+            structure,
+            notes,
+            worktree,
+            follow,
+            absent,
+            git,
+            came,
+        }
     }
 
     /// The worktree of agent session `n`, from the repo root, when the last look found it
     /// (SESSIONS-23).
     pub fn worktree_of(&self, n: usize) -> Option<PathBuf> {
-        self.worktrees.contains(&n).then(|| crate::docs::tree::worktree::rel(n))
+        self.worktrees
+            .contains(&n)
+            .then(|| crate::docs::tree::worktree::rel(n))
+    }
+
+    /// The place in the repository of the open document when it is a file of a worktree, from the
+    /// root of the repository: its path in the worktree; none for a file of the repository.
+    pub fn open_in_repo(&self) -> Option<PathBuf> {
+        let rel = self.store.rel(self.current.as_ref()?);
+        crate::docs::tree::worktree::split(&rel.to_string_lossy())
+            .map(|(_, inner)| PathBuf::from(inner))
     }
 
     /// The branch of the checkout that holds `path`, as the last look found it (FILES-65).
@@ -90,8 +107,12 @@ impl Files {
 
     /// The paths of `wanted` whose branch no look has told yet; the model counts them as asked.
     pub(super) fn unknown_branches(&mut self, wanted: Vec<PathBuf>) -> Vec<PathBuf> {
-        let unknown: Vec<PathBuf> = wanted.into_iter().filter(|path| !self.branches.contains_key(path)).collect();
-        self.branches.extend(unknown.iter().map(|path| (path.clone(), None)));
+        let unknown: Vec<PathBuf> = wanted
+            .into_iter()
+            .filter(|path| !self.branches.contains_key(path))
+            .collect();
+        self.branches
+            .extend(unknown.iter().map(|path| (path.clone(), None)));
         unknown
     }
 
@@ -152,7 +173,9 @@ impl Files {
     /// The text that starts each new thread: the prompt file of the repository as the last look
     /// found it, else the prompt of zendo.
     pub fn prompt_text(&self) -> &str {
-        self.first_words.as_deref().unwrap_or(crate::setup::state::DEFAULT_PROMPT)
+        self.first_words
+            .as_deref()
+            .unwrap_or(crate::setup::state::DEFAULT_PROMPT)
     }
 
     /// The project structure file is there, as the last look found it.
@@ -191,7 +214,11 @@ impl Watch {
     /// The notes changed since the look before; the first look only takes their state. A backup
     /// that comes or goes is no change (WRITE-24); a file whose read was busy and that has no
     /// backup now is: the write of a second zendo ended, and the load missed it (S71-27).
-    fn seen(&mut self, notes: (usize, Option<SystemTime>), backups: &BTreeMap<PathBuf, crate::docs::disk::Stamp>) -> bool {
+    fn seen(
+        &mut self,
+        notes: (usize, Option<SystemTime>),
+        backups: &BTreeMap<PathBuf, crate::docs::disk::Stamp>,
+    ) -> bool {
         let first = self.notes.1.is_none() && self.notes.0 == 0;
         let ended = self.busy.iter().any(|file| !backups.contains_key(file));
         let changed = !first && (notes != self.notes || ended);

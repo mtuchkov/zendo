@@ -26,16 +26,15 @@ fn in_tree(root: &std::path::Path, rel: &str) -> zendo::runtime::Driver {
     a.toggle_tree();
     draw(&mut a, 140, 30);
     a.focus_on(Focus::Tree);
-    a.tree(zendo::core::app::TreeMsg::ExpandAll);
+    a.tree(zendo::core::tree::Msg::ExpandAll);
     let at = a
         .docs
-        .files()
         .tree_view()
         .rows
         .iter()
         .position(|r| r.rel.ends_with(rel))
         .unwrap_or_else(|| panic!("{rel} in the tree"));
-    a.tree(zendo::core::app::TreeMsg::SelectRow(at));
+    a.tree(zendo::core::tree::Msg::SelectRow(at));
     a
 }
 
@@ -92,15 +91,10 @@ fn esc_in_the_filter_keeps_the_match_selected() {
     key(&mut a, KeyCode::Char('/'));
     typ(&mut a, "notes");
     key(&mut a, KeyCode::Down);
-    let picked = a.docs.files().tree_view().rows[a.docs.files().tree_view().sel]
-        .rel
-        .clone();
+    let picked = a.docs.tree_view().rows[a.docs.tree_view().sel].rel.clone();
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.files().tree_view().filter.is_none());
-    assert_eq!(
-        a.docs.files().tree_view().rows[a.docs.files().tree_view().sel].rel,
-        picked
-    );
+    assert!(a.docs.tree_view().filter.is_none());
+    assert_eq!(a.docs.tree_view().rows[a.docs.tree_view().sel].rel, picked);
     let _ = std::fs::remove_dir_all(&root);
 }
 

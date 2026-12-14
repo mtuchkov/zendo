@@ -1,11 +1,10 @@
 //! The files: which documents there are and which one is open, the file tree, and the questions
 //! about a file (ADR 0008). The files do not see the app: a change in the chat, the
 //! sessions or the focus goes back as an `Effect`. The file actions are in `files_ops.rs` and
-//! `files_new.rs`, the tree in `files_tree.rs`, its keys in `tree_keys.rs`.
+//! `files_new.rs`, what it gives the tree and takes from it in `files_tree.rs`.
 use super::peek::Peek;
 use super::{At, Effect, FilePrompt, Latest, Ticket, WorktreeUi};
 use crate::docs::notes::{Note, Store};
-use crate::docs::tree::Tree;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -30,16 +29,10 @@ pub struct Files {
     opens: u64,
     /// Files opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
-    tree: Tree,
     /// The files that changed since the last visit that counted: the marks of the tree (Δ).
     marks: Latest<std::collections::BTreeSet<PathBuf>>,
-    /// The selected row when the wheel scrolled the tree last: the fit leaves the selection off the
-    /// screen until the selection changes, or a key or a reveal of the tree comes (FILES-90).
-    wheeled: Option<usize>,
-    /// The rows of the tree on the screen at the last fit.
-    tree_h: usize,
-    /// The open document that last showed the selection of the tree again (FILES-90).
-    shown_for: Option<PathBuf>,
+    /// The number of the changes of the notes and of the day, for the Notes view (FILES-69).
+    notes_rev: u64,
     /// `delete`, `f2` or `m` on a file: the question in the status bar; the last question that got
     /// a key, which opens again when its operation waits, with why it waits (B4B-245, B4B-261).
     prompt: Option<FilePrompt>,
@@ -49,7 +42,8 @@ pub struct Files {
     folders: ops::Folders,
     /// The worktree views: the popup before a file action, the recap timer.
     worktree: WorktreeUi,
-    /// Why `project-structure.toml` does not parse, if it does not.
+    /// The project structure, and why `project-structure.toml` does not parse, if it does not.
+    structure: Option<crate::docs::structure::Structure>,
     structure_error: Option<String>,
     /// The last load of the documents failed, and the user saw it (FAIL-1).
     load_failed: bool,
@@ -83,8 +77,6 @@ pub struct Files {
     today: chrono::NaiveDate,
     /// When the head of git moved last, as the last look found it.
     git: Option<SystemTime>,
-    /// The answers of the walks of the tree that came: a walk follows the rules of git too.
-    tree_walks: u64,
     /// The stamps of the files of the rules of git, as the last look found them (TABS-22).
     rule_stamps: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
     /// No documents came yet: the newest note of the first ones is the open document.
@@ -93,8 +85,6 @@ pub struct Files {
     peek: Peek,
     /// What the sync of the notes repository wants the user to know, as the runtime told last.
     sync: Option<String>,
-    /// The open document that the tree showed last (FILES-58); none: the tree shows it again.
-    followed: Option<PathBuf>,
     /// The note of a spec task: it shows as the user wrote it in each agent session, not in the
     /// version of the session, until another document opens (SPEC-11).
     as_is: Option<PathBuf>,
@@ -230,7 +220,7 @@ impl Files {
         let open = self.current.clone();
         self.extra
             .retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
-        self.fill_notes_view(self.today);
+        self.notes_changed();
         // An open that waits gives the first document itself.
         let first =
             std::mem::take(&mut self.first) && self.current.is_none() && self.opening.is_none();
@@ -298,12 +288,6 @@ pub(crate) mod ops;
 mod text;
 #[path = "files_tree.rs"]
 mod tree;
-#[path = "tree_keys.rs"]
-pub(crate) mod tree_keys;
-#[path = "tree_msg.rs"]
-pub(crate) mod tree_msg;
-#[path = "tree_view.rs"]
-pub(crate) mod tree_view;
 
 #[cfg(test)]
 #[path = "files_state_tests.rs"]

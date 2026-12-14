@@ -678,7 +678,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     app.cfg.root = PathBuf::from("/r");
     assert!(goes(&mut app, FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }), "the rename goes");
     let mut cmds = crate::core::app::Commands::default();
-    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act: crate::core::app::TreeAct::New { folder: false }, works: false }));
+    crate::core::app::worktree::tree_act(&mut app, &mut cmds, crate::core::app::TreeAct::New { folder: false });
     let typed = "docs/notes/f/n".to_string();
     let text = |app: &App| app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string());
     let suggested = text(&app).unwrap_or_default();
@@ -716,7 +716,7 @@ fn a_new_file_that_waits_for_a_rename() -> (App, FileOp) {
     let rename = FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") };
     assert!(goes(&mut app, rename.clone()), "the rename goes");
     let mut cmds = crate::core::app::Commands::default();
-    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act: crate::core::app::TreeAct::New { folder: false }, works: false }));
+    crate::core::app::worktree::tree_act(&mut app, &mut cmds, crate::core::app::TreeAct::New { folder: false });
     let suggested = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
     (0..suggested).for_each(|_| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace)));
     "docs/notes/f/n".chars().for_each(|c| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c))));
@@ -867,7 +867,7 @@ fn question_then_move(act: crate::core::app::TreeAct, (typed, left): (Option<&st
     use ratatui::crossterm::event::{KeyCode, KeyEvent};
     let (mut app, mut cmds) = one_note(&PathBuf::from("/r/docs/notes/f/a.md"));
     app.cfg.root = PathBuf::from("/r");
-    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act, works: false }));
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act, works: false, at: String::new() }));
     if let Some(typed) = typed {
         let now = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
         (0..now).for_each(|_| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace)));
@@ -1004,4 +1004,18 @@ fn a_command_of_the_find_panel_goes_in_the_order_of_the_root() {
         cmds.root,
         cmds.files
     );
+}
+
+// FILES-17, FILES-87: what the library did goes to the tree through the root: a move that the
+// runtime did pairs its two places for the state, and a new folder shows in the text view.
+#[test]
+fn the_tree_follows_the_moves_and_the_folders_of_the_library() {
+    let (a, b) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
+    let (mut app, mut cmds) = one_note(&a);
+    let rel = |app: &App, p: &Path| app.docs.files().in_root(p).expect("in the store").display().to_string();
+    let kept = vec![(rel(&app, &a), rel(&app, &b))];
+    super::file_done(&mut app, &mut cmds, FileOp::Move { old: a, target: b, done: None }, Ok(None));
+    assert_eq!(app.state.moves, kept, "the state keeps the move of the tree");
+    super::file_done(&mut app, &mut cmds, FileOp::MakeFolder { path: "/r/docs/new".into() }, Ok(None));
+    assert_eq!(app.docs.tree_view().view, crate::docs::tree::View::Text);
 }

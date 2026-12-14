@@ -6,7 +6,7 @@ use common::{app, draw, tick_until};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use zendo::core::app::Target;
-use zendo::core::app::TreeChange;
+use zendo::core::tree::Change;
 use zendo::docs::tree::View;
 use zendo::runtime::Driver as App;
 
@@ -74,7 +74,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     tick_until(
         &mut a,
         "the answer of git in the worktree changed view",
-        |a| !a.docs.files().tree_view().scanning,
+        |a| !a.docs.tree_view().scanning,
     );
     a
 }
@@ -105,12 +105,12 @@ fn click(a: &mut App, target: &Target, label: &str) {
 }
 
 /// The change of a file as its row shows it: its letter, and the other place of a move.
-fn change(letter: char, to: Option<PathBuf>, from: Option<PathBuf>) -> TreeChange {
-    TreeChange { letter, to, from }
+fn change(letter: char, to: Option<PathBuf>, from: Option<PathBuf>) -> Change {
+    Change { letter, to, from }
 }
 
 fn selected(a: &App) -> PathBuf {
-    let tree = a.docs.files().tree_view();
+    let tree = a.docs.tree_view();
     tree.rows[tree.sel].rel.clone()
 }
 
@@ -129,7 +129,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
         PathBuf::from(".worktrees/1/b.md"),
         PathBuf::from(".worktrees/1/docs/b.md"),
     );
-    let tree = a.docs.files().tree_view();
+    let tree = a.docs.tree_view();
     assert_eq!(
         tree.changes.get(Path::new(".worktrees/1/a.md")),
         Some(&change('M', None, None))
@@ -212,7 +212,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
         PathBuf::from(".worktrees/1/b.md"),
         PathBuf::from(".worktrees/1/e.md"),
     );
-    let tree = a.docs.files().tree_view();
+    let tree = a.docs.tree_view();
     assert_eq!(
         tree.changes.get(&old),
         Some(&change('R', Some(new.clone()), None)),
@@ -228,7 +228,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
         Some(&change('A', None, None))
     );
     a.focus_on(zendo::core::app::Focus::Tree);
-    a.tree(zendo::core::app::TreeMsg::Reveal(old.clone()));
+    a.tree(zendo::core::tree::Msg::Reveal(old.clone()));
     common::key(&mut a, ratatui::crossterm::event::KeyCode::Enter);
     assert_eq!(
         a.docs.files().current_path(),

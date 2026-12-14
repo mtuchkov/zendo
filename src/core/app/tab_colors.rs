@@ -66,7 +66,7 @@ fn question(app: &App) -> Files {
         .collect();
     let (head, walks, stamps) = (
         app.docs.files().head_moved(),
-        app.docs.files().tree_view().walks,
+        app.docs.tree_view().walks,
         app.docs.files().rule_stamps().to_vec(),
     );
     Files {
@@ -108,7 +108,7 @@ pub(crate) fn whose_found(app: &mut App, cmds: &mut Commands, news: crate::core:
     let outs = crate::core::app::docs_calls::docs_update(
         app,
         cmds,
-        crate::core::docs::Msg::News(news, app.now.local),
+        crate::core::docs::Msg::News(news, app.now),
     );
     whose_said(app, cmds, outs);
 }

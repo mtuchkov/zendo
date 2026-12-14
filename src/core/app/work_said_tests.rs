@@ -269,7 +269,7 @@ fn the_delta_reads_main_for_the_main_base() {
     crate::core::app::tree::tree(
         &mut app,
         &mut cmds,
-        crate::core::app::TreeMsg::SetBase {
+        crate::core::tree::Msg::SetBase {
             dir: ".worktrees/1".into(),
             name: "topic".into(),
         },

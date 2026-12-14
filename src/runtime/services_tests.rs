@@ -31,10 +31,14 @@ fn a_find_command_goes_to_the_find_service() {
     let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
     let mut services = Services::new(sink, root.join("locks"));
     assert!(services.poll().is_empty(), "no service runs yet");
-    let other = Cmd::LoadStructure { root: root.clone() };
+    let other = Cmd::Docs(crate::core::docs::Cmd::Tree(
+        crate::core::tree::Cmd::LoadStructure { root: root.clone() },
+    ));
     assert!(matches!(
         services.take(other),
-        Some(Cmd::LoadStructure { .. })
+        Some(Cmd::Docs(crate::core::docs::Cmd::Tree(
+            crate::core::tree::Cmd::LoadStructure { .. }
+        )))
     ));
     assert!(
         services

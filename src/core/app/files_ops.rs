@@ -6,14 +6,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::{Path, PathBuf};
 
 impl Files {
-    /// The selected row of the tree, when it is a file.
-    pub(super) fn tree_file(&self) -> Option<PathBuf> {
-        let rows = self.tree.rows();
-        rows.get(self.tree.sel)
-            .filter(|r| r.kind == crate::docs::tree::Kind::File)
-            .map(|r| r.rel.clone())
-    }
-
     /// Ask about a file: `d` delete, `r` rename, `m` move.
     pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Effect> {
         let Some(rel) = rel else {
@@ -97,7 +89,7 @@ impl Files {
         }
         self.notes.edit().retain(|n| n.path != path);
         self.extra.retain(|p| p != path);
-        self.fill_notes_view(self.today);
+        self.notes_changed();
         key
     }
 
@@ -132,16 +124,6 @@ impl Files {
         }))
     }
 
-    /// A file that zendo moved: its two places pair in the worktree changed view (FILES-87).
-    pub(super) fn record_move(&mut self, old: &Path, target: &Path) {
-        if let (Ok(o), Ok(t)) = (
-            old.strip_prefix(&self.store.root),
-            target.strip_prefix(&self.store.root),
-        ) {
-            self.tree.moved_here(o.to_path_buf(), t.to_path_buf());
-        }
-    }
-
     /// The file `old` is `target` now: the open document and the lists follow it, with no read.
     pub(super) fn moved(&mut self, old: &Path, target: &Path) {
         if self.current.as_deref() == Some(old) {
@@ -166,7 +148,7 @@ impl Files {
         if !self.loads_read(target) && !self.extra.iter().any(|p| p == target) {
             self.extra.push(target.to_path_buf());
         }
-        self.fill_notes_view(self.today);
+        self.notes_changed();
     }
 
     /// A load of the notes reads the file `path`: a note in the top of the notes folder.
@@ -200,7 +182,7 @@ impl Files {
                 *path = to;
             }
         }
-        self.fill_notes_view(self.today);
+        self.notes_changed();
         // The file that opens has another name: its answer would name the old one (DOC-12), so
         // the open goes on under the new name (B4B-262).
         self.open_moved(inside)

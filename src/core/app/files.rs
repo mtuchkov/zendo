@@ -115,7 +115,7 @@ pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body
 /// did lets the steps that waited for it go on; a failed one is told once, and keeps its text in
 /// the editor, marked as not saved (WRITE-3, FAIL-1).
 pub(crate) fn writes_news(app: &mut App, cmds: &mut Commands, news: crate::core::docs::News) {
-    for out in app.docs.update(crate::core::docs::Msg::News(news, app.now.local)) {
+    for out in app.docs.update(crate::core::docs::Msg::News(news, app.now)) {
         match out {
             crate::core::docs::Out::Writes(crate::core::writes::Out::Go(steps)) => written(app, cmds, steps),
             crate::core::docs::Out::Writes(crate::core::writes::Out::Failed { path, error, stopped }) => not_written(app, cmds, path, error, stopped),
@@ -203,7 +203,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
     };
     if (changed.follow || changed.worktree) && watched(app, cmds) {
         changed.follow = false;
-        super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::FollowAtLook));
         look_now(app, cmds);
         if std::mem::take(&mut changed.worktree) && app.state.tree {
             crate::core::app::info::scan_tree(app, cmds);
@@ -239,14 +239,6 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ReloadSoon));
         crate::core::app::work::mark_tree(app, cmds);
     }
-}
-
-/// `project-structure.toml` as the runtime read it: the tree view follows it, and the next
-/// tick fills the tree again.
-pub(crate) fn structure_loaded(app: &mut App, cmds: &mut Commands, now: crate::docs::disk::StructureNow) {
-    let (saved, all) = (app.state.tree_view.clone(), app.state.tree_all);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Structure { now: Box::new(now), saved, all }));
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::ScanAgain);
 }
 
 /// The steps that follow the state and the time, after a message (`wake::after`).

@@ -15,7 +15,9 @@ pub const DOCS_GLOB: &str = "**/docs/**";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
-    Dir { open: bool },
+    Dir {
+        open: bool,
+    },
     File,
     /// A head of the Notes view: Today, This week, Older (FILES-69).
     Head,
@@ -174,16 +176,16 @@ pub mod base;
 mod changes;
 mod fold;
 mod listing;
-mod shown;
 mod notes;
 mod scan;
 mod sections;
+mod shown;
 pub mod worktree;
-pub use worktree::ChangeKind;
 pub use listing::Made;
 use listing::{Listing, Node};
 pub use scan::{Scan, Scanned, Want, is_text, named_of, notes_folders, notes_of};
 pub use sections::section_id;
+pub use worktree::ChangeKind;
 
 impl Tree {
     pub fn filter_label(&self) -> &'static str {
@@ -199,14 +201,23 @@ impl Tree {
 
     /// The structure view, when there is a structure file with main materials.
     pub fn structured(&self) -> Option<&Structure> {
-        self.structure.as_ref().filter(|s| self.view == View::Structure && s.main().next().is_some())
+        self.structure
+            .as_ref()
+            .filter(|s| self.view == View::Structure && s.main().next().is_some())
     }
 
     /// `v`: structure (if there is one) → docs → text → worktree → worktree changed → notes → …;
     /// the worktree views only while the active agent session has a worktree (FILES-4, FILES-31).
     pub fn next_view(&mut self) {
-        let views: Vec<View> = self.views().into_iter().filter(|v| self.can_show(*v)).collect();
-        let at = views.iter().position(|v| *v == self.view).map_or(0, |i| i + 1);
+        let views: Vec<View> = self
+            .views()
+            .into_iter()
+            .filter(|v| self.can_show(*v))
+            .collect();
+        let at = views
+            .iter()
+            .position(|v| *v == self.view)
+            .map_or(0, |i| i + 1);
         self.view = views[at % views.len()];
     }
 
@@ -218,12 +229,22 @@ impl Tree {
 
     /// The views that the strip and the `v` cycle show now, in their order (FILES-4, FILES-72).
     pub fn views(&self) -> Vec<View> {
-        let has = self.structure.as_ref().is_some_and(|s| s.main().next().is_some());
+        let has = self
+            .structure
+            .as_ref()
+            .is_some_and(|s| s.main().next().is_some());
         let wt = self.worktree.is_some() || self.main_checkout;
-        [(View::Structure, has), (View::Docs, true), (View::Text, true), (View::Worktree, wt), (View::WorktreeChanged, wt), (View::Notes, true)]
-            .into_iter()
-            .filter_map(|(v, on)| on.then_some(v))
-            .collect()
+        [
+            (View::Structure, has),
+            (View::Docs, true),
+            (View::Text, true),
+            (View::Worktree, wt),
+            (View::WorktreeChanged, wt),
+            (View::Notes, true),
+        ]
+        .into_iter()
+        .filter_map(|(v, on)| on.then_some(v))
+        .collect()
     }
 
     /// Visible rows: folders first, then files; folder chains with one child are joined (`docs/notes`).
@@ -249,6 +270,35 @@ impl Tree {
     /// The files of the last scan, from the repository root.
     pub fn files(&self) -> &[PathBuf] {
         self.listing.files()
+    }
+
+    /// What the structure says of the selected row: its `about`, and the rules for the agent of
+    /// each entry that covers it, the closest one last.
+    pub fn said_of_selected(&self) -> (Option<&str>, Vec<&str>) {
+        let rows = self.rows();
+        let picked = rows
+            .get(self.sel.min(rows.len().saturating_sub(1)))
+            .map(|r| r.rel.clone());
+        let (Some(st), Some(rel)) = (self.structure.as_ref(), picked) else {
+            return (None, Vec::new());
+        };
+        (
+            st.about(&rel),
+            st.covering(&rel)
+                .into_iter()
+                .filter_map(|e| e.claude.as_deref())
+                .collect(),
+        )
+    }
+
+    /// The name of the project and the number of its main materials, while the structure view
+    /// shows them.
+    pub fn project_head(&self) -> Option<(&str, usize)> {
+        let st = self.structured()?;
+        Some((
+            st.project.name.as_deref().unwrap_or("PROJECT"),
+            st.main().count(),
+        ))
     }
 }
 

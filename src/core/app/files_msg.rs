@@ -10,11 +10,12 @@ use std::path::PathBuf;
 /// A message of the library.
 #[derive(Clone, Debug)]
 pub enum Msg {
-    /// A file action from the tree; `works`: the agent of the worktree answers now, so a popup
-    /// asks first.
-    Tree { act: TreeAct, works: bool },
-    /// The answer of the popup: `y` goes on, any other key drops the action.
-    Confirm(bool),
+    /// A file action from the tree; `works`: a worktree view shows, and the agent of its worktree
+    /// answers now, so a popup asks first (FILES-37); `at`: the folder of the selection of the
+    /// tree, where a new file or folder starts.
+    Tree { act: TreeAct, works: bool, at: String },
+    /// The answer of the popup: `y` goes on, any other key drops the action; `at` as in `Tree`.
+    Confirm { yes: bool, at: String },
     /// A key while a question about a file is open, with its action of `[question]`, in the
     /// repository `root`.
     Prompt { key: KeyEvent, act: Option<crate::keys::QuestionAct>, root: PathBuf },
@@ -24,8 +25,13 @@ pub enum Msg {
     /// The tree moved `old` to `new`, both from the root of the repository: the paths of the open
     /// question follow (B4B-281).
     PromptMoved { old: PathBuf, new: PathBuf },
-    /// `project-structure.toml` as the runtime read it; the tree view `saved` and `all` of the state.
-    Structure { now: Box<StructureNow>, saved: String, all: bool },
+    /// `project-structure.toml` as the runtime read it.
+    Structure(Box<StructureNow>),
+    /// The answer of the look with the number of the next look makes the screen follow the active
+    /// agent session.
+    FollowAtLook,
+    /// The rows of the Notes view are made again, with the date of today (FILES-69).
+    NotesView,
     /// The runtime did the file operation `op` at `at`, or refused it.
     Done { op: crate::core::app::FileOp, result: Result<Option<String>, crate::core::app::Refusal>, at: chrono::DateTime<chrono::Local> },
     /// Read the documents again.
@@ -43,9 +49,6 @@ pub enum Msg {
     /// Ask the runtime for the hashes of the texts that wait for one (BUDGET-1); the runtime made
     /// the hash `hash` of the text `body`.
     AskHashes,
-    /// The end of a message: the tree makes what its view needs of the files and its rows, once
-    /// for each change and not each frame (BUDGET-1).
-    Settle,
     Hashed { body: crate::text::shared::Shared, hash: String },
     /// The reader goes to `place` when the text of the open document comes; take the place.
     WhenOpen(crate::core::app::Place),
@@ -112,8 +115,8 @@ impl Files {
 
     pub fn update(&mut self, msg: Msg) -> Vec<Effect> {
         let said = match msg {
-            Msg::Tree { act, works } => self.tree_act(act, works),
-            Msg::Confirm(yes) => self.key_confirm(yes),
+            Msg::Tree { act, works, at } => self.tree_act(act, works, at),
+            Msg::Confirm { yes, at } => self.key_confirm(yes, at),
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
             Msg::AskAgain(path) => {
                 self.prompt = self.prompt.take().or_else(|| self.prompt_asked.take());
@@ -124,7 +127,7 @@ impl Files {
                 self.prompt.iter_mut().for_each(|prompt| prompt.moved(&old, &new));
                 None
             }
-            Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
+            Msg::Structure(now) => self.structure_loaded(*now),
             Msg::Done { op, result, at } => return self.done(op, result, at),
             Msg::Loaded { ticket, notes, gone, waiting, busy } => {
                 let taken = self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path));
@@ -153,8 +156,12 @@ impl Files {
             }
             Msg::TakePlace => self.place.take().map(Effect::Place),
             Msg::AskHashes => Some(self.hash_asks()).filter(|asks| !asks.is_empty()).map(Effect::HashNotes),
-            Msg::Settle => {
-                self.tree.settle();
+            Msg::FollowAtLook => {
+                self.follow_at_look();
+                None
+            }
+            Msg::NotesView => {
+                self.notes_changed();
                 None
             }
             Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
@@ -164,7 +171,8 @@ impl Files {
         said.into_iter().collect()
     }
 
-    /// The answer of a file operation: the library follows it, and tells the parent.
+    /// The answer of a file operation: the library follows it, and tells the parent; the docs group
+    /// gives a move to the tree, which pairs its two places, and a new folder (FILES-17, FILES-87).
     fn done(&mut self, op: crate::core::app::FileOp, result: Result<Option<String>, crate::core::app::Refusal>, at: chrono::DateTime<chrono::Local>) -> Vec<Effect> {
         use crate::core::app::FileOp;
         // A file that opens in a renamed folder opens under its new name (B4B-262).
@@ -176,22 +184,15 @@ impl Files {
                 let file = self.open_moved(|path| (path == old.as_path()).then(|| target.clone()));
                 self.moved(&old, &target);
                 reopen = self.moved_inside(&old, &target).or(file);
-                self.record_move(&old, &target);
                 Effect::Moved { old, target, done }
             }
             // The model follows the file since it asked for the move (`move_file`).
-            (FileOp::Move { old, target, done: None }, Ok(_)) => {
-                self.record_move(&old, &target);
-                Effect::Followed { old, target }
-            }
+            (FileOp::Move { old, target, done: None }, Ok(_)) => Effect::Followed { old, target },
             (FileOp::Make { path, .. }, Ok(body)) => {
                 self.made(&path, &body.unwrap_or_default(), at);
                 Effect::MadeFile(path)
             }
-            (FileOp::MakeFolder { path }, Ok(_)) => {
-                self.folder_made();
-                Effect::MadeFolder(path)
-            }
+            (FileOp::MakeFolder { path }, Ok(_)) => Effect::MadeFolder(path),
             (op, Err(refusal)) => Effect::Refused { op, refusal },
         };
         [Some(effect), reopen].into_iter().flatten().collect()

@@ -19,7 +19,7 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     super::super::tree::tree(
         &mut app,
         &mut cmds,
-        TreeMsg::Scan {
+        crate::core::tree::Msg::Scan {
             root,
             notes: None,
             worktree: Some(".worktrees/1".into()),

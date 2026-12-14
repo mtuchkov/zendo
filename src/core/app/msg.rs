@@ -216,19 +216,16 @@ pub enum Msg {
     },
     /// What a look at the disk found.
     DiskSeen(Box<crate::docs::disk::Seen>),
-    /// `project-structure.toml` as it is now.
-    StructureLoaded(Box<crate::docs::disk::StructureNow>),
     /// The files whose text differs from the last visit that counted, for the ask `ticket`.
     FilesMarked {
         ticket: Ticket,
         marks: std::collections::BTreeSet<PathBuf>,
     },
     /// What the runtime tells the docs group, which the root passes on to the group (COMP-5,
-    /// COMP-6): room for the text of the next save (BUDGET-1) and the answer of a scan, a read or a
-    /// save of a large document (A6b draft).
+    /// COMP-6): room for the text of the next save (BUDGET-1), the answer of a scan, a read or a
+    /// save of a large document (A6b draft), and the answer of a scan of the file tree and
+    /// `project-structure.toml` (ADR 0009).
     Docs(crate::core::docs::News),
-    /// The answer to a scan of the file tree.
-    TreeScanned(Box<crate::docs::tree::Scanned>),
     /// A file operation ended. A new file comes with its first text.
     FileDone {
         op: FileOp,

@@ -13,7 +13,7 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
 pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
     let failed = matches!(found, Found::Failed(_));
     let news = crate::core::docs::News::Backup { path: path.clone(), found };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now));
     // A keep that fails after the quit stayed for its text: the message keeps the words of the
     // quit (WRITE-7, S74-26).
     if failed && !app.quit && app.docs.writes().stopped_for(&path) && app.docs.texts_in_no_file().contains(&path) {

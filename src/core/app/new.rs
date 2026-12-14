@@ -207,9 +207,9 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     app.docs.update(crate::core::docs::Msg::Logs(crate::core::logs::Msg::Loaded(logs)));
     let drafts = app.state.drafts.clone();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Load(drafts)));
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::FollowAtLook));
     let moves = app.state.moves.iter().map(|(old, new)| (PathBuf::from(old), PathBuf::from(new))).collect();
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::OwnMoves(moves));
+    super::tree::own_moves(app, cmds, moves);
     crate::core::app::files::look_now(app, cmds);
     crate::core::app::tree::load_structure(app, cmds);
     crate::core::app::forks::restore_forks(app, cmds);

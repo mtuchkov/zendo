@@ -131,7 +131,7 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
     } else if app.overlays.has(Overlay::Find) {
         toggle_find_regex(app, cmds);
     } else {
-        drop(super::tree::tree(app, cmds, crate::core::app::TreeMsg::FilterRegex));
+        super::tree::filter_regex(app, cmds);
     }
 }
 

@@ -27,13 +27,9 @@ async fn the_mode_belongs_to_its_panel() {
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     a.focus_on(Focus::Tree);
     draw(&mut a, 160, 30);
-    let row = a.docs.files().tree_view().sel;
+    let row = a.docs.tree_view().sel;
     key(&mut a, KeyCode::Down);
-    assert_ne!(
-        a.docs.files().tree_view().sel,
-        row,
-        "the tree handled the key"
-    );
+    assert_ne!(a.docs.tree_view().sel, row, "the tree handled the key");
     assert_eq!(
         (a.docs.writer().mode(), a.docs.writer().editor().text()),
         (Mode::Write, text.clone()),
@@ -73,7 +69,7 @@ fn state(a: &zendo::runtime::Driver) -> String {
         a.docs.writer().mode(),
         a.docs.writer().editor().text(),
         a.docs.writer().view().cursor(),
-        a.docs.files().tree_view().sel,
+        a.docs.tree_view().sel,
         a.docs.files().current()
     )
 }
@@ -92,6 +88,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::File(Some(b.into()), 'd'),
         works: false,
+        at: String::new(),
     });
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join(b).exists(), "the tree confirmed the delete");
@@ -181,6 +178,7 @@ fn places() -> Vec<Place> {
             a.files(zendo::core::app::FilesMsg::Tree {
                 act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'),
                 works: false,
+                at: String::new(),
             })
         }),
         ("the theme picker", |a, root| {

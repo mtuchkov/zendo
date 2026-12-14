@@ -1,6 +1,5 @@
 //! The file tree pane.
 use super::*;
-use crate::core::app::TreeView;
 use crate::docs::tree::{Kind, Row, View};
 use std::path::PathBuf;
 
@@ -22,7 +21,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
     // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
     let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
     let w = inner.width as usize;
-    let tree = app.docs.files().tree_view();
+    let tree = app.docs.tree_view();
     let foot = if tree.worktree_view { worktree_foot(app, &tree, t, w) } else { tree_foot(app, &tree, t, w) };
     let rows = tree.rows;
     let foot_h = if foot.is_empty() { 0 } else { foot.len() as u16 + 1 };
@@ -42,7 +41,7 @@ pub(crate) fn draw_tree(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
 /// The head, the rows, and the bottom of the tree.
 fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: TreePlan) {
     let TreePlan { inner, head, tools, body, foot_area, foot, rows } = plan;
-    let tree = app.docs.files().tree_view();
+    let tree = app.docs.tree_view();
     let w = inner.width as usize;
     let dim = Style::new().fg(t.dim);
     if !foot.is_empty() {
@@ -103,7 +102,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
 }
 
 /// The footer: what the selected item is, and the start of its rules for Claude.
-fn tree_foot(app: &App, tree: &TreeView, t: &Theme, w: usize) -> Vec<Line<'static>> {
+fn tree_foot(app: &App, tree: &crate::core::tree::View, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let dim = Style::new().fg(t.dim);
     let mut foot: Vec<Line> = Vec::new();
     let fw = w.saturating_sub(2);
@@ -120,7 +119,7 @@ fn tree_foot(app: &App, tree: &TreeView, t: &Theme, w: usize) -> Vec<Line<'stati
 }
 
 /// The footer of a worktree view: the recap of the whole diff of the worktree (FILES-28).
-fn worktree_foot(app: &App, tree: &TreeView, t: &Theme, w: usize) -> Vec<Line<'static>> {
+fn worktree_foot(app: &App, tree: &crate::core::tree::View, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let dim = Style::new().fg(t.dim);
     let Some(wt) = tree.worktree.as_ref().map(|p| p.display().to_string()) else { return Vec::new() };
     let recap = app.state.files.get(&wt).and_then(|f| f.recap.as_ref());
@@ -138,7 +137,7 @@ fn worktree_foot(app: &App, tree: &TreeView, t: &Theme, w: usize) -> Vec<Line<'s
 }
 
 /// The head line: the project and the view, or the file name filter while it is on.
-fn tree_head(f: &mut Frame, app: &App, tree: &TreeView, fr: &mut Cache, t: &Theme, head: Rect, n: usize) {
+fn tree_head(f: &mut Frame, app: &App, tree: &crate::core::tree::View, fr: &mut Cache, t: &Theme, head: Rect, n: usize) {
     let dim = Style::new().fg(t.dim);
     let w = head.width as usize;
     if let Some(q) = tree.filter.cloned() {
@@ -185,7 +184,7 @@ fn tree_head(f: &mut Frame, app: &App, tree: &TreeView, fr: &mut Cache, t: &Them
 
 /// The name of the view in the head of the tree; the worktree changed view names its base
 /// (FILES-96).
-fn view_name(tree: &TreeView) -> String {
+fn view_name(tree: &crate::core::tree::View) -> String {
     match tree.base.filter(|_| tree.view == View::WorktreeChanged) {
         Some(base) => format!("{} vs {base}", tree.label),
         None => tree.label.to_string(),
@@ -214,7 +213,7 @@ fn shorten_left(text: &str, room: usize) -> String {
 
 /// The letter of the change of a file of the worktree changed view, the place that its move
 /// leads to, and the text and the button of that move (FILES-83 to FILES-85).
-fn change_of(tree: &TreeView, row: &Row) -> Option<(char, Option<PathBuf>, String)> {
+fn change_of(tree: &crate::core::tree::View, row: &Row) -> Option<(char, Option<PathBuf>, String)> {
     let change = tree.changes.get(&row.rel).filter(|_| row.kind == Kind::File)?;
     let short = |p: &PathBuf| tree.worktree.as_ref().and_then(|wt| p.strip_prefix(wt).ok()).unwrap_or(p).display().to_string();
     Some(match (&change.to, &change.from) {
@@ -226,7 +225,7 @@ fn change_of(tree: &TreeView, row: &Row) -> Option<(char, Option<PathBuf>, Strin
 
 /// One row: the indent, the icon (or the letter of a change), the name, and `Δ` for a file that
 /// changed; and the column of the button of a move, with the place that it leads to.
-fn tree_line(app: &App, tree: &TreeView, t: &Theme, row: &Row, is_current: bool, w: usize) -> (Line<'static>, Option<(u16, PathBuf)>) {
+fn tree_line(app: &App, tree: &crate::core::tree::View, t: &Theme, row: &Row, is_current: bool, w: usize) -> (Line<'static>, Option<(u16, PathBuf)>) {
     let change = change_of(tree, row);
     let indent = "  ".repeat(row.depth);
     let (icon, name_style) = match row.kind {

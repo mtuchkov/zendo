@@ -44,7 +44,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<
         Some(WriteAct::PageUp) => return moved(app, cmds, -page),
         Some(WriteAct::PageDown) => return moved(app, cmds, page),
         Some(WriteAct::ToggleTree) => {
-            crate::core::app::tree::toggle_tree(app, cmds);
+            crate::core::app::modes::toggle_tree(app, cmds);
             return true;
         }
         Some(WriteAct::Chat) => {
@@ -187,7 +187,7 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
         _ => None,
     };
     let (was, drops) = (in_no_file(app).is_some(), app.docs.large().drops());
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Large(msg), app.now.local));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Large(msg), app.now));
     let said = told.and_then(|told| saved_words(app, cmds, told));
     // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
     // scan after a save that fails (A6W-102, A6W-132, A6W-190).

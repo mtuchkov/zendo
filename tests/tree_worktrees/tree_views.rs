@@ -110,7 +110,7 @@ async fn the_views_stand_in_a_strip() {
     );
     let (_, x, y) = s[2];
     click(&mut a, x, y);
-    assert_eq!(a.docs.files().tree_view().view, View::Text);
+    assert_eq!(a.docs.tree_view().view, View::Text);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -163,21 +163,17 @@ async fn a_click_on_a_letter_keeps_the_view() {
     let (root, mut a) = tree_app("tree-strip-keep");
     let (_, x, y) = strip(&mut a)[1];
     click(&mut a, x, y);
-    assert_eq!(a.docs.files().tree_view().view, View::Docs);
+    assert_eq!(a.docs.tree_view().view, View::Docs);
     a.scan_tree();
     a.step(zendo::core::app::tree::apply_tree_view);
     assert_eq!(
-        a.docs.files().tree_view().view,
+        a.docs.tree_view().view,
         View::Docs,
         "the view stays while zendo runs"
     );
     let mut b = app(&root);
     b.toggle_tree();
-    assert_eq!(
-        b.docs.files().tree_view().view,
-        View::Structure,
-        "a new start"
-    );
+    assert_eq!(b.docs.tree_view().view, View::Structure, "a new start");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -211,11 +207,7 @@ async fn v_shows_the_hint_for_2_5_seconds() {
         .map(|(r, _)| *r)
         .unwrap();
     click(&mut a, r.x + 3, r.y);
-    assert_eq!(
-        a.docs.files().tree_view().view,
-        View::Text,
-        "a click on a name"
-    );
+    assert_eq!(a.docs.tree_view().view, View::Text, "a click on a name");
     assert!(
         rows(&screen(&mut a)).join("\n").contains("S structure"),
         "a click does not close the hint"
@@ -249,7 +241,6 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     a.send_at(Msg::Tick, rest);
     assert!(
         a.docs
-            .files()
             .tree_view()
             .hint_until
             .is_some_and(|t| rest.instant < t),
@@ -267,7 +258,6 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     a.send_at(Msg::Tick, after);
     assert!(
         a.docs
-            .files()
             .tree_view()
             .hint_until
             .is_none_or(|t| after.instant >= t)
@@ -296,11 +286,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('o'));
     assert_eq!(
-        (
-            a.docs.files().tree_view().view,
-            a.focus,
-            a.docs.writer().mode()
-        ),
+        (a.docs.tree_view().view, a.focus, a.docs.writer().mode()),
         (View::Notes, Focus::Tree, Mode::Read)
     );
     let b = screen(&mut a);
@@ -343,9 +329,7 @@ async fn o_opens_the_notes_view() {
     let mut a = app(&root);
     assert!(!a.state.tree);
     key(&mut a, KeyCode::Char('o'));
-    assert!(
-        a.state.tree && a.docs.files().tree_view().view == View::Notes && a.focus == Focus::Tree
-    );
+    assert!(a.state.tree && a.docs.tree_view().view == View::Notes && a.focus == Focus::Tree);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -387,7 +371,7 @@ fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
 async fn the_tree_draws_only_chars_of_every_font() {
     let (root, mut a) = tree_app("tree-glyphs");
     a.open_file(root.join("docs/design/a.md"));
-    a.tree(zendo::core::app::TreeMsg::RevealCurrent);
+    a.tree(zendo::core::tree::Msg::RevealCurrent);
     for keys in ["", "v"] {
         for c in keys.chars() {
             key(&mut a, KeyCode::Char(c));

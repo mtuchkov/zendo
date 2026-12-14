@@ -149,7 +149,7 @@ fn checkout_of(rel: &str) -> std::path::PathBuf {
 fn worktree_base(app: &App, rel: &str) -> Option<String> {
     let dir = checkout_of(rel);
     let worktree = (!dir.as_os_str().is_empty()).then_some("main");
-    let names = app.docs.files().tree_view().base_names;
+    let names = app.docs.tree_view().base_names;
     names
         .get(&dir)
         .map(String::as_str)

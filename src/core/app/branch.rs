@@ -86,12 +86,7 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
 pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
     let sessions = (1..SESSIONS).map(|n| root.join(worktree::rel(n)));
-    let view = app
-        .docs
-        .files()
-        .tree_view()
-        .worktree
-        .map(|wt| root.join(wt));
+    let view = app.docs.tree_view().worktree.map(|wt| root.join(wt));
     let docs = [
         app.docs.writer().path().cloned(),
         app.docs.files().current().cloned(),
@@ -111,7 +106,7 @@ pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
 /// The branch of the checkout that the view of the tree lists; none in a worktree view while
 /// the session has no worktree (FILES-61, FILES-64).
 fn view_branch(app: &App) -> Option<String> {
-    let tree = app.docs.files().tree_view();
+    let tree = app.docs.tree_view();
     match tree.view.is_worktree() {
         true => tree
             .worktree

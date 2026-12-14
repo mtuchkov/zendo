@@ -1,5 +1,6 @@
-//! The one-line fields of the library as a message (TEXT-1, TEXT-3): the query of the find panel,
-//! the name filter of the tree, and the name or the folder of a question about a file.
+//! The one-line fields of the docs group as a message (TEXT-1, TEXT-3): the query of the find
+//! panel, the name filter of the tree, and the name or the folder of a question about a file, which
+//! the library types in.
 use super::Files;
 use crate::text::field::Typed;
 
@@ -42,9 +43,9 @@ impl Files {
     /// The field takes the key or the paste; none: the field is not open.
     fn field_update(&mut self, msg: Msg) -> Option<Typed> {
         let field = match msg.at {
-            // The docs group gives the query of the find panel to the panel.
-            FieldAt::Find => None,
-            FieldAt::Filter => self.filter_field(),
+            // The docs group gives the query of the find panel to the panel, and the name filter
+            // to the tree.
+            FieldAt::Find | FieldAt::Filter => None,
             FieldAt::Prompt => self.prompt.as_mut()?.field_mut(),
         };
         field.map(|f| type_in(f, msg.what))

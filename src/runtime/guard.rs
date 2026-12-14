@@ -93,7 +93,7 @@ impl Asked {
             Cmd::ReadClipboard { into } => Asked::Clipboard(*into),
             Cmd::OpenChip { session, ticket, label, .. } => Asked::Chip(*session, *ticket, label.clone()),
             Cmd::LoadState { .. } => Asked::State,
-            Cmd::LoadStructure { .. } => Asked::Structure,
+            Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::LoadStructure { .. })) => Asked::Structure,
             Cmd::HashFiles { ticket, .. } => Asked::Hashes(*ticket),
             Cmd::ListFiles { session, .. } => Asked::Files(*session),
             Cmd::ListFolders { parent, .. } => Asked::Folders(parent.clone()),
@@ -103,7 +103,7 @@ impl Asked {
             Cmd::CheckApi(_) => Asked::ApiCheck,
             Cmd::DroppedFiles { text } => Asked::Dropped(text.clone()),
             Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Titles { .. })) => Asked::Titles,
-            Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
+            Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::ScanTree(scan))) => Asked::Scan(scan.clone()),
             Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Diff(ask))) => Asked::Diff(ask.key),
             Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel, ticket, .. })) => Asked::Head(rel.clone(), *ticket),
             Cmd::Large(command) => Asked::Large(command.clone()),
@@ -147,7 +147,7 @@ impl Asked {
             Asked::Api(question) => Msg::ApiAnswer { question, result: Err(error) },
             Asked::Chip(session, ticket, label) => Msg::ChipOpened { session, ticket, label, opened: crate::docs::disk::Opened::Failed(error) },
             // The structure file with a reason why it does not read (FAIL-1).
-            Asked::Structure => Msg::StructureLoaded(Box::new(crate::docs::disk::StructureNow { structure: Some(Err(error)), ..Default::default() })),
+            Asked::Structure => Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Structure(Box::new(crate::docs::disk::StructureNow { structure: Some(Err(error)), ..Default::default() })))),
             other => return (other.empty(error), false),
         };
         (Some(answer), true)
@@ -179,7 +179,7 @@ impl Asked {
             Asked::ForkEdit(edit) => super::perform_forks::told_msg(crate::core::side_chats::Told::Edit { edit, outside: true }),
             // The tree waits for the answer of its scan: no rows, and the failure where the
             // changes of a worktree show theirs.
-            Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)), made: Default::default(), against: None })),
+            Asked::Scan(scan) => Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)), made: Default::default(), against: None })))),
             _ => return None,
         })
     }
@@ -220,6 +220,9 @@ fn name_of(command: &Cmd) -> String {
         // The commands of the editor keep the names that they had before the docs group: `Spare`
         // and `Annotation`.
         Cmd::Docs(crate::core::docs::Cmd::Editor(inner)) => write!(name, "{inner:?}"),
+        // The commands of the file tree keep the names that they had before the docs group:
+        // `ScanTree` and `LoadStructure`.
+        Cmd::Docs(crate::core::docs::Cmd::Tree(inner)) => write!(name, "{inner:?}"),
         // The commands of the find panel keep the names that they had before the docs group:
         // `Find` for the worker, `FindMeta` for the titles and `FindPreview` for the preview.
         Cmd::Docs(crate::core::docs::Cmd::Find(inner)) => name.write_str(match inner {

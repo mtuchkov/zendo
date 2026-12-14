@@ -96,7 +96,7 @@ impl Sources {
     /// thread of its own.
     pub fn scan_now(&self, scan: Scan) {
         let (told, sink) = (Arc::clone(&self.told_tree), self.sink.clone());
-        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::ScanTree(scan.clone()), || tell_tree(&told, &sink, scan.clone(), true)));
+        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::ScanTree(scan.clone()))), || tell_tree(&told, &sink, scan.clone(), true)));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
@@ -193,7 +193,7 @@ pub(super) fn tell_found<T>(told: &ToldTree, sink: &UnboundedSender<Msg>, always
     let (found, more) = find();
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());
-        let _ = sink.send(Msg::TreeScanned(Box::new(found.with_made())));
+        let _ = sink.send(Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(Box::new(found.with_made())))));
     }
     more
 }

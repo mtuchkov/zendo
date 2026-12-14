@@ -53,7 +53,7 @@ fn a_change_outside_reaches_the_editor() {
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
-    let out = d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "theirs\n\none\n".into() }), chrono::Local::now()));
+    let out = d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "theirs\n\none\n".into() }), crate::testing::now()));
     assert!(matches!(&out[..], [Out::Write(_)]), "{out:?}");
     assert!(d.writer.editor().text().contains("theirs"), "{}", d.writer.editor().text());
 }
@@ -94,7 +94,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
     let waits = d.update(Msg::Write { path: path.clone(), body: "one\nmine two\n".into(), at: chrono::Local::now(), new: false });
     assert!(matches!(&waits[..], [Out::Write(super::Cmd::Writes(crate::core::writes::Cmd::Write { queued: true, .. }))]), "{waits:?}");
-    let out = d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "theirs\n\none\n".into() }), chrono::Local::now()));
+    let out = d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "theirs\n\none\n".into() }), crate::testing::now()));
     assert!(matches!(&out[..], [Out::Write(super::Cmd::Writes(crate::core::writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")), "{out:?}");
 }
 
@@ -188,7 +188,7 @@ fn each_write_that_starts_is_counted() {
     d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Written { path: path.clone(), result: Ok("a\nb\nc\n".into()) })));
     d.update(Msg::Writes(crate::core::writes::Msg::News(crate::core::writes::News::Ended { path: path.clone(), done: 1 })));
     asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a mine\nb\nc\n".into(), at: chrono::Local::now(), new: false }));
-    asked += writes_in(&d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "a\nb\nc theirs\n".into() }), chrono::Local::now())));
+    asked += writes_in(&d.update(Msg::News(News::Writes(crate::core::writes::News::Outside { path: path.clone(), disk: "a\nb\nc theirs\n".into() }), crate::testing::now())));
     assert_eq!(asked, 3, "a save, a save, and the merge");
     assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");
 }
@@ -304,7 +304,7 @@ fn the_group_passes_up_what_the_large_documents_tell() {
     let mut index = crate::text::windows::LineIndex::new(64);
     index.push("line\n".repeat(7).as_bytes());
     let answer = large::News::Indexed { doc: *doc, ticket: *ticket, answer: Ok(Box::new(large::Scan { index, ..large::Scan::default() })), grown: false, more: false };
-    let reads = d.update(Msg::News(News::Large(answer), chrono::Local::now()));
+    let reads = d.update(Msg::News(News::Large(answer), crate::testing::now()));
     assert!(reads.iter().any(|out| matches!(out, Out::Large(large::Out::Do(large::LargeCmd::Read { .. })))), "the news reaches the owner of the document: {reads:?}");
     let closed = d.update(Msg::Large(large::Msg::Close(*doc)));
     assert!(closed.iter().all(|out| matches!(out, Out::Large(large::Out::Cancel { doc: at, .. }) if at == doc)) && !closed.is_empty(), "{closed:?}");
@@ -337,7 +337,7 @@ fn the_backups_ask_and_hear_through_the_group() {
     let asked = d.update(Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into()), at));
     assert!(matches!(&asked[..], [Out::Do(super::Cmd::Conflicts(crate::core::conflicts::Cmd::Look { path: p }))] if *p == path), "{asked:?}");
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("zendo\n".into()) };
-    d.update(Msg::News(News::Backup { path: path.clone(), found: Found::Both(versions) }, at));
+    d.update(Msg::News(News::Backup { path: path.clone(), found: Found::Both(versions) }, news_at(at)));
     assert!(d.backup_holds(&path) && d.conflicts_view().shows, "the question of the backup shows");
     let explain = d.update(Msg::Conflicts(BackupMsg::Explain { light: Light::Ready, agent: "claude".into() }, at));
     assert!(matches!(&explain[..], [Out::Explain { ticket: 1, prompt }] if prompt.contains("zendo")), "{explain:?}");
@@ -372,16 +372,16 @@ fn the_news_of_the_writes_go_to_the_writes() {
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "a".into(), path: path.clone() });
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
     d.update(Msg::Write { path: path.clone(), body: "a\n".into(), at, new: false });
-    d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Ok("a\n".into()) }), at));
-    d.update(Msg::News(News::Writes(Told::Ended { path: path.clone(), done: 1 }), at));
+    d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Ok("a\n".into()) }), news_at(at)));
+    d.update(Msg::News(News::Writes(Told::Ended { path: path.clone(), done: 1 }), news_at(at)));
     assert!(!d.writes.waits(&path), "the write ended");
     d.update(Msg::Write { path: path.clone(), body: "a\nb\n".into(), at, new: false });
-    let merged = d.update(Msg::News(News::Writes(Told::Outside { path: path.clone(), disk: "theirs\na\n".into() }), at));
+    let merged = d.update(Msg::News(News::Writes(Told::Outside { path: path.clone(), disk: "theirs\na\n".into() }), news_at(at)));
     assert_eq!(writes_in(&merged), 1, "the merge is written: {merged:?}");
     assert!(!d.writer.editor().dirty, "the editor took the merge");
-    d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Err("a.md: no room".into()) }), at));
+    d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Err("a.md: no room".into()) }), news_at(at)));
     assert!(d.writer.editor().dirty, "the editor keeps the text that failed as not saved");
-    d.update(Msg::News(News::Writes(Told::Ended { path, done: 3 }), at));
+    d.update(Msg::News(News::Writes(Told::Ended { path, done: 3 }), news_at(at)));
     assert_eq!(d.writes.unsaved().map(|(_, text, _)| text.to_string()).collect::<Vec<_>>(), ["theirs\na\nb\n"]);
 }
 
@@ -392,10 +392,10 @@ fn the_news_of_the_writes_go_to_the_writes() {
 fn the_news_of_the_work_go_to_the_work() {
     use crate::core::work::{Diffed, News, Out as WorkOut};
     let (mut d, at) = (Docs::default(), chrono::Local::now());
-    let told = d.update(Msg::News(super::News::Work(News::Told { label: "vs git HEAD".into(), diff: "+a\n".into() }), at));
+    let told = d.update(Msg::News(super::News::Work(News::Told { label: "vs git HEAD".into(), diff: "+a\n".into() }), news_at(at)));
     assert!(matches!(&told[..], [Out::Work(WorkOut::Changes { label, .. })] if label == "vs git HEAD"), "{told:?}");
     let diffed = Diffed { key: 3, path: "/r/a.md".into(), rows: None };
-    assert!(d.update(Msg::News(super::News::Work(News::Diffed(Box::new(diffed.clone()), vec![3])), at)).is_empty());
+    assert!(d.update(Msg::News(super::News::Work(News::Diffed(Box::new(diffed.clone()), vec![3])), news_at(at))).is_empty());
     assert_eq!(d.work().diffed(Path::new("/r/a.md")), Some(&diffed));
 }
 
@@ -409,7 +409,7 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     let text = "a line of the note\n".repeat(crate::text::editor::SPARE_FROM / 19 + 1);
     let asked = d.update(Msg::Editor(EditorMsg::StartOn { text, path: "/r/a.md".into() }));
     let Some(bytes) = asked.iter().find_map(|o| if let Out::Do(super::Cmd::Editor(EditorCmd::Spare { bytes })) = o { Some(*bytes) } else { None }) else { panic!("the room goes up: {asked:?}") };
-    assert!(d.update(Msg::News(News::Editor(EditorNews::Spare(crate::text::shared::spare(bytes))), at)).is_empty());
+    assert!(d.update(Msg::News(News::Editor(EditorNews::Spare(crate::text::shared::spare(bytes))), news_at(at))).is_empty());
     assert_eq!(d.writer().editor().spare_wanted(), None, "the editor took the room");
     let src = ["fn one() {}", "fn two() {}"].iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
     let change = crate::core::editor::DocumentChange { key: 1, path: "/r/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
@@ -418,7 +418,7 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     let (ticket, version) = d.writer().annotations_asked().expect("the ask");
     let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
     let answer = crate::core::editor::Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![crate::core::editor::Annotation::new(1, row, 7)] };
-    assert!(d.update(Msg::News(News::Editor(EditorNews::Annotated(Box::new(answer))), at)).is_empty());
+    assert!(d.update(Msg::News(News::Editor(EditorNews::Annotated(Box::new(answer))), news_at(at))).is_empty());
     let author = d.writer().document().expect("a document").geometry().rows[1] - 1;
     let clicked = d.update(Msg::Reader(crate::core::editor::read::Msg::Click(author)));
     let on = crate::core::editor::Out::OnAnnotation;
@@ -437,13 +437,65 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
     let opened = d.update(Msg::Find(open));
     assert!(matches!(&opened[..], [Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Walk { .. }))), Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Stop { .. }))), Out::Find(FindOut::List)]), "{opened:?}");
     let files = crate::docs::grep::Out::Files { open: 1, files: vec![PathBuf::from("/r/a.md")].into(), lower: vec!["a.md".into()] };
-    assert!(matches!(&d.update(Msg::News(News::Find(FindNews::Found(files)), at))[..], [Out::Find(FindOut::List)]));
+    assert!(matches!(&d.update(Msg::News(News::Find(FindNews::Found(files)), news_at(at)))[..], [Out::Find(FindOut::List)]));
     assert!(!d.find_view().walking, "the panel took the files of its walk");
-    let pasted = d.update(Msg::Field { at: FieldAt::Find, msg: FieldMsg::Paste("alpha".into()) });
+    let pasted = d.update(Msg::Field { at: FieldAt::Find, msg: FieldMsg::Paste("alpha".into()), now: std::time::Instant::now() });
     assert!(matches!(&pasted[..], [Out::Typed(crate::text::field::Typed::Changed)]), "{pasted:?}");
     assert_eq!(d.find_view().query.text(), "alpha");
     let item = crate::core::find::FindItem { path: "/r/a.md".into(), title: "A".into(), at: None, snippets: vec![], path_hits: vec![] };
     d.update(Msg::Find(FindMsg::Fit { width: 80, height: 20 }));
     let listed = d.update(Msg::Find(FindMsg::Listed { counts: [0, 1, 0, 1], cut: [false; 4], items: vec![item], wanted: vec!["/r/b.md".into()], last: None }));
     assert!(matches!(&listed[..], [Out::Do(super::Cmd::Find(FindCmd::Titles { .. })), Out::Do(super::Cmd::Find(FindCmd::Preview { .. }))]), "{listed:?}");
+}
+
+/// The group of a store at `/r` whose notes folder is `/r/docs/notes`.
+fn group() -> Docs {
+    let store = crate::docs::notes::Store::new("/r".into(), "/r/docs/notes".into());
+    Docs::of(crate::core::app::Files::blank(store, crate::testing::now()))
+}
+
+// COMP-6, ADR 0009: a command of the tree goes up as a command of the group; the read of the
+// structure keeps its order among the commands of the root, a scan does not.
+#[test]
+fn a_command_of_the_tree_goes_up_as_a_command_of_the_group() {
+    let mut d = group();
+    let scan = d.update(Msg::Tree(crate::core::tree::Msg::Scan { root: "/r".into(), notes: None, worktree: None, main: false }, std::time::Instant::now()));
+    assert!(matches!(&scan[..], [Out::Do(cmd @ super::Cmd::Tree(crate::core::tree::Cmd::ScanTree(_)))] if !cmd.structure_read()), "{scan:?}");
+    let read = d.update(Msg::Tree(crate::core::tree::Msg::LoadStructure("/r".into()), std::time::Instant::now()));
+    assert!(matches!(&read[..], [Out::Do(cmd @ super::Cmd::Tree(crate::core::tree::Cmd::LoadStructure { .. }))] if cmd.structure_read()), "{read:?}");
+}
+
+// FAIL-1, FILES-2, COMP-6: the group gives the news of the tree to the tree; the structure that the
+// tree read goes to the library too, which keeps it with why it does not parse and tells it once,
+// and the root gives the tree the view of the state.
+#[test]
+fn the_structure_of_the_tree_goes_to_the_library() {
+    let mut d = group();
+    let broken = crate::docs::disk::StructureNow { structure: Some(Err("expected `]]`".into())), ..Default::default() };
+    let news = crate::core::tree::News::Structure(Box::new(broken));
+    let said = d.update(Msg::News(News::Tree(news), crate::testing::now()));
+    assert!(matches!(&said[..], [Out::Files(Effect::Flash(text)), Out::Tree(crate::core::tree::Out::Structured)] if text.contains("does not parse")), "{said:?}");
+    assert_eq!(d.files().structure_error(), Some("expected `]]`"));
+}
+
+// FILES-58, FILES-69: the tree has the open document and the notes of the library: the Notes view
+// lists the notes of the first load, and its row of the open document is the newest note.
+#[test]
+fn the_group_gives_the_tree_the_open_document_and_the_notes() {
+    let mut d = group();
+    let ticket = load(&mut d);
+    let now = chrono::Local::now();
+    let at = |path: &str, days| Note::of(Path::new(path), "# N\n".to_string(), now - chrono::Days::new(days));
+    let notes = vec![at("/r/docs/notes/a.md", 3), at("/r/docs/notes/b.md", 0)];
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes, gone: vec![], waiting: vec![], busy: vec![] }));
+    d.update(Msg::Tree(crate::core::tree::Msg::PickView(crate::docs::tree::View::Notes), std::time::Instant::now()));
+    let view = d.tree_view();
+    let rows: Vec<&Path> = view.rows.iter().filter(|r| r.kind == crate::docs::tree::Kind::File).map(|r| r.rel.as_path()).collect();
+    assert_eq!(rows, [Path::new("docs/notes/b.md"), Path::new("docs/notes/a.md")]);
+    assert_eq!(view.current.as_deref(), Some(Path::new("docs/notes/b.md")), "the newest note is the open document");
+}
+
+/// The time `at` of a message of the root.
+fn news_at(local: chrono::DateTime<chrono::Local>) -> crate::core::shared::At {
+    crate::core::shared::At { instant: std::time::Instant::now(), local }
 }

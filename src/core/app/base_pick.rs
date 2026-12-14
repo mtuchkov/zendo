@@ -6,7 +6,7 @@ use crate::core::base_pick::{Label, Msg, Out};
 
 /// The name of the worktree changed view in the head of the tree, while the view shows.
 fn label(app: &App) -> Option<Label> {
-    app.docs.files().tree_view().changes_shown.map(|dir| Label {
+    super::tree::changes_shown(app).map(|dir| Label {
         root: app.cfg.root.clone(),
         dir,
     })
@@ -106,14 +106,7 @@ pub(crate) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
 /// changed, the delta reads its base again (WORK-16), and the recap of the worktree of the session
 /// is made again at the next check (FILES-100).
 fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
-    let outs = super::tree::tree(app, cmds, TreeMsg::SetBase { dir, name });
-    let Some(worktree) = outs.iter().find_map(|o| {
-        if let TreeOut::BaseSet { worktree } = o {
-            Some(*worktree)
-        } else {
-            None
-        }
-    }) else {
+    let Some(worktree) = super::tree::set_base(app, cmds, dir, name) else {
         return;
     };
     crate::core::app::work::base_moved(app, cmds);

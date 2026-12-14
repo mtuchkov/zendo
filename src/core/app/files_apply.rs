@@ -24,7 +24,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
         // keeps the cursor out of an annotation where the click is (`read::click_annotation`).
         crate::core::docs::Out::Editor(crate::core::editor::Out::Steps(_) | crate::core::editor::Out::OnAnnotation) => {}
         crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
-        crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
+        crate::core::docs::Out::Tree(out) => super::tree::told(app, cmds, out),
         crate::core::docs::Out::Work(out) => crate::core::app::work::work_said(app, cmds, out),
         crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().view())) }),
         // The answers of the runtime to the writes go to `files::writes_news`, which reads what
@@ -46,6 +46,9 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::do
         // The commands of the find panel go with the commands of the root, in the order of the
         // step, as the root sent them before the docs group (ADR 0017, FIND-3).
         crate::core::docs::Out::Do(cmd @ crate::core::docs::Cmd::Find(_)) => cmds.push(Cmd::Docs(cmd)),
+        // The read of the structure goes with the commands of the root, in the order of the step,
+        // as the root sent it before the docs group; a scan goes after them (ADR 0009).
+        crate::core::docs::Out::Do(cmd) if cmd.structure_read() => cmds.push(Cmd::Docs(cmd)),
         crate::core::docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
         crate::core::docs::Out::Explain { ticket, prompt } => crate::core::app::conflict::ask_light(app, cmds, ticket, prompt),
     }
@@ -115,8 +118,7 @@ pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: 
     // FILES-87: the state keeps the moves of zendo for the next run.
     if moved {
         let text = |p: &PathBuf| p.display().to_string();
-        let moves = super::tree::tree(app, cmds, crate::core::app::TreeMsg::Moves).into_iter().find_map(|o| if let crate::core::app::TreeOut::Moves(m) = o { Some(m) } else { None });
-        app.state.moves = moves.unwrap_or_default().iter().map(|(old, new)| (text(old), text(new))).collect();
+        app.state.moves = super::tree::moves(app, cmds).iter().map(|(old, new)| (text(old), text(new))).collect();
         crate::core::app::cmd::save_state(app, cmds);
     }
 }
@@ -150,7 +152,7 @@ fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
 fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     crate::core::app::info::scan_tree(app, cmds);
     let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::Reveal(rel.clone()));
+    super::tree::reveal(app, cmds, rel.clone());
     crate::core::app::files::open_file(app, cmds, path);
     app.focus = Focus::Note;
     // The new file shows when its open answers; write mode starts on it then (DOC-12).
@@ -168,9 +170,9 @@ fn file_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path, don
     cmds.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
     crate::core::app::info::scan_tree(app, cmds);
     // Show the file under its new name, also when a name filter found it.
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::CloseFilter);
+    super::tree::close_filter(app, cmds);
     let new_rel = target.strip_prefix(&app.cfg.root).unwrap_or(target).to_path_buf();
-    super::tree::tree(app, cmds, crate::core::app::TreeMsg::Reveal(new_rel.clone()));
+    super::tree::reveal(app, cmds, new_rel.clone());
     // A question about a path in it follows it (B4B-281).
     let old_rel = old.strip_prefix(&app.cfg.root).unwrap_or(old).to_path_buf();
     docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::PromptMoved { old: old_rel, new: new_rel.clone() }));
@@ -288,12 +290,19 @@ pub(crate) fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
     match effect {
         Effect::Flash(text) => crate::core::app::info::flash(app, text),
         Effect::Deleted(key) => file_deleted(app, cmds, key),
-        Effect::Moved { old, target, done } => file_moved(app, cmds, &old, &target, done),
+        // FILES-87: the tree pairs the two places of a move that the runtime did.
+        Effect::Moved { old, target, done } => {
+            super::tree::moved_here(app, cmds, &old, &target);
+            file_moved(app, cmds, &old, &target, done)
+        }
         Effect::MadeFile(path) => file_made(app, cmds, path),
         Effect::Open { ticket, path, text } => crate::core::app::files_open::open_document(app, cmds, ticket, path, text),
         Effect::Do(op) => file_op(app, cmds, op),
         // The model follows the file since it asked for the move (`move_file`).
-        Effect::Followed { old, .. } => cmds.push(Cmd::NoteFollowed { asked: old }),
+        Effect::Followed { old, target } => {
+            super::tree::moved_here(app, cmds, &old, &target);
+            cmds.push(Cmd::NoteFollowed { asked: old });
+        }
         Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),
         Effect::Loaded => notes_came(app, cmds),
         // The callers of the looks and of the place read them (`files::files`).
@@ -301,10 +310,12 @@ pub(crate) fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         // The docs group gives a load as a command (`Out::Cmd`).
         Effect::Load { .. } | Effect::Cancel(..) | Effect::HashNotes(_) => {}
         Effect::Hash { ticket, root, known } => cmds.push(Cmd::HashFiles { ticket, root, known }),
+        // FILES-17: the text view shows a new folder.
         Effect::MadeFolder(path) => {
+            super::tree::folder_made(app, cmds);
             crate::core::app::info::scan_tree(app, cmds);
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
-            super::tree::tree(app, cmds, crate::core::app::TreeMsg::Reveal(rel.clone()));
+            super::tree::reveal(app, cmds, rel.clone());
             crate::core::app::info::flash(app, format!("made {}/ · the text view shows it", rel.display()));
         }
     }

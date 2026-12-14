@@ -212,6 +212,7 @@ fn a_file_name_takes_a_paste_in_one_line() {
     a.files(zendo::core::app::FilesMsg::Tree {
         act: zendo::core::app::TreeAct::New { folder: false },
         works: false,
+        at: String::new(),
     });
     typ(&mut a, "docs/");
     a.on_paste("idea\nnotes".into());

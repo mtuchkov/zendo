@@ -91,7 +91,7 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
 
 /// The tree makes what its view needs of the files and its rows, when they changed (BUDGET-1).
 fn settle_tree(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Settle));
+    crate::core::app::tree::settle(app, cmds);
 }
 
 /// The input of the user, the clock, and the events of the agent.
@@ -167,7 +167,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::ChipOpened { session, ticket, label, opened } => crate::core::app::chip_keys::chip_msg(app, cmds, session, crate::core::chat_input::window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::core::app::work::recap_input(app, cmds, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => crate::core::app::files::disk_seen(app, cmds, *seen),
-        Msg::StructureLoaded(now) => crate::core::app::files::structure_loaded(app, cmds, *now),
         Msg::FilesMarked { ticket, marks } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked { ticket, marks })),
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
         Msg::Docs(news) => match news {
@@ -175,11 +174,8 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
             news @ crate::core::docs::News::Tabs(_) => crate::core::app::note_tabs::colors::whose_found(app, cmds, news),
             news @ crate::core::docs::News::Writes(_) => crate::core::app::files::writes_news(app, cmds, news),
-            news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_) | crate::core::docs::News::Find(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
+            news @ (crate::core::docs::News::Work(_) | crate::core::docs::News::Editor(_) | crate::core::docs::News::Find(_) | crate::core::docs::News::Tree(_)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now)),
         },
-        Msg::TreeScanned(answer) => {
-            super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });
-        }
         Msg::FileDone { op, result } => crate::core::app::files_apply::file_done(app, cmds, op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::Rekey(msg) => crate::core::app::rekey::rekey_msg(app, cmds, msg),

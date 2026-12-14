@@ -41,6 +41,7 @@ pub mod terms_io;
 pub mod tips;
 pub mod titles;
 pub mod transcript;
+pub mod tree;
 pub mod ui;
 pub mod version;
 pub mod watch_limit;

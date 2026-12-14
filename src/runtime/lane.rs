@@ -20,13 +20,29 @@ const LOOK: Duration = Duration::from_millis(50);
 /// only gives an answer, and at the exit nobody reads the answer.
 pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
     Some(match command {
-        Cmd::LoadNotes { .. } | Cmd::LoadState { .. } | Cmd::LoadStructure { .. } | Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } => return None,
-        Cmd::Write { file: Own::State, .. } => "the write of the state of zendo",
-        Cmd::Write { file: Own::Logs, .. } => "the write of the undo history",
-        Cmd::Docs(crate::core::docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } => "the write of a document",
+        Cmd::LoadNotes { .. }
+        | Cmd::LoadState { .. }
+        | Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::LoadStructure {
+            ..
+        }))
+        | Cmd::ReadClipboard { .. }
+        | Cmd::DroppedFiles { .. } => return None,
+        Cmd::Write {
+            file: Own::State, ..
+        } => "the write of the state of zendo",
+        Cmd::Write {
+            file: Own::Logs, ..
+        } => "the write of the undo history",
+        Cmd::Docs(crate::core::docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } => {
+            "the write of a document"
+        }
         Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
-        Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } => "the write of the config",
+        Cmd::SetConfig { .. }
+        | Cmd::Rekey {
+            ask: crate::core::rekey::Cmd::Write { .. },
+            ..
+        } => "the write of the config",
         Cmd::Background(_) | Cmd::Log(_) => "the signals of the quit",
         _ => "a command",
     })
@@ -94,12 +110,18 @@ impl Lane {
     pub fn start(work: impl Fn(Cmd) + Send + Sync + 'static) -> Self {
         let (shared, work): (Arc<Shared>, Work) = (Arc::default(), Arc::new(work));
         let (theirs, does) = (Arc::clone(&shared), Arc::clone(&work));
-        let worker = std::thread::Builder::new().name("zendo-ordered".into()).spawn(move || {
-            while let Some(command) = theirs.next() {
-                does(command);
-            }
-        });
-        Self { shared, work, worker: worker.ok() }
+        let worker = std::thread::Builder::new()
+            .name("zendo-ordered".into())
+            .spawn(move || {
+                while let Some(command) = theirs.next() {
+                    does(command);
+                }
+            });
+        Self {
+            shared,
+            work,
+            worker: worker.ok(),
+        }
     }
 
     /// One more command, behind the ones that wait.
@@ -111,7 +133,12 @@ impl Lane {
     /// The documents of the writes that wait in the lane and never went to the writer: a command
     /// before them held the lane to the end of the exit (B4B-173).
     pub fn queued_writes(&self) -> Vec<std::path::PathBuf> {
-        self.shared.lock().queue.iter().filter_map(|command| crate::runtime::writer::write_path(command).cloned()).collect()
+        self.shared
+            .lock()
+            .queue
+            .iter()
+            .filter_map(|command| crate::runtime::writer::write_path(command).cloned())
+            .collect()
     }
 
     /// No command waits in the lane, and none runs.
@@ -149,7 +176,11 @@ impl Lane {
         shared.changed.notify_all();
         while !state.ended && !self.gone() && Instant::now() < end {
             let wait = end.saturating_duration_since(Instant::now()).min(LOOK);
-            state = shared.changed.wait_timeout(state, wait).unwrap_or_else(|e| e.into_inner()).0;
+            state = shared
+                .changed
+                .wait_timeout(state, wait)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
         match state.running.flatten() {
             _ if state.ended => {}
@@ -166,9 +197,17 @@ impl Lane {
     /// The commands that the thread of the lane left, in their order, on a thread of their own
     /// that the exit waits for until `end` (S76-2): the name of the change that still runs then
     /// (S76-11).
-    fn take_until(&mut self, mut state: MutexGuard<'_, State>, end: Instant) -> Option<&'static str> {
+    fn take_until(
+        &mut self,
+        mut state: MutexGuard<'_, State>,
+        end: Instant,
+    ) -> Option<&'static str> {
         state.taken = true;
-        let rest: Vec<Cmd> = state.queue.drain(..).filter(|command| change_of(command).is_some()).collect();
+        let rest: Vec<Cmd> = state
+            .queue
+            .drain(..)
+            .filter(|command| change_of(command).is_some())
+            .collect();
         drop(state);
         self.shared.changed.notify_all();
         // A thread that a command still holds is not waited for.

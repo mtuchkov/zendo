@@ -124,13 +124,11 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let input = disk::recap_input(&root, &context.locks, &candidates, auto, crate::setup::state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
         }
-        // The program gives a look and a scan to their sources (`Executor::run`); the driver of the
-        // tests, which has no source thread, does them here.
+        // The program gives a look to its source (`Executor::run`); the driver of the tests, which
+        // has no source thread, does it here.
         Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(super::disk_look::look(&look)))],
-        Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
         Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
-        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(super::tree_git::perform(scan)))],
         Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
     })
@@ -183,7 +181,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 
 /// A command of a child of the docs group, for the one function of its owner (COMP-6): a command
 /// of a backup that waits, the question of the tabs of a session whose files they show, a write, a
-/// command of the work or of the editor.
+/// command of the work, of the editor, of the find panel or of the file tree.
 fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
     match command {
         crate::core::docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
@@ -192,6 +190,17 @@ fn docs_group(command: crate::core::docs::Cmd, context: &Context) -> Vec<Msg> {
         crate::core::docs::Cmd::Work(ask) => vec![files::work(context, ask)],
         crate::core::docs::Cmd::Editor(ask) => editor(ask),
         crate::core::docs::Cmd::Find(ask) => find(ask, context),
+        crate::core::docs::Cmd::Tree(ask) => vec![Msg::Docs(crate::core::docs::News::Tree(tree(ask)))],
+    }
+}
+
+/// A command of the file tree: the read of `project-structure.toml`, or a scan. The program gives a
+/// scan to the source of the tree (`Executor::run`); the driver of the tests, which has no source
+/// thread, does it here.
+fn tree(ask: crate::core::tree::Cmd) -> crate::core::tree::News {
+    match ask {
+        crate::core::tree::Cmd::LoadStructure { root } => crate::core::tree::News::Structure(Box::new(crate::docs::disk::load_structure(&root))),
+        crate::core::tree::Cmd::ScanTree(scan) => crate::core::tree::News::Scanned(Box::new(super::tree_git::perform(scan))),
     }
 }
 

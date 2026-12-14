@@ -30,13 +30,12 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     draw(&mut a, 120, 30);
     let row = a
         .docs
-        .files()
         .tree_view()
         .rows
         .iter()
         .position(|r| r.rel.ends_with("docs/specs"))
         .expect("the specs row");
-    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
+    a.tree(zendo::core::tree::Msg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
@@ -98,13 +97,12 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     draw(&mut a, 120, 30);
     let row = a
         .docs
-        .files()
         .tree_view()
         .rows
         .iter()
         .position(|r| r.rel.ends_with("docs/specs"))
         .expect("the specs row");
-    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
+    a.tree(zendo::core::tree::Msg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);

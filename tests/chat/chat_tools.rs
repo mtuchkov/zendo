@@ -22,18 +22,36 @@ fn draw_buf(a: &mut App, w: u16, h: u16) -> (Vec<String>, Buffer) {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let rows = (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().replace('\u{a0}', " ")).collect::<String>()).collect();
+    let rows = (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| buf[(x, y)].symbol().replace('\u{a0}', " "))
+                .collect::<String>()
+        })
+        .collect();
     (rows, buf)
 }
 
 /// The row of the screen with the tool `open document`, or an empty one.
 fn tool_line(a: &mut App) -> String {
-    draw_buf(a, 160, 30).0.into_iter().find(|r| r.contains("open document")).unwrap_or_default()
+    draw_buf(a, 160, 30)
+        .0
+        .into_iter()
+        .find(|r| r.contains("open document"))
+        .unwrap_or_default()
 }
 
 fn click(a: &mut App, x: u16, y: u16) {
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        });
     }
 }
 
@@ -51,10 +69,28 @@ async fn ask(a: &mut App, q: &str) -> String {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, "the end of the turn", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(a, "the end of the turn", |a| {
+        a.agent
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+    })
+    .await;
     let items = &a.agent.threads()[CHAT_KEY].items;
-    let from = items.iter().rposition(|i| matches!(i, Item::User(_))).unwrap_or(0);
-    items.iter_from(from).filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
+    let from = items
+        .iter()
+        .rposition(|i| matches!(i, Item::User(_)))
+        .unwrap_or(0);
+    items
+        .iter_from(from)
+        .filter_map(|i| {
+            if let Item::Agent(s) = i {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 fn input(a: &App) -> String {
@@ -68,11 +104,20 @@ fn input(a: &App) -> String {
 async fn the_open_document_is_off_until_the_user_selects_it() {
     let root = repo("tools-open-doc", &files());
     let mut a = chat(&root);
-    assert!(tool_line(&mut a).contains("[ ] open document"), "off by default");
-    let (r, input) = (a.screen().doc_line().expect("the tool"), a.screen().input_rect().expect("the input"));
+    assert!(
+        tool_line(&mut a).contains("[ ] open document"),
+        "off by default"
+    );
+    let (r, input) = (
+        a.screen().doc_line().expect("the tool"),
+        a.screen().input_rect().expect("the input"),
+    );
     assert!(r.y >= input.bottom(), "under the input: {r:?} {input:?}");
     let answer = ask(&mut a, "what is it").await;
-    assert!(answer.contains("No note file") && !answer.contains("file link"), "{answer}");
+    assert!(
+        answer.contains("No note file") && !answer.contains("file link"),
+        "{answer}"
+    );
     tool_line(&mut a);
     let r = a.screen().doc_line().unwrap();
     click(&mut a, r.x, r.y);
@@ -82,15 +127,27 @@ async fn the_open_document_is_off_until_the_user_selects_it() {
     std::fs::write(root.join(A), "# A\n\na longer text now\n").unwrap();
     // The next look at the disk brings the new text; zendo looks once a second.
     a.look();
-    assert!(tool_line(&mut a).contains("[x] open document"), "the text changed: the choice stays");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "the text changed: the choice stays"
+    );
     a.open_file(root.join(B));
     a.tick();
-    assert!(tool_line(&mut a).contains("[ ] open document"), "another document");
+    assert!(
+        tool_line(&mut a).contains("[ ] open document"),
+        "another document"
+    );
     a.open_file(root.join(A));
     a.tick();
-    assert!(tool_line(&mut a).contains("[ ] open document"), "back to the first one: off again");
+    assert!(
+        tool_line(&mut a).contains("[ ] open document"),
+        "back to the first one: off again"
+    );
     typ(&mut a, "/");
-    assert!(!tool_line(&mut a).contains("open document"), "no tools for a slash command");
+    assert!(
+        !tool_line(&mut a).contains("open document"),
+        "no tools for a slash command"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -117,9 +174,15 @@ async fn the_keys_move_between_the_input_and_the_tools() {
     key(&mut a, KeyCode::Down);
     assert_ne!(bg(&mut a), plain, "the tool has the cursor");
     key(&mut a, KeyCode::Char(' '));
-    assert!(tool_line(&mut a).contains("[x] open document"), "space turns it on");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "space turns it on"
+    );
     key(&mut a, KeyCode::Enter);
-    assert!(tool_line(&mut a).contains("[ ] open document"), "enter turns it off, and sends nothing");
+    assert!(
+        tool_line(&mut a).contains("[ ] open document"),
+        "enter turns it off, and sends nothing"
+    );
     for c in ['x', 'j', 'h', 'l'] {
         key(&mut a, KeyCode::Char(c));
     }
@@ -137,7 +200,15 @@ async fn the_keys_move_between_the_input_and_the_tools() {
     key(&mut a, KeyCode::Esc);
     typ(&mut a, "Z");
     assert_eq!(input(&a), "helXYZlo", "esc goes back to the input");
-    assert_eq!(a.agent.threads()[CHAT_KEY].items.iter().filter(|i| matches!(i, Item::User(_))).count(), 1, "nothing was sent");
+    assert_eq!(
+        a.agent.threads()[CHAT_KEY]
+            .items
+            .iter()
+            .filter(|i| matches!(i, Item::User(_)))
+            .count(),
+        1,
+        "nothing was sent"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -152,13 +223,23 @@ async fn a_click_in_the_input_takes_the_cursor_off_the_tools() {
     tool_line(&mut a);
     let r = a.screen().doc_line().expect("the tool");
     click(&mut a, r.x, r.y);
-    assert!(tool_line(&mut a).contains("[x] open document"), "the click turns it on");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "the click turns it on"
+    );
     key(&mut a, KeyCode::Char(' '));
-    assert!(tool_line(&mut a).contains("[ ] open document"), "the cursor is still on the tool");
+    assert!(
+        tool_line(&mut a).contains("[ ] open document"),
+        "the cursor is still on the tool"
+    );
     let input_rect = a.screen().input_rect().expect("the input");
     click(&mut a, input_rect.x + 4, input_rect.y + 1);
     typ(&mut a, "!");
-    assert!(input(&a).contains('!'), "the keys type in the input again: {}", input(&a));
+    assert!(
+        input(&a).contains('!'),
+        "the keys type in the input again: {}",
+        input(&a)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -178,21 +259,52 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
     a.open_file(root.join(A));
     a.tick();
     a.focus_on(Focus::Claude);
-    assert!(tool_line(&mut a).contains("[ ] open document"), "the other session has its own choice");
+    assert!(
+        tool_line(&mut a).contains("[ ] open document"),
+        "the other session has its own choice"
+    );
     typ(&mut a, "two");
-    assert_eq!(input(&a), "two", "the keys type in the input of the other session");
+    assert_eq!(
+        input(&a),
+        "two",
+        "the keys type in the input of the other session"
+    );
     key(&mut a, KeyCode::Enter);
     let k = zendo::core::app::info::key(&a);
-    until(&mut a, "the end of the turn with an answer", |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
-    let answer: String = a.agent.threads()[&k].items.iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect();
-    assert!(answer.contains("No note file"), "the question of the other session goes without the document: {answer}");
+    until(&mut a, "the end of the turn with an answer", |a| {
+        a.agent.threads().get(&k).is_some_and(|t| {
+            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+        })
+    })
+    .await;
+    let answer: String = a.agent.threads()[&k]
+        .items
+        .iter()
+        .filter_map(|i| {
+            if let Item::Agent(s) = i {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert!(
+        answer.contains("No note file"),
+        "the question of the other session goes without the document: {answer}"
+    );
     a.switch_session(0);
     a.settle();
     a.focus_on(Focus::Claude);
-    assert!(tool_line(&mut a).contains("[x] open document"), "the first session keeps its choice");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "the first session keeps its choice"
+    );
     assert_eq!(input(&a), "one", "and its input");
     key(&mut a, KeyCode::Char(' '));
-    assert!(tool_line(&mut a).contains("[ ] open document"), "and its cursor on the tools");
+    assert!(
+        tool_line(&mut a).contains("[ ] open document"),
+        "and its cursor on the tools"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -204,25 +316,47 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     let root = repo("tools-follow", &files());
     let mut a = chat(&root);
     select_open_document(&mut a);
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(
+        KeyCode::Char('n'),
+        KeyModifiers::ALT,
+    ));
     typ(&mut a, "A new note.");
-    assert!(tool_line(&mut a).contains("[x] open document"), "the float does not change the tool behind it");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "the float does not change the tool behind it"
+    );
     key(&mut a, KeyCode::Esc);
     a.tick();
     a.focus_on(Focus::Claude);
-    assert!(tool_line(&mut a).contains("[x] open document"), "back from the float: the choice is there");
-    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'), works: false });
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "back from the float: the choice is there"
+    );
+    a.files(zendo::core::app::FilesMsg::Tree {
+        act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'),
+        works: false,
+        at: String::new(),
+    });
     for _ in 0..60 {
         key(&mut a, KeyCode::Backspace);
     }
     typ(&mut a, "c.md");
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/notes/c.md");
-    until(&mut a, "the moved document shows", |a| a.docs.files().current() == Some(&moved)).await;
+    until(&mut a, "the moved document shows", |a| {
+        a.docs.files().current() == Some(&moved)
+    })
+    .await;
     a.focus_on(Focus::Claude);
-    assert!(tool_line(&mut a).contains("[x] open document"), "the rename keeps the choice");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "the rename keeps the choice"
+    );
     let answer = ask(&mut a, "what is it").await;
-    assert!(answer.contains("file link") && answer.contains("c.md"), "the document goes under its new name: {answer}");
+    assert!(
+        answer.contains("file link") && answer.contains("c.md"),
+        "the document goes under its new name: {answer}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -235,16 +369,26 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     select_open_document(&mut a);
-    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree {
+        act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'),
+        works: false,
+        at: String::new(),
+    });
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
     }
     typ(&mut a, "g");
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/g/x.md");
-    until(&mut a, "the moved document shows", |a| a.docs.files().current() == Some(&moved)).await;
+    until(&mut a, "the moved document shows", |a| {
+        a.docs.files().current() == Some(&moved)
+    })
+    .await;
     a.focus_on(Focus::Claude);
-    assert!(tool_line(&mut a).contains("[x] open document"), "the folder rename keeps the choice");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "the folder rename keeps the choice"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -261,6 +405,9 @@ async fn a_new_note_keeps_its_choice_after_its_first_save() {
     a.tick();
     assert!(a.docs.writer().path().is_some(), "the note has its file");
     a.focus_on(Focus::Claude);
-    assert!(tool_line(&mut a).contains("[x] open document"), "the first save keeps the choice");
+    assert!(
+        tool_line(&mut a).contains("[x] open document"),
+        "the first save keeps the choice"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

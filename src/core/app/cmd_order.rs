@@ -21,8 +21,7 @@ impl Cmd {
             }
             | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::ScanTree(_)
-            | Cmd::LookAtDisk(_)
+            Cmd::LookAtDisk(_)
             | Cmd::HashFiles { .. }
             | Cmd::HashNote { .. }
             | Cmd::Docs(crate::core::docs::Cmd::Editor(_))
@@ -74,9 +73,10 @@ impl Cmd {
             }
             | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
-            Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } | Cmd::LoadStructure { .. } => {
-                true
-            }
+            Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } => true,
+            // The read of `project-structure.toml` comes in its order; a walk of a large repository or
+            // git must not hold a write (ADR 0009).
+            Cmd::Docs(cmd @ crate::core::docs::Cmd::Tree(_)) => cmd.structure_read(),
         }
     }
 }

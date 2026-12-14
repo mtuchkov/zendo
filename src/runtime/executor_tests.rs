@@ -404,11 +404,15 @@ async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
     };
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::new(root.clone()), results);
-    executor.run(Cmd::ScanTree(scan));
+    executor.run(Cmd::Docs(crate::core::docs::Cmd::Tree(
+        crate::core::tree::Cmd::ScanTree(scan),
+    )));
     let answer = tokio::time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
     let _ = std::fs::remove_dir_all(&root);
-    let Ok(Some(Msg::TreeScanned(found))) = answer else {
+    let Ok(Some(Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(found))))) =
+        answer
+    else {
         panic!("not the answer of the sources: {answer:?}")
     };
     assert_eq!(found.files, vec![std::path::PathBuf::from("docs/a.md")]);

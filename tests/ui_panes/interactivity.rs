@@ -439,7 +439,7 @@ async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
 
 /// The tree opens, and the focus goes back to the chat.
 fn open_tree_in_chat(a: &mut App) {
-    a.step(zendo::core::app::tree::toggle_tree);
+    a.step(zendo::core::app::modes::toggle_tree);
     a.focus_on(Focus::Claude);
 }
 
@@ -453,14 +453,14 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         ("find", |_| {}, |a| a.open_find()),
         ("picker", |_| {}, |a| a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open))),
         ("notes", |_| {}, |a| a.step(zendo::core::app::modes::open_notes)),
-        ("tree", |_| {}, |a| a.step(zendo::core::app::tree::toggle_tree)),
+        ("tree", |_| {}, |a| a.step(zendo::core::app::modes::toggle_tree)),
         ("delta", |_| {}, |a| a.step(zendo::core::app::work::toggle_delta)),
         ("float", |_| {}, |a| a.step(zendo::core::app::float::open_float)),
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).
         ("tree view", open_tree_in_chat, |a| a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Text))),
         // Only the tree flag of the side panels changes: the focus stays in the chat (A5R-60).
-        ("tree close", open_tree_in_chat, |a| a.step(zendo::core::app::tree::toggle_tree)),
+        ("tree close", open_tree_in_chat, |a| a.step(zendo::core::app::modes::toggle_tree)),
         ("session view", |_| {}, |a| a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(Some(0))))),
     ];
     let opened: Vec<&str> = changes
