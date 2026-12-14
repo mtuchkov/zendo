@@ -98,11 +98,10 @@ pub enum Msg {
     StateLoaded(Saved),
     /// The light models on the machine: the one of the names, the one of the key hints.
     ApiFound { names: Option<crate::agent::api::Api>, hints: Option<crate::agent::api::Api> },
-    /// The source of the board: the journal changed, or a process of a post came or went; the
-    /// posts whose process runs.
-    BoardStirred { alive: Vec<String> },
-    /// The answer of the journal of the message board.
-    Board(Box<crate::core::board_link::BoardNews>),
+    /// A message of a child of the agent group, which the root passes on to the group (COMP-5):
+    /// the runtime tells with it what the source of the message board saw and the answer of the
+    /// journal (COMP-6).
+    AgentGroup(crate::core::agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
     /// FONT-35).

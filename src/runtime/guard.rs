@@ -102,7 +102,7 @@ impl Asked {
             Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
             Cmd::Diff(ask) => Asked::Diff(ask.key),
             Cmd::Large(command) => Asked::Large(command.clone()),
-            Cmd::Board(command) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
+            Cmd::AgentGroup(crate::core::agent::Cmd::Board(command)) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
             _ => Asked::Nothing,
         }
     }
@@ -170,7 +170,7 @@ impl Asked {
             // next command, and reads the journal again from there. Of what the command asked,
             // only what the board takes twice goes again, as the choice of the user for a task;
             // a part of the command can be done, and a post would come twice.
-            Asked::Board((offset, file), again) => Msg::Board(Box::new(crate::core::app::BoardNews { file, offset, again, ..Default::default() })),
+            Asked::Board((offset, file), again) => super::perform_board::news(crate::core::app::BoardNews { file, offset, again, ..Default::default() }),
             // The tree waits for the answer of its scan: no rows, and the failure where the
             // changes of a worktree show theirs.
             Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)), made: Default::default(), against: None })),
@@ -180,6 +180,8 @@ impl Asked {
 }
 
 /// The name of the kind of `command`, with none of its data: a command can hold a whole text.
+/// A command of the agent group is named by the command of its child (`Board`), which tells the
+/// user more than the wrapper.
 fn name_of(command: &Cmd) -> String {
     /// Takes the first word of a text and stops the writer of the rest.
     struct Word(String);
@@ -191,7 +193,10 @@ fn name_of(command: &Cmd) -> String {
         }
     }
     let mut name = Word(String::new());
-    let _ = write!(name, "{command:?}");
+    let _ = match command {
+        Cmd::AgentGroup(inner) => write!(name, "{inner:?}"),
+        command => write!(name, "{command:?}"),
+    };
     name.0
 }
 

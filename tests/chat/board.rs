@@ -369,3 +369,35 @@ fn has_beat(dir: &std::path::Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else { return false };
     entries.flatten().any(|e| if e.path().is_dir() { has_beat(&e.path()) } else { e.file_name().to_string_lossy() == name })
 }
+
+/// The commands of the board among the commands of a step of the root.
+fn board_commands(cmds: &[zendo::core::app::Cmd]) -> Vec<&zendo::core::board_link::Cmd> {
+    cmds.iter().filter_map(|cmd| if let zendo::core::app::Cmd::AgentGroup(zendo::core::agent::Cmd::Board(board)) = cmd { Some(board) } else { None }).collect()
+}
+
+/// One step of the root with the message `msg` of the board link, and the step of the timer after
+/// it, which runs the steps that follow the state.
+fn board_step(core: &mut zendo::core::app::App, msg: zendo::core::board_link::Msg) -> Vec<zendo::core::app::Cmd> {
+    use zendo::core::app::{Msg, step::update};
+    let mut cmds = update(core, Msg::AgentGroup(zendo::core::agent::Msg::Board(msg)), zendo::runtime::clock::now());
+    cmds.extend(update(core, Msg::Tick, zendo::runtime::clock::now()));
+    cmds
+}
+
+// COMP-5, COMP-6, BOARD-1: the source of the board tells a change in the message of the agent
+// group, and the step of the root asks the journal with a command of the group; the answer comes
+// back the same way, and the next command reads the journal from the place of that answer. The
+// runtime does not know where the board link is in the tree.
+#[test]
+fn the_board_hears_and_asks_through_the_agent_group() {
+    use zendo::core::app::{BoardAsk, BoardNews, Machine};
+    use zendo::core::board_link::Msg as Link;
+    let machine = Machine { board: Some((PathBuf::from("/board"), "repo".into())), ..Machine::default() };
+    let (mut core, _) = zendo::core::app::new::init(zendo::core::app::Config::default(), &Default::default(), machine, zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
+    let cmds = board_step(&mut core, Link::Stirred(Vec::new()));
+    assert!(matches!(board_commands(&cmds)[..], [b] if b.at == (0, 0) && matches!(b.asks[..], [BoardAsk::Poll])), "a change of the journal asks for its news: {cmds:?}");
+    let cmds = board_step(&mut core, Link::News(BoardNews { file: 7, offset: 42, ..Default::default() }));
+    assert!(board_commands(&cmds).is_empty(), "the news asks for nothing: {cmds:?}");
+    let cmds = board_step(&mut core, Link::Stirred(Vec::new()));
+    assert!(matches!(board_commands(&cmds)[..], [b] if b.at == (42, 7)), "the next command reads from the place of the news: {cmds:?}");
+}

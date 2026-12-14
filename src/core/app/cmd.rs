@@ -43,9 +43,9 @@ pub enum Cmd {
     FindApi { kind: crate::setup::config::Kind, names: Option<String>, hints: Option<String>, env: std::collections::BTreeMap<String, String> },
     /// Add the lines to the log of the repository, `.zendo/agent.log` (TRUST-10).
     Log(Vec<String>),
-    /// What the model asks of the journal of the message board in `dir`, for the repository
-    /// `repo`; `at` is the place that the model read to: the journal file and the offset in it.
-    Board(crate::core::board_link::Cmd),
+    /// A command of a child of the agent group for the runtime (COMP-6): what the message board
+    /// asks of its journal.
+    AgentGroup(crate::core::agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
     /// of the recipe, which the loop writes to the terminal between two frames.

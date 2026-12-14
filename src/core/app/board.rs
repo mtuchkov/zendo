@@ -73,7 +73,7 @@ pub(crate) fn board_said(app: &mut App, cmds: &mut Commands, out: BoardOut) {
         BoardOut::Held(r) => crate::core::app::board_deliver::board_held(app, cmds, r),
         BoardOut::Watched { session, msg } => crate::core::app::board_deliver::board_show_watched(app, cmds, session, &msg),
         BoardOut::Ask { request, msg } => crate::core::app::board_deliver::board_ask(app, cmds, request, &msg),
-        BoardOut::Command(cmd) => cmds.push(Cmd::Board(cmd)),
+        BoardOut::Command(cmd) => cmds.push(Cmd::AgentGroup(crate::core::agent::Cmd::Board(cmd))),
         BoardOut::Context(_) | BoardOut::Replied => {}
     }
 }

@@ -107,7 +107,8 @@ fn a_look_and_a_scan_that_panic_send_their_failure() {
 }
 
 // COMMAND-2, FAIL-1 (R2C-21): a command of the board that panics gives the link its answer, no
-// news at the place where the link reads: the link is free again and sends its next command.
+// news at the place where the link reads: the link is free again and sends its next command. The
+// failure names the command of the board, not the agent group that wraps it.
 #[test]
 fn the_board_asks_again_after_a_command_that_panics() {
     use crate::core::board_link::{BoardLink, Msg as Link, Out};
@@ -120,11 +121,11 @@ fn the_board_asks_again_after_a_command_that_panics() {
     let first = asks(&mut b).expect("the first command of the board");
     assert!(asks(&mut b).is_none(), "one command of the board at a time");
     let at = first.at;
-    let answers = failed(Cmd::Board(first));
+    let answers = failed(Cmd::AgentGroup(crate::core::agent::Cmd::Board(first)));
     let answers: [Msg; 2] = answers.try_into().expect("the answer of the board and the failure");
-    let [Msg::Board(news), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] = answers else { panic!("not the answer of the board") };
+    let [Msg::AgentGroup(crate::core::agent::Msg::Board(Link::News(news))), Msg::Status(crate::core::status::Msg::CommandFailed { command, .. })] = answers else { panic!("not the answer of the board") };
     assert_eq!((command.as_str(), news.offset, news.file, news.reset, news.lines.len()), ("Board", at.0, at.1, false, 0));
-    b.update(Link::News(*news));
+    b.update(Link::News(news));
     assert!(asks(&mut b).is_some(), "after the answer of the command that failed the board sends its next command");
 }
 
@@ -143,8 +144,8 @@ fn the_choice_of_the_user_goes_again_after_a_board_command_that_panics() {
         BoardAsk::Claim(vec![(0, vec!["m2".into()])]),
         BoardAsk::Land { session: 0, ids: vec!["m3".into()] },
     ];
-    let news = |command: BoardCmd| match failed(Cmd::Board(command)).into_iter().next() {
-        Some(Msg::Board(news)) => *news,
+    let news = |command: BoardCmd| match failed(Cmd::AgentGroup(crate::core::agent::Cmd::Board(command))).into_iter().next() {
+        Some(Msg::AgentGroup(crate::core::agent::Msg::Board(Link::News(news)))) => news,
         other => panic!("not the answer of the board: {other:?}"),
     };
     let mut b = BoardLink::open("/board", "r".into());

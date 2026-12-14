@@ -194,8 +194,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::Rekey(msg) => crate::core::app::rekey::rekey_msg(app, cmds, msg),
         Msg::StateLoaded(saved) => crate::core::app::new::state_loaded(app, cmds, saved),
-        Msg::BoardStirred { alive } => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
-        Msg::Board(news) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
+        Msg::AgentGroup(msg) => crate::core::app::events::agent_msg(app, cmds, msg),
         Msg::Tips(msg) => crate::core::app::tips::tips_msg(app, cmds, msg),
         Msg::Attention(msg) => crate::core::app::attention::attention_msg(app, cmds, msg),
         Msg::Fonts(msg) => {
