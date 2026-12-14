@@ -48,13 +48,14 @@ fn seen(app: &App) -> Seen {
     Seen { now: app.now.instant, allowed, root: app.cfg.root.clone(), active, held }
 }
 
-/// News of the runtime about the servers: an answer has no root function that waits for it, so
-/// the fallback tells it (docs/milestones/structural-refactor.md).
+/// News of the runtime about the servers. No news makes a request go, so no `Asked` comes back;
+/// if one ever did, no root function waits for it, and the fallback tells it
+/// (docs/milestones/structural-refactor.md).
 pub(crate) fn lsp_news(app: &mut App, cmds: &mut Commands, news: News) {
     let outs = app.lsp.update(LspMsg::News(news, app.now.instant));
     if apply(app, cmds, outs).is_some() {
         // The kind of `Msg::Lsp`: a copy of the news would cost a clone of each answer.
-        crate::core::app::unhandled::unhandled_kind(app, cmds, "Lsp");
+        crate::core::app::unhandled::unhandled_kind(app, cmds, crate::core::app::Msg::LSP_KIND);
     }
 }
 
