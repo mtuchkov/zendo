@@ -1,4 +1,5 @@
 use super::*;
+use std::time::Duration;
 
 /// Open a side chat of session `s`: its key.
 fn open(sides: &mut SideChats, s: usize) -> Option<String> {
@@ -9,20 +10,39 @@ fn open(sides: &mut SideChats, s: usize) -> Option<String> {
 }
 
 fn open_fork(sides: &mut SideChats, s: usize, n: usize, show: bool) -> Option<String> {
-    match sides.update(Msg::OpenFork { session: s, id: crate::board::ids::fork(s, n), show }).pop() {
+    match sides
+        .update(Msg::OpenFork {
+            session: s,
+            id: crate::board::ids::fork(s, n),
+            show,
+        })
+        .pop()
+    {
         Some(Out::Opened { key, .. }) => Some(key),
         _ => None,
     }
 }
 
 fn question(text: &str) -> Box<Outgoing> {
-    Box::new(Outgoing { question: text.into(), text: text.into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false })
+    Box::new(Outgoing {
+        question: text.into(),
+        text: text.into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 0,
+        fresh: false,
+    })
 }
 
 // ASIDE-7: `/side` and `/btw` are commands of zendo with an optional question.
 #[test]
 fn side_and_btw_are_commands_of_zendo() {
-    assert_eq!(strip_side("/side what does it do?"), Some("what does it do?"));
+    assert_eq!(
+        strip_side("/side what does it do?"),
+        Some("what does it do?")
+    );
     assert_eq!(strip_side("/btw why"), Some("why"));
     assert_eq!(strip_side("/side"), Some(""));
     assert_eq!(strip_side("/sidebar"), None);
@@ -35,7 +55,10 @@ fn a_session_has_at_most_five_side_chats() {
     let mut s = SideChats::default();
     let keys: Vec<String> = (0..MOST).map(|_| open(&mut s, 2).unwrap()).collect();
     assert_eq!(s.shown(2), keys.last().map(String::as_str));
-    assert!(matches!(s.update(Msg::Open { session: 2 }).pop(), Some(Out::Full)));
+    assert!(matches!(
+        s.update(Msg::Open { session: 2 }).pop(),
+        Some(Out::Full)
+    ));
     assert!(s.of(1).is_empty(), "the side chats belong to their session");
     assert!(keys.iter().all(|k| is_side(k)) && !is_side("(chat 2)"));
     assert_eq!(s.session_of(&keys[0]), Some(2));
@@ -47,8 +70,16 @@ fn a_side_chat_is_named_by_its_first_question() {
     let mut s = SideChats::default();
     let key = open(&mut s, 0).unwrap();
     assert_eq!(s.get(&key).unwrap().label(), "side 1");
-    s.update(Msg::Forking { key: key.clone(), out: question("what does the parser do with tabs"), waits: false });
-    s.update(Msg::Forking { key: key.clone(), out: question("another question"), waits: false });
+    s.update(Msg::Forking {
+        key: key.clone(),
+        out: question("what does the parser do with tabs"),
+        waits: false,
+    });
+    s.update(Msg::Forking {
+        key: key.clone(),
+        out: question("another question"),
+        waits: false,
+    });
     assert_eq!(s.get(&key).unwrap().label(), "side 1 what does the parser");
 }
 
@@ -57,14 +88,29 @@ fn a_side_chat_is_named_by_its_first_question() {
 fn the_tabs_go_round_and_a_close_shows_the_thread() {
     let mut s = SideChats::default();
     let (a, b) = (open(&mut s, 1).unwrap(), open(&mut s, 1).unwrap());
-    s.update(Msg::Step { session: 1, back: false });
+    s.update(Msg::Step {
+        session: 1,
+        back: false,
+    });
     assert_eq!(s.shown(1), None, "after the last tab comes the thread");
-    s.update(Msg::Step { session: 1, back: false });
+    s.update(Msg::Step {
+        session: 1,
+        back: false,
+    });
     assert_eq!(s.shown(1), Some(a.as_str()));
-    s.update(Msg::Step { session: 1, back: true });
-    s.update(Msg::Step { session: 1, back: true });
+    s.update(Msg::Step {
+        session: 1,
+        back: true,
+    });
+    s.update(Msg::Step {
+        session: 1,
+        back: true,
+    });
     assert_eq!(s.shown(1), Some(b.as_str()));
-    assert!(matches!(s.update(Msg::Close(b.clone())).pop(), Some(Out::Closed { .. })));
+    assert!(matches!(
+        s.update(Msg::Close(b.clone())).pop(),
+        Some(Out::Closed { .. })
+    ));
     assert_eq!(s.shown(1), None);
     assert_eq!(s.of(1).len(), 1);
     let c = open(&mut s, 1).unwrap();
@@ -77,11 +123,17 @@ fn the_tabs_go_round_and_a_close_shows_the_thread() {
 fn a_number_and_an_input_are_not_used_twice() {
     let mut s = SideChats::default();
     let (a, _) = (open(&mut s, 0).unwrap(), open(&mut s, 0).unwrap());
-    let Some(Out::Closed { input, .. }) = s.update(Msg::Close(a)).pop() else { panic!("closed") };
+    let Some(Out::Closed { input, .. }) = s.update(Msg::Close(a)).pop() else {
+        panic!("closed")
+    };
     let c = open(&mut s, 0).unwrap();
     let labels: Vec<String> = s.of(0).iter().map(Side::label).collect();
     assert_eq!(labels, ["side 2", "side 3"], "{c}");
-    assert!(s.of(0).iter().all(|x| x.input() >= SESSIONS && x.input() != input));
+    assert!(
+        s.of(0)
+            .iter()
+            .all(|x| x.input() >= SESSIONS && x.input() != input)
+    );
 }
 
 // FORK-1, ASIDE-9, ASIDE-22: a fork is a tab by its id; a session has at most 5 forks beside its
@@ -90,12 +142,18 @@ fn a_number_and_an_input_are_not_used_twice() {
 fn forks_are_tabs_by_their_ids() {
     let mut s = SideChats::default();
     let side = open(&mut s, 0).unwrap();
-    let keys: Vec<String> = (0..MOST).map(|n| open_fork(&mut s, 0, n, n == 0).unwrap()).collect();
+    let keys: Vec<String> = (0..MOST)
+        .map(|n| open_fork(&mut s, 0, n, n == 0).unwrap())
+        .collect();
     assert_eq!(keys[0], "(fork 0-0)");
     assert_eq!(fork_id(&keys[1]), Some(crate::board::ids::fork(0, 1)));
     assert_eq!(open_fork(&mut s, 0, 9, false), None);
     assert!(open(&mut s, 0).is_some(), "side chats count apart");
-    s.update(Msg::Forking { key: keys[0].clone(), out: question("try the other parser"), waits: true });
+    s.update(Msg::Forking {
+        key: keys[0].clone(),
+        out: question("try the other parser"),
+        waits: true,
+    });
     assert_eq!(s.get(&keys[0]).unwrap().label(), "0-0 try the other parser");
     assert!(s.get(&keys[0]).unwrap().waits());
     assert_eq!(s.forks().count(), MOST);
@@ -116,9 +174,13 @@ fn the_boundary_goes_once() {
     let mut s = SideChats::default();
     let side = open(&mut s, 0).unwrap();
     let fork = open_fork(&mut s, 0, 0, false).unwrap();
-    assert!(matches!(s.update(Msg::Bound(side.clone())).pop(), Some(Out::Boundary(b)) if b == BOUNDARY));
+    assert!(
+        matches!(s.update(Msg::Bound(side.clone())).pop(), Some(Out::Boundary(b)) if b == BOUNDARY)
+    );
     assert!(s.update(Msg::Bound(side)).is_empty());
-    assert!(matches!(s.update(Msg::Bound(fork)).pop(), Some(Out::Boundary(b)) if b.contains("zendo session 0-0") && b.contains(".worktrees/0-0")));
+    assert!(
+        matches!(s.update(Msg::Bound(fork)).pop(), Some(Out::Boundary(b)) if b.contains("zendo session 0-0") && b.contains(".worktrees/0-0"))
+    );
 }
 
 // FORK-19, HISTORY-12: a second press of the same action within a few seconds confirms it, once.
@@ -126,23 +188,199 @@ fn the_boundary_goes_once() {
 fn a_second_press_confirms_once() {
     let mut s = SideChats::default();
     let at = Instant::now();
-    let press = |s: &mut SideChats, what: &str, at| s.update(Msg::Press { what: what.into(), at }).pop();
+    let press = |s: &mut SideChats, what: &str, at| {
+        s.update(Msg::Press {
+            what: what.into(),
+            at,
+        })
+        .pop()
+    };
     assert!(press(&mut s, "new thread", at).is_none());
-    s.update(Msg::Pressed { what: "new thread".into(), at });
-    assert!(press(&mut s, "close (fork 0-0)", at).is_none(), "another action does not confirm");
-    s.update(Msg::Pressed { what: "new thread".into(), at });
-    assert!(matches!(press(&mut s, "new thread", at + Duration::from_secs(2)), Some(Out::Again)));
-    assert!(press(&mut s, "new thread", at + Duration::from_secs(3)).is_none(), "once");
-    s.update(Msg::Pressed { what: "new thread".into(), at });
-    assert!(press(&mut s, "new thread", at + CONFIRM).is_none(), "too late");
+    s.update(Msg::Pressed {
+        what: "new thread".into(),
+        at,
+    });
+    assert!(
+        press(&mut s, "close (fork 0-0)", at).is_none(),
+        "another action does not confirm"
+    );
+    s.update(Msg::Pressed {
+        what: "new thread".into(),
+        at,
+    });
+    assert!(matches!(
+        press(&mut s, "new thread", at + Duration::from_secs(2)),
+        Some(Out::Again)
+    ));
+    assert!(
+        press(&mut s, "new thread", at + Duration::from_secs(3)).is_none(),
+        "once"
+    );
+    s.update(Msg::Pressed {
+        what: "new thread".into(),
+        at,
+    });
+    assert!(
+        press(&mut s, "new thread", at + CONFIRM).is_none(),
+        "too late"
+    );
 }
 
 // FORK-2, FORK-16: the notices of the forks wait for the thread of their parent, and go once.
 #[test]
 fn the_notices_wait_for_their_thread() {
     let mut s = SideChats::default();
-    s.update(Msg::Tell { session: 1, text: "from zendo · fork 1-0".into() });
+    s.update(Msg::Tell {
+        session: 1,
+        text: "from zendo · fork 1-0".into(),
+    });
     assert!(matches!(s.update(Msg::TakeTells(0)).pop(), Some(Out::Tells(t)) if t.is_empty()));
     assert!(matches!(s.update(Msg::TakeTells(1)).pop(), Some(Out::Tells(t)) if t.len() == 1));
     assert!(matches!(s.update(Msg::TakeTells(1)).pop(), Some(Out::Tells(t)) if t.is_empty()));
+}
+
+/// A permission request of the agent of fork `0-1` for request 4, with choices to allow always,
+/// to allow once and to reject.
+fn fork_edit() -> Box<ForkEdit> {
+    let choice = |id: &str, allow, always| crate::agent::Choice {
+        id: id.into(),
+        name: format!("{id} name"),
+        allow,
+        always,
+    };
+    let choices = vec![
+        choice("always", true, true),
+        choice("once", true, false),
+        choice("no", false, false),
+    ];
+    Box::new(ForkEdit {
+        key: "(fork 0-1)".into(),
+        request: 4,
+        title: "Edit a.rs".into(),
+        choices,
+        tree: "/r/.worktrees/0-1".into(),
+        paths: vec!["/r/a.rs".into()],
+        blind: false,
+    })
+}
+
+// FORK-10, ASK-1: an edit of a fork inside its worktree goes at once, with the choice that allows
+// it once; the side chats tell their parent the answer for the agent.
+#[test]
+fn an_edit_inside_the_worktree_of_a_fork_is_allowed_once() {
+    let mut s = SideChats::default();
+    let out = s.update(Msg::Told(Told::Edit {
+        edit: fork_edit(),
+        outside: false,
+    }));
+    assert!(
+        matches!(&out[..], [Out::Allow { request: 4, option: Some(o) }] if o == "once"),
+        "{out:?}"
+    );
+}
+
+// FORK-10, ASK-2: the user answers an edit of a fork outside its worktree: the question goes to
+// the thread of the fork with the choices of the agent, under a request of the forks.
+#[test]
+fn an_edit_outside_the_worktree_of_a_fork_asks_the_user() {
+    let mut s = SideChats::default();
+    let out = s.update(Msg::Told(Told::Edit {
+        edit: fork_edit(),
+        outside: true,
+    }));
+    let [
+        Out::Outside {
+            key,
+            request,
+            title,
+            choices,
+        },
+    ] = &out[..]
+    else {
+        panic!("no question: {out:?}")
+    };
+    assert_eq!(
+        (key.as_str(), *request, title.as_str()),
+        ("(fork 0-1)", FORK_ASK + 4, "Edit a.rs")
+    );
+    let ids: Vec<(&str, &str)> = choices
+        .iter()
+        .map(|(id, name)| (id.as_str(), name.as_str()))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            ("always", "always name"),
+            ("once", "once name"),
+            ("no", "no name")
+        ]
+    );
+}
+
+// FORK-7, FORK-19, HISTORY-12, TICKET-1: the side chats ask the runtime about the checkouts, and
+// the answers go to the parent with the ticket of the action that waits for them, which the parent
+// keeps.
+#[test]
+fn the_answers_about_the_checkouts_keep_their_ticket() {
+    let mut s = SideChats::default();
+    let asked = s.update(Msg::AskNumber {
+        parent: 2,
+        start: 1,
+        ticket: 7,
+    });
+    assert!(
+        matches!(
+            &asked[..],
+            [Out::Ask(Cmd::Number {
+                parent: 2,
+                start: 1,
+                ticket: 7
+            })]
+        ),
+        "{asked:?}"
+    );
+    let asked = s.update(Msg::AskDirty {
+        dirs: vec!["/r".into()],
+        ticket: 8,
+    });
+    assert!(
+        matches!(&asked[..], [Out::Ask(Cmd::Dirty { dirs, ticket: 8 })] if dirs.len() == 1),
+        "{asked:?}"
+    );
+    let asked = s.update(Msg::AskEdit(fork_edit()));
+    assert!(
+        matches!(&asked[..], [Out::Ask(Cmd::Edit(e))] if e.request == 4),
+        "{asked:?}"
+    );
+    let number = s.update(Msg::Told(Told::Number {
+        n: Some(2),
+        ticket: 7,
+    }));
+    assert!(
+        matches!(
+            &number[..],
+            [Out::Number {
+                n: Some(2),
+                ticket: 7
+            }]
+        ),
+        "{number:?}"
+    );
+    let dirty = s.update(Msg::Told(Told::Dirty {
+        dirty: Some("/r".into()),
+        ticket: 8,
+    }));
+    assert!(
+        matches!(&dirty[..], [Out::Dirty { dirty: Some(d), ticket: 8 }] if d.as_os_str() == "/r"),
+        "{dirty:?}"
+    );
+}
+
+// FAIL-1, TICKET-1: a look at the checkouts that failed goes to the parent with its ticket, so
+// that the action that waits for it waits no more.
+#[test]
+fn a_failed_look_goes_to_the_parent_with_its_ticket() {
+    let mut s = SideChats::default();
+    let out = s.update(Msg::Told(Told::Failed { ticket: 3 }));
+    assert!(matches!(&out[..], [Out::Failed { ticket: 3 }]), "{out:?}");
 }

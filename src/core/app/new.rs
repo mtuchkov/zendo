@@ -153,6 +153,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         write_failed: Vec::new(),
         lsp: crate::core::app::lsp::of_config(user),
         nav: Default::default(),
+        fork_waits: Default::default(),
         key_seq: crate::core::key_seq::KeySeq::default(),
     };
     settings_file(&mut app, cmds, user, at);

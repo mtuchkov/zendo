@@ -44,7 +44,8 @@ pub enum Cmd {
     /// Add the lines to the log of the repository, `.zendo/agent.log` (TRUST-10).
     Log(Vec<String>),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
-    /// asks of its journal.
+    /// asks of its journal, and the questions about the checkouts of the forks (FORK-7, FORK-10,
+    /// FORK-19, HISTORY-12).
     AgentGroup(crate::core::agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
@@ -91,8 +92,6 @@ pub enum Cmd {
     /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the
     /// plugin folder (SYNTAX-5).
     Syntax { ask: crate::core::syntax_ask::Cmd, layers: crate::setup::config::layers::Sources },
-    /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
-    Forks(crate::core::app::forks::io::ForkAsk),
     /// A question of the machine: the trust of the hooks of zendo in the Codex config
     /// (CODEXCLI-6), or the font recipe (CMD-31).
     Codex(crate::core::codex_trust::Cmd),

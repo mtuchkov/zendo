@@ -115,17 +115,23 @@ fn esc_closes_the_question_without_an_answer() {
     assert!(!cmds.iter().any(|c| matches!(c, Cmd::SetConfig { .. })), "{cmds:?}");
 }
 
-// SYNTAX-3: yes opens a new chat whose question names the extensions and takes the instructions
-// with the plugin folder and the config of the user.
+// SYNTAX-3, HISTORY-12: yes opens a new chat whose question names the extensions and takes the
+// instructions with the plugin folder and the config of the user; the question goes when the look
+// at the checkout finds no changes that are not committed.
 #[test]
 fn yes_opens_a_chat_with_the_syntax_instructions() {
+    use crate::core::side_chats::{Cmd as ForkCmd, Msg as SidesMsg, Told};
     let mut app = app();
     found(&mut app, &["proto"]);
-    let cmds = press(&mut app, "yes");
+    let mut cmds = press(&mut app, "yes");
     assert!(!app.syntaxes.asking());
     assert!(app.agent.view().shown(), "the chat shows");
+    let ticket = cmds.iter().find_map(|c| if let Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) = c { Some(*ticket) } else { None });
+    let told = Told::Dirty { dirty: None, ticket: ticket.expect("the new chat looks at the checkout first") };
+    cmds.extend(crate::core::app::step::update(&mut app, Msg::AgentGroup(crate::core::agent::Msg::Sides(SidesMsg::Told(told))), crate::testing::now()));
+    let shown = format!("{:?}", app.agent.threads().get(&session_key(0)).map(|t| &t.items));
+    assert!(shown.contains("Find syntax colors for `.proto`"), "the chat shows the question: {shown}");
     let all = format!("{cmds:?}");
-    assert!(all.contains("Find syntax colors for `.proto`"), "{all}");
     assert!(all.contains("Give zendo a syntax for each of them"), "the instructions go with the question");
     assert!(!cmds.iter().any(|c| matches!(c, Cmd::SetConfig { .. })));
 }

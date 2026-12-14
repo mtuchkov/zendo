@@ -2,7 +2,8 @@
 //! as a component (ASIDE, FORK, ADR 0032, ADR 0033). A side chat is a read-only fork of a thread
 //! that lives while zendo runs; a fork is a child zendo session that works in its own worktree and
 //! stays. The parent asks the agent for the forks, and keeps the threads and the chat inputs: a tab
-//! names the slot of its own chat input (ASIDE-12).
+//! names the slot of its own chat input (ASIDE-12). The side chats ask the runtime about the
+//! checkouts of the forks, and decide what the answer about an edit of a fork does (`forks`).
 use crate::core::shared::{Outgoing, SESSIONS};
 use std::time::{Duration, Instant};
 
@@ -20,7 +21,10 @@ pub const CONFIRM: Duration = Duration::from_secs(5);
 /// request of the permission of the agent, from here up (FORK-10).
 pub const FORK_ASK: u64 = 1 << 61;
 
+mod forks;
 mod names;
+mod tabs;
+pub use forks::{Cmd, ForkEdit, Told};
 pub use names::*;
 
 /// One tab of the second row: a side chat or a fork.
@@ -114,7 +118,11 @@ pub enum Msg {
     /// A new side chat of agent session `session`, shown (ASIDE-8, ASIDE-22).
     Open { session: usize },
     /// The fork `id` of agent session `session` as a tab; `show`: it shows (FORK-1, FORK-5).
-    OpenFork { session: usize, id: usize, show: bool },
+    OpenFork {
+        session: usize,
+        id: usize,
+        show: bool,
+    },
     /// Show the tab `key` in agent session `session`, or its thread with none (ASIDE-11).
     Show { session: usize, key: Option<String> },
     /// The tab after the one that shows in agent session `session`, or before it with `back`.
@@ -127,7 +135,11 @@ pub enum Msg {
     TakeTells(usize),
     /// The first question of the tab `key` waits for its fork; `waits`: for the end of the turn of
     /// the thread too (FORK-13).
-    Forking { key: String, out: Box<Outgoing>, waits: bool },
+    Forking {
+        key: String,
+        out: Box<Outgoing>,
+        waits: bool,
+    },
     /// The first question of the tab `key` leaves it.
     TakePending(String),
     /// The first question of the tab `key` waits for the end of the turn of the thread, or no more.
@@ -142,17 +154,40 @@ pub enum Msg {
     Press { what: String, at: Instant },
     /// The action `what` waits for its second press since `at`.
     Pressed { what: String, at: Instant },
+    /// Ask the runtime for the number of a new fork of agent session `parent`, from `start` up
+    /// (FORK-7); the answer names `ticket`.
+    AskNumber {
+        parent: usize,
+        start: usize,
+        ticket: u64,
+    },
+    /// Ask the runtime which of the checkouts `dirs` has changes that are not committed (FORK-19,
+    /// HISTORY-12); the answer names `ticket`.
+    AskDirty {
+        dirs: Vec<std::path::PathBuf>,
+        ticket: u64,
+    },
+    /// Ask the runtime whether an edit of a fork stays in its worktree (FORK-10).
+    AskEdit(Box<ForkEdit>),
+    /// The answer of the runtime about the checkouts of the forks (COMP-6).
+    Told(Told),
 }
 
 /// What the side chats tell their parent.
 #[derive(Debug)]
 pub enum Out {
     /// A new tab with its chat input.
-    Opened { key: String, input: usize },
+    Opened {
+        key: String,
+        input: usize,
+    },
     /// The agent session has the most tabs of that kind (ASIDE-22).
     Full,
     /// The tab went, and the slot of its chat input with it (ASIDE-12).
-    Closed { key: String, input: usize },
+    Closed {
+        key: String,
+        input: usize,
+    },
     Tells(Vec<String>),
     Pending(Box<Outgoing>),
     /// The boundary of the first question of a fork (ASIDE-3, FORK-11).
@@ -160,6 +195,39 @@ pub enum Out {
     Refork(String),
     /// The press confirms the action that waited.
     Again,
+    /// A question about the checkouts of the forks for the runtime (COMP-6).
+    Ask(Cmd),
+    /// The number of the new fork for the action that waits with `ticket`; none: no number is left.
+    Number {
+        n: Option<usize>,
+        ticket: u64,
+    },
+    /// The first checkout with changes that are not committed, for the action that waits with
+    /// `ticket`; none: no checkout has them.
+    Dirty {
+        dirty: Option<std::path::PathBuf>,
+        ticket: u64,
+    },
+    /// The answer `option` to the permission `request` of the agent: the edit stays in the worktree
+    /// of the fork and goes at once (FORK-10, ASK-1).
+    Allow {
+        request: u64,
+        option: Option<String>,
+    },
+    /// The edit goes outside the worktree of the fork: the question `request` for the user in the
+    /// thread `key`, with the title and the choices of the agent, each its id and name (FORK-10,
+    /// ASK-2).
+    Outside {
+        key: String,
+        request: u64,
+        title: String,
+        choices: Vec<(String, String)>,
+    },
+    /// The question `ticket` about the checkouts failed: the action that waits for it waits no
+    /// more (FAIL-1, TICKET-1).
+    Failed {
+        ticket: u64,
+    },
 }
 
 impl SideChats {
@@ -169,12 +237,46 @@ impl SideChats {
             Msg::OpenFork { session, id, show } => self.open_fork(session, id, show),
             Msg::Show { session, key } => self.show(session, key),
             Msg::Step { session, back } => self.step(session, back),
-            Msg::Close(key) => self.close(&key).map(|side| Out::Closed { key: side.key, input: side.input }),
-            Msg::TakeTells(session) => Some(Out::Tells(std::mem::take(&mut self.tells[session.min(SESSIONS - 1)]))),
-            Msg::TakePending(key) => self.get_mut(&key).and_then(|side| side.pending.take()).map(|out| Out::Pending(Box::new(out))),
-            Msg::Bound(key) => self.get_mut(&key).and_then(|side| (!std::mem::replace(&mut side.bounded, true)).then(|| Out::Boundary(side.fork.map_or_else(|| BOUNDARY.to_string(), fork_boundary)))),
-            Msg::TakeRefork(key) => self.get_mut(&key).and_then(|side| side.refork.take()).map(Out::Refork),
-            Msg::Press { what, at } => self.confirm.take().filter(|(w, first)| *w == what && at.saturating_duration_since(*first) < CONFIRM).map(|_| Out::Again),
+            Msg::Close(key) => self.close(&key).map(|side| Out::Closed {
+                key: side.key,
+                input: side.input,
+            }),
+            Msg::TakeTells(session) => Some(Out::Tells(std::mem::take(
+                &mut self.tells[session.min(SESSIONS - 1)],
+            ))),
+            Msg::TakePending(key) => self
+                .get_mut(&key)
+                .and_then(|side| side.pending.take())
+                .map(|out| Out::Pending(Box::new(out))),
+            Msg::Bound(key) => self.get_mut(&key).and_then(|side| {
+                (!std::mem::replace(&mut side.bounded, true)).then(|| {
+                    Out::Boundary(
+                        side.fork
+                            .map_or_else(|| BOUNDARY.to_string(), fork_boundary),
+                    )
+                })
+            }),
+            Msg::TakeRefork(key) => self
+                .get_mut(&key)
+                .and_then(|side| side.refork.take())
+                .map(Out::Refork),
+            Msg::AskNumber {
+                parent,
+                start,
+                ticket,
+            } => Some(Out::Ask(Cmd::Number {
+                parent,
+                start,
+                ticket,
+            })),
+            Msg::AskDirty { dirs, ticket } => Some(Out::Ask(Cmd::Dirty { dirs, ticket })),
+            Msg::AskEdit(edit) => Some(Out::Ask(Cmd::Edit(edit))),
+            Msg::Told(told) => Some(forks::told(told)),
+            Msg::Press { what, at } => self
+                .confirm
+                .take()
+                .filter(|(w, first)| *w == what && at.saturating_duration_since(*first) < CONFIRM)
+                .map(|_| Out::Again),
             msg => {
                 self.change(msg);
                 None
@@ -193,7 +295,10 @@ impl SideChats {
                     (side.pending, side.waits) = (Some(*out), waits);
                 }
             }
-            Msg::Waits { key, waits } => self.get_mut(&key).into_iter().for_each(|side| side.waits = waits),
+            Msg::Waits { key, waits } => self
+                .get_mut(&key)
+                .into_iter()
+                .for_each(|side| side.waits = waits),
             Msg::Refork { key, from } => {
                 if let Some(side) = self.get_mut(&key) {
                     side.refork = Some(from);
@@ -226,7 +331,10 @@ impl SideChats {
 
     /// The open forks of every agent session: the session and the fork.
     pub fn forks(&self) -> impl Iterator<Item = (usize, &Side)> {
-        self.of.iter().enumerate().flat_map(|(s, l)| l.iter().filter(|x| x.fork.is_some()).map(move |x| (s, x)))
+        self.of
+            .iter()
+            .enumerate()
+            .flat_map(|(s, l)| l.iter().filter(|x| x.fork.is_some()).map(move |x| (s, x)))
     }
 
     /// The tab `key` waits for its fork: its first question did not go yet.
@@ -236,61 +344,6 @@ impl SideChats {
 
     fn get_mut(&mut self, key: &str) -> Option<&mut Side> {
         self.of.iter_mut().flatten().find(|x| x.key == key)
-    }
-
-    /// A new tab of agent session `s`; none when the session has `MOST` of its kind.
-    fn add(&mut self, s: usize, side: Side, show: bool) -> Option<Out> {
-        let s = s.min(SESSIONS - 1);
-        if self.of[s].iter().filter(|x| x.fork.is_some() == side.fork.is_some()).count() >= MOST {
-            return Some(Out::Full);
-        }
-        self.inputs += 1;
-        let (key, input) = (side.key.clone(), SESSIONS + self.inputs);
-        self.of[s].push(Side { input, ..side });
-        if show {
-            self.shown[s] = Some(key.clone());
-        }
-        Some(Out::Opened { key, input })
-    }
-
-    fn open(&mut self, s: usize) -> Option<Out> {
-        let s = s.min(SESSIONS - 1);
-        let n = self.last[s] + 1;
-        let out = self.add(s, Side { key: side_key(s, n), n, ..Side::default() }, true);
-        if matches!(out, Some(Out::Opened { .. })) {
-            self.last[s] = n;
-        }
-        out
-    }
-
-    fn open_fork(&mut self, s: usize, id: usize, show: bool) -> Option<Out> {
-        let n = crate::board::ids::fork_of(id).map_or(0, |(_, n)| n);
-        self.add(s, Side { key: fork_key(id), n, fork: Some(id), ..Side::default() }, show)
-    }
-
-    fn show(&mut self, s: usize, key: Option<String>) -> Option<Out> {
-        let s = s.min(SESSIONS - 1);
-        self.shown[s] = key.filter(|k| self.of[s].iter().any(|x| &x.key == k));
-        None
-    }
-
-    /// The thread is the first tab (ASIDE-11).
-    fn step(&mut self, s: usize, back: bool) -> Option<Out> {
-        let s = s.min(SESSIONS - 1);
-        let keys: Vec<Option<String>> = std::iter::once(None).chain(self.of[s].iter().map(|x| Some(x.key.clone()))).collect();
-        let at = keys.iter().position(|k| k.as_deref() == self.shown[s].as_deref()).unwrap_or(0);
-        let n = keys.len();
-        self.shown[s] = keys[if back { (at + n - 1) % n } else { (at + 1) % n }].clone();
-        None
-    }
-
-    fn close(&mut self, key: &str) -> Option<Side> {
-        let s = self.session_of(key)?;
-        let i = self.of[s].iter().position(|x| x.key == key)?;
-        if self.shown[s].as_deref() == Some(key) {
-            self.shown[s] = None;
-        }
-        Some(self.of[s].remove(i))
     }
 }
 

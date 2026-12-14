@@ -600,11 +600,15 @@ digraph app {
   }
   subgraph "cluster_core::app::forks::io" {
     label="core::app::forks::io";
-    "core::app::forks::io::ForkAsk" [label="ForkAsk"];
-    "core::app::forks::io::Told" [label="Told"];
     "core::app::forks::io::Then" [label="Then"];
-    "core::app::forks::io::ForkEdit" [label="ForkEdit"];
     "core::app::forks::io::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::app::forks::pending" {
+    label="core::app::forks::pending";
+    "core::app::forks::pending::Waits" [label="Waits"];
+    "core::app::forks::pending::Waiting" [label="Waiting"];
+    "core::app::forks::pending::WaitMsg" [label="WaitMsg"];
+    "core::app::forks::pending::WaitOut" [label="WaitOut"];
   }
   subgraph "cluster_core::app::fresh" {
     label="core::app::fresh";
@@ -1478,6 +1482,13 @@ digraph app {
     "core::side_chats::SideChats" [label="SideChats"];
     "core::side_chats::Msg" [label="Msg"];
     "core::side_chats::Out" [label="Out"];
+  }
+  subgraph "cluster_core::side_chats::forks" {
+    label="core::side_chats::forks";
+    "core::side_chats::forks::Cmd" [label="Cmd"];
+    "core::side_chats::forks::Told" [label="Told"];
+    "core::side_chats::forks::ForkEdit" [label="ForkEdit"];
+    "core::side_chats::forks::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::side_chats::names" {
     label="core::side_chats::names";
@@ -3929,6 +3940,7 @@ digraph app {
   "board::watch::fn" -> "board::events::Msg" [label="uses"];
   "board::watch::fn" -> "board::ids::fn" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
+  "core::agent::cmd::Cmd" -> "core::side_chats::forks::Cmd" [label="has"];
   "core::agent::view::fn" -> "core::app::chat_view::ChatView" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Out" [label="uses"];
@@ -3978,6 +3990,7 @@ digraph app {
   "core::agent::Agent" -> "core::side_chats::fn" [label="uses"];
   "core::agent::Agent" -> "core::side_chats::SideChats" [label="has"];
   "core::agent::Agent" -> "core::side_chats::SideChats" [label="uses"];
+  "core::agent::Agent" -> "core::side_chats::Msg" [label="uses"];
   "core::agent::Agent" -> "core::side_chats::Out" [label="uses"];
   "core::agent::Agent" -> "core::terms_io::terminals::Terminals" [label="has"];
   "core::agent::Agent" -> "core::terms_io::terminals::Terminals" [label="reads"];
@@ -4006,6 +4019,7 @@ digraph app {
   "core::agent::Msg" -> "core::terms_io::Msg" [label="has"];
   "core::agent::Msg" -> "core::titles::Msg" [label="has"];
   "core::agent::Msg" -> "core::transcript::Msg" [label="has"];
+  "core::agent::Out" -> "core::agent::cmd::Cmd" [label="has"];
   "core::agent::Out" -> "core::app::chat_view::msg::Out" [label="has"];
   "core::agent::Out" -> "core::app::cmd::Cmd" [label="has"];
   "core::agent::Out" -> "core::board_link::msg::Out" [label="has"];
@@ -4501,7 +4515,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::cmd::wrap::Wrap" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::wrap::Visible" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::conflicts::Reconcile" [label="has"];
-  "core::app::cmd::Cmd" -> "core::app::forks::io::ForkAsk" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::own_text::OwnText" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
@@ -5556,27 +5569,21 @@ digraph app {
   "core::app::fonts::fn" -> "core::fonts::Key" [label="uses"];
   "core::app::fonts::fn" -> "core::fonts::Msg" [label="uses"];
   "core::app::fonts::fn" -> "core::fonts::Out" [label="uses"];
-  "core::app::forks::io::ForkAsk" -> "core::app::forks::io::Then" [label="has"];
-  "core::app::forks::io::ForkAsk" -> "core::app::forks::io::ForkEdit" [label="has"];
-  "core::app::forks::io::ForkAsk" -> "core::chat_input::composer::Question" [label="has"];
-  "core::app::forks::io::Told" -> "core::app::forks::io::Then" [label="has"];
-  "core::app::forks::io::Told" -> "core::app::forks::io::ForkEdit" [label="has"];
-  "core::app::forks::io::Told" -> "core::chat_input::composer::Question" [label="has"];
   "core::app::forks::io::Then" -> "core::app::forks::io::fn" [label="uses"];
   "core::app::forks::io::Then" -> "core::app::App" [label="uses"];
   "core::app::forks::io::Then" -> "core::chat_input::composer::Question" [label="has"];
   "core::app::forks::io::Then" -> "core::side_chats::names::fn" [label="uses"];
-  "core::app::forks::io::ForkEdit" -> "agent::Choice" [label="has"];
   "core::app::forks::io::fn" -> "board::ids::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::forks::io::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::forks::io::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::chat_keys::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::cli::fn" [label="uses"];
-  "core::app::forks::io::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::forks::io::fn" -> "core::app::forks::io::ForkAsk" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::forks::io::Then" [label="uses"];
+  "core::app::forks::io::fn" -> "core::app::forks::pending::Waiting" [label="uses"];
+  "core::app::forks::io::fn" -> "core::app::forks::pending::WaitMsg" [label="uses"];
+  "core::app::forks::io::fn" -> "core::app::forks::pending::WaitOut" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::forks::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::app::App" [label="reads"];
@@ -5588,6 +5595,13 @@ digraph app {
   "core::app::forks::io::fn" -> "core::side_chats::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::side_chats::Msg" [label="uses"];
   "core::app::forks::io::fn" -> "core::side_chats::Out" [label="uses"];
+  "core::app::forks::pending::Waits" -> "core::app::forks::pending::Waiting" [label="has"];
+  "core::app::forks::pending::Waits" -> "core::app::forks::pending::WaitMsg" [label="uses"];
+  "core::app::forks::pending::Waits" -> "core::app::forks::pending::WaitOut" [label="uses"];
+  "core::app::forks::pending::Waiting" -> "core::app::forks::io::Then" [label="has"];
+  "core::app::forks::pending::Waiting" -> "core::chat_input::composer::Question" [label="has"];
+  "core::app::forks::pending::WaitMsg" -> "core::app::forks::pending::Waiting" [label="has"];
+  "core::app::forks::pending::WaitOut" -> "core::app::forks::pending::Waiting" [label="has"];
   "core::app::forks::fn" -> "agent::DiffView" [label="uses"];
   "core::app::forks::fn" -> "agent::Choice" [label="uses"];
   "core::app::forks::fn" -> "board::ids::fn" [label="uses"];
@@ -5596,18 +5610,15 @@ digraph app {
   "core::app::forks::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::forks::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::forks::fn" -> "core::app::cli::fn" [label="uses"];
-  "core::app::forks::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::forks::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::forks::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::forks::fn" -> "core::app::events::fn" [label="uses"];
-  "core::app::forks::fn" -> "core::app::forks::io::ForkAsk" [label="uses"];
-  "core::app::forks::fn" -> "core::app::forks::io::Told" [label="uses"];
   "core::app::forks::fn" -> "core::app::forks::io::Then" [label="uses"];
-  "core::app::forks::fn" -> "core::app::forks::io::ForkEdit" [label="reads"];
-  "core::app::forks::fn" -> "core::app::forks::io::ForkEdit" [label="uses"];
   "core::app::forks::fn" -> "core::app::forks::io::fn" [label="uses"];
+  "core::app::forks::fn" -> "core::app::forks::pending::Waiting" [label="uses"];
+  "core::app::forks::fn" -> "core::app::forks::pending::WaitMsg" [label="uses"];
+  "core::app::forks::fn" -> "core::app::forks::pending::WaitOut" [label="uses"];
   "core::app::forks::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::forks::fn" -> "core::app::link::Msg" [label="uses"];
   "core::app::forks::fn" -> "core::app::App" [label="reads"];
   "core::app::forks::fn" -> "core::app::App" [label="uses"];
   "core::app::forks::fn" -> "core::app::questions::fn" [label="uses"];
@@ -5619,6 +5630,7 @@ digraph app {
   "core::app::forks::fn" -> "core::chat_input::composer_msg::Out" [label="uses"];
   "core::app::forks::fn" -> "core::shared::fn" [label="uses"];
   "core::app::forks::fn" -> "core::shared::Item" [label="uses"];
+  "core::app::forks::fn" -> "core::side_chats::forks::ForkEdit" [label="uses"];
   "core::app::forks::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::app::forks::fn" -> "core::side_chats::fn" [label="uses"];
   "core::app::forks::fn" -> "core::side_chats::Msg" [label="uses"];
@@ -5910,6 +5922,7 @@ digraph app {
   "core::app::App" -> "core::agent::Agent" [label="has"];
   "core::app::App" -> "core::app::app_config::Config" [label="has"];
   "core::app::App" -> "core::app::cmd::Own" [label="has"];
+  "core::app::App" -> "core::app::forks::pending::Waits" [label="has"];
   "core::app::App" -> "core::app::held::model::Held" [label="has"];
   "core::app::App" -> "core::app::new::Facts" [label="has"];
   "core::app::App" -> "core::app::overlays::Overlays" [label="has"];
@@ -6068,7 +6081,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::cmd::Own" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::setting::Setting" [label="has"];
   "core::app::msg::Msg" -> "core::app::conflicts::Found" [label="has"];
-  "core::app::msg::Msg" -> "core::app::forks::io::Told" [label="has"];
   "core::app::msg::Msg" -> "core::app::new::Saved" [label="has"];
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::app::work::Diffed" [label="has"];
@@ -6634,7 +6646,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::fit::chat::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::fonts::fn" [label="uses"];
-  "core::app::step::fn" -> "core::app::forks::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::held::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::held::model::Ask" [label="uses"];
   "core::app::step::fn" -> "core::app::held::model::Told" [label="uses"];
@@ -8220,12 +8231,21 @@ digraph app {
   "core::side::SidePanels" -> "core::side::fn" [label="uses"];
   "core::side::SidePanels" -> "core::side::Msg" [label="uses"];
   "core::side::Msg" -> "core::side::Side" [label="has"];
+  "core::side_chats::forks::Cmd" -> "core::side_chats::forks::ForkEdit" [label="has"];
+  "core::side_chats::forks::Told" -> "core::side_chats::forks::ForkEdit" [label="has"];
+  "core::side_chats::forks::ForkEdit" -> "agent::Choice" [label="has"];
+  "core::side_chats::forks::fn" -> "core::side_chats::forks::Told" [label="uses"];
+  "core::side_chats::forks::fn" -> "core::side_chats::forks::ForkEdit" [label="uses"];
+  "core::side_chats::forks::fn" -> "core::side_chats::fn" [label="uses"];
+  "core::side_chats::forks::fn" -> "core::side_chats::Out" [label="uses"];
   "core::side_chats::names::fn" -> "board::ids::fn" [label="uses"];
   "core::side_chats::Side" -> "board::ids::fn" [label="uses"];
   "core::side_chats::Side" -> "core::shared::Outgoing" [label="has"];
   "core::side_chats::Side" -> "core::side_chats::fn" [label="uses"];
   "core::side_chats::SideChats" -> "board::ids::fn" [label="uses"];
   "core::side_chats::SideChats" -> "core::shared::fn" [label="uses"];
+  "core::side_chats::SideChats" -> "core::side_chats::forks::Cmd" [label="uses"];
+  "core::side_chats::SideChats" -> "core::side_chats::forks::fn" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::names::fn" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::fn" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::Side" [label="has"];
@@ -8234,7 +8254,10 @@ digraph app {
   "core::side_chats::SideChats" -> "core::side_chats::Msg" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::Out" [label="uses"];
   "core::side_chats::Msg" -> "core::shared::Outgoing" [label="has"];
+  "core::side_chats::Msg" -> "core::side_chats::forks::Told" [label="has"];
+  "core::side_chats::Msg" -> "core::side_chats::forks::ForkEdit" [label="has"];
   "core::side_chats::Out" -> "core::shared::Outgoing" [label="has"];
+  "core::side_chats::Out" -> "core::side_chats::forks::Cmd" [label="has"];
   "core::status::Status" -> "core::status::fn" [label="uses"];
   "core::status::Status" -> "core::status::Shown" [label="uses"];
   "core::status::Status" -> "core::status::Msg" [label="uses"];
@@ -10351,6 +10374,9 @@ digraph app {
   "runtime::guard::Asked" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::guard::Asked" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::shared::latest::Ticket" [label="has"];
+  "runtime::guard::Asked" -> "core::side_chats::forks::Cmd" [label="uses"];
+  "runtime::guard::Asked" -> "core::side_chats::forks::Told" [label="uses"];
+  "runtime::guard::Asked" -> "core::side_chats::forks::ForkEdit" [label="has"];
   "runtime::guard::Asked" -> "core::status::Msg" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::StructureNow" [label="uses"];
   "runtime::guard::Asked" -> "docs::disk::Opened" [label="uses"];
@@ -10359,6 +10385,7 @@ digraph app {
   "runtime::guard::Asked" -> "docs::tree::scan::Scan" [label="has"];
   "runtime::guard::Asked" -> "docs::tree::scan::Scanned" [label="uses"];
   "runtime::guard::Asked" -> "runtime::perform_board::fn" [label="uses"];
+  "runtime::guard::Asked" -> "runtime::perform_forks::fn" [label="uses"];
   "runtime::guard::Asked" -> "setup::state::State" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Own" [label="uses"];
@@ -10436,6 +10463,7 @@ digraph app {
   "runtime::perform::fn" -> "agent::api::ask::Question" [label="uses"];
   "runtime::perform::fn" -> "agent::api::Api" [label="uses"];
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
+  "runtime::perform::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::PasteInto" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::FileOp" [label="uses"];
@@ -10502,7 +10530,6 @@ digraph app {
   "runtime::perform_backup::fn" -> "text::windows::fn" [label="uses"];
   "runtime::perform_board::fn" -> "board::events::How" [label="uses"];
   "runtime::perform_board::fn" -> "board::journal::Journal" [label="uses"];
-  "runtime::perform_board::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::perform_board::fn" -> "core::agent::Msg" [label="uses"];
   "runtime::perform_board::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::cmd::Cmd" [label="uses"];
@@ -10552,12 +10579,14 @@ digraph app {
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::System" [label="uses"];
   "runtime::perform_forks::fn" -> "board::ids::fn" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::app::forks::io::ForkAsk" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::app::forks::io::Told" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::agent::Msg" [label="uses"];
   "runtime::perform_forks::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_forks::fn" -> "core::codex_trust::Cmd" [label="uses"];
   "runtime::perform_forks::fn" -> "core::codex_trust::Question" [label="uses"];
   "runtime::perform_forks::fn" -> "core::codex_trust::Msg" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::side_chats::forks::Cmd" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::side_chats::forks::Told" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::side_chats::Msg" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::answers::fn" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::answers::Answers" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::codex_trust::fn" [label="uses"];

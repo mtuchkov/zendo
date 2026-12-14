@@ -117,7 +117,6 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
         Cmd::Syntax { ask, layers } => vec![syntax(ask, &layers, context)],
-        Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
@@ -171,7 +170,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::AgentGroup(ask) => super::perform_board::agent_group(ask),
+        Cmd::AgentGroup(ask) => agent_group(ask, context),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::FindApi { kind, names, hints, env } => {
             use crate::agent::api::Api;
@@ -187,6 +186,15 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         other => return Err(Box::new(other)),
     })
+}
+
+/// A command of a child of the agent group, for the one function of its owner, which answers with
+/// the message of that child in the message of the group (COMP-6).
+fn agent_group(ask: crate::core::agent::Cmd, context: &Context) -> Vec<Msg> {
+    match ask {
+        crate::core::agent::Cmd::Board(command) => super::perform_board::perform(command),
+        crate::core::agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
+    }
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.

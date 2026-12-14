@@ -103,7 +103,6 @@ pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Ms
     agent_step(app, cmds, msg);
 }
 
-
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
 /// the names and the titles ask one at a time.
 pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Msg) -> bool {
@@ -112,7 +111,8 @@ pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: crate::core::a
 }
 
 /// A message of the agent group: the commands of the link and of the terminals go into their
-/// parts of the step, after the asks of the library; the other outs come back to the caller.
+/// parts of the step, after the asks of the library, and the commands of the other children of
+/// the group into the step; the other outs come back to the caller.
 pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Msg) -> Vec<AgentOut> {
     let outs = app.agent.update(msg, app.now.instant);
     let mut rest = Vec::new();
@@ -120,6 +120,7 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: crate::core:
         match out {
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
+            AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
             other => rest.push(other),
         }
     }
@@ -146,11 +147,13 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::TermIo(out) => super::cli::io_said(app, cmds, out),
             AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
             AgentOut::Input { session, out: crate::core::app::ComposerOut::ListFiles } => cmds.push(Cmd::ListFiles { root: app.cfg.root.clone(), session }),
-            // The callers of the chat input and of the side chats read the other outs (`chat::input`,
-            // `chat_input_msg`, `chip_msg`, `side_chat::sides_msg`).
-            AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } | AgentOut::Sides(_) => {}
+            AgentOut::Sides(out) => super::forks::sides_said(app, cmds, out),
+            // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`,
+            // `chip_msg`).
+            AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } => {}
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
+            AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
         }
     }
     asked

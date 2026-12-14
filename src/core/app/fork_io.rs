@@ -1,31 +1,9 @@
-//! What the core asks the runtime about the checkouts of the forks, and the answers: the number of
-//! a new fork whose worktree is not there (FORK-7), whether an edit of a fork stays in its worktree
-//! (FORK-10), and whether a checkout has changes that are not committed (FORK-19, HISTORY-12). The
-//! runtime looks at the disk and at git; the core decides.
+//! The actions of the root that wait for the look at their checkouts for changes that are not
+//! committed (FORK-19, FORK-21, HISTORY-12): the side chats ask the runtime, and the action waits
+//! by the ticket of the question (`pending`, TICKET-1). The runtime looks at the disk and at git;
+//! the core decides.
 use super::*;
-
-/// A question about the checkouts of the forks.
-#[derive(Clone, Debug)]
-pub enum ForkAsk {
-    /// The first number from `start` up whose worktree `.worktrees/<parent>-<n>` is not there,
-    /// for the fork that `q` asks for in agent session `parent` (FORK-7).
-    Number { parent: usize, start: usize, q: Question, scope: String },
-    /// Which of the checkouts `dirs` has changes that are not committed, before `then`.
-    Dirty { dirs: Vec<PathBuf>, then: Then },
-    /// Whether an edit of a fork stays in its worktree (FORK-10).
-    Edit(Box<ForkEdit>),
-}
-
-/// The answer of the runtime to a `ForkAsk`.
-#[derive(Clone, Debug)]
-pub enum Told {
-    /// The number of the fork; none when no number is left.
-    Number { parent: usize, n: Option<usize>, q: Question, scope: String },
-    /// The first checkout that has changes that are not committed; none: no checkout has them.
-    Dirty { dirty: Option<PathBuf>, then: Then },
-    /// The edit goes outside the worktree of the fork, or it cannot be told.
-    Edit { edit: Box<ForkEdit>, outside: bool },
-}
+use super::pending::{WaitMsg, WaitOut, Waiting};
 
 /// What waits for the answer whether a checkout has changes that are not committed: the action,
 /// with the agent session and the thread that it was for.
@@ -73,21 +51,6 @@ impl Then {
     }
 }
 
-/// A permission request of the agent of a fork, and the paths that it changes.
-#[derive(Clone, Debug)]
-pub struct ForkEdit {
-    pub key: String,
-    pub request: u64,
-    pub title: String,
-    pub choices: Vec<crate::agent::Choice>,
-    /// The worktree of the fork.
-    pub tree: PathBuf,
-    /// The files of the edit, as the agent names them.
-    pub paths: Vec<PathBuf>,
-    /// An edit that names no file: it may go anywhere.
-    pub blind: bool,
-}
-
 /// The checkout of zendo session `id`: the main checkout for session 0, else its worktree.
 pub fn checkout_of(app: &App, id: usize) -> PathBuf {
     if id == 0 { app.cfg.root.clone() } else { app.cfg.root.join(".worktrees").join(crate::board::ids::show(id)) }
@@ -117,7 +80,9 @@ pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: Then) -> b
         return true;
     }
     let dirs = then.dirs(app);
-    cmds.push(Cmd::Forks(ForkAsk::Dirty { dirs, then }));
+    if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Dirty(then))) {
+        crate::core::app::side_chat::sides_msg(app, cmds, crate::core::side_chats::Msg::AskDirty { dirs, ticket });
+    }
     false
 }
 

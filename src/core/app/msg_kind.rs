@@ -66,7 +66,6 @@ impl Msg {
             Msg::WorktreeDiff { .. } => "WorktreeDiff",
             Msg::FilesListed { .. } => "FilesListed",
             Msg::Syntax(_) => "Syntax",
-            Msg::Forks(_) => "Forks",
             Msg::Codex(_) => "Codex",
             Msg::FoldersListed { .. } => "FoldersListed",
             Msg::Base(_) => "Base",

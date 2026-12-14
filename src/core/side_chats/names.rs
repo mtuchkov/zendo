@@ -39,7 +39,8 @@ pub fn fork_key(id: usize) -> String {
 
 /// The zendo session id of the fork of the thread key `key`.
 pub fn fork_id(key: &str) -> Option<usize> {
-    crate::board::ids::parse(key.strip_prefix("(fork ")?.strip_suffix(')')?).filter(|id| crate::board::ids::fork_of(*id).is_some())
+    crate::board::ids::parse(key.strip_prefix("(fork ")?.strip_suffix(')')?)
+        .filter(|id| crate::board::ids::fork_of(*id).is_some())
 }
 
 /// The thread key is the one of a side chat or of a fork: a tab of the second row.
@@ -50,5 +51,7 @@ pub fn is_tab(key: &str) -> bool {
 /// The boundary that goes with the first question of the fork `id` (FORK-11).
 pub fn fork_boundary(id: usize) -> String {
     let id = crate::board::ids::show(id);
-    format!("You are now zendo session {id}, a fork of this thread. Your worktree is `.worktrees/{id}`: the rules of a worktree in the history before this message no longer hold, and the instructions of your MCP server `zendo` say what holds now.")
+    format!(
+        "You are now zendo session {id}, a fork of this thread. Your worktree is `.worktrees/{id}`: the rules of a worktree in the history before this message no longer hold, and the instructions of your MCP server `zendo` say what holds now."
+    )
 }

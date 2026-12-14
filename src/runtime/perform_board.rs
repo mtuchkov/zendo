@@ -1,10 +1,8 @@
 //! The commands of the core for the journal of the message board (ADR 0021).
 
-/// A command of the agent group: the commands of the board for its journal.
-pub(super) fn agent_group(ask: crate::core::agent::Cmd) -> Vec<crate::core::app::Msg> {
-    match ask {
-        crate::core::agent::Cmd::Board(command) => vec![news(board(command))],
-    }
+/// A command of the board for its journal, and its answer.
+pub(super) fn perform(command: crate::core::board_link::Cmd) -> Vec<crate::core::app::Msg> {
+    vec![news(board(command))]
 }
 
 /// The answer of the journal for the board link, which the root and the agent group pass down to

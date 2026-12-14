@@ -4,22 +4,29 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::board::ids;
 use crate::core::app::Msg;
-use crate::core::app::forks::io::{ForkAsk, Told};
+use crate::core::side_chats::{Cmd as Ask, Told};
 
-/// The answer to `ask` in the repository `root`.
-pub fn perform(ask: ForkAsk, root: &Path) -> Vec<Msg> {
+/// The answer to `ask` in the repository `root`, for the side chats in the message of the agent
+/// group, which the root and the group give down to them (COMP-6).
+pub fn perform(ask: Ask, root: &Path) -> Vec<Msg> {
     let told = match ask {
-        ForkAsk::Number { parent, start, q, scope } => {
+        Ask::Number { parent, start, ticket } => {
             let free = |n: &usize| !root.join(".worktrees").join(ids::show(ids::fork(parent, *n))).exists();
-            Told::Number { parent, n: (start..ids::FORKS).find(free), q, scope }
+            Told::Number { n: (start..ids::FORKS).find(free), ticket }
         }
-        ForkAsk::Dirty { dirs, then } => Told::Dirty { dirty: dirs.into_iter().find(|d| uncommitted(d)), then },
-        ForkAsk::Edit(edit) => {
+        Ask::Dirty { dirs, ticket } => Told::Dirty { dirty: dirs.into_iter().find(|d| uncommitted(d)), ticket },
+        Ask::Edit(edit) => {
             let outside = edit.blind || resolved(&edit.tree).is_none_or(|tree| edit.paths.iter().any(|p| resolved(p).is_none_or(|p| !p.starts_with(&tree))));
             Told::Edit { edit, outside }
         }
     };
-    vec![Msg::Forks(told)]
+    vec![told_msg(told)]
+}
+
+/// The answer `told` for the side chats, which the root and the agent group give down to them
+/// (COMP-6).
+pub(super) fn told_msg(told: Told) -> Msg {
+    Msg::AgentGroup(crate::core::agent::Msg::Sides(crate::core::side_chats::Msg::Told(told)))
 }
 
 /// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,

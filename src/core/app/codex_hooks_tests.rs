@@ -96,15 +96,18 @@ fn in_claude_code(typed: &str) -> (App, Commands) {
 /// `/clear` for Claude Code, then `typed` in the input in its place while zendo checks the
 /// checkouts, then the answer of the check: what goes to the terminals.
 fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
-    use crate::core::app::forks::io::{ForkAsk, Told as Checked};
+    use crate::core::side_chats::{Cmd as ForkCmd, Told as Checked};
     let (mut app, mut cmds) = in_claude_code("/clear");
     crate::core::app::chat_keys::clear_in_cli(&mut app, &mut cmds);
-    let then = cmds
+    let ticket = cmds
         .root
         .into_iter()
         .find_map(|c| {
-            if let Cmd::Forks(ForkAsk::Dirty { then, .. }) = c {
-                Some(then)
+            if let Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty {
+                ticket, ..
+            })) = c
+            {
+                Some(ticket)
             } else {
                 None
             }
@@ -116,7 +119,11 @@ fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
         crate::core::app::side_chat::keep_typed(&mut app, &mut cmds, typed);
     }
     let mut cmds = Commands::default();
-    crate::core::app::forks::told(&mut app, &mut cmds, Checked::Dirty { dirty: None, then });
+    let told = crate::core::side_chats::Msg::Told(Checked::Dirty {
+        dirty: None,
+        ticket,
+    });
+    crate::core::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Sides(told));
     cmds.into_vec()
         .into_iter()
         .filter(|c| matches!(c, Cmd::Term(_)))

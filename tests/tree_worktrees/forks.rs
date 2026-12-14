@@ -726,7 +726,7 @@ fn send_then_switch(a: &mut App, q: &str) -> Vec<zendo::core::app::Cmd> {
     typ(a, q);
     let at = a.now();
     let cmds = a.commands_of(zendo::core::app::Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), at);
-    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::Forks(_))), "the runtime is asked first: {cmds:?}");
+    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::AgentGroup(zendo::core::agent::Cmd::Forks(_)))), "the runtime is asked first: {cmds:?}");
     a.switch_session(2);
     cmds
 }

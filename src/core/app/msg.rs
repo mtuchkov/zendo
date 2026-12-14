@@ -99,8 +99,8 @@ pub enum Msg {
     /// The light models on the machine: the one of the names, the one of the key hints.
     ApiFound { names: Option<crate::agent::api::Api>, hints: Option<crate::agent::api::Api> },
     /// A message of a child of the agent group, which the root passes on to the group (COMP-5):
-    /// the runtime tells with it what the source of the message board saw and the answer of the
-    /// journal (COMP-6).
+    /// the runtime tells with it what the source of the message board saw, the answer of the
+    /// journal, and the answers about the checkouts of the forks (COMP-6).
     AgentGroup(crate::core::agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
@@ -146,8 +146,6 @@ pub enum Msg {
     /// A message of the question about the syntaxes (SYNTAX-1, SYNTAX-2), and the news of the
     /// plugin folder of the syntaxes and of their load (SYNTAX-5).
     Syntax(crate::core::syntax_ask::Msg),
-    /// The answer to a question about the checkouts of the forks.
-    Forks(crate::core::app::forks::io::Told),
     /// A message of the questions of the machine: the trust of the hooks of zendo in the Codex
     /// config (CODEXCLI-6) and the font recipe (CMD-31).
     Codex(crate::core::codex_trust::Msg),
