@@ -203,6 +203,27 @@ fn a_write_of_the_state_keeps_the_ignore_file_of_its_folder() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[test]
+fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
+    // UNDO-4: the loglets that the core gives go to `.zendo/db.log.json` as their text, and
+    // `.zendo/.gitignore` names that file, so git does not see it.
+    use crate::core::app::Own;
+    use crate::core::app::cmd::own_text::OwnText;
+    use crate::text::loglets::{DocLog, Loglets, SharedLog};
+    let dir = folder("write-loglets");
+    let mut log = crate::text::loglet::Loglet::default();
+    log.record(crate::text::ot::Op::diff("a", "ab"));
+    let doc = SharedLog::new(DocLog { text: "ab".into(), log, at: chrono::Local::now() });
+    let loglets = Loglets::of(std::collections::BTreeMap::from([("docs/a.md".to_string(), doc)]));
+    let text = loglets.text();
+    let answers = perform(Cmd::Write { file: Own::Logs, text: OwnText::Logs(Box::new(loglets)) }, &Context::new(dir.clone()));
+    assert!(matches!(&answers[..], [Msg::Wrote { file: Own::Logs, failure: None }]), "{answers:?}");
+    assert_eq!(std::fs::read_to_string(dir.join(".zendo/db.log.json")).unwrap(), text);
+    let ignore = std::fs::read_to_string(dir.join(".zendo/.gitignore")).expect("the write made the ignore file");
+    assert!(ignore.lines().any(|line| line == "db.log.json"), "the ignore file names the loglets: {ignore}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// A write of `body` over `path` with the base of the text `base`.
 fn write_over(path: &std::path::Path, body: &str, base: Option<&str>) -> Msg {
     one(path.parent().unwrap(), Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new: false })
