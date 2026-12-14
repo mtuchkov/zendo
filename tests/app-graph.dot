@@ -4139,6 +4139,8 @@ digraph app {
   "core::app::attention::fn" -> "core::app::App" [label="reads"];
   "core::app::attention::fn" -> "core::app::App" [label="uses"];
   "core::app::attention::fn" -> "core::app::music::fn" [label="uses"];
+  "core::app::attention::fn" -> "core::app::side_info::fn" [label="uses"];
+  "core::app::attention::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::attention::fn" -> "core::attention::Attention" [label="reads"];
   "core::app::attention::fn" -> "core::attention::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::attention::Out" [label="uses"];
@@ -4149,7 +4151,6 @@ digraph app {
   "core::app::attention::fn" -> "core::shared::fn" [label="uses"];
   "core::app::attention::fn" -> "core::shared::At" [label="reads"];
   "core::app::attention::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::attention::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::attention::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::app::attention::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::attention::fn" -> "setup::state::State" [label="reads"];
@@ -8839,12 +8840,12 @@ digraph app {
   "core::ui::chip_view::fn" -> "text::editor::fn" [label="uses"];
   "core::ui::cli::fn" -> "board::ids::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::agent::Agent" [label="reads"];
+  "core::ui::cli::fn" -> "core::app::attention::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::hold::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::App" [label="reads"];
   "core::ui::cli::fn" -> "core::app::App" [label="uses"];
   "core::ui::cli::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::work::names::fn" [label="uses"];
-  "core::ui::cli::fn" -> "core::attention::Attention" [label="reads"];
   "core::ui::cli::fn" -> "core::background::Background" [label="reads"];
   "core::ui::cli::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::shared::Focus" [label="uses"];
@@ -9028,6 +9029,7 @@ digraph app {
   "core::ui::layers::fn" -> "core::ui::watch_limit::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::layout::fn" -> "core::app::app_config::Config" [label="reads"];
+  "core::ui::layout::fn" -> "core::app::attention::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::app::branch::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::app::App" [label="reads"];
@@ -9282,6 +9284,7 @@ digraph app {
   "core::ui::screen::fn" -> "core::ui::screen::Rows" [label="uses"];
   "core::ui::screen::fn" -> "core::ui::screen::Body" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::agent::Agent" [label="reads"];
+  "core::ui::side_tabs::fn" -> "core::app::attention::fn" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::App" [label="reads"];
   "core::ui::side_tabs::fn" -> "core::app::App" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::side_info::fn" [label="uses"];
@@ -9292,6 +9295,7 @@ digraph app {
   "core::ui::side_tabs::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::side_tabs::fn" -> "core::ui::theme::Theme" [label="uses"];
+  "core::ui::side_tabs::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::ui::status::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::status::fn" -> "core::app::files_state::file_prompt::FilePrompt" [label="uses"];
   "core::ui::status::fn" -> "core::app::files_apply::fn" [label="uses"];

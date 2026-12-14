@@ -1,7 +1,7 @@
 //! The attention of the user as a component (COMP-1, COMP-4; docs/zendo/attention.md): the bell
-//! and the blink of a slot whose turn or command ended while the user did not see it, and the
-//! sound setting. Whether the user sees a slot, and how the call sounds, the parent knows
-//! (COMP-7).
+//! and the blink of a slot whose turn or command ended while the user did not see it, the blink
+//! of a fork through the slot of its parent, and the sound setting. Whether the user sees a slot
+//! or a fork, where the blink of a fork shows, and how the call sounds, the parent knows (COMP-7).
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -16,8 +16,11 @@ pub struct Attention {
     /// The bells that zendo rang.
     bells: usize,
     /// For each slot, the sessions and then the terminals: since when its button blinks. A slot
-    /// past them, a fork, does not blink: a fork has no slot button; its tab shows it.
+    /// past them, a fork, does not blink by its id: a fork has no slot button.
     blink: Vec<Option<Instant>>,
+    /// The forks that blink: the zendo session id of each, the slot of its parent, and since when
+    /// it blinks (ATTN-13).
+    forks: Vec<(usize, usize, Instant)>,
 }
 
 impl Attention {
@@ -47,6 +50,7 @@ impl Attention {
             focused: true,
             bells: 0,
             blink: vec![None; slots],
+            forks: Vec::new(),
         }
     }
 
@@ -68,7 +72,34 @@ impl Attention {
     }
 
     pub fn blinking(&self) -> bool {
-        self.blink.iter().any(Option::is_some)
+        self.blink.iter().any(Option::is_some) || !self.forks.is_empty()
+    }
+
+    /// The forks that blink (ATTN-13).
+    pub fn forks(&self) -> impl Iterator<Item = usize> + '_ {
+        self.forks.iter().map(|(fork, ..)| *fork)
+    }
+
+    /// Since when the fork `fork` blinks (ATTN-13).
+    pub fn fork_since(&self, fork: usize) -> Option<Instant> {
+        self.forks
+            .iter()
+            .find(|(f, ..)| *f == fork)
+            .map(|(.., t)| *t)
+    }
+
+    /// Since when the first fork of slot `parent` that blinks blinks (ATTN-13).
+    pub fn forks_since(&self, parent: usize) -> Option<Instant> {
+        let of = self.forks.iter().filter(|(_, p, _)| *p == parent);
+        of.map(|(.., t)| *t).min()
+    }
+
+    /// Start the blink of the fork `fork` through the slot `parent`; a blink that runs keeps its
+    /// start, and a parent past the slots gets none: a fork gets no slot of its own.
+    fn start_fork(&mut self, fork: usize, parent: usize, at: Instant) {
+        if parent < self.blink.len() && self.fork_since(fork).is_none() {
+            self.forks.push((fork, parent, at));
+        }
     }
 
     /// The slots that blink.
@@ -96,6 +127,15 @@ pub enum Msg {
     Blink { slot: usize, at: Instant },
     /// The user sees these slots now: their blinks end (ATTN-4).
     Seen(Vec<usize>),
+    /// The turn of the fork `fork` of the agent session of slot `parent` ended while the user did
+    /// not see the fork: it blinks from `at`, through that slot (ATTN-13).
+    Fork {
+        fork: usize,
+        parent: usize,
+        at: Instant,
+    },
+    /// The user sees these forks now, or they closed: their blinks end (ATTN-13).
+    ForksSeen(Vec<usize>),
     /// The terminal got or lost the focus (ATTN-11).
     Focus(bool),
     /// The sound button (ATTN-8).
@@ -136,6 +176,8 @@ impl Attention {
             }
             Msg::Blink { slot, at } => self.start(slot, at),
             Msg::Seen(slots) => slots.into_iter().for_each(|n| self.stop(n)),
+            Msg::Fork { fork, parent, at } => self.start_fork(fork, parent, at),
+            Msg::ForksSeen(seen) => self.forks.retain(|(f, ..)| !seen.contains(f)),
             Msg::Focus(focused) => self.focused = focused,
             Msg::ToggleSound => {
                 self.sound = !self.sound;

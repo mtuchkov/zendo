@@ -193,8 +193,9 @@ pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color, now: crate::co
     blink(app, n, now).map_or(bg, |k| theme::mix(bg, to, k))
 }
 
-/// The pulse of the button of slot `n` at the time `now`, 0 to 1, while it blinks (ATTN-3).
+/// The pulse of the button of slot `n` at the time `now`, 0 to 1, while it blinks: for an end of
+/// its own, or of a fork of it (ATTN-3, ATTN-13).
 pub(crate) fn blink(app: &App, n: usize, now: crate::core::app::At) -> Option<f32> {
     let at = now.instant;
-    app.attention.since(n).map(|t| theme::pulse(at.saturating_duration_since(t)))
+    crate::core::app::attention::button_since(app, n).map(|t| theme::pulse(at.saturating_duration_since(t)))
 }

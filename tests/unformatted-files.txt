@@ -420,7 +420,6 @@ src/core/ui/read_window_tests.rs
 src/core/ui/review.rs
 src/core/ui/screen.rs
 src/core/ui/screen_tests.rs
-src/core/ui/side_tabs.rs
 src/core/ui/status.rs
 src/core/ui/status_seq.rs
 src/core/ui/tab_row.rs

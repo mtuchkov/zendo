@@ -64,8 +64,8 @@ fn snap(scenario: &str, root: std::path::PathBuf, app: &mut App, w: u16, h: u16)
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 18] = [
-    "note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small", "code-hover", "code-symbols", "server-tab-row", "doc-comment", "pandoc-table", "tab-colors", "code-occurrences",
+const SCENARIOS: [&str; 19] = [
+    "note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small", "code-hover", "code-symbols", "server-tab-row", "doc-comment", "pandoc-table", "tab-colors", "code-occurrences", "fork-blink",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -93,20 +93,57 @@ async fn chat() {
     a.open_file(root.join(NOTE));
     a.open_panel();
     a.focus_on(Focus::Claude);
-    // The mock agent starts in its own process: the scenario waits for the end of its start, so
-    // that the frame does not depend on how fast the machine is.
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while frame(&mut a, 120, 30).rows().iter().any(|r| r.contains("starting zendo-mock-agent")) {
-        assert!(std::time::Instant::now() < end, "the mock agent did not start");
-        a.tick();
-        a.next_message(std::time::Duration::from_millis(50)).await;
-    }
+    agent_started(&mut a).await;
     let (thread, at) = (zendo::core::app::info::key(&a), a.now());
     let replay = |user: bool, text: &str| Msg::Agent(zendo::agent::Event::Replay { key: thread.clone(), user, text: text.to_string() });
     a.send_at(replay(true, "What does the note say?"), at);
     a.send_at(replay(false, "The note has **one paragraph**, a list of two items and a block of Rust code."), at);
     a.send_at(Msg::Tick, at);
     snap("chat", root, &mut a, 120, 30);
+}
+
+/// The mock agent starts in its own process: the scenario waits for the end of its start, so that
+/// the frame does not depend on how fast the machine is.
+async fn agent_started(a: &mut App) {
+    let end = std::time::Instant::now() + WITHIN;
+    while frame(a, 120, 30).rows().iter().any(|r| r.contains("starting zendo-mock-agent")) {
+        assert!(std::time::Instant::now() < end, "not within {WITHIN:?}: the start of the mock agent, while the chat shows \"starting zendo-mock-agent\"");
+        a.tick();
+        a.next_message(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+// EVID-27, EVID-28, EVID-30, ATTN-13: the end of the answer of a fork that the user does not see:
+// the button `F6` of its parent blinks while the chat shows agent session 2, and the tab of the
+// fork blinks while the chat of the parent is on the screen. Each frame is 0.5 s after the end,
+// half way to the accent, so that it does not depend on the clock and the blink differs from the
+// accent of the active button and tab.
+#[tokio::test]
+async fn fork_blink() {
+    let (root, mut a) = scene("fork-blink", &[(NOTE, TEXT)], 120, 30);
+    a.open_file(root.join(NOTE));
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    agent_started(&mut a).await;
+    let fork = zendo::board::ids::fork(0, 0);
+    a.agent_msg(zendo::core::agent::Msg::Sides(zendo::core::side_chats::Msg::OpenFork { session: 0, id: fork, show: false }));
+    a.switch_session(1);
+    let at = a.now();
+    let ended = zendo::agent::Event::TurnEnd { key: zendo::core::side_chats::fork_key(fork), stop: "end_turn".into() };
+    a.send_at(Msg::Agent(ended), at);
+    let half = zendo::core::app::At { instant: at.instant + std::time::Duration::from_millis(500), local: at.local };
+    let hidden = frame_at(&mut a, half);
+    a.switch_session(0);
+    let shown = frame_at(&mut a, half);
+    let _ = std::fs::remove_dir_all(&root);
+    evidence::check("fork-blink", &[hidden, shown]);
+}
+
+/// The frame of `app` on a test terminal of 120 × 30 cells at the time `at`.
+fn frame_at(app: &mut App, at: zendo::core::app::At) -> Frame {
+    let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
+    terminal.draw(|f| app.draw_at(f, at)).unwrap();
+    Frame::of(&mut terminal)
 }
 
 // EVID-27, EVID-28, EVID-30: the delta.

@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-11-19"
-revision: "5"
-date: "2026-11-19"
+revision: "6"
+date: "2026-12-14"
 parent: "zendo.md"
 prev: "terminal/terminal.md"
 next: "project-structure.md"
 level: "how zendo calls the user back when a turn of an agent or a command of a terminal ends: the bell, the blinking button, the sound button"
-note: "From the requests of the user on 2026-11-12 and 2026-11-14. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (ATTN-7). It answers the open point on the bell in sessions.md. Revision 5, after the code review of 2026-11-19: `/new` with no text is no question (ATTN-5); approved by the user on 2026-11-19."
+note: "From the requests of the user on 2026-11-12 and 2026-11-14. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (ATTN-7). It answers the open point on the bell in sessions.md. Revision 5, after the code review of 2026-11-19: `/new` with no text is no question (ATTN-5); approved by the user on 2026-11-19. Revision 6 (decision of the user on 2026-12-13, issue #252): ATTN-13, the blink at the end of the turn of a fork; it waits for the review of the user in the pull request of #252."
 ---
 
 # Attention
@@ -28,12 +28,19 @@ a process do not count.
 
 **Seen.** The user *sees* a session while its view, or the chat on that agent session, is on the
 screen and the terminal has the focus (from the focus events of the terminal; without them, always).
-A turn that the user sees rings nothing and blinks nothing.
+The user sees a fork while the terminal has the focus and one of these is on the screen: the chat
+of its parent with the tab of the fork open, or the terminal of the fork. A turn that the user sees
+rings nothing and blinks nothing.
 
 **The blink.** The button fades to the accent color and back each 2 s; a button in the accent
 color fades to the second accent. The buttons in the chat and in the bottom line of
 the session view blink. While they are not on the screen, the top line shows each session that
 blinks, left of the sound button. The blink stops when the user sees the session.
+
+**Forks.** The end of the answer of a [fork](forks.md) is no turn of ATTN-1 and ATTN-2: it rings
+nothing. Its turn in its terminal (FORK-20) is a turn of that terminal: the bell follows the
+terminal (ATTN-1), also while the tab of the fork is open, and the blink follows whether the user
+sees the fork (ATTN-13), in place of ATTN-2.
 
 **The sound button.** `[sound]` is left of the name of the git branch in the top line. A click turns
 the bell off (the button is struck through) or on, and saves `sound` in `~/.zendo/config.toml`. The
@@ -47,6 +54,7 @@ terminal bell, and the terminal decides what the user hears.
 | ------ | -------- | ----------- | ------ |
 | ATTN-1 | Event    | When a turn ends while the user does not see its session, the system shall play its sound once, where the sound is on. | User, 2026-11-12 |
 | ATTN-2 | Event    | When a turn ends while the user does not see its session, the system shall blink the button of that session. | User, 2026-11-12 |
+| ATTN-13 | Event   | When the answer of a fork, or its turn in its terminal, ends while the user does not see the fork, the system shall blink the button of its parent agent session while the chat of the parent is not on the screen, and the tab of the fork while it is, until the user sees the fork or the fork closes. | User, 2026-12-13 |
 | ATTN-3 | State    | While a button blinks, the system shall change its background color smoothly from its color to the accent color and back, with a period of 2 s and at least 20 shades in each period. | User, 2026-11-12 |
 | ATTN-7 | Ubiquitous | The system shall show the sound button `[sound]` right of the name of the git branch in the top line: in the blue of the theme while the sound is on, in the gray of the theme while it is off. | User, 2026-11-12; User, 2026-11-14; User, 2026-11-18 |
 | ATTN-8 | Event    | When the user clicks the sound button, the system shall turn the sound off or on and save the setting `sound` in `~/.zendo/config.toml`. | User, 2026-11-12 |
@@ -87,6 +95,12 @@ The tests are in `tests/sessions_term/attention.rs`, with the mock command line 
 - When it blinks, with a frame each 100 ms.
 - Then each frame has a new shade: the accent after 1 s, its own color after 2 s.
 
+**`the_end_of_a_fork_blinks_its_parent_and_then_its_tab`** (unit test of the frame; verifies ATTN-13)
+
+- Given fork `0-0` of agent session 1, and the chat on agent session 2.
+- When its answer ends, the user chooses agent session 1, and then the tab of `0-0`.
+- Then `F6` blinks, then the tab of `0-0`, and then nothing.
+
 **`the_sound_button_turns_the_bell_off_and_saves_it`** (unit test of the frame; verifies ATTN-7, ATTN-8, ATTN-1)
 
 - Given the branch `main` in the top line.
@@ -109,7 +123,7 @@ The tests are in `tests/sessions_term/attention.rs`, with the mock command line 
 Tests: `a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed` (ATTN-10),
 `the_config_sets_the_sound` (ATTN-9), `sound_goes_into_the_config_and_back` (ATTN-8, ATTN-9), and the
 tests of `pulse` and `mix` in `src/ui/theme_tests.rs` (ATTN-3), and the tests of
-`src/runtime/terminal_sound_tests.rs` (ATTN-12).
+`src/runtime/terminal_sound_tests.rs` (ATTN-12), and `a_closed_fork_ends_its_blink` (ATTN-13).
 
 ## Open points
 

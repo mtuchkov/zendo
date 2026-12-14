@@ -1,6 +1,7 @@
 //! The attention component in the app (docs/zendo/attention.md): the parent tells it whether the
 //! user sees a slot, and makes its call a chime in the music or the bell (COMP-3, COMP-7).
 use super::*;
+use crate::core::app::side_info::{id_of_key, key_of_id};
 use crate::core::attention::{Msg as AttentionMsg, Out as AttentionOut};
 
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
@@ -18,6 +19,67 @@ pub(crate) fn sees(app: &App, n: usize) -> bool {
         }
     };
     app.attention.focused() && shown
+}
+
+/// The agent session whose chat is on the screen, with the second row of its tabs: the chat shows,
+/// and no session view covers it (ASIDE-5).
+fn chat_shown(app: &App) -> Option<usize> {
+    let chat = app.agent.view().shown() && app.agent.cli().view().is_none();
+    chat.then(|| crate::core::app::side_info::side_session(app))
+}
+
+/// The zendo session of the terminal of slot `n` past the sessions and the terminals: a fork,
+/// if one has the slot (FORK-20).
+fn fork_of_slot(app: &App, n: usize) -> Option<usize> {
+    (n >= crate::core::app::terminal::slots()).then(|| app.agent.cli().zendo_id(n))
+}
+
+/// The fork of the thread `key`, if it is the thread of a fork.
+fn fork_of_key(key: &str) -> Option<usize> {
+    id_of_key(key).filter(|id| *id >= SESSIONS)
+}
+
+/// The user sees the fork `fork`: the chat of its parent is on the screen with the tab of the fork
+/// open, or the terminal of the fork is on the screen, and the terminal has the focus (ATTN-11,
+/// ATTN-13).
+pub(crate) fn sees_fork(app: &App, fork: usize) -> bool {
+    let key = key_of_id(fork);
+    let Some(parent) = app.agent.sides().session_of(&key) else {
+        return false;
+    };
+    let terminal = |v: usize| fork_of_slot(app, v) == Some(fork);
+    let chat = app.agent.view().shown() && !app.picker.open();
+    let tab = || chat_shown(app) == Some(parent) && app.agent.sides().shown(parent) == Some(&key);
+    let shown = match (app.agent.cli().view(), app.agent.cli().pane()) {
+        (Some(v), _) => terminal(v),
+        (None, Some(p)) => chat && terminal(p),
+        (None, None) => chat && tab(),
+    };
+    app.attention.focused() && shown
+}
+
+/// Since when the button of slot `n` blinks: for an end of its own, or for a fork of it while
+/// the chat of the parent is not on the screen (ATTN-2, ATTN-13).
+pub fn button_since(app: &App, n: usize) -> Option<std::time::Instant> {
+    let hidden = chat_shown(app) != Some(n);
+    let fork = || app.attention.forks_since(n).filter(|_| hidden);
+    app.attention.since(n).or_else(fork)
+}
+
+/// Since when the tab `key` of the second row blinks: the tab of a fork that blinks, while the
+/// chat of its parent is on the screen (ATTN-13).
+pub fn tab_since(app: &App, key: &str) -> Option<std::time::Instant> {
+    let (parent, fork) = (app.agent.sides().session_of(key)?, fork_of_key(key)?);
+    (chat_shown(app) == Some(parent))
+        .then(|| app.attention.fork_since(fork))
+        .flatten()
+}
+
+/// The slots whose buttons blink, for the top line while the buttons are not on the screen: a
+/// fork shows as its parent, never by its id (ATTN-10, ATTN-13).
+pub fn blinks(app: &App) -> Vec<usize> {
+    let slots = 0..crate::core::app::terminal::slots();
+    slots.filter(|n| button_since(app, *n).is_some()).collect()
 }
 
 /// A message of the attention: a call is a chime in the music while it plays, else the bell
@@ -46,7 +108,7 @@ pub fn blink(app: &App, n: usize) -> Option<f32> {
 }
 
 /// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see
-/// it (ATTN-1, ATTN-2).
+/// it (ATTN-1, ATTN-2); the turn of a fork in its terminal blinks the fork too (ATTN-13).
 pub(crate) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
     attention_msg(
         app,
@@ -57,10 +119,25 @@ pub(crate) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
             at: app.now.instant,
         },
     );
+    if let Some(fork) = fork_of_slot(app, n) {
+        fork_turn_ended(app, cmds, fork);
+    }
 }
 
-/// The end of an answer in the chat of an agent session. An answer that the user stopped, or
-/// one with a question in the queue after it, does not count (ATTN-5).
+/// The turn of the fork `fork` ended: while the user does not see the fork, it blinks through
+/// the slot of its parent (ATTN-13).
+fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
+    let Some(parent) = app.agent.sides().session_of(&key_of_id(fork)) else {
+        return;
+    };
+    if !sees_fork(app, fork) {
+        let at = app.now.instant;
+        attention_msg(app, cmds, AttentionMsg::Fork { fork, parent, at });
+    }
+}
+
+/// The end of an answer in the chat of an agent session or of a fork. An answer that the user
+/// stopped, or one with a question in the queue after it, does not count (ATTN-5, ATTN-13).
 pub(crate) fn chat_turn_ended(
     app: &mut App,
     cmds: &mut Commands,
@@ -68,14 +145,18 @@ pub(crate) fn chat_turn_ended(
     stop: &str,
     queued: bool,
 ) {
-    let n = (0..SESSIONS).find(|n| session_key(*n) == key);
-    if let Some(n) = n.filter(|_| stop != "cancelled" && !queued) {
-        turn_ended(app, cmds, n);
+    if stop == "cancelled" || queued {
+        return;
+    }
+    match id_of_key(key) {
+        Some(n) if n < SESSIONS => turn_ended(app, cmds, n),
+        Some(fork) => fork_turn_ended(app, cmds, fork),
+        None => {}
     }
 }
 
-/// Each tick: the turns that ended, and the end of the blink of each session that the user
-/// sees (ATTN-4).
+/// Each tick: the turns that ended, and the end of the blink of each session and each fork that
+/// the user sees, and of each fork that closed (ATTN-4, ATTN-13).
 pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
     crate::core::app::events::agent_msg(
         app,
@@ -85,6 +166,15 @@ pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
     let seen: Vec<usize> = app.attention.blinks().filter(|n| sees(app, *n)).collect();
     if !seen.is_empty() {
         attention_msg(app, cmds, AttentionMsg::Seen(seen));
+    }
+    let gone = |f: usize| app.agent.sides().get(&key_of_id(f)).is_none();
+    let forks: Vec<usize> = app
+        .attention
+        .forks()
+        .filter(|f| gone(*f) || sees_fork(app, *f))
+        .collect();
+    if !forks.is_empty() {
+        attention_msg(app, cmds, AttentionMsg::ForksSeen(forks));
     }
 }
 
