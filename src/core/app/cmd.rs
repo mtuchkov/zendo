@@ -16,8 +16,9 @@ pub enum Cmd {
     /// The core follows the file that a new note got: the commands from here on name it
     /// (NOTE-35).
     NoteFollowed { asked: PathBuf },
-    /// A command of a backup `name~~` that waits, in the queue of the path of its file (WRITE-23).
-    Reconcile(crate::core::app::conflicts::Reconcile),
+    /// A command of a child of the docs group: a command of a backup `name~~` that waits goes in
+    /// the queue of the path of its file (WRITE-23).
+    Docs(crate::core::docs::Cmd),
     /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6, TICKET-7).
     Cancel(Task, Ticket),
     /// Read the notes of the folder `dir`, the files `extra` from outside it, and `open` (A6W-91).

@@ -2,7 +2,7 @@
 //! the disk go to the docs group, and the question of a backup takes the keys of `[question]`
 //! while it shows.
 use super::*;
-use crate::core::app::conflicts::{Found, Msg as ConflictsMsg, Side};
+use crate::core::conflicts::{Found, Msg as ConflictsMsg, Side};
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
     let at = app.now.local;
@@ -12,7 +12,8 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
 /// What the runtime found at the file `path` and its backup, or did with them.
 pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
     let failed = matches!(found, Found::Failed(_));
-    conflicts_msg(app, cmds, ConflictsMsg::Found { path: path.clone(), found });
+    let news = crate::core::docs::News::Backup { path: path.clone(), found };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local));
     // A keep that fails after the quit stayed for its text: the message keeps the words of the
     // quit (WRITE-7, S74-26).
     if failed && !app.quit && app.docs.writes().stopped_for(&path) && app.docs.texts_in_no_file().contains(&path) {
@@ -35,8 +36,8 @@ pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (Some(QuestionAct::No), ..) => Some(Side::File),
         (_, Some(ListAct::Down), _) | (_, _, Some(ChipAct::Down)) => return scroll_conflict(app, cmds, 1),
         (_, Some(ListAct::Up), _) | (_, _, Some(ChipAct::Up)) => return scroll_conflict(app, cmds, -1),
-        (.., Some(ChipAct::PageDown)) => return scroll_conflict(app, cmds, page(app, false)),
-        (.., Some(ChipAct::PageUp)) => return scroll_conflict(app, cmds, -page(app, true)),
+        (.., Some(ChipAct::PageDown)) => return page_conflict(app, cmds, false),
+        (.., Some(ChipAct::PageUp)) => return page_conflict(app, cmds, true),
         (.., Some(ChipAct::Top)) => return scroll_conflict(app, cmds, isize::MIN),
         (.., Some(ChipAct::Bottom)) => return scroll_conflict(app, cmds, isize::MAX),
         _ if k.code == KeyCode::Esc => None,
@@ -52,13 +53,11 @@ pub(crate) fn scroll_conflict(app: &mut App, cmds: &mut Commands, by: isize) {
     conflicts_msg(app, cmds, ConflictsMsg::Scroll { by, room });
 }
 
-/// A page of the list of the changes: down, the rows of the list that show now; up, the rows of
-/// the window that it reaches, which has a row of more above and below, so that it ends right
-/// above the first row that showed (S77-9).
-fn page(app: &App, up: bool) -> isize {
-    let (rows, room) = (app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len()), crate::core::ui::conflict_list_room(app));
-    let shown = crate::core::app::conflicts::window(rows, room, app.docs.conflicts().lost_scroll());
-    (if up { room.saturating_sub(2) } else { shown.len }).max(1) as isize
+/// The list of the changes of the question moves by a page, `up` or down, within the rows that it
+/// has on the screen (S77-3, S77-9).
+fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
+    let room = crate::core::ui::conflict_list_room(app);
+    conflicts_msg(app, cmds, ConflictsMsg::Page { up, room });
 }
 
 /// The words for the terminal after the exit: the files that another program deleted after their
@@ -90,18 +89,20 @@ pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// question, a command off the loop, with the ticket of the question (WRITE-20, ASYNC-4,
 /// TICKET-1). With no light model, or while zendo checks its login, the question says so.
 fn explain(app: &mut App, cmds: &mut Commands) {
-    use crate::core::app::conflicts::Light;
-    let api = app.agent.link().api().cloned();
-    let light = match (&api, app.agent.link().api_pending()) {
-        (Some(_), _) => Light::Ready,
-        (None, true) => Light::Checking,
-        (None, false) => Light::Missing,
+    use crate::core::conflicts::Light;
+    let light = match (app.agent.link().api().is_some(), app.agent.link().api_pending()) {
+        (true, _) => Light::Ready,
+        (false, true) => Light::Checking,
+        (false, false) => Light::Missing,
     };
-    let before = app.docs.conflicts().explain_ask().map(|(ticket, _)| ticket);
     let agent = crate::core::app::info::names(app).agent;
     conflicts_msg(app, cmds, ConflictsMsg::Explain { light, agent });
-    let (Some(api), Some((ticket, prompt))) = (api, app.docs.conflicts().explain_ask()) else { return };
-    if before != Some(ticket) {
+}
+
+/// The backups ask the light model `prompt` with the ticket of the question (WRITE-20, TICKET-1):
+/// the root has the model.
+pub(crate) fn ask_light(app: &App, cmds: &mut Commands, ticket: u64, prompt: String) {
+    if let Some(api) = app.agent.link().api().cloned() {
         cmds.push(Cmd::AskApi { api, question: crate::agent::api::Question::Lost(ticket), prompt, image: None });
     }
 }
@@ -113,14 +114,13 @@ pub(crate) fn explained(app: &mut App, cmds: &mut Commands, ticket: u64, answer:
 
 /// The answer that keeps the backup, and the words of the question that shows.
 pub fn question(app: &App) -> (String, String) {
-    let (path, text) = app.docs.conflicts().shown().unwrap_or((std::path::Path::new(""), String::new()));
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    (format!("keep {name}~~"), text)
+    let view = app.docs.conflicts_view();
+    (format!("keep {}~~", view.name), view.words)
 }
 
 /// What the agent says about the lost changes of the question that shows (WRITE-20).
 pub fn explanation(app: &App) -> Option<String> {
-    app.docs.conflicts().explanation()
+    app.docs.conflicts_view().explanation
 }
 
 /// The question of the backup of `path` comes again, if it was put off: an open of the file or a
@@ -133,7 +133,7 @@ pub(crate) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 /// why, and the question shows again (WRITE-26, S74-7).
 pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
     let (FileOp::Delete { path } | FileOp::Move { old: path, .. }) = op else { return false };
-    if !app.docs.conflicts().holds(path) {
+    if !app.docs.backup_holds(path) {
         return false;
     }
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();

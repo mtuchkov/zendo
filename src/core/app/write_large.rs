@@ -8,8 +8,7 @@
 //! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
 //! (WRITE-26, A6W-110).
 use super::*;
-use crate::core::app::conflicts::{Found, Version, Versions};
-use crate::core::docs::large::{self, Edit, Move, News, Saved, Sized, Step, Waiting};
+use crate::core::docs::large::{self, Edit, Move, News, Saved, Step, Waiting};
 use crate::keys::WriteAct;
 
 fn send(app: &mut App, cmds: &mut Commands, step: Step) {
@@ -188,7 +187,7 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
         _ => None,
     };
     let (was, drops) = (in_no_file(app).is_some(), app.docs.large().drops());
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Large(msg)));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Large(msg), app.now.local));
     let said = told.and_then(|told| saved_words(app, cmds, told));
     // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
     // scan after a save that fails (A6W-102, A6W-132, A6W-190).
@@ -211,7 +210,7 @@ fn saved_words(app: &mut App, cmds: &mut Commands, (path, written, waits): (Path
     Some(match (written, waits) {
         (Ok(true), _) => return None,
         (_, Some(waiting)) => {
-            crate::core::app::conflict::backup_found(app, cmds, waiting.path.clone(), Found::Both(versions(&waiting)));
+            backup_waits(app, cmds, &waiting);
             format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
         }
         (Ok(false), None) => format!("{name}: {}", crate::core::docs::large::CONFLICT),
@@ -219,15 +218,14 @@ fn saved_words(app: &mut App, cmds: &mut Commands, (path, written, waits): (Path
     })
 }
 
-fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {
-    if let Ok(Saved::Waits(waiting)) = answer { Some(waiting.clone()) } else { None }
+/// The backup of a save waits: its question shows with the bytes and the hashes of the two files
+/// (WRITE-26, A6W-110).
+fn backup_waits(app: &mut App, cmds: &mut Commands, waiting: &Waiting) {
+    crate::core::app::conflict::backup_found(app, cmds, waiting.path.clone(), waiting.found());
 }
 
-/// The two files of a backup that waits, as the question of a backup shows them: the bytes and
-/// the hash of each, not their text (A6W-110).
-fn versions(waiting: &Waiting) -> Versions {
-    let version = |sized: &Option<Sized>| sized.as_ref().map_or(Version::Missing, |sized| Version::Large { len: sized.len, hash: sized.hash.clone() });
-    Versions { file: version(&waiting.file), backup: version(&waiting.kept) }
+fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {
+    if let Ok(Saved::Waits(waiting)) = answer { Some(waiting.clone()) } else { None }
 }
 
 #[cfg(test)]

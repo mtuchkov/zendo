@@ -131,7 +131,7 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 13] {
         (Overlay::WatchLimit, app.watch_limit.asking().is_some()),
         (Overlay::Tips, app.tips.open()),
         (Overlay::ExternalQuestion, app.docs.writer().asks_external()),
-        (Overlay::Conflict, app.docs.conflicts().shown().is_some()),
+        (Overlay::Conflict, app.docs.conflicts_view().shows),
         (Overlay::CodexTrust, app.machine.codex.asking()),
         (Overlay::RecipeQuestion, app.machine.codex.asking_recipe()),
         (Overlay::SyntaxQuestion, app.syntaxes.asking()),

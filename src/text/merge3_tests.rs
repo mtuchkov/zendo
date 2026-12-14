@@ -521,3 +521,18 @@ fn a_large_change_of_one_side_merges() {
     assert_eq!(merge3_edits(&base, &reversed, &base).map(|(text, _)| text).as_deref(), Some(reversed.as_str()));
     assert_eq!(merge3_edits(&base, &reversed, &reversed).map(|(text, _)| text).as_deref(), Some(reversed.as_str()));
 }
+
+// WRITE-18: two changes of the editor meet where no merge by lines keeps both: changes of one
+// line; changes of two paragraphs, a change of one side only, and the same change on both sides do
+// not.
+#[test]
+fn the_changes_of_the_editor_meet_where_no_merge_keeps_both() {
+    let base = "# A\n\nfirst\n\nlast\n";
+    assert!(meet(base, "# A\n\nfirst mine\n\nlast\n", "# A\n\nfirst theirs\n\nlast\n"));
+    assert!(!meet(base, "# A\n\nfirst mine\n\nlast\n", "# A\n\nfirst\n\nlast\n"));
+    assert!(!meet(base, "# A\n\nfirst\n\nlast mine\n", "# A\n\nfirst theirs\n\nlast\n"));
+    assert!(!meet(base, "# A\n\nfirst same\n\nlast\n", "# A\n\nfirst same\n\nlast\n"));
+    assert!(meet(base, "# A\n\nfirst\n\nlast\nmine\n", "# A\n\nfirst\n\nlast\ntheirs\n"), "new lines at one place, as git asks");
+    assert!(meet("a", "a one two", "a\noutside"), "a new line right after a changed line, as git asks");
+    assert!(meet(base, "# A\n\n\nlast\n", "# A\n\nfirst theirs\n\nlast\n"), "a deleted line that changed");
+}

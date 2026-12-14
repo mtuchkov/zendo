@@ -2,7 +2,7 @@
 //! question asks the light model of Claude, off the loop, with a ticket (TICKET-1).
 use super::*;
 use crate::agent::api::{Api, Question};
-use crate::core::app::conflicts::{Version, Versions};
+use crate::core::conflicts::{Version, Versions};
 use crate::core::app::Under;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 
@@ -28,7 +28,7 @@ fn asking_at(note: &str, api: Option<Api>, file: &str, backup: &str, width: u16,
     crate::core::app::step::update(&mut app, Msg::ApiChecked(api), at);
     let path = app.cfg.root.join("docs/notes").join(note);
     let versions = Versions { file: Version::Text(file.into()), backup: Version::Text(backup.into()) };
-    crate::core::app::step::update(&mut app, Msg::Backup { path: path.clone(), found: Found::Both(versions) }, at);
+    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path: path.clone(), found: Found::Both(versions) }), at);
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     (app, at, path)
 }
@@ -98,7 +98,7 @@ fn a_click_on_explain_asks_claude_with_the_lost_changes_and_both_versions() {
     let shown = words(&app, at);
     assert!(shown.contains("Claude explains") && shown.contains("keep the file"), "{shown}");
     assert!(place_of(&app, at, &Target::ConflictExplain).is_none(), "no button while Claude explains");
-    assert!(app.docs.conflicts().shown().is_some(), "the question stays");
+    assert!(app.docs.conflicts_view().shows, "the question stays");
 }
 
 // WRITE-20, WRITE-37, TICKET-1: the answer of the question shows in the box of the question.
@@ -120,9 +120,9 @@ fn a_late_answer_after_the_choice_is_dropped() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('n'), KeyModifiers::NONE)), at);
     crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
-    crate::core::app::step::update(&mut app, Msg::Backup { path: path.clone(), found: Found::Chosen(Side::File) }, at);
+    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path: path.clone(), found: Found::Chosen(Side::File) }), at);
     let versions = Versions { file: Version::Text("# A third\n".into()), backup: Version::Text(BACKUP.into()) };
-    crate::core::app::step::update(&mut app, Msg::Backup { path, found: Found::Both(versions) }, at);
+    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Both(versions) }), at);
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     let shown = words(&app, at);
     assert!(shown.contains("two versions") && !shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
@@ -136,7 +136,7 @@ fn an_answer_about_older_versions_is_dropped() {
     let (mut app, at, path) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     let versions = Versions { file: Version::Text("# A third\n".into()), backup: Version::Text(BACKUP.into()) };
-    crate::core::app::step::update(&mut app, Msg::Backup { path, found: Found::Both(versions) }, at);
+    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Both(versions) }), at);
     crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
     let shown = words(&app, at);
     assert!(!shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
@@ -182,7 +182,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('n'), KeyModifiers::NONE)), at);
     crate::core::app::step::update(&mut app, Msg::ApiAnswer { question: Question::Lost(ticket), result: Ok("old words".into()) }, at);
-    crate::core::app::step::update(&mut app, Msg::Backup { path, found: Found::Failed("the disk is full".into()) }, at);
+    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Failed("the disk is full".into()) }), at);
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     let shown = words(&app, at);
     assert!(shown.contains("Which version") && !shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
@@ -207,7 +207,7 @@ fn the_answer_of_an_old_ticket_is_dropped() {
     let (mut app, at, path) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let first = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     let versions = Versions { file: Version::Text("# A third\n".into()), backup: Version::Text(BACKUP.into()) };
-    crate::core::app::step::update(&mut app, Msg::Backup { path, found: Found::Both(versions) }, at);
+    crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Both(versions) }), at);
     let second = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     assert_ne!(first, second);
     answer(&mut app, at, first, Ok("old words".into()));

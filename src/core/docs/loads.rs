@@ -159,7 +159,7 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, Shared, bool), 
     // A backup of the file waits: the write waits for the choice, and the question comes again
     // (WRITE-26).
     if held {
-        return super::backups::conflicts_msg(docs, crate::core::app::conflicts::Msg::Again { path, text: body.to_string() }, at);
+        return super::backups::conflicts_msg(docs, crate::core::conflicts::Msg::Again { path, text: body.to_string() }, at);
     }
     docs.load_before.asked(&path, &body, docs.files.waiting_load());
     // A held move goes to this name: the write waits for it, so that the move finds no file there

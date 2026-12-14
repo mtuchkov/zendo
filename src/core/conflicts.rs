@@ -3,7 +3,9 @@
 //! that did not end (WRITE-23). While a backup waits, the writes of its file wait too (WRITE-26).
 //! The runtime reads and changes the two files under the lock of the file; this part decides, and
 //! a choice goes to the disk only while both files hold what the question showed (WRITE-29).
-use super::BaseHash;
+//! A component of the docs group (COMP-1): its commands go up in its `Out`, the answers of the
+//! runtime come down in its `Msg` (COMP-6), and its view gives what the question shows (VIEW-1).
+use crate::core::shared::BaseHash;
 use crate::docs::disk::Stamp;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -24,7 +26,10 @@ pub enum Version {
     Bytes(BaseHash),
     /// A file larger than the budget of the windows of a document: its bytes and their hash, and
     /// not its text, which the core does not hold (DOC-27, A6W-110).
-    Large { len: u64, hash: BaseHash },
+    Large {
+        len: u64,
+        hash: BaseHash,
+    },
 }
 
 impl Version {
@@ -52,7 +57,11 @@ impl Version {
     }
 
     pub fn text(&self) -> Option<&str> {
-        if let Version::Text(text) = self { Some(text) } else { None }
+        if let Version::Text(text) = self {
+            Some(text)
+        } else {
+            None
+        }
     }
 }
 
@@ -65,7 +74,11 @@ pub struct Versions {
 
 impl Versions {
     pub fn of(&self, side: Side) -> &Version {
-        if side == Side::File { &self.file } else { &self.backup }
+        if side == Side::File {
+            &self.file
+        } else {
+            &self.backup
+        }
     }
 }
 
@@ -84,20 +97,25 @@ pub enum Found {
 
 /// A command of a backup. It goes into the queue of the path of its file (WRITE-1).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Reconcile {
+pub enum Cmd {
     /// Read the file and its backup (WRITE-23).
     Look { path: PathBuf },
     /// Keep `text` in a new backup beside the file (WRITE-19).
     Keep { path: PathBuf, text: String },
     /// The choice of the user, while the two files have the hashes that the question showed
     /// (WRITE-29).
-    Choose { path: PathBuf, keep: Side, file: Option<BaseHash>, backup: Option<BaseHash> },
+    Choose {
+        path: PathBuf,
+        keep: Side,
+        file: Option<BaseHash>,
+        backup: Option<BaseHash>,
+    },
 }
 
-impl Reconcile {
+impl Cmd {
     pub fn path(&self) -> &PathBuf {
         match self {
-            Reconcile::Look { path } | Reconcile::Keep { path, .. } | Reconcile::Choose { path, .. } => path,
+            Cmd::Look { path } | Cmd::Keep { path, .. } | Cmd::Choose { path, .. } => path,
         }
     }
 }
@@ -155,59 +173,113 @@ pub struct Conflicts {
 pub enum Msg {
     /// The text of zendo `text` and a change of the file `path` from outside meet (WRITE-19).
     /// `chosen`: the file holds the version that the user chose before (S74-22).
-    Keep { path: PathBuf, text: String, chosen: bool },
+    Keep {
+        path: PathBuf,
+        text: String,
+        chosen: bool,
+    },
     /// The backups that a look found (WRITE-23, WRITE-28).
     Seen(BTreeMap<PathBuf, Stamp>),
-    Found { path: PathBuf, found: Found },
+    Found {
+        path: PathBuf,
+        found: Found,
+    },
     /// The answer of the user to the question that shows: a side, or later.
     Answer(Option<Side>),
     /// A write of `text` to `path` waits for the choice: the question comes again (WRITE-26).
-    Again { path: PathBuf, text: String },
+    Again {
+        path: PathBuf,
+        text: String,
+    },
     /// A change of the file `path` waits for the choice: the question comes again (S74-7).
     Show(PathBuf),
     /// The list of the changes of the question that shows moves by `by` rows; it shows in `room`
     /// rows of the screen (WRITE-20, S77-1).
-    Scroll { by: isize, room: usize },
+    Scroll {
+        by: isize,
+        room: usize,
+    },
+    /// The list moves by a page, `up` or down, in `room` rows of the screen (S77-3, S77-9).
+    Page {
+        up: bool,
+        room: usize,
+    },
     /// The user asks the agent `agent` to explain the lost changes of the question that shows;
     /// `light`: the light model that asks (WRITE-20).
-    Explain { light: Light, agent: String },
+    Explain {
+        light: Light,
+        agent: String,
+    },
     /// The answer of the model to the question with `ticket`, or why there is none (TICKET-1).
-    Explained { ticket: u64, answer: Result<String, String> },
+    Explained {
+        ticket: u64,
+        answer: Result<String, String>,
+    },
 }
 
 /// What the backups tell their parent.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Out {
-    Ask(Reconcile),
+    Ask(Cmd),
     /// The backup of `path` waits: so do its writes (WRITE-26).
     Hold(PathBuf),
     /// No backup of `path` waits any more. `side`: the choice of zendo that the disk has; none:
     /// the backup went with no choice of this zendo. `ours`: the backup held the text of zendo.
     /// `versions`: the two files at the last read. `apart`: the text of zendo waits for a backup of
     /// its own (S74-14).
-    Done { path: PathBuf, side: Option<Side>, ours: bool, versions: Option<Versions>, apart: bool },
+    Done {
+        path: PathBuf,
+        side: Option<Side>,
+        ours: bool,
+        versions: Option<Versions>,
+        apart: bool,
+    },
     /// A failure for the status bar (FAIL-6, WRITE-27).
     Flash(String),
     /// The text of zendo of `path` is in no file: the editor keeps it as not saved (WRITE-3).
     Unsaved(PathBuf),
+    /// Ask the light model `prompt`, the question with `ticket` about the lost changes; its answer
+    /// comes back in `Msg::Explained` (WRITE-20, TICKET-1).
+    Explain {
+        ticket: u64,
+        prompt: String,
+    },
 }
 
 impl Conflicts {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Keep { path, text, chosen } => {
-                self.waiting.insert(path.clone(), Waiting { ours: true, kept: Some(BaseHash::of(&text)), after_choice: chosen, ..Waiting::default() });
-                vec![Out::Ask(Reconcile::Keep { path: path.clone(), text }), Out::Hold(path)]
+                self.waiting.insert(
+                    path.clone(),
+                    Waiting {
+                        ours: true,
+                        kept: Some(BaseHash::of(&text)),
+                        after_choice: chosen,
+                        ..Waiting::default()
+                    },
+                );
+                vec![
+                    Out::Ask(Cmd::Keep {
+                        path: path.clone(),
+                        text,
+                    }),
+                    Out::Hold(path),
+                ]
             }
             Msg::Seen(seen) => self.seen(seen),
             Msg::Found { path, found } => self.found(path, found),
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),
             Msg::Scroll { by, room } => self.scroll(by, room),
+            Msg::Page { up, room } => self.page(up, room),
             Msg::Explain { light, agent } => self.explain(light, agent),
             Msg::Explained { ticket, answer } => self.explained(ticket, answer),
             Msg::Show(path) => {
-                self.waiting.get_mut(&path).into_iter().for_each(|waiting| waiting.later = false);
+                self.waiting
+                    .get_mut(&path)
+                    .into_iter()
+                    .for_each(|waiting| waiting.later = false);
                 Vec::new()
             }
         }
@@ -216,28 +288,52 @@ impl Conflicts {
     /// A look: each backup that is new or changed, that went, or whose look did not tell, is read
     /// again (WRITE-23, WRITE-28).
     fn seen(&mut self, seen: BTreeMap<PathBuf, Stamp>) -> Vec<Out> {
-        let changed = seen.iter().filter(|(path, stamp)| self.seen.get(*path) != Some(stamp)).map(|(path, _)| path);
-        let went = self.seen.keys().filter(|path| !seen.contains_key(*path) && self.waiting.contains_key(*path));
+        let changed = seen
+            .iter()
+            .filter(|(path, stamp)| self.seen.get(*path) != Some(stamp))
+            .map(|(path, _)| path);
+        let went = self
+            .seen
+            .keys()
+            .filter(|path| !seen.contains_key(*path) && self.waiting.contains_key(*path));
         let again: BTreeSet<PathBuf> = changed.chain(went).chain(&self.asked).cloned().collect();
         self.seen = seen;
         self.asked.extend(again.iter().cloned());
-        again.into_iter().map(|path| Out::Ask(Reconcile::Look { path })).collect()
+        again
+            .into_iter()
+            .map(|path| Out::Ask(Cmd::Look { path }))
+            .collect()
     }
 
     /// The answer of the user to the question that shows: the choice goes with the hashes of what
     /// the question showed (WRITE-29); none puts the question off.
     fn answer(&mut self, side: Option<Side>) -> Vec<Out> {
-        let Some(path) = self.shown().map(|(path, _)| path.to_path_buf()) else { return Vec::new() };
-        let waiting = self.waiting.get_mut(&path).expect("the question of a backup that waits");
+        let Some(path) = self.asking().map(|(path, _)| path.clone()) else {
+            return Vec::new();
+        };
+        let waiting = self
+            .waiting
+            .get_mut(&path)
+            .expect("the question of a backup that waits");
         let Some(keep) = side else {
             waiting.later = true;
             return Vec::new();
         };
         waiting.chosen = Some(keep);
         // The choice ends a question to Claude: its answer goes (TICKET-1, WRITE-20).
-        waiting.explain.take_if(|explain| matches!(explain, Explain::Asking(_)));
-        let versions = waiting.versions.as_ref().expect("a question shows the two files");
-        vec![Out::Ask(Reconcile::Choose { path, keep, file: versions.file.hash(), backup: versions.backup.hash() })]
+        waiting
+            .explain
+            .take_if(|explain| matches!(explain, Explain::Asking(_)));
+        let versions = waiting
+            .versions
+            .as_ref()
+            .expect("a question shows the two files");
+        vec![Out::Ask(Cmd::Choose {
+            path,
+            keep,
+            file: versions.file.hash(),
+            backup: versions.backup.hash(),
+        })]
     }
 
     /// A backup of `path` waits.
@@ -246,19 +342,14 @@ impl Conflicts {
     }
 }
 
-#[path = "conflicts_text.rs"]
 mod text;
-pub use text::meet;
-use text::{lost, name, no_text_failure, question};
 pub use text::{Lost, Row, rows};
+use text::{lost, name, no_text_failure, question};
 
-#[path = "conflicts_view.rs"]
 mod view;
-pub use view::window;
-#[path = "conflicts_found.rs"]
-mod found;
-#[path = "conflicts_explain.rs"]
+pub use view::{View, window};
 mod explain;
+mod found;
 use explain::Explain;
 pub use explain::Light;
 

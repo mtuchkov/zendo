@@ -303,7 +303,7 @@ fn the_group_passes_up_what_the_large_documents_tell() {
     let mut index = crate::text::windows::LineIndex::new(64);
     index.push("line\n".repeat(7).as_bytes());
     let answer = large::News::Indexed { doc: *doc, ticket: *ticket, answer: Ok(Box::new(large::Scan { index, ..large::Scan::default() })), grown: false, more: false };
-    let reads = d.update(Msg::News(News::Large(answer)));
+    let reads = d.update(Msg::News(News::Large(answer), chrono::Local::now()));
     assert!(reads.iter().any(|out| matches!(out, Out::Large(large::Out::Do(large::LargeCmd::Read { .. })))), "the news reaches the owner of the document: {reads:?}");
     let closed = d.update(Msg::Large(large::Msg::Close(*doc)));
     assert!(closed.iter().all(|out| matches!(out, Out::Large(large::Out::Cancel { doc: at, .. }) if at == doc)) && !closed.is_empty(), "{closed:?}");
@@ -323,4 +323,21 @@ fn the_group_says_when_the_undo_history_changes() {
     assert!(matches!(&put[..], [Out::Logs]), "{put:?}");
     assert!(d.logs().get("docs/a.md").is_some(), "the history of the document");
     assert!(matches!(&d.update(gone("docs/a.md"))[..], [Out::Logs]));
+}
+
+// COMP-5, COMP-6, WRITE-23, WRITE-20: the backups ask the runtime with a command of the group, the
+// answer of the runtime comes down to them in the news of the group, and their question to the
+// light model goes up to the root, which has the model.
+#[test]
+fn the_backups_ask_and_hear_through_the_group() {
+    use crate::core::conflicts::{Found, Light, Msg as BackupMsg, Version, Versions};
+    let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
+    let stamp = crate::docs::disk::Stamp { file: None, backup: Some((std::time::SystemTime::UNIX_EPOCH, 4)) };
+    let asked = d.update(Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into()), at));
+    assert!(matches!(&asked[..], [Out::Do(super::Cmd::Conflicts(crate::core::conflicts::Cmd::Look { path: p }))] if *p == path), "{asked:?}");
+    let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("zendo\n".into()) };
+    d.update(Msg::News(News::Backup { path: path.clone(), found: Found::Both(versions) }, at));
+    assert!(d.backup_holds(&path) && d.conflicts_view().shows, "the question of the backup shows");
+    let explain = d.update(Msg::Conflicts(BackupMsg::Explain { light: Light::Ready, agent: "claude".into() }, at));
+    assert!(matches!(&explain[..], [Out::Explain { ticket: 1, prompt }] if prompt.contains("zendo")), "{explain:?}");
 }

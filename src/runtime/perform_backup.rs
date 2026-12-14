@@ -5,19 +5,32 @@ use std::path::Path;
 
 use super::perform::Context;
 use crate::atomic::Locked;
-use crate::core::app::conflicts::{Found, Reconcile, Side, Version, Versions};
+use crate::core::conflicts::{Cmd, Found, Side, Version, Versions};
 use crate::core::app::{BaseHash, Msg};
 
-pub(super) fn reconcile(context: &Context, r: Reconcile) -> Vec<Msg> {
+/// A command of a child of the docs group: the commands of the backups are its only ones.
+pub(super) fn docs(context: &Context, command: crate::core::docs::Cmd) -> Vec<Msg> {
+    match command {
+        crate::core::docs::Cmd::Conflicts(r) => reconcile(context, r),
+    }
+}
+
+pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
     let path = context.real(r.path().clone());
     let failed = |error: std::io::Error| Found::Failed(error.to_string());
     let found = match r {
         // The backup of a write of a second zendo that runs now is no backup that waits.
-        Reconcile::Look { .. } => crate::atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| locked.map_or(Found::Busy, |locked| found(&locked))),
-        Reconcile::Keep { text, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| keep(&locked, &text)),
-        Reconcile::Choose { keep, file, backup, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| choose(&locked, keep, (file, backup))),
+        Cmd::Look { .. } => crate::atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| locked.map_or(Found::Busy, |locked| found(&locked))),
+        Cmd::Keep { text, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| keep(&locked, &text)),
+        Cmd::Choose { keep, file, backup, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| choose(&locked, keep, (file, backup))),
     };
-    vec![Msg::Backup { path, found: shrink(found, context.large) }]
+    vec![told(path, shrink(found, context.large))]
+}
+
+/// The answer of a command of a backup, which the root gives to the backups through the docs group
+/// (COMP-6).
+fn told(path: std::path::PathBuf, found: Found) -> Msg {
+    Msg::Docs(crate::core::docs::News::Backup { path, found })
 }
 
 /// The answer as the core gets it: a version larger than `large`, the budget of the windows of a
@@ -86,14 +99,14 @@ pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp, re
     };
     let (path, why) = paths.into_iter().find_map(|path| crate::atomic::backup_waits(&path).map(|why| (path, why)))?;
     let mut answers = vec![Msg::FileDone { op: op.clone(), result: Err(Refusal::Failed(why.to_string())) }];
-    answers.extend(reconcile(context, Reconcile::Look { path }));
+    answers.extend(reconcile(context, Cmd::Look { path }));
     Some(answers)
 }
 
 /// The answer to a write of `path` over a backup that waits: the two files (WRITE-26).
 pub(super) fn waits(path: &Path, locked: &Locked) -> Option<Msg> {
     let found = shrink(found(locked), crate::text::windows::BUDGET);
-    matches!(found, Found::Both(_)).then(|| Msg::Backup { path: path.to_path_buf(), found })
+    matches!(found, Found::Both(_)).then(|| told(path.to_path_buf(), found))
 }
 
 #[cfg(test)]

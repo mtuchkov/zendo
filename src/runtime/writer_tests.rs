@@ -33,7 +33,7 @@ impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
         let (path, body, base, new) = match command {
             Cmd::WriteNote { path, body, base, new, .. } => (path, body.to_string(), base, new),
-            Cmd::Reconcile(r) => (r.path().clone(), "reconcile".to_string(), None, false),
+            Cmd::Docs(crate::core::docs::Cmd::Conflicts(r)) => (r.path().clone(), "reconcile".to_string(), None, false),
             command => panic!("not a write of a document: {command:?}"),
         };
         self.new.lock().unwrap().push(new);
@@ -227,7 +227,7 @@ fn a_command_of_a_backup_waits_in_the_queue_of_its_path() {
     let path = Path::new("/r/a.md");
     writer.push(write(path, "held one", None));
     disk.started(1);
-    writer.push(Cmd::Reconcile(crate::core::app::conflicts::Reconcile::Look { path: path.into() }));
+    writer.push(Cmd::Docs(crate::core::docs::Cmd::Conflicts(crate::core::conflicts::Cmd::Look { path: path.into() })));
     writer.push(write(path, "two", Some("held one")));
     writer.push(write(path, "three", Some("two")));
     assert_eq!(writer.waiting(path), 2, "the command of the backup and the write after it wait for the write that runs");
@@ -248,7 +248,7 @@ fn a_command_of_a_backup_goes_behind_a_write_that_waits() {
     writer.push(write(path, "held one", None));
     disk.started(1);
     writer.push(write(path, "two", Some("held one")));
-    writer.push(Cmd::Reconcile(crate::core::app::conflicts::Reconcile::Look { path: path.into() }));
+    writer.push(Cmd::Docs(crate::core::docs::Cmd::Conflicts(crate::core::conflicts::Cmd::Look { path: path.into() })));
     writer.push(write(path, "three", Some("two")));
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));

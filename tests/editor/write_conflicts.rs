@@ -398,14 +398,14 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
     let path = root.join(A);
     std::fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
     outside_changes_first_line(&mut a, &root);
-    let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
+    let asked = a.docs.conflicts_view().words;
     assert!(asked.contains("a second version") && asked.contains("keeps it apart") && !asked.contains("keeps the text of zendo"), "{asked}");
     assert!(a.docs.writer().editor().dirty, "S74-23 (n2): the text of zendo is in no file: not saved");
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A older\n\nfirst\n"), "the version that the user chose");
     assert_eq!(a.docs.files().body_of(&path), Some("# A older\n\nfirst\n"), "S74-23 (n4): the library has the version that the user chose");
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo, kept apart");
-    let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
+    let asked = a.docs.conflicts_view().words;
     assert!(asked.contains("keeps the text of zendo"), "the question of the text of zendo: {asked}");
     assert!(asked.contains("keeps the version that you chose"), "S74-28 (M18): {asked}");
     let _ = std::fs::remove_dir_all(&root);
@@ -453,7 +453,7 @@ async fn edits_that_meet_the_version_that_stays_are_kept() {
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine too\n\nfirst\n"), "the text of zendo is kept");
     assert!(flash(&a).contains("meet the version that stays"), "{}", flash(&a));
-    let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
+    let asked = a.docs.conflicts_view().words;
     assert!(asked.contains("keeps the version that you chose"), "S74-28 (M13): {asked}");
     assert!(screen(&mut a).contains("two versions"));
     let _ = std::fs::remove_dir_all(&root);

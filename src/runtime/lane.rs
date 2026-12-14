@@ -24,7 +24,7 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::Write { file: Own::State, .. } => "the write of the state of zendo",
         Cmd::Write { file: Own::Logs, .. } => "the write of the undo history",
         Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } => "the write of a document",
-        Cmd::Reconcile(_) => "the choice of a version of a document",
+        Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
         Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } => "the write of the config",
         Cmd::Background(_) | Cmd::Log(_) => "the signals of the quit",

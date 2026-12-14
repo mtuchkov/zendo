@@ -231,7 +231,7 @@ impl Docs {
     /// of the library, after the moves of the same step.
     fn send_held(&mut self, (path, body, base): HeldWrite) -> Out {
         match loads::write(self, path, body, base) {
-            Out::Write { path, body, base, queued, new } => Out::Cmd(crate::core::app::Cmd::WriteNote { path, body, base: base.map(crate::core::app::BaseHash::shared), queued, new }),
+            Out::Write { path, body, base, queued, new } => Out::Cmd(crate::core::app::Cmd::WriteNote { path, body, base: base.map(crate::core::shared::BaseHash::shared), queued, new }),
             other => other,
         }
     }

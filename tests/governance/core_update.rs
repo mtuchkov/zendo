@@ -630,19 +630,19 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 61] = [
+    let named: [(&str, &str); 60] = [
         ("Agent", event),
         ("AgentGroup", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the board link sends its next command only after the answer of the last one, but for the last command at the quit; and the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1)"),
         ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once),
         ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
         ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),
-        ("Backup", change), ("Base", "the answer of git for the base window: matched by the checkout and the name that it names, a list of branches by the ticket of the open of the window, and a fetch by the last choice of the user (TICKET-1)"),
+        ("Base", "the answer of git for the base window: matched by the checkout and the name that it names, a list of branches by the ticket of the open of the window, and a fetch by the last choice of the user (TICKET-1)"),
         ("Clipboard", once),
         ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)"),
         ("ConfigSet", change),
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
         ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered),
-        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; and the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1)"),
+        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); and the end of a command of a backup, the end of a change that the core asked for, applied once"),
         ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
         ("Focus", input), ("FoldersListed", keyed),

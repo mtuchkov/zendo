@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use super::{Scan, Stamp};
-use crate::core::app::BaseHash;
+use crate::core::shared::BaseHash;
 use crate::text::windows::Edits;
 
 /// What the save of a draft did (DOC-31).
@@ -49,8 +49,18 @@ pub struct Waiting {
     pub kept: Option<Sized>,
 }
 
+impl Waiting {
+    /// The two files as the question of a backup shows them: the bytes and the hash of each, not
+    /// their text (A6W-110).
+    pub fn found(&self) -> crate::core::conflicts::Found {
+        use crate::core::conflicts::{Found, Version, Versions};
+        let version = |sized: &Option<Sized>| sized.as_ref().map_or(Version::Missing, |sized| Version::Large { len: sized.len, hash: sized.hash.clone() });
+        Found::Both(Versions { file: version(&self.file), backup: version(&self.kept) })
+    }
+}
+
 /// One of the two files of a backup that waits: its bytes, and the hash of its bytes, the hash that
-/// a choice of the user names (`Reconcile::Choose`, WRITE-29).
+/// a choice of the user names (`conflicts::Cmd::Choose`, WRITE-29).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sized {
     pub len: u64,

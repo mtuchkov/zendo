@@ -4,8 +4,9 @@
 //! writes (WRITE-29).
 use super::loads::said;
 use super::{Docs, Out};
-use crate::core::app::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
-use crate::core::app::{Cmd, Effect, FilesMsg, WritesMsg, WritesOut};
+use super::Cmd;
+use crate::core::app::{Effect, FilesMsg, WritesMsg, WritesOut};
+use crate::core::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
 
@@ -34,7 +35,8 @@ impl Docs {
 
     fn conflict_said(&mut self, out: ConflictsOut, at: DateTime<Local>) -> Vec<Out> {
         match out {
-            ConflictsOut::Ask(r) => vec![Out::Cmd(Cmd::Reconcile(r))],
+            ConflictsOut::Ask(r) => vec![Out::Do(Cmd::Conflicts(r))],
+            ConflictsOut::Explain { ticket, prompt } => vec![Out::Explain { ticket, prompt }],
             ConflictsOut::Hold(path) => {
                 self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: None });
                 // A text of zendo that waits and that no file holds is not saved (WRITE-3, S74-20).
@@ -169,7 +171,7 @@ impl Docs {
         let changes: Vec<_> = docs.filter_map(|path| self.files.text_of(&path).map(|text| (path, text))).collect();
         let mut said = Vec::new();
         for (path, text) in changes {
-            let meets = self.writer.unsaved_of(&path).filter(|(saved, own)| crate::core::app::conflicts::meet(saved, own, &text));
+            let meets = self.writer.unsaved_of(&path).filter(|(saved, own)| crate::text::merge3::meet(saved, own, &text));
             match meets {
                 Some((_, own)) => said.extend(self.keep_both(path, format!("{}\n", own.trim_end()), false)),
                 None => drop(crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path, text })),
@@ -185,7 +187,16 @@ impl Docs {
         let disk = self.files.body_of(&path).map(str::to_string);
         self.writes_update(WritesMsg::Hold { path: path.clone(), text: Some(own.clone()), disk });
         let outs = self.conflicts.update(ConflictsMsg::Keep { path, text: own, chosen });
-        outs.into_iter().filter_map(|out| if let ConflictsOut::Ask(r) = out { Some(Out::Cmd(Cmd::Reconcile(r))) } else { None }).collect()
+        let said = |out| match out {
+            ConflictsOut::Ask(r) => Some(Out::Do(Cmd::Conflicts(r))),
+            // The `WritesMsg::Hold` above holds the writes of the file already, with the text of
+            // zendo and what the disk has: the keep needs no second hold.
+            ConflictsOut::Hold(_) => None,
+            // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`); these
+            // cannot go to `conflict_said`, which needs `at`, which `loaded_into_editors` lacks (#282).
+            ConflictsOut::Done { .. } | ConflictsOut::Flash(_) | ConflictsOut::Unsaved(_) | ConflictsOut::Explain { .. } => None,
+        };
+        outs.into_iter().filter_map(said).collect()
     }
 }
 

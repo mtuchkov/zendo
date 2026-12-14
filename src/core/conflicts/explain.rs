@@ -41,27 +41,37 @@ pub(super) enum Explain {
 
 impl Conflicts {
     /// The user asks the agent `agent` about the question that shows: once while it runs or after
-    /// it told.
+    /// it told. A new question to the light model goes up with its ticket.
     pub(super) fn explain(&mut self, light: Light, agent: String) -> Vec<Out> {
-        let Some(path) = self.asking().map(|(path, _)| path.clone()) else { return Vec::new() };
+        let Some(path) = self.asking().map(|(path, _)| path.clone()) else {
+            return Vec::new();
+        };
         self.explains += 1;
         let ticket = self.explains;
         self.agent = agent;
-        let waiting = self.waiting.get_mut(&path).expect("the question that shows");
-        if !matches!(waiting.explain, Some(Explain::Asking(_) | Explain::Told(_))) {
-            waiting.explain = Some(match light {
-                Light::Ready => Explain::Asking(ticket),
-                Light::Checking => Explain::Checking,
-                Light::Missing => Explain::NoModel,
-            });
+        let waiting = self
+            .waiting
+            .get_mut(&path)
+            .expect("the question that shows");
+        if matches!(waiting.explain, Some(Explain::Asking(_) | Explain::Told(_))) {
+            return Vec::new();
         }
-        Vec::new()
+        waiting.explain = Some(match light {
+            Light::Ready => Explain::Asking(ticket),
+            Light::Checking => Explain::Checking,
+            Light::Missing => Explain::NoModel,
+        });
+        self.explain_ask()
+            .map(|(ticket, prompt)| Out::Explain { ticket, prompt })
+            .into_iter()
+            .collect()
     }
 
     /// The answer of the question with `ticket`; the answer of a question that waits no more, of
     /// a choice or of other versions, goes (TICKET-1).
     pub(super) fn explained(&mut self, ticket: u64, answer: Result<String, String>) -> Vec<Out> {
-        let asked = |w: &&mut Waiting| w.chosen.is_none() && w.explain == Some(Explain::Asking(ticket));
+        let asked =
+            |w: &&mut Waiting| w.chosen.is_none() && w.explain == Some(Explain::Asking(ticket));
         if let Some(waiting) = self.waiting.values_mut().find(asked) {
             waiting.explain = Some(match answer {
                 Ok(text) => told(&text),
@@ -72,26 +82,44 @@ impl Conflicts {
     }
 
     /// The ticket and the words of the question to the model that runs for the question that shows.
-    pub fn explain_ask(&self) -> Option<(u64, String)> {
+    pub(super) fn explain_ask(&self) -> Option<(u64, String)> {
         let (path, waiting) = self.asking()?;
-        let Some(Explain::Asking(ticket)) = waiting.explain else { return None };
+        let Some(Explain::Asking(ticket)) = waiting.explain else {
+            return None;
+        };
         let versions = waiting.versions.as_ref()?;
-        let (file, backup) = (versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or(""));
-        Some((ticket, prompt(&name(path), &rows(&waiting.lost).into_iter().map(|(_, row)| row).collect::<Vec<_>>(), file, backup)))
+        let (file, backup) = (
+            versions.file.text().unwrap_or(""),
+            versions.backup.text().unwrap_or(""),
+        );
+        Some((
+            ticket,
+            prompt(
+                &name(path),
+                &rows(&waiting.lost)
+                    .into_iter()
+                    .map(|(_, row)| row)
+                    .collect::<Vec<_>>(),
+                file,
+                backup,
+            ),
+        ))
     }
 
     /// What the agent says about the lost changes of the question that shows, or why it says
     /// nothing, with its name `agent` (CODEXCLI-4): the question shows it over its button
     /// (WRITE-20).
-    pub fn explanation(&self) -> Option<String> {
+    pub(super) fn explanation(&self) -> Option<String> {
         let (_, waiting) = self.asking()?;
         Some(words(waiting.explain.as_ref()?, &self.agent))
     }
 
     /// The question that shows has changes that it loses, and the agent neither explains them now
     /// nor told: its button asks (WRITE-20).
-    pub fn can_explain(&self) -> bool {
-        self.asking().is_some_and(|(_, w)| !w.lost.is_empty() && !matches!(w.explain, Some(Explain::Asking(_) | Explain::Told(_))))
+    pub(super) fn can_explain(&self) -> bool {
+        self.asking().is_some_and(|(_, w)| {
+            !w.lost.is_empty() && !matches!(w.explain, Some(Explain::Asking(_) | Explain::Told(_)))
+        })
     }
 }
 
@@ -100,9 +128,15 @@ fn words(explain: &Explain, agent: &str) -> String {
     match explain {
         Explain::Asking(_) => format!("{agent} explains the lost changes…"),
         Explain::Told(text) => format!("{agent}: {text}"),
-        Explain::Checking => format!("zendo still checks the light model of {agent}: try again in a moment."),
-        Explain::NoModel => format!("zendo has no light model of {agent} to explain the changes: `zendo doctor` tells why."),
-        Explain::Failed(why) => format!("{agent} could not explain the changes ({why}): try again."),
+        Explain::Checking => {
+            format!("zendo still checks the light model of {agent}: try again in a moment.")
+        }
+        Explain::NoModel => format!(
+            "zendo has no light model of {agent} to explain the changes: `zendo doctor` tells why."
+        ),
+        Explain::Failed(why) => {
+            format!("{agent} could not explain the changes ({why}): try again.")
+        }
     }
 }
 
@@ -110,7 +144,9 @@ fn words(explain: &Explain, agent: &str) -> String {
 /// white space and takes a cell, is no answer, and the button asks again (A7R-22, A7R-40). A
 /// control char has no width.
 fn told(text: &str) -> Explain {
-    let visible = |c: char| !c.is_whitespace() && unicode_width::UnicodeWidthChar::width(c).is_some_and(|w| w > 0);
+    let visible = |c: char| {
+        !c.is_whitespace() && unicode_width::UnicodeWidthChar::width(c).is_some_and(|w| w > 0)
+    };
     let (kept, cut) = kept(text, ANSWER_CELLS);
     if !kept.chars().any(visible) {
         return Explain::Failed("it gave no answer".into());

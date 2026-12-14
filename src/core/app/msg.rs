@@ -65,8 +65,6 @@ pub enum Msg {
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
     WatchLimit(crate::core::watch_limit::Msg),
-    /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
-    Backup { path: PathBuf, found: crate::core::app::conflicts::Found },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
     NotePlaced { asked: PathBuf, at: PathBuf },
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside

@@ -78,9 +78,9 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
-            use crate::core::app::conflicts::{Found, Version, Versions};
+            use crate::core::conflicts::{Found, Version, Versions};
             let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
-            return vec![Msg::Backup { path, found: Found::Both(versions) }];
+            return vec![Msg::Docs(crate::core::docs::News::Backup { path, found: Found::Both(versions) })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}
@@ -1128,8 +1128,8 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     executor.drain(&mut answers, |answer| crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c))).await;
     quit(&mut app, &executor);
     assert!(!app.quit);
-    let found = crate::core::app::conflicts::Found::Failed("no room".into());
-    drop(crate::core::app::step::update(&mut app, Msg::Backup { path: PathBuf::from("/exit/p15-bk-2.md"), found }, crate::runtime::clock::now()));
+    let found = crate::core::conflicts::Found::Failed("no room".into());
+    drop(crate::core::app::step::update(&mut app, Msg::Docs(crate::core::docs::News::Backup { path: PathBuf::from("/exit/p15-bk-2.md"), found }), crate::runtime::clock::now()));
     let said = app.status.view().said.unwrap_or_default();
     assert!(said.contains("p15-bk-2.md") && said.contains("zendo stays open"), "{said}");
 }

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::atomic::{backup_of, disk};
-use crate::core::app::conflicts::{Found, Reconcile, Side};
+use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::app::{Cmd, Msg};
 use crate::core::docs::large::Scan;
 use crate::runtime::perform::{Context, perform};
@@ -167,9 +167,9 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
     assert!(!shown.contains("line 1") && !shown.contains("theirs\n"), "no text: {shown}");
     let mut context = Context::new(folder);
     context.locks = locks;
-    let choose = Reconcile::Choose { path: path.clone(), keep: Side::Backup, file: Some(file.hash), backup: Some(kept.hash) };
-    match &perform(Cmd::Reconcile(choose), &context)[..] {
-        [Msg::Backup { found: Found::Chosen(Side::Backup), .. }] => {}
+    let choose = BackupCmd::Choose { path: path.clone(), keep: Side::Backup, file: Some(file.hash), backup: Some(kept.hash) };
+    match &perform(Cmd::Docs(crate::core::docs::Cmd::Conflicts(choose)), &context)[..] {
+        [Msg::Docs(crate::core::docs::News::Backup { found: Found::Chosen(Side::Backup), .. })] => {}
         other => panic!("the choice is not on the disk: {other:?}"),
     }
     assert_eq!(fs::read_to_string(&path).unwrap(), "theirs\n");

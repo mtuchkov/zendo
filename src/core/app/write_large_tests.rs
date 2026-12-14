@@ -262,8 +262,9 @@ fn a_waiting_backup_asks_its_question_without_the_texts() {
     let sized = |len: u64| Some(Sized { len, hash: crate::core::app::BaseHash::of_bytes(&len.to_le_bytes()) });
     let waiting = Waiting { path: PathBuf::from("/r/big.log"), backup: PathBuf::from("/r/big.log~~"), file: sized(240_000), kept: sized(239_000) };
     step(&mut app, told(written, Saved::Waits(waiting)));
-    let (path, words) = app.docs.conflicts().shown().expect("the question shows");
-    assert_eq!(path, std::path::Path::new("/r/big.log"));
+    let view = app.docs.conflicts_view();
+    let (shows, name, words) = (view.shows, view.name, view.words);
+    assert!(shows && name == "big.log", "the question of /r/big.log shows: {name}");
     assert!(words.contains("240000 bytes"), "{words}");
     assert!(app.docs.large().writing().unwrap().unsaved(), "the edits stay");
 }
