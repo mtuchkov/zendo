@@ -15,7 +15,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
             crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
             crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
             crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
-            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().clone())) }),
+            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().view())) }),
             // The callers of the writes and of the fields read them (`writes`, `field_key`).
             crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Tabs(_) => {}
             crate::core::docs::Out::Write { path, body, base, queued, new } => cmds.push(Cmd::WriteNote { path, body, base: base.map(BaseHash::shared), queued, new }),
@@ -112,7 +112,7 @@ fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);
-    docs_msg(app, cmds, crate::core::docs::Msg::Logs(crate::core::app::LogsMsg::Remove(key.clone())));
+    docs_msg(app, cmds, crate::core::docs::Msg::Logs(crate::core::logs::Msg::Remove(key.clone())));
     crate::core::app::cmd::save_state(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
     crate::core::app::info::scan_tree(app, cmds);
@@ -165,7 +165,7 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
         app.state.files.insert(nk.clone(), facts);
         crate::core::app::cmd::save_state(app, cmds);
     }
-    docs_msg(app, cmds, crate::core::docs::Msg::Logs(crate::core::app::LogsMsg::Rename { old: ok.clone(), new: nk.clone() }));
+    docs_msg(app, cmds, crate::core::docs::Msg::Logs(crate::core::logs::Msg::Rename { old: ok.clone(), new: nk.clone() }));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));
 }
 
