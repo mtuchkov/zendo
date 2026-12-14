@@ -226,6 +226,37 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
     done(&root, &mut a);
 }
 
+// ATTN-13: the end of the answer of a fork that the user does not see blinks the button of its
+// parent while the chat of the parent is not on the screen, then the tab of the fork while it is;
+// the open tab of the fork ends the blink.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
+    let (root, mut a) = app_here("attn-fork");
+    let fork = zendo::board::ids::fork(0, 0);
+    let key = zendo::core::side_chats::fork_key(fork);
+    let sides = |msg| zendo::core::agent::Msg::Sides(msg);
+    a.agent_msg(sides(zendo::core::side_chats::Msg::OpenFork { session: 0, id: fork, show: false }));
+    chat_on(&mut a, 1);
+    let t = *zendo::core::app::info::theme(&a);
+    // The end comes at a time of the messages, and each frame is drawn 1 s after it: the shade
+    // does not depend on the clock.
+    let at = a.now();
+    a.send_at(zendo::core::app::Msg::Agent(Event::TurnEnd { key: key.clone(), stop: "end_turn".into() }), at);
+    let peak = at.instant + Duration::from_secs(1);
+    // A frame of the loop first: the frame at a fixed time draws in the size that it has.
+    frame(&mut a, 160, 40);
+    assert_ne!(button_bg_at(&mut a, " F6", peak), t.acc3, "the button of the parent blinks");
+    chat_on(&mut a, 0);
+    a.tick();
+    assert_eq!(button_bg_at(&mut a, " F6", peak), t.acc3, "the chat of the parent shows: its button does not blink");
+    assert_ne!(button_bg_at(&mut a, " 0-0", peak), t.acc2, "the tab of the fork blinks");
+    a.agent_msg(sides(zendo::core::side_chats::Msg::Show { session: 0, key: Some(key) }));
+    a.tick();
+    assert!(!a.attention.blinking(), "the user sees the fork");
+    assert_eq!(button_bg_at(&mut a, " 0-0", peak), t.acc, "the tab shows, in the accent color");
+    done(&root, &mut a);
+}
+
 // ATTN-7, ATTN-8, ATTN-1: the sound button right of the branch name turns the sound off and on, and
 // saves the setting; without sound, the end of a turn only blinks.
 #[tokio::test(flavor = "multi_thread")]

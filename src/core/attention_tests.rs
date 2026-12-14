@@ -127,3 +127,48 @@ fn a_slot_past_the_count_calls_and_does_not_blink() {
     });
     assert_eq!((at.since(fork), at.blinking()), (None, false));
 }
+
+// COMP-4, ATTN-13: the end of the turn of a fork that the user does not see blinks through the
+// slot of its parent, not through a slot of its own: the fork blinks from its first end, the
+// slots blink as before, and the fork stops when the parent says that the user sees it or that it
+// closed. A parent past the slots gets no blink.
+#[test]
+fn a_fork_blinks_through_the_slot_of_its_parent() {
+    let (mut at, now) = (attention(), Instant::now());
+    let fork = crate::board::ids::fork(0, 0);
+    let later = now + std::time::Duration::from_secs(1);
+    assert_eq!(
+        at.update(Msg::Fork {
+            fork,
+            parent: 0,
+            at: now
+        }),
+        []
+    );
+    at.update(Msg::Fork {
+        fork,
+        parent: 0,
+        at: later,
+    });
+    assert_eq!(
+        (at.fork_since(fork), at.forks_since(0)),
+        (Some(now), Some(now))
+    );
+    assert_eq!(
+        (at.forks_since(1), at.blinks().count(), at.blinking()),
+        (None, 0, true),
+        "no slot of its own, and the screen moves"
+    );
+    at.update(Msg::ForksSeen(vec![fork]));
+    assert_eq!((at.fork_since(fork), at.blinking()), (None, false));
+    at.update(Msg::Fork {
+        fork,
+        parent: SLOTS,
+        at: now,
+    });
+    assert_eq!(
+        (at.forks().count(), at.blinking()),
+        (0, false),
+        "no new slot"
+    );
+}

@@ -183,7 +183,7 @@ fn switch(t: &Theme, on: bool) -> Style {
 /// The right of the top line: the sessions that blink while their buttons are not on the screen
 /// (ATTN-10), the music button (LOFI-10), and the sound button (ATTN-7). Returns its width.
 fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
-    let chips: Vec<usize> = if fr.session_buttons.is_empty() { app.attention.blinks().collect() } else { Vec::new() };
+    let chips: Vec<usize> = if fr.session_buttons.is_empty() { crate::core::app::attention::blinks(app) } else { Vec::new() };
     let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= crate::core::app::SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
     let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();
     pieces.push((MUSIC.into(), switch(t, app.music.state() == crate::music::State::Plays)));
