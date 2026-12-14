@@ -1,6 +1,6 @@
+use super::SessionMsg as Msg;
 use super::saved::Saved;
 use super::*;
-use super::SessionMsg as Msg;
 
 /// The message changed the tabs.
 fn did(t: &mut Tabs, msg: Msg) -> bool {
@@ -9,13 +9,29 @@ fn did(t: &mut Tabs, msg: Msg) -> bool {
 
 /// The place where back goes from `here`, with no document gone.
 fn back(t: &mut Tabs, here: Option<LastDoc>) -> Option<LastDoc> {
-    if let Out::Went(went) = t.update(Msg::Go { forward: false, here, gone: Default::default() }) { went.to.map(|v| v.place) } else { None }
+    if let Out::Went(went) = t.update(Msg::Go {
+        forward: false,
+        here,
+        gone: Default::default(),
+    }) {
+        went.to.map(|v| v.place)
+    } else {
+        None
+    }
 }
 
 /// A move of the history from `from` to the line `line`, from 1, of `to`.
 fn go_to(t: &mut Tabs, from: LastDoc, to: &str, line: u32) {
-    let to = LastDoc { path: to.into(), text: Some((line as usize - 1, 0)), ..LastDoc::default() };
-    t.update(Msg::Move { from: Some(from), to, landed: Some(line) });
+    let to = LastDoc {
+        path: to.into(),
+        text: Some((line as usize - 1, 0)),
+        ..LastDoc::default()
+    };
+    t.update(Msg::Move {
+        from: Some(from),
+        to,
+        landed: Some(line),
+    });
 }
 
 /// The tabs after the state file kept them and a start read them.
@@ -25,7 +41,10 @@ fn restarted(t: &Tabs) -> Tabs {
 }
 
 fn doc(p: &str) -> LastDoc {
-    LastDoc { path: p.into(), ..LastDoc::default() }
+    LastDoc {
+        path: p.into(),
+        ..LastDoc::default()
+    }
 }
 
 fn paths(t: &Tabs) -> Vec<&str> {
@@ -33,7 +52,11 @@ fn paths(t: &Tabs) -> Vec<&str> {
 }
 
 fn tabs(ps: &[&str], active: usize) -> Tabs {
-    Tabs { docs: ps.iter().map(|p| doc(p)).collect(), active, ..Tabs::default() }
+    Tabs {
+        docs: ps.iter().map(|p| doc(p)).collect(),
+        active,
+        ..Tabs::default()
+    }
 }
 
 #[test]
@@ -42,7 +65,13 @@ fn the_open_document_is_the_active_tab() {
     let mut t = Tabs::default();
     t.update(Msg::Sync(doc("a.md")));
     assert_eq!((paths(&t), t.active), (vec!["a.md"], 0));
-    t.update(Msg::Sync(LastDoc { path: "b.md".into(), scroll: 3, row: 5, col: 1, ..LastDoc::default() }));
+    t.update(Msg::Sync(LastDoc {
+        path: "b.md".into(),
+        scroll: 3,
+        row: 5,
+        col: 1,
+        ..LastDoc::default()
+    }));
     assert_eq!(paths(&t), vec!["b.md"]);
     assert_eq!(t.active().map(|d| d.row), Some(5));
 }
@@ -92,7 +121,10 @@ fn close_shows_the_neighbour_and_keeps_the_last_tab() {
 fn a_rename_changes_each_tab_of_the_file() {
     // TABS-14
     let mut t = tabs(&["a", "b", "a"], 0);
-    t.update(Msg::Rename { old: "a".into(), new: "z".into() });
+    t.update(Msg::Rename {
+        old: "a".into(),
+        new: "z".into(),
+    });
     assert_eq!(paths(&t), vec!["z", "b", "z"]);
 }
 
@@ -110,12 +142,20 @@ fn the_history_goes_back_one_step_at_a_time_and_stays() {
     // JUMP-2, JUMP-4, HIST-3, HIST-6: the button stands at the line of the last move that is left,
     // and the history stays after a restart, with the tabs.
     let mut t = tabs(&["a"], 0);
-    let at = |row| LastDoc { path: "a".into(), row, ..LastDoc::default() };
+    let at = |row| LastDoc {
+        path: "a".into(),
+        row,
+        ..LastDoc::default()
+    };
     go_to(&mut t, at(1), "a", 10);
     go_to(&mut t, at(9), "a", 20);
     assert_eq!(t.history().landing("a"), Some(20));
     let kept = restarted(&t);
-    assert_eq!(kept.history(), t.history(), "the history stays after a restart");
+    assert_eq!(
+        kept.history(),
+        t.history(),
+        "the history stays after a restart"
+    );
     assert_eq!(back(&mut t, Some(at(19))).map(|d| d.row), Some(9));
     assert_eq!(t.history().landing("a"), Some(10));
     assert!(t.history().landing("b").is_none());
@@ -126,15 +166,43 @@ fn a_rename_changes_the_places_of_the_history() {
     // HIST-8, TABS-14 (B4B-223, B4B-244): the places of a file, and of a file in a renamed folder,
     // follow the rename; a folder `docs/fx` beside it keeps its name.
     let mut t = tabs(&["a"], 0);
-    go_to(&mut t, LastDoc { path: "a".into(), ..LastDoc::default() }, "a", 4);
-    t.update(Msg::Rename { old: "a".into(), new: "z".into() });
+    go_to(
+        &mut t,
+        LastDoc {
+            path: "a".into(),
+            ..LastDoc::default()
+        },
+        "a",
+        4,
+    );
+    t.update(Msg::Rename {
+        old: "a".into(),
+        new: "z".into(),
+    });
     assert_eq!(t.history().landing("z"), Some(4));
     let mut t = Tabs::default();
-    go_to(&mut t, LastDoc { path: "docs/fx/a.md".into(), ..LastDoc::default() }, "docs/f/a.md", 10);
-    t.update(Msg::Rename { old: "docs/f".into(), new: "docs/g".into() });
-    assert!(t.history().landing("docs/f/a.md").is_none(), "the old name has no way back");
+    go_to(
+        &mut t,
+        LastDoc {
+            path: "docs/fx/a.md".into(),
+            ..LastDoc::default()
+        },
+        "docs/f/a.md",
+        10,
+    );
+    t.update(Msg::Rename {
+        old: "docs/f".into(),
+        new: "docs/g".into(),
+    });
+    assert!(
+        t.history().landing("docs/f/a.md").is_none(),
+        "the old name has no way back"
+    );
     assert_eq!(t.history().landing("docs/g/a.md"), Some(10));
-    assert_eq!(back(&mut t, None).map(|d| d.path), Some("docs/fx/a.md".to_string()));
+    assert_eq!(
+        back(&mut t, None).map(|d| d.path),
+        Some("docs/fx/a.md".to_string())
+    );
 }
 
 #[test]
@@ -151,7 +219,11 @@ fn a_thirteenth_tab_closes_the_tab_unused_the_longest() {
     did(&mut t, Msg::Show(11));
     assert!(did(&mut t, Msg::Open("new".into())));
     assert_eq!(t.docs.len(), 12);
-    assert!(!paths(&t).contains(&"d1"), "d1 was unused the longest: {:?}", paths(&t));
+    assert!(
+        !paths(&t).contains(&"d1"),
+        "d1 was unused the longest: {:?}",
+        paths(&t)
+    );
     assert!(paths(&t).contains(&"d0") && paths(&t).contains(&"d11"));
     assert_eq!(t.active().map(|d| d.path.as_str()), Some("new"));
 }
@@ -159,7 +231,8 @@ fn a_thirteenth_tab_closes_the_tab_unused_the_longest() {
 #[test]
 fn tabs_of_an_older_state_file_have_no_use_times() {
     // TABS-13, TABS-17: a state file without the use times still opens and closes tabs.
-    let saved: Saved = serde_json::from_str(r#"{"docs":[{"path":"a"},{"path":"b"}],"active":1}"#).unwrap();
+    let saved: Saved =
+        serde_json::from_str(r#"{"docs":[{"path":"a"},{"path":"b"}],"active":1}"#).unwrap();
     let mut t = Tabs::from(&saved);
     for i in 0..11 {
         did(&mut t, Msg::Open(format!("n{i}")));
@@ -211,7 +284,10 @@ fn a_tab_closes_by_its_index() {
     // closes as `close` does; the last tab stays.
     let mut t = tabs(&["a", "b", "c"], 2);
     assert!(did(&mut t, Msg::CloseAt(0)));
-    assert_eq!((paths(&t), t.active().map(|d| d.path.as_str())), (vec!["b", "c"], Some("c")));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["b", "c"], Some("c"))
+    );
     assert!(did(&mut t, Msg::CloseAt(1)));
     assert_eq!((paths(&t), t.active), (vec!["b"], 0));
     assert!(!did(&mut t, Msg::CloseAt(0)), "the last tab stays");
@@ -232,13 +308,27 @@ fn a_definition_in_another_tab_leads_back_to_the_tab_of_the_name() {
     // NAV-3, HIST-3, HIST-8: back from the document of a definition leads to the place of the name
     // in another document, one step at a time, and follows a rename of either document.
     let mut t = tabs(&["src/main.rs", "src/store.rs"], 1);
-    let from = LastDoc { path: "src/main.rs".into(), row: 3, col: 8, ..LastDoc::default() };
+    let from = LastDoc {
+        path: "src/main.rs".into(),
+        row: 3,
+        col: 8,
+        ..LastDoc::default()
+    };
     go_to(&mut t, from, "src/store.rs", 7);
     assert_eq!(t.history().landing("src/store.rs"), Some(7));
-    assert!(t.history().landing("src/main.rs").is_none(), "the button stands in the document of the definition");
-    t.update(Msg::Rename { old: "src/main.rs".into(), new: "src/app.rs".into() });
+    assert!(
+        t.history().landing("src/main.rs").is_none(),
+        "the button stands in the document of the definition"
+    );
+    t.update(Msg::Rename {
+        old: "src/main.rs".into(),
+        new: "src/app.rs".into(),
+    });
     let place = back(&mut t, None).expect("the way back");
-    assert_eq!((place.path.as_str(), place.row, place.col), ("src/app.rs", 3, 8));
+    assert_eq!(
+        (place.path.as_str(), place.row, place.col),
+        ("src/app.rs", 3, 8)
+    );
     assert!(back(&mut t, None).is_none());
 }
 
@@ -247,6 +337,12 @@ fn the_view_gives_the_paths_and_the_active_tab() {
     // TABS-5, TABS-12: what the tab row draws: the path of each tab, and the active one, within
     // the tabs.
     let t = tabs(&["a.md", "b.md"], 5);
-    assert_eq!(t.view(), View { paths: vec!["a.md".into(), "b.md".into()], active: 1 });
+    assert_eq!(
+        t.view(),
+        View {
+            paths: vec!["a.md".into(), "b.md".into()],
+            active: 1
+        }
+    );
     assert_eq!(Tabs::default().view(), View::default());
 }

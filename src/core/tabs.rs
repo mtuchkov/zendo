@@ -42,7 +42,11 @@ pub enum Msg {
     Loaded(std::collections::BTreeMap<usize, saved::Saved>),
     /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
     /// file, follow it (TABS-14).
-    Renamed { old: String, new: String, sessions: Vec<usize> },
+    Renamed {
+        old: String,
+        new: String,
+        sessions: Vec<usize>,
+    },
     /// What the runtime tells the tabs (COMP-6).
     News(News),
 }
@@ -53,7 +57,13 @@ pub enum News {
     /// The facts of the disk of each of `files`, the answer to the question `ticket` of the tabs
     /// of agent session `session`, and the files of the rules of git that they depend on, there or
     /// not; a session with no tabs takes nothing (TABS-21, TABS-22).
-    Whose { session: usize, ticket: crate::core::shared::Ticket, files: whose::Files, facts: Vec<whose::Facts>, rules: Vec<std::path::PathBuf> },
+    Whose {
+        session: usize,
+        ticket: crate::core::shared::Ticket,
+        files: whose::Files,
+        facts: Vec<whose::Facts>,
+        rules: Vec<std::path::PathBuf>,
+    },
 }
 
 /// A message of the tabs of one session.
@@ -74,11 +84,22 @@ pub enum SessionMsg {
     CloseAt(usize),
     /// A move of the history from the place `from` that the user leaves to the place `to`, with
     /// the back button at the line `landed` (HIST-2, JUMP-1).
-    Move { from: Option<LastDoc>, to: LastDoc, landed: Option<u32> },
+    Move {
+        from: Option<LastDoc>,
+        to: LastDoc,
+        landed: Option<u32>,
+    },
     /// Back, or forward, from the place `here`, past the documents of `gone` (HIST-3, HIST-7).
-    Go { forward: bool, here: Option<LastDoc>, gone: BTreeSet<String> },
+    Go {
+        forward: bool,
+        here: Option<LastDoc>,
+        gone: BTreeSet<String>,
+    },
     /// A rename or a move in zendo (TABS-14).
-    Rename { old: String, new: String },
+    Rename {
+        old: String,
+        new: String,
+    },
     /// A message of whose files the tabs show (TABS-21, TABS-22).
     Whose(whose::Msg),
 }
@@ -94,14 +115,20 @@ pub enum Out {
     Went(Went),
     /// Ask the runtime whose files the tabs show with `ask`, and cancel the older question that
     /// it makes old (TABS-21, TABS-22, TICKET-6).
-    Ask { ask: Cmd, replaced: Option<crate::core::shared::Ticket> },
+    Ask {
+        ask: Cmd,
+        replaced: Option<crate::core::shared::Ticket>,
+    },
 }
 
 /// A command of the tabs, which the runtime does (COMP-6).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cmd {
     /// Tell whose file each tab of `files` shows: the question `ticket` (TABS-21, TABS-22).
-    Whose { ticket: crate::core::shared::Ticket, files: whose::Files },
+    Whose {
+        ticket: crate::core::shared::Ticket,
+        files: whose::Files,
+    },
 }
 
 /// What the tab row draws of the tabs: the path of each tab, and the active one (TABS-5, TABS-12).
@@ -127,19 +154,39 @@ impl Tabs {
                 self.history.moved(from, to, landed);
                 false
             }
-            SessionMsg::Go { forward, here, gone } => return Out::Went(self.history.step(forward, here.as_ref(), |p| gone.contains(p))),
+            SessionMsg::Go {
+                forward,
+                here,
+                gone,
+            } => {
+                return Out::Went(
+                    self.history
+                        .step(forward, here.as_ref(), |p| gone.contains(p)),
+                );
+            }
             SessionMsg::Rename { old, new } => {
                 self.rename(&old, &new);
                 false
             }
-            SessionMsg::Whose(msg) => return self.whose.update(msg).map_or(Out::Same, |(ticket, replaced, files)| Out::Ask { ask: Cmd::Whose { ticket, files }, replaced }),
+            SessionMsg::Whose(msg) => {
+                return self
+                    .whose
+                    .update(msg)
+                    .map_or(Out::Same, |(ticket, replaced, files)| Out::Ask {
+                        ask: Cmd::Whose { ticket, files },
+                        replaced,
+                    });
+            }
         };
         if changed { Out::Changed } else { Out::Same }
     }
 
     /// What the tab row draws: the path of each tab, and the active one (TABS-5, TABS-12).
     pub fn view(&self) -> View {
-        View { paths: self.docs.iter().map(|d| d.path.clone()).collect(), active: self.index() }
+        View {
+            paths: self.docs.iter().map(|d| d.path.clone()).collect(),
+            active: self.index(),
+        }
     }
 
     /// The navigation history of the session (HIST-1).
@@ -172,7 +219,12 @@ impl Tabs {
     fn sync(&mut self, doc: &LastDoc) {
         self.dedupe();
         self.active = self.index();
-        if let Some(i) = self.docs.iter().position(|d| d.path == doc.path).filter(|i| *i != self.active) {
+        if let Some(i) = self
+            .docs
+            .iter()
+            .position(|d| d.path == doc.path)
+            .filter(|i| *i != self.active)
+        {
             self.active = i;
             self.touch();
         }
@@ -191,7 +243,11 @@ impl Tabs {
         self.used.resize(self.docs.len(), 0);
         let active = self.docs.get(self.index()).map(|d| d.path.clone());
         let mut seen = std::collections::BTreeSet::new();
-        let keep: Vec<bool> = self.docs.iter().map(|d| seen.insert(d.path.clone())).collect();
+        let keep: Vec<bool> = self
+            .docs
+            .iter()
+            .map(|d| seen.insert(d.path.clone()))
+            .collect();
         if keep.iter().all(|k| *k) {
             return;
         }
@@ -199,7 +255,9 @@ impl Tabs {
         self.docs.retain(|_| *k.next().unwrap_or(&true));
         let mut k = keep.iter();
         self.used.retain(|_| *k.next().unwrap_or(&true));
-        self.active = active.and_then(|p| self.docs.iter().position(|d| d.path == p)).unwrap_or(0);
+        self.active = active
+            .and_then(|p| self.docs.iter().position(|d| d.path == p))
+            .unwrap_or(0);
     }
 
     /// The active tab was made active now (TABS-17). A state file without use times gets them.
@@ -231,8 +289,18 @@ impl Tabs {
             return false;
         }
         self.used.resize(self.docs.len(), 0);
-        let at = if self.docs.is_empty() { 0 } else { self.index() + 1 };
-        self.docs.insert(at, LastDoc { path: path.to_string(), ..LastDoc::default() });
+        let at = if self.docs.is_empty() {
+            0
+        } else {
+            self.index() + 1
+        };
+        self.docs.insert(
+            at,
+            LastDoc {
+                path: path.to_string(),
+                ..LastDoc::default()
+            },
+        );
         self.used.insert(at, 0);
         self.active = at;
         self.touch();
@@ -246,7 +314,12 @@ impl Tabs {
     /// Close the tab that was active the longest time ago, never the active one (TABS-17).
     fn evict(&mut self) {
         let active = self.index();
-        let Some(i) = (0..self.docs.len()).filter(|i| *i != active).min_by_key(|i| self.used[*i]) else { return };
+        let Some(i) = (0..self.docs.len())
+            .filter(|i| *i != active)
+            .min_by_key(|i| self.used[*i])
+        else {
+            return;
+        };
         self.docs.remove(i);
         self.used.remove(i);
         if i < active {
@@ -298,7 +371,9 @@ impl Tabs {
 
     /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223).
     fn rename(&mut self, old: &str, new: &str) {
-        self.docs.iter_mut().for_each(|d| d.path = renamed(&d.path, old, new));
+        self.docs
+            .iter_mut()
+            .for_each(|d| d.path = renamed(&d.path, old, new));
         // The places of the history follow the rename too (HIST-8).
         self.history.rename(old, new);
     }
