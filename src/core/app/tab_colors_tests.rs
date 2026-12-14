@@ -34,3 +34,31 @@ fn replaced_tabs_cancel_their_question() {
     let cancelled = cmds.into_vec().into_iter().any(|c| matches!(c, Cmd::Cancel(crate::core::app::Task::TabsWhose(0), t) if t == ticket));
     assert!(cancelled, "the question of the tabs that went is cancelled");
 }
+
+// TICKET-6, TABS-21, COMP-6: when the tabs show other files, the root sends the cancel of the old
+// question and then the new question of the docs group with its own commands, not after them.
+#[test]
+fn a_new_question_of_the_colors_cancels_the_old_one_first() {
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.root = PathBuf::from("/r");
+    crate::core::app::new::start_has_disk(&mut app, &mut Commands::default());
+    let session = app.state.session;
+    let open = |app: &mut App, path: &str| {
+        let msg = crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Of { session, msg: crate::core::tabs::SessionMsg::Open(path.into()) });
+        drop(crate::core::app::docs_calls::docs_update(app, &mut Commands::default(), msg));
+    };
+    let asked = |cmds: &[Cmd]| cmds.iter().find_map(|c| if let Cmd::Docs(crate::core::docs::Cmd::Tabs { ask: crate::core::tabs::Cmd::Whose { ticket, .. }, .. }) = c { Some(*ticket) } else { None });
+    open(&mut app, "a.md");
+    let mut cmds = Commands::default();
+    follow_whose(&mut app, &mut cmds);
+    let first = asked(&cmds.root).expect("the first question");
+    open(&mut app, "b.md");
+    let mut cmds = Commands::default();
+    follow_whose(&mut app, &mut cmds);
+    let second = asked(&cmds.root).expect("the second question, with the commands of the root");
+    let at = |want: &dyn Fn(&Cmd) -> bool| cmds.root.iter().position(want);
+    let cancel = at(&|c| matches!(c, Cmd::Cancel(crate::core::app::Task::TabsWhose(s), t) if *s == session && *t == first));
+    let question = at(&|c| matches!(c, Cmd::Docs(crate::core::docs::Cmd::Tabs { session: s, .. }) if *s == session));
+    assert!(second != first && cancel.is_some() && cancel < question, "{:?}", cmds.root);
+    assert!(!cmds.files.iter().any(|c| matches!(c, Cmd::Docs(_))), "no question waits for the commands of the root");
+}

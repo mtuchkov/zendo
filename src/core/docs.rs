@@ -123,7 +123,9 @@ pub enum Out {
     /// What the large documents tell: a command, a cancel or words, which the root turns into its
     /// own (COMP-3).
     Large(large::Out),
-    /// A command of a child, which goes to the runtime after the commands of the root.
+    /// A command of a child, which goes to the runtime after the commands of the root; the root
+    /// may send one with its own commands, as `colors::whose_said` sends the question of the tabs
+    /// right after the cancel of the old one.
     Do(Cmd),
     /// Cancel the question `ticket` of the tabs of agent session `session`, which a newer one
     /// makes old (TICKET-6).
