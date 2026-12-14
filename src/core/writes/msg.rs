@@ -104,7 +104,12 @@ pub enum Out {
     /// The runtime wrote the file: the steps that waited for the writes go on now.
     Go(Vec<AfterWrite>),
     /// The write of `path` failed with `error`: its text waits for one more try (WRITE-3).
-    Failed { path: PathBuf, error: String },
+    /// `stopped`: an exit stopped once for this text already, so another one does not (S76-3).
+    Failed {
+        path: PathBuf,
+        error: String,
+        stopped: bool,
+    },
     /// The text of the model merged with the change outside.
     Merged(String),
     /// The change outside meets the text of the model `0`, which stays for the backup (WRITE-18).
@@ -193,8 +198,13 @@ impl Writes {
                 path,
                 result: Err(error),
             } => {
+                let stopped = self.stopped_for(&path);
                 self.failed(&path);
-                vec![Out::Failed { path, error }]
+                vec![Out::Failed {
+                    path,
+                    error,
+                    stopped,
+                }]
             }
             News::Ended { path, done } => self.ended(&path, done),
             News::Outside { path, disk } => {

@@ -369,6 +369,8 @@ fn the_news_of_the_writes_go_to_the_writes() {
     use crate::core::writes::News as Told;
     let (mut d, at) = (Docs::default(), chrono::Local::now());
     let path = PathBuf::from("/r/docs/notes/a.md");
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "a".into(), path: path.clone() });
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
     d.update(Msg::Write { path: path.clone(), body: "a\n".into(), at, new: false });
     d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Ok("a\n".into()) }), at));
     d.update(Msg::News(News::Writes(Told::Ended { path: path.clone(), done: 1 }), at));
@@ -376,7 +378,9 @@ fn the_news_of_the_writes_go_to_the_writes() {
     d.update(Msg::Write { path: path.clone(), body: "a\nb\n".into(), at, new: false });
     let merged = d.update(Msg::News(News::Writes(Told::Outside { path: path.clone(), disk: "theirs\na\n".into() }), at));
     assert_eq!(writes_in(&merged), 1, "the merge is written: {merged:?}");
+    assert!(!d.writer.editor().dirty, "the editor took the merge");
     d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Err("a.md: no room".into()) }), at));
+    assert!(d.writer.editor().dirty, "the editor keeps the text that failed as not saved");
     d.update(Msg::News(News::Writes(Told::Ended { path, done: 3 }), at));
     assert_eq!(d.writes.unsaved().map(|(_, text, _)| text.to_string()).collect::<Vec<_>>(), ["theirs\na\nb\n"]);
 }

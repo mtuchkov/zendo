@@ -118,7 +118,7 @@ pub(crate) fn writes_news(app: &mut App, cmds: &mut Commands, news: crate::core:
     for out in app.docs.update(crate::core::docs::Msg::News(news, app.now.local)) {
         match out {
             crate::core::docs::Out::Writes(crate::core::writes::Out::Go(steps)) => written(app, cmds, steps),
-            crate::core::docs::Out::Writes(crate::core::writes::Out::Failed { path, error }) => not_written(app, cmds, path, error),
+            crate::core::docs::Out::Writes(crate::core::writes::Out::Failed { path, error, stopped }) => not_written(app, cmds, path, error, stopped),
             out => crate::core::app::files_apply::docs_said(app, cmds, out),
         }
     }
@@ -130,11 +130,12 @@ fn written(app: &mut App, cmds: &mut Commands, steps: Vec<crate::core::shared::A
     steps.into_iter().for_each(|step| crate::core::app::undo::after_write(app, cmds, step));
 }
 
-/// The runtime could not write the document `path`: the user sees why once.
-fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String) {
+/// The runtime could not write the document `path`: the user sees why once. `stopped`: an exit
+/// stopped for its text already.
+fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String, stopped: bool) {
     // WRITE-7, FAIL-1: a write that fails during the exit keeps zendo open, once for its text
     // (S76-3).
-    let stop = app.quit && !app.docs.writes().stopped_for(&path);
+    let stop = app.quit && !stopped;
     if stop {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::writes::Msg::ExitStopped(path)));
     }

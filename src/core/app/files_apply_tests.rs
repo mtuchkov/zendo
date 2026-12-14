@@ -1,8 +1,7 @@
 //! A move of a file and the answers that are on their way.
 use super::*;
 
-/// The ticket of the load of the notes among `commands`.
-/// The runtime tells the writes `news`, through the docs group.
+/// The runtime tells the writes `news`: the root gives it to the docs group, as `step` does.
 fn told(app: &mut App, cmds: &mut Commands, news: crate::core::writes::News) {
     crate::core::app::files::writes_news(app, cmds, crate::core::docs::News::Writes(news));
 }
@@ -12,6 +11,7 @@ fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, result: Resul
     told(app, cmds, crate::core::writes::News::Written { path, result });
 }
 
+/// The ticket of the load of the notes among `commands`.
 fn load_in(commands: &[Cmd]) -> Option<Ticket> {
     commands.iter().find_map(|command| match command {
         Cmd::LoadNotes { ticket, .. } => Some(*ticket),

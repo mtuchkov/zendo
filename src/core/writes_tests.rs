@@ -546,7 +546,8 @@ fn a_failed_write_tells_its_failure() {
         writes.update(Msg::News(failed)),
         vec![Out::Failed {
             path: path().into(),
-            error: "a.md: no room".into()
+            error: "a.md: no room".into(),
+            stopped: false
         }]
     );
     assert!(
@@ -564,4 +565,27 @@ fn a_failed_write_tells_its_failure() {
             .collect::<Vec<_>>(),
         ["mine\n"]
     );
+}
+
+#[test]
+fn a_failure_tells_whether_the_exit_stopped_for_its_text() {
+    // WRITE-7 (S76-3): the failure tells whether an exit stopped once for the text that waits, so
+    // that the parent keeps zendo open only once for it; a new text is not stopped for.
+    let mut writes = Writes::default();
+    let failure = |stopped| Out::Failed {
+        path: path().into(),
+        error: "no room".into(),
+        stopped,
+    };
+    let failed = || {
+        Msg::News(News::Written {
+            path: path().into(),
+            result: Err("no room".into()),
+        })
+    };
+    go(&mut writes, "mine\n", Some("old\n"));
+    writes.update(Msg::ExitStopped(path().into()));
+    assert_eq!(writes.update(failed()), vec![failure(true)]);
+    go(&mut writes, "mine more\n", Some("old\n"));
+    assert_eq!(writes.update(failed()), vec![failure(false)]);
 }
