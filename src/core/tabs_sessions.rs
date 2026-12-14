@@ -13,10 +13,13 @@ pub struct Sessions {
 }
 
 impl Sessions {
-    /// The message changes the tabs of its sessions; the tabs of one session tell what changed.
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The message changes the tabs of its sessions; the tabs of one session tell what changed,
+    /// with the session.
+    pub fn update(&mut self, msg: Msg) -> Vec<(usize, Out)> {
         match msg {
-            Msg::Of { session, msg } => vec![self.tabs.entry(session).or_default().update(msg)],
+            Msg::Of { session, msg } => {
+                vec![(session, self.tabs.entry(session).or_default().update(msg))]
+            }
             Msg::Loaded(saved) => {
                 self.tabs = saved
                     .iter()
@@ -52,7 +55,7 @@ impl Sessions {
                 };
                 self.tabs
                     .get_mut(&session)
-                    .map(|tabs| tabs.update(SessionMsg::Whose(found)))
+                    .map(|tabs| (session, tabs.update(SessionMsg::Whose(found))))
                     .into_iter()
                     .collect()
             }

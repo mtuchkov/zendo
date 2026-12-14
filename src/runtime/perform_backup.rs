@@ -8,15 +8,6 @@ use crate::atomic::Locked;
 use crate::core::conflicts::{Cmd, Found, Side, Version, Versions};
 use crate::core::app::{BaseHash, Msg};
 
-/// A command of a child of the docs group: of the backups, or the question of the tabs of a session
-/// (`tab_whose`).
-pub(super) fn docs(context: &Context, command: crate::core::docs::Cmd) -> Vec<Msg> {
-    match command {
-        crate::core::docs::Cmd::Conflicts(r) => reconcile(context, r),
-        crate::core::docs::Cmd::Tabs { session, ask: crate::core::tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
-    }
-}
-
 pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
     let path = context.real(r.path().clone());
     let failed = |error: std::io::Error| Found::Failed(error.to_string());

@@ -186,7 +186,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             crate::core::docs::News::Large(news) => crate::core::app::write_large::answer(app, cmds, news),
             crate::core::docs::News::Spare(room) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(crate::core::docs::News::Spare(room), app.now.local)),
             crate::core::docs::News::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
-            news @ crate::core::docs::News::Tabs(_) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news, app.now.local)),
+            news @ crate::core::docs::News::Tabs(_) => crate::core::app::note_tabs::colors::whose_found(app, cmds, news),
         },
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });

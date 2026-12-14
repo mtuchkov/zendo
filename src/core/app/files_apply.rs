@@ -5,25 +5,35 @@ use super::*;
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
 pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg) {
     for out in app.docs.update(msg) {
-        match out {
-            crate::core::docs::Out::Files(effect) => files_said(app, cmds, effect),
-            crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => cmds.copy(text),
-            // The keys of write mode see the edits themselves (`write.rs`).
-            crate::core::docs::Out::Editor(_) => {}
-            // A move by words counts as work where the read keys move (`read.rs`).
-            crate::core::docs::Out::Reader(_) => {}
-            crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
-            crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
-            crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
-            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().view())) }),
-            // The callers of the writes and of the fields read them (`writes`, `field_key`).
-            crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Tabs(_) => {}
-            crate::core::docs::Out::Write { path, body, base, queued, new } => cmds.push(Cmd::WriteNote { path, body, base: base.map(BaseHash::shared), queued, new }),
-            crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
-            crate::core::docs::Out::Large(out) => crate::core::app::write_large::told(app, cmds, out),
-            crate::core::docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
-            crate::core::docs::Out::Explain { ticket, prompt } => crate::core::app::conflict::ask_light(app, cmds, ticket, prompt),
-        }
+        docs_said(app, cmds, out);
+    }
+}
+
+/// What the docs group tells the root: the root does what the group cannot do alone (COMP-3).
+pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: crate::core::docs::Out) {
+    match out {
+        crate::core::docs::Out::Files(effect) => files_said(app, cmds, effect),
+        crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => cmds.copy(text),
+        // The keys of write mode see the edits themselves (`write.rs`).
+        crate::core::docs::Out::Editor(_) => {}
+        // A move by words counts as work where the read keys move (`read.rs`).
+        crate::core::docs::Out::Reader(_) => {}
+        crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
+        crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
+        crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
+        crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().view())) }),
+        // The callers of the writes and of the fields read them (`writes`, `field_key`).
+        crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
+        // The sender of a message of the tabs that opens, closes or shows a tab reads what they
+        // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
+        // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
+        crate::core::docs::Out::Tabs(_) => {}
+        crate::core::docs::Out::TabsCancel { session, ticket } => cmds.push(Cmd::Cancel(crate::core::app::Task::TabsWhose(session), ticket)),
+        crate::core::docs::Out::Write { path, body, base, queued, new } => cmds.push(Cmd::WriteNote { path, body, base: base.map(BaseHash::shared), queued, new }),
+        crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
+        crate::core::docs::Out::Large(out) => crate::core::app::write_large::told(app, cmds, out),
+        crate::core::docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
+        crate::core::docs::Out::Explain { ticket, prompt } => crate::core::app::conflict::ask_light(app, cmds, ticket, prompt),
     }
 }
 

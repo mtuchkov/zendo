@@ -4,7 +4,7 @@ use crate::core::tabs::saved::Saved;
 use crate::core::tabs::whose::{Facts, Files};
 use std::path::PathBuf;
 
-fn open(sessions: &mut Sessions, session: usize, path: &str) -> Vec<Out> {
+fn open(sessions: &mut Sessions, session: usize, path: &str) -> Vec<(usize, Out)> {
     sessions.update(Msg::Of {
         session,
         msg: SessionMsg::Open(path.into()),
@@ -27,13 +27,13 @@ fn saved(paths: &[&str]) -> Saved {
 }
 
 // TABS-3: each agent session has tabs of its own; a message of one session gives the out of its
-// tabs, and the tabs of the other sessions stay.
+// tabs with the session, and the tabs of the other sessions stay.
 #[test]
 fn a_message_goes_to_the_tabs_of_its_session() {
     let mut sessions = Sessions::default();
-    assert_eq!(open(&mut sessions, 1, "a.md"), vec![Out::Changed]);
-    assert_eq!(open(&mut sessions, 2, "b.md"), vec![Out::Changed]);
-    assert_eq!(open(&mut sessions, 1, "a.md"), vec![Out::Same]);
+    assert_eq!(open(&mut sessions, 1, "a.md"), vec![(1, Out::Changed)]);
+    assert_eq!(open(&mut sessions, 2, "b.md"), vec![(2, Out::Changed)]);
+    assert_eq!(open(&mut sessions, 1, "a.md"), vec![(1, Out::Same)]);
     assert_eq!(paths(&sessions, 1), Some(vec!["a.md".to_string()]));
     assert_eq!(paths(&sessions, 2), Some(vec!["b.md".to_string()]));
     assert_eq!(
@@ -86,46 +86,93 @@ fn a_rename_changes_the_tabs_of_its_sessions() {
     assert_eq!(paths(&sessions, 3), None, "a session with no tabs");
 }
 
-// TABS-21, TABS-22, TICKET-1: the answer whose files the tabs show goes to the tabs of its session
-// while it has tabs; for a session with no tabs it makes none.
+fn files(path: &str) -> Files {
+    Files {
+        checkout: PathBuf::from("/r"),
+        tabs: vec![(path.into(), PathBuf::from("/r").join(path))],
+        ..Files::default()
+    }
+}
+
+/// The question that the tabs of `session` ask for `files`: its ticket, with the session.
+fn ask(
+    sessions: &mut Sessions,
+    session: usize,
+    files: &Files,
+) -> (usize, crate::core::shared::Ticket) {
+    let follow = Msg::Of {
+        session,
+        msg: SessionMsg::Whose(crate::core::tabs::whose::Msg::Follow(files.clone())),
+    };
+    match sessions.update(follow).pop() {
+        Some((
+            asked,
+            Out::Ask {
+                ask: crate::core::tabs::Cmd::Whose { ticket, .. },
+                ..
+            },
+        )) => (asked, ticket),
+        outs => panic!("no question: {outs:?}"),
+    }
+}
+
+/// The answer to the question `ticket` of the tabs of `session` about `files`: outside.
+fn found(session: usize, ticket: crate::core::shared::Ticket, files: &Files) -> Msg {
+    Msg::News(News::Whose {
+        session,
+        ticket,
+        files: files.clone(),
+        facts: vec![Facts::default()],
+        rules: Vec::new(),
+    })
+}
+
+/// Whose the file of the one tab of `files` is, as the tabs of session 1 know it.
+fn known(sessions: &Sessions, files: &Files) -> Option<crate::core::tabs::whose::Whose> {
+    let (path, file) = &files.tabs[0];
+    sessions
+        .of(1)
+        .and_then(|t| t.whose().of(&files.checkout, path, file))
+}
+
+// TABS-21, TABS-22: the question of the tabs of a session comes with the session; the answer
+// whose files the tabs show goes to the tabs of its session while it has tabs, and for a session
+// with no tabs it makes none.
 #[test]
 fn an_answer_whose_files_go_to_the_tabs_of_its_session() {
     let mut sessions = Sessions::default();
     open(&mut sessions, 1, "a.md");
-    let files = Files {
-        checkout: PathBuf::from("/r"),
-        tabs: vec![("a.md".into(), PathBuf::from("/r/a.md"))],
-        ..Files::default()
-    };
-    let follow = Msg::Of {
-        session: 1,
-        msg: SessionMsg::Whose(crate::core::tabs::whose::Msg::Follow(files.clone())),
-    };
-    let Some(Out::Ask {
-        ask: crate::core::tabs::Cmd::Whose { ticket, .. },
-        ..
-    }) = sessions.update(follow).pop()
-    else {
-        panic!("a question")
-    };
-    let found = |session| {
-        Msg::News(News::Whose {
-            session,
-            ticket,
-            files: files.clone(),
-            facts: vec![Facts::default()],
-            rules: Vec::new(),
-        })
-    };
-    sessions.update(found(3));
+    let a = files("a.md");
+    let (session, ticket) = ask(&mut sessions, 1, &a);
+    assert_eq!(session, 1, "the question names its session");
+    sessions.update(found(3, ticket, &a));
     assert_eq!(
         paths(&sessions, 3),
         None,
         "a session with no tabs gets none"
     );
-    sessions.update(found(1));
-    let whose = sessions
-        .of(1)
-        .and_then(|t| t.whose().of(&files.checkout, "a.md", &files.tabs[0].1));
-    assert_eq!(whose, Some(crate::core::tabs::whose::Whose::Outside));
+    sessions.update(found(1, ticket, &a));
+    assert_eq!(
+        known(&sessions, &a),
+        Some(crate::core::tabs::whose::Whose::Outside)
+    );
+}
+
+// TICKET-1, TABS-21: an answer to a question that a newer one made old does not count, also when
+// the newer question names the same files again; the answer to the newest one counts.
+#[test]
+fn an_old_answer_whose_files_does_not_count() {
+    let mut sessions = Sessions::default();
+    open(&mut sessions, 1, "a.md");
+    let (a, b) = (files("a.md"), files("b.md"));
+    let (_, old) = ask(&mut sessions, 1, &a);
+    ask(&mut sessions, 1, &b);
+    let (_, new) = ask(&mut sessions, 1, &a);
+    sessions.update(found(1, old, &a));
+    assert_eq!(known(&sessions, &a), None, "the answer of the old question");
+    sessions.update(found(1, new, &a));
+    assert_eq!(
+        known(&sessions, &a),
+        Some(crate::core::tabs::whose::Whose::Outside)
+    );
 }

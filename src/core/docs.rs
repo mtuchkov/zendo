@@ -125,9 +125,21 @@ pub enum Out {
     Large(large::Out),
     /// A command of a child, which goes to the runtime after the commands of the root.
     Do(Cmd),
+    /// Cancel the question `ticket` of the tabs of agent session `session`, which a newer one
+    /// makes old (TICKET-6).
+    TabsCancel { session: usize, ticket: crate::core::shared::Ticket },
     /// Ask the light model `prompt`, the question with `ticket` about the lost changes of a backup:
     /// the root has the model (WRITE-20).
     Explain { ticket: u64, prompt: String },
+}
+
+/// What the tabs of agent session `session` tell: a question goes on as a command of the group,
+/// after the cancel of the question that it makes old (TABS-21, TICKET-6).
+fn tabs_said(session: usize, out: crate::core::tabs::Out) -> Vec<Out> {
+    match out {
+        crate::core::tabs::Out::Ask { ask, replaced } => replaced.map(|ticket| Out::TabsCancel { session, ticket }).into_iter().chain([Out::Do(Cmd::Tabs { session, ask })]).collect(),
+        out => vec![Out::Tabs(out)],
+    }
 }
 
 /// What the tree tells: a scan goes on as a command.
@@ -312,7 +324,7 @@ impl Docs {
                 let effects = self.files.update(msg);
                 effects.into_iter().flat_map(|e| moves::files_said(self, e)).collect()
             }
-            Msg::Tabs(msg) => self.tabs.update(msg).into_iter().map(Out::Tabs).collect(),
+            Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
             Msg::Writes(crate::core::app::WritesMsg::Ended { path, done }) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => self.logs.update(msg).into_iter().map(|crate::core::logs::Out::Changed| Out::Logs).collect(),

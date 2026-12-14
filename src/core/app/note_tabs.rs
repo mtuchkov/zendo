@@ -28,15 +28,20 @@ pub fn tabs(app: &App) -> Option<&Tabs> {
 /// A message of the tabs of the active agent session: the state has the tabs as they are after
 /// it, for the next save (TABS-13).
 pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: TabsMsg) -> TabsOut {
-    let outs = session_msg(app, cmds, app.state.session, msg);
+    let mut said = TabsOut::Same;
+    for out in session_msg(app, cmds, app.state.session, msg) {
+        match out {
+            crate::core::docs::Out::Tabs(out) => said = out,
+            out => crate::core::app::files_apply::docs_said(app, cmds, out),
+        }
+    }
     keep_tabs(app);
-    outs.into_iter().next().unwrap_or(TabsOut::Same)
+    said
 }
 
-/// A message of the tabs of agent session `session`; what its tabs tell.
-pub(super) fn session_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: TabsMsg) -> Vec<TabsOut> {
-    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Of { session, msg }));
-    outs.into_iter().filter_map(|out| if let crate::core::docs::Out::Tabs(out) = out { Some(out) } else { None }).collect()
+/// A message of the tabs of agent session `session`; what the docs group tells of it.
+pub(super) fn session_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: TabsMsg) -> Vec<crate::core::docs::Out> {
+    crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs(crate::core::tabs::Msg::Of { session, msg }))
 }
 
 /// The tabs of the saved state replace the tabs of each session (TABS-13).
