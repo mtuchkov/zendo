@@ -27,9 +27,13 @@ async fn the_mode_belongs_to_its_panel() {
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     a.focus_on(Focus::Tree);
     draw(&mut a, 160, 30);
-    let row = a.docs.files().tree().sel;
+    let row = a.docs.files().tree_view().sel;
     key(&mut a, KeyCode::Down);
-    assert_ne!(a.docs.files().tree().sel, row, "the tree handled the key");
+    assert_ne!(
+        a.docs.files().tree_view().sel,
+        row,
+        "the tree handled the key"
+    );
     assert_eq!(
         (a.docs.writer().mode(), a.docs.writer().editor().text()),
         (Mode::Write, text.clone()),
@@ -69,7 +73,7 @@ fn state(a: &zendo::runtime::Driver) -> String {
         a.docs.writer().mode(),
         a.docs.writer().editor().text(),
         a.docs.writer().view().cursor(),
-        a.docs.files().tree().sel,
+        a.docs.files().tree_view().sel,
         a.docs.files().current()
     )
 }

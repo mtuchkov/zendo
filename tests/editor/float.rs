@@ -155,7 +155,7 @@ async fn n_opens_the_float() {
     assert!(in_float(&a), "n in read mode");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!((a.docs.files().tree().view, a.focus), (zendo::docs::tree::View::Notes, zendo::core::app::Focus::Tree));
+    assert_eq!((a.docs.files().tree_view().view, a.focus), (zendo::docs::tree::View::Notes, zendo::core::app::Focus::Tree));
     key(&mut a, KeyCode::Char('n'));
     assert!(in_float(&a), "n in the Notes view");
     key(&mut a, KeyCode::Esc);

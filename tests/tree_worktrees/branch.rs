@@ -6,13 +6,22 @@ use common::{app, draw, key, saved};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use zendo::core::app::Focus;
-use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
+use zendo::runtime::Driver as App;
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) {
-    let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(dir).output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    let out = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 fn write(p: PathBuf, text: &str) {
@@ -23,7 +32,10 @@ fn write(p: PathBuf, text: &str) {
 /// A git repository in its own folder on `branch`, with `a.md`. A run that stopped before leaves
 /// nothing behind.
 fn git_repo(name: &str, branch: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-branch-{name}-{}", zendo::runtime::test_folder::tag())));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+        "zendo-branch-{name}-{}",
+        zendo::runtime::test_folder::tag()
+    )));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", branch]);
@@ -37,7 +49,10 @@ fn git_repo(name: &str, branch: &str) -> PathBuf {
 /// The repository on `main`, and `.worktrees/1` on the branch `agent`.
 fn repo(name: &str) -> PathBuf {
     let d = git_repo(name, "main");
-    git(&d, &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"]);
+    git(
+        &d,
+        &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"],
+    );
     write(d.join(".worktrees/1/a.md"), "# a\n\nbody one\n");
     d
 }
@@ -63,13 +78,25 @@ async fn the_top_line_names_the_branch_of_the_session() {
     let mut a = app(&root);
     a.switch_session(1);
     a.focus_on(Focus::Claude);
-    assert!(names(&mut a, "agent") && !names(&mut a, "main"), "session 1: its worktree\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "agent") && !names(&mut a, "main"),
+        "session 1: its worktree\n{}",
+        top(&mut a)
+    );
     a.switch_session(2);
-    assert!(names(&mut a, "main") && !names(&mut a, "agent"), "session 2 has no worktree: the main checkout\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "main") && !names(&mut a, "agent"),
+        "session 2 has no worktree: the main checkout\n{}",
+        top(&mut a)
+    );
     git(&root, &["checkout", "-q", "-b", "trunk"]);
     // The next look at the disk tells the new branch; zendo looks once a second.
     a.look();
-    assert!(names(&mut a, "trunk"), "a new branch shows without a restart\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "trunk"),
+        "a new branch shows without a restart\n{}",
+        top(&mut a)
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -83,13 +110,25 @@ async fn the_top_line_names_the_branch_of_the_document() {
     a.switch_session(2);
     a.open_file(notes.join("a.md"));
     a.focus_on(Focus::Note);
-    assert!(names(&mut a, "notes"), "the note pane: the branch of the document\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "notes"),
+        "the note pane: the branch of the document\n{}",
+        top(&mut a)
+    );
     a.focus_on(Focus::Claude);
-    assert!(names(&mut a, "main") && !names(&mut a, "notes"), "the chat: the branch of the session\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "main") && !names(&mut a, "notes"),
+        "the chat: the branch of the session\n{}",
+        top(&mut a)
+    );
     a.switch_session(1);
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
-    assert!(names(&mut a, "agent"), "the version of session 1 is in its worktree\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "agent"),
+        "the version of session 1 is in its worktree\n{}",
+        top(&mut a)
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
@@ -100,7 +139,7 @@ fn tree_in(a: &mut App, view: View) {
     if !a.state.tree {
         a.toggle_tree();
     }
-    while a.docs.files().tree().view != view {
+    while a.docs.files().tree_view().view != view {
         key(a, KeyCode::Char('v'));
     }
     a.focus_on(Focus::Tree);
@@ -114,9 +153,17 @@ async fn the_top_line_names_the_branch_of_the_view() {
     a.switch_session(1);
     a.focus_on(Focus::Tree);
     tree_in(&mut a, View::Text);
-    assert!(names(&mut a, "main") && !names(&mut a, "agent"), "the text view: the main checkout\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "main") && !names(&mut a, "agent"),
+        "the text view: the main checkout\n{}",
+        top(&mut a)
+    );
     tree_in(&mut a, View::Worktree);
-    assert!(names(&mut a, "agent") && !names(&mut a, "main"), "the worktree view: the worktree\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "agent") && !names(&mut a, "main"),
+        "the worktree view: the worktree\n{}",
+        top(&mut a)
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -130,8 +177,15 @@ async fn a_worktree_view_without_a_worktree_names_no_branch() {
     tree_in(&mut a, View::Worktree);
     a.switch_session(2);
     a.focus_on(Focus::Tree);
-    assert!(a.docs.files().tree().view.is_worktree(), "the view stays");
-    assert!(!names(&mut a, "main") && !names(&mut a, "agent"), "no branch\n{}", top(&mut a));
+    assert!(
+        a.docs.files().tree_view().view.is_worktree(),
+        "the view stays"
+    );
+    assert!(
+        !names(&mut a, "main") && !names(&mut a, "agent"),
+        "no branch\n{}",
+        top(&mut a)
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -147,11 +201,23 @@ async fn holding_m_and_u_names_their_branch() {
     a.focus_on(Focus::Note);
     assert!(names(&mut a, "agent"), "{}", top(&mut a));
     key(&mut a, KeyCode::Char('m'));
-    assert!(names(&mut a, "main") && !names(&mut a, "agent"), "m: main\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "main") && !names(&mut a, "agent"),
+        "m: main\n{}",
+        top(&mut a)
+    );
     // The key goes up: the held version ends (FILES-46).
-    a.on_key(ratatui::crossterm::event::KeyEvent::new_with_kind(KeyCode::Char('m'), ratatui::crossterm::event::KeyModifiers::NONE, ratatui::crossterm::event::KeyEventKind::Release));
+    a.on_key(ratatui::crossterm::event::KeyEvent::new_with_kind(
+        KeyCode::Char('m'),
+        ratatui::crossterm::event::KeyModifiers::NONE,
+        ratatui::crossterm::event::KeyEventKind::Release,
+    ));
     key(&mut a, KeyCode::Char('u'));
-    assert!(names(&mut a, "trunk") && !names(&mut a, "agent"), "u: the main checkout\n{}", top(&mut a));
+    assert!(
+        names(&mut a, "trunk") && !names(&mut a, "agent"),
+        "u: the main checkout\n{}",
+        top(&mut a)
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -167,8 +233,14 @@ async fn the_float_names_the_branch_of_the_document() {
     a.focus_on(Focus::Claude);
     a.step(zendo::core::app::float::open_float);
     let screen = draw(&mut a, 120, 40);
-    let line = screen.iter().find(|l| l.contains("close ]")).unwrap_or_else(|| panic!("no float:\n{}", screen.join("\n")));
-    assert!(line.contains("agent"), "a new note goes to the checkout of the session (FILES-49)\n{line}");
+    let line = screen
+        .iter()
+        .find(|l| l.contains("close ]"))
+        .unwrap_or_else(|| panic!("no float:\n{}", screen.join("\n")));
+    assert!(
+        line.contains("agent"),
+        "a new note goes to the checkout of the session (FILES-49)\n{line}"
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
@@ -199,10 +271,19 @@ async fn holding_m_in_the_main_checkout_shows_main() {
     let mut a = app(&root);
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
-    assert!(draw(&mut a, 120, 30).iter().any(|row| row.contains("body on disk")), "the file on disk first");
+    assert!(
+        draw(&mut a, 120, 30)
+            .iter()
+            .any(|row| row.contains("body on disk")),
+        "the file on disk first"
+    );
     key(&mut a, KeyCode::Char('m'));
     let screen = draw(&mut a, 120, 30);
-    assert!(screen.iter().any(|row| row.contains("body main")), "m: the text of main\n{}", screen.join("\n"));
+    assert!(
+        screen.iter().any(|row| row.contains("body main")),
+        "m: the text of main\n{}",
+        screen.join("\n")
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -214,12 +295,18 @@ async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
     let root = git_repo("peek-move", "main");
     write(root.join("a.md"), "# a\n\nshort\n");
     git(&root, &["commit", "-qam", "short"]);
-    git(&root, &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"]);
+    git(
+        &root,
+        &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"],
+    );
     let body: String = (0..40).map(|n| format!("paragraph {n}\n\n")).collect();
     write(root.join(".worktrees/1/a.md"), &format!("# a\n\n{body}"));
     let mut a = app(&root);
     a.switch_session(1);
-    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.send(zendo::core::app::Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     a.reader(zendo::core::editor::read::Msg::Place { row: 10, col: 0 });
@@ -227,7 +314,11 @@ async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
     key(&mut a, KeyCode::Char('m'));
     let peeked = a.docs.writer().view().row();
     key(&mut a, KeyCode::Down);
-    assert_eq!(a.docs.writer().view().row(), peeked + 1, "the key moved the cursor");
+    assert_eq!(
+        a.docs.writer().view().row(),
+        peeked + 1,
+        "the key moved the cursor"
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -237,9 +328,18 @@ async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
 #[tokio::test]
 async fn no_rows_while_the_document_has_no_version() {
     let root = repo("no-version-rows");
-    write(root.join("c.md"), &format!("# c\n\n{}", (0..30).map(|n| format!("line {n}\n\n")).collect::<String>()));
+    write(
+        root.join("c.md"),
+        &format!(
+            "# c\n\n{}",
+            (0..30).map(|n| format!("line {n}\n\n")).collect::<String>()
+        ),
+    );
     let mut a = app(&root);
-    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.send(zendo::core::app::Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join("c.md"));
     a.focus_on(Focus::Note);
     a.tick();
@@ -261,17 +361,27 @@ async fn a_peek_at_the_same_text_renders_no_block_again() {
     write(root.join("a.md"), &format!("# a\n\n{body}"));
     git(&root, &["commit", "-qam", "paragraphs"]);
     let mut a = app(&root);
-    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.send(zendo::core::app::Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     a.tick();
     let before = a.docs.writer().renders();
     assert!(before > 0, "the document rendered its blocks");
     // The key asks for the version of `main`; its answer has not come yet.
-    let m = zendo::core::app::Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('m'), ratatui::crossterm::event::KeyModifiers::NONE));
+    let m = zendo::core::app::Msg::Key(ratatui::crossterm::event::KeyEvent::new(
+        KeyCode::Char('m'),
+        ratatui::crossterm::event::KeyModifiers::NONE,
+    ));
     let asked = a.commands_of(m, zendo::runtime::clock::now());
     assert!(!asked.is_empty(), "the peek asks for the other version");
-    assert_eq!(a.docs.writer().renders(), before, "the model keeps its blocks while the peek waits");
+    assert_eq!(
+        a.docs.writer().renders(),
+        before,
+        "the model keeps its blocks while the peek waits"
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -284,24 +394,45 @@ async fn a_peek_with_a_recap_hashes_no_text_on_a_draw() {
     let body: String = (0..5000).map(|n| format!("paragraph {n}\n\n")).collect();
     write(root.join("a.md"), &format!("# a\n\n{body}"));
     git(&root, &["commit", "-qam", "paragraphs"]);
-    git(&root, &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"]);
+    git(
+        &root,
+        &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"],
+    );
     write(root.join(".worktrees/1/a.md"), "# a\n\nshort\n");
-    let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+    let recap = zendo::setup::state::Recap {
+        text: "- Decides: the hall.".into(),
+        of_hash: String::new(),
+        of_text: String::new(),
+        at: chrono::Local::now(),
+        auto: true,
+    };
     saved(&root, |s| s.file("a.md").recap = Some(recap));
     let mut a = app(&root);
     a.switch_session(1);
-    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.send(zendo::core::app::Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     a.tick();
     key(&mut a, KeyCode::Char('m'));
     let screen = draw(&mut a, 120, 30);
-    assert!(screen.iter().any(|row| row.contains("paragraph 3")) && screen.iter().any(|row| row.contains("RECAP")), "the text of main with its recap\n{}", screen.join("\n"));
+    assert!(
+        screen.iter().any(|row| row.contains("paragraph 3"))
+            && screen.iter().any(|row| row.contains("RECAP")),
+        "the text of main with its recap\n{}",
+        screen.join("\n")
+    );
     let bytes = zendo::core::ui::bytes_hashed();
     draw(&mut a, 120, 30);
     let bytes = zendo::core::ui::bytes_hashed() - bytes;
     assert!(a.docs.files().peek().on().is_some(), "the peek goes on");
-    assert!(bytes < body.len() / 8, "a draw hashes no text in the size of the note: {bytes} of {}", body.len());
+    assert!(
+        bytes < body.len() / 8,
+        "a draw hashes no text in the size of the note: {bytes} of {}",
+        body.len()
+    );
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

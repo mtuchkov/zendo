@@ -7,16 +7,26 @@ use std::path::{Path, PathBuf};
 
 impl Files {
     /// The selected row of the tree, when it is a file.
-    pub fn tree_file(&self) -> Option<PathBuf> {
+    pub(super) fn tree_file(&self) -> Option<PathBuf> {
         let rows = self.tree.rows();
-        rows.get(self.tree.sel).filter(|r| r.kind == crate::docs::tree::Kind::File).map(|r| r.rel.clone())
+        rows.get(self.tree.sel)
+            .filter(|r| r.kind == crate::docs::tree::Kind::File)
+            .map(|r| r.rel.clone())
     }
 
     /// Ask about a file: `d` delete, `r` rename, `m` move.
     pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Effect> {
-        let Some(rel) = rel else { return Effect::flash("select a file first") };
-        let name = rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let dir = rel.parent().map(|p| p.display().to_string()).unwrap_or_default();
+        let Some(rel) = rel else {
+            return Effect::flash("select a file first");
+        };
+        let name = rel
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let dir = rel
+            .parent()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
         self.prompt = Some(match what {
             'd' => FilePrompt::Delete(rel),
             'r' => FilePrompt::Rename(rel, name.into()),
@@ -28,13 +38,20 @@ impl Files {
     /// The keys while a question is open: `y` or not for a delete; `tab`, `enter` and `esc` for a
     /// name or a folder. `root` is the repository. The app gives the other keys to the field.
     /// `act` is the action of the key in `[question]`; `esc` is fixed (PANES-48).
-    pub(super) fn key_prompt(&mut self, k: KeyEvent, act: Option<crate::keys::QuestionAct>, root: &Path) -> Option<Effect> {
+    pub(super) fn key_prompt(
+        &mut self,
+        k: KeyEvent,
+        act: Option<crate::keys::QuestionAct>,
+        root: &Path,
+    ) -> Option<Effect> {
         let mut prompt = self.prompt.take()?;
         self.prompt_asked = Some(prompt.clone());
         self.prompt_why = None;
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
-                (FilePrompt::Delete(rel), Some(crate::keys::QuestionAct::Yes)) => self.delete(root, rel),
+                (FilePrompt::Delete(rel), Some(crate::keys::QuestionAct::Yes)) => {
+                    self.delete(root, rel)
+                }
                 _ => None,
             };
         };
@@ -63,7 +80,9 @@ impl Files {
     }
 
     fn delete(&mut self, root: &Path, rel: &Path) -> Option<Effect> {
-        Some(Effect::Do(FileOp::Delete { path: root.join(rel) }))
+        Some(Effect::Do(FileOp::Delete {
+            path: root.join(rel),
+        }))
     }
 
     /// The runtime deleted `path`: the lists have it no more. Gives the key of its thread.
@@ -106,12 +125,19 @@ impl Files {
         if target == old {
             return None;
         }
-        Some(Effect::Do(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: Some(done) }))
+        Some(Effect::Do(FileOp::Move {
+            old: old.to_path_buf(),
+            target: target.to_path_buf(),
+            done: Some(done),
+        }))
     }
 
     /// A file that zendo moved: its two places pair in the worktree changed view (FILES-87).
     pub(super) fn record_move(&mut self, old: &Path, target: &Path) {
-        if let (Ok(o), Ok(t)) = (old.strip_prefix(&self.store.root), target.strip_prefix(&self.store.root)) {
+        if let (Ok(o), Ok(t)) = (
+            old.strip_prefix(&self.store.root),
+            target.strip_prefix(&self.store.root),
+        ) {
             self.tree.moved_here(o.to_path_buf(), t.to_path_buf());
         }
     }
@@ -145,13 +171,19 @@ impl Files {
 
     /// A load of the notes reads the file `path`: a note in the top of the notes folder.
     pub(super) fn loads_read(&self, path: &Path) -> bool {
-        path.parent() == Some(self.store.dir.as_path()) && path.extension().is_some_and(|e| e == "md")
+        path.parent() == Some(self.store.dir.as_path())
+            && path.extension().is_some_and(|e| e == "md")
     }
 
     /// The folder `old` is `target` now, by a move that the library did not follow at its ask: the
     /// notes in it, and the open document, are in the new folder (B4B-190, B4B-243).
     pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) -> Option<Effect> {
-        let inside = |path: &Path| path.strip_prefix(old).ok().filter(|rest| !rest.as_os_str().is_empty()).map(|rest| target.join(rest));
+        let inside = |path: &Path| {
+            path.strip_prefix(old)
+                .ok()
+                .filter(|rest| !rest.as_os_str().is_empty())
+                .map(|rest| target.join(rest))
+        };
         for note in self.notes.edit().iter_mut() {
             if let Some(to) = inside(&note.path) {
                 *note = note.renamed(&to);
@@ -159,7 +191,11 @@ impl Files {
         }
         // The loads look at the files of the folder under its new name (B4B-224); the open
         // document and the note of a spec task follow it too (B4B-243).
-        for path in self.extra.iter_mut().chain([&mut self.current, &mut self.as_is].into_iter().flatten()) {
+        for path in self
+            .extra
+            .iter_mut()
+            .chain([&mut self.current, &mut self.as_is].into_iter().flatten())
+        {
             if let Some(to) = inside(path) {
                 *path = to;
             }
@@ -172,15 +208,27 @@ impl Files {
 
     /// A path for a note with `title` in `dir` that no document of the lists has:
     /// `<dir>/<date>-<slug>.md`. The runtime gives a new note a free name when a file is there (NOTE-35).
-    pub fn free_path(&self, dir: &Path, title: &str, date: chrono::NaiveDate, known: impl Fn(&Path) -> bool) -> PathBuf {
-        let slug = Some(crate::docs::notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
+    pub fn free_path(
+        &self,
+        dir: &Path,
+        title: &str,
+        date: chrono::NaiveDate,
+        known: impl Fn(&Path) -> bool,
+    ) -> PathBuf {
+        let slug = Some(crate::docs::notes::slug(title))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "note".to_string());
         let base = format!("{}-{slug}", date.format("%Y-%m-%d"));
         // The model knows the notes that it loaded. A file that it does not know, of a
         // worktree or of another program, can have the name: the runtime then gives the new
         // note the next free name (`Msg::NotePlaced`).
         let taken = |path: &Path| self.notes().iter().any(|n| n.path == path) || known(path);
-        let names = std::iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
-        names.map(|name| dir.join(name)).find(|path| !taken(path)).expect("a free name")
+        let names =
+            std::iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
+        names
+            .map(|name| dir.join(name))
+            .find(|path| !taken(path))
+            .expect("a free name")
     }
 }
 
@@ -199,7 +247,11 @@ pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
     let names = folders.get(parent)?.as_ref()?;
     let best = crate::core::app::at::rank(names, part).into_iter().next()?;
     let best = best.display();
-    Some(if parent.is_empty() { format!("{best}/") } else { format!("{parent}/{best}/") })
+    Some(if parent.is_empty() {
+        format!("{best}/")
+    } else {
+        format!("{parent}/{best}/")
+    })
 }
 
 /// The folders in each folder of the repository that a question about a file asked for; none:

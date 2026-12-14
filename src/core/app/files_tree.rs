@@ -1,10 +1,10 @@
 //! The file tree of the files: the app reads the tree, and changes it only through these methods.
 use super::Files;
 use crate::core::app::{Cmd, Ticket};
-use crate::docs::tree::Scanned;
-use crate::docs::structure::Structure;
 use crate::docs::notes::Note;
-use crate::docs::tree::{Kind, Row, Tree, View, worktree};
+use crate::docs::structure::Structure;
+use crate::docs::tree::Scanned;
+use crate::docs::tree::{Kind, Row, View, worktree};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -18,7 +18,8 @@ impl Files {
         self.tree.set_own_moves(moves);
     }
 
-    pub fn tree(&self) -> &Tree {
+    #[cfg(test)]
+    pub(super) fn tree(&self) -> &crate::docs::tree::Tree {
         &self.tree
     }
 
@@ -26,9 +27,19 @@ impl Files {
         self.tree.structure.as_ref()
     }
 
+    /// The scan that the tree shows: its source does it again from time to time (SUB-3).
+    pub fn tree_watched(&self) -> Option<&crate::docs::tree::Scan> {
+        self.tree.watched()
+    }
+
     /// Fill the tree from the repository `root`. `notes` is a notes folder outside it (FILES-25),
     /// `worktree` the worktree of the active agent session (FILES-32). The scan to ask for.
-    pub(super) fn scan(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) -> Option<Cmd> {
+    pub(super) fn scan(
+        &mut self,
+        root: &Path,
+        notes: Option<PathBuf>,
+        worktree: Option<PathBuf>,
+    ) -> Option<Cmd> {
         self.tree.notes = notes;
         self.tree.worktree = worktree;
         let scan = self.tree.scan(root);
@@ -43,7 +54,12 @@ impl Files {
 
     /// Scan, and wait for the walk of the text files (FILES-79): for the unit tests.
     #[cfg(test)]
-    pub(super) fn scan_wait(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) {
+    pub(super) fn scan_wait(
+        &mut self,
+        root: &Path,
+        notes: Option<PathBuf>,
+        worktree: Option<PathBuf>,
+    ) {
         self.tree.notes = notes;
         self.tree.worktree = worktree;
         self.tree.scan_wait(root);
@@ -60,13 +76,34 @@ impl Files {
         };
         let mut rows = Vec::new();
         let mut last = "";
-        for n in self.notes.value().iter().filter(|n| n.path.starts_with(&self.store.dir)) {
+        for n in self
+            .notes
+            .value()
+            .iter()
+            .filter(|n| n.path.starts_with(&self.store.dir))
+        {
             if head(n) != last {
                 last = head(n);
-                rows.push(Row { rel: PathBuf::new(), name: last.to_string(), depth: 0, kind: Kind::Head, section: false });
+                rows.push(Row {
+                    rel: PathBuf::new(),
+                    name: last.to_string(),
+                    depth: 0,
+                    kind: Kind::Head,
+                    section: false,
+                });
             }
-            let rel = n.path.strip_prefix(&self.store.root).unwrap_or(&n.path).to_path_buf();
-            rows.push(Row { rel, name: n.title.clone(), depth: 0, kind: Kind::File, section: false });
+            let rel = n
+                .path
+                .strip_prefix(&self.store.root)
+                .unwrap_or(&n.path)
+                .to_path_buf();
+            rows.push(Row {
+                rel,
+                name: n.title.clone(),
+                depth: 0,
+                kind: Kind::File,
+                section: false,
+            });
         }
         self.tree.notes_view = rows;
     }
@@ -75,21 +112,6 @@ impl Files {
     /// for.
     pub(super) fn scan_in(&mut self, root: &Path, under: &Path) -> Option<Cmd> {
         self.tree.scan_in(root, under).map(Cmd::ScanTree)
-    }
-
-    /// The time at which the tree is due for a new scan.
-    pub fn tree_stale_at(&self, now: Instant) -> Option<Instant> {
-        self.tree.stale_at(now)
-    }
-
-    /// The tree was never filled, or has to fill again.
-    pub fn tree_stale(&self) -> bool {
-        self.tree.stale()
-    }
-
-    /// The scan that the tree shows, for its source.
-    pub fn tree_watched(&self) -> Option<&crate::docs::tree::Scan> {
-        self.tree.watched()
     }
 
     /// The answer to a scan of the tree (ADR 0009). True when the rows changed. The first rows
@@ -104,18 +126,20 @@ impl Files {
         changed
     }
 
-    /// The number of answers of the walks of the tree: the source walks the tree again after a
-    /// change of `.gitignore` or of `.git/info/exclude` (TABS-22).
-    pub fn tree_walks(&self) -> u64 {
-        self.tree_walks
-    }
-
     /// The base of the worktree changed view of the checkout `dir` (FILES-93): whether it changed,
     /// and the scan of the changes against it, at once, when the view shows that checkout.
     pub(super) fn set_base(&mut self, dir: PathBuf, name: String) -> (bool, Option<Cmd>) {
         let root = self.tree.root.clone();
-        let Some(shows) = self.tree.set_base(dir, name) else { return (false, None) };
-        (true, (shows && !root.as_os_str().is_empty()).then(|| self.tree.scan(&root)).flatten().map(Cmd::ScanTree))
+        let Some(shows) = self.tree.set_base(dir, name) else {
+            return (false, None);
+        };
+        (
+            true,
+            (shows && !root.as_os_str().is_empty())
+                .then(|| self.tree.scan(&root))
+                .flatten()
+                .map(Cmd::ScanTree),
+        )
     }
 
     /// The next tick fills the tree again.
@@ -149,16 +173,6 @@ impl Files {
         view.name()
     }
 
-    /// The hint of the strip shows now (FILES-74).
-    pub fn view_hint(&self, now: Instant) -> bool {
-        self.tree.hint_until.is_some_and(|t| now < t)
-    }
-
-    /// The end of the hint of the strip, while it shows: the screen draws again then (VIEW-9).
-    pub fn view_hint_ends_at(&self, now: Instant) -> Option<Instant> {
-        self.tree.hint_until.filter(|t| now < *t)
-    }
-
     /// After a change of the view: the selection is on a row that can have it.
     pub(super) fn first_view_row(&mut self) {
         self.first_selectable();
@@ -167,7 +181,10 @@ impl Files {
     /// A head of the Notes view is no place for the selection.
     fn first_selectable(&mut self) {
         let rows = self.tree.rows();
-        if rows.get(self.tree.sel).is_some_and(|r| r.kind == Kind::Head) {
+        if rows
+            .get(self.tree.sel)
+            .is_some_and(|r| r.kind == Kind::Head)
+        {
             self.tree.sel = rows.iter().position(|r| r.kind != Kind::Head).unwrap_or(0);
         }
     }
@@ -199,13 +216,12 @@ impl Files {
     /// the screen; the next fit keeps the scroll in the rows (FILES-88, FILES-89).
     pub(super) fn scroll_tree(&mut self, up: bool, n: usize) {
         let t = &mut self.tree;
-        t.scroll = if up { t.scroll.saturating_sub(n) } else { t.scroll + n };
+        t.scroll = if up {
+            t.scroll.saturating_sub(n)
+        } else {
+            t.scroll + n
+        };
         self.wheeled = Some(t.sel);
-    }
-
-    /// The typing of a file name filter is on.
-    pub fn filtering(&self) -> bool {
-        self.tree.find.is_some()
     }
 
     pub(super) fn close_filter(&mut self) {
@@ -213,7 +229,7 @@ impl Files {
     }
 
     /// The wheel scrolled the selected row of the tree off the screen (FILES-90).
-    pub(crate) fn selection_hidden(&self) -> bool {
+    pub(super) fn selection_hidden(&self) -> bool {
         let t = &self.tree;
         self.wheeled == Some(t.sel) && !(t.scroll..t.scroll + self.tree_h).contains(&t.sel)
     }
@@ -234,7 +250,7 @@ impl Files {
 
     /// The row of the open document in the tree. Outside the worktree views, a file of a worktree
     /// has the row of its place in the repository.
-    pub fn current_in_tree(&self) -> Option<PathBuf> {
+    pub(super) fn current_in_tree(&self) -> Option<PathBuf> {
         let rel = self.store.rel(self.current.as_ref()?);
         let text = rel.to_string_lossy();
         match worktree::split(&text) {
@@ -253,7 +269,8 @@ impl Files {
             self.shown_for = self.current.clone();
             self.wheeled = None;
         }
-        if self.tree.scanned.is_none() || self.tree.find.is_some() || self.followed == self.current {
+        if self.tree.scanned.is_none() || self.tree.find.is_some() || self.followed == self.current
+        {
             return;
         }
         self.followed = self.current.clone();

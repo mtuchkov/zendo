@@ -115,7 +115,8 @@ pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: 
     // FILES-87: the state keeps the moves of zendo for the next run.
     if moved {
         let text = |p: &PathBuf| p.display().to_string();
-        app.state.moves = app.docs.files().tree().own_moves().iter().map(|(old, new)| (text(old), text(new))).collect();
+        let moves = super::tree::tree(app, cmds, crate::core::app::TreeMsg::Moves).into_iter().find_map(|o| if let crate::core::app::TreeOut::Moves(m) = o { Some(m) } else { None });
+        app.state.moves = moves.unwrap_or_default().iter().map(|(old, new)| (text(old), text(new))).collect();
         crate::core::app::cmd::save_state(app, cmds);
     }
 }

@@ -302,6 +302,8 @@ mod tree;
 pub(crate) mod tree_keys;
 #[path = "tree_msg.rs"]
 pub(crate) mod tree_msg;
+#[path = "tree_view.rs"]
+pub(crate) mod tree_view;
 
 #[cfg(test)]
 #[path = "files_state_tests.rs"]

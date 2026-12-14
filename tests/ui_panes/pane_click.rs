@@ -3,34 +3,62 @@
 
 use crate::common;
 use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::Rect;
 use zendo::core::app::{Focus, Mode};
-use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
+use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
 
 fn click(a: &mut App, x: u16, y: u16) {
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        });
     }
 }
 
 fn pane(a: &App, p: Focus) -> Rect {
-    a.screen().pane_rects().iter().find(|(f, _)| *f == p).map(|(_, r)| *r).expect("the pane is on the screen")
+    a.screen()
+        .pane_rects()
+        .iter()
+        .find(|(f, _)| *f == p)
+        .map(|(_, r)| *r)
+        .expect("the pane is on the screen")
 }
 
 fn region(a: &App, want: Region) -> Rect {
-    a.screen().regions().iter().find(|(r, _)| *r == want).map(|(_, r)| *r).expect("the region is on the screen")
+    a.screen()
+        .regions()
+        .iter()
+        .find(|(r, _)| *r == want)
+        .map(|(_, r)| *r)
+        .expect("the region is on the screen")
 }
 
 /// The note, the chat and the tree on the screen, with the focus on the note.
 fn three_panes(name: &str) -> (std::path::PathBuf, App) {
-    let root = repo(name, &[("docs/notes/n.md", "# N\n\nsome text\n"), ("docs/zendo/zendo.md", "# Zendo\n")]);
+    let root = repo(
+        name,
+        &[
+            ("docs/notes/n.md", "# N\n\nsome text\n"),
+            ("docs/zendo/zendo.md", "# Zendo\n"),
+        ],
+    );
     let mut a = app(&root);
     a.open_file(root.join("docs/notes/n.md"));
     a.toggle_tree();
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
+    a.agent_msg(zendo::core::agent::Msg::View(
+        zendo::core::app::ViewMsg::Show,
+    ));
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 30);
     (root, a)
@@ -99,10 +127,20 @@ async fn a_click_off_the_float_closes_it() {
     draw(&mut a, 160, 30);
     let r = a.docs.writer().float().expect("the float is open").rect;
     click(&mut a, r.x + 5, r.y + 3);
-    assert!(a.docs.writer().float().is_some(), "a click in the float keeps it");
+    assert!(
+        a.docs.writer().float().is_some(),
+        "a click in the float keeps it"
+    );
     click(&mut a, r.x - 1, r.y + 3);
-    assert!(a.docs.writer().float().is_none(), "a click off the float closes it");
-    assert_eq!((a.docs.writer().mode(), a.focus), (Mode::Read, Focus::Note), "the screen as it was before the float");
+    assert!(
+        a.docs.writer().float().is_none(),
+        "a click off the float closes it"
+    );
+    assert_eq!(
+        (a.docs.writer().mode(), a.focus),
+        (Mode::Read, Focus::Note),
+        "the screen as it was before the float"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -125,7 +163,10 @@ fn a_click_off_the_find_panel_closes_it() {
     a.open_find();
     draw(&mut a, 160, 30);
     click(&mut a, 40, 10);
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "a click in the panel keeps it");
+    assert!(
+        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        "a click in the panel keeps it"
+    );
     click(&mut a, 0, 10);
     assert_eq!((a.docs.writer().mode(), a.focus), (Mode::Read, Focus::Note));
     let _ = std::fs::remove_dir_all(&root);
@@ -133,18 +174,35 @@ fn a_click_off_the_find_panel_closes_it() {
 
 /// What a click must not change while an overlay covers the screen.
 fn behind(a: &App) -> String {
-    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.docs.writer().mode(), a.docs.files().tree().sel, a.docs.files().current().cloned(), a.docs.writer().float().is_some(), a.agent.view().shown(), a.state.widths, a.agent.cli().pane())
+    format!(
+        "focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}",
+        a.focus,
+        a.docs.writer().mode(),
+        a.docs.files().tree_view().sel,
+        a.docs.files().current().cloned(),
+        a.docs.writer().float().is_some(),
+        a.agent.view().shown(),
+        a.state.widths,
+        a.agent.cli().pane()
+    )
 }
 
 /// The cells of `area`, a few apart, that a click tries.
 fn cells(area: Rect) -> impl Iterator<Item = (u16, u16)> {
-    (area.y..area.bottom()).step_by(2).flat_map(move |y| (area.x..area.right()).step_by(3).map(move |x| (x, y)))
+    (area.y..area.bottom())
+        .step_by(2)
+        .flat_map(move |y| (area.x..area.right()).step_by(3).map(move |x| (x, y)))
 }
 
 /// Notes, the tree and the chat open, at 100 × 30 or 120 × 30.
 fn covered_screen(name: &str, width: u16) -> (std::path::PathBuf, App) {
     use zendo::core::app::Msg;
-    let files = [("docs/notes/2026-11-20-a.md", "# A\n\nfirst\n"), ("docs/notes/2026-11-21-b.md", "# B\n\nsecond\n"), ("docs/c.md", "# C\n"), ("docs/d.md", "# D\n")];
+    let files = [
+        ("docs/notes/2026-11-20-a.md", "# A\n\nfirst\n"),
+        ("docs/notes/2026-11-21-b.md", "# B\n\nsecond\n"),
+        ("docs/c.md", "# C\n"),
+        ("docs/d.md", "# D\n"),
+    ];
     let root = repo(name, &files);
     let mut a = app(&root);
     a.send(Msg::Resize { width, height: 30 });
@@ -166,7 +224,12 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
     draw(&mut a, 100, 30);
     let area = a.docs.writer().float().expect("the float is open").rect;
     let before = behind(&a);
-    for (x, y) in cells(Rect { y: area.y + 4, height: area.height.saturating_sub(5), x: area.x + 1, width: area.width - 2 }) {
+    for (x, y) in cells(Rect {
+        y: area.y + 4,
+        height: area.height.saturating_sub(5),
+        x: area.x + 1,
+        width: area.width - 2,
+    }) {
         click(&mut a, x, y);
         assert_eq!(behind(&a), before, "a click at ({x}, {y}) in the float");
         draw(&mut a, 100, 30);

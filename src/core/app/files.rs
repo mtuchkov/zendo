@@ -253,7 +253,7 @@ pub(crate) fn structure_loaded(app: &mut App, cmds: &mut Commands, now: crate::d
 pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(app)));
     crate::core::app::version::peek_tick(app, cmds);
-    if app.state.tree && app.docs.files().tree_stale() {
+    if crate::core::app::tree::tree_stale(app, cmds) {
         crate::core::app::info::scan_tree(app, cmds);
         crate::core::app::work::mark_tree(app, cmds);
     }

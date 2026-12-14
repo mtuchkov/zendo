@@ -312,11 +312,11 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
 fn the_tree_changes_through_the_files() {
     let (root, mut f) = repo("tree-methods");
     f.set_view(View::Text);
-    assert!(f.tree_stale(), "a tree that was never filled");
+    assert!(f.tree().stale(), "a tree that was never filled");
     f.scan_wait(&root, None, None);
-    assert!(!f.tree_stale() && !f.tree().rows().is_empty());
+    assert!(!f.tree().stale() && !f.tree().rows().is_empty());
     f.scan_again();
-    assert!(f.tree_stale(), "the next tick fills it again");
+    assert!(f.tree().stale(), "the next tick fills it again");
 
     f.reveal(Path::new("docs/b.md"));
     assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")));
@@ -339,7 +339,7 @@ fn the_tree_changes_through_the_files() {
     f.select_row(1);
     let name = f.next_view(Instant::now());
     assert_eq!((name, f.tree().sel, f.tree().scroll), (f.tree().view.name(), 0, 0), "the next view starts from its first row");
-    assert!(!f.filtering());
+    assert!(f.tree().find.is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
 

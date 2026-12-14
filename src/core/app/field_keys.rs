@@ -148,7 +148,7 @@ fn field_now(app: &App) -> Option<FieldOf> {
         Panel::Overlay(Overlay::FilePrompt) => Some(FieldOf::Prompt),
         Panel::Overlay(Overlay::Find) => Some(FieldOf::Find),
         Panel::Pane(_)
-            if app.docs.files().filtering()
+            if app.docs.files().tree_view().filter.is_some()
                 && crate::core::app::input::key_pane(app) == crate::keys::Pane::Tree =>
         {
             Some(FieldOf::Filter)

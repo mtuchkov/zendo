@@ -497,6 +497,11 @@ digraph app {
     "core::app::files_state::tree_msg::Out" [label="Out"];
     "core::app::files_state::tree_msg::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::app::files_state::tree_view" {
+    label="core::app::files_state::tree_view";
+    "core::app::files_state::tree_view::TreeView" [label="TreeView"];
+    "core::app::files_state::tree_view::TreeChange" [label="TreeChange"];
+  }
   subgraph "cluster_core::app::find" {
     label="core::app::find";
     "core::app::find::fn" [label="fn", shape=note];
@@ -4237,7 +4242,6 @@ digraph app {
   "core::app::base_pick::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "core::app::base_pick::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::base_pick::fn" -> "core::shared::At" [label="reads"];
-  "core::app::base_pick::fn" -> "docs::tree::View" [label="uses"];
   "core::app::base_pick::fn" -> "keys::Keymap" [label="reads"];
   "core::app::board::fn" -> "board::beats::SessionInfo" [label="uses"];
   "core::app::board::fn" -> "core::agent::cmd::Cmd" [label="uses"];
@@ -5146,6 +5150,7 @@ digraph app {
   "core::app::files_apply::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
+  "core::app::files_apply::fn" -> "core::app::files_state::tree_msg::Out" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::write_large::fn" [label="uses"];
@@ -5257,6 +5262,8 @@ digraph app {
   "core::app::files_state::Files" -> "core::app::files_state::tree_keys::FilterKey" [label="uses"];
   "core::app::files_state::Files" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
   "core::app::files_state::Files" -> "core::app::files_state::tree_msg::Out" [label="uses"];
+  "core::app::files_state::Files" -> "core::app::files_state::tree_view::TreeView" [label="uses"];
+  "core::app::files_state::Files" -> "core::app::files_state::tree_view::TreeChange" [label="uses"];
   "core::app::files_state::Files" -> "core::app::worktree::WorktreeUi" [label="has"];
   "core::app::files_state::Files" -> "core::app::worktree::WorktreeUi" [label="reads"];
   "core::app::files_state::Files" -> "core::app::worktree::WorktreeUi" [label="uses"];
@@ -5648,7 +5655,6 @@ digraph app {
   "core::app::info::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::app::info::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::info::fn" -> "docs::notes::Note" [label="uses"];
-  "core::app::info::fn" -> "docs::tree::View" [label="uses"];
   "core::app::info::fn" -> "session::Command" [label="uses"];
   "core::app::info::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::info::fn" -> "setup::config::profile::Profile" [label="uses"];
@@ -6905,9 +6911,14 @@ digraph app {
   "core::app::files_state::tree_msg::Out" -> "core::app::cmd::Cmd" [label="has"];
   "core::app::files_state::tree_msg::Out" -> "core::app::files_state::tree_keys::Picked" [label="has"];
   "core::app::files_state::tree_msg::Out" -> "core::app::files_state::tree_keys::FilterKey" [label="has"];
+  "core::app::files_state::tree_msg::Out" -> "core::app::worktree::TreeAct" [label="has"];
   "core::app::files_state::tree_msg::fn" -> "core::app::files_state::Files" [label="uses"];
   "core::app::files_state::tree_msg::fn" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
   "core::app::files_state::tree_msg::fn" -> "core::app::files_state::tree_msg::Out" [label="uses"];
+  "core::app::files_state::tree_view::TreeView" -> "core::app::files_state::tree_view::TreeChange" [label="has"];
+  "core::app::files_state::tree_view::TreeView" -> "docs::tree::View" [label="has"];
+  "core::app::files_state::tree_view::TreeView" -> "docs::tree::Row" [label="has"];
+  "core::app::files_state::tree_view::TreeView" -> "text::field::Field" [label="has"];
   "core::app::undo::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::undo::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::undo::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -7047,6 +7058,7 @@ digraph app {
   "core::app::work::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::work::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::task::Task" [label="uses"];
+  "core::app::work::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::work::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::fn" -> "core::docs::Msg" [label="uses"];
@@ -7215,6 +7227,9 @@ digraph app {
   "core::app::worktree::fn" -> "core::app::link::Msg" [label="uses"];
   "core::app::worktree::fn" -> "core::app::App" [label="reads"];
   "core::app::worktree::fn" -> "core::app::App" [label="uses"];
+  "core::app::worktree::fn" -> "core::app::tree::fn" [label="uses"];
+  "core::app::worktree::fn" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
+  "core::app::worktree::fn" -> "core::app::files_state::tree_msg::Out" [label="uses"];
   "core::app::worktree::fn" -> "core::app::worktree::TreeAct" [label="uses"];
   "core::app::worktree::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::worktree::fn" -> "core::docs::Msg" [label="uses"];
@@ -9412,6 +9427,8 @@ digraph app {
   "core::ui::tree::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::tree::fn" -> "core::app::App" [label="reads"];
   "core::ui::tree::fn" -> "core::app::App" [label="uses"];
+  "core::ui::tree::fn" -> "core::app::files_state::tree_view::TreeView" [label="reads"];
+  "core::ui::tree::fn" -> "core::app::files_state::tree_view::TreeView" [label="uses"];
   "core::ui::tree::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::tree::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::tree::fn" -> "core::ui::field::fn" [label="uses"];
@@ -9427,7 +9444,6 @@ digraph app {
   "core::ui::tree::fn" -> "docs::tree::View" [label="uses"];
   "core::ui::tree::fn" -> "docs::tree::Row" [label="reads"];
   "core::ui::tree::fn" -> "docs::tree::Row" [label="uses"];
-  "core::ui::tree::fn" -> "docs::tree::worktree::ChangeKind" [label="uses"];
   "core::ui::tree::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::tree::fn" -> "setup::state::State" [label="reads"];
   "core::ui::tree_strip::fn" -> "core::app::App" [label="reads"];

@@ -134,6 +134,7 @@ pub use effect::Effect;
 pub use files_state::file_prompt::FilePrompt;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
+pub use files_state::tree_view::{TreeChange, TreeView};
 pub use files_state::{Files, Place, StepOutput};
 pub use jobs::*;
 pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};

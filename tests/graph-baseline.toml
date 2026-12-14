@@ -31,7 +31,7 @@ graph_foreign_reads = 433
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
 # text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drives it to 0.
-graph_core_to_io = 398
+graph_core_to_io = 397
 
 # The TEA keys (tests/governance/app_graph/tea.rs and tea_paths.rs). The parent of a component is
 # the deepest component that holds a model of it in a field of a struct; a component that no other

@@ -149,10 +149,10 @@ fn checkout_of(rel: &str) -> std::path::PathBuf {
 fn worktree_base(app: &App, rel: &str) -> Option<String> {
     let dir = checkout_of(rel);
     let worktree = (!dir.as_os_str().is_empty()).then_some("main");
-    app.docs
-        .files()
-        .tree()
-        .base_name(&dir)
+    let names = app.docs.files().tree_view().base_names;
+    names
+        .get(&dir)
+        .map(String::as_str)
         .or(worktree)
         .map(str::to_string)
 }
@@ -178,12 +178,7 @@ pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
 /// repository of zendo with the base of the worktree that the user chose for the checkout of the
 /// file (WORK-14).
 pub(crate) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
-    let chosen = app
-        .docs
-        .files()
-        .tree()
-        .base_of(&checkout_of(&rel))
-        .map(str::to_string);
+    let chosen = crate::core::app::tree::base_of(app, cmds, checkout_of(&rel));
     work_msg(
         app,
         cmds,
