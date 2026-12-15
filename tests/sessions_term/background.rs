@@ -6,23 +6,26 @@
 //! tests run one at a time (`#[serial]`).
 
 use crate::common;
-use common::{app, ctrl, draw, key, repo, typ, until};
 use common::waits::wait_until;
+use common::{app, ctrl, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;
-use zendo::core::app::{Bg, Focus, info, session_key};
-use zendo::runtime::Driver as App;
-use zendo::session::Command;
 use std::fs;
 use std::time::Instant;
-use zendo::procs;
-use zendo::core::{agent, app as core_app, background, transcript};
+use zendo::core::app::{Bg, Focus, info, session_key};
 use zendo::core::terms_io::choice;
+use zendo::core::{agent, app as core_app, background, transcript};
+use zendo::procs;
+use zendo::runtime::Driver as App;
+use zendo::session::Command;
 
 /// Stop the `sleep` processes under this process that a test of this file left behind: an
 /// earlier test of the same process that failed.
 fn clean(secs: &[&str]) {
-    for p in procs::list().iter().filter(|p| secs.iter().any(|s| p.args == format!("sleep {s}"))) {
+    for p in procs::list()
+        .iter()
+        .filter(|p| secs.iter().any(|s| p.args == format!("sleep {s}")))
+    {
         procs::stop(p.pgid, true);
     }
 }
@@ -32,12 +35,28 @@ async fn ask(a: &mut App, q: &str) {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, "the end of the turn", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none() && t.items.len() > 1)).await;
+    until(a, "the end of the turn", |a| {
+        a.agent
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.busy.is_none() && t.items.len() > 1)
+    })
+    .await;
 }
 
 fn click(a: &mut App, column: u16, row: u16) {
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
 }
 
 fn screen(a: &mut App) -> String {
@@ -49,7 +68,8 @@ fn shows_with_seconds(screen: &str, before: &str, after: &str, most: u64) -> boo
     screen.match_indices(before).any(|(i, _)| {
         let rest = &screen[i + before.len()..];
         let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        rest[..digits].parse::<u64>().is_ok_and(|secs| secs <= most) && rest[digits..].starts_with(after)
+        rest[..digits].parse::<u64>().is_ok_and(|secs| secs <= most)
+            && rest[digits..].starts_with(after)
     })
 }
 
@@ -68,7 +88,9 @@ fn scan_until(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 
 /// Wait until the process group `pgid` is gone, at most `WITHIN`.
 fn gone(pgid: u32) {
-    wait_until("the quit stopped it", || !procs::alive(&procs::list(), pgid));
+    wait_until("the quit stopped it", || {
+        !procs::alive(&procs::list(), pgid)
+    });
 }
 
 // BG-1, BG-2: a command that the agent leaves in the background shows in the background line of
@@ -84,8 +106,14 @@ async fn a_background_process_shows_after_the_turn() {
     scan_until(&mut a, "one process", |a| a.bg.list().len() == 1);
     let s = screen(&mut a);
     // The time is the age of the process: at most the time since the question.
-    assert!(shows_with_seconds(&s, "⏵ 1 running · sleep 6101 ", " s ×", most_since(from)), "{s}");
-    assert!(screen(&mut a).contains("sleep 6101"), "the next draw still shows it");
+    assert!(
+        shows_with_seconds(&s, "⏵ 1 running · sleep 6101 ", " s ×", most_since(from)),
+        "{s}"
+    );
+    assert!(
+        screen(&mut a).contains("sleep 6101"),
+        "the next draw still shows it"
+    );
     clean(&["6101"]);
     let _ = fs::remove_dir_all(&root);
 }
@@ -97,8 +125,24 @@ async fn a_background_process_shows_after_the_turn() {
 async fn a_claude_code_session_shows_its_background_process() {
     clean(&["6201"]);
     let root = repo("bg-cli", &[]);
-    let mut a = App::new(core_app::Config { programs: core_app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
-    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let mut a = App::new(core_app::Config {
+        programs: core_app::Programs {
+            handoff: Some(Command {
+                program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(),
+                args: vec![],
+                claude: true,
+                codex: None,
+            }),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
+    a.transcript(transcript::Msg::Session {
+        key: session_key(0),
+        id: "s1".into(),
+        resumed: false,
+    });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
@@ -107,8 +151,13 @@ async fn a_claude_code_session_shows_its_background_process() {
         a.term_write(0, c.to_string().as_bytes());
     }
     a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
-    scan_until(&mut a, "the process of the session", |a| a.bg.of(&session_key(0)).count() == 1);
-    assert!(screen(&mut a).contains("sleep 6201"), "the chat of the session shows it");
+    scan_until(&mut a, "the process of the session", |a| {
+        a.bg.of(&session_key(0)).count() == 1
+    });
+    assert!(
+        screen(&mut a).contains("sleep 6201"),
+        "the chat of the session shows it"
+    );
     a.stop_all();
     clean(&["6201"]);
     let _ = fs::remove_dir_all(&root);
@@ -126,18 +175,42 @@ async fn one_process_stops_and_the_turn_goes_on() {
     let from = Instant::now();
     typ(&mut a, "background 6301 6302 slow");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the first agent message", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, core_app::Item::Agent(s) if s.contains("parser"))))).await;
+    until(&mut a, "the first agent message", |a| {
+        a.agent.threads().get(&session_key(0)).is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, core_app::Item::Agent(s) if s.contains("parser")))
+        })
+    })
+    .await;
     scan_until(&mut a, "two processes", |a| a.bg.list().len() == 2);
     screen(&mut a);
     let first = a.bg.list()[0].pgid;
-    let stop = a.screen().bg_buttons().iter().find(|(_, g, x)| *g == first && *x).map(|(r, ..)| *r).expect("a × for the first process");
+    let stop = a
+        .screen()
+        .bg_buttons()
+        .iter()
+        .find(|(_, g, x)| *g == first && *x)
+        .map(|(r, ..)| *r)
+        .expect("a × for the first process");
     click(&mut a, stop.x, stop.y);
     scan_until(&mut a, "one process", |a| a.bg.list().len() == 1);
     assert_eq!(a.bg.list().len(), 1, "only the first one ended");
     assert_ne!(a.bg.list()[0].pgid, first);
-    assert!(a.agent.threads().get(&session_key(0)).unwrap().busy.is_some(), "the turn still runs");
+    assert!(
+        a.agent
+            .threads()
+            .get(&session_key(0))
+            .unwrap()
+            .busy
+            .is_some(),
+        "the turn still runs"
+    );
     let s = screen(&mut a);
-    assert!(shows_with_seconds(&s, "sleep 6301 ended · ", " s", most_since(from)), "{s}");
+    assert!(
+        shows_with_seconds(&s, "sleep 6301 ended · ", " s", most_since(from)),
+        "{s}"
+    );
     clean(&["6301", "6302"]);
     let _ = fs::remove_dir_all(&root);
 }
@@ -153,7 +226,13 @@ async fn quit_asks_about_background_processes() {
     scan_until(&mut a, "one process", |a| a.bg.list().len() == 1);
     a.quit();
     assert!(!a.settle_quit(), "the first quit asks");
-    assert!(a.status.view().said.is_some_and(|m| m.contains("1 background process runs: quit again or enter stops it, esc leaves it running")), "{:?}", a.status.view().said);
+    assert!(
+        a.status.view().said.is_some_and(|m| m.contains(
+            "1 background process runs: quit again or enter stops it, esc leaves it running"
+        )),
+        "{:?}",
+        a.status.view().said
+    );
     key(&mut a, KeyCode::Enter);
     assert!(a.settle_quit(), "enter quits");
     let pgid = a.bg.list()[0].pgid;
@@ -196,8 +275,19 @@ async fn the_mark_opens_the_list_of_all_processes() {
     assert!(a.bg.open());
     let s = screen(&mut a);
     assert!(s.contains("⏷ 2 running"), "{s}");
-    assert!(s.contains("sleep 6501") && s.contains("sleep 6502"), "a row for each: {s}");
-    assert_eq!(a.screen().bg_buttons().iter().filter(|(_, _, x)| *x).count(), 2, "a × in each row");
+    assert!(
+        s.contains("sleep 6501") && s.contains("sleep 6502"),
+        "a row for each: {s}"
+    );
+    assert_eq!(
+        a.screen()
+            .bg_buttons()
+            .iter()
+            .filter(|(_, _, x)| *x)
+            .count(),
+        2,
+        "a × in each row"
+    );
     let mark = a.screen().bg_toggle().expect("the mark of the list");
     click(&mut a, mark.x, mark.y);
     assert!(!a.bg.open() && screen(&mut a).contains("⏵ 2 running"));
@@ -215,12 +305,25 @@ async fn a_process_without_room_shows_as_more() {
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
     let (key, at) = (info::key(&a), Instant::now());
-    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| Bg { pgid, label, started: at, key: key.clone(), stopping: None });
+    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| Bg {
+        pgid,
+        label,
+        started: at,
+        key: key.clone(),
+        stopping: None,
+    });
     a.bg_msg(background::Msg::Found(found.into()));
     let s = draw(&mut a, 200, 30).join("\n");
-    let line = s.lines().find(|l| l.contains("2 running")).expect("the background line").to_string();
+    let line = s
+        .lines()
+        .find(|l| l.contains("2 running"))
+        .expect("the background line")
+        .to_string();
     assert!(!line.contains("/home/u"), "no folders: {line}");
     assert!(line.contains("node serv"), "{line}");
-    assert!(line.contains("npm run dev") || line.contains("· +1"), "the second one shows, or +1: {line}");
+    assert!(
+        line.contains("npm run dev") || line.contains("· +1"),
+        "the second one shows, or +1: {line}"
+    );
     let _ = fs::remove_dir_all(&root);
 }

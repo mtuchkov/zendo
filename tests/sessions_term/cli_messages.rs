@@ -3,29 +3,49 @@
 //! the inputs of the "prompt sent" and "stop" hooks to the file of the session.
 
 use crate::common;
-use common::{ctrl, draw, key, repo, typ};
 use common::waits::{looked_again, tick_until_told};
+use common::{ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Focus, Item, session_key};
-use zendo::runtime::Driver as App;
-use zendo::session::Command;
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::{Focus, Item, session_key};
 use zendo::core::{app, transcript};
+use zendo::runtime::Driver as App;
+use zendo::session::Command;
 
 fn mock() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
+    Command {
+        program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(),
+        args: vec!["--resume".into()],
+        claude: true,
+        codex: None,
+    }
 }
 
 /// The chat on agent session 1, with its Claude Code session running and on the full screen.
 fn running(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = App::new(app::Config { programs: app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
-    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let mut a = App::new(app::Config {
+        programs: app::Programs {
+            handoff: Some(mock()),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
+    a.transcript(transcript::Msg::Session {
+        key: session_key(0),
+        id: "s1".into(),
+        resumed: false,
+    });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    wait(&mut a, "the first tick of Claude Code", |a| a.terminal_printed(0).lines().any(|line| line.trim_end() == "tick 1"));
+    wait(&mut a, "the first tick of Claude Code", |a| {
+        a.terminal_printed(0)
+            .lines()
+            .any(|line| line.trim_end() == "tick 1")
+    });
     // The mock writes the input of the "session start" hook before `tick 1`: the thread of the
     // terminal takes it at a look that begins after now (ASYNC-1). Read later, with the first
     // turn, it would open the transcript after the steps of the turn.
@@ -35,7 +55,12 @@ fn running(name: &str) -> (PathBuf, App) {
 
 /// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the chat.
 fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
-    tick_until_told(a, what, done, |a| format!("{:?}", a.agent.threads().get(&session_key(0)).map(|t| &t.items)));
+    tick_until_told(a, what, done, |a| {
+        format!(
+            "{:?}",
+            a.agent.threads().get(&session_key(0)).map(|t| &t.items)
+        )
+    });
 }
 
 fn leave(a: &mut App) {
@@ -43,15 +68,24 @@ fn leave(a: &mut App) {
 }
 
 fn items(a: &App) -> Vec<Item> {
-    a.agent.threads().get(&session_key(0)).map(|t| t.items.to_vec()).unwrap_or_default()
+    a.agent
+        .threads()
+        .get(&session_key(0))
+        .map(|t| t.items.to_vec())
+        .unwrap_or_default()
 }
 
 fn users(a: &App, text: &str) -> usize {
-    items(a).iter().filter(|i| matches!(i, Item::User(s) if s == text)).count()
+    items(a)
+        .iter()
+        .filter(|i| matches!(i, Item::User(s) if s == text))
+        .count()
 }
 
 fn answered(a: &App, text: &str) -> bool {
-    items(a).iter().any(|i| matches!(i, Item::Agent(s) if s == text))
+    items(a)
+        .iter()
+        .any(|i| matches!(i, Item::Agent(s) if s == text))
 }
 
 fn done(root: &Path, a: &mut App) {
@@ -67,7 +101,9 @@ async fn claude_code_messages_show_in_the_chat() {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
-    wait(&mut a, "the answer in the chat", |a| answered(a, "answer: hello"));
+    wait(&mut a, "the answer in the chat", |a| {
+        answered(a, "answer: hello")
+    });
     assert_eq!(users(&a, "hello"), 1, "the prompt shows: {:?}", items(&a));
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("answer: hello"), "{screen}");
@@ -82,7 +118,9 @@ async fn a_question_from_the_chat_shows_once() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "abc");
     key(&mut a, KeyCode::Enter);
-    wait(&mut a, "the answer in the chat", |a| answered(a, "answer: abc"));
+    wait(&mut a, "the answer in the chat", |a| {
+        answered(a, "answer: abc")
+    });
     assert_eq!(users(&a, "abc"), 1, "{:?}", items(&a));
     done(&root, &mut a);
 }
@@ -95,10 +133,18 @@ async fn the_end_of_the_session_replaces_the_messages() {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
-    wait(&mut a, "the answer in the chat", |a| answered(a, "answer: hello"));
+    wait(&mut a, "the answer in the chat", |a| {
+        answered(a, "answer: hello")
+    });
     a.term_write(0, b"q");
-    wait(&mut a, "the end of Claude Code", |a| !a.agent.cli().running(0));
-    assert!(!answered(&a, "answer: hello"), "the messages go: {:?}", items(&a));
+    wait(&mut a, "the end of Claude Code", |a| {
+        !a.agent.cli().running(0)
+    });
+    assert!(
+        !answered(&a, "answer: hello"),
+        "the messages go: {:?}",
+        items(&a)
+    );
     done(&root, &mut a);
 }
 
@@ -110,17 +156,33 @@ async fn the_steps_of_a_turn_show_in_the_chat() {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
-    wait(&mut a, "the answer in the chat", |a| answered(a, "answer: hello"));
+    wait(&mut a, "the answer in the chat", |a| {
+        answered(a, "answer: hello")
+    });
     let seen: Vec<String> = items(&a)
         .iter()
         .filter_map(|i| match i {
             Item::User(s) => Some(format!("user {s}")),
             Item::Agent(s) => Some(format!("agent {s}")),
-            Item::Tools { uses, .. } => Some(format!("tools {}", uses.iter().map(|u| u.title.as_str()).collect::<Vec<_>>().join(", "))),
+            Item::Tools { uses, .. } => Some(format!(
+                "tools {}",
+                uses.iter()
+                    .map(|u| u.title.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
             _ => None,
         })
         .collect();
-    assert_eq!(seen, ["user hello", "agent step: hello", "tools Bash: run hello", "agent answer: hello"]);
+    assert_eq!(
+        seen,
+        [
+            "user hello",
+            "agent step: hello",
+            "tools Bash: run hello",
+            "agent answer: hello"
+        ]
+    );
     done(&root, &mut a);
 }
 
@@ -132,7 +194,9 @@ async fn the_steps_show_after_a_clear() {
     typ(&mut a, "next");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
-    wait(&mut a, "the answer in the chat", |a| answered(a, "answer: next"));
+    wait(&mut a, "the answer in the chat", |a| {
+        answered(a, "answer: next")
+    });
     assert!(answered(&a, "step: next"), "{:?}", items(&a));
     done(&root, &mut a);
 }

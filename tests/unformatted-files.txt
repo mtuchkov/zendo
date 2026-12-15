@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/governance/workflows.rs
-tests/lsp_end_all.rs
-tests/project_structure.rs
-tests/sessions_term/activity.rs
-tests/sessions_term/attention.rs
-tests/sessions_term/background.rs
-tests/sessions_term/cli_messages.rs
-tests/sessions_term/core_messages.rs
-tests/sessions_term/handoff.rs
-tests/sessions_term/links_terminal.rs
 tests/sessions_term/program_terminal.rs
 tests/sessions_term/session_input.rs
 tests/sessions_term/sessions.rs

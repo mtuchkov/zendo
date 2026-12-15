@@ -3,15 +3,15 @@
 
 use crate::common;
 use common::{app, ask_slow, config, draw, key, repo, typ, until};
-use std::time::Duration;
-use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::core::app::{Focus, attention, session_key, wake};
-use zendo::runtime::{Driver as App, clock};
 use ratatui::backend::TestBackend;
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 use zendo::agent;
+use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app as core_app;
+use zendo::core::app::{Focus, attention, session_key, wake};
+use zendo::runtime::{Driver as App, clock};
 
 /// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the
 /// app only when the test takes them, so the turn runs on.
@@ -24,14 +24,25 @@ fn busy_chat(name: &str) -> (PathBuf, App) {
     (root, a)
 }
 
-fn tool(id: &str, title: &str, kind: &str, state: ToolState, place: Option<&str>, error: Option<&str>) -> Event {
+fn tool(
+    id: &str,
+    title: &str,
+    kind: &str,
+    state: ToolState,
+    place: Option<&str>,
+    error: Option<&str>,
+) -> Event {
     Event::Tool {
         key: session_key(0),
         id: id.into(),
         title: title.into(),
         kind: kind.into(),
         state,
-        info: ToolInfo { place: place.map(Into::into), error: error.map(Into::into), ..Default::default() },
+        info: ToolInfo {
+            place: place.map(Into::into),
+            error: error.map(Into::into),
+            ..Default::default()
+        },
     }
 }
 
@@ -44,7 +55,14 @@ fn screen(a: &mut App) -> String {
 #[tokio::test]
 async fn the_status_line_names_the_step_that_runs() {
     let (root, mut a) = busy_chat("act-step");
-    a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Running, Some("docs/a.md"), None));
+    a.on_agent(tool(
+        "r1",
+        "Read docs/a.md",
+        "read",
+        ToolState::Running,
+        Some("docs/a.md"),
+        None,
+    ));
     let s = screen(&mut a);
     assert!(s.contains("reading docs/a.md · 0 s"), "{s}");
 
@@ -59,7 +77,14 @@ async fn the_status_line_names_the_step_that_runs() {
 #[tokio::test]
 async fn a_step_without_a_file_names_its_title() {
     let (root, mut a) = busy_chat("act-title");
-    a.on_agent(tool("s1", "grep parse", "search", ToolState::Pending, None, None));
+    a.on_agent(tool(
+        "s1",
+        "grep parse",
+        "search",
+        ToolState::Pending,
+        None,
+        None,
+    ));
     let s = screen(&mut a);
     assert!(s.contains("searching grep parse · 0 s"), "{s}");
     let _ = fs::remove_dir_all(&root);
@@ -76,7 +101,10 @@ async fn a_quiet_turn_shows_the_time_since_the_last_update() {
     a.pass(Duration::from_secs(89));
     assert!(screen(&mut a).contains("no news for 2 min"));
 
-    a.on_agent(Event::Text { key: session_key(0), text: "Still here.".into() });
+    a.on_agent(Event::Text {
+        key: session_key(0),
+        text: "Still here.".into(),
+    });
     let s = screen(&mut a);
     assert!(!s.contains("no news"), "{s}");
     let _ = fs::remove_dir_all(&root);
@@ -86,8 +114,22 @@ async fn a_quiet_turn_shows_the_time_since_the_last_update() {
 #[tokio::test]
 async fn a_failed_step_shows_its_error() {
     let (root, mut a) = busy_chat("act-failed");
-    a.on_agent(tool("e1", "Edit docs/a.md", "edit", ToolState::Running, Some("docs/a.md"), None));
-    a.on_agent(tool("e1", "", "", ToolState::Failed, None, Some("old_string not found\nmore details")));
+    a.on_agent(tool(
+        "e1",
+        "Edit docs/a.md",
+        "edit",
+        ToolState::Running,
+        Some("docs/a.md"),
+        None,
+    ));
+    a.on_agent(tool(
+        "e1",
+        "",
+        "",
+        ToolState::Failed,
+        None,
+        Some("old_string not found\nmore details"),
+    ));
     let s = screen(&mut a);
     assert!(s.contains("✗ Edit docs/a.md: old_string not found"), "{s}");
     assert!(!s.contains("more details"), "{s}");
@@ -105,17 +147,35 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "a question of the agent", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, "a question of the agent", |a| {
+        a.agent
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.asking().is_some())
+    })
+    .await;
     let s = screen(&mut a);
-    assert!(s.contains("? Shall I go on?") && s.contains("● Yes") && s.contains("○ No"), "{s}");
+    assert!(
+        s.contains("? Shall I go on?") && s.contains("● Yes") && s.contains("○ No"),
+        "{s}"
+    );
     assert!(s.contains("waits for your answer"), "{s}");
     key(&mut a, KeyCode::Down);
     assert!(screen(&mut a).contains("● No"));
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the end of the turn", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, "the end of the turn", |a| {
+        a.agent
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.busy.is_none())
+    })
+    .await;
     let s = screen(&mut a);
     assert!(s.contains(r#"You answered: {"question_0":"no"}"#), "{s}");
-    assert!(s.contains("→ No") && !s.contains("waits for your answer"), "{s}");
+    assert!(
+        s.contains("→ No") && !s.contains("waits for your answer"),
+        "{s}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -129,10 +189,22 @@ async fn an_own_answer_goes_to_the_agent() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "a question of the agent", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, "a question of the agent", |a| {
+        a.agent
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.asking().is_some())
+    })
+    .await;
     typ(&mut a, "maybe later");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the end of the turn", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, "the end of the turn", |a| {
+        a.agent
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.busy.is_none())
+    })
+    .await;
     assert!(screen(&mut a).contains(r#"{"question_0_custom":"maybe later"}"#));
     let _ = fs::remove_dir_all(&root);
 }
@@ -141,10 +213,23 @@ async fn an_own_answer_goes_to_the_agent() {
 #[tokio::test]
 async fn a_question_away_rings_and_blinks() {
     let root = repo("act-question-away", &[]);
-    let mut a = App::new(core_app::Config { user_config: root.join("config.toml"), ..config(&root) }).unwrap();
+    let mut a = App::new(core_app::Config {
+        user_config: root.join("config.toml"),
+        ..config(&root)
+    })
+    .unwrap();
     a.switch_session(1);
-    let q = agent::Question { field: "question_0".into(), text: "Go on?".into(), choices: vec![("yes".into(), "Yes".into())], ..Default::default() };
-    a.on_agent(Event::Question { key: session_key(0), request: 1, questions: vec![q] });
+    let q = agent::Question {
+        field: "question_0".into(),
+        text: "Go on?".into(),
+        choices: vec![("yes".into(), "Yes".into())],
+        ..Default::default()
+    };
+    a.on_agent(Event::Question {
+        key: session_key(0),
+        request: 1,
+        questions: vec![q],
+    });
     assert_eq!(a.attention.bells(), 1, "the bell");
     assert!(attention::blink(&a, 0).is_some(), "the blink of its button");
     let _ = fs::remove_dir_all(&root);
@@ -159,9 +244,15 @@ async fn the_time_without_news_shows_whole_beside_a_long_step() {
     a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
     a.pass(Duration::from_secs(230));
     let rows = draw(&mut a, 400, 40);
-    let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    let line = rows
+        .iter()
+        .find(|row| row.contains("230 s ·"))
+        .unwrap_or_else(|| panic!("the status line: {rows:#?}"));
     assert!(line.contains("· 230 s · no news for 3 min"), "{line}");
-    assert!(line.contains("rea") && line.contains('…'), "the step gives way: {line}");
+    assert!(
+        line.contains("rea") && line.contains('…'),
+        "the step gives way: {line}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -170,11 +261,24 @@ async fn the_time_without_news_shows_whole_beside_a_long_step() {
 #[tokio::test]
 async fn a_very_narrow_chat_drops_the_step_before_the_time_without_news() {
     let (root, mut a) = busy_chat("act-very-narrow");
-    a.on_agent(tool("r1", "Read src/parser.rs", "read", ToolState::Running, None, None));
+    a.on_agent(tool(
+        "r1",
+        "Read src/parser.rs",
+        "read",
+        ToolState::Running,
+        None,
+        None,
+    ));
     a.pass(Duration::from_secs(230));
     let rows = draw(&mut a, 160, 40);
-    let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
-    assert!(line.contains("· no news for 3 min") || line.contains("· quiet 3 min"), "the time since the last update shows whole: {line}");
+    let line = rows
+        .iter()
+        .find(|row| row.contains("230 s ·"))
+        .unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(
+        line.contains("· no news for 3 min") || line.contains("· quiet 3 min"),
+        "the time since the last update shows whole: {line}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -187,7 +291,10 @@ async fn a_long_quiet_turn_shows_its_time_whole() {
     a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
     a.pass(Duration::from_secs(6100));
     let rows = draw(&mut a, 400, 40);
-    let line = rows.iter().find(|row| row.contains("6100 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    let line = rows
+        .iter()
+        .find(|row| row.contains("6100 s ·"))
+        .unwrap_or_else(|| panic!("the status line: {rows:#?}"));
     assert!(line.contains("· 6100 s · no news for 101 min"), "{line}");
     let _ = fs::remove_dir_all(&root);
 }
@@ -200,21 +307,34 @@ async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
     let (root, mut a) = busy_chat("act-hours");
     let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
     a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
-    let start = a.agent.threads().get(&session_key(0)).and_then(|t| t.busy).expect("the turn runs");
+    let start = a
+        .agent
+        .threads()
+        .get(&session_key(0))
+        .and_then(|t| t.busy)
+        .expect("the turn runs");
     a.pass(Duration::from_secs(61));
     let _ = draw(&mut a, 400, 40);
     let end = start + Duration::from_secs(10_161);
     // The loop of the program with no input: a timer message at each wake before the end.
     for _ in 0..200 {
-        let Some(wake) = wake::next_wake(&a).filter(|wake| *wake <= end) else { break };
+        let Some(wake) = wake::next_wake(&a).filter(|wake| *wake <= end) else {
+            break;
+        };
         let at = wake.max(a.now.instant);
         a.send_at(core_app::Msg::Tick, clock::at(at));
     }
     let mut term = ratatui::Terminal::new(TestBackend::new(400, 40)).unwrap();
-    term.draw(|f| drop(a.draw_alone(f, clock::at(end)))).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, clock::at(end))))
+        .unwrap();
     let buf = term.backend().buffer().clone();
-    let rows: Vec<String> = (0..40).map(|y| (0..400).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
-    let line = rows.iter().find(|row| row.contains("10161 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    let rows: Vec<String> = (0..40)
+        .map(|y| (0..400).map(|x| buf[(x, y)].symbol().to_string()).collect())
+        .collect();
+    let line = rows
+        .iter()
+        .find(|row| row.contains("10161 s ·"))
+        .unwrap_or_else(|| panic!("the status line: {rows:#?}"));
     assert!(line.contains("· 10161 s · no news for 169 min"), "{line}");
     let _ = fs::remove_dir_all(&root);
 }
