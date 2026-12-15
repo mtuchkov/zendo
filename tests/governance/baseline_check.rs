@@ -852,6 +852,40 @@ fn a_renamed_table_keeps_the_end_of_its_own_name_only() {
 }
 
 #[test]
+fn two_merged_tables_keep_the_ends_of_both() {
+    // Issues #227 and #293: a table that takes the place of two tables of the base keeps the end
+    // of either, and a new date comes after the dates of both.
+    let base = format!(
+        "{GRAPH}\n[o1]\n\"y::P\" = {{ reason = \"r\", by_design = \"2026-01-08\" }}\n\n[o2]\n\"y::P\" = {{ reason = \"r\", issue = 2 }}\n"
+    );
+    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let dir = repo_on("merged-tables", &extra, Some("2026-01-01T12:00:00Z"));
+    let first = git(&dir, &["rev-parse", "HEAD"]);
+    let merged = |end: &str| format!("{GRAPH}\n[n]\n\"y::P\" = {{ reason = \"r\", {end} }}\n");
+    write(&dir, "tests/graph-baseline.toml", &merged("issue = 2"));
+    commit_on(&dir, "merged", "2026-01-10T12:00:00Z");
+    passes(&check_body_against(&dir, &first, ""));
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &merged("by_design = \"2026-01-05\""),
+    );
+    commit_on(&dir, "older", "2026-01-10T13:00:00Z");
+    let body = "Exception approved: n.y::P";
+    fails_with(
+        &check_body_against(&dir, &first, body),
+        "is before by_design 2026-01-08, the approval that it replaces",
+    );
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &merged("by_design = \"2026-01-09\""),
+    );
+    commit_on(&dir, "newer", "2026-01-10T14:00:00Z");
+    passes(&check_body_against(&dir, &first, body));
+}
+
+#[test]
 fn a_date_that_is_no_day_of_the_calendar_fails() {
     // Issue #293: a date of approval is a day of the calendar.
     let dir = repo_on("calendar", &[], Some("2026-01-01T12:00:00Z"));

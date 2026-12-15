@@ -339,9 +339,10 @@ end_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$work/ends"
 }
 
-# The end of the exception $1 at the base: of the same table and name, else of the same name in
-# the table that its table takes the place of: a table of the base that has no header in the
-# checkout, as `held` takes it. Another table that the checkout still has replaces nothing.
+# The ends of the exception $1 at the base, one on each line: of the same table and name, else of
+# the same name in each table that its table takes the place of: a table of the base that has no
+# header in the checkout, as `held` takes it. Another table that the checkout still has replaces
+# nothing.
 base_end() {
 	awk -F "$tab" -v n="$1" '
 		FILENAME == ARGV[1] { header[$0] = 1; next }
@@ -351,9 +352,14 @@ base_end() {
 			sub(/\..*/, "", table)
 			name = substr($1, length(table) + 2)
 		}
-		name == substr(n, index(n, ".") + 1) && !(table in header) && !seen { any = $2; seen = 1 }
-		END { if (!found && seen) print any }
+		name == substr(n, index(n, ".") + 1) && !(table in header) { any[++count] = $2 }
+		END { for (i = 1; !found && i <= count; i++) print any[i] }
 	' "$work/head-headers" "$work/base-ends"
+}
+
+# The latest date of approval of the ends $1, one on each line, as an end, or nothing.
+latest_date() {
+	printf '%s\n' "$1" | grep -x 'by_design [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' | sort | tail -n 1
 }
 
 # True when the date $1, `YYYY-MM-DD`, is a day of the calendar.
@@ -418,15 +424,16 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
-# The check of the exception $1 of the file $2 that the base held: another end passes only
-# approved.
+# The check of the exception $1 of the file $2 that the base held: an end of the base passes, and
+# another end only approved, after the latest date of approval that it replaces.
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
-	if [ "$now" = "$before" ]; then
+	if [ "$now" = "$before" ] || printf '%s\n' "$before" | grep -qxF -- "$now"; then
 		return 0
 	fi
-	admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}" "$before"
+	listed=$(printf '%s\n' "$before" | awk 'NF' | paste -s -d '|' - | sed 's/|/ or /g')
+	admit "$1" "$2" "has the end ${now:-none}, and the base has ${listed:-none}" "$(latest_date "$before")"
 }
 
 # True when the item $1 of [numbers] is the start of a new key: the base has no value of it, and
