@@ -3,11 +3,14 @@
 //! DOC-10, BUDGET-1); before the model holds the text of the editor, a draw that comes before the
 //! first fit, the view shows the head over an empty text, a placeholder (VIEW-7).
 use super::write_window::{Window, WindowOf, window};
-use super::{App, Line, Pass, Rect, Style, Theme, code, float_date, markdown, note_head, title_rows, write_key};
-use crate::core::app::write_rows::{self, RowSpan};
+use super::{
+    App, Line, Pass, Rect, Style, Theme, code, float_date, markdown, note_head, title_rows,
+    write_key,
+};
 use crate::core::app::info;
-use crate::text::{editor, ink};
+use crate::core::app::write_rows::{self, RowSpan};
 use crate::text::decor::Decor;
+use crate::text::{editor, ink};
 use std::cell;
 use std::rc::Rc;
 
@@ -54,42 +57,110 @@ impl WriteRows {
         if let Some(line) = self.head.get(i) {
             return line.clone();
         }
-        i.checked_sub(self.first).and_then(|k| self.body.get(k)).map(|row| row.line(&self.theme)).unwrap_or_default()
+        i.checked_sub(self.first)
+            .and_then(|k| self.body.get(k))
+            .map(|row| row.line(&self.theme))
+            .unwrap_or_default()
     }
 
     /// The row of the view of the source line `line`, none outside the rows that it has.
     pub fn line_row(&self, line: usize) -> Option<usize> {
-        line.checked_sub(self.line0).and_then(|k| self.line_rows.get(k)).copied()
+        line.checked_sub(self.line0)
+            .and_then(|k| self.line_rows.get(k))
+            .copied()
     }
 }
 
 /// The rows of write mode in the column `col`: the window of the blocks of the model of the editor,
 /// the note pane or the float, with the live block of the cursor line, colored by the theme; the
 /// view renders no block (MODEL-7, VIEW-4). Only the lines of the window are read.
-pub(super) fn write_shown(app: &App, pass: Pass, (t, decor): (&Theme, &Decor), col: Rect, word_limit: usize) -> Rc<WriteRows> {
+pub(super) fn write_shown(
+    app: &App,
+    pass: Pass,
+    (t, decor): (&Theme, &Decor),
+    col: Rect,
+    word_limit: usize,
+) -> Rc<WriteRows> {
     let (w, editor) = (col.width as usize, app.docs.writer().seen(pass).editor());
     let (head, title) = write_head(app, pass, t, w);
     let at = super::live_at(app, pass);
-    let model = app.docs.writer().seen(pass).written_document().filter(|d| d.key() == write_key(app, pass, w));
-    let (scroll, height) = (app.docs.writer().seen(pass).view().scroll(), usize::from(col.height));
+    let model = app
+        .docs
+        .writer()
+        .seen(pass)
+        .written_document()
+        .filter(|d| d.key() == write_key(app, pass, w));
+    let (scroll, height) = (
+        app.docs.writer().seen(pass).view().scroll(),
+        usize::from(col.height),
+    );
     let found = model.and_then(|d| Some((d.kept(), d.live().filter(|l| (l.cursor, l.raw) == at)?)));
-    let shown = found.and_then(|(kept, live)| window(&WindowOf { kept, live, head: head.len(), scroll, height, word_limit, decor }));
-    let shown = shown.unwrap_or_else(|| Window { first: head.len(), total: head.len(), ..Window::default() });
-    let n = shown.line_rows.len().min(editor.lines.len().saturating_sub(shown.line0));
+    let shown = found.and_then(|(kept, live)| {
+        window(&WindowOf {
+            kept,
+            live,
+            head: head.len(),
+            scroll,
+            height,
+            word_limit,
+            decor,
+        })
+    });
+    let shown = shown.unwrap_or_else(|| Window {
+        first: head.len(),
+        total: head.len(),
+        ..Window::default()
+    });
+    let n = shown
+        .line_rows
+        .len()
+        .min(editor.lines.len().saturating_sub(shown.line0));
     let lines = &editor.lines[shown.line0..shown.line0 + n];
     let spans = spans_of(lines, &shown, title, editor.row, w);
-    let Window { first, body, total, line0, line_rows, words: word_count, over_limit, .. } = shown;
-    Rc::new(WriteRows { head, first, body, total, line0, line_rows, title, spans, word_count, over_limit, cursor: Default::default(), theme: *t })
+    let Window {
+        first,
+        body,
+        total,
+        line0,
+        line_rows,
+        words: word_count,
+        over_limit,
+        ..
+    } = shown;
+    Rc::new(WriteRows {
+        head,
+        first,
+        body,
+        total,
+        line0,
+        line_rows,
+        title,
+        spans,
+        word_count,
+        over_limit,
+        cursor: Default::default(),
+        theme: *t,
+    })
 }
 
 /// The rows on the screen as spans of the source `lines`, which start at the first line of the
 /// rows `shown`: the title rows in the head, when the title is in the rows, then the rows of the
 /// text where they start.
-pub(super) fn spans_of(lines: &[String], shown: &Window, title: Option<usize>, cursor: usize, w: usize) -> Vec<RowSpan> {
+pub(super) fn spans_of(
+    lines: &[String],
+    shown: &Window,
+    title: Option<usize>,
+    cursor: usize,
+    w: usize,
+) -> Vec<RowSpan> {
     let line0 = shown.line0;
     let title = title.filter(|i| (line0..line0 + lines.len()).contains(i));
     let mut starts: Vec<(usize, (usize, usize), usize)> = match title {
-        Some(i) if i == cursor => editor::wrap_line(&lines[i - line0], w).into_iter().enumerate().map(|(k, (a, _))| (k, (i, a), 0)).collect(),
+        Some(i) if i == cursor => editor::wrap_line(&lines[i - line0], w)
+            .into_iter()
+            .enumerate()
+            .map(|(k, (a, _))| (k, (i, a), 0))
+            .collect(),
         Some(i) => vec![(0, (i, 0), 0)],
         None => Vec::new(),
     };
@@ -105,8 +176,17 @@ pub(super) fn spans_of(lines: &[String], shown: &Window, title: Option<usize>, c
 /// while the cursor is on it. A code file has the head with its name.
 fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usize>) {
     let lines = &app.docs.writer().seen(pass).editor().lines;
-    if let Some(p) = app.docs.writer().seen(pass).file().filter(|p| code::is_code(p)) {
-        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if let Some(p) = app
+        .docs
+        .writer()
+        .seen(pass)
+        .file()
+        .filter(|p| code::is_code(p))
+    {
+        let name = p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let head = match info::note(app).filter(|n| n.path == p) {
             Some(n) => note_head(app, pass, n, w, t, title_rows(&n.title, w, t)),
             None => title_rows(&name, w, t),
@@ -118,13 +198,23 @@ fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>
     let title_rows = match title {
         Some(i) if on_title => markdown::raw_rows(&lines[i], w, t),
         // The float with an empty title: `new note` in its place (FLOAT-22).
-        Some(i) if app.docs.writer().seen(pass).float().is_some() && lines[i].trim_start_matches('#').trim().is_empty() => vec![Line::styled("new note", Style::new().fg(t.dim))],
+        Some(i)
+            if app.docs.writer().seen(pass).float().is_some()
+                && lines[i].trim_start_matches('#').trim().is_empty() =>
+        {
+            vec![Line::styled("new note", Style::new().fg(t.dim))]
+        }
         Some(i) => title_rows(lines[i].trim_start_matches('#').trim(), w, t),
-        None if app.docs.writer().seen(pass).float().is_some() => vec![Line::styled("new note", Style::new().fg(t.dim))],
+        None if app.docs.writer().seen(pass).float().is_some() => {
+            vec![Line::styled("new note", Style::new().fg(t.dim))]
+        }
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
-    let note = info::note(app).filter(|n| app.docs.writer().seen(pass).float().is_none() && app.docs.writer().seen(pass).path() == Some(&n.path));
+    let note = info::note(app).filter(|n| {
+        app.docs.writer().seen(pass).float().is_none()
+            && app.docs.writer().seen(pass).path() == Some(&n.path)
+    });
     let mut out = match note {
         Some(n) => note_head(app, pass, n, w, t, title_rows),
         None => title_rows,
@@ -136,7 +226,15 @@ fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>
 /// The source line of the title: the first line with text after the front matter, when it is `# `.
 pub(super) fn title_line(lines: &[String]) -> Option<usize> {
     let front = lines.first().is_some_and(|l| l.trim() == "---");
-    let after = if front { lines.iter().skip(1).position(|l| l.trim() == "---").map_or(0, |k| k + 2) } else { 0 };
+    let after = if front {
+        lines
+            .iter()
+            .skip(1)
+            .position(|l| l.trim() == "---")
+            .map_or(0, |k| k + 2)
+    } else {
+        0
+    };
     let i = (after..lines.len()).find(|k| !lines[*k].trim().is_empty())?;
     lines[i].starts_with("# ").then_some(i)
 }

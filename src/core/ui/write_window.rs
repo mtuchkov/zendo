@@ -7,13 +7,13 @@
 //! rows that it gains or loses. A block that is not current shows its rows of the model as plain
 //! text. The words come from the sums of the blocks. In a code file a block is a line (DOC-8), and
 //! a wrapped row starts with no indent.
+use crate::text::decor;
 use crate::text::decor::{Decor, Lit};
-use std::borrow::Cow;
 use crate::text::ink::{Hue, Ink, Row, piece};
 use crate::text::markdown::{BlockState, BlockView, Kept, Live};
-use std::ops::Range;
-use crate::text::decor;
+use std::borrow::Cow;
 use std::mem;
+use std::ops::Range;
 
 /// What a window of write mode is made of.
 pub(crate) struct WindowOf<'a> {
@@ -71,19 +71,31 @@ impl Part {
         match self {
             Part::Live => (head + live.row, live.line),
             Part::Styled => (view_row(live, head, v.row, v.line), v.line),
-            Part::Plain(from, _) => (view_row(live, head, v.row + from, v.line + from), v.line + from),
+            Part::Plain(from, _) => (
+                view_row(live, head, v.row + from, v.line + from),
+                v.line + from,
+            ),
         }
     }
 }
 
 /// The parts of the block `v` in the rows `model` of the model.
 fn parts(v: &BlockView, cursor: bool, live: &Live, model: &Range<usize>) -> Vec<Part> {
-    let clip = |from: usize, to: usize| (from.max(model.start.saturating_sub(v.row)), to.min(model.end.saturating_sub(v.row)));
+    let clip = |from: usize, to: usize| {
+        (
+            from.max(model.start.saturating_sub(v.row)),
+            to.min(model.end.saturating_sub(v.row)),
+        )
+    };
     let plain = |(from, to): (usize, usize)| (from < to).then_some(Part::Plain(from, to));
     match (v.state, cursor) {
         (BlockState::Raw, true) => {
             let k = live.line - v.line;
-            plain(clip(0, k)).into_iter().chain([Part::Live]).chain(plain(clip(k + 1, v.lines))).collect()
+            plain(clip(0, k))
+                .into_iter()
+                .chain([Part::Live])
+                .chain(plain(clip(k + 1, v.lines)))
+                .collect()
         }
         (_, true) => vec![Part::Live],
         (BlockState::Current, false) => vec![Part::Styled],
@@ -98,9 +110,16 @@ pub(crate) fn window(w: &WindowOf) -> Option<Window> {
     let bc = kept.block_of_line(live.cursor)?;
     let model = model_rows(w, live);
     let found = kept.blocks_in(model.clone());
-    let blocks = if model.start == 0 { 0 } else { found.start.min(bc) }..found.end.max(bc + 1);
+    let blocks = if model.start == 0 {
+        0
+    } else {
+        found.start.min(bc)
+    }..found.end.max(bc + 1);
     let (rows, words) = kept.totals();
-    let mut out = Window { total: (w.head + rows).saturating_add_signed(live.gain()), ..Window::default() };
+    let mut out = Window {
+        total: (w.head + rows).saturating_add_signed(live.gain()),
+        ..Window::default()
+    };
     let (mut started, code) = (false, kept.is_code());
     let lit = (!w.decor.is_empty()).then(|| Lit::of(kept, w.decor, rows_of(kept, &blocks)));
     for (i, v) in blocks.filter_map(|i| Some((i, kept.view(i)?))) {
@@ -109,8 +128,31 @@ pub(crate) fn window(w: &WindowOf) -> Option<Window> {
                 (out.first, out.line0) = part.start(&v, live, w.head);
             }
             match part {
-                Part::Live => push_rendered(&mut out, (&live.block.rows, &live.block.starts, painted(lit.as_ref(), kept, (&live.block.lines, &live.block.starts, &live.block.code), live.line)), live.line, code),
-                Part::Styled => push_rendered(&mut out, (v.line_rows, v.starts, painted(lit.as_ref(), kept, (v.text, v.starts, v.code), v.line)), v.line, code),
+                Part::Live => push_rendered(
+                    &mut out,
+                    (
+                        &live.block.rows,
+                        &live.block.starts,
+                        painted(
+                            lit.as_ref(),
+                            kept,
+                            (&live.block.lines, &live.block.starts, &live.block.code),
+                            live.line,
+                        ),
+                    ),
+                    live.line,
+                    code,
+                ),
+                Part::Styled => push_rendered(
+                    &mut out,
+                    (
+                        v.line_rows,
+                        v.starts,
+                        painted(lit.as_ref(), kept, (v.text, v.starts, v.code), v.line),
+                    ),
+                    v.line,
+                    code,
+                ),
                 Part::Plain(from, to) => push_plain(&mut out, &v, (from, to), code),
             }
         }
@@ -128,8 +170,14 @@ fn model_rows(w: &WindowOf, live: &Live) -> Range<usize> {
     let top = w.head + live.row;
     let bottom = top + live.block.lines.len().max(1);
     let near = w.scroll.saturating_sub(h)..w.scroll + 2 * h;
-    let (a, b) = if top < near.end && bottom > near.start { (near.start.min(top), near.end.max(bottom)) } else { (top.saturating_sub(h), bottom + h) };
-    let end = (b - w.head.min(b)).saturating_add_signed(-live.gain()).max(live.row + live.rows);
+    let (a, b) = if top < near.end && bottom > near.start {
+        (near.start.min(top), near.end.max(bottom))
+    } else {
+        (top.saturating_sub(h), bottom + h)
+    };
+    let end = (b - w.head.min(b))
+        .saturating_add_signed(-live.gain())
+        .max(live.row + live.rows);
     a.saturating_sub(w.head)..end
 }
 
@@ -143,9 +191,18 @@ fn indent_of(row: &Row, code: bool) -> usize {
 
 /// The rows of a block of `kept` from the source line `line`, with the kinds of the cache;
 /// borrowed with no cache (D25-7).
-fn painted<'r>(lit: Option<&Lit>, kept: &Kept, (rows, starts, code): decor::BlockRows<'r>, line: usize) -> Cow<'r, [Row]> {
+fn painted<'r>(
+    lit: Option<&Lit>,
+    kept: &Kept,
+    (rows, starts, code): decor::BlockRows<'r>,
+    line: usize,
+) -> Cow<'r, [Row]> {
     match lit {
-        Some(lit) => Cow::Owned(lit.rows((rows, starts, code), 0..rows.len(), (line, &kept.source()[line..]))),
+        Some(lit) => Cow::Owned(lit.rows(
+            (rows, starts, code),
+            0..rows.len(),
+            (line, &kept.source()[line..]),
+        )),
         None => Cow::Borrowed(rows),
     }
 }
@@ -179,9 +236,17 @@ fn push_rendered(out: &mut Window, (rows, starts, lines): BlockRows, line: usize
 /// of a block that is not rendered, a row each.
 fn push_plain(out: &mut Window, v: &BlockView, (from, to): (usize, usize), code: bool) {
     let row0 = out.first + out.body.len();
-    let lines = if v.state == BlockState::Raw { from..to } else { 0..v.lines };
-    out.line_rows.extend(lines.map(|l| (row0 + v.line_rows[l]).saturating_sub(from)));
-    let rows: Vec<Row> = v.row_texts(from..to).map(|text| Row::of(vec![piece(text, Ink::default())]).filled(Ink::of(Hue::Fg))).collect();
+    let lines = if v.state == BlockState::Raw {
+        from..to
+    } else {
+        0..v.lines
+    };
+    out.line_rows
+        .extend(lines.map(|l| (row0 + v.line_rows[l]).saturating_sub(from)));
+    let rows: Vec<Row> = v
+        .row_texts(from..to)
+        .map(|text| Row::of(vec![piece(text, Ink::default())]).filled(Ink::of(Hue::Fg)))
+        .collect();
     for (k, start) in v.starts[from..to].iter().enumerate() {
         let Some((l, c)) = *start else { continue };
         let indent = if c > 0 { indent_of(&rows[k], code) } else { 0 };
@@ -225,7 +290,11 @@ fn model_word_row(w: &WindowOf, live: &Live, limit: usize) -> Option<usize> {
         sum += n;
         sum > limit
     })?;
-    let line = if v.state == BlockState::Raw { v.line + k } else { v.line };
+    let line = if v.state == BlockState::Raw {
+        v.line + k
+    } else {
+        v.line
+    };
     Some(view_row(live, w.head, v.row + k, line))
 }
 

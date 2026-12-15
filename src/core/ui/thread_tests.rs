@@ -2,26 +2,28 @@
 //! rows as a render of each item, the time of a run at the read, the rows that the cursor and the
 //! session view read.
 use super::probe::{agent_text, chat_app, long_app};
-use crate::text::{decor, markdown};
-use ratatui::style::Modifier;
-use ratatui::style::Style;
-use ratatui::text::Span;
-use super::{App, Item, Line, Theme, agent_blocks, panel_tail, question_of, thread_after, user_lines_chips};
-use crate::core::app::{At, Outgoing, Rows, Shown, ToolUse, ViewMsg, after, events, info, step};
-use crate::core::transcript::{Choice, Msg};
-use proptest::prelude::{Just, Strategy, any, prop_oneof};
+use super::{
+    App, Item, Line, Theme, agent_blocks, panel_tail, question_of, thread_after, user_lines_chips,
+};
 use crate::agent as crate_agent;
 use crate::agent::ToolState;
-use crate::core::{agent as core_agent, app, editor, transcript};
+use crate::core::app::{At, Outgoing, Rows, Shown, ToolUse, ViewMsg, after, events, info, step};
 use crate::core::shared::items;
 use crate::core::shared::items::CHANGES;
 use crate::core::transcript::lay::steps;
+use crate::core::transcript::{Choice, Msg};
 use crate::core::ui::{ink, questions, theme as ui_theme};
+use crate::core::{agent as core_agent, app, editor, transcript};
 use crate::text::decor::Decor;
+use crate::text::{decor, markdown};
 use proptest::option;
+use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+use ratatui::style::Modifier;
+use ratatui::style::Style;
+use ratatui::text::Span;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -36,35 +38,61 @@ pub(super) fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
 pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usize) -> Rows {
     let key = info::key(app);
     let dim = Style::new().fg(t.dim);
-    let th = app.agent.threads().get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()).expect("a thread");
+    let th = app
+        .agent
+        .threads()
+        .get(&key)
+        .filter(|th| !th.items.is_empty() || th.busy.is_some())
+        .expect("a thread");
     let mut out = Rows::default();
     for (i, it) in th.items.iter().enumerate().skip(from) {
         let base = out.lines.len();
         match it {
             Item::User(s) => {
                 let (lines, chips) = user_lines_chips(question_of(s), t, w);
-                out.chips.extend(chips.into_iter().map(|(r, x, w, c)| (r + base, x, w, c)));
+                out.chips
+                    .extend(chips.into_iter().map(|(r, x, w, c)| (r + base, x, w, c)));
                 out.lines.extend(lines);
             }
             Item::Agent(s) => {
                 let (lines, blocks) = agent_blocks(s, t, w);
-                out.blocks.extend(blocks.into_iter().map(|(a, z, c)| (a + base, z + base, c)));
+                out.blocks
+                    .extend(blocks.into_iter().map(|(a, z, c)| (a + base, z + base, c)));
                 out.lines.extend(lines);
             }
-            Item::Tools { uses, started, took } => {
+            Item::Tools {
+                uses,
+                started,
+                took,
+            } => {
                 let (rows, steps) = steps::tool_rows(uses, w);
                 let time = steps::shown_time(took.unwrap_or_else(|| now.since(*started)));
-                out.steps.extend(steps.into_iter().map(|(r, u)| (r + base, i, u)));
-                out.lines.extend(rows.into_iter().map(|row| row.with_clock(&time).line(t)));
+                out.steps
+                    .extend(steps.into_iter().map(|(r, u)| (r + base, i, u)));
+                out.lines
+                    .extend(rows.into_iter().map(|row| row.with_clock(&time).line(t)));
             }
-            Item::Blocked(s) => out.lines.extend(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
-            Item::Info(s) => out.lines.push(Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))),
-            Item::Error(s) => out.lines.extend(markdown::wrap(vec![Span::styled(s.clone(), Style::new().fg(t.del))], w, "", "")),
+            Item::Blocked(s) => out.lines.extend(markdown::wrap(
+                vec![Span::styled(format!("blocked a shell command: {s}"), dim)],
+                w,
+                "",
+                "",
+            )),
+            Item::Info(s) => out
+                .lines
+                .push(Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))),
+            Item::Error(s) => out.lines.extend(markdown::wrap(
+                vec![Span::styled(s.clone(), Style::new().fg(t.del))],
+                w,
+                "",
+                "",
+            )),
             Item::Question(a) => out.lines.extend(ink::lines(&questions::rows(a, w), t)),
         }
         out.lines.push(Line::raw(""));
     }
-    out.lines.extend(thread_after(app, editor::Pass::Front, t, w, now));
+    out.lines
+        .extend(thread_after(app, editor::Pass::Front, t, w, now));
     out
 }
 
@@ -72,11 +100,34 @@ pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usiz
 /// laid, in the colors of `t`, with the time of a run at `now`, and the rows after them.
 pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
     let k = key(app);
-    transcript::update(app.agent.threads_mut(), Msg::Fit { key: k.clone(), width: w });
-    while app.agent.threads().get(&k).is_some_and(|th| th.laid().counts_left()) {
-        transcript::update(app.agent.threads_mut(), Msg::Fit { key: k.clone(), width: w });
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Fit {
+            key: k.clone(),
+            width: w,
+        },
+    );
+    while app
+        .agent
+        .threads()
+        .get(&k)
+        .is_some_and(|th| th.laid().counts_left())
+    {
+        transcript::update(
+            app.agent.threads_mut(),
+            Msg::Fit {
+                key: k.clone(),
+                width: w,
+            },
+        );
     }
-    transcript::update(app.agent.threads_mut(), Msg::Settle { key: k.clone(), rows: 0..usize::MAX });
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Settle {
+            key: k.clone(),
+            rows: 0..usize::MAX,
+        },
+    );
     let th = &app.agent.threads()[&k];
     let after = after::thread_after(app, editor::Pass::Front, w);
     let rows = Shown::new(th.laid(), &th.items, &after, Some(now)).keyed(&app.keys);
@@ -89,7 +140,9 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
 /// fills it from the asks of the frames (DOC-3, ASYNC-4).
 pub(super) fn decor_of(rows: &Shown) -> Decor {
     let decor = Mutex::new(Decor::default());
-    rows.asks(0..rows.len()).iter().for_each(|ask| { let _ = decor::fill(&decor, ask); });
+    rows.asks(0..rows.len()).iter().for_each(|ask| {
+        let _ = decor::fill(&decor, ask);
+    });
     decor.into_inner().unwrap_or_default()
 }
 
@@ -115,17 +168,58 @@ fn key(app: &App) -> String {
 fn a_running_step_shows_the_time_of_now() {
     let (mut app, at) = long_app(30);
     let (t, k) = (theme(), key(&app));
-    let tool = ToolUse { id: "x".into(), title: "Run".into(), kind: "execute".into(), state: ToolState::Running, ..Default::default() };
-    transcript::update(app.agent.threads_mut(), Msg::Tool { key: k.clone(), tool, now: at.instant });
+    let tool = ToolUse {
+        id: "x".into(),
+        title: "Run".into(),
+        kind: "execute".into(),
+        state: ToolState::Running,
+        ..Default::default()
+    };
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Tool {
+            key: k.clone(),
+            tool,
+            now: at.instant,
+        },
+    );
     model_rows(&mut app, &t, 90, at);
     let th = &app.agent.threads()[&k];
     let (run, work) = (th.items.len() - 1, th.laid().work());
-    let text = |secs: u64| Shown::new(th.laid(), &th.items, &[], Some(At { instant: at.instant + Duration::from_secs(secs), ..at })).text(th.laid().first(run));
-    assert_eq!((text(0).as_deref(), text(4).as_deref()), (Some("shell · 0 s"), Some("shell · 4 s")));
+    let text = |secs: u64| {
+        Shown::new(
+            th.laid(),
+            &th.items,
+            &[],
+            Some(At {
+                instant: at.instant + Duration::from_secs(secs),
+                ..at
+            }),
+        )
+        .text(th.laid().first(run))
+    };
+    assert_eq!(
+        (text(0).as_deref(), text(4).as_deref()),
+        (Some("shell · 0 s"), Some("shell · 4 s"))
+    );
     assert_eq!(th.laid().work(), work, "a read lays nothing");
-    transcript::update(app.agent.threads_mut(), Msg::Session { key: k.clone(), id: "s".into(), resumed: true });
-    let later = At { instant: at.instant + Duration::from_secs(9), ..at };
-    assert_same(&model_rows(&mut app, &t, 90, later), &reference(&app, &t, 90, later), "after a resumed session");
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Session {
+            key: k.clone(),
+            id: "s".into(),
+            resumed: true,
+        },
+    );
+    let later = At {
+        instant: at.instant + Duration::from_secs(9),
+        ..at
+    };
+    assert_same(
+        &model_rows(&mut app, &t, 90, later),
+        &reference(&app, &t, 90, later),
+        "after a resumed session",
+    );
 }
 
 // VIEW-6: two apps of one thread of the process keep the rows of their own threads, also with the
@@ -135,11 +229,26 @@ fn two_apps_keep_their_own_rows() {
     let (mut a, at) = long_app(12);
     let (mut b, _) = chat_app();
     let k = key(&b);
-    transcript::update(b.agent.threads_mut(), Msg::Text { key: k, text: "other text".into(), now: at.instant });
+    transcript::update(
+        b.agent.threads_mut(),
+        Msg::Text {
+            key: k,
+            text: "other text".into(),
+            now: at.instant,
+        },
+    );
     let t = theme();
     for _ in 0..2 {
-        assert_same(&model_rows(&mut a, &t, 80, at), &reference(&a, &t, 80, at), "the first app");
-        assert_same(&model_rows(&mut b, &t, 80, at), &reference(&b, &t, 80, at), "the second app");
+        assert_same(
+            &model_rows(&mut a, &t, 80, at),
+            &reference(&a, &t, 80, at),
+            "the first app",
+        );
+        assert_same(
+            &model_rows(&mut b, &t, 80, at),
+            &reference(&b, &t, 80, at),
+            "the second app",
+        );
     }
 }
 
@@ -149,14 +258,28 @@ fn two_apps_keep_their_own_rows() {
 fn a_new_thread_of_a_key_shows_its_own_rows() {
     let (mut app, at) = chat_app();
     let (t, k) = (theme(), key(&app));
-    let text = |text: &str| Msg::Text { key: k.clone(), text: text.into(), now: at.instant };
+    let text = |text: &str| Msg::Text {
+        key: k.clone(),
+        text: text.into(),
+        now: at.instant,
+    };
     transcript::update(app.agent.threads_mut(), text("the first thread"));
     model_rows(&mut app, &t, 80, at);
-    transcript::update(app.agent.threads_mut(), Msg::Fresh { key: k.clone(), keep_queue: false });
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Fresh {
+            key: k.clone(),
+            keep_queue: false,
+        },
+    );
     transcript::update(app.agent.threads_mut(), text("the new thread"));
     let rows = model_rows(&mut app, &t, 80, at);
     assert_same(&rows, &reference(&app, &t, 80, at), "the new thread");
-    assert!(rows.lines.iter().any(|l| l.to_string().contains("the new thread")));
+    assert!(
+        rows.lines
+            .iter()
+            .any(|l| l.to_string().contains("the new thread"))
+    );
 }
 
 // PANES-51, TERM-1, BUDGET-1: while the transcript has the keys, an event of the agent leaves it its
@@ -166,22 +289,65 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
     use ratatui::crossterm::event::KeyCode;
     let (mut app, at) = long_app(12);
     let k = key(&app);
-    transcript::update(app.agent.threads_mut(), Msg::Item { key: k.clone(), item: Item::Agent("Run:\n\n```sh\nls -la\n```\n\nDone.".into()), now: at.instant });
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Item {
+            key: k.clone(),
+            item: Item::Agent("Run:\n\n```sh\nls -la\n```\n\nDone.".into()),
+            now: at.instant,
+        },
+    );
     press(&mut app, KeyCode::Tab, at);
-    assert!(app.agent.view().transcript().on(), "the transcript has the keys");
-    let row = app.agent.view().rows(app.agent.threads()).texts().iter().rposition(|l| l.contains("ls -la")).expect("a shell block");
+    assert!(
+        app.agent.view().transcript().on(),
+        "the transcript has the keys"
+    );
+    let row = app
+        .agent
+        .view()
+        .rows(app.agent.threads())
+        .texts()
+        .iter()
+        .rposition(|l| l.contains("ls -la"))
+        .expect("a shell block");
     let place = core_agent::Msg::View(ViewMsg::Place { row, col: 4 });
     step::run(&mut app, |a, c| events::agent_msg(a, c, place));
     press(&mut app, KeyCode::Char('v'), at);
     let state = |app: &App| {
-        let (tr, rows) = (app.agent.view().transcript(), app.agent.view().rows(app.agent.threads()));
-        (rows.len(), tr.cursor(), tr.selection(), tr.block(&rows), tr.row_text(row, &rows))
+        let (tr, rows) = (
+            app.agent.view().transcript(),
+            app.agent.view().rows(app.agent.threads()),
+        );
+        (
+            rows.len(),
+            tr.cursor(),
+            tr.selection(),
+            tr.block(&rows),
+            tr.row_text(row, &rows),
+        )
     };
     let before = state(&app);
-    assert!(before.3.as_ref().is_some_and(|c| c.contains("ls -la")), "the cursor is in the block");
-    step::update(&mut app, app::Msg::agent(crate_agent::Event::Text { key: k, text: " more".into() }), at);
-    assert_eq!(state(&app), before, "the rows, the cursor, the selection and the block under the cursor stay");
-    assert!(before.4.contains("ls -la"), "the row of the cursor has its text");
+    assert!(
+        before.3.as_ref().is_some_and(|c| c.contains("ls -la")),
+        "the cursor is in the block"
+    );
+    step::update(
+        &mut app,
+        app::Msg::agent(crate_agent::Event::Text {
+            key: k,
+            text: " more".into(),
+        }),
+        at,
+    );
+    assert_eq!(
+        state(&app),
+        before,
+        "the rows, the cursor, the selection and the block under the cursor stay"
+    );
+    assert!(
+        before.4.contains("ls -la"),
+        "the row of the cursor has its text"
+    );
 }
 
 // HANDOFF-1, MODEL-7: the tail of the rows, which the session view shows while the chat answers,
@@ -191,16 +357,38 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
 fn the_tail_is_the_end_of_the_rows() {
     let (mut app, at) = long_app(40);
     let k = key(&app);
-    transcript::update(app.agent.threads_mut(), Msg::Send { key: k.clone(), out: Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: at.instant });
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Send {
+            key: k.clone(),
+            out: Outgoing {
+                question: "q".into(),
+                text: String::new(),
+                attach: Vec::new(),
+                reads: Vec::new(),
+                sent: None,
+                command: false,
+                n: 1,
+                fresh: false,
+            },
+            known: None,
+            now: at.instant,
+        },
+    );
     let t = theme();
     let all = model_rows(&mut app, &t, 70, at).lines;
     assert_eq!(all, reference(&app, &t, 70, at).lines);
     let tail = after::thread_after(&app, editor::Pass::Front, 70);
-    app.agent.update(core_agent::Msg::View(ViewMsg::Tail(tail)), at.instant);
+    app.agent
+        .update(core_agent::Msg::View(ViewMsg::Tail(tail)), at.instant);
     let th = &app.agent.threads()[&k];
     let decor = decor_of(&Shown::new(th.laid(), &th.items, &[], None));
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {
-        assert_eq!(panel_tail(&app, &t, (at, &decor), n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
+        assert_eq!(
+            panel_tail(&app, &t, (at, &decor), n),
+            all[all.len().saturating_sub(n)..].to_vec(),
+            "the last {n} rows"
+        );
     }
 }
 
@@ -211,11 +399,29 @@ fn a_stamp_older_than_the_log_shows_an_early_change() {
     let (mut app, at) = long_app(40);
     let (t, k) = (theme(), key(&app));
     model_rows(&mut app, &t, 90, at);
-    transcript::update(app.agent.threads_mut(), Msg::Step { key: k.clone(), item: 1, step: Some(1) });
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Step {
+            key: k.clone(),
+            item: 1,
+            step: Some(1),
+        },
+    );
     for i in 0..CHANGES + 76 {
-        transcript::update(app.agent.threads_mut(), Msg::Item { key: k.clone(), item: Item::Info(format!("note {i}")), now: at.instant });
+        transcript::update(
+            app.agent.threads_mut(),
+            Msg::Item {
+                key: k.clone(),
+                item: Item::Info(format!("note {i}")),
+                now: at.instant,
+            },
+        );
     }
-    assert_same(&model_rows(&mut app, &t, 90, at), &reference(&app, &t, 90, at), "a change older than the log");
+    assert_same(
+        &model_rows(&mut app, &t, 90, at),
+        &reference(&app, &t, 90, at),
+        "a change older than the log",
+    );
 }
 
 // VIEW-6, BUDGET-1: a message of the agent that starts with front matter has the rows of its
@@ -225,11 +431,33 @@ fn a_message_with_front_matter_has_the_rows_of_its_layout() {
     let (mut app, at) = chat_app();
     let k = key(&app);
     let text = "---\n¯\\_(ツ)_/¯ 2026-11-18 - longerwordthatwraps ¯\\_(ツ)_/¯ 2026-11-18 quoted `code` note: longerwordthatwraps a.b.c ¯\\_(ツ)_/¯ 'single' longerwordthatwraps status: (a)\n---\nText after.";
-    transcript::update(app.agent.threads_mut(), Msg::Item { key: k.clone(), item: Item::Agent(text.into()), now: at.instant });
-    transcript::update(app.agent.threads_mut(), Msg::Item { key: k.clone(), item: Item::Info("the last item".into()), now: at.instant });
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Item {
+            key: k.clone(),
+            item: Item::Agent(text.into()),
+            now: at.instant,
+        },
+    );
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Item {
+            key: k.clone(),
+            item: Item::Info("the last item".into()),
+            now: at.instant,
+        },
+    );
     let t = *info::theme(&app);
-    assert_same(&model_rows(&mut app, &t, 84, at), &reference(&app, &t, 84, at), "a message with front matter");
-    assert_eq!(app.agent.threads()[&k].laid().work().miscounted, 0, "its count is the count of its layout");
+    assert_same(
+        &model_rows(&mut app, &t, 84, at),
+        &reference(&app, &t, 84, at),
+        "a message with front matter",
+    );
+    assert_eq!(
+        app.agent.threads()[&k].laid().work().miscounted,
+        0,
+        "its count is the count of its layout"
+    );
 }
 
 // VIEW-4, MODEL-7, BUDGET-1: `update` lays the items of the screen and of its margin before the
@@ -241,15 +469,27 @@ fn update_lays_the_window_before_the_draw() {
     let th = app.agent.threads_mut().entry_in_test(&k);
     (0..300).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
-    for code in [event::KeyCode::Char('x'), event::KeyCode::PageUp, event::KeyCode::PageUp] {
+    for code in [
+        event::KeyCode::Char('x'),
+        event::KeyCode::PageUp,
+        event::KeyCode::PageUp,
+    ] {
         press(&mut app, code, at);
         let laid = app.agent.threads()[&k].laid();
         let (h, rows) = (48, app.agent.view().rows(app.agent.threads()));
         let start = app.agent.view().start_rows(&rows, h, false);
-        assert!(laid.items_in(start..start + h).all(|i| laid.rows_of(i).is_some() && laid.sure(i)), "the items of the screen are laid after {code:?}");
+        assert!(
+            laid.items_in(start..start + h)
+                .all(|i| laid.rows_of(i).is_some() && laid.sure(i)),
+            "the items of the screen are laid after {code:?}"
+        );
         let work = laid.work();
         super::probe::draw(&mut term, &app, at);
-        assert_eq!(app.agent.threads()[&k].laid().work(), work, "the draw after {code:?} lays nothing");
+        assert_eq!(
+            app.agent.threads()[&k].laid().work(),
+            work,
+            "the draw after {code:?} lays nothing"
+        );
     }
 }
 
@@ -264,18 +504,66 @@ pub(super) fn press(app: &mut App, code: event::KeyCode, at: At) {
 fn the_status_line_of_a_long_turn_walks_no_items() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let out = Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    transcript::update(app.agent.threads_mut(), Msg::Send { key: k.clone(), out, known: None, now: at.instant });
-    let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: ToolState::Running, ..Default::default() };
-    transcript::update(app.agent.threads_mut(), Msg::Tool { key: k, tool, now: at.instant });
+    let out = Outgoing {
+        question: "next".into(),
+        text: "next".into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 0,
+        fresh: false,
+    };
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Send {
+            key: k.clone(),
+            out,
+            known: None,
+            now: at.instant,
+        },
+    );
+    let tool = ToolUse {
+        id: "x".into(),
+        title: "Read a.md".into(),
+        kind: "read".into(),
+        state: ToolState::Running,
+        ..Default::default()
+    };
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Tool {
+            key: k,
+            tool,
+            now: at.instant,
+        },
+    );
     let k = key(&app);
     let th = app.agent.threads_mut().entry_in_test(&k);
-    (0..2000).for_each(|i| th.push(if i % 2 == 0 { super::probe::tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
+    (0..2000).for_each(|i| {
+        th.push(
+            if i % 2 == 0 {
+                super::probe::tools(i, at.instant)
+            } else {
+                Item::Agent(format!("a{i}"))
+            },
+            at.instant,
+        )
+    });
     let t = theme();
     let walked = items::items_walked();
     let rows = thread_after(&app, editor::Pass::Front, &t, 100, at);
-    assert!(items::items_walked() - walked <= 2, "a read walked {} items", items::items_walked() - walked);
-    assert!(rows.iter().any(|l| l.to_string().contains("reading Read a.md")), "the step that runs: {:?}", rows.last());
+    assert!(
+        items::items_walked() - walked <= 2,
+        "a read walked {} items",
+        items::items_walked() - walked
+    );
+    assert!(
+        rows.iter()
+            .any(|l| l.to_string().contains("reading Read a.md")),
+        "the step that runs: {:?}",
+        rows.last()
+    );
 }
 
 // ACT-1: in a run with two steps that run, the status line names the last one; when it ends, the
@@ -284,15 +572,62 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
 fn the_status_line_names_the_last_step_that_runs() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let out = Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    transcript::update(app.agent.threads_mut(), Msg::Send { key: k.clone(), out, known: None, now: at.instant });
-    let tool = |id: &str, title: &str, state| Msg::Tool { key: k.clone(), tool: ToolUse { id: id.into(), title: title.into(), kind: "read".into(), state, ..Default::default() }, now: at.instant };
-    transcript::update(app.agent.threads_mut(), tool("1", "Read a.md", ToolState::Running));
-    transcript::update(app.agent.threads_mut(), tool("2", "Read b.md", ToolState::Running));
-    let status = |app: &App| thread_after(app, editor::Pass::Front, &theme(), 100, at).iter().map(|l| l.to_string()).rfind(|l| l.contains("reading")).unwrap_or_default();
-    assert!(status(&app).contains("reading Read b.md"), "the last step that runs: {}", status(&app));
+    let out = Outgoing {
+        question: "next".into(),
+        text: "next".into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 0,
+        fresh: false,
+    };
+    transcript::update(
+        app.agent.threads_mut(),
+        Msg::Send {
+            key: k.clone(),
+            out,
+            known: None,
+            now: at.instant,
+        },
+    );
+    let tool = |id: &str, title: &str, state| Msg::Tool {
+        key: k.clone(),
+        tool: ToolUse {
+            id: id.into(),
+            title: title.into(),
+            kind: "read".into(),
+            state,
+            ..Default::default()
+        },
+        now: at.instant,
+    };
+    transcript::update(
+        app.agent.threads_mut(),
+        tool("1", "Read a.md", ToolState::Running),
+    );
+    transcript::update(
+        app.agent.threads_mut(),
+        tool("2", "Read b.md", ToolState::Running),
+    );
+    let status = |app: &App| {
+        thread_after(app, editor::Pass::Front, &theme(), 100, at)
+            .iter()
+            .map(|l| l.to_string())
+            .rfind(|l| l.contains("reading"))
+            .unwrap_or_default()
+    };
+    assert!(
+        status(&app).contains("reading Read b.md"),
+        "the last step that runs: {}",
+        status(&app)
+    );
     transcript::update(app.agent.threads_mut(), tool("2", "", ToolState::Done));
-    assert!(status(&app).contains("reading Read a.md"), "the step before it: {}", status(&app));
+    assert!(
+        status(&app).contains("reading Read a.md"),
+        "the step before it: {}",
+        status(&app)
+    );
 }
 
 /// An event of the agent or of the user in the generated transcripts.
@@ -347,17 +682,62 @@ pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
     let key = key.to_string();
     let text = |k: usize| TEXTS[k].to_string();
     Some(match *op {
-        Op::Text(k) => Msg::Text { key, text: text(k), now: now.instant },
-        Op::User(k) => Msg::User { key, text: text(k), now: now.instant },
-        Op::Send(k) => Msg::Send { key, out: outgoing(k), known: None, now: now.instant },
-        Op::Tool(id, done) => Msg::Tool { key, tool: read_tool(id, done), now: now.instant },
-        Op::Note(n) => Msg::Item { key, item: note(n), now: now.instant },
-        Op::Question => Msg::Item { key, item: Item::Question(Box::new(ask())), now: now.instant },
-        Op::Choose => Msg::Choose { key, choice: Choice::Down },
-        Op::Replay(user, k) => Msg::Replay { key, user, text: text(k) },
-        Op::Resumed => Msg::Session { key, id: "s".into(), resumed: true },
-        Op::Step(i, step) => Msg::Step { key, item: i % len.max(1), step },
-        Op::TurnEnd => Msg::TurnEnd { key, stop: "end_turn".into(), held: false, now },
+        Op::Text(k) => Msg::Text {
+            key,
+            text: text(k),
+            now: now.instant,
+        },
+        Op::User(k) => Msg::User {
+            key,
+            text: text(k),
+            now: now.instant,
+        },
+        Op::Send(k) => Msg::Send {
+            key,
+            out: outgoing(k),
+            known: None,
+            now: now.instant,
+        },
+        Op::Tool(id, done) => Msg::Tool {
+            key,
+            tool: read_tool(id, done),
+            now: now.instant,
+        },
+        Op::Note(n) => Msg::Item {
+            key,
+            item: note(n),
+            now: now.instant,
+        },
+        Op::Question => Msg::Item {
+            key,
+            item: Item::Question(Box::new(ask())),
+            now: now.instant,
+        },
+        Op::Choose => Msg::Choose {
+            key,
+            choice: Choice::Down,
+        },
+        Op::Replay(user, k) => Msg::Replay {
+            key,
+            user,
+            text: text(k),
+        },
+        Op::Resumed => Msg::Session {
+            key,
+            id: "s".into(),
+            resumed: true,
+        },
+        Op::Step(i, step) => Msg::Step {
+            key,
+            item: i % len.max(1),
+            step,
+        },
+        Op::TurnEnd => Msg::TurnEnd {
+            key,
+            stop: "end_turn".into(),
+            held: false,
+            now,
+        },
         Op::Later | Op::Check(..) => return None,
     })
 }
@@ -365,22 +745,54 @@ pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
 /// The question `TEXTS[k]`, sent.
 fn outgoing(k: usize) -> Outgoing {
     let text = TEXTS[k].to_string();
-    Outgoing { question: text.clone(), text, attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false }
+    Outgoing {
+        question: text.clone(),
+        text,
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 0,
+        fresh: false,
+    }
 }
 
 /// The read of the file `f<id>.md`, done or running.
 fn read_tool(id: u8, done: bool) -> ToolUse {
-    let state = if done { ToolState::Done } else { ToolState::Running };
-    ToolUse { id: format!("t{id}"), title: format!("Read f{id}.md"), kind: "read".into(), state, ..Default::default() }
+    let state = if done {
+        ToolState::Done
+    } else {
+        ToolState::Running
+    };
+    ToolUse {
+        id: format!("t{id}"),
+        title: format!("Read f{id}.md"),
+        kind: "read".into(),
+        state,
+        ..Default::default()
+    }
 }
 
 /// A question of the agent with two choices.
 fn ask() -> app::Ask {
-    app::Ask::new(1, vec![crate_agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None }])
+    app::Ask::new(
+        1,
+        vec![crate_agent::Question {
+            field: "f".into(),
+            text: "Which?".into(),
+            choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())],
+            many: false,
+            other: None,
+        }],
+    )
 }
 
 /// The note `n` of the thread: a blocked command, a stop, or a failure.
 fn note(n: u8) -> Item {
-    [Item::Blocked("rm -rf /".into()), Item::Info("stopped".into()), Item::Error("the agent failed".into())][n as usize].clone()
+    [
+        Item::Blocked("rm -rf /".into()),
+        Item::Info("stopped".into()),
+        Item::Error("the agent failed".into()),
+    ][n as usize]
+        .clone()
 }
-

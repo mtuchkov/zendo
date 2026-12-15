@@ -214,15 +214,7 @@ src/core/transcript_tests.rs
 src/core/transcript_tools.rs
 src/core/ui/read.rs
 src/core/ui/status.rs
-src/core/ui/thread_tests.rs
-src/core/ui/tips.rs
 src/core/ui/tree.rs
-src/core/ui/watch_limit.rs
-src/core/ui/window_ink_tests.rs
-src/core/ui/write.rs
-src/core/ui/write_shown.rs
-src/core/ui/write_window.rs
-src/core/ui/write_window_tests.rs
 src/core/watch_limit_tests.rs
 src/docs/delta.rs
 src/docs/delta_tests.rs

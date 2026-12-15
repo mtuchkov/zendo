@@ -1,34 +1,57 @@
 //! The window of write mode from the blocks of the model is write mode of the whole text for the
 //! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
 use super::super::write_shown::spans_of;
-use crate::core::ui::read_window::tests::over_limit;
-use super::{BlockState, Kept};
-use crate::core::ui::ink::tests::styled_chars as cells;
 use super::super::{Line, Theme};
+use super::{BlockState, Kept};
 use super::{Window, WindowOf, window};
-use crate::core::app::write_rows::{self, RowSpan};
-use crate::core::ui::theme::THEMES;
-use crate::text::markdown::{Mark, render_block, render_live_blocks};
-use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest};
-use crate::core::ui;
 use crate::core::app::fit as app_fit;
+use crate::core::app::write_rows::{self, RowSpan};
+use crate::core::ui;
 use crate::core::ui::ink;
+use crate::core::ui::ink::tests::styled_chars as cells;
 use crate::core::ui::read_window::tests;
-use crate::text::{code, decor, editor};
+use crate::core::ui::read_window::tests::over_limit;
+use crate::core::ui::theme::THEMES;
 use crate::text::decor::Decor;
+use crate::text::markdown::{Mark, render_block, render_live_blocks};
+use crate::text::{code, decor, editor};
+use proptest::prelude::{
+    ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest,
+};
+use proptest::test_runner::RngSeed;
 use std::env;
 use std::ops::Range;
 use std::rc::Rc;
-use proptest::test_runner::RngSeed;
 
 /// The lines that a note is made of: each kind that markdown reads in its own way.
 fn line() -> impl Strategy<Value = String> {
     prop::sample::select(vec![
-        "", "", "", "", "# Title", "## Section", "A paragraph of prose that is long enough to wrap at a narrow width.",
-        "and the next line of it", "- an item", "  - a sub item", "1. a numbered item", "> a quote", "```", "```rust",
-        "fn main() {}", "| a | b |", "|---|---|", "| 1 | 2 |", "---", "key: value", "Text with **bold**, `code` and a [link](http://x.y).",
-        "  - [ ] an indented task", "    indented code", "words words words words words words words words words",
-        "**a** **b** **c** **d** **e** **f** **g** **h** **i** **j** **k** **l**", "[x](http://a.very.long.url/path/to/some/where) and [y](http://b.c/d/e/f/g)",
+        "",
+        "",
+        "",
+        "",
+        "# Title",
+        "## Section",
+        "A paragraph of prose that is long enough to wrap at a narrow width.",
+        "and the next line of it",
+        "- an item",
+        "  - a sub item",
+        "1. a numbered item",
+        "> a quote",
+        "```",
+        "```rust",
+        "fn main() {}",
+        "| a | b |",
+        "|---|---|",
+        "| 1 | 2 |",
+        "---",
+        "key: value",
+        "Text with **bold**, `code` and a [link](http://x.y).",
+        "  - [ ] an indented task",
+        "    indented code",
+        "words words words words words words words words words",
+        "**a** **b** **c** **d** **e** **f** **g** **h** **i** **j** **k** **l**",
+        "[x](http://a.very.long.url/path/to/some/where) and [y](http://b.c/d/e/f/g)",
     ])
     .prop_map(str::to_string)
 }
@@ -44,26 +67,59 @@ struct Whole {
     over: Option<usize>,
 }
 
-fn whole(lines: &[String], cursor: usize, (head, title): (usize, Option<usize>), width: usize, limit: usize) -> Whole {
-    let (t, src): (&Theme, Vec<(String, Mark)>) = (&THEMES[0], lines.iter().map(|l| (l.clone(), Mark::None)).collect());
+fn whole(
+    lines: &[String],
+    cursor: usize,
+    (head, title): (usize, Option<usize>),
+    width: usize,
+    limit: usize,
+) -> Whole {
+    let (t, src): (&Theme, Vec<(String, Mark)>) = (
+        &THEMES[0],
+        lines.iter().map(|l| (l.clone(), Mark::None)).collect(),
+    );
     let raw = (title != Some(cursor)).then_some(cursor);
-    let r = render_live_blocks(&src, raw, |part, at, raw| Rc::new(render_block(part, width, t, at, raw)));
-    let shown = |k: usize| -> String { r.lines[k].spans.iter().map(|s| s.content.as_ref()).collect() };
+    let r = render_live_blocks(&src, raw, |part, at, raw| {
+        Rc::new(render_block(part, width, t, at, raw))
+    });
+    let shown = |k: usize| -> String {
+        r.lines[k]
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect()
+    };
     let mut starts: Vec<(usize, (usize, usize), usize)> = match title {
-        Some(i) if i == cursor => editor::wrap_line(&lines[i], width).into_iter().enumerate().map(|(k, (a, _))| (k, (i, a), 0)).collect(),
+        Some(i) if i == cursor => editor::wrap_line(&lines[i], width)
+            .into_iter()
+            .enumerate()
+            .map(|(k, (a, _))| (k, (i, a), 0))
+            .collect(),
         Some(i) => vec![(0, (i, 0), 0)],
         None => Vec::new(),
     };
     for (k, start) in r.starts.iter().enumerate() {
         let Some((l, c)) = *start else { continue };
-        let indent = if c > 0 { shown(k).chars().take_while(|ch| *ch == ' ').count() } else { 0 };
+        let indent = if c > 0 {
+            shown(k).chars().take_while(|ch| *ch == ' ').count()
+        } else {
+            0
+        };
         starts.push((head + k, (l, c), indent));
     }
     let line_rows: Vec<usize> = (0..lines.len()).map(|l| head + r.rows[l]).collect();
-    let titled: Vec<usize> = (0..lines.len()).map(|l| if title == Some(l) { 0 } else { line_rows[l] }).collect();
+    let titled: Vec<usize> = (0..lines.len())
+        .map(|l| if title == Some(l) { 0 } else { line_rows[l] })
+        .collect();
     let spans = write_rows::spans(lines, 0, &starts, &titled);
     let over = over_limit(&r.words, limit).map(|row| row + head);
-    Whole { lines: r.lines, line_rows, spans, words: r.words.iter().sum(), over }
+    Whole {
+        lines: r.lines,
+        line_rows,
+        spans,
+        words: r.words.iter().sum(),
+        over,
+    }
 }
 
 /// The row and the column of the cursor at `at` on the spans.
@@ -74,16 +130,41 @@ fn cursor_of(spans: &[RowSpan], at: (usize, usize)) -> (usize, usize) {
 
 /// One case: the text before, the text, the place of the cursor, the scroll, the height of the
 /// screen, the width, the rows of the head, the word limit, and the limit of rows of the model.
-type Case = (Vec<String>, Vec<String>, (usize, usize), usize, usize, usize, usize, usize, Option<usize>);
+type Case = (
+    Vec<String>,
+    Vec<String>,
+    (usize, usize),
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    Option<usize>,
+);
 
 fn case() -> impl Strategy<Value = Case> {
-    let texts = (prop::collection::vec(line(), 0..40), prop::collection::vec(line(), 1..80));
+    let texts = (
+        prop::collection::vec(line(), 0..40),
+        prop::collection::vec(line(), 1..80),
+    );
     let cursor = (any::<prop::sample::Index>(), any::<prop::sample::Index>());
-    (texts, cursor, 0usize..120, 1usize..16, 12usize..50, 0usize..4, 0usize..80, prop::option::weighted(0.3, 0usize..60)).prop_map(|((before, lines), (row, col), scroll, height, width, head, words, limit)| {
-        let row = row.index(lines.len());
-        let at = (row, col.index(lines[row].chars().count() + 1));
-        (before, lines, at, scroll, height, width, head, words, limit)
-    })
+    (
+        texts,
+        cursor,
+        0usize..120,
+        1usize..16,
+        12usize..50,
+        0usize..4,
+        0usize..80,
+        prop::option::weighted(0.3, 0usize..60),
+    )
+        .prop_map(
+            |((before, lines), (row, col), scroll, height, width, head, words, limit)| {
+                let row = row.index(lines.len());
+                let at = (row, col.index(lines[row].chars().count() + 1));
+                (before, lines, at, scroll, height, width, head, words, limit)
+            },
+        )
 }
 
 /// The renders of the window that the fit of the app does at most before a draw.
@@ -96,7 +177,9 @@ pub(crate) fn fit(kept: &mut Kept, cursor: usize, scroll: usize, height: usize) 
     let margin = app_fit::margin(height);
     let top = scroll.saturating_sub(height);
     for _ in 0..FITS {
-        let block = kept.view(kept.block_of_line(cursor).expect("a block")).expect("a view");
+        let block = kept
+            .view(kept.block_of_line(cursor).expect("a block"))
+            .expect("a view");
         let (state, row, end) = (block.state, block.row, block.row + block.rows);
         if !kept.current_in(top..scroll + height + margin / 2) {
             kept.extend(top..scroll + height + margin);
@@ -111,29 +194,57 @@ pub(crate) fn fit(kept: &mut Kept, cursor: usize, scroll: usize, height: usize) 
 /// The rows of the view of the run of current blocks around the block `i` of the cursor: the rows
 /// after the block of the cursor move by its `gain`.
 fn current_run(kept: &Kept, i: usize, head: usize, gain: isize) -> Range<usize> {
-    let current = |j: &usize| kept.view(*j).is_some_and(|v| v.state == BlockState::Current);
+    let current = |j: &usize| {
+        kept.view(*j)
+            .is_some_and(|v| v.state == BlockState::Current)
+    };
     let first = (0..i).rev().find(|j| !current(j)).map_or(0, |j| j + 1);
     let start = head + kept.view(first).expect("a view").row;
-    let end = (i..kept.block_count()).find(|j| !current(j)).map_or(usize::MAX, |j| (head + kept.view(j).expect("a view").row).saturating_add_signed(gain));
+    let end = (i..kept.block_count())
+        .find(|j| !current(j))
+        .map_or(usize::MAX, |j| {
+            (head + kept.view(j).expect("a view").row).saturating_add_signed(gain)
+        });
     start..end
 }
 
 /// The window of `lines` after `before` in the model, with its rows of the whole: the rows that
 /// the view draws in the run of current blocks around the cursor, which the fit keeps over the
 /// screen and half of the margin; the words, the cursor and the spans in each case.
-fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Case) -> Result<(), TestCaseError> {
+fn check(
+    (before, lines, at, scroll, height, width, head, word_limit, limit): Case,
+) -> Result<(), TestCaseError> {
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let mut kept = Kept::new(true);
-    kept.update(&before.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
+    kept.update(
+        &before
+            .iter()
+            .map(|l| (l.clone(), Mark::None))
+            .collect::<Vec<_>>(),
+        width,
+        None,
+    );
     kept.update(&src, width, limit);
     let cursor = at.0;
     fit(&mut kept, cursor, scroll, height);
     let title = super::super::write_shown::title_line(&lines);
     // The head has the rows of the title, as the head of a note has.
-    let head = title.map_or(head, |i| head.max(editor::wrap_line(&lines[i], width).len()));
-    let live = kept.live(cursor, title != Some(cursor)).expect("a live block");
+    let head = title.map_or(head, |i| {
+        head.max(editor::wrap_line(&lines[i], width).len())
+    });
+    let live = kept
+        .live(cursor, title != Some(cursor))
+        .expect("a live block");
     let decor = decor::filled(&kept);
-    let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit, decor: &decor };
+    let of = WindowOf {
+        kept: &kept,
+        live: &live,
+        head,
+        scroll,
+        height,
+        word_limit,
+        decor: &decor,
+    };
     let w = window(&of).expect("a window");
     let all = whole(&lines, cursor, (head, title), width, word_limit);
     // The rows of the view that are current: the run of current blocks around the block of the
@@ -142,15 +253,33 @@ fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Ca
     let gain = w.total as isize - (head + kept.totals().0) as isize;
     let i = kept.block_of_line(cursor).expect("a block");
     let cursor_block = kept.view(i).expect("a view");
-    prop_assert_eq!(cursor_block.state, BlockState::Current, "the fit renders the block of the cursor");
+    prop_assert_eq!(
+        cursor_block.state,
+        BlockState::Current,
+        "the fit renders the block of the cursor"
+    );
     let run = current_run(&kept, i, head, gain);
-    if cursor_block.row + head < scroll + height && cursor_block.row + cursor_block.rows + head > scroll {
-        prop_assert!(run.end >= scroll + height, "the screen of the cursor is current: {} < {}", run.end, scroll + height);
+    if cursor_block.row + head < scroll + height
+        && cursor_block.row + cursor_block.rows + head > scroll
+    {
+        prop_assert!(
+            run.end >= scroll + height,
+            "the screen of the cursor is current: {} < {}",
+            run.end,
+            scroll + height
+        );
     }
     // The rows above the run that are not rendered count as their source lines (D16-8): the rows of
     // the run are the rows of the whole, moved by the same rows.
-    let shift = if title == Some(cursor) { 0 } else { w.line_rows[cursor - w.line0] as isize - all.line_rows[cursor] as isize };
-    let (lo, end) = (run.start.max(w.first), (w.first + w.body.len()).min(run.end));
+    let shift = if title == Some(cursor) {
+        0
+    } else {
+        w.line_rows[cursor - w.line0] as isize - all.line_rows[cursor] as isize
+    };
+    let (lo, end) = (
+        run.start.max(w.first),
+        (w.first + w.body.len()).min(run.end),
+    );
     check_rows(&w, &all, (lo, end), (shift, head))?;
     check_spans(&w, &all, (&lines, title, width), (lo, end), (shift, at))?;
     check_over(&w, &all, &run, shift)?;
@@ -163,51 +292,125 @@ fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Ca
 /// With every block current: the rows of the view are the head and the whole, and the window
 /// starts at the head, a screen above `scroll`, or at the row `cursor_row` of the block of the
 /// cursor.
-fn check_total(w: &Window, all: &Whole, head: usize, (scroll, height, cursor_row): (usize, usize, usize)) -> Result<(), TestCaseError> {
+fn check_total(
+    w: &Window,
+    all: &Whole,
+    head: usize,
+    (scroll, height, cursor_row): (usize, usize, usize),
+) -> Result<(), TestCaseError> {
     prop_assert_eq!(w.total, head + all.lines.len(), "the rows of the view");
-    prop_assert!(w.first == head || w.first <= scroll.saturating_sub(height) || w.first <= head + cursor_row, "the window starts a screen above");
+    prop_assert!(
+        w.first == head || w.first <= scroll.saturating_sub(height) || w.first <= head + cursor_row,
+        "the window starts a screen above"
+    );
     Ok(())
 }
 
 /// The rows of the window on the current rows `lo..end`, and the rows of its lines there, are the
 /// rows of the whole, moved by `shift`; `head` rows of the head come first.
-fn check_rows(w: &Window, all: &Whole, (lo, end): (usize, usize), (shift, head): (isize, usize)) -> Result<(), TestCaseError> {
+fn check_rows(
+    w: &Window,
+    all: &Whole,
+    (lo, end): (usize, usize),
+    (shift, head): (isize, usize),
+) -> Result<(), TestCaseError> {
     let moved = |row: usize| row.saturating_add_signed(shift);
     for row in lo..end {
         let at = row.saturating_add_signed(-shift) - head;
-        prop_assert_eq!(cells(&[w.body[row - w.first].line(&THEMES[0])]), cells(&all.lines[at..=at]), "the row {} of the window", row);
+        prop_assert_eq!(
+            cells(&[w.body[row - w.first].line(&THEMES[0])]),
+            cells(&all.lines[at..=at]),
+            "the row {} of the window",
+            row
+        );
     }
-    for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| (lo..end).contains(*row)) {
-        prop_assert_eq!(*row, moved(all.line_rows[w.line0 + k]), "the row of the line {}", w.line0 + k);
+    for (k, row) in w
+        .line_rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| (lo..end).contains(*row))
+    {
+        prop_assert_eq!(
+            *row,
+            moved(all.line_rows[w.line0 + k]),
+            "the row of the line {}",
+            w.line0 + k
+        );
     }
     Ok(())
 }
 
 /// The spans of the lines of the window on the current rows `lo..end`, and the row and the column
 /// of the cursor `at`, are those of the whole, moved by `shift`.
-fn check_spans(w: &Window, all: &Whole, (lines, title, width): (&[String], Option<usize>, usize), (lo, end): (usize, usize), (shift, at): (isize, (usize, usize))) -> Result<(), TestCaseError> {
+fn check_spans(
+    w: &Window,
+    all: &Whole,
+    (lines, title, width): (&[String], Option<usize>, usize),
+    (lo, end): (usize, usize),
+    (shift, at): (isize, (usize, usize)),
+) -> Result<(), TestCaseError> {
     let moved = |row: usize| row.saturating_add_signed(shift);
     let n = w.line_rows.len();
     let spans = spans_of(&lines[w.line0..w.line0 + n], w, title, at.0, width);
-    let all_spans: Vec<RowSpan> = all.spans.iter().map(|s| RowSpan { row: moved(s.row), ..s.clone() }).collect();
+    let all_spans: Vec<RowSpan> = all
+        .spans
+        .iter()
+        .map(|s| RowSpan {
+            row: moved(s.row),
+            ..s.clone()
+        })
+        .collect();
     // The spans of the lines of the window on its current rows; the title is in the head, and the
     // whole puts a title below the rows of the window into the row before it.
-    let titled: Vec<usize> = all_spans.iter().filter(|s| title.is_some_and(|i| s.end.0 == i || s.chars.iter().any(|c| c.0.0 == i))).map(|s| s.row).collect();
-    let shown = |s: &&RowSpan| (lo..end).contains(&s.row) && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0 && !titled.contains(&s.row);
-    prop_assert_eq!(spans.iter().filter(shown).collect::<Vec<_>>(), all_spans.iter().filter(shown).collect::<Vec<_>>(), "the spans of the current rows");
-    prop_assert_eq!(cursor_of(&spans, at), cursor_of(&all_spans, at), "the row and the column of the cursor");
+    let titled: Vec<usize> = all_spans
+        .iter()
+        .filter(|s| title.is_some_and(|i| s.end.0 == i || s.chars.iter().any(|c| c.0.0 == i)))
+        .map(|s| s.row)
+        .collect();
+    let shown = |s: &&RowSpan| {
+        (lo..end).contains(&s.row)
+            && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0
+            && !titled.contains(&s.row)
+    };
+    prop_assert_eq!(
+        spans.iter().filter(shown).collect::<Vec<_>>(),
+        all_spans.iter().filter(shown).collect::<Vec<_>>(),
+        "the spans of the current rows"
+    );
+    prop_assert_eq!(
+        cursor_of(&spans, at),
+        cursor_of(&all_spans, at),
+        "the row and the column of the cursor"
+    );
     Ok(())
 }
 
 /// The words of the whole, and the row of the word after the limit, moved by `shift`: on the
 /// current rows `run`, above them, or below the screen.
-fn check_over(w: &Window, all: &Whole, run: &Range<usize>, shift: isize) -> Result<(), TestCaseError> {
+fn check_over(
+    w: &Window,
+    all: &Whole,
+    run: &Range<usize>,
+    shift: isize,
+) -> Result<(), TestCaseError> {
     let moved = |row: usize| row.saturating_add_signed(shift);
     prop_assert_eq!(w.words, all.words, "the words of the whole");
     match all.over.map(moved) {
-        Some(row) if run.contains(&row) => prop_assert_eq!(w.over_limit, Some(row), "the row of the word after the limit"),
-        Some(row) if row < run.start => prop_assert!(w.over_limit.is_some_and(|row| row < run.start), "the word after the limit is above the run: {:?}", w.over_limit),
-        Some(_) => prop_assert!(w.over_limit.is_some_and(|row| row >= run.end), "the word after the limit is not on the screen: {:?}", w.over_limit),
+        Some(row) if run.contains(&row) => prop_assert_eq!(
+            w.over_limit,
+            Some(row),
+            "the row of the word after the limit"
+        ),
+        Some(row) if row < run.start => prop_assert!(
+            w.over_limit.is_some_and(|row| row < run.start),
+            "the word after the limit is above the run: {:?}",
+            w.over_limit
+        ),
+        Some(_) => prop_assert!(
+            w.over_limit.is_some_and(|row| row >= run.end),
+            "the word after the limit is not on the screen: {:?}",
+            w.over_limit
+        ),
         None => prop_assert_eq!(w.over_limit, None, "no word after the limit"),
     }
     Ok(())
@@ -275,11 +478,28 @@ proptest! {
 // word after the limit.
 #[test]
 fn the_rows_after_the_cursor_block_move_by_its_gain() {
-    let lines: Vec<String> = ["# T", "", "one two three four five six seven eight nine ten eleven twelve", "", "and more words here"].map(str::to_string).to_vec();
-    let (all, model) = (whole(&lines, 1, (2, Some(0)), 12, 1), whole(&lines, 0, (2, Some(0)), 12, 1));
-    assert_eq!(all.lines.len(), model.lines.len() + 1, "the blank line shows");
+    let lines: Vec<String> = [
+        "# T",
+        "",
+        "one two three four five six seven eight nine ten eleven twelve",
+        "",
+        "and more words here",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    let (all, model) = (
+        whole(&lines, 1, (2, Some(0)), 12, 1),
+        whole(&lines, 0, (2, Some(0)), 12, 1),
+    );
+    assert_eq!(
+        all.lines.len(),
+        model.lines.len() + 1,
+        "the blank line shows"
+    );
     for limit in 0..all.words + 1 {
-        check((Vec::new(), lines.clone(), (1, 0), 0, 6, 12, 2, limit, None)).map_err(|e| format!("the limit {limit}: {e}")).expect("the rows of the whole");
+        check((Vec::new(), lines.clone(), (1, 0), 0, 6, 12, 2, limit, None))
+            .map_err(|e| format!("the limit {limit}: {e}"))
+            .expect("the rows of the whole");
     }
 }
 
@@ -288,20 +508,60 @@ fn the_rows_after_the_cursor_block_move_by_its_gain() {
 // screen takes the rows around it.
 #[test]
 fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
-    let lines: Vec<String> = (0..10_000).map(|k| if k % 2 == 0 { format!("paragraph {k}") } else { String::new() }).collect();
+    let lines: Vec<String> = (0..10_000)
+        .map(|k| {
+            if k % 2 == 0 {
+                format!("paragraph {k}")
+            } else {
+                String::new()
+            }
+        })
+        .collect();
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
-    let (live, far_live) = (kept.live(1_000, true).expect("a live block"), kept.live(9_000, true).expect("a live block"));
+    let (live, far_live) = (
+        kept.live(1_000, true).expect("a live block"),
+        kept.live(9_000, true).expect("a live block"),
+    );
     let (renders, colored) = (kept.renders(), ui::rows_colored());
-    let of = WindowOf { kept: &kept, live: &live, head: 2, scroll: 990, height: 20, word_limit: 100 , decor: Decor::none()};
+    let of = WindowOf {
+        kept: &kept,
+        live: &live,
+        head: 2,
+        scroll: 990,
+        height: 20,
+        word_limit: 100,
+        decor: Decor::none(),
+    };
     let w = window(&of).expect("a window");
-    assert!(w.first <= 970 && w.first + w.body.len() >= 1030 && w.body.len() <= 61, "a screen above and below: {}..{}", w.first, w.first + w.body.len());
+    assert!(
+        w.first <= 970 && w.first + w.body.len() >= 1030 && w.body.len() <= 61,
+        "a screen above and below: {}..{}",
+        w.first,
+        w.first + w.body.len()
+    );
     assert_eq!(w.total, 2 + 10_000);
-    let far = window(&WindowOf { live: &far_live, ..of }).expect("a window");
-    assert_eq!(kept.renders(), renders, "the window renders no block: it reads the model");
-    assert_eq!(ui::rows_colored(), colored, "the window colors no row: the draw colors the rows that it shows");
-    assert!(far.first <= 9_002 && far.first + far.body.len() > 9_002 && far.body.len() <= 60, "the rows around the cursor: {}", far.first);
+    let far = window(&WindowOf {
+        live: &far_live,
+        ..of
+    })
+    .expect("a window");
+    assert_eq!(
+        kept.renders(),
+        renders,
+        "the window renders no block: it reads the model"
+    );
+    assert_eq!(
+        ui::rows_colored(),
+        colored,
+        "the window colors no row: the draw colors the rows that it shows"
+    );
+    assert!(
+        far.first <= 9_002 && far.first + far.body.len() > 9_002 && far.body.len() <= 60,
+        "the rows around the cursor: {}",
+        far.first
+    );
 }
 
 // DOC-3, DOC-8, DOC-16 (D20-3): a comment opened at the top of a long rust file renders its line
@@ -310,22 +570,50 @@ fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
 // line of the cursor.
 #[test]
 fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
-    let function = |i: usize| [format!("fn f{i}() -> u8 {{"), "    let s = \"a string\"; // a note".to_string(), "    1".to_string(), "}".to_string()];
+    let function = |i: usize| {
+        [
+            format!("fn f{i}() -> u8 {{"),
+            "    let s = \"a string\"; // a note".to_string(),
+            "    1".to_string(),
+            "}".to_string(),
+        ]
+    };
     let mut lines: Vec<String> = (0..400).flat_map(function).collect();
-    let src = |lines: &[String]| lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>();
+    let src = |lines: &[String]| {
+        lines
+            .iter()
+            .map(|l| (l.clone(), Mark::None))
+            .collect::<Vec<_>>()
+    };
     let mut kept = Kept::code("rs");
     kept.update(&src(&lines), 60, None);
     let renders = kept.renders();
     lines[2] = format!("/* {}", lines[2]);
     kept.update(&src(&lines), 60, Some(60));
-    assert_eq!((kept.renders() - renders, kept.stale()), (1, None), "the line of the comment only");
+    assert_eq!(
+        (kept.renders() - renders, kept.stale()),
+        (1, None),
+        "the line of the comment only"
+    );
     let (scroll, height, cursor) = (200, 30, 215);
     let live = kept.live(cursor, true).expect("a live block");
     let decor = decor::filled(&kept);
-    let of = WindowOf { kept: &kept, live: &live, head: 0, scroll, height, word_limit: 0, decor: &decor };
+    let of = WindowOf {
+        kept: &kept,
+        live: &live,
+        head: 0,
+        scroll,
+        height,
+        word_limit: 0,
+        decor: &decor,
+    };
     let w = window(&of).expect("a window");
     let all = code::render(&lines, "rs", 60, &THEMES[0]);
     for row in scroll..scroll + height {
-        assert_eq!(cells(&[w.body[row - w.first].line(&THEMES[0])]), cells(&all.lines[row..=row]), "the row {row} with its colors");
+        assert_eq!(
+            cells(&[w.body[row - w.first].line(&THEMES[0])]),
+            cells(&all.lines[row..=row]),
+            "the row {row} with its colors"
+        );
     }
 }
