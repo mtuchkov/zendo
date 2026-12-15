@@ -24,9 +24,12 @@
 # or `by_design = "<date>"`), passes only when the body of the pull request has the line, or the
 # item of a list, `Exception approved: <table>.<name>` outside a block of code, which the user
 # reviews, and its end is new: an issue that no exception of the base names, or a date of
-# approval from the date of the base to the day after the head. Once the base has the check of the
-# exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a new number
-# are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the
+# approval (#293): a day of the calendar, from the day before the first commit of the repository
+# to the day after the head commit, both in UTC, as the user dates it in the zone of the user, and
+# not before the date of approval that it replaces. The base is no bound: in a stack of pull
+# requests it is the head of the pull request below, newer than many true approvals. Once the
+# base has the check of the exceptions (tests/governance/exceptions.rs), a name of a new table
+# and the item of a new number are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the
 # approved new exceptions. A pull request that closes an issue that an exception still names
 # fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the approved
 # names; by hand, `--body <file>` gives it.
@@ -343,9 +346,39 @@ base_end() {
 	' "$work/base-ends"
 }
 
+# True when the date $1, `YYYY-MM-DD`, is a day of the calendar.
+calendar_day() {
+	echo "$1" | awk -F - '{
+		y = $1 + 0; m = $2 + 0; d = $3 + 0
+		days = substr("312831303130313130313031", 2 * m - 1, 2) + 0
+		if (m == 2 && (y % 4 == 0 && y % 100 != 0 || y % 400 == 0)) days = 29
+		exit !(m >= 1 && m <= 12 && d >= 1 && d <= days)
+	}'
+}
+
+# Why the date of approval $1 is no date of approval, or nothing; $2 is the end that it replaces.
+# The user dates an approval in the zone of the user, and the commits are read in UTC, so the
+# window is one day wider on each side (#293).
+stale_date() {
+	if ! calendar_day "$1"; then
+		echo "its end, by_design $1, is no day of the calendar"
+	elif [ "$(day "$1")" -lt $(($(day "$first_date") - 1)) ]; then
+		echo "its end, by_design $1, is before the first commit of the repository"
+	elif [ "$(day "$1")" -gt $(($(day "$head_date") + 1)) ]; then
+		echo "its end, by_design $1, is after the day of the head: a date of approval is no date to come"
+	else
+		case $2 in
+		by_design\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+			if [ "$(day "$1")" -lt "$(day "${2#by_design }")" ]; then
+				echo "its end, by_design $1, is before $2, the approval that it replaces"
+			fi
+			;;
+		esac
+	fi
+}
+
 # Why the end $1 of an approved exception is not new, or nothing: a new end is an issue that no
-# exception of the base names, or a date of approval not before the date of the base and not
-# after the day after the head commit (in UTC).
+# exception of the base names, or a date of approval (`stale_date`); $2 is the end at the base.
 stale_end() {
 	case $1 in
 	"issue "*)
@@ -353,13 +386,7 @@ stale_end() {
 			echo "its end, $1, is not new"
 		fi
 		;;
-	by_design\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
-		if [ "$(echo "${1#by_design }" | tr -d -)" -lt "$(echo "$base_date" | tr -d -)" ]; then
-			echo "its end, $1, is not new"
-		elif [ "$(day "${1#by_design }")" -gt $(($(day "$head_date") + 1)) ]; then
-			echo "its end, $1, is after the day of the head: a date of approval is no date to come"
-		fi
-		;;
+	by_design\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) stale_date "${1#by_design }" "$2" ;;
 	*) echo "its end, ${1:-none}, is no issue and no date" ;;
 	esac
 }
@@ -372,7 +399,7 @@ admit() {
 		echo "✗ $1 of $2 $3. Fix the code in its place; when the user approves the exception, add the line \`Exception approved: $1\` to the body of the pull request, with a new issue or the date of the approval as its end (#229)."
 		return 1
 	fi
-	why=$(stale_end "$end")
+	why=$(stale_end "$end" "$(base_end "$1")")
 	if [ -n "$why" ]; then
 		echo "✗ $1 of $2 $3, and $why: an approved exception names a new issue or the date of its approval (#229)."
 		return 1
@@ -482,8 +509,13 @@ if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
 	echo "baseline-check: $base is no commit" >&2
 	exit 2
 fi
-base_date=$(git show -s --format=%cs "$base")
-head_date=$(TZ=UTC0 git show -s --date=format-local:%Y-%m-%d --format=%cd HEAD)
+# The days of the first commit of the repository and of the head, in UTC: the window of a date of
+# approval (#293).
+utc_day() {
+	TZ=UTC0 git show -s --date=format-local:%Y-%m-%d --format=%cd "$1"
+}
+first_date=$(git rev-list --max-parents=0 HEAD | while read -r root; do utc_day "$root"; done | sort | head -n 1)
+head_date=$(utc_day HEAD)
 # Whether the base knows the exceptions of #229: then each name that it does not hold, also in a
 # new table and in the item of a new number, is a new exception. Before, a new table was the start
 # of its check.
