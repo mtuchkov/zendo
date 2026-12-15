@@ -14,7 +14,10 @@ use crate::tea_demo::core::store;
 fn a_key_goes_to_the_active_panel() {
     // KEYMAP-1, KEYMAP-2: `n` on the board asks for a seed; in the conflict it does nothing.
     let mut model = started(BIG, 1, 1);
-    assert!(matches!(update(&mut model, key('n'))[..], [Cmd::Board(board::Cmd::NewSeed(_))]));
+    assert!(matches!(
+        update(&mut model, key('n'))[..],
+        [Cmd::Board(board::Cmd::NewSeed(_))]
+    ));
     let mut model = conflicted();
     assert_eq!(update(&mut model, key('n')), vec![]);
 }
@@ -23,7 +26,11 @@ fn a_key_goes_to_the_active_panel() {
 fn a_global_key_works_everywhere() {
     // KEYMAP-3: ctrl-c quits on the board, in the conflict and on the notice.
     let ctrl_c = || Msg::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
-    for mut model in [started(BIG, 1, 1), conflicted(), started(Size::new(60, 40), 1, 1)] {
+    for mut model in [
+        started(BIG, 1, 1),
+        conflicted(),
+        started(Size::new(60, 40), 1, 1),
+    ] {
         assert_eq!(update(&mut model, ctrl_c()), vec![Cmd::Quit]);
     }
 }
@@ -56,7 +63,11 @@ fn a_conflict_survives_a_small_screen() {
     let mut model = conflicted();
     update(&mut model, Msg::Resize(Size::new(60, 40)));
     assert_eq!(active(&model), Panel::Notice);
-    assert_eq!(update(&mut model, key('k')), vec![], "the hidden dialog takes no key");
+    assert_eq!(
+        update(&mut model, key('k')),
+        vec![],
+        "the hidden dialog takes no key"
+    );
     update(&mut model, Msg::Resize(BIG));
     assert_eq!(active(&model), Panel::Conflict);
 }

@@ -21,7 +21,9 @@ pub(super) fn active(model: &Model) -> Panel {
 
 /// A key without an action changes nothing (KEYMAP-6).
 pub(super) fn key(model: &mut Model, key: &KeyEvent) -> Vec<Cmd> {
-    let Some(action) = model.keymap.action(active(model), key) else { return Vec::new() };
+    let Some(action) = model.keymap.action(active(model), key) else {
+        return Vec::new();
+    };
     let msg = match action {
         Action::Quit => Msg::Quit,
         Action::NewSeed => Msg::Board(board::Msg::NewSeed),

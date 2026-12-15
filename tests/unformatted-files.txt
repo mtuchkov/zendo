@@ -588,16 +588,6 @@ src/setup/sync/mod_tests.rs
 src/setup/sync/pull.rs
 src/setup/sync/stage.rs
 src/setup/sync/syncer.rs
-src/tea_demo/core/app/keys.rs
-src/tea_demo/core/app/keys_tests.rs
-src/tea_demo/core/app/layout.rs
-src/tea_demo/core/app/layout_tests.rs
-src/tea_demo/core/app/links.rs
-src/tea_demo/core/app/links_tests.rs
-src/tea_demo/core/app/mod.rs
-src/tea_demo/core/app/mod_tests.rs
-src/tea_demo/core/app/save.rs
-src/tea_demo/core/app/test_model.rs
 src/tea_demo/core/app/view.rs
 src/tea_demo/core/app/view_tests.rs
 src/tea_demo/core/board/layout.rs
