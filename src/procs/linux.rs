@@ -24,9 +24,11 @@ pub fn tree(base: &Path, root: u32) -> Option<Vec<Proc>> {
     Some(out)
 }
 
-/// True while the process `pid` runs: it is in `/proc`, and not a zombie (BG-10, ADR 0023).
+/// True while the process `pid` runs: its `stat` in `/proc` reads, and it is not a zombie (BG-10,
+/// ADR 0023). One read decides: a zombie that its parent reaps between two reads is not taken for a
+/// process that runs.
 pub fn leader_runs(base: &Path, pid: u32) -> bool {
-    base.join(pid.to_string()).is_dir() && !zombie(base, pid)
+    fs::read_to_string(base.join(format!("{pid}/stat"))).is_ok_and(|stat| !zombie(&stat))
 }
 
 /// The start of the process `pid` in clock ticks after boot, the field 22 of its `stat`.
@@ -35,9 +37,9 @@ pub fn start(base: &Path, pid: u32) -> Option<u64> {
     stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.parse().ok()
 }
 
-/// True when the process `pid` is a zombie: it ended, and its parent did not wait for it yet.
-fn zombie(base: &Path, pid: u32) -> bool {
-    let stat = fs::read_to_string(base.join(format!("{pid}/stat"))).unwrap_or_default();
+/// True when the text `stat` of a process names a zombie: it ended, and its parent did not wait
+/// for it yet.
+fn zombie(stat: &str) -> bool {
     stat.rsplit_once(')').is_some_and(|(_, rest)| rest.trim_start().starts_with('Z'))
 }
 

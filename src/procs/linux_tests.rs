@@ -55,7 +55,8 @@ fn a_zombie_and_an_ended_process_do_not_count() {
     process(&base, P(200, 100, 200, 'Z', 0), &[], &[]);
     let t = tree(&base, 100).unwrap();
     assert_eq!(t.iter().map(|p| p.pid).collect::<Vec<_>>(), vec![100]);
-    assert!(zombie(&base, 200) && !zombie(&base, 100) && !zombie(&base, 300));
+    let stat = |pid: u32| fs::read_to_string(base.join(format!("{pid}/stat"))).unwrap_or_default();
+    assert!(zombie(&stat(200)) && !zombie(&stat(100)) && !zombie(&stat(300)));
     let _ = fs::remove_dir_all(&base);
 }
 
@@ -79,6 +80,17 @@ fn a_group_runs_while_its_leader_runs() {
     assert!(leader_runs(&base, 500));
     assert!(!leader_runs(&base, 600), "a zombie ended");
     assert!(!leader_runs(&base, 700), "no such process");
+    let _ = fs::remove_dir_all(&base);
+}
+
+// BG-10, ADR 0023: a process whose `stat` does not read was reaped after its folder was seen; it
+// does not run. One read decides, so a zombie that its parent reaps during the look is not taken
+// for a process that runs.
+#[test]
+fn a_leader_whose_stat_does_not_read_is_gone() {
+    let base = fake_proc("reaped");
+    fs::create_dir_all(base.join("800")).unwrap();
+    assert!(!leader_runs(&base, 800), "the folder of a reaped process, with no stat");
     let _ = fs::remove_dir_all(&base);
 }
 

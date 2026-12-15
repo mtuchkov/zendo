@@ -10,7 +10,12 @@ use std::process;
 pub(super) fn call(ctx: &Ctx, name: &str, a: &Value) -> Option<Out> {
     let s = |k: &str| a[k].as_str().filter(|v| !v.trim().is_empty());
     Some(match name {
-        "post" => post(ctx, s("resource"), s("text"), a["pid"].as_u64().map(|p| p as u32)),
+        "post" => post(
+            ctx,
+            s("resource"),
+            s("text"),
+            a["pid"].as_u64().map(|p| p as u32),
+        ),
         "release" => release(ctx, s("resource")),
         "posts" => Ok(posts(ctx)),
         "tombstone" => tombstone(ctx, s("post")),
@@ -22,7 +27,10 @@ pub(super) fn call(ctx: &Ctx, name: &str, a: &Value) -> Option<Out> {
 /// worktree, state and name of each (FORK-3).
 pub(super) fn children(ctx: &Ctx) -> Value {
     let beats = ctx.journal.beats();
-    let fresh = beats.iter().filter(|b| b.repo == ctx.repo).max_by_key(|b| b.at);
+    let fresh = beats
+        .iter()
+        .filter(|b| b.repo == ctx.repo)
+        .max_by_key(|b| b.at);
     let mine = |id: usize| super::ids::fork_of(id).is_some_and(|(p, _)| p == ctx.session);
     let list: Vec<Value> = fresh
         .into_iter()
@@ -38,12 +46,21 @@ pub(super) fn children(ctx: &Ctx) -> Value {
 
 /// The sessions of the repository: id, name, state and the branch of the worktree (BOARD-10).
 pub(super) fn sessions(ctx: &Ctx) -> Value {
-    let beats: Vec<_> = ctx.journal.beats().into_iter().filter(|b| b.repo == ctx.repo).collect();
+    let beats: Vec<_> = ctx
+        .journal
+        .beats()
+        .into_iter()
+        .filter(|b| b.repo == ctx.repo)
+        .collect();
     let fresh = beats.iter().max_by_key(|b| b.at);
     let list: Vec<Value> = (0..SESSIONS)
         .map(|n| {
             let info = fresh.and_then(|b| b.sessions.iter().find(|s| s.id == n));
-            let dir = if n == 0 { ctx.repo.clone() } else { format!("{}/.worktrees/{n}", ctx.repo) };
+            let dir = if n == 0 {
+                ctx.repo.clone()
+            } else {
+                format!("{}/.worktrees/{n}", ctx.repo)
+            };
             json!({
                 "id": n,
                 "inbox": super::inbox(n),
@@ -59,8 +76,14 @@ pub(super) fn sessions(ctx: &Ctx) -> Value {
 
 /// The branch checked out in `dir`, or null.
 fn branch(dir: &str) -> Value {
-    let out = process::Command::new("git").args(["-C", dir, "branch", "--show-current"]).output();
-    out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|b| !b.is_empty()).map_or(Value::Null, Value::String)
+    let out = process::Command::new("git")
+        .args(["-C", dir, "branch", "--show-current"])
+        .output();
+    out.ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|b| !b.is_empty())
+        .map_or(Value::Null, Value::String)
 }
 
 fn post(ctx: &Ctx, resource: Option<&str>, text: Option<&str>, pid: Option<u32>) -> Out {
@@ -69,8 +92,22 @@ fn post(ctx: &Ctx, resource: Option<&str>, text: Option<&str>, pid: Option<u32>)
     let id = new_id("p");
     let start = pid.and_then(proc_start);
     write(ctx, |st| {
-        let mut ev: Vec<Event> = st.post_of(&ctx.repo, ctx.session, &resource).map(|p| Event::Release { post: p.post.id.clone() }).into_iter().collect();
-        ev.push(Event::Post(Post { id: id.clone(), repo: ctx.repo.clone(), session: ctx.session, resource, text, pid, start }));
+        let mut ev: Vec<Event> = st
+            .post_of(&ctx.repo, ctx.session, &resource)
+            .map(|p| Event::Release {
+                post: p.post.id.clone(),
+            })
+            .into_iter()
+            .collect();
+        ev.push(Event::Post(Post {
+            id: id.clone(),
+            repo: ctx.repo.clone(),
+            session: ctx.session,
+            resource,
+            text,
+            pid,
+            start,
+        }));
         Ok(ev)
     })?;
     Ok(json!({ "id": id }))
@@ -79,8 +116,12 @@ fn post(ctx: &Ctx, resource: Option<&str>, text: Option<&str>, pid: Option<u32>)
 fn release(ctx: &Ctx, resource: Option<&str>) -> Out {
     let resource = resource.ok_or("resource is empty")?;
     write(ctx, |st| {
-        let p = st.post_of(&ctx.repo, ctx.session, resource).ok_or("not found")?;
-        Ok(vec![Event::Release { post: p.post.id.clone() }])
+        let p = st
+            .post_of(&ctx.repo, ctx.session, resource)
+            .ok_or("not found")?;
+        Ok(vec![Event::Release {
+            post: p.post.id.clone(),
+        }])
     })?;
     Ok(json!({ "ok": true }))
 }
@@ -117,7 +158,10 @@ fn tombstone(ctx: &Ctx, id: Option<&str>) -> Out {
     let id = id.ok_or("post is empty")?.to_string();
     let beat_of = |repo: &str| ctx.journal.last_beat(repo);
     write(ctx, |st: &State| {
-        let p = st.post(&id).filter(|p| p.end.is_none()).ok_or("not found")?;
+        let p = st
+            .post(&id)
+            .filter(|p| p.end.is_none())
+            .ok_or("not found")?;
         if p.lease(ctx.journal.now(), beat_of(&p.post.repo)).live {
             return Err("the lease of this post is live: its owner is alive".into());
         }
@@ -125,7 +169,11 @@ fn tombstone(ctx: &Ctx, id: Option<&str>) -> Out {
         if !p.expired() {
             ev.push(Event::Expired { post: id.clone() });
         }
-        ev.push(Event::Tombstone { post: id.clone(), repo: ctx.repo.clone(), session: ctx.session });
+        ev.push(Event::Tombstone {
+            post: id.clone(),
+            repo: ctx.repo.clone(),
+            session: ctx.session,
+        });
         Ok(ev)
     })?;
     Ok(json!({ "ok": true }))

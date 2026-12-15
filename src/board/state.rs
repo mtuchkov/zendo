@@ -41,14 +41,29 @@ impl State {
             Event::Landed { msg, to } => {
                 self.landed.insert((msg, to));
             }
-            Event::Invite { repo, channel, session } => {
+            Event::Invite {
+                repo,
+                channel,
+                session,
+            } => {
                 if let Some(m) = self.channels.get_mut(&(repo, channel)) {
                     m.insert(session);
                 }
             }
-            Event::Leave { repo, channel, session } => self.leave(repo, channel, session),
+            Event::Leave {
+                repo,
+                channel,
+                session,
+            } => self.leave(repo, channel, session),
             Event::ThreadEnd { repo, session } => self.thread_end(repo, session, line.at),
-            Event::Channel { repo, channel, members } => drop(self.channels.insert((repo, channel), members.into_iter().collect())),
+            Event::Channel {
+                repo,
+                channel,
+                members,
+            } => drop(
+                self.channels
+                    .insert((repo, channel), members.into_iter().collect()),
+            ),
             Event::Close { repo, channel } => drop(self.channels.remove(&(repo, channel))),
             Event::Choice { msg, to } => {
                 self.choices.entry(msg).or_insert(to);
@@ -60,7 +75,9 @@ impl State {
     fn add_msg(&mut self, at: u64, m: Msg) {
         for ch in [m.to.clone(), m.reply_to.clone()].into_iter().flatten() {
             if owner_of(&ch) == Some(m.from) {
-                self.channels.entry((m.repo.clone(), ch)).or_insert_with(|| BTreeSet::from([m.from]));
+                self.channels
+                    .entry((m.repo.clone(), ch))
+                    .or_insert_with(|| BTreeSet::from([m.from]));
             }
         }
         self.by_id.insert(m.id.clone(), self.msgs.len());
@@ -77,7 +94,8 @@ impl State {
     }
 
     fn thread_end(&mut self, repo: String, session: usize, at: u64) {
-        self.channels.retain(|(r, ch), _| !(*r == repo && owner_of(ch) == Some(session)));
+        self.channels
+            .retain(|(r, ch), _| !(*r == repo && owner_of(ch) == Some(session)));
         self.end_posts_of(&repo, session, at);
     }
 
@@ -123,7 +141,9 @@ impl State {
         if member(&own) {
             return Some(own);
         }
-        let mut theirs = self.channels.iter().filter(|((r, ch), m)| r == repo && ch.split_once('/').is_some_and(|(_, n)| n == name) && m.contains(&s));
+        let mut theirs = self.channels.iter().filter(|((r, ch), m)| {
+            r == repo && ch.split_once('/').is_some_and(|(_, n)| n == name) && m.contains(&s)
+        });
         match (theirs.next(), theirs.next()) {
             (Some(((_, ch), _)), None) => Some(ch.clone()),
             _ => None,
@@ -134,24 +154,36 @@ impl State {
     /// its own (BOARD-7).
     pub fn resolve_or_create(&self, repo: &str, s: usize, name: &str) -> Option<String> {
         let new = !name.is_empty() && !name.contains('/') && !name.contains(':') && name != "all";
-        self.resolve(repo, s, name).or_else(|| new.then(|| format!("{}/{name}", super::ids::show(s))))
+        self.resolve(repo, s, name)
+            .or_else(|| new.then(|| format!("{}/{name}", super::ids::show(s))))
     }
 
     /// The channel of a message: its target, or the session that the user chose.
     pub fn target(&self, m: &Msg) -> Option<String> {
-        m.to.clone().or_else(|| self.choice(&m.id).flatten().map(inbox))
+        m.to.clone()
+            .or_else(|| self.choice(&m.id).flatten().map(inbox))
     }
 
     /// The recipients of `m` now. A message to `all` or to a named channel goes only to the
     /// sessions whose agent runs (BOARD-3).
     pub fn recipients(&self, m: &Msg, running: &dyn Fn(usize) -> bool) -> Vec<usize> {
-        let Some(to) = self.target(m) else { return Vec::new() };
+        let Some(to) = self.target(m) else {
+            return Vec::new();
+        };
         if let Some(n) = inbox_of(&to) {
             return if n == m.from { Vec::new() } else { vec![n] };
         }
         let all: BTreeSet<usize> = (0..SESSIONS).collect();
-        let pool = if to == "all" { Some(&all) } else { self.members(&m.repo, &to) };
-        pool.into_iter().flatten().copied().filter(|n| *n != m.from && running(*n)).collect()
+        let pool = if to == "all" {
+            Some(&all)
+        } else {
+            self.members(&m.repo, &to)
+        };
+        pool.into_iter()
+            .flatten()
+            .copied()
+            .filter(|n| *n != m.from && running(*n))
+            .collect()
     }
 
     /// The messages of `repo` that wait for session `r`, in their order: not taken, and not held
@@ -174,13 +206,22 @@ impl State {
             return false;
         }
         let ch = self.target(m);
-        self.msgs[..i].iter().any(|(_, e)| e.repo == m.repo && e.from == m.from && e.kind.initiation() && self.target(e) == ch && self.in_flight(e))
+        self.msgs[..i].iter().any(|(_, e)| {
+            e.repo == m.repo
+                && e.from == m.from
+                && e.kind.initiation()
+                && self.target(e) == ch
+                && self.in_flight(e)
+        })
     }
 
     /// Some recipient took the initiation `e`, and neither answered it nor ended the turn that
     /// took it.
     pub(super) fn in_flight(&self, e: &Msg) -> bool {
-        self.claims.keys().filter(|(id, _)| *id == e.id).any(|(_, r)| !self.landed(&e.id, *r) && !self.responded(e, *r))
+        self.claims
+            .keys()
+            .filter(|(id, _)| *id == e.id)
+            .any(|(_, r)| !self.landed(&e.id, *r) && !self.responded(e, *r))
     }
 
     /// Session `r` sent a response to `e`.
@@ -190,26 +231,50 @@ impl State {
 
     /// The responses to `e`.
     pub fn responses<'a>(&'a self, e: &'a Msg) -> impl Iterator<Item = &'a Msg> + 'a {
-        self.msgs.iter().map(|(_, m)| m).filter(move |m| m.repo == e.repo && m.in_reply_to.as_deref() == Some(&e.id))
+        self.msgs
+            .iter()
+            .map(|(_, m)| m)
+            .filter(move |m| m.repo == e.repo && m.in_reply_to.as_deref() == Some(&e.id))
     }
 
     /// The initiations that session `r` took and that are still in flight with it: the end of its
     /// turn lands them (BOARD-9).
     pub fn taken(&self, repo: &str, r: usize) -> Vec<String> {
-        let mut ids: Vec<String> = self.claims.keys().filter(|(_, to)| *to == r).map(|(id, _)| id.clone()).collect();
-        ids.retain(|id| self.msg(id).is_some_and(|m| m.repo == repo && m.kind.initiation() && !self.landed(id, r) && !self.responded(m, r)));
+        let mut ids: Vec<String> = self
+            .claims
+            .keys()
+            .filter(|(_, to)| *to == r)
+            .map(|(id, _)| id.clone())
+            .collect();
+        ids.retain(|id| {
+            self.msg(id).is_some_and(|m| {
+                m.repo == repo
+                    && m.kind.initiation()
+                    && !self.landed(id, r)
+                    && !self.responded(m, r)
+            })
+        });
         ids.sort_by_key(|id| self.by_id.get(id).copied());
         ids
     }
 
     /// The messages of `repo` that session `r` took in the way `how`, in their order.
     pub fn taken_as(&self, repo: &str, r: usize, how: How) -> Vec<&Msg> {
-        self.msgs.iter().map(|(_, m)| m).filter(|m| m.repo == repo && self.claimed(&m.id, r) == Some(how)).collect()
+        self.msgs
+            .iter()
+            .map(|(_, m)| m)
+            .filter(|m| m.repo == repo && self.claimed(&m.id, r) == Some(how))
+            .collect()
     }
 
     /// The open named channels of `repo` that session `s` belongs to.
     pub fn channels_of(&self, repo: &str, s: usize) -> Vec<String> {
-        let mut v: Vec<String> = self.channels.iter().filter(|((r, _), m)| r == repo && m.contains(&s)).map(|((_, ch), _)| ch.clone()).collect();
+        let mut v: Vec<String> = self
+            .channels
+            .iter()
+            .filter(|((r, _), m)| r == repo && m.contains(&s))
+            .map(|((_, ch), _)| ch.clone())
+            .collect();
         v.sort();
         v
     }

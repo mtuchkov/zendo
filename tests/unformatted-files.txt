@@ -26,8 +26,6 @@ src/atomic/lock_tests.rs
 src/atomic/update.rs
 src/atomic/update_tests.rs
 src/atomic_tests.rs
-src/bin/zendo-mock-agent/forks.rs
-src/bin/zendo-mock-agent/main.rs
 src/bin/zendo-mock-agent/tasks.rs
 src/bin/zendo-mock-agent/turn.rs
 src/bin/zendo-mock-cli/main.rs
@@ -35,14 +33,6 @@ src/bin/zendo-mock-lsp/main.rs
 src/bin/zendo-mock-lsp/mock.rs
 src/bin/zendo-mock-lsp/script.rs
 src/bin/zendo-mock-panic/main.rs
-src/board/state.rs
-src/board/state_posts.rs
-src/board/state_tests.rs
-src/board/tools.rs
-src/board/tools_posts.rs
-src/board/tools_tests.rs
-src/board/watch.rs
-src/board/watch_tests.rs
 src/core/agent.rs
 src/core/agent/view.rs
 src/core/app/chat.rs

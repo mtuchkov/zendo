@@ -2,13 +2,13 @@
 //! the Monitor tool of Claude Code (BOARD-20 to BOARD-24, BOARD-27).
 
 use super::{How, Journal, Kind, Msg, State, post_json};
+#[cfg(test)]
+use crate::testing::waits;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::io::Write;
 use std::time::{Duration, Instant};
 use std::{io, thread};
-#[cfg(test)]
-use crate::testing::waits;
 
 pub struct Watch {
     pub journal: Journal,
@@ -48,9 +48,16 @@ impl Watch {
         let start = Instant::now();
         let mut seen = Seen::default();
         let first = self.journal.state();
-        seen.posts.extend(first.live_posts().map(|p| p.post.id.clone()));
+        seen.posts
+            .extend(first.live_posts().map(|p| p.post.id.clone()));
         seen.channels = first.channels_of(&self.repo, self.session);
-        seen.msgs.extend(first.msgs.iter().filter(|(_, m)| first.claimed(&m.id, self.session).is_some()).map(|(_, m)| m.id.clone()));
+        seen.msgs.extend(
+            first
+                .msgs
+                .iter()
+                .filter(|(_, m)| first.claimed(&m.id, self.session).is_some())
+                .map(|(_, m)| m.id.clone()),
+        );
         loop {
             if !self.journal.alive(&self.repo) {
                 return end(out, "zendo is not running for this repository", 1);
@@ -96,12 +103,22 @@ impl Watch {
             st
         };
         // Each watch prints each watched message once, also one that another watch claimed (BOARD-27).
-        for m in st.taken_as(&self.repo, me, How::Watched).into_iter().filter(|m| seen.msgs.insert(m.id.clone())) {
+        for m in st
+            .taken_as(&self.repo, me, How::Watched)
+            .into_iter()
+            .filter(|m| seen.msgs.insert(m.id.clone()))
+        {
             print(out, &message(m))?;
         }
         let now = self.journal.now();
-        for p in st.live_posts().filter(|p| seen.posts.insert(p.post.id.clone())) {
-            print(out, &json!({ "event": "post", "post": post_json(p, Some(now), now) }))?;
+        for p in st
+            .live_posts()
+            .filter(|p| seen.posts.insert(p.post.id.clone()))
+        {
+            print(
+                out,
+                &json!({ "event": "post", "post": post_json(p, Some(now), now) }),
+            )?;
         }
         let channels = st.channels_of(&self.repo, me);
         for ch in seen.channels.iter().filter(|c| !channels.contains(c)) {
@@ -112,8 +129,16 @@ impl Watch {
     }
 
     /// The responses to `id`; the exit code after the first answer or the last status.
-    fn responses(&self, st: &State, id: &str, seen: &mut Seen, out: &mut impl Write) -> io::Result<Option<i32>> {
-        let Some(m) = st.msg(id).filter(|m| m.repo == self.repo) else { return end(out, "not found", 1).map(Some) };
+    fn responses(
+        &self,
+        st: &State,
+        id: &str,
+        seen: &mut Seen,
+        out: &mut impl Write,
+    ) -> io::Result<Option<i32>> {
+        let Some(m) = st.msg(id).filter(|m| m.repo == self.repo) else {
+            return end(out, "not found", 1).map(Some);
+        };
         for r in st.responses(m).filter(|r| seen.msgs.insert(r.id.clone())) {
             self.journal.claim(&r.id, self.session, How::Watched);
             print(out, &message(r))?;
