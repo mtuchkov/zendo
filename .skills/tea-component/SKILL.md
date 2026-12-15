@@ -199,6 +199,6 @@ Some rules came up with them:
   (`update(msg, at)`), as `agent::update(msg, now)` does, not as a field of its messages.
 - A bound that a module of IO knows (the count of the slots of `session`) comes from the parent as
   data (`Attention::new(sound, config, slots)`); the child names no module of IO.
-- A message that only the test driver sends has a reason in `named` that says so.
+- A message that only the test driver sends has a reason in `NAMED` that says so.
 - A test fails on the old code or on the defect that it guards: break the code on purpose once,
   and see it fail.

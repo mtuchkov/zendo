@@ -355,14 +355,14 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
     );
 }
 
-// PANES-51 (W45-8), by keys alone: `tab` gives the keys to the transcript, a selection starts,
-// and the key of the file tree takes the focus away and leaves the transcript on. While the
-// counts of the rows of the thread arrive, the cursor and the selection keep their text.
 fn act(a: &mut App, pane: Pane, name: &str) {
     let k = a.keys.keys_of(pane, name).first().unwrap().first;
     a.on_key(KeyEvent::new(k.code, rekey::mods(k)));
 }
 
+// PANES-51 (W45-8), by keys alone: `tab` gives the keys to the transcript, a selection starts,
+// and the key of the file tree takes the focus away and leaves the transcript on. While the
+// counts of the rows of the thread arrive, the cursor and the selection keep their text.
 #[tokio::test]
 async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     let root = repo(
