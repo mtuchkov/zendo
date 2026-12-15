@@ -1,8 +1,7 @@
 //! The root side of the backups that wait (WRITE-23): the answers of the runtime and the looks of
 //! the disk go to the docs group, and the question of a backup takes the keys of `[question]`
 //! while it shows.
-use super::{App, Cmd, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
-use crate::agent::api;
+use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
 use crate::core::conflicts::{Found, Msg as ConflictsMsg, Side};
 use crate::core::{docs, status, ui, writes};
@@ -132,42 +131,18 @@ pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 
 /// The light model of the agent explains the lost changes of the question that shows: one
 /// question, a command off the loop, with the ticket of the question (WRITE-20, ASYNC-4,
-/// TICKET-1). With no light model, or while zendo checks its login, the question says so.
+/// TICKET-1). The backups ask the model that the root gives them; with no light model, or while
+/// zendo checks its login, the question says so.
 fn explain(app: &mut App, cmds: &mut Commands) {
     use crate::core::conflicts::Light;
-    let light = match (
-        app.agent.link().api().is_some(),
-        app.agent.link().api_pending(),
-    ) {
-        (true, _) => Light::Ready,
-        (false, true) => Light::Checking,
-        (false, false) => Light::Missing,
+    let link = app.agent.link_view();
+    let light = match (link.api, link.api_pending) {
+        (Some(api), _) => Light::Ready(api.clone()),
+        (None, true) => Light::Checking,
+        (None, false) => Light::Missing,
     };
     let agent = info::names(app).agent;
     conflicts_msg(app, cmds, ConflictsMsg::Explain { light, agent });
-}
-
-/// The backups ask the light model `prompt` with the ticket of the question (WRITE-20, TICKET-1):
-/// the root has the model.
-pub(crate) fn ask_light(app: &App, cmds: &mut Commands, ticket: u64, prompt: String) {
-    if let Some(api) = app.agent.link().api().cloned() {
-        cmds.push(Cmd::AskApi {
-            api,
-            question: api::Question::Lost(ticket),
-            prompt,
-            image: None,
-        });
-    }
-}
-
-/// The answer of Claude to the question with `ticket`; an old one changes nothing (TICKET-1).
-pub(crate) fn explained(
-    app: &mut App,
-    cmds: &mut Commands,
-    ticket: u64,
-    answer: Result<String, String>,
-) {
-    conflicts_msg(app, cmds, ConflictsMsg::Explained { ticket, answer });
 }
 
 /// The answer that keeps the backup, and the words of the question that shows.

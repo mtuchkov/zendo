@@ -1,0 +1,257 @@
+//! The link without an app and without an agent process (ADR 0008, COMP-4).
+use super::{AgentLink, Api, Cmd, Find, Msg, News, Out, Question};
+use crate::agent;
+use crate::agent::Attachment;
+use crate::setup::config;
+use chrono::Local;
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// The commands for the runtime among the outs of the link.
+fn asks(outs: Vec<Out>) -> Vec<Cmd> {
+    outs.into_iter()
+        .filter_map(|o| if let Out::Cmd(c) = o { Some(c) } else { None })
+        .collect()
+}
+
+/// A light model of the machine.
+fn api(model: &str) -> Api {
+    Api {
+        path: "claude".into(),
+        model: model.into(),
+        effort: None,
+        env: Default::default(),
+    }
+}
+
+/// The start of an agent process.
+fn start() -> Msg {
+    Msg::Start {
+        command: "agent".into(),
+        env: Default::default(),
+        root: "/repo".into(),
+        log: "/repo/.zendo/agent.log".into(),
+    }
+}
+
+/// A link whose light model of the names is `haiku`, checked (NAMES-21).
+fn with_api() -> AgentLink {
+    let mut l = AgentLink::default();
+    let found = News::ApiFound {
+        names: Some(api("haiku")),
+        hints: None,
+    };
+    l.update(Msg::News(found), Instant::now());
+    l.update(
+        Msg::News(News::ApiChecked(Some(api("haiku")))),
+        Instant::now(),
+    );
+    l
+}
+
+// ADR 0008, COMMAND-1, ZENDO-2, MSG-3: before the agent starts, a command for it goes nowhere; the
+// start and each later command are commands for the runtime, in their order. The link keeps the
+// time of the start from `update`, while the agent has not told its name.
+#[test]
+fn a_link_without_an_agent_sends_nothing() {
+    let (mut l, asked) = (AgentLink::default(), Instant::now());
+    let cancel = || Msg::Send(agent::Cmd::Cancel { key: "k".into() });
+    assert!(!l.view().running && !l.view().ready);
+    assert!(asks(l.update(cancel(), asked)).is_empty());
+    let mut sent = asks(l.update(start(), asked));
+    assert_eq!(l.view().waits_since, Some(asked));
+    sent.extend(asks(l.update(cancel(), asked)));
+    assert!(l.view().running);
+    assert!(matches!(
+        sent[..],
+        [
+            Cmd::StartAgent { .. },
+            Cmd::Agent(agent::Cmd::Cancel { .. })
+        ]
+    ));
+    l.update(Msg::Down("the agent ended".into()), asked);
+    let after = asks(l.update(cancel(), asked));
+    assert!(!l.view().running && after.is_empty() && l.view().waits_since.is_none());
+}
+
+// ADR 0008, COMP-4, CLAUDE-1, CLAUDE-37, ASIDE-6, ZENDO-2: the agent is ready from the time it
+// tells its name and whether it takes images; when it goes down, the reason stays.
+#[test]
+fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
+    let (mut l, now) = (AgentLink::default(), Instant::now());
+    l.update(start(), now);
+    let ready = Msg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork: true,
+    };
+    l.update(ready, now);
+    let view = l.view();
+    assert!(view.ready && view.images && view.down.is_none() && view.waits_since.is_none());
+    assert_eq!((view.name, view.fork), (Some("claude"), Some(true)));
+    l.update(Msg::Down("the agent ended".into()), now);
+    assert_eq!(l.view().down, Some("the agent ended"));
+    assert!(!l.view().running);
+}
+
+// COMP-4, NAMES-15, REKEY-6, ENV-1: the search for the light models at the start names the name
+// model of the link, beside the model of the key hints and the variables of the agents.
+#[test]
+fn the_search_for_the_light_models_names_the_name_model() {
+    let mut l = AgentLink::with_name_model(Some("light".into()), false);
+    let env = [("A".to_string(), "1".to_string())].into();
+    let find = Msg::FindApi {
+        kind: config::Kind::Claude,
+        hints: Some("hint".into()),
+        env,
+    };
+    let out = l.update(find, Instant::now());
+    assert!(
+        matches!(&out[..], [Out::Find(Find { names: Some(n), hints: Some(h), env, .. })] if n == "light" && h == "hint" && env.len() == 1),
+        "{out:?}"
+    );
+}
+
+// COMP-4, NAMES-15, NAMES-19, NAMES-21, REKEY-6: the light model of the names counts after the
+// runtime checked its login, and the one of the key hints goes up; a question to the light model
+// is open until its answer comes, and the answer for a name goes up.
+#[test]
+fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
+    let (mut l, now) = (AgentLink::default(), Instant::now());
+    let name = || Question::Name {
+        n: 1,
+        id: "s".into(),
+    };
+    let ask = |prompt: &str| Msg::AskApi {
+        question: name(),
+        prompt: prompt.into(),
+        image: None,
+    };
+    let none = asks(l.update(ask("no api yet"), now));
+    assert!(none.is_empty() && l.view().asks.is_empty());
+    let found = News::ApiFound {
+        names: Some(api("haiku")),
+        hints: Some(api("hint")),
+    };
+    let found = l.update(Msg::News(found), now);
+    assert!(l.view().api_pending && l.view().api.is_none());
+    assert!(
+        matches!(&found[..], [Out::Cmd(Cmd::CheckApi(_)), Out::Hints(Some(h))] if h.model == "hint"),
+        "{found:?}"
+    );
+    l.update(Msg::News(News::ApiChecked(Some(api("haiku")))), now);
+    let asked = asks(l.update(ask("which name"), now));
+    assert_eq!(l.view().asks, [name()]);
+    assert!(matches!(&asked[..], [Cmd::AskApi { question, .. }] if *question == name()));
+    let answer = News::Answer {
+        question: name(),
+        result: Ok("otter".into()),
+    };
+    let named = l.update(Msg::News(answer), now);
+    assert!(
+        matches!(&named[..], [Out::Named { n: 1, id, answer }] if id == "s" && answer == "otter"),
+        "{named:?}"
+    );
+    assert!(l.view().asks.is_empty());
+}
+
+// NAMES-19, NAMES-10, FLOAT-19: an error of the API shows once; the answer for a name or a title
+// still goes up, empty.
+#[test]
+fn an_error_of_the_api_shows_once_and_the_answer_goes_up_empty() {
+    let (mut l, now) = (with_api(), Instant::now());
+    let opened = Local::now();
+    let failed = |l: &mut AgentLink, question| {
+        let answer = News::Answer {
+            question,
+            result: Err("down".into()),
+        };
+        l.update(Msg::News(answer), now)
+    };
+    let title = Question::Title { opened, old: None };
+    let first = failed(&mut l, title.clone());
+    assert!(
+        matches!(&first[..], [Out::Flash(text), Out::Titled { opened: o, old: None, answer }] if text == "names through the API: down" && *o == opened && answer.is_empty()),
+        "{first:?}"
+    );
+    let again = failed(&mut l, title);
+    assert!(
+        matches!(&again[..], [Out::Titled { .. }]),
+        "once: {again:?}"
+    );
+}
+
+// PROFILE-14, REKEY-6: with the naming off, the light model of the names is no light model, and
+// the link checks no login; the one of the key hints still goes up.
+#[test]
+fn with_the_naming_off_no_light_model_names() {
+    let mut l = AgentLink::with_name_model(None, true);
+    let found = News::ApiFound {
+        names: Some(api("haiku")),
+        hints: Some(api("hint")),
+    };
+    let out = l.update(Msg::News(found), Instant::now());
+    assert!(matches!(&out[..], [Out::Hints(Some(_))]), "{out:?}");
+    assert!(l.view().naming_off && !l.view().api_pending && l.view().api.is_none());
+}
+
+// CLAUDE-37, NAMES-15: the question for the name of a pasted image goes to the light model with
+// the image, and its answer goes up.
+#[test]
+fn the_light_model_answers_for_a_pasted_image() {
+    let (mut l, now, path) = (with_api(), Instant::now(), PathBuf::from("/tmp/a.png"));
+    let ask = Msg::AskApi {
+        question: Question::Image(path.clone()),
+        prompt: "name it".into(),
+        image: Some(path.clone()),
+    };
+    let asked = asks(l.update(ask, now));
+    assert!(
+        matches!(&asked[..], [Cmd::AskApi { question: Question::Image(p), image: Some(i), .. }] if *p == path && *i == path),
+        "{asked:?}"
+    );
+    let answer = News::Answer {
+        question: Question::Image(path.clone()),
+        result: Ok("red car".into()),
+    };
+    let told = l.update(Msg::News(answer), now);
+    assert!(
+        matches!(&told[..], [Out::ImageAnswer { path: p, answer }] if *p == path && answer == "red car"),
+        "{told:?}"
+    );
+}
+
+// NAMES-12, NAMES-16, CLAUDE-39, ADR 0008: a question in a throwaway session goes only while the
+// agent runs: the name model first, when the link has one, then the prompt with what goes with it.
+#[test]
+fn a_throwaway_question_sets_the_name_model_first() {
+    let (mut l, now) = (
+        AgentLink::with_name_model(Some("light".into()), false),
+        Instant::now(),
+    );
+    let ask = || Msg::Throwaway {
+        key: "(image) a".into(),
+        text: "name it".into(),
+        attach: vec![Attachment::Image("/a.png".into())],
+    };
+    assert!(asks(l.update(ask(), now)).is_empty(), "no agent runs");
+    l.update(start(), now);
+    let sent = asks(l.update(ask(), now));
+    assert!(
+        matches!(
+            &sent[..],
+            [
+                Cmd::Agent(agent::Cmd::Model { key, model }),
+                Cmd::Agent(agent::Cmd::Prompt { key: k, text, attach, known: None, reads }),
+            ] if key == "(image) a" && model == "light" && k == key && text == "name it"
+                && *attach == [Attachment::Image("/a.png".into())] && reads.is_empty()
+        ),
+        "{sent:?}"
+    );
+    l.update(Msg::NameModel(None), now);
+    let sent = asks(l.update(ask(), now));
+    assert!(
+        matches!(&sent[..], [Cmd::Agent(agent::Cmd::Prompt { .. })]),
+        "the default model: {sent:?}"
+    );
+}

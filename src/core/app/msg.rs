@@ -4,8 +4,6 @@
 use super::{
     Event, FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why,
 };
-use crate::agent::api;
-use crate::agent::api::Api;
 use crate::core::app::rekey::Active;
 use crate::core::{
     agent, attention, background, base_pick, codex_trust, docs, fonts, link_open, lsp, music,
@@ -81,17 +79,13 @@ pub enum Msg {
     },
     /// The saved state of zendo and the undo history.
     StateLoaded(Saved),
-    /// The light models on the machine: the one of the names, the one of the key hints.
-    ApiFound {
-        names: Option<Api>,
-        hints: Option<Api>,
-    },
     /// A message of a child of the agent group, which the root passes on to the group (COMP-5):
     /// the runtime tells with it what the source of the message board saw, the answer of the
     /// journal, the answers about the checkouts of the forks, the answers to the chat inputs:
-    /// the files of the `@` suggestions, the file of a chip, the files that a paste names, and the
-    /// news of the terminals: what is new in them, their screens, a program that did not start
-    /// (COMP-6).
+    /// the files of the `@` suggestions, the file of a chip, the files that a paste names, the
+    /// news of the terminals: what is new in them, their screens, a program that did not start,
+    /// and the news of the link: the light models, the check of the login, an answer of the light
+    /// model (COMP-6).
     AgentGroup(agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
@@ -117,13 +111,6 @@ pub enum Msg {
     /// tells with it the end of a write of the keys and the answer of the light model (REKEY-2,
     /// REKEY-7, REKEY-27).
     Rekey(rekey::Msg<Active>),
-    /// The light model can be used, or not: the answer of the check.
-    ApiChecked(Option<Api>),
-    /// The answer of the light model to one question, or its error.
-    ApiAnswer {
-        question: api::Question,
-        result: Result<String, String>,
-    },
     /// A message of the question about the syntaxes (SYNTAX-1, SYNTAX-2), and the news of the
     /// plugin folder of the syntaxes and of their load (SYNTAX-5).
     Syntax(syntax_ask::Msg),

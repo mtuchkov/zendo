@@ -7,7 +7,7 @@ use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::side_chats::{Msg as SidesMsg, Out as SidesOut, fork_id, is_side};
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
 use crate::core::side_chats;
-use crate::core::app::{ComposerMsg, LinkMsg, ViewMsg, chat, events, forks, info};
+use crate::core::app::{ComposerMsg, ViewMsg, chat, events, forks, info};
 
 /// A message of the side chats; their outs come back to the caller.
 pub(crate) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<SidesOut> {
@@ -31,7 +31,7 @@ pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: C
 /// or nothing; the question goes to the side chat (ASIDE-6, ASIDE-7, ASIDE-8, ASIDE-22).
 pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     chat::ensure_agent(app, cmds);
-    if app.agent.link().can_fork() == Some(false) {
+    if app.agent.link_view().fork == Some(false) {
         keep_typed(app, cmds, &q.shown);
         let thread = thread_key(app);
         return say_in(app, cmds, &thread, Item::Error("this agent cannot copy a session, so it has no side chats".into()));
@@ -78,7 +78,7 @@ pub(crate) fn close_tab(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// Close the tab `key` and end its fork; its input goes with it.
 pub(crate) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
-    events::agent_msg(app, cmds, AgentMsg::Link(LinkMsg::Send(agent::Cmd::Forget { key: key.to_string() })));
+    events::to_agent(app, cmds, agent::Cmd::Forget { key: key.to_string() });
     events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Remove(key.to_string())));
     sides_msg(app, cmds, SidesMsg::Close(key.to_string()));
 }
@@ -115,7 +115,7 @@ pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let fork = fork_id(key).is_some();
     let servers_of = if fork { key.to_string() } else { parent };
     let cmd = agent::Cmd::Fork { key: key.to_string(), from, servers_of, read_only: !fork };
-    events::agent_msg(app, cmds, AgentMsg::Link(LinkMsg::Send(cmd)));
+    events::to_agent(app, cmds, cmd);
 }
 
 /// The fork of a side chat or a fork is there: its first question goes with the boundary, and the
@@ -127,7 +127,7 @@ pub(crate) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
     }
     let text = bounded(app, cmds, key, out.text);
     let cmd = agent::Cmd::Prompt { key: key.to_string(), known: None, text, attach: out.attach, reads: out.reads };
-    events::agent_msg(app, cmds, AgentMsg::Link(LinkMsg::Send(cmd)));
+    events::to_agent(app, cmds, cmd);
 }
 
 /// The first question of the tab `key`, while its fork is made; it leaves the tab.

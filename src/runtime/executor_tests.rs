@@ -8,7 +8,9 @@ use crate::agent::AgentHandle;
 use crate::agent::api::Api;
 use crate::core::app::cmd::own_text::OwnText;
 use crate::core::app::{Cmd, Msg, Own, Task};
-use crate::core::{app, docs, find, library, music, status, tips, tree, writes};
+use crate::core::{
+    agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
+};
 use crate::docs::disk as docs_disk;
 use crate::runtime::{digest, test_folder};
 use crate::testing::waits::{Signal, WITHIN, wait_until};
@@ -125,7 +127,9 @@ fn blocking_read(command: Cmd, _: &Context) -> Vec<Msg> {
                 failure: Some("read".into()),
             }]
         }
-        Cmd::CheckApi(_) => vec![Msg::ApiChecked(None)],
+        Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::CheckApi(_))) => {
+            vec![Msg::agent(link::News::ApiChecked(None))]
+        }
         other => panic!("not a command of the test: {other:?}"),
     }
 }
@@ -147,10 +151,15 @@ async fn a_blocking_call_does_not_hold_the_executor() {
         effort: None,
         env: Default::default(),
     };
-    executor.run(Cmd::CheckApi(api));
+    executor.run(Cmd::agent(link::Cmd::CheckApi(api)));
     let first = time::timeout(WITHIN, answers.recv()).await;
     assert!(
-        matches!(first, Ok(Some(Msg::ApiChecked(None)))),
+        matches!(
+            first,
+            Ok(Some(Msg::AgentGroup(core_agent::Msg::Link(
+                link::Msg::News(link::News::ApiChecked(None))
+            ))))
+        ),
         "the answer of the agent comes first: {first:?}"
     );
     READ_GATE.set();
@@ -745,17 +754,17 @@ fn note_started(name: &str) {
 /// A question of the thread `key` that reads the notes `reads`, which the core names.
 fn prompt(key: &str, reads: &[&str]) -> Cmd {
     let reads = reads.iter().map(|name| note_path(name)).collect();
-    Cmd::Agent(agent::Cmd::Prompt {
+    Cmd::agent(link::Cmd::Agent(agent::Cmd::Prompt {
         key: key.into(),
         known: None,
         text: "a question".into(),
         attach: Vec::new(),
         reads,
-    })
+    }))
 }
 
 fn cancel(key: &str) -> Cmd {
-    Cmd::Agent(agent::Cmd::Cancel { key: key.into() })
+    Cmd::agent(link::Cmd::Agent(agent::Cmd::Cancel { key: key.into() }))
 }
 
 /// The executor with the fake disk and a fake agent, whose commands come to the second value.
@@ -806,15 +815,15 @@ async fn a_question_goes_after_the_write_of_its_note() {
     executor.run(held_note("asks", "saved"));
     note_started("asks");
     executor.run(prompt("k", &["asks"]));
-    executor.run(Cmd::Agent(agent::Cmd::Model {
+    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Model {
         key: "k".into(),
         model: "m".into(),
-    }));
+    })));
     executor.run(cancel("other"));
-    executor.run(Cmd::Agent(agent::Cmd::Answer {
+    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Answer {
         request: 1,
         option: None,
-    }));
+    })));
     assert_eq!(
         sent(&mut asked),
         ["Cancel key: \"other\"", "Answer request: 1"],
@@ -847,11 +856,13 @@ async fn a_question_whose_note_was_not_saved_does_not_go() {
     let (mut executor, mut asked, mut answers) = with_agent();
     executor.run(held_note("fails", "fails"));
     executor.run(prompt("k", &["fails"]));
-    executor.run(Cmd::Agent(agent::Cmd::Forget { key: "k".into() }));
-    executor.run(Cmd::Agent(agent::Cmd::Open {
+    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Forget {
+        key: "k".into(),
+    })));
+    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Open {
         key: "k".into(),
         known: None,
-    }));
+    })));
     let_note_go("fails");
     woken(&executor).await;
     assert_eq!(
@@ -915,10 +926,10 @@ async fn an_open_of_the_thread_waits_behind_its_question() {
     executor.run(held_note("open", "saved"));
     note_started("open");
     executor.run(prompt("k", &["open"]));
-    executor.run(Cmd::Agent(agent::Cmd::Open {
+    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Open {
         key: "k".into(),
         known: None,
-    }));
+    })));
     assert!(
         sent(&mut asked).is_empty(),
         "the Open went before the question"

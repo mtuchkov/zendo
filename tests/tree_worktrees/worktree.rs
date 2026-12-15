@@ -415,7 +415,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     a.step(chat::ensure_agent);
-    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     let recap = |a: &App| {
         a.state
             .files

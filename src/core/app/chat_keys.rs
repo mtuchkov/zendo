@@ -3,7 +3,7 @@ use super::{App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESS
 use crate::keys::ChatAct;
 use crate::keys;
 use crate::core::{agent as core_agent, chat_input, docs, editor, side_chats, transcript};
-use crate::core::app::{ComposerMsg, LinkMsg, ViewMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions, side_chat, side_info, steps, terminal};
+use crate::core::app::{ComposerMsg, ViewMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions, side_chat, side_info, steps, terminal};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
 
@@ -113,7 +113,7 @@ pub(crate) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
 /// (CLAUDE-34).
 fn stop_answer(app: &mut App, cmds: &mut Commands, key: String) {
     questions::cancel_question(app, cmds, &key);
-    events::agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Cancel { key: key.clone() })));
+    events::to_agent(app, cmds, agent::Cmd::Cancel { key: key.clone() });
     queue_to_input(app, cmds, &key);
 }
 

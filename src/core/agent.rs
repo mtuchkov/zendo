@@ -1,17 +1,20 @@
 //! The agent group, the parent of the components that talk with the agent (COMP-1, COMP-8,
 //! COMP-10): the link to the agent process, the chat threads, the terminals of Claude Code, the
-//! chat inputs, the message board, the waiting view, and the names and titles that the name model
-//! writes. They send each other out-messages, so they have one parent below the root.
+//! chat inputs, the message board, the waiting view, and the names, titles and names of pasted
+//! images that the name model writes. They send each other out-messages, so they have one parent
+//! below the root.
 mod cmd;
 mod reads;
 mod view;
 mod wrap;
 pub use cmd::Cmd;
 
-use crate::core::app::{AgentLink, BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};
+use crate::core::app::{BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};
 use crate::agent;
-use crate::agent::api;
-use crate::core::{app, board_link, hold, jobs, names, side_chats, terms_io, titles, transcript};
+use crate::agent::api::Api;
+use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
+use crate::core::images::ImageNames;
+use crate::core::link::AgentLink;
 use crate::core::board_link::BOARD_REQUEST;
 use crate::core::chat_input::{ChatPane, ComposerMsg, ComposerOut, EditMsg, EditOut, window};
 use crate::core::chat_input::{Msg as ChatMsg, Out as ChatOut};
@@ -20,6 +23,7 @@ use crate::core::jobs::Jobs;
 use crate::core::side_chats::{FORK_ASK, SideChats};
 use crate::core::terms_io::choice;
 use crate::core::titles::Titles;
+use chrono::{DateTime, Local};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -28,6 +32,8 @@ use std::time::Instant;
 pub struct Agent {
     /// The connection to the agent, and the questions for the names of sessions and images.
     link: AgentLink,
+    /// The pasted images that the name model names (CLAUDE-37).
+    images: ImageNames,
     /// The chat threads: their items, turns and queues.
     threads: Threads,
     /// The view of the chat pane: shown, the pinned thread, the transcript cursor, the scroll.
@@ -53,7 +59,8 @@ pub struct Agent {
 /// A message of the agent group: the message of one child (COMP-5).
 #[derive(Debug)]
 pub enum Msg {
-    Link(app::LinkMsg),
+    Link(link::Msg),
+    Images(images::Msg),
     Transcript(transcript::Msg),
     Hold(hold::Msg),
     Board(board_link::Msg),
@@ -121,8 +128,17 @@ pub enum Out {
     Dropped { text: String, files: Option<Vec<PathBuf>> },
     /// The drafts of the chat inputs are due for their save.
     DraftsDue,
-    /// A command of the link for the runtime: it goes after the asks of the library.
-    LinkAsk(app::Cmd),
+    /// A command of the link for the runtime, which the root wraps (COMP-6): it goes after the
+    /// asks of the library.
+    LinkAsk(Cmd),
+    /// The light model of the key hints that the runtime found (REKEY-6).
+    Hints(Option<Api>),
+    /// The answer of the light model for the name of agent session `n`, whose Claude session is
+    /// `id`; empty after an error (NAMES-10).
+    Named { n: usize, id: String, answer: String },
+    /// The answer of the light model for the title of the float that opened at `opened`, whose
+    /// title of the agent was `old`; empty after an error (FLOAT-19).
+    Titled { opened: DateTime<Local>, old: Option<String>, answer: String },
     /// A command of the terminals for the runtime, which the root wraps (COMP-6): it goes after
     /// those of the link.
     TermsAsk(Cmd),
@@ -166,9 +182,10 @@ fn term_io_said(o: terms_io::Out) -> Out {
 }
 
 impl Agent {
-    /// The agent group of a run, with its link and its terminals.
-    pub fn of(link: AgentLink, cli: Terminals) -> Agent {
-        Agent { link, cli, ..Agent::default() }
+    /// The agent group of a run, with its terminals and a link that names sessions with
+    /// `name_model`; with `naming_off` nothing names (PROFILE-14).
+    pub fn of(name_model: Option<String>, naming_off: bool, cli: Terminals) -> Agent {
+        Agent { link: AgentLink::with_name_model(name_model, naming_off), cli, ..Agent::default() }
     }
 
     /// The threads, for a unit test that builds a thread with chosen items; not in the program.
@@ -193,7 +210,8 @@ impl Agent {
 
     fn route(&mut self, msg: Msg, now: Instant, out: &mut Vec<Out>) {
         match msg {
-            Msg::Link(msg) => self.link.update(msg).into_iter().for_each(|o| self.link_said(o, now, out)),
+            Msg::Link(msg) => self.link.update(msg, now).into_iter().for_each(|o| self.link_said(o, now, out)),
+            Msg::Images(msg) => self.images.update(msg).into_iter().for_each(|o| self.image_said(o, now, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
                 transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, now, out));
@@ -245,7 +263,7 @@ impl Agent {
         }
         for o in outs {
             match o {
-                SidesOut::Allow { request, option } => self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Answer { request, option })), now, out),
+                SidesOut::Allow { request, option } => self.route(Msg::Link(link::Msg::Send(agent::Cmd::Answer { request, option })), now, out),
                 SidesOut::Ask(ask) => out.push(Out::Ask(Cmd::Forks(ask))),
                 o => out.push(Out::Sides(o)),
             }
@@ -255,32 +273,44 @@ impl Agent {
     /// The throwaway session of a job that ended goes at the agent; the root routes its answer.
     fn job_said(&mut self, o: jobs::Out, now: Instant, out: &mut Vec<Out>) {
         if let jobs::Out::Ended { key, .. } = &o {
-            self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })), now, out);
+            self.route(Msg::Link(link::Msg::Send(agent::Cmd::Forget { key: key.clone() })), now, out);
         }
         out.push(Out::Jobs(o));
     }
 
-    fn link_said(&mut self, o: app::LinkOut, now: Instant, out: &mut Vec<Out>) {
-        use crate::agent::{Attachment, Cmd};
-        use crate::core::app::{LinkMsg, LinkOut};
-        use crate::core::images::{IMAGE_PROMPT, Out as Images};
-        let send = |cmd| Msg::Link(LinkMsg::Send(cmd));
+    /// What the link tells: a command goes up as a command of the group, the search for the light
+    /// models with the commands of the root (COMP-6); the answer for the name of a pasted image goes
+    /// to the image names (CLAUDE-37).
+    fn link_said(&mut self, o: link::Out, now: Instant, out: &mut Vec<Out>) {
         match o {
-            LinkOut::Flash(text) => out.push(Out::Flash(text)),
-            LinkOut::Cmd(cmd) => out.push(Out::LinkAsk(cmd)),
-            LinkOut::Images(Images::AskApi(path)) => {
-                let question = api::Question::Image(path.clone());
-                self.route(Msg::Link(LinkMsg::AskApi { question, prompt: IMAGE_PROMPT.into(), image: Some(path) }), now, out);
+            link::Out::Flash(text) => out.push(Out::Flash(text)),
+            link::Out::Cmd(cmd) => out.push(Out::LinkAsk(Cmd::Link(cmd))),
+            link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
+            link::Out::Hints(api) => out.push(Out::Hints(api)),
+            link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
+            link::Out::Titled { opened, old, answer } => out.push(Out::Titled { opened, old, answer }),
+            link::Out::ImageAnswer { path, answer } => self.route(Msg::Images(images::Msg::Answer { path, answer }), now, out),
+        }
+    }
+
+    /// What the image names tell: the link asks the light model or a throwaway session of the
+    /// agent, where it sets the name model first (NAMES-12), and forgets the session; a name labels
+    /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
+    fn image_said(&mut self, o: images::Out, now: Instant, out: &mut Vec<Out>) {
+        use crate::agent::{Attachment, Cmd};
+        use crate::core::images::{IMAGE_PROMPT, Out as Images};
+        let send = |cmd| Msg::Link(link::Msg::Send(cmd));
+        match o {
+            Images::AskApi(path) => {
+                let question = link::Question::Image(path.clone());
+                self.route(Msg::Link(link::Msg::AskApi { question, prompt: IMAGE_PROMPT.into(), image: Some(path) }), now, out);
             }
-            LinkOut::Images(Images::Ask { key, path }) => {
-                if let Some(model) = self.link.name_model() {
-                    self.route(send(Cmd::Model { key: key.clone(), model }), now, out);
-                }
+            Images::Ask { key, path } => {
                 let attach = vec![Attachment::Image(path)];
-                self.route(send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach, reads: Vec::new() }), now, out);
+                self.route(Msg::Link(link::Msg::Throwaway { key, text: IMAGE_PROMPT.into(), attach }), now, out);
             }
-            LinkOut::Images(Images::Forget(key)) => self.route(send(Cmd::Forget { key }), now, out),
-            LinkOut::Images(Images::Named { path, name }) => self.chat_msg(ChatMsg::LabelImage { path, name }, out),
+            Images::Forget(key) => self.route(send(Cmd::Forget { key }), now, out),
+            Images::Named { path, name } => self.chat_msg(ChatMsg::LabelImage { path, name }, out),
         }
     }
 
@@ -288,13 +318,13 @@ impl Agent {
         use crate::core::transcript::Out as T;
         match o {
             T::Prompt { key, known, text, attach, reads } => {
-                self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Prompt { key, known, text, attach, reads })), now, out);
+                self.route(Msg::Link(link::Msg::Send(agent::Cmd::Prompt { key, known, text, attach, reads })), now, out);
             }
             // The answer of the user to an edit of a fork outside its worktree goes to the
             // permission of the agent (FORK-10).
             T::Reply { request, picks } if (FORK_ASK..BOARD_REQUEST).contains(&request) => {
                 let option = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).cloned();
-                self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Answer { request: request - FORK_ASK, option })), now, out);
+                self.route(Msg::Link(link::Msg::Send(agent::Cmd::Answer { request: request - FORK_ASK, option })), now, out);
             }
             T::Reply { request, picks } => {
                 let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
@@ -303,7 +333,7 @@ impl Agent {
                 let replied = board.iter().any(|o| matches!(o, board_link::Out::Replied));
                 out.extend(board.into_iter().map(Out::Board));
                 if !replied {
-                    self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Reply { request, picks })), now, out);
+                    self.route(Msg::Link(link::Msg::Send(agent::Cmd::Reply { request, picks })), now, out);
                 }
             }
             // The questions of the queue go back into the input of the session of the thread,
@@ -328,7 +358,7 @@ impl Agent {
         let mut late = false;
         for o in outs {
             match o {
-                H::Cancel(n) => self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Cancel { key: self.key_of_slot(n) })), now, out),
+                H::Cancel(n) => self.route(Msg::Link(link::Msg::Send(agent::Cmd::Cancel { key: self.key_of_slot(n) })), now, out),
                 H::Late(n) => {
                     self.route(Msg::Transcript(T::Late { key: self.key_of_slot(n), now }), now, out);
                     late = true;

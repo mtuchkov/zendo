@@ -1,10 +1,9 @@
 //! The rows after the items of the thread of the chat with no theme: the places of the spinners
 //! and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
 use super::{App, Pass, Row, thread_after, transcript_after};
-use crate::core::app::link::Msg as LinkMsg;
 use crate::core::app::new::tests;
 use crate::core::app::{events, files_apply, step};
-use crate::core::{agent, docs, editor, terms_io};
+use crate::core::{agent, docs, editor, link, terms_io};
 use crate::keys::{KeyConfig, Pane};
 use crate::session::{Fact, State};
 use crate::text::ink::Place;
@@ -59,12 +58,11 @@ fn the_spinner_of_the_session_turns_since_zendo_started() {
 fn the_spinner_of_the_start_of_the_agent_turns_since_the_last_edit() {
     let mut app = tests::app();
     let edit = app.now.instant + Duration::from_secs(7);
-    let start = LinkMsg::Start {
+    let start = link::Msg::Start {
         command: "npx claude-code-acp".into(),
         env: Default::default(),
         root: "/r".into(),
         log: "/r/log".into(),
-        now: app.now.instant,
     };
     step::run(&mut app, |a, c| {
         events::agent_msg(a, c, agent::Msg::Link(start))

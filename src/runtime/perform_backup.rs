@@ -4,22 +4,49 @@
 use std::path::{Path, PathBuf};
 
 use super::perform::Context;
-use crate::atomic::Locked;
-use crate::core::conflicts::{Cmd, Found, Side, Version, Versions};
-use crate::core::app::{BaseHash, Msg};
 use crate::atomic;
+use crate::atomic::Locked;
+use crate::core::app::{BaseHash, Msg};
+use crate::core::conflicts::{Cmd, Found, Side, Version, Versions};
 use crate::core::{app, docs};
 use crate::text::windows;
 use std::io;
 
 pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
-    let path = context.real(r.path().clone());
     let failed = |error: io::Error| Found::Failed(error.to_string());
-    let found = match r {
+    let (path, found) = match r {
         // The backup of a write of a second zendo that runs now is no backup that waits.
-        Cmd::Look { .. } => atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| locked.map_or(Found::Busy, |locked| found(&locked))),
-        Cmd::Keep { text, .. } => atomic::lock(&context.locks, &path).map_or_else(failed, |locked| keep(&locked, &text)),
-        Cmd::Choose { keep, file, backup, .. } => atomic::lock(&context.locks, &path).map_or_else(failed, |locked| choose(&locked, keep, (file, backup))),
+        Cmd::Look { path } => {
+            let path = context.real(path);
+            let found = atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| {
+                locked.map_or(Found::Busy, |locked| found(&locked))
+            });
+            (path, found)
+        }
+        Cmd::Keep { path, text } => {
+            let path = context.real(path);
+            let found = atomic::lock(&context.locks, &path)
+                .map_or_else(failed, |locked| keep(&locked, &text));
+            (path, found)
+        }
+        Cmd::Choose {
+            path,
+            keep,
+            file,
+            backup,
+        } => {
+            let path = context.real(path);
+            let found = atomic::lock(&context.locks, &path)
+                .map_or_else(failed, |locked| choose(&locked, keep, (file, backup)));
+            (path, found)
+        }
+        // The question to the light model goes to it beside the files, as the other questions to
+        // it do.
+        Cmd::Explain {
+            api,
+            ticket,
+            prompt,
+        } => return vec![super::perform::explained(&api, ticket, &prompt)],
     };
     vec![told(path, shrink(found, context.large))]
 }
@@ -34,19 +61,30 @@ fn told(path: PathBuf, found: Found) -> Msg {
 /// document, goes as its bytes and their hash, never as its text, which the core would hold and
 /// compare on the loop (DOC-27, BUDGET-1, A6W-110). A choice names the same hash (WRITE-29).
 pub(super) fn shrink(found: Found, large: u64) -> Found {
-    let Found::Both(Versions { file, backup }) = found else { return found };
+    let Found::Both(Versions { file, backup }) = found else {
+        return found;
+    };
     let small = |version: Version| match version {
-        Version::Text(text) if text.len() as u64 > large => Version::Large { len: text.len() as u64, hash: BaseHash::of(&text) },
+        Version::Text(text) if text.len() as u64 > large => Version::Large {
+            len: text.len() as u64,
+            hash: BaseHash::of(&text),
+        },
         version => version,
     };
-    Found::Both(Versions { file: small(file), backup: small(backup) })
+    Found::Both(Versions {
+        file: small(file),
+        backup: small(backup),
+    })
 }
 
 /// The two files as they are under the lock: none when no backup is there.
 pub(super) fn found(locked: &Locked) -> Found {
     match locked.versions() {
         Ok((_, None)) => Found::None,
-        Ok((file, backup)) => Found::Both(Versions { file: Version::of(file), backup: Version::of(backup) }),
+        Ok((file, backup)) => Found::Both(Versions {
+            file: Version::of(file),
+            backup: Version::of(backup),
+        }),
         Err(error) => Found::Failed(error.to_string()),
     }
 }
@@ -80,13 +118,20 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
         Side::File => locked.choose_file(),
         Side::Backup => locked.choose_backup(),
     };
-    done.map_or_else(|error| Found::Failed(error.to_string()), |()| Found::Chosen(keep))
+    done.map_or_else(
+        |error| Found::Failed(error.to_string()),
+        |()| Found::Chosen(keep),
+    )
 }
 
 /// A move, a delete or a new file of a file whose backup waits changes neither file: the refusal
 /// names the backup and the step, and the core gets the two files, so that the question shows
 /// (WRITE-26, WRITE-23, S73-1). None when no backup waits.
-pub(super) fn file_op_waits(context: &Context, op: &app::FileOp, real: &app::FileOp) -> Option<Vec<Msg>> {
+pub(super) fn file_op_waits(
+    context: &Context,
+    op: &app::FileOp,
+    real: &app::FileOp,
+) -> Option<Vec<Msg>> {
     use crate::core::app::{FileOp, Refusal};
     let paths = match real {
         FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
@@ -94,8 +139,13 @@ pub(super) fn file_op_waits(context: &Context, op: &app::FileOp, real: &app::Fil
         FileOp::Move { old, target, .. } => vec![old.clone(), target.clone()],
         FileOp::MakeFolder { .. } => return None,
     };
-    let (path, why) = paths.into_iter().find_map(|path| atomic::backup_waits(&path).map(|why| (path, why)))?;
-    let mut answers = vec![Msg::FileDone { op: op.clone(), result: Err(Refusal::Failed(why.to_string())) }];
+    let (path, why) = paths
+        .into_iter()
+        .find_map(|path| atomic::backup_waits(&path).map(|why| (path, why)))?;
+    let mut answers = vec![Msg::FileDone {
+        op: op.clone(),
+        result: Err(Refusal::Failed(why.to_string())),
+    }];
     answers.extend(reconcile(context, Cmd::Look { path }));
     Some(answers)
 }

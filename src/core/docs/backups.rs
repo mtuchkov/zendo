@@ -38,7 +38,6 @@ impl Docs {
     fn conflict_said(&mut self, out: ConflictsOut, at: core_shared::At) -> Vec<Out> {
         match out {
             ConflictsOut::Ask(r) => vec![Out::Do(Cmd::Conflicts(r))],
-            ConflictsOut::Explain { ticket, prompt } => vec![Out::Explain { ticket, prompt }],
             ConflictsOut::Hold(path) => {
                 self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: None });
                 // A text of zendo that waits and that no file holds is not saved (WRITE-3, S74-20).
@@ -196,7 +195,7 @@ impl Docs {
             ConflictsOut::Hold(_) => None,
             // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`); these
             // cannot go to `conflict_said`, which needs `at`, which `loaded_into_editors` lacks (#282).
-            ConflictsOut::Done { .. } | ConflictsOut::Flash(_) | ConflictsOut::Unsaved(_) | ConflictsOut::Explain { .. } => None,
+            ConflictsOut::Done { .. } | ConflictsOut::Flash(_) | ConflictsOut::Unsaved(_) => None,
         };
         outs.into_iter().filter_map(said).collect()
     }

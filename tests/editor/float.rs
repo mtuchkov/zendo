@@ -5,14 +5,14 @@ use crate::common;
 use common::claude::{MockClaude, mock_claude};
 use common::{app, config, ctrl, draw, key, on_branch, open_step, repo, saved, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Focus, LinkMsg, Mode, NEW_KEY, chat, files as app_files, fit, info, input, overlays};
+use zendo::core::app::{Focus, Mode, NEW_KEY, chat, files as app_files, fit, info, input, overlays};
 use zendo::runtime::Driver as App;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::{agent, app as core_app, editor, library, music};
+use zendo::core::{agent, app as core_app, editor, library, link, music};
 use zendo::core::editor::read;
 use zendo::docs::tree;
 use zendo::keys::Pane;
@@ -481,9 +481,9 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     let mut a = app(&root);
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
-    a.agent_msg(agent::Msg::Link(LinkMsg::Down("gone".into())));
+    a.agent_msg(agent::Msg::Link(link::Msg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
-    assert!(a.agent.link().running(), "the agent starts for the title");
+    assert!(a.agent.link_view().running, "the agent starts for the title");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -501,7 +501,7 @@ async fn the_api_titles_the_note_after_three_lines() {
     let root = repo("float-title-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Kinds of tea");
-    a.agent_msg(agent::Msg::Link(LinkMsg::Api(Some(cli.api("haiku")))));
+    a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(cli.api("haiku")))));
     alt(&mut a, 'n');
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
@@ -511,7 +511,7 @@ async fn the_api_titles_the_note_after_three_lines() {
     assert_eq!(asked.len(), 1, "{asked:#?}");
     let prompt = asked[0].prompt();
     assert!(prompt.contains("TITLE: <the title>") && prompt.contains("Black tea."), "{prompt}");
-    assert!(!a.agent.link().running(), "the agent does not start for a title");
+    assert!(!a.agent.link_view().running, "the agent does not start for a title");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -523,14 +523,14 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     let root = repo("float-title-close-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Single sentence");
-    a.agent_msg(agent::Msg::Link(LinkMsg::Api(Some(cli.api("haiku")))));
+    a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(cli.api("haiku")))));
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
     key(&mut a, KeyCode::Esc);
     until(&mut a, "the note with the title of one sentence", |_| note_with(&root, "single-sentence").is_some()).await;
     assert!(note_with(&root, "single-sentence").unwrap().starts_with("# Single sentence\n\nOnly one line."));
     assert_eq!(cli.asked().len(), 1);
-    assert!(!a.agent.link().running(), "the agent does not start for a title");
+    assert!(!a.agent.link_view().running, "the agent does not start for a title");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -790,16 +790,16 @@ async fn a_broken_strict_setting_names_no_note() {
         let root = repo(&format!("float-title-off-{off}"), &files());
         let mut a = app_with_off(&root, off);
         let cli = title_api(&root, "Leaked");
-        a.agent_msg(agent::Msg::Link(LinkMsg::Api(Some(cli.api("haiku")))));
+        a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(cli.api("haiku")))));
         alt(&mut a, 'n');
         lines(&mut a, &["Green tea.", "Black tea.", "White"]);
         a.save();
         key(&mut a, KeyCode::Esc);
         idle(&mut a);
         // A question would wait for its answer, which the test does not take.
-        assert!(a.agent.link().api_asks().is_empty(), "{off}: no question to the light model");
+        assert!(a.agent.link_view().asks.is_empty(), "{off}: no question to the light model");
         assert!(cli.asked().is_empty(), "{off}: {:#?}", cli.asked());
-        assert!(!a.agent.link().running(), "{off}: no agent starts for a title");
+        assert!(!a.agent.link_view().running, "{off}: no agent starts for a title");
         assert!(note_with(&root, "leaked").is_none(), "{off}");
         let _ = fs::remove_dir_all(&root);
     }

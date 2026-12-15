@@ -5,7 +5,7 @@
 use super::{Cmd, Msg};
 use crate::core::chat_input::Msg as ChatMsg;
 use crate::core::terms_io::TermCmd;
-use crate::core::{board_link, chat_input, side_chats, terms_io};
+use crate::core::{board_link, chat_input, link, side_chats, terms_io};
 
 impl From<board_link::Msg> for Msg {
     fn from(msg: board_link::Msg) -> Self {
@@ -31,6 +31,12 @@ impl From<terms_io::News> for Msg {
     }
 }
 
+impl From<link::News> for Msg {
+    fn from(news: link::News) -> Self {
+        Msg::Link(link::Msg::News(news))
+    }
+}
+
 impl From<board_link::Cmd> for Cmd {
     fn from(cmd: board_link::Cmd) -> Self {
         Cmd::Board(cmd)
@@ -52,6 +58,12 @@ impl From<chat_input::Cmd> for Cmd {
 impl From<TermCmd> for Cmd {
     fn from(cmd: TermCmd) -> Self {
         Cmd::Term(cmd)
+    }
+}
+
+impl From<link::Cmd> for Cmd {
+    fn from(cmd: link::Cmd) -> Self {
+        Cmd::Link(cmd)
     }
 }
 

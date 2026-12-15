@@ -57,7 +57,7 @@ pub fn file_word(app: &App) -> &'static str {
 pub fn agent_short(app: &App) -> String {
     match profile(app) {
         Some(p) => p.name.to_lowercase(),
-        None => app.agent.link().name().unwrap_or_default().to_string(),
+        None => app.agent.link_view().name.unwrap_or_default().to_string(),
     }
 }
 
@@ -69,7 +69,8 @@ pub fn agent_late(app: &App) -> bool {
     } else {
         60
     });
-    app.agent.link().late(app.now.instant, limit)
+    let since = app.agent.link_view().waits_since;
+    since.is_some_and(|at| app.now.instant.saturating_duration_since(at) > limit)
 }
 
 /// The time at which the agent that has not answered counts as late, for the status bar.
@@ -79,9 +80,9 @@ pub(crate) fn agent_late_at(app: &App) -> Option<Instant> {
     } else {
         60
     });
-    app.agent
-        .link()
-        .late_at(limit)
+    let since = app.agent.link_view().waits_since;
+    since
+        .map(|at| at + limit + Duration::from_millis(1))
         .filter(|at| *at > app.now.instant)
 }
 
@@ -93,8 +94,8 @@ pub fn names(app: &App) -> config::Names {
     }
     let agent = app
         .agent
-        .link()
-        .name()
+        .link_view()
+        .name
         .filter(|n| !n.is_empty())
         .unwrap_or("the agent")
         .to_string();

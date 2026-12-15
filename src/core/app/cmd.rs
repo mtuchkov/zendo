@@ -1,8 +1,6 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
-use crate::agent::api;
-use crate::agent::api::Api;
 use crate::core::docs::large::LargeCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::{
@@ -10,11 +8,9 @@ use crate::core::{
     music, pointer, rekey, syntax_ask, tips,
 };
 use crate::docs::disk;
-use crate::setup::config;
 use crate::setup::config::layers;
+use crate::telemetry;
 use crate::text::decor::Highlight;
-use crate::{agent as crate_agent, telemetry};
-use std::collections::BTreeMap;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
 /// (docs/milestones/tea-architecture.md) adds the commands of one kind of IO.
@@ -38,21 +34,14 @@ pub enum Cmd {
     LinkOpen(link_open::Cmd),
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
-    /// Find the light models on the machine: the one that names sessions and images, and the
-    /// one of the key hints (NAMES-15, REKEY-6). They get the variables of the agents, `env`
-    /// (ENV-1).
-    FindApi {
-        kind: config::Kind,
-        names: Option<String>,
-        hints: Option<String>,
-        env: BTreeMap<String, String>,
-    },
     /// Add the lines to the log of the repository, `.zendo/agent.log` (TRUST-10).
     Log(Vec<String>),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
     /// asks of its journal, the questions about the checkouts of the forks (FORK-7, FORK-10,
-    /// FORK-19, HISTORY-12), and what the chat inputs ask: the files of the `@` suggestions, the
-    /// file of a chip, the files that a paste names (CLAUDE-16, CLAUDE-49, CLAUDE-52).
+    /// FORK-19, HISTORY-12), what the chat inputs ask: the files of the `@` suggestions, the
+    /// file of a chip, the files that a paste names (CLAUDE-16, CLAUDE-49, CLAUDE-52), the commands
+    /// of the terminals, and those of the link: the start of the agent, the commands for it, and
+    /// the search, the check and the questions of the light model (NAMES-15, NAMES-21).
     AgentGroup(core_agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
@@ -84,24 +73,6 @@ pub enum Cmd {
     Rekey {
         ask: rekey::Cmd,
         layers: Option<layers::Sources>,
-    },
-    /// Start the process of the agent `command` in `root`, with its log in the file `log`.
-    StartAgent {
-        command: String,
-        env: BTreeMap<String, String>,
-        root: PathBuf,
-        log: PathBuf,
-    },
-    /// A command for the agent process.
-    Agent(crate_agent::Cmd),
-    /// Check that the light model `api` can be used: the `claude` login (NAMES-21).
-    CheckApi(Api),
-    /// One question to the light model.
-    AskApi {
-        api: Api,
-        question: api::Question,
-        prompt: String,
-        image: Option<PathBuf>,
     },
     /// A question of the syntaxes: the search for the extensions that no syntax covers (SYNTAX-1),
     /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the

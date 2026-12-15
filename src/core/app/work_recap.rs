@@ -3,7 +3,7 @@ use super::{
     App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, state,
     title,
 };
-use crate::core::app::{Commands, LinkMsg, chat, cmd, events, info, work};
+use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::{Msg as RecapsMsg, Out as RecapsOut};
 use crate::core::{agent, app, jobs, meta as core_meta, reviews};
 use std::path::Path;
@@ -141,8 +141,9 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
 pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     // A title does not wait for the user: the agent starts for it, where no API answers
     // (FLOAT-18, FLOAT-19, NAMES-16).
-    let no_api = app.agent.link().api().is_none() && !app.agent.link().api_pending();
-    if title::wants_title(app) && no_api && app.agent.link().down().is_none() {
+    let link = app.agent.link_view();
+    let (no_api, up) = (link.api.is_none() && !link.api_pending, link.down.is_none());
+    if title::wants_title(app) && no_api && up {
         chat::ensure_agent(app, cmds);
     }
     if !agent_free(app) {
@@ -180,8 +181,8 @@ pub(crate) fn recap_input(
     input: Option<RecapInput>,
 ) {
     // The input that comes ends the read: the agent is free when it runs and has no job.
-    let free =
-        app.agent.link().running() && app.agent.link().ready() && app.agent.jobs().job().is_none();
+    let link = app.agent.link_view();
+    let free = link.running && link.ready && app.agent.jobs().job().is_none();
     events::agent_msg(
         app,
         cmds,
@@ -209,16 +210,16 @@ fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput, auto: bool
             ..RecapJob::default()
         }))),
     );
-    events::agent_msg(
+    events::to_agent(
         app,
         cmds,
-        agent::Msg::Link(LinkMsg::Send(Cmd::Prompt {
+        Cmd::Prompt {
             key,
             known: None,
             text: prompt,
             attach: vec![],
             reads: vec![],
-        })),
+        },
     );
 }
 
@@ -301,5 +302,6 @@ fn recap_prompt(path: &Path, input: &RecapInput) -> String {
 
 /// The agent runs and has no job in the background.
 fn agent_free(app: &App) -> bool {
-    app.agent.link().running() && app.agent.link().ready() && app.agent.jobs().free()
+    let link = app.agent.link_view();
+    link.running && link.ready && app.agent.jobs().free()
 }

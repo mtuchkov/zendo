@@ -1,12 +1,11 @@
 //! The names of the agent sessions, joined with the app: the parent of the names component
 //! (`crate::core::names`) asks the agent or its API, and keeps the names in the state of the
 //! repository (COMP-7, NAMES-3).
-use super::{App, Cmd, Instant, RECAP_PREFIX, RecapJob, title};
-use crate::agent::api::Question;
-use crate::core::app::{Commands, LinkMsg, SESSIONS, cmd, conflict, events, session_key};
+use super::{App, Instant, RECAP_PREFIX, RecapJob, title};
+use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
+use crate::core::link::Question;
 use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
-use crate::core::titles::TitleJob;
-use crate::core::{agent, app, images, jobs, transcript};
+use crate::core::{agent, app, jobs, transcript};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
 pub fn session_name(app: &App, n: usize) -> Option<String> {
@@ -16,45 +15,8 @@ pub fn session_name(app: &App, n: usize) -> Option<String> {
 /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
 /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
 pub(crate) fn api_tick(app: &mut App, cmds: &mut Commands) {
-    if app.agent.link().api().is_some() && !title::title_tick(app, cmds) {
+    if app.agent.link_view().api.is_some() && !title::title_tick(app, cmds) {
         name_tick(app, cmds);
-    }
-}
-
-/// The light model answered one question, or failed. An error of the names shows once
-/// (NAMES-19).
-pub(crate) fn api_answer(
-    app: &mut App,
-    cmds: &mut Commands,
-    question: Question,
-    answer: Result<String, String>,
-) {
-    if let Question::Lost(ticket) = question {
-        return conflict::explained(app, cmds, ticket, answer);
-    }
-    let (text, error) = match answer {
-        Ok(text) => (text, None),
-        Err(e) => (String::new(), Some(e)),
-    };
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Link(LinkMsg::Answered {
-            question: question.clone(),
-            error,
-        }),
-    );
-    match question {
-        Question::Name { n, id } => named(app, cmds, n, id, &text),
-        Question::Image(path) => events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Link(LinkMsg::Images(images::Msg::Answer { path, answer: text })),
-        ),
-        Question::Title { opened, old } => {
-            title::titled(app, cmds, TitleJob { opened, old }, &text, None)
-        }
-        Question::Keys(_) | Question::Lost(_) => {}
     }
 }
 
@@ -136,7 +98,8 @@ pub(crate) fn name_at(app: &App) -> Option<Instant> {
 /// Ask for the name of the first agent session that is due: it has none, and its conversation
 /// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
 pub(super) fn name_tick(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.agent.link().api_pending() || app.agent.link().naming_off() {
+    let link = app.agent.link_view();
+    if link.api_pending || link.naming_off {
         return false;
     }
     let check = |n: usize| {
@@ -172,16 +135,8 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     let prompt = NAME_PROMPT
         .replace("{{TAKEN}}", &taken_names(app, n).join(", "))
         .replace("{{MESSAGES}}", &messages);
-    if app.agent.link().api().is_some() {
-        return events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Link(LinkMsg::AskApi {
-                question: Question::Name { n, id },
-                prompt,
-                image: None,
-            }),
-        );
+    if app.agent.link_view().api.is_some() {
+        return events::ask_light(app, cmds, Question::Name { n, id }, prompt);
     }
     events::agent_msg(
         app,
@@ -192,32 +147,13 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
         }))),
     );
     let key = format!("{RECAP_PREFIX}name {}", n + 1);
-    if let Some(model) = app.agent.link().name_model() {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Link(LinkMsg::Send(Cmd::Model {
-                key: key.clone(),
-                model,
-            })),
-        );
-    }
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Link(LinkMsg::Send(Cmd::Prompt {
-            key,
-            known: None,
-            text: prompt,
-            attach: vec![],
-            reads: vec![],
-        })),
-    );
+    events::ask_throwaway(app, cmds, key, prompt);
 }
 
-/// The answer for the name of agent session `n`: its first free word names the session, while
-/// its Claude session is still `id` and has no name yet (NAMES-2, NAMES-10, NAMES-17).
-pub(super) fn named(app: &mut App, cmds: &mut Commands, n: usize, id: String, answer: &str) {
+/// The answer for the name of agent session `n`, of the light model or of a throwaway session: its
+/// first free word names the session, while its Claude session is still `id` and has no name yet
+/// (NAMES-2, NAMES-10, NAMES-17).
+pub(crate) fn named(app: &mut App, cmds: &mut Commands, n: usize, id: String, answer: &str) {
     let open = claude_session(app, n).as_ref() == Some(&id) && !app.state.names.contains_key(&id);
     let msg = NamesMsg::Answer {
         id,

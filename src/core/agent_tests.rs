@@ -2,11 +2,13 @@
 //! gives another stay in the group.
 use super::{Agent, Cmd, Msg, Out};
 use crate::agent::Attachment;
-use crate::core::app::{ChatMsg, ComposerMsg, LinkMsg, Outgoing, RecapJob, ViewMsg};
+use crate::agent::api::Api;
+use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
 use crate::core::terms_io::{TermCmd, choice};
-use crate::core::{app, hold, images, jobs, terms_io, transcript};
+use crate::core::{app, hold, images, jobs, link, terms_io, transcript};
 use crate::session::TERMINALS;
+use crate::setup::config::Kind;
 use crate::{agent, testing};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -25,13 +27,11 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
             at_end: false,
         },
     });
-    let out = g.update(
-        Msg::Link(LinkMsg::Images(images::Msg::Answer {
-            path,
-            answer: "red car".into(),
-        })),
-        Instant::now(),
-    );
+    let answer = link::News::Answer {
+        question: link::Question::Image(path),
+        result: Ok("red car".into()),
+    };
+    let out = g.update(Msg::from(answer), Instant::now());
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
 }
@@ -114,12 +114,11 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
 /// A group whose agent runs.
 fn running() -> Agent {
     let mut g = Agent::default();
-    let start = LinkMsg::Start {
+    let start = link::Msg::Start {
         command: "agent".into(),
         env: Default::default(),
         root: "/r".into(),
         log: "/r/log".into(),
-        now: Instant::now(),
     };
     g.update(Msg::Link(start), Instant::now());
     g
@@ -129,7 +128,7 @@ fn running() -> Agent {
 fn agent_commands(outs: Vec<Out>) -> Vec<agent::Cmd> {
     outs.into_iter()
         .filter_map(|o| {
-            if let Out::LinkAsk(app::Cmd::Agent(c)) = o {
+            if let Out::LinkAsk(Cmd::Link(link::Cmd::Agent(c))) = o {
                 Some(c)
             } else {
                 None
@@ -195,26 +194,138 @@ fn the_group_asks_the_agent_in_order() {
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
     assert!(matches!(&sent[..], [agent::Cmd::Cancel { key }] if *key == app::session_key(0)));
-    let images = LinkMsg::Ready {
+    let images = link::Msg::Ready {
         name: "claude".into(),
         images: true,
         fork: true,
     };
     let mut sent = agent_commands(g.update(Msg::Link(images), t0));
     sent.extend(agent_commands(
-        g.update(Msg::Link(LinkMsg::NameModel(Some("light".into()))), t0),
+        g.update(Msg::Link(link::Msg::NameModel(Some("light".into()))), t0),
     ));
     sent.extend(agent_commands(g.update(
-        Msg::Link(LinkMsg::Images(images::Msg::Pasted {
+        Msg::Images(images::Msg::Pasted {
             path: "/tmp/a.png".into(),
             api: false,
             sessions: true,
-        })),
+        }),
         t0,
     )));
     assert!(
         matches!(&sent[..], [agent::Cmd::Model { model, .. }, agent::Cmd::Prompt { .. }] if model == "light")
     );
+}
+
+/// A light model of the machine.
+fn api() -> Api {
+    Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    }
+}
+
+// COMP-3, COMP-6, NAMES-15, NAMES-19, REKEY-6, NAMES-10, FLOAT-19: the link tells the root in the
+// outs of the group: its commands as commands of the group, the search for the light models with
+// the commands of the root, the light model of the key hints, an error of the light model, and the
+// answers for a name and a title.
+#[test]
+fn the_link_tells_the_root_in_the_outs_of_the_group() {
+    let (mut g, t0) = (Agent::default(), Instant::now());
+    let find = link::Msg::FindApi {
+        kind: Kind::Claude,
+        hints: None,
+        env: Default::default(),
+    };
+    let out = g.update(Msg::Link(find), t0);
+    assert!(
+        matches!(&out[..], [Out::Ask(Cmd::Link(link::Cmd::FindApi(_)))]),
+        "{out:?}"
+    );
+    let found = link::News::ApiFound {
+        names: Some(api()),
+        hints: Some(api()),
+    };
+    let out = g.update(Msg::from(found), t0);
+    assert!(
+        matches!(
+            &out[..],
+            [
+                Out::LinkAsk(Cmd::Link(link::Cmd::CheckApi(_))),
+                Out::Hints(Some(_))
+            ]
+        ),
+        "{out:?}"
+    );
+    g.update(Msg::from(link::News::ApiChecked(Some(api()))), t0);
+    let opened = chrono::Local::now();
+    let named = link::News::Answer {
+        question: link::Question::Name {
+            n: 0,
+            id: "s".into(),
+        },
+        result: Err("down".into()),
+    };
+    let titled = link::News::Answer {
+        question: link::Question::Title { opened, old: None },
+        result: Ok("A title".into()),
+    };
+    let mut out = g.update(Msg::from(named), t0);
+    out.extend(g.update(Msg::from(titled), t0));
+    assert!(
+        matches!(
+            &out[..],
+            [
+                Out::Flash(error),
+                Out::Named { n: 0, id, answer },
+                Out::Titled { opened: o, old: None, answer: title }
+            ] if error.contains("down") && id == "s" && answer.is_empty() && *o == opened && title == "A title"
+        ),
+        "{out:?}"
+    );
+}
+
+// COMP-7, CLAUDE-37, CLAUDE-38, CLAUDE-39: the end of the throwaway session that names a pasted
+// image goes at the agent, and its name reaches the chip of the image in the group.
+#[test]
+fn a_throwaway_session_names_a_pasted_image_in_the_group() {
+    let (mut g, t0, path) = (running(), Instant::now(), PathBuf::from("/tmp/a.png"));
+    g.chat.update(ChatMsg::Input {
+        session: 0,
+        msg: ComposerMsg::AddChip {
+            base: "Image #1".into(),
+            context: None,
+            attach: Some(Attachment::Image(path.clone())),
+            at_end: false,
+        },
+    });
+    let pasted = images::Msg::Pasted {
+        path,
+        api: false,
+        sessions: true,
+    };
+    let sent = agent_commands(g.update(Msg::Images(pasted), t0));
+    let [agent::Cmd::Prompt { key, .. }] = &sent[..] else {
+        panic!("the prompt of the image: {sent:?}")
+    };
+    assert!(!g.images.idle());
+    let text = images::Msg::Text {
+        key: key.clone(),
+        text: "red car".into(),
+    };
+    g.update(Msg::Images(text), t0);
+    let ended = images::Msg::Ended {
+        key: key.clone(),
+        ok: true,
+    };
+    let sent = agent_commands(g.update(Msg::Images(ended), t0));
+    assert!(
+        matches!(&sent[..], [agent::Cmd::Forget { key: k }] if k == key),
+        "{sent:?}"
+    );
+    assert!(g.images.idle());
+    assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
 }
 
 // COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root

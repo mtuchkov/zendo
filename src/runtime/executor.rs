@@ -14,7 +14,7 @@ use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg};
-use crate::core::{app, docs, library, tree, writes};
+use crate::core::{agent as core_agent, app, docs, library, link, tree, writes};
 #[cfg(test)]
 use crate::docs::disk;
 use crate::text::decor::{Decor, Highlight};
@@ -187,7 +187,7 @@ impl Executor {
             Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => {
                 self.writer.expect(path);
             }
-            Cmd::Agent(_) => {
+            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(_))) => {
                 let releases = self
                     .gate
                     .borrow_mut()

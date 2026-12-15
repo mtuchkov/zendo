@@ -11,8 +11,11 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::LinkOpen(link_open::Cmd::Find { .. }) => true,
+            // A command of a backup keeps its order in the queue of its file; the question to the
+            // light model about its lost changes has no file (WRITE-20).
+            Cmd::Docs(cmd @ docs::Cmd::Conflicts(_)) => cmd.backup_in_order(),
             Cmd::Write { .. }
-            | Cmd::Docs(docs::Cmd::Writes(_) | docs::Cmd::Conflicts(_))
+            | Cmd::Docs(docs::Cmd::Writes(_))
             | Cmd::NoteFollowed { .. }
             | Cmd::File(_)
             | Cmd::SetConfig { .. }
@@ -36,8 +39,7 @@ impl Cmd {
             | Cmd::AgentGroup(agent::Cmd::Forks(_))
             | Cmd::Base(_) => false,
             // The journal worker of the board does its asks in their order (ADR 0021).
-            Cmd::FindApi { .. }
-            | Cmd::Lsp(_)
+            Cmd::Lsp(_)
             | Cmd::AgentGroup(agent::Cmd::Term(_))
             | Cmd::Attention(_)
             | Cmd::Tips { .. }
@@ -58,11 +60,10 @@ impl Cmd {
             Cmd::LinkOpen(link_open::Cmd::Open(_)) => false,
             // The comments of a line come from the cache of the highlight: no write changes them.
             Cmd::LinkOpen(link_open::Cmd::Comments { .. }) => false,
+            // The link: the start of the agent, the commands for it, which the gate of the agent
+            // holds in their order (COMMAND-7), and the questions of the light model.
             Cmd::Cancel(..)
-            | Cmd::StartAgent { .. }
-            | Cmd::Agent(_)
-            | Cmd::CheckApi(_)
-            | Cmd::AskApi { .. }
+            | Cmd::AgentGroup(agent::Cmd::Link(_))
             | Cmd::Rekey {
                 ask: rekey::Cmd::Ask { .. },
                 ..

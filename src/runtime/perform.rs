@@ -7,7 +7,7 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, docs, editor as core_editor, find as core_find, library as core_library, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, docs, editor as core_editor, find as core_find, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
 use crate::text::{clipboard, select, shared, windows};
@@ -129,7 +129,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 /// them before.
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
-        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
+        Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
         // The runtime takes these before `perform`: the loop writes the first two to its
         // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
         // defect, whose failure the guard gives to the core (COMMAND-2).
@@ -153,17 +153,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::AgentGroup(ask) => agent_group(ask, context),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
-        Cmd::FindApi { kind, names, hints, env } => {
-            use crate::agent::api::Api;
-            let find = |model| Api::find(kind, model, &api::on_path).map(|api| Api { env: env.clone(), ..api });
-            vec![Msg::ApiFound { names: find(names), hints: find(hints) }]
-        }
-        Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(api::Api::usable))],
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
-        Cmd::AskApi { api, question, prompt, image } => {
-            let result = api::ask(&api, &question, &prompt, image.as_deref());
-            vec![Msg::ApiAnswer { question, result }]
-        }
         other => return Err(Box::new(other)),
     })
 }
@@ -248,7 +238,34 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<Msg> {
         agent::Cmd::Term(_) => Vec::new(),
         agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context)],
+        agent::Cmd::Link(ask) => link(ask).into_iter().collect(),
     }
+}
+
+/// A command of the link: the services took the start of the agent and the commands for it; the
+/// light model answers in the news of the link, in the message of the group (COMP-6): the light
+/// models on the machine with the variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of
+/// the `claude` login (NAMES-21), and the answer to one question.
+fn link(ask: core_link::Cmd) -> Option<Msg> {
+    use crate::agent::api::Api;
+    use crate::core::link::{Cmd as Ask, Find, News, Question};
+    let news = match ask {
+        Ask::StartAgent { .. } | Ask::Agent(_) => return None,
+        Ask::FindApi(Find { kind, names, hints, env }) => {
+            let find = |model| Api::find(kind, model, &api::on_path).map(|api| Api { env: env.clone(), ..api });
+            News::ApiFound { names: find(names), hints: find(hints) }
+        }
+        Ask::CheckApi(api) => News::ApiChecked(Some(api).filter(Api::usable)),
+        Ask::AskApi { api, question, prompt, image } => {
+            let asked = match &question {
+                Question::Name { n, id } => api::Question::Name { n: *n, id: id.clone() },
+                Question::Image(path) => api::Question::Image(path.clone()),
+                Question::Title { opened, old } => api::Question::Title { opened: *opened, old: old.clone() },
+            };
+            News::Answer { result: api::ask(&api, &asked, &prompt, image.as_deref()), question }
+        }
+    };
+    Some(Msg::agent(news))
 }
 
 /// A command of the chat inputs: the files of the repository for the `@` suggestions, the file
@@ -343,6 +360,14 @@ fn rekey(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, 
     let (over, file) = (config::layers::keys_override(&context.locks, &config, layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
     let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, layers, path)));
     vec![Msg::Rekey(core_rekey::Msg::Written { word, result })]
+}
+
+/// The answer of the light model `api` to the question of a backup with `ticket` about its lost
+/// changes, or its error, which the root gives to the backups through the docs group (WRITE-20,
+/// COMP-6).
+pub(super) fn explained(api: &api::Api, ticket: u64, prompt: &str) -> Msg {
+    let answer = api::ask(api, &api::Question::Lost(ticket), prompt, None);
+    Msg::docs(docs::News::Explained { ticket, answer })
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

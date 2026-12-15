@@ -228,7 +228,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         return format!("no {} · run zendo init", structure::FILE);
     }
     if claude {
-        return if app.agent.link().ready() { info::agent_short(app) } else { String::new() };
+        return if app.agent.link_view().ready { info::agent_short(app) } else { String::new() };
     }
     if app.overlays.has(overlays::Overlay::Find) {
         return format!("{} files", app.docs.find_view().rows.len());
