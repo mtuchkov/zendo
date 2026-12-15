@@ -1615,6 +1615,7 @@ digraph app {
     label="core::terms_io";
     "core::terms_io::TermCmd" [label="TermCmd"];
     "core::terms_io::Msg" [label="Msg"];
+    "core::terms_io::News" [label="News"];
     "core::terms_io::Out" [label="Out"];
     "core::terms_io::fn" [label="fn", shape=note];
   }
@@ -4165,6 +4166,8 @@ digraph app {
   "core::agent::Msg" -> "core::side_chats::Msg" [label="uses"];
   "core::agent::Msg" -> "core::terms_io::choice::Msg" [label="has"];
   "core::agent::Msg" -> "core::terms_io::Msg" [label="has"];
+  "core::agent::Msg" -> "core::terms_io::Msg" [label="uses"];
+  "core::agent::Msg" -> "core::terms_io::News" [label="uses"];
   "core::agent::Msg" -> "core::titles::Msg" [label="has"];
   "core::agent::Msg" -> "core::transcript::Msg" [label="has"];
   "core::agent::Out" -> "core::agent::cmd::Cmd" [label="has"];
@@ -5943,8 +5946,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::version::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::watch_limit::Msg" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::RecapInput" [label="has"];
-  "core::app::msg::Msg" -> "session::facts::News" [label="has"];
-  "core::app::msg::Msg" -> "session::facts::Snap" [label="has"];
   "core::app::music::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::music::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::music::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -6423,7 +6424,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::base_pick::fn" [label="uses"];
-  "core::app::step::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Why" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Own" [label="uses"];
@@ -6482,7 +6482,6 @@ digraph app {
   "core::app::step::fn" -> "core::shared::At" [label="reads"];
   "core::app::step::fn" -> "core::shared::At" [label="uses"];
   "core::app::step::fn" -> "core::side::Msg" [label="uses"];
-  "core::app::step::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::step::fn" -> "keys::Keymap" [label="reads"];
   "core::app::steps::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::steps::fn" -> "core::agent::Msg" [label="uses"];
@@ -8686,15 +8685,17 @@ digraph app {
   "core::terms_io::terminals::Terminals" -> "session::output::Output" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "session::shells::fn" [label="uses"];
   "core::terms_io::TermCmd" -> "session::Command" [label="has"];
-  "core::terms_io::Msg" -> "session::facts::News" [label="has"];
-  "core::terms_io::Msg" -> "session::facts::Snap" [label="has"];
+  "core::terms_io::Msg" -> "core::terms_io::News" [label="has"];
   "core::terms_io::Msg" -> "session::Command" [label="has"];
+  "core::terms_io::News" -> "session::facts::News" [label="has"];
+  "core::terms_io::News" -> "session::facts::Snap" [label="has"];
   "core::terms_io::Out" -> "core::terms_io::TermCmd" [label="has"];
   "core::terms_io::Out" -> "session::messages::Message" [label="has"];
   "core::terms_io::fn" -> "core::terms_io::terminals::Terminals" [label="reads"];
   "core::terms_io::fn" -> "core::terms_io::terminals::Terminals" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::TermCmd" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::Msg" [label="uses"];
+  "core::terms_io::fn" -> "core::terms_io::News" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::Out" [label="uses"];
   "core::tips::Tips" -> "core::tips::fn" [label="uses"];
   "core::tips::Tips" -> "core::tips::Msg" [label="uses"];
@@ -10982,6 +10983,7 @@ digraph app {
   "runtime::services::Services" -> "core::lsp::msgs::LspCmd" [label="uses"];
   "runtime::services::Services" -> "core::music::Msg" [label="uses"];
   "runtime::services::Services" -> "core::terms_io::TermCmd" [label="uses"];
+  "runtime::services::Services" -> "core::terms_io::News" [label="uses"];
   "runtime::services::Services" -> "music::Player" [label="has"];
   "runtime::services::Services" -> "music::Player" [label="reads"];
   "runtime::services::Services" -> "music::Player" [label="uses"];

@@ -70,9 +70,9 @@ pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Opt
     events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::View(Some(n))));
 }
 
-/// The program of slot `n` did not start: the model shows no terminal for it.
-pub(crate) fn term_failed(app: &mut App, cmds: &mut Commands, n: usize, error: &str) {
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Failed(n)));
+/// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
+/// says why (COMMAND-2, FAIL-1).
+fn term_failed(app: &mut App, n: usize, error: &str) {
     let what = if session::agent(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
     info::flash(app, format!("could not start {what}: {error}"));
 }
@@ -112,12 +112,6 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
 /// Paste in the session view.
 pub(crate) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
     events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
-}
-
-/// The states, and the sessions that ended: zendo goes back, and opens the agent session again,
-/// so the chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13).
-pub(crate) fn cli_tick(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Tick));
 }
 
 /// `enter` in the chat of an agent session whose Claude Code session runs: the question goes to
@@ -213,7 +207,8 @@ pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
 
 /// What the terminals tell the root: a Claude session started; a Claude Code session ended, so
 /// zendo goes back and opens the agent session again, so the chat shows what happened in Claude
-/// Code; a turn or a command ended (SESSIONS-12, SESSIONS-13, NAMES-4, ATTN-1).
+/// Code; a turn or a command ended; a program did not start (SESSIONS-12, SESSIONS-13, NAMES-4,
+/// ATTN-1, COMMAND-2).
 pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: terms_io::Out) {
     use crate::core::terms_io::Out;
     match out {
@@ -233,6 +228,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: terms_io::Out) {
         Out::Ended(n) if !session::agent(n) => {}
         Out::Ended(n) => cli_ended(app, cmds, n),
         Out::Finished(n) => attention::turn_ended(app, cmds, n),
+        Out::Failed { n, error } => term_failed(app, n, &error),
         Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
         // The quit and the open of the terminal of a fork read them where they ask.
         Out::QuitReady(_) | Out::ForkSlot(_) => {}

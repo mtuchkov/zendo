@@ -2,10 +2,12 @@
 //! docs/zendo/terminal): open a Claude Code session or a shell, the keys, pastes and wheel turns
 //! that go into them, their sizes, the news of the runtime, and the stop on quit. It works on the
 //! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
-//! for the runtime go to the parent as outs.
+//! for the runtime go to the parent as outs, and the runtime answers with the `News` of the
+//! terminals in the message of the parent (COMP-6).
 pub mod choice;
 mod terminals;
-use crate::session::{Command, Message, News, Snap};
+use crate::session;
+use crate::session::{Command, Message, Snap};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -89,8 +91,6 @@ pub enum Msg {
         i: usize,
         root: PathBuf,
     },
-    /// The program of slot `n` did not start.
-    Failed(usize),
     /// The slot of the terminal of the fork `zid`: its own, else a free one, never `held` (FORK-20).
     ForkSlot {
         zid: usize,
@@ -126,11 +126,8 @@ pub enum Msg {
     },
     /// The press of a button in slot `n`, at its place, for a click; none: released.
     Pressed(Option<(usize, (u16, u16, u16, u16))>),
-    /// The news and the screens that the runtime told.
-    News(Box<News>),
-    Screens(Vec<(usize, Snap)>),
-    /// After the news: the messages of the Claude Code sessions, and the sessions that ended.
-    Tick,
+    /// What the runtime told the terminals.
+    News(News),
     /// Each tick: the turns and the commands that ended (ATTN-1).
     Finished,
     /// The quit: the runtime told the terminals as they are; the first quit asked at this time;
@@ -141,6 +138,18 @@ pub enum Msg {
     /// the runtime told them; else the runtime is asked to tell them.
     CheckQuit,
     StopAll,
+}
+
+/// What the runtime tells the terminals (COMP-6).
+#[derive(Clone, Debug)]
+pub enum News {
+    /// What is new in the terminals: their facts, the ones that ended, the turns and the commands
+    /// that ended, and the messages of Claude Code.
+    Terms(Box<session::News>),
+    /// The screens of the terminals that changed.
+    Screens(Vec<(usize, Snap)>),
+    /// The program of slot `n` did not start, with the error of the system (COMMAND-2).
+    Failed { n: usize, error: String },
 }
 
 /// What the terminals tell their parent.
@@ -158,6 +167,9 @@ pub enum Out {
     QuitReady(bool),
     /// The answer to `ForkSlot`; none when all are taken.
     ForkSlot(Option<usize>),
+    /// The program of slot `n` did not start, with the error of the system: the parent says so
+    /// in the status bar (COMMAND-2, FAIL-1).
+    Failed { n: usize, error: String },
 }
 
 /// The terminals after the message: what they tell, and the commands for their service.
@@ -178,7 +190,6 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
             root,
         } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
         Msg::OpenShell { i, root } => t.open_shell(i, &root, asks),
-        Msg::Failed(n) => t.failed(n),
         Msg::ForkSlot { zid, held } => return vec![Out::ForkSlot(t.fork_slot(zid, held))],
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
@@ -192,14 +203,7 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
         Msg::Resize { rows, cols } => t.resize(rows, cols, asks),
         Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols, asks),
         Msg::Pressed(pressed) => t.pressed = pressed,
-        Msg::News(news) => t.news(*news),
-        Msg::Screens(snaps) => t.screens(snaps),
-        Msg::Tick => {
-            let messages = t.messages().into_iter().map(|(n, m)| Out::Message(n, m));
-            return messages
-                .chain(t.tick().into_iter().map(Out::Ended))
-                .collect();
-        }
+        Msg::News(news) => return told(t, news),
         Msg::Finished => return t.finished().into_iter().map(Out::Finished).collect(),
         Msg::QuitDecided => t.quit_decided(),
         Msg::QuitAsked(at) => t.quit_asked = Some(at),
@@ -207,6 +211,29 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
         Msg::StopAll => t.stop_all(asks),
     }
     Vec::new()
+}
+
+/// What the runtime told: the news of the terminals, and then the messages of the Claude Code
+/// sessions and the sessions that ended, in the order of one tick (CLIMSG-1, SESSIONS-12); the
+/// screens that changed; a program that did not start (COMMAND-2).
+fn told(t: &mut Terminals, news: News) -> Vec<Out> {
+    match news {
+        News::Terms(news) => {
+            t.news(*news);
+            let messages = t.messages().into_iter().map(|(n, m)| Out::Message(n, m));
+            messages
+                .chain(t.tick().into_iter().map(Out::Ended))
+                .collect()
+        }
+        News::Screens(snaps) => {
+            t.screens(snaps);
+            Vec::new()
+        }
+        News::Failed { n, error } => {
+            t.failed(n);
+            vec![Out::Failed { n, error }]
+        }
+    }
 }
 
 #[cfg(test)]

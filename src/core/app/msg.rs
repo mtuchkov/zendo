@@ -12,8 +12,6 @@ use crate::core::{
     pointer, rekey, status, syntax_ask, tips, version, watch_limit,
 };
 use crate::docs::disk::RecapInput;
-use crate::session;
-use crate::session::Snap;
 
 /// What can change the state. A message holds data only (MSG-6).
 #[derive(Debug)]
@@ -90,8 +88,10 @@ pub enum Msg {
     },
     /// A message of a child of the agent group, which the root passes on to the group (COMP-5):
     /// the runtime tells with it what the source of the message board saw, the answer of the
-    /// journal, the answers about the checkouts of the forks, and the answers to the chat inputs:
-    /// the files of the `@` suggestions, the file of a chip, the files that a paste names (COMP-6).
+    /// journal, the answers about the checkouts of the forks, the answers to the chat inputs:
+    /// the files of the `@` suggestions, the file of a chip, the files that a paste names, and the
+    /// news of the terminals: what is new in them, their screens, a program that did not start
+    /// (COMP-6).
     AgentGroup(agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
@@ -117,16 +117,6 @@ pub enum Msg {
     /// tells with it the end of a write of the keys and the answer of the light model (REKEY-2,
     /// REKEY-7, REKEY-27).
     Rekey(rekey::Msg<Active>),
-    /// What is new in the terminals: their facts, the ones that ended, the messages of Claude
-    /// Code.
-    Terms(Box<session::News>),
-    /// The screens of the terminals that changed.
-    Screens(Vec<(usize, Snap)>),
-    /// The program of a terminal did not start.
-    TermFailed {
-        n: usize,
-        error: String,
-    },
     /// The light model can be used, or not: the answer of the check.
     ApiChecked(Option<Api>),
     /// The answer of the light model to one question, or its error.

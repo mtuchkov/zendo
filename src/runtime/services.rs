@@ -13,7 +13,7 @@ use crate::agent::{AgentHandle, Event};
 use crate::core::app::{Cmd, Msg, TermCmd};
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
-use crate::core::{agent as core_agent, app, docs, find, music as core_music};
+use crate::core::{agent as core_agent, app, docs, find, music as core_music, terms_io};
 use crate::session::{Resume, Sessions};
 use crate::{agent as crate_agent, music as crate_music, session, telemetry};
 use std::{fs, io};
@@ -110,10 +110,10 @@ impl Services {
     /// A command for the terminals. A program that does not start says so with a message.
     fn term(&mut self, command: TermCmd) {
         let failed = |sink: &UnboundedSender<Msg>, n: usize, error: io::Error| {
-            drop(sink.send(Msg::TermFailed {
+            drop(sink.send(Msg::agent(terms_io::News::Failed {
                 n,
                 error: error.to_string(),
-            }))
+            })))
         };
         match command {
             TermCmd::Open {
@@ -214,18 +214,20 @@ impl Services {
     pub fn screens(&mut self) -> Option<Msg> {
         Some(self.terms.screens())
             .filter(|snaps| !snaps.is_empty())
-            .map(Msg::Screens)
+            .map(|snaps| Msg::agent(terms_io::News::Screens(snaps)))
     }
 
     /// The facts of the terminals as they are now, as a message.
     pub fn tell_terms(&mut self) -> Msg {
-        Msg::Terms(Box::new(self.terms.tell()))
+        Msg::agent(terms_io::News::Terms(Box::new(self.terms.tell())))
     }
 
     /// What is new in the terminals since the last call, as a message: the terminals tell it with
     /// the wake of the services, and the driver of the tests asks for it.
     pub fn term_news(&mut self) -> Option<Msg> {
-        self.terms.news().map(|news| Msg::Terms(Box::new(news)))
+        self.terms
+            .news()
+            .map(|news| Msg::agent(terms_io::News::Terms(Box::new(news))))
     }
 
     /// Wakes the loop when a service has messages.
@@ -313,7 +315,11 @@ impl Services {
             .flat_map(Worker::poll)
             .map(|out| Msg::docs(find::News::Found(out)));
         found
-            .chain(self.terms.news().map(|news| Msg::Terms(Box::new(news))))
+            .chain(
+                self.terms
+                    .news()
+                    .map(|news| Msg::agent(terms_io::News::Terms(Box::new(news)))),
+            )
             .collect()
     }
 

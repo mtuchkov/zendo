@@ -1,6 +1,6 @@
 //! The terminals and their programs as a component, without a process (COMP-4).
-use super::{Command, Instant, Msg, Out, Terminals, update};
-use crate::core::app::TermCmd;
+use super::{Command, Instant, Message, Msg, News, Out, Snap, TermCmd, Terminals, session, update};
+use std::num::NonZero;
 
 fn command() -> Command {
     Command {
@@ -54,5 +54,82 @@ fn the_terminals_change_by_their_messages() {
         matches!(&asked[..], [TermCmd::Open { .. }, TermCmd::Write { bytes, .. }, TermCmd::StopAll] if bytes == b"y"),
         "{asked:?}"
     );
-    assert!(update(&mut t, Msg::Tick).is_empty() && update(&mut t, Msg::Finished).is_empty());
+    let quiet = News::Terms(Box::default());
+    assert!(
+        update(&mut t, Msg::News(quiet)).is_empty() && update(&mut t, Msg::Finished).is_empty()
+    );
+}
+
+// COMP-4, COMP-6, CLIMSG-1, SESSIONS-12: the news of the runtime changes the terminals, and the
+// messages of the Claude Code sessions and then the sessions that ended go up, in the order of one
+// tick.
+#[test]
+fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
+    let mut t = Terminals::default();
+    let open = Msg::Open {
+        n: 0,
+        command: command(),
+        id: "id-1".into(),
+        prompt: None,
+        root: "/repo".into(),
+    };
+    update(&mut t, open);
+    let news = session::News {
+        facts: Vec::new(),
+        ended: vec![0],
+        finished: Vec::new(),
+        messages: vec![(0, Message::Text("the parser".into()))],
+    };
+    let outs = update(&mut t, Msg::News(News::Terms(Box::new(news))));
+    assert_eq!(
+        outs,
+        [
+            Out::Message(0, Message::Text("the parser".into())),
+            Out::Ended(0)
+        ]
+    );
+    assert!(update(&mut t, Msg::News(News::Terms(Box::default()))).is_empty());
+}
+
+// COMP-4, COMP-6, SUB-3: the screens that the runtime told show in their slots.
+#[test]
+fn the_screens_of_the_runtime_show_in_their_slots() {
+    let mut t = Terminals::default();
+    let open = Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    update(&mut t, open);
+    let n = session::shell(0);
+    let (rows, cols) = (
+        NonZero::new(5).expect("rows"),
+        NonZero::new(40).expect("columns"),
+    );
+    let mut printed = vt100::Parser::new(rows, cols, 0);
+    printed.process(b"one output");
+    let snaps = vec![(n, Snap::of(printed.screen()))];
+    assert!(update(&mut t, Msg::News(News::Screens(snaps))).is_empty());
+    assert_eq!(t.text(n), "one output");
+}
+
+// COMP-4, COMMAND-2: a program that did not start leaves no terminal in its slot, and its error
+// goes up for the status bar.
+#[test]
+fn a_program_that_did_not_start_goes_up_with_its_error() {
+    let mut t = Terminals::default();
+    let open = Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    update(&mut t, open);
+    let n = session::shell(0);
+    assert!(t.running(n), "the model waits for the shell");
+    let failed = News::Failed {
+        n,
+        error: "No such file or directory".into(),
+    };
+    let outs = update(&mut t, Msg::News(failed));
+    assert!(!t.running(n), "no terminal in the slot");
+    let error = "No such file or directory".to_string();
+    assert_eq!(outs, [Out::Failed { n, error }]);
 }
