@@ -28,17 +28,31 @@ pub enum State {
     Blocked,
     /// A conflict waits for the choice of the user; nothing is written (WRITE-26). `mine` is the
     /// version of the demo, which the backup `name~` holds (WRITE-19).
-    Conflict { mine: String },
+    Conflict {
+        mine: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Msg {
     /// The answer to a read of the file.
-    Read { ticket: Ticket, result: Result<Stored, String> },
-    Written { version: u64, hash: Hash },
-    WriteFailed { version: u64, error: String },
+    Read {
+        ticket: Ticket,
+        result: Result<Stored, String>,
+    },
+    Written {
+        version: u64,
+        hash: Hash,
+    },
+    WriteFailed {
+        version: u64,
+        error: String,
+    },
     /// The file changed outside; the runtime wrote nothing and put `mine` into the backup.
-    Conflict { mine: String, disk: FileText },
+    Conflict {
+        mine: String,
+        disk: FileText,
+    },
     /// The watch of the folder saw a change of the file.
     Changed,
     WatchFailed(String),
@@ -82,22 +96,35 @@ pub enum Sub {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Out<T> {
     /// The state of the file is the state now; `outside` when a different program wrote it.
-    Loaded { state: T, outside: bool },
+    Loaded {
+        state: T,
+        outside: bool,
+    },
     /// There is no file yet.
     Missing,
     /// The file is not valid; `again` when it was not valid before either.
-    Invalid { error: String, again: bool },
+    Invalid {
+        error: String,
+        again: bool,
+    },
     /// A backup waits, and neither it nor the file is valid: no version to show and none to
     /// choose. `again` when it was so before.
-    Blocked { again: bool },
+    Blocked {
+        again: bool,
+    },
     /// The first read failed, with the reason.
     ReadFailed(String),
     WriteFailed(String),
     WatchFailed(String),
     /// The file and the version of the demo differ. `disk_valid` is `None` when the file is gone.
-    Conflict { mine_valid: bool, disk_valid: Option<bool> },
+    Conflict {
+        mine_valid: bool,
+        disk_valid: Option<bool>,
+    },
     /// The file changed again while the conflict waits.
-    DiskChanged { disk_valid: Option<bool> },
+    DiskChanged {
+        disk_valid: Option<bool>,
+    },
     ResolveFailed(String),
     ConflictEnded,
 }

@@ -46,19 +46,43 @@ fn notice_text(notice: &Notice) -> (String, Color) {
         Notice::WriteFailed(error) => (format!("save failed: {error}"), Color::Red),
         Notice::ReadFailed(error) => (format!("the state cannot be read: {error}"), Color::Red),
         Notice::Invalid(error) => (format!("the state file is not valid: {error}"), Color::Red),
-        Notice::WatchFailed(error) => (format!("changes from outside are not seen: {error}"), Color::Yellow),
-        Notice::Reloaded => ("the state file changed outside; the demo loaded it".to_owned(), Color::Gray),
+        Notice::WatchFailed(error) => (
+            format!("changes from outside are not seen: {error}"),
+            Color::Yellow,
+        ),
+        Notice::Reloaded => (
+            "the state file changed outside; the demo loaded it".to_owned(),
+            Color::Gray,
+        ),
     }
 }
 
 fn line_text(line: &Line) -> (String, Color) {
     match line.save {
         SaveState::Loading => ("loading…".to_owned(), Color::Gray),
-        SaveState::Invalid => (format!("the state file is not valid{}", hint(line.new_seed_key, "writes a new one")), Color::Red),
+        SaveState::Invalid => (
+            format!(
+                "the state file is not valid{}",
+                hint(line.new_seed_key, "writes a new one")
+            ),
+            Color::Red,
+        ),
         // FAIL-6: the failure names the backup and the next step, which only the user can do.
-        SaveState::Blocked => (format!("no valid state file or backup · repair or remove {}, then restart", line.backup), Color::Red),
-        SaveState::Unread => ("the state was not read · nothing is saved · restart to try again".to_owned(), Color::Red),
-        SaveState::Unsaved => ("not saved · the next change tries again".to_owned(), Color::Red),
+        SaveState::Blocked => (
+            format!(
+                "no valid state file or backup · repair or remove {}, then restart",
+                line.backup
+            ),
+            Color::Red,
+        ),
+        SaveState::Unread => (
+            "the state was not read · nothing is saved · restart to try again".to_owned(),
+            Color::Red,
+        ),
+        SaveState::Unsaved => (
+            "not saved · the next change tries again".to_owned(),
+            Color::Red,
+        ),
         SaveState::Conflict => ("the state file changed outside".to_owned(), Color::Yellow),
         SaveState::Saving | SaveState::Saved => (ready_text(line), Color::Gray),
     }
@@ -72,14 +96,21 @@ fn ready_text(line: &Line) -> String {
     } else {
         "saved"
     };
-    let (new_seed, quit) = (hint(line.new_seed_key, "new seed"), hint(line.quit_key, "quit"));
+    let (new_seed, quit) = (
+        hint(line.new_seed_key, "new seed"),
+        hint(line.quit_key, "quit"),
+    );
     match line.seed {
-        Some(seed) => format!("seed {:016x} · {save} · click a rectangle{new_seed}{quit}", seed.0),
+        Some(seed) => format!(
+            "seed {:016x} · {save} · click a rectangle{new_seed}{quit}",
+            seed.0
+        ),
         None => save.to_owned(),
     }
 }
 
 /// One more part of the line for an action, when the keymap has a key for it.
 fn hint(key: Option<&str>, action: &str) -> String {
-    key.map(|key| format!(" · [{key}] {action}")).unwrap_or_default()
+    key.map(|key| format!(" · [{key}] {action}"))
+        .unwrap_or_default()
 }

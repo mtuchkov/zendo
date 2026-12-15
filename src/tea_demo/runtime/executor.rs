@@ -32,7 +32,13 @@ pub struct Executor {
 
 impl Executor {
     pub fn new(disk: Arc<dyn Disk>, seed_delay: Duration, events: UnboundedSender<Event>) -> Self {
-        Self { disk, seed_delay, events, seeds: HashMap::new(), writes: Arc::default() }
+        Self {
+            disk,
+            seed_delay,
+            events,
+            seeds: HashMap::new(),
+            writes: Arc::default(),
+        }
     }
 
     pub fn board(&mut self, cmd: board::Cmd, wrap: fn(board::Msg) -> Msg) {
@@ -42,7 +48,13 @@ impl Executor {
                 let task = tokio::spawn(async move {
                     // The delay makes the wait visible, so that a second click shows the cancel.
                     time::sleep(delay).await;
-                    send(&events, Event::Msg(wrap(board::Msg::Seeded { ticket, seed: new_seed() })));
+                    send(
+                        &events,
+                        Event::Msg(wrap(board::Msg::Seeded {
+                            ticket,
+                            seed: new_seed(),
+                        })),
+                    );
                 });
                 self.seeds.retain(|_, task| !task.is_finished());
                 self.seeds.insert(ticket, task.abort_handle());
@@ -63,7 +75,9 @@ impl Executor {
                 let result = disk.read().map_err(|e| e.to_string());
                 Event::Msg(wrap(store::Msg::Read { ticket, result }))
             }),
-            store::Cmd::Resolve(resolution) => self.writing(move || Event::Msg(wrap(resolve(disk.as_ref(), resolution)))),
+            store::Cmd::Resolve(resolution) => {
+                self.writing(move || Event::Msg(wrap(resolve(disk.as_ref(), resolution))))
+            }
         }
     }
 
@@ -117,12 +131,18 @@ fn resolve(disk: &dyn Disk, resolution: Resolution) -> store::Msg {
     match resolution {
         Resolution::KeepMine { text, base } => match disk.keep(&text, base) {
             Ok(Written::Done(hash)) => store::Msg::Resolved(Ok(FileText { text, hash })),
-            Ok(Written::Conflict(outside)) => store::Msg::Conflict { mine: text, disk: outside },
+            Ok(Written::Conflict(outside)) => store::Msg::Conflict {
+                mine: text,
+                disk: outside,
+            },
             Err(error) => store::Msg::Resolved(Err(error.to_string())),
         },
         Resolution::TakeDisk { mine, base } => match disk.take_disk(&mine, base) {
             Ok(Taken::Done(file)) => store::Msg::Resolved(Ok(file)),
-            Ok(Taken::Changed(outside)) => store::Msg::Conflict { mine, disk: outside },
+            Ok(Taken::Changed(outside)) => store::Msg::Conflict {
+                mine,
+                disk: outside,
+            },
             Err(error) => store::Msg::Resolved(Err(error.to_string())),
         },
     }

@@ -24,13 +24,18 @@ pub struct Cycle {
 
 impl Cycle {
     pub fn start() -> Self {
-        Self { started: Instant::now(), kinds: BTreeMap::new() }
+        Self {
+            started: Instant::now(),
+            kinds: BTreeMap::new(),
+        }
     }
 
     /// BUDGET-6: one `update` of half the budget or more is a record of its own.
     pub fn update(&mut self, kind: &'static str, took: Duration, telemetry: &Telemetry) {
         if took >= BUDGET / 2 {
-            telemetry.record(json!({ "kind": "slow_update", "message": kind, "micros": took.as_micros() }));
+            telemetry.record(
+                json!({ "kind": "slow_update", "message": kind, "micros": took.as_micros() }),
+            );
         }
         let entry = self.kinds.entry(kind).or_default();
         entry.count += 1;
