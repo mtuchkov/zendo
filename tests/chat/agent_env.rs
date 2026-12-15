@@ -64,6 +64,17 @@ fn app_with(wt: &Path, env: AgentEnv, programs: app::Programs) -> App {
 #[tokio::test(flavor = "multi_thread")]
 async fn agent_env_reaches_every_agent() {
     let base = fresh("every");
+    let wt = worktree_of_a_checkout_with_envrc(&base);
+    let home = env::var("HOME").unwrap_or_default();
+    let want = format!("probe=B:1:{home}");
+    let env = work_profile_env(&base, &wt, &home);
+    a_session_gets(&wt, &env, &want);
+    the_light_model_gets(&base, &env, &want);
+    the_chat_agent_gets(&base, &wt, &env, &want);
+}
+
+/// The worktree `wt` of the checkout `main` in `base`, whose `.envrc` git ignores.
+fn worktree_of_a_checkout_with_envrc(base: &Path) -> PathBuf {
     let main = base.join("main");
     fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q"]);
@@ -72,41 +83,49 @@ async fn agent_env_reaches_every_agent() {
     git(&main, &["commit", "-q", "-m", "init"]);
     git(&main, &["worktree", "add", "-q", "-b", "wt", "../wt"]);
     fs::write(main.join(".envrc"), "export CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n").unwrap();
+    base.join("wt")
+}
+
+/// The agent environment of the profile `work` in the worktree `wt`, as `main` builds it: in a
+/// trusted folder, without a terminal. Without a profile, the variables of `.envrc` hold.
+fn work_profile_env(base: &Path, wt: &Path, home: &str) -> AgentEnv {
     let config_file = write(&base.join("config.toml"), &format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n\n[profiles.work]\nCLAUDE_CONFIG_DIR = \"B\"\n", base.display()));
     let (cfg, _) = UserConfig::read_from(&config_file);
-    let wt = base.join("wt");
-    let home = env::var("HOME").unwrap_or_default();
-    let want = |dir: &str| format!("probe={dir}:1:{home}");
-    // As `main` builds it: in a trusted folder, without a terminal.
     let run = config::trust::Command { checks: false, saves: true };
-    let env_of = |flag| config::trust::run_env(&cfg, config::trust::Owner { config: &config_file, locks: &base.join("locks"), home: Some(Path::new(&home)), user: Some("tester") }, &wt, flag, run, None).unwrap();
+    let env_of = |flag| config::trust::run_env(&cfg, config::trust::Owner { config: &config_file, locks: &base.join("locks"), home: Some(Path::new(home)), user: Some("tester") }, wt, flag, run, None).unwrap();
     assert!(env_of(None).vars.get("CLAUDE_CONFIG_DIR").is_some_and(|v| v == "A"), "without a profile, .envrc");
-    let env = env_of(Some("work"));
+    env_of(Some("work"))
+}
 
-    // A Claude Code session in a terminal of zendo, in the worktree: it prints the probe line and
-    // runs until its terminal closes.
+/// A Claude Code session in a terminal of zendo, in the worktree: it prints the probe line `want`
+/// and runs until its terminal closes.
+fn a_session_gets(wt: &Path, env: &AgentEnv, want: &str) {
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; read -r _".to_string();
     let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false, codex: None });
-    let mut a = app_with(&wt, env.clone(), app::Programs { handoff, ..Default::default() });
+    let mut a = app_with(wt, env.clone(), app::Programs { handoff, ..Default::default() });
     a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    tick_until_told(&mut a, "the variables of the profile in the session", |a| a.terminal_text(0).contains(&want("B")), |a| a.terminal_text(0));
+    tick_until_told(&mut a, "the variables of the profile in the session", |a| a.terminal_text(0).contains(want), |a| a.terminal_text(0));
     a.stop_all();
+}
 
-    // The light model: its login check and a question (`claude -p`).
+/// The light model: its login check and a question (`claude -p`) each write the probe line `want`.
+fn the_light_model_gets(base: &Path, env: &AgentEnv, want: &str) {
     let light = probe(&base.join("claude"));
     let api = Api { path: base.join("claude"), model: "m".into(), effort: None, env: env.vars.clone() };
     assert!(api.usable());
     assert_eq!(api::ask(&api, &api::Question::Keys(1), "q", None).as_deref(), Ok("ok"));
     let lines = fs::read_to_string(&light).unwrap();
-    assert_eq!(lines.lines().collect::<Vec<_>>(), [want("B"), want("B")], "{lines}");
+    assert_eq!(lines.lines().collect::<Vec<_>>(), [want, want], "{lines}");
+}
 
-    // The agent of the chat (ACP): the program starts with the variables, then stops.
+/// The agent of the chat (ACP): the program starts with the variables, then stops.
+fn the_chat_agent_gets(base: &Path, wt: &Path, env: &AgentEnv, want: &str) {
     let acp = probe(&base.join("acp"));
-    let (_h, _rx) = agent::spawn(base.join("acp").display().to_string(), env.vars.clone(), wt.clone(), None);
-    wait_until("the variables of the profile in the agent of the chat", || fs::read_to_string(&acp).is_ok_and(|t| t.contains(&want("B"))));
+    let (_h, _rx) = agent::spawn(base.join("acp").display().to_string(), env.vars.clone(), wt.to_path_buf(), None);
+    wait_until("the variables of the profile in the agent of the chat", || fs::read_to_string(&acp).is_ok_and(|t| t.contains(want)));
 }
 
 fn write(path: &Path, text: &str) -> PathBuf {

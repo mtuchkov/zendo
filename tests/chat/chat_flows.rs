@@ -161,14 +161,14 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     assert!(a.agent.view().transcript().on() && a.focus == Focus::Claude, "tab: the transcript");
     let bar = draw(&mut a, 160, 30).into_iter().rev().find(|r| r.contains("TRANSCRIPT")).unwrap_or_default();
     assert!(bar.contains("y copy") && bar.contains("a to chat"), "{bar}");
-    while !a.agent.view().transcript().row_text(a.agent.view().transcript().cursor().0, &a.agent.view().rows(a.agent.threads())).trim_start().starts_with("› what is in it") {
+    while !cursor_row(&a).trim_start().starts_with("› what is in it") {
         key(&mut a, KeyCode::Char('k'));
     }
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(a.clip(), Some("what is in it"), "no selection: the message");
     a.take_clip();
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
-    let row = a.agent.view().transcript().row_text(a.agent.view().transcript().cursor().0, &a.agent.view().rows(a.agent.threads()));
+    let row = cursor_row(&a);
     let at = a.agent.view().transcript().cursor().0;
     a.agent_msg(agent::Msg::View(ViewMsg::Place { row: at, col: row[..row.find("what").unwrap()].chars().count() }));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
@@ -177,14 +177,24 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     key(&mut a, KeyCode::Char('a'));
     assert!(info::composer(&a).input().text().contains("⟦↩ what · 1 line⟧"), "a chip of the chat (CLAUDE-41): {}", info::composer(&a).input().text());
     assert!(info::composer(&a).chips().iter().any(|c| c.context.as_deref().is_some_and(|x| x.contains("> what"))));
+    the_chip_of_the_chat_has_its_own_color(&mut a);
+    key(&mut a, KeyCode::Esc);
+    assert!(!a.agent.view().transcript().on(), "esc: back to the input");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The text of the row of the cursor of the transcript.
+fn cursor_row(a: &App) -> String {
+    a.agent.view().transcript().row_text(a.agent.view().transcript().cursor().0, &a.agent.view().rows(a.agent.threads()))
+}
+
+/// A chip of the chat on the screen has its own color (CLAUDE-41).
+fn the_chip_of_the_chat_has_its_own_color(a: &mut App) {
     let mut term = ratatui::Terminal::new(TestBackend::new(160, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let at = (0..30u16).flat_map(|y| (0..160u16).map(move |x| (x, y))).find(|p| buf[*p].symbol() == "↩").expect("the chip on the screen");
-    assert_eq!(buf[at].bg, info::theme(&a).add, "a chip of the chat has its own color");
-    key(&mut a, KeyCode::Esc);
-    assert!(!a.agent.view().transcript().on(), "esc: back to the input");
-    let _ = fs::remove_dir_all(&root);
+    assert_eq!(buf[at].bg, info::theme(a).add, "a chip of the chat has its own color");
 }
 
 // NOTE-25, NOTE-33: say here puts a chip with the line of the mark in the input; sent alone, it

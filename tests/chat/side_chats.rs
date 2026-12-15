@@ -405,13 +405,19 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     common::until(&mut a, "the answer of the new session of the side chat", |a| asked(a) && answered(a, &side) && a.agent.threads().get(&side).is_some_and(|t| t.session.as_ref().is_some_and(|s| *s != old) && matches!(t.items.iter().last(), Some(Item::Agent(_))))).await;
     assert!(a.agent.link_view().running, "the new agent runs: {:?}", a.agent.link_view().down);
     assert!(info::composer(&a).input().is_empty(), "the question went: {:?}", info::composer(&a).input().text());
-    let forks = record(&root, "mock-forks.json");
-    assert_eq!(forks.last().unwrap()["parent"], old.as_str(), "the side chat forks its own session: {forks:?}");
-    let prompts = record(&root, "mock-prompts.json");
-    let last = prompts.last().unwrap();
-    assert!(last["text"].as_str().is_some_and(|t| t.ends_with("and now")), "the question goes to the new fork: {prompts:?}");
-    assert_eq!(last["mode"], "read-only", "{prompts:?}");
+    the_question_goes_to_a_read_only_fork(&root, &old, "and now");
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The records of the mock agent in `root`: the side chat forked its own session `old`, and the
+/// question `q` went to the new fork, read-only.
+fn the_question_goes_to_a_read_only_fork(root: &Path, old: &str, q: &str) {
+    let forks = record(root, "mock-forks.json");
+    assert_eq!(forks.last().unwrap()["parent"], old, "the side chat forks its own session: {forks:?}");
+    let prompts = record(root, "mock-prompts.json");
+    let last = prompts.last().unwrap();
+    assert!(last["text"].as_str().is_some_and(|t| t.ends_with(q)), "the question goes to the new fork: {prompts:?}");
+    assert_eq!(last["mode"], "read-only", "{prompts:?}");
 }
 
 // ASIDE-24: a new thread ends the side chats of the old one.
