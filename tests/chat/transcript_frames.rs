@@ -63,37 +63,10 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
     let (root, mut a) = chat("r2b-click", 2);
     let _ = draw(&mut a, 140, 40);
     // A thread that comes back from the agent: its items come in a burst, with no fit between.
-    let key = info::key(&a);
-    let at = clock::now();
-    (0..1200).for_each(|i| a.send_at(Msg::agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
+    replay_burst(&mut a, 1200);
     let _ = draw(&mut a, 140, 40);
     a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
-    let mut wrong = Vec::new();
-    for round in 0..12 {
-        let screen = draw(&mut a, 140, 40);
-        let b = body_of(&a);
-        let rows = body_rows(&screen, b);
-        let k = rows.iter().position(|r| r.contains("paragraph")).expect("a row with text");
-        let guesses_before = a.agent.view().rows(a.agent.threads()).len();
-        {
-            // The loop draws again with no message (VIEW-10): a frame of an animation.
-            let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
-            let at = clock::now();
-            term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
-        }
-        a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
-        let (row, _) = a.agent.view().transcript().cursor();
-        let text = a.agent.view().transcript().row_text(row, &a.agent.view().rows(a.agent.threads()));
-        let moved = body_rows(&draw(&mut a, 140, 40), b) != rows;
-        if text.trim() != rows[k].trim() || moved {
-            wrong.push(format!("round {round}: the view moved: {moved}"));
-            wrong.push(format!("round {round}: clicked {:?}, the cursor is on {:?} (rows {guesses_before})", rows[k].trim(), text.trim()));
-        }
-        a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
-        // Back to the input, so that the rows are not frozen for the next round.
-        let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
-        a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
-    }
+    let wrong = click_rounds(&mut a, 140);
     let _ = fs::remove_dir_all(&root);
     assert!(wrong.is_empty(), "{} of 12 clicks:\n{}", wrong.len(), wrong.join("\n"));
 }
@@ -109,34 +82,66 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
     // The user makes the terminal wider: the chat pane has a new width.
     let _ = draw(&mut a, W2, 40);
     a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
+    let wrong = click_rounds(&mut a, W2);
+    let _ = fs::remove_dir_all(&root);
+    assert!(wrong.is_empty(), "{} of 12 clicks:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// Twelve rounds of a click in the transcript on a screen `w` cells wide, each after a frame with
+/// no message: what went wrong in each round.
+fn click_rounds(a: &mut App, w: u16) -> Vec<String> {
     let mut wrong = Vec::new();
     for round in 0..12 {
-        let screen = draw(&mut a, W2, 40);
-        let b = body_of(&a);
+        let screen = draw(a, w, 40);
+        let b = body_of(a);
         let rows = body_rows(&screen, b);
         let k = rows.iter().position(|r| r.contains("paragraph")).expect("a row with text");
         let guesses_before = a.agent.view().rows(a.agent.threads()).len();
-        {
-            // The loop draws again with no message (VIEW-10): a frame of an animation.
-            let mut term = Terminal::new(TestBackend::new(W2, 40)).unwrap();
-            let at = clock::now();
-            term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
-        }
-        a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
-        let (row, _) = a.agent.view().transcript().cursor();
-        let text = a.agent.view().transcript().row_text(row, &a.agent.view().rows(a.agent.threads()));
-        let moved = body_rows(&draw(&mut a, W2, 40), b) != rows;
+        // The loop draws again with no message (VIEW-10): a frame of an animation.
+        let _ = loop_draw(a, clock::now(), w, 40);
+        mouse_at(a, MouseEventKind::Down(MouseButton::Left), b.x + 2, b.y + k as u16);
+        let text = cursor_row(a, 0);
+        let moved = body_rows(&draw(a, w, 40), b) != rows;
         if text.trim() != rows[k].trim() || moved {
             wrong.push(format!("round {round}: the view moved: {moved}"));
             wrong.push(format!("round {round}: clicked {:?}, the cursor is on {:?} (rows {guesses_before})", rows[k].trim(), text.trim()));
         }
-        a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
+        mouse_at(a, MouseEventKind::Up(MouseButton::Left), b.x + 2, b.y + k as u16);
         // Back to the input, so that the rows are not frozen for the next round.
-        let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
-        a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
+        act(a, Pane::Transcript, "input");
     }
-    let _ = fs::remove_dir_all(&root);
-    assert!(wrong.is_empty(), "{} of 12 clicks:\n{}", wrong.len(), wrong.join("\n"));
+    wrong
+}
+
+/// A thread of `n` items that comes back from the agent: the items come in a burst at one
+/// instant, with no fit between.
+fn replay_burst(a: &mut App, n: usize) {
+    let key = info::key(a);
+    let at = clock::now();
+    (0..n).for_each(|i| a.send_at(Msg::agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
+}
+
+/// The first ten characters of `row`, without trailing blanks: the part of the last row that a
+/// drag to its tenth column copies.
+fn first_words(row: &str) -> String {
+    row.chars().take(10).collect::<String>().trim_end().to_string()
+}
+
+/// A mouse event of the `kind` at the cell (`column`, `row`) of the screen.
+fn mouse_at(a: &mut App, kind: MouseEventKind, column: u16, row: u16) {
+    a.on_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
+}
+
+/// The text of the row `below` rows under the cursor of the transcript.
+fn cursor_row(a: &App, below: usize) -> String {
+    let t = a.agent.view().transcript();
+    t.row_text(t.cursor().0 + below, &a.agent.view().rows(a.agent.threads()))
+}
+
+/// The text of each row of the selection of the transcript, without its trailing blanks.
+fn selected_rows(a: &App) -> Option<Vec<String>> {
+    let t = a.agent.view().transcript();
+    t.selection().map(|((r1, _), (r2, _))| (r1..=r2).map(|r| t.row_text(r, &a.agent.view().rows(a.agent.threads())).trim_end().to_string()).collect())
 }
 
 // VIEW-1, MSG-4, BUDGET-1: a frame with no message (VIEW-10) changes nothing that `update` reads:
@@ -175,19 +180,17 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
         let b = body_of(&a);
         let rows = body_rows(&loop_draw(&mut a, at, W2, 40), b);
         let k = rows.iter().position(|r| r.contains("paragraph")).expect("a row with text");
-        let mouse = |a: &mut App, kind: MouseEventKind, row: usize, column: u16| a.on_mouse(MouseEvent { kind, column, row: b.y + row as u16, modifiers: KeyModifiers::NONE });
-        mouse(&mut a, MouseEventKind::Down(MouseButton::Left), k, b.x);
-        mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), k + 2, b.x + 9);
-        let selected = a.agent.view().transcript().selection().map(|((r1, _), (r2, _))| (r1..=r2).map(|r| a.agent.view().transcript().row_text(r, &a.agent.view().rows(a.agent.threads())).trim_end().to_string()).collect::<Vec<_>>());
-        mouse(&mut a, MouseEventKind::Up(MouseButton::Left), k + 2, b.x + 9);
+        let row = |k: usize| b.y + k as u16;
+        mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), b.x, row(k));
+        mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), b.x + 9, row(k + 2));
+        let selected = selected_rows(&a);
+        mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), b.x + 9, row(k + 2));
         let copied: Vec<String> = a.take_clip().unwrap_or_default().lines().map(String::from).collect();
         let want = rows[k..k + 3].to_vec();
-        let first_words = |row: &str| row.chars().take(10).collect::<String>().trim_end().to_string();
         if selected.as_ref() != Some(&want) || copied.len() != 3 || copied[0] != want[0] || copied[2] != first_words(&want[2]) {
             wrong.push(format!("round {round}: dragged over {want:?}, selected {selected:?}, copied {copied:?}"));
         }
-        let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
-        a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
+        act(&mut a, Pane::Transcript, "input");
     }
     let _ = fs::remove_dir_all(&root);
     assert!(wrong.is_empty(), "{} of 6 drags:\n{}", wrong.len(), wrong.join("\n"));
@@ -209,18 +212,13 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     a.focus_on(Focus::Claude);
     draw(&mut a, 160, 40);
     let key = info::key(&a);
-    let at = clock::now();
-    let text = |i: usize| (0..3 + i % 7).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n");
-    (0..1200).for_each(|i| a.send_at(Msg::agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { text(i) } }), at));
+    replay_burst(&mut a, 1200);
     draw(&mut a, 160, 40);
     a.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     (0..8).for_each(|_| act(&mut a, Pane::Transcript, "page_up"));
     act(&mut a, Pane::Transcript, "select");
     (0..3).for_each(|_| act(&mut a, Pane::Transcript, "up"));
-    let cursor = |a: &App| {
-        let (t, rows) = (a.agent.view().transcript(), a.agent.view().rows(a.agent.threads()));
-        format!("{}|{}", t.row_text(t.cursor().0, &rows), t.row_text(t.cursor().0 + 1, &rows))
-    };
+    let cursor = |a: &App| format!("{}|{}", cursor_row(a, 0), cursor_row(a, 1));
     let before = cursor(&a);
     let len = a.agent.view().rows(a.agent.threads()).len();
     act(&mut a, Pane::Global, "toggle_tree");
