@@ -168,7 +168,7 @@ fn a_write_over_a_backup_that_waits_tells_the_writes() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
 
-// WRITE-26, FAIL-7: a backup that waits and that zendo cannot read still stops the write: the file
+// WRITE-26: a backup that waits and that zendo cannot read still stops the write: the file
 // keeps what it holds, and the writes hear that the backup waits.
 #[test]
 fn a_write_over_an_unreadable_backup_that_waits_waits_too() {

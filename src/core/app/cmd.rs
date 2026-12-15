@@ -4,8 +4,8 @@ use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::docs::large::LargeCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::{
-    agent as core_agent, attention, background, base_pick, codex_trust, docs, fonts, link_open,
-    music, pointer, rekey, syntax_ask, tips,
+    agent as core_agent, agent_log, attention, background, base_pick, codex_trust, copies, docs,
+    fonts, link_open, music, pointer, rekey, syntax_ask, tips,
 };
 use crate::docs::disk;
 use crate::setup::config::layers;
@@ -31,8 +31,9 @@ pub enum Cmd {
     LinkOpen(link_open::Cmd),
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
-    /// Add the lines to the log of the repository, `.zendo/agent.log` (TRUST-10).
-    Log(Vec<String>),
+    /// A command of the log of the start for the runtime (COMP-6): add the lines to the log of
+    /// the repository, `.zendo/agent.log` (TRUST-10); only a failure answers (COMMAND-8).
+    AgentLog(agent_log::Cmd),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
     /// asks of its journal, the questions about the checkouts of the forks (FORK-7, FORK-10,
     /// FORK-19, HISTORY-12), what the chat inputs ask: the files of the `@` suggestions, the
@@ -46,8 +47,9 @@ pub enum Cmd {
     Fonts(fonts::Cmd),
     /// A command of the music for the player of the lofi music (COMP-6).
     Music(music::Cmd),
-    /// Put the text on the clipboard of the system.
-    Copy(String),
+    /// A command of the copies for the runtime (COMP-6): put the text on the clipboard of the
+    /// system; only a failure answers (COMMAND-8).
+    Copies(copies::Cmd),
     /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).

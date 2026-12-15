@@ -8,8 +8,12 @@ use crate::core::docs;
 /// to the caller.
 pub(crate) fn docs_update(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Vec<docs::Out> {
     let outs = app.docs.update(msg, app.now);
-    let asks =
-        |o: &docs::Out| matches!(o, docs::Out::Cmd(_) | docs::Out::Do(docs::Cmd::Library(_)));
+    let asks = |o: &docs::Out| {
+        matches!(
+            o,
+            docs::Out::Cmd(_) | docs::Out::Cancel { .. } | docs::Out::Do(docs::Cmd::Library(_))
+        )
+    };
     let (asks, outs): (Vec<_>, Vec<_>) = outs.into_iter().partition(asks);
     let said = |out| files_apply::docs_said(app, cmds, out);
     asks.into_iter().for_each(said);

@@ -683,3 +683,37 @@ fn the_commands_of_the_chat_inputs_keep_their_names() {
         "{opened:?}"
     );
 }
+
+// COMMAND-10, FAIL-8: each guard runs its work as a guarded work, so the hook of a panic leaves
+// the terminal to the loop, which goes on; a panic of a safe command still sends its failure. The
+// test changes no hook of the process.
+#[test]
+fn each_guard_runs_its_work_as_guarded() {
+    use crate::runtime::terminal::Restore;
+    fn depth(_: Cmd, _: &Context) -> Vec<Msg> {
+        vec![Msg::Status(status::Msg::Say(Restore::depth().to_string()))]
+    }
+    let (sink, mut told) = mpsc::unbounded_channel();
+    let mut depths = Vec::new();
+    let ticket = app::Latest::<()>::default().start().0;
+    super::safe(&sink, SafeCmd::Cancel(Task::Step, ticket), |_| {
+        depths.push(Restore::depth())
+    });
+    let structure = Cmd::docs(tree::Cmd::LoadStructure { root: "/r".into() });
+    caught(&sink, &structure, || depths.push(Restore::depth()));
+    let answer = guarded(depth, structure, &Context::default());
+    assert_eq!(depths, [1, 1], "the work of `safe` and of `caught`");
+    assert!(
+        matches!(&answer[..], [Msg::Status(status::Msg::Say(d))] if d == "1"),
+        "{answer:?}"
+    );
+    assert_eq!(Restore::depth(), 0, "no work runs now");
+    super::safe(&sink, SafeCmd::Cancel(Task::Step, ticket), |_| {
+        panic!("a defect in a cancel")
+    });
+    let got = told.try_recv();
+    assert!(
+        matches!(&got, Ok(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "Cancel" && error.contains("a defect in a cancel")),
+        "{got:?}"
+    );
+}

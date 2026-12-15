@@ -1,0 +1,41 @@
+//! The worker of the copies, with tools of the test in the place of the clipboard of the system.
+use super::Copier;
+use crate::core::app::Msg;
+use crate::core::copies;
+use crate::testing::waits;
+use std::sync::mpsc;
+use tokio::sync::mpsc::unbounded_channel;
+use tokio::time;
+
+// PANES-13, COMMAND-8: the worker takes the copies in their order: a copy that comes while the one
+// before it runs waits for it, so the tool gets the last copy last; each answer goes to the sink.
+#[tokio::test]
+async fn the_copies_reach_the_tool_in_their_order() {
+    let (sink, mut answers) = unbounded_channel();
+    let (started, first_runs) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let copier = Copier::start(sink, move |text| {
+        if text == "one" {
+            started.send(()).expect("the test waits");
+            released.recv().expect("the test releases the copy");
+        }
+        vec![Msg::Copies(copies::Msg::Failed {
+            tools: vec![text.to_string()],
+        })]
+    });
+    copier.copy("one".into());
+    first_runs
+        .recv_timeout(waits::WITHIN)
+        .expect("the first copy runs");
+    copier.copy("two".into());
+    release.send(()).unwrap();
+    let mut got = Vec::new();
+    for _ in 0..2 {
+        let answer = time::timeout(waits::WITHIN, answers.recv()).await;
+        match answer {
+            Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) => got.extend(tools),
+            other => panic!("the answer of a copy: {other:?}"),
+        }
+    }
+    assert_eq!(got, ["one", "two"]);
+}

@@ -47,7 +47,7 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
             ask: rekey::Cmd::Write { .. },
             ..
         } => "the write of the config",
-        Cmd::Background(_) | Cmd::Log(_) => "the signals of the quit",
+        Cmd::Background(_) | Cmd::AgentLog(_) => "the signals of the quit",
         _ => "a command",
     })
 }

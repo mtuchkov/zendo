@@ -46,6 +46,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::TabsCancel { session, ticket } => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket))),
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         docs::Out::Cmd(cmd) => cmds.files.push(cmd),
+        docs::Out::Cancel { task, ticket } => cmds.files.push(Cmd::Safe(SafeCmd::Cancel(task, ticket))),
         docs::Out::Large(out) => write_large::told(app, cmds, out),
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each

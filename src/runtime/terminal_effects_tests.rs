@@ -5,7 +5,7 @@ use super::run_to;
 use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
-use crate::core::{attention, fonts};
+use crate::core::{attention, copies, fonts, status};
 use crate::testing::waits;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,30 +16,56 @@ fn names(command: Cmd, _: &Context) -> Vec<Msg> {
     vec![Msg::Wrote { file: Own::State, failure: Some(format!("{command:?}")) }]
 }
 
+/// The one tool of the clipboard of a test: no such program, so the copy answers its failure.
+const NO_TOOLS: [(&str, &[&str]); 1] = [("zendo-no-such-copy-tool", &[])];
+
+/// The context of a test: no tool of the clipboard of the system takes a copy.
+fn context() -> Context {
+    Context { copy_tools: &NO_TOOLS, ..Context::default() }
+}
+
 fn silent() -> bool {
     false
 }
 
 // ASYNC-2: the loop is the one writer of the terminal. The sequence of a copy, an escape
 // sequence and the bell are written when the loop gives the commands of a step, before its
-// next frame; only the tool of the system for the copy runs on a thread of the executor.
+// next frame; only the tool of the system for the copy runs away from it, on the worker of the
+// copies.
 #[tokio::test]
 async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, mut answers) = unbounded_channel();
-    let executor = Executor::start_with(names, Context::default(), results);
+    let executor = Executor::start_with(names, context(), results);
     let mut terminal: Vec<u8> = Vec::new();
-    run_to(&executor, vec![Cmd::Safe(SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into()))), Cmd::Copy("hello world".into()), Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, silent);
+    run_to(&executor, vec![Cmd::Safe(SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into()))), Cmd::Copies(copies::Cmd::Copy("hello world".into())), Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, silent);
     assert_eq!(String::from_utf8_lossy(&terminal), "\x1b[1m\x1b]52;c;aGVsbG8gd29ybGQ=\x07\x07", "written before `run_to` returns");
     let answer = time::timeout(waits::WITHIN, answers.recv()).await;
-    assert!(matches!(&answer, Ok(Some(Msg::Wrote { failure: Some(command), .. })) if command == "Copy(\"hello world\")"), "the tool of the system gets the copy: {answer:?}");
+    assert!(matches!(&answer, Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) if *tools == ["zendo-no-such-copy-tool"]), "the worker of the copies gets the copy: {answer:?}");
     drop(executor);
     assert!(answers.try_recv().is_err(), "no other command went to the executor");
     // Where zendo plays the sound itself, no bell goes to the terminal (ATTN-12).
     let (results, _answers) = unbounded_channel();
-    let executor = Executor::start_with(names, Context::default(), results);
+    let executor = Executor::start_with(names, context(), results);
     let mut terminal: Vec<u8> = Vec::new();
     run_to(&executor, vec![Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, || true);
     assert!(terminal.is_empty());
+}
+
+// COMMAND-10: the bell, which the loop does itself, runs under the guard: a player of the sound
+// that panics sends the failure of the guard, named `Attention`, and the commands after it still
+// go: the copy is written, and its tool goes to the executor.
+#[tokio::test]
+async fn a_bell_whose_player_panics_sends_its_failure_and_the_loop_goes_on() {
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(names, context(), results);
+    let mut terminal: Vec<u8> = Vec::new();
+    let ring = Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring));
+    run_to(&executor, vec![ring, Cmd::Copies(copies::Cmd::Copy("after".into()))], &mut terminal, || panic!("a defect in the player"));
+    assert_eq!(String::from_utf8_lossy(&terminal), "\x1b]52;c;YWZ0ZXI=\x07", "the copy after the bell is written");
+    let failed = time::timeout(waits::WITHIN, answers.recv()).await;
+    assert!(matches!(&failed, Ok(Some(Msg::Status(status::Msg::CommandFailed { command, error }))) if command == "Attention" && error.contains("a defect in the player")), "{failed:?}");
+    let copied = time::timeout(waits::WITHIN, answers.recv()).await;
+    assert!(matches!(&copied, Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) if *tools == ["zendo-no-such-copy-tool"]), "{copied:?}");
 }
 
 // ASYNC-2: no command thread and no helper of the text writes to the terminal: a sequence from

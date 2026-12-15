@@ -3,10 +3,10 @@
 //! runtime come to the component: the component finds the new groups, and the parent finds the
 //! thread of each (COMP-7, COMP-9); the component keeps the list and tells what to signal and what
 //! to say.
+use crate::core::shared::LogFailure;
 use crate::procs::{self, Proc};
 use crate::session::QUIT_AGAIN;
 use std::mem;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 mod view;
@@ -33,9 +33,6 @@ pub struct Background {
     quit_open: bool,
     /// The list of the background processes is open under `⏷` (BG-11).
     open: bool,
-    /// A line of a stop did not go into the log of the agent in this run: the failure showed, and
-    /// no success comes to end it (COMMAND-8, FAIL-1).
-    log_failed: bool,
 }
 
 /// A message of the background processes; the parent gives beside it the time of its step
@@ -57,8 +54,8 @@ pub enum Msg {
     Show(u32),
     /// The runtime did not signal the group: it is not a background process (BG-3).
     Refused { pgid: u32, label: String },
-    /// The line of a stop did not go into the log `file` of the agent, with `error` (COMMAND-8).
-    LogFailed { file: PathBuf, error: String },
+    /// The line of a stop did not go into the log of the agent (COMMAND-8).
+    LogFailed(LogFailure),
     /// The quit: the first one asks while processes run (BG-4).
     /// `ok`: the key of `ok` in the keymap, which the question names (KEYMAP-11).
     Quit { ok: Option<String> },
@@ -92,6 +89,9 @@ pub enum Out {
     Info { key: String, text: String },
     /// A line for the status bar.
     Flash(String),
+    /// The line of a stop did not go into the log of the agent: the parent gives the failure to
+    /// the owner of the log file, which shows it once in a run (COMMAND-8, FAIL-1, COMP-3).
+    LogFailed(LogFailure),
     /// The quit goes on, or stays asked (BG-4).
     MayQuit(bool),
     /// The key answered the question: quit now.
@@ -167,16 +167,7 @@ impl Background {
                 let why = format!("its group {pgid} is not a background process");
                 vec![Out::Flash(format!("zendo did not stop {label}: {why}"))]
             }
-            Msg::LogFailed { file, error } => {
-                let text = format!(
-                    "zendo cannot write the stops into its log {}: {error}",
-                    file.display()
-                );
-                (!mem::replace(&mut self.log_failed, true))
-                    .then_some(Out::Flash(text))
-                    .into_iter()
-                    .collect()
-            }
+            Msg::LogFailed(failure) => vec![Out::LogFailed(failure)],
             Msg::Quit { ok } => self.quit(at, ok),
             Msg::Answer { ok, esc } => self.answer(ok, esc, at),
             Msg::ToggleList => {

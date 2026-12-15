@@ -4,7 +4,6 @@
 //! the root, which the parent gives to `update` beside each message: the component reads no clock
 //! (MSG-3).
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// How long a message shows.
@@ -17,16 +16,6 @@ pub struct Status {
     flash: Option<(String, Instant)>,
     /// The messages that wait for the one that shows to end (ENV-7).
     later: VecDeque<String>,
-    /// The kinds of failure of the commands whose success tells nothing that showed in this run:
-    /// each shows once, as no success comes to end it (COMMAND-8, FAIL-1).
-    shown: Vec<Once>,
-}
-
-/// A kind of failure that shows once in a run (COMMAND-8, FAIL-1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Once {
-    Log,
-    Copy,
 }
 
 /// What the status bar shows of the component (VIEW-1).
@@ -60,12 +49,6 @@ pub enum Msg {
     /// The watch of the folders of the tree did not start, for this reason: the tree walks at its
     /// interval (FAIL-1).
     TreeWatchFailed(String),
-    /// A line of the log of the agent did not go into the log `file`, with `error`: a failure of
-    /// a command whose success tells nothing (COMMAND-8, FAIL-6).
-    LogFailed { file: PathBuf, error: String },
-    /// No tool of the clipboard of the system took a copy: the copy went only to the clipboard of
-    /// the terminal; `tools` are the tools that zendo tried (COMMAND-8, FAIL-6).
-    CopyFailed { tools: Vec<String> },
 }
 
 impl Status {
@@ -100,25 +83,6 @@ impl Status {
                 );
                 self.flash = Some((text, at));
             }
-            Msg::LogFailed { file, error } => {
-                let text = format!("zendo cannot write its log {}: {error}", file.display());
-                self.once(Once::Log, text, at);
-            }
-            Msg::CopyFailed { tools } => {
-                let text = format!(
-                    "the copy went only to the terminal: no clipboard tool took it ({})",
-                    tools.join(", ")
-                );
-                self.once(Once::Copy, text, at);
-            }
-        }
-    }
-
-    /// `text` shows from `at` when no failure of the kind `kind` showed in this run (FAIL-1).
-    fn once(&mut self, kind: Once, text: String, at: Instant) {
-        if !self.shown.contains(&kind) {
-            self.shown.push(kind);
-            self.flash = Some((text, at));
         }
     }
 

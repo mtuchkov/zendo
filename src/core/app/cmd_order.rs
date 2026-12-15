@@ -50,11 +50,11 @@ impl Cmd {
             Cmd::Safe(safe) => safe.in_order(),
             // The answers of the user and the Codex config change in the order of the asks (CMD-33).
             Cmd::Codex(_) => true,
-            // The tool of the clipboard runs on a thread of its own: no write waits behind it, and
-            // its failure comes back to the core (COMMAND-8).
-            Cmd::Copy(_) => false,
+            // The copies go to the worker of the copies, in their order (PANES-13): no write
+            // waits behind a tool of the clipboard, and its failure comes back (COMMAND-8).
+            Cmd::Copies(_) => false,
             // The signals of a quit go out before the program ends.
-            Cmd::Background(_) | Cmd::Log(_) => true,
+            Cmd::Background(_) | Cmd::AgentLog(_) => true,
             // A web address goes to the program of the system beside the writes.
             Cmd::LinkOpen(link_open::Cmd::Open(_)) => false,
             // The comments of a line come from the cache of the highlight: no write changes them.

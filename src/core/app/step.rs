@@ -168,6 +168,8 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Background(msg) => {
             background::background_msg(app, cmds, msg);
         }
+        Msg::Copies(msg) => selection::copies_msg(app, cmds, msg),
+        Msg::AgentLog(msg) => new::agent_log_msg(app, cmds, msg),
         Msg::Lsp(news) => lsp::lsp_news(app, cmds, news),
     }
 }

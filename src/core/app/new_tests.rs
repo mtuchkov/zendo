@@ -195,3 +195,42 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
         "an error turns them off"
     );
 }
+
+// COMMAND-8, FAIL-1, #354: a line of the log of the start that does not go into the log
+// shows after the words that show, and hides none; the words of the start come first.
+#[test]
+fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
+    use crate::core::agent_log;
+    use crate::core::shared::LogFailure;
+    use crate::core::status::{self, FLASH};
+    use std::time::Duration;
+    let mut app = app();
+    let at = app.now;
+    app.status.update(
+        status::Msg::SayEach(vec!["one".into(), "two".into()]),
+        at.instant,
+    );
+    let failure = LogFailure {
+        file: "/repo/.zendo/agent.log".into(),
+        error: "Not a directory".into(),
+    };
+    let cmds = step::update(
+        &mut app,
+        Msg::AgentLog(agent_log::Msg::Failed(failure.clone())),
+        at,
+    );
+    assert!(
+        cmds.iter().all(|c| !matches!(c, Cmd::AgentLog(_))),
+        "{cmds:?}"
+    );
+    let said = |app: &App| app.status.view().said.unwrap_or_default();
+    assert_eq!(said(&app), "one", "the failure hides no words");
+    let mut later = at.instant;
+    let mut shown = Vec::new();
+    for _ in 0..2 {
+        later += FLASH + Duration::from_millis(1);
+        app.status.update(status::Msg::Tick, later);
+        shown.push(said(&app));
+    }
+    assert_eq!(shown, ["two".to_string(), failure.words()]);
+}
