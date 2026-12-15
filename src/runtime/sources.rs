@@ -13,7 +13,7 @@ use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
 use crate::docs::disk::{Look, Seen};
 use crate::docs::tree::{Scan, Scanned};
 use crate::procs;
-use crate::core::{agent, background, board_link, library, status, tree};
+use crate::core::{background, board_link, library, status, tree};
 use std::{process, thread};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -248,7 +248,7 @@ impl BoardEye {
         let now = (journal.stamp(), alive.clone());
         (self.seen.as_ref() != Some(&now)).then(|| {
             self.seen = Some(now);
-            Msg::AgentGroup(agent::Msg::Board(board_link::Msg::Stirred(alive)))
+            Msg::agent(board_link::Msg::Stirred(alive))
         })
     }
 }

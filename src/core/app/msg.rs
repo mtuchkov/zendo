@@ -185,6 +185,12 @@ impl Msg {
     pub fn docs(news: impl Into<docs::News>) -> Self {
         Msg::Docs(news.into())
     }
+
+    /// The message of the root for the agent group: the answer of one of its children, or a
+    /// message of the group itself (COMP-5). The root names only its child, the group (COMP-2).
+    pub fn agent(msg: impl Into<agent::Msg>) -> Self {
+        Msg::AgentGroup(msg.into())
+    }
 }
 
 #[path = "msg_kind.rs"]

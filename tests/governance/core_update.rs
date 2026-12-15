@@ -438,7 +438,13 @@ fn answers_of_the_runtime() -> Vec<String> {
     let named = |text: &str| -> Vec<String> {
         text.match_indices("Msg::").filter(|(at, _)| !text[..*at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')).filter_map(|(at, _)| text[at + 5..].split(|c: char| !c.is_ascii_alphanumeric()).next().map(str::to_string)).collect()
     };
-    let mut names: Vec<String> = files.iter().flat_map(|file| named(&fs::read_to_string(file).unwrap())).filter(|name| variants.contains(name)).collect();
+    // The runtime builds the message of a group of the root with its constructor (#304, #187).
+    let built = |name: String| match name.as_str() {
+        "docs" => "Docs".to_string(),
+        "agent" => "AgentGroup".to_string(),
+        _ => name,
+    };
+    let mut names: Vec<String> = files.iter().flat_map(|file| named(&fs::read_to_string(file).unwrap())).map(built).filter(|name| variants.contains(name)).collect();
     names.sort();
     names.dedup();
     names

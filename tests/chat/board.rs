@@ -693,7 +693,7 @@ fn board_commands(cmds: &[app::Cmd]) -> Vec<&board_link::Cmd> {
 /// it, which runs the steps that follow the state.
 fn board_step(core: &mut app::App, msg: board_link::Msg) -> Vec<app::Cmd> {
     use zendo::core::app::{Msg, step::update};
-    let mut cmds = update(core, Msg::AgentGroup(agent::Msg::Board(msg)), clock::now());
+    let mut cmds = update(core, Msg::agent(msg), clock::now());
     cmds.extend(update(core, Msg::Tick, clock::now()));
     cmds
 }

@@ -202,6 +202,12 @@ impl Cmd {
     pub fn docs(cmd: impl Into<docs::Cmd>) -> Self {
         Cmd::Docs(cmd.into())
     }
+
+    /// The command of the root for the agent group: the command of one of its children, or of
+    /// the group itself (COMP-5). The root names only its child, the group (COMP-2).
+    pub fn agent(cmd: impl Into<core_agent::Cmd>) -> Self {
+        Cmd::AgentGroup(cmd.into())
+    }
 }
 
 #[path = "own_text.rs"]

@@ -261,7 +261,7 @@ fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> Msg {
         Ask::OpenChip { session, ticket, label, path, image } => News::ChipOpened { session, ticket, label, opened: disk::open_chip(&path, image, context.opener) },
         Ask::DroppedFiles { text } => News::Dropped { files: select::dropped_files(&text), text },
     };
-    Msg::AgentGroup(agent::Msg::Chat(core_chat_input::Msg::News(news)))
+    Msg::agent(news)
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.

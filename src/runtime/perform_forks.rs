@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use crate::board::ids;
 use crate::core::app::Msg;
 use crate::core::side_chats::{Cmd as Ask, Told};
-use crate::core::{agent, codex_trust as core_codex_trust, side_chats};
+use crate::core::codex_trust as core_codex_trust;
 use crate::setup::{answers, codex_trust as setup_codex_trust};
 use crate::setup::fonts::recipe;
 use std::{fs, process};
@@ -31,7 +31,7 @@ pub fn perform(ask: Ask, root: &Path) -> Vec<Msg> {
 /// The answer `told` for the side chats, which the root and the agent group give down to them
 /// (COMP-6).
 pub(super) fn told_msg(told: Told) -> Msg {
-    Msg::AgentGroup(agent::Msg::Sides(side_chats::Msg::Told(told)))
+    Msg::agent(told)
 }
 
 /// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,

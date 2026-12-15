@@ -5,6 +5,7 @@
 mod cmd;
 mod reads;
 mod view;
+mod wrap;
 pub use cmd::Cmd;
 
 use crate::core::app::{AgentLink, BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};

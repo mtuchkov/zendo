@@ -1,0 +1,47 @@
+//! The answers and the commands of the children of the agent group as the message and the
+//! command of the group (COMP-5), so that the root names only its child:
+//! `Msg::agent(chat_input::News::..)` (issue #187). Each `impl` is written by hand: the graph of
+//! the app sees an `impl` as an item, not one that a macro writes.
+use super::{Cmd, Msg};
+use crate::core::chat_input::Msg as ChatMsg;
+use crate::core::{board_link, chat_input, side_chats};
+
+impl From<board_link::Msg> for Msg {
+    fn from(msg: board_link::Msg) -> Self {
+        Msg::Board(msg)
+    }
+}
+
+impl From<side_chats::Told> for Msg {
+    fn from(told: side_chats::Told) -> Self {
+        Msg::Sides(side_chats::Msg::Told(told))
+    }
+}
+
+impl From<chat_input::News> for Msg {
+    fn from(news: chat_input::News) -> Self {
+        Msg::Chat(ChatMsg::News(news))
+    }
+}
+
+impl From<board_link::Cmd> for Cmd {
+    fn from(cmd: board_link::Cmd) -> Self {
+        Cmd::Board(cmd)
+    }
+}
+
+impl From<side_chats::Cmd> for Cmd {
+    fn from(cmd: side_chats::Cmd) -> Self {
+        Cmd::Forks(cmd)
+    }
+}
+
+impl From<chat_input::Cmd> for Cmd {
+    fn from(cmd: chat_input::Cmd) -> Self {
+        Cmd::ChatInput(cmd)
+    }
+}
+
+#[cfg(test)]
+#[path = "wrap_tests.rs"]
+mod tests;

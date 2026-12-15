@@ -166,9 +166,7 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
             && told(&state),
         "the state of a first start: {state:?}"
     );
-    let files = failed(Cmd::AgentGroup(agent::Cmd::ChatInput(ChatCmd::ListFiles {
-        session: 2,
-    })));
+    let files = failed(Cmd::agent(ChatCmd::ListFiles { session: 2 }));
     assert!(
         matches!(&files[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::FilesListed { session: 2, files }))), _] if files.is_empty())
             && told(&files),
@@ -192,11 +190,9 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
         ) && told(&recap),
         "{recap:?}"
     );
-    let dropped = failed(Cmd::AgentGroup(agent::Cmd::ChatInput(
-        ChatCmd::DroppedFiles {
-            text: "a.md".into(),
-        },
-    )));
+    let dropped = failed(Cmd::agent(ChatCmd::DroppedFiles {
+        text: "a.md".into(),
+    }));
     assert!(
         matches!(&dropped[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::Dropped { text, files: None }))), _] if text == "a.md")
             && told(&dropped),
@@ -503,7 +499,7 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
         start: 0,
         ticket: 1,
     };
-    let answers = failed(Cmd::AgentGroup(agent::Cmd::Forks(ask)));
+    let answers = failed(Cmd::agent(ask));
     let ended = |m: &Msg| {
         matches!(
             m,
@@ -514,10 +510,10 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
         matches!(&answers[..], [m, Msg::Status(status::Msg::CommandFailed { command, .. })] if ended(m) && command == "Forks"),
         "{answers:?}"
     );
-    let dirty = failed(Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Dirty {
+    let dirty = failed(Cmd::agent(ForkCmd::Dirty {
         dirs: Vec::new(),
         ticket: 2,
-    })));
+    }));
     assert!(
         matches!(
             &dirty[..],
@@ -545,9 +541,7 @@ fn a_failed_look_at_an_edit_of_a_fork_asks_the_user() {
         paths: Vec::new(),
         blind: false,
     };
-    let answers = failed(Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Edit(Box::new(
-        edit,
-    )))));
+    let answers = failed(Cmd::agent(ForkCmd::Edit(Box::new(edit))));
     let asks = |m: &Msg| matches!(m, Msg::AgentGroup(agent::Msg::Sides(Sides::Told(Told::Edit { edit, outside: true }))) if edit.request == 4);
     assert!(
         matches!(&answers[..], [m, Msg::Status(status::Msg::CommandFailed { command, .. })] if asks(m) && command == "Forks"),
@@ -561,18 +555,17 @@ fn a_failed_look_at_an_edit_of_a_fork_asks_the_user() {
 // (CLAUDE-53).
 #[test]
 fn the_commands_of_the_chat_inputs_keep_their_names() {
-    let chat = |ask| Cmd::AgentGroup(agent::Cmd::ChatInput(ask));
     assert_eq!(
-        name_of(&chat(ChatCmd::ListFiles { session: 0 })),
+        name_of(&Cmd::agent(ChatCmd::ListFiles { session: 0 })),
         "ListFiles"
     );
     let text = "a.md".to_string();
     assert_eq!(
-        name_of(&chat(ChatCmd::DroppedFiles { text })),
+        name_of(&Cmd::agent(ChatCmd::DroppedFiles { text })),
         "DroppedFiles"
     );
     let ticket = app::Latest::<()>::default().start().0;
-    let open = chat(ChatCmd::OpenChip {
+    let open = Cmd::agent(ChatCmd::OpenChip {
         session: 1,
         ticket,
         label: "a.md".into(),

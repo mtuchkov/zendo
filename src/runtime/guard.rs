@@ -11,7 +11,7 @@ use super::perform::Context;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
 use crate::agent::api;
 use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, library, rekey, side_chats, status, tree as core_tree, work, writes};
-use crate::core::chat_input::{Msg as ChatMsg, News};
+use crate::core::chat_input::News;
 use crate::core::docs::large::LargeCmd;
 use crate::core::side_chats::ForkEdit;
 use crate::docs::{disk, tree as docs_tree};
@@ -156,7 +156,7 @@ impl Asked {
                 Msg::docs(work::News::Read { rel, ticket, read })
             }
             Asked::Api(question) => Msg::ApiAnswer { question, result: Err(error) },
-            Asked::Chip(session, ticket, label) => Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::ChipOpened { session, ticket, label, opened: disk::Opened::Failed(error) }))),
+            Asked::Chip(session, ticket, label) => Msg::agent(News::ChipOpened { session, ticket, label, opened: disk::Opened::Failed(error) }),
             // The structure file with a reason why it does not read (FAIL-1).
             Asked::Structure => Msg::docs(core_tree::News::Structure(Box::new(StructureNow { structure: Some(Err(error)), ..Default::default() }))),
             other => return (other.empty(error), false),
@@ -175,12 +175,12 @@ impl Asked {
             // A state that does not read is the state of a first start, as `State::load` gives it.
             Asked::State => Msg::StateLoaded(app::Saved { state: Box::new(state::State::unread()), logs: Box::default() }),
             Asked::Hashes(ticket) => Msg::docs(library::News::Marked { ticket, marks: Default::default() }),
-            Asked::Files(session) => Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::FilesListed { session, files: Vec::new() }))),
+            Asked::Files(session) => Msg::agent(News::FilesListed { session, files: Vec::new() }),
             Asked::Folders(parent) => Msg::docs(library::News::Folders { parent, names: Vec::new() }),
             Asked::Recap(auto) => Msg::RecapInput { auto, input: None },
             Asked::Apis => Msg::ApiFound { names: None, hints: None },
             Asked::ApiCheck => Msg::ApiChecked(None),
-            Asked::Dropped(text) => Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::Dropped { text, files: None }))),
+            Asked::Dropped(text) => Msg::agent(News::Dropped { text, files: None }),
             Asked::Titles => Msg::docs(find::News::Titles(Vec::new())),
             // The pane keeps the diff that it shows and asks again for the next input.
             Asked::Diff(key) => Msg::docs(work::News::DiffFailed(key)),
