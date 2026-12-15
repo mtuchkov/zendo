@@ -58,7 +58,11 @@ pub struct ConflictDialog {
 
 impl ConflictDialog {
     pub fn new(mine_valid: bool, disk: Disk) -> Self {
-        Self { mine_valid, disk, phase: Phase::Open }
+        Self {
+            mine_valid,
+            disk,
+            phase: Phase::Open,
+        }
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {

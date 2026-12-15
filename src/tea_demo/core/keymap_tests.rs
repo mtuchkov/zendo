@@ -3,15 +3,28 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::{Action, Binding, Chord, Keymap, Panel};
 
 fn binding(c: char, mods: KeyModifiers, action: Action, label: &str) -> Binding {
-    Binding { chord: Chord { code: KeyCode::Char(c), mods }, action, label: label.to_owned() }
+    Binding {
+        chord: Chord {
+            code: KeyCode::Char(c),
+            mods,
+        },
+        action,
+        label: label.to_owned(),
+    }
 }
 
 fn keymap() -> Keymap {
     Keymap {
         global: vec![binding('c', KeyModifiers::CONTROL, Action::Quit, "ctrl-c")],
         panels: vec![
-            (Panel::Board, binding('q', KeyModifiers::NONE, Action::Quit, "q")),
-            (Panel::Conflict, binding('q', KeyModifiers::NONE, Action::KeepMine, "q")),
+            (
+                Panel::Board,
+                binding('q', KeyModifiers::NONE, Action::Quit, "q"),
+            ),
+            (
+                Panel::Conflict,
+                binding('q', KeyModifiers::NONE, Action::KeepMine, "q"),
+            ),
         ],
     }
 }
@@ -22,10 +35,23 @@ fn the_panel_comes_before_the_global_keymap() {
     // works in each panel; a key with no action gives nothing.
     let keys = keymap();
     let press = |c, mods| KeyEvent::new(KeyCode::Char(c), mods);
-    assert_eq!(keys.action(Panel::Board, &press('q', KeyModifiers::NONE)), Some(Action::Quit));
-    assert_eq!(keys.action(Panel::Conflict, &press('q', KeyModifiers::NONE)), Some(Action::KeepMine));
-    assert_eq!(keys.action(Panel::Notice, &press('q', KeyModifiers::NONE)), None);
-    assert!([Panel::Board, Panel::Conflict, Panel::Notice].iter().all(|p| keys.action(*p, &press('c', KeyModifiers::CONTROL)) == Some(Action::Quit)));
+    assert_eq!(
+        keys.action(Panel::Board, &press('q', KeyModifiers::NONE)),
+        Some(Action::Quit)
+    );
+    assert_eq!(
+        keys.action(Panel::Conflict, &press('q', KeyModifiers::NONE)),
+        Some(Action::KeepMine)
+    );
+    assert_eq!(
+        keys.action(Panel::Notice, &press('q', KeyModifiers::NONE)),
+        None
+    );
+    assert!(
+        [Panel::Board, Panel::Conflict, Panel::Notice]
+            .iter()
+            .all(|p| keys.action(*p, &press('c', KeyModifiers::CONTROL)) == Some(Action::Quit))
+    );
 }
 
 #[test]

@@ -24,7 +24,10 @@ pub const MIN_FIELD: (u16, u16) = (MIN_SIDE * 8, MIN_SIDE * 8 / ROW);
 /// The allowed sides, or `None` when the field is too small for any rectangle.
 pub fn sides(field: Rect) -> Option<Sides> {
     let max = field.width.min(field.height.saturating_mul(ROW)) / 8;
-    (max >= MIN_SIDE).then_some(Sides { width: MIN_SIDE..=max, height: MIN_SIDE / ROW..=max / ROW })
+    (max >= MIN_SIDE).then_some(Sides {
+        width: MIN_SIDE..=max,
+        height: MIN_SIDE / ROW..=max / ROW,
+    })
 }
 
 #[cfg(test)]
