@@ -487,7 +487,7 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 /// The looks at the disk of the record: of the subscriptions and of the `LookAtDisk` commands of
 /// the core, each once. A fact goes to the core only when it is new and not older (SUB-3,
 /// TICKET-1): a subscription to the look that a `LookAtDisk` asked for, as the first full step of
-/// the start asks, tells its fact once, whichever of the two looks first.
+/// a start can ask, tells its fact once, whichever of the two looks first.
 ///
 /// The count makes two assumptions. It fails where one of them does not hold, and the record then
 /// has fewer facts than looks: the assert of the events fails with the updates, and
@@ -500,11 +500,13 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 ///   branches and a subscription of the same number that names all of them.
 /// - No look tells after a look with a higher number: a fact with a lower number does not go
 ///   (`tell_disk`). It fails, for example, where two looks of the core are in flight, each on its
-///   own thread, and the later one tells first, or where a look of the source still holds the
-///   number of the last subscription when a newer look of the core tells first. The scenarios hold
-///   it: a start asks at most one `LookAtDisk`, in a step before the first subscription to the
-///   disk, so the source looks with the same number, and the events ask none. The start of the
-///   events scenario asks none: the look of `init` goes with the commands that `tests::app` drops.
+///   own thread, and the later one tells first, or where the source of the disk still looks with
+///   the number of the subscription that it read before the step that asked a newer look of the
+///   core, and that look tells first. The scenarios hold it: a start asks at most one
+///   `LookAtDisk`, in a step before the first subscription to the disk, so the source looks with
+///   the same number, and the inputs of the events scenario ask none. The start of the events
+///   scenario asks none either: the look of `init` goes with the commands that `tests::app` drops,
+///   and the steps after it name no new path.
 fn looks_of(did: &[Did]) -> usize {
     let subs = did.iter().filter_map(|did| {
         if let Did::Subs(subs) = did {
