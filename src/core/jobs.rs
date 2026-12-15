@@ -39,7 +39,10 @@ pub enum Msg {
 #[derive(Debug)]
 pub enum Out {
     /// The job of the throwaway session `key` ended with its answer.
-    Ended { key: String, job: Box<RecapJob> },
+    Ended {
+        key: String,
+        job: Box<RecapJob>,
+    },
     Recaps(recaps::Out),
     Reviews(reviews::Out),
     Meta(meta::Out),
@@ -50,11 +53,38 @@ impl Jobs {
         match msg {
             Msg::Start(job) => self.job = Some(*job),
             Msg::Text(text) => self.job.iter_mut().for_each(|j| j.buf.push_str(&text)),
-            Msg::Failed(error) => self.job.iter_mut().for_each(|j| j.failed = Some(error.clone())),
-            Msg::Ended(key) => return self.job.take().map(|job| Out::Ended { key, job: Box::new(job) }).into_iter().collect(),
+            Msg::Failed(error) => self
+                .job
+                .iter_mut()
+                .for_each(|j| j.failed = Some(error.clone())),
+            Msg::Ended(key) => {
+                return self
+                    .job
+                    .take()
+                    .map(|job| Out::Ended {
+                        key,
+                        job: Box::new(job),
+                    })
+                    .into_iter()
+                    .collect();
+            }
             Msg::Drop => self.job = None,
-            Msg::Recaps(msg) => return self.recaps.update(msg).into_iter().map(Out::Recaps).collect(),
-            Msg::Reviews(msg) => return self.reviews.update(msg).into_iter().map(Out::Reviews).collect(),
+            Msg::Recaps(msg) => {
+                return self
+                    .recaps
+                    .update(msg)
+                    .into_iter()
+                    .map(Out::Recaps)
+                    .collect();
+            }
+            Msg::Reviews(msg) => {
+                return self
+                    .reviews
+                    .update(msg)
+                    .into_iter()
+                    .map(Out::Reviews)
+                    .collect();
+            }
             Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(Out::Meta).collect(),
         }
         Vec::new()
