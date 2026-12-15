@@ -357,7 +357,7 @@ fn a_streamed_fence_highlights_no_line_in_the_loop() {
     let mut asked = false;
     for text in streamed(40) {
         let (parsed, now) = (highlight::parsed(), clock::now());
-        let mut cmds = a.commands_of(Msg::Agent(zendo_agent::Event::Text { key: key.clone(), text }), now);
+        let mut cmds = a.commands_of(Msg::agent(zendo_agent::Event::Text { key: key.clone(), text }), now);
         let frame = a.commands_of(Msg::Frame, now);
         asked |= frame.iter().any(|c| matches!(c, Cmd::Highlight(_)));
         let _ = cells(&a, &a.decor().lock().unwrap());
@@ -384,7 +384,7 @@ fn a_streamed_message_with_a_rule_first_highlights_no_line_in_the_loop() {
     let events = iter::once("---\n".to_string()).chain((0..40).map(|i| format!("key{i}: \"value {i}\" # a note\n")));
     for text in events {
         let (parsed, now) = (highlight::parsed(), clock::now());
-        let mut cmds = a.commands_of(Msg::Agent(zendo_agent::Event::Text { key: key.clone(), text }), now);
+        let mut cmds = a.commands_of(Msg::agent(zendo_agent::Event::Text { key: key.clone(), text }), now);
         cmds.extend(a.commands_of(Msg::Frame, now));
         let _ = cells(&a, &a.decor().lock().unwrap());
         assert_eq!(highlight::parsed(), parsed, "the loop highlights no line");

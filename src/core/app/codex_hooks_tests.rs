@@ -112,7 +112,7 @@ fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
         .root
         .into_iter()
         .find_map(|c| {
-            if let Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) = c {
+            if let Cmd::Agent(agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) = c {
                 Some(ticket)
             } else {
                 None
@@ -132,7 +132,7 @@ fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
     events::agent_msg(&mut app, &mut cmds, agent::Msg::Sides(told));
     cmds.into_vec()
         .into_iter()
-        .filter(|c| matches!(c, Cmd::AgentGroup(agent::Cmd::Term(_))))
+        .filter(|c| matches!(c, Cmd::Agent(agent::Cmd::Term(_))))
         .collect()
 }
 
@@ -152,7 +152,7 @@ fn put_lines(cmds: Commands) -> Vec<String> {
     cmds.into_vec()
         .into_iter()
         .filter_map(|c| {
-            if let Cmd::AgentGroup(agent::Cmd::Term(TermCmd::Put { command, .. })) = c {
+            if let Cmd::Agent(agent::Cmd::Term(TermCmd::Put { command, .. })) = c {
                 Some(command)
             } else {
                 None

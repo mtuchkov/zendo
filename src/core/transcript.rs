@@ -124,6 +124,8 @@ pub enum Out {
     Open(String),
     /// The answer to the question `request` of the agent; none: cancelled.
     Reply { request: u64, picks: Option<Vec<Pick>> },
+    /// The news came for the thread `key`, whose late turn the chat ended (HANDOFF-6).
+    Late(String),
 }
 
 /// The transcript after the event: the laid rows of a thread follow its items (MODEL-7).
@@ -144,6 +146,9 @@ fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
         Msg::News { key, now } => {
             if let Some(t) = threads.get_mut(&key).filter(|t| t.busy.is_some()) {
                 t.news = Some(now);
+            }
+            if threads.get(&key).is_some_and(|t| t.dropped) {
+                return vec![Out::Late(key)];
             }
         }
         Msg::User { key, text, now } => {

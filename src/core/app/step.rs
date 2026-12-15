@@ -12,7 +12,7 @@ use crate::core::app::{
     music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree, undo,
     unhandled, upgrade, version, wake, watch_limit, work, write_large,
 };
-use crate::core::{docs, link_open as core_link_open, side, ui};
+use crate::core::{agent, docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
 use std::mem;
 
@@ -54,7 +54,8 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && mem::take(&mut app.unfit) {
         fit::fit(app, cmds);
     }
-    let before = matches!(msg, Msg::Agent(_)).then(|| ui::layout(app, Pass::Front));
+    let event = matches!(msg, Msg::Agent(agent::Msg::Event(_)));
+    let before = event.then(|| ui::layout(app, Pass::Front));
     // Each group takes its messages and gives the others back.
     let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_));
     let rest = on_input(app, cmds, msg)
@@ -144,8 +145,6 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         }
         Msg::Resize { width, height } => (app.screen, app.sized) = (Size::new(width, height), true),
         Msg::Keyboard { legacy } => app.keys.legacy = legacy,
-        Msg::Agent(event) => events::on_agent(app, cmds, event),
-        Msg::QuestionNotSent { key, why } => events::question_not_sent(app, cmds, key, &why),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
         Msg::Clipboard {
@@ -174,9 +173,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Syntax(msg) => syntax_question::syntax_msg(app, cmds, msg),
         Msg::Base(msg) => base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => codex_hooks::trust_msg(app, cmds, msg),
-        Msg::RecapInput { auto, input } => {
-            work::recap_input(app, cmds, auto, input.map(|input| *input))
-        }
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
         Msg::Docs(news) => match news {
             docs::News::Large(news) => write_large::answer(app, cmds, news),
@@ -194,7 +190,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::Rekey(msg) => rekey::rekey_msg(app, cmds, msg),
         Msg::StateLoaded(saved) => new::state_loaded(app, cmds, saved),
-        Msg::AgentGroup(msg) => events::agent_msg(app, cmds, msg),
+        Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
         Msg::Tips(msg) => tips::tips_msg(app, cmds, msg),
         Msg::Attention(msg) => attention::attention_msg(app, cmds, msg),
         Msg::Fonts(msg) => {

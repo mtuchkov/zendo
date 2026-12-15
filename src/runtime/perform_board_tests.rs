@@ -44,7 +44,7 @@ fn poll(cursor: &mut Cursor, dir: &Path, ticket: u64) -> Vec<Link> {
     asked
         .into_iter()
         .map(|msg| {
-            if let Msg::AgentGroup(agent::Msg::Board(link)) = msg {
+            if let Msg::Agent(agent::Msg::Board(link)) = msg {
                 link
             } else {
                 panic!("not a message of the board: {msg:?}")

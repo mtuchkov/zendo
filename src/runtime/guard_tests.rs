@@ -5,7 +5,8 @@ use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
 use crate::core::terms_io::TermCmd;
 use crate::core::{
-    agent, app, attention, docs, fonts, library, pointer, status, tabs, tips, tree, work, writes,
+    agent, app, attention, docs, fonts, jobs, library, pointer, recaps, status, tabs, tips, tree,
+    work, writes,
 };
 use crate::docs::disk::Opened;
 use crate::docs::tree::base::AtBase;
@@ -169,23 +170,26 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
     );
     let files = failed(Cmd::agent(ChatCmd::ListFiles { session: 2 }));
     assert!(
-        matches!(&files[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::FilesListed { session: 2, files }))), _] if files.is_empty())
+        matches!(&files[..], [Msg::Agent(agent::Msg::Chat(ChatMsg::News(News::FilesListed { session: 2, files }))), _] if files.is_empty())
             && told(&files),
         "{files:?}"
     );
-    let recap = failed(Cmd::RecapInput {
-        root: "/r".into(),
-        candidates: Vec::new(),
-        auto: true,
-    });
+    let read = || {
+        Cmd::agent(jobs::Cmd::Recaps(recaps::Cmd::Input {
+            candidates: Vec::new(),
+            auto: true,
+        }))
+    };
+    assert_eq!(name_of(&read()), "RecapInput");
+    let recap = failed(read());
     assert!(
         matches!(
             &recap[..],
             [
-                Msg::RecapInput {
+                Msg::Agent(agent::Msg::Jobs(jobs::Msg::Read(recaps::News::Input {
                     auto: true,
                     input: None
-                },
+                }))),
                 _
             ]
         ) && told(&recap),
@@ -195,7 +199,7 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
         text: "a.md".into(),
     }));
     assert!(
-        matches!(&dropped[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::Dropped { text, files: None }))), _] if text == "a.md")
+        matches!(&dropped[..], [Msg::Agent(agent::Msg::Chat(ChatMsg::News(News::Dropped { text, files: None }))), _] if text == "a.md")
             && told(&dropped),
         "{dropped:?}"
     );
@@ -396,7 +400,7 @@ fn the_commands_of_the_link_keep_their_names_and_answer_when_they_panic() {
     .collect();
     assert_eq!(names, ["StartAgent", "Agent", "FindApi", "CheckApi"]);
     let news = |messages: Vec<Msg>| match &messages[..] {
-        [Msg::AgentGroup(agent::Msg::Link(LinkMsg::News(news))), ..] => format!("{news:?}"),
+        [Msg::Agent(agent::Msg::Link(LinkMsg::News(news))), ..] => format!("{news:?}"),
         other => panic!("no news of the link: {other:?}"),
     };
     assert_eq!(
@@ -416,7 +420,7 @@ fn the_commands_of_the_link_keep_their_names_and_answer_when_they_panic() {
     assert_eq!(name_of(&ask), "AskApi");
     let answers = failed(ask);
     assert!(
-        matches!(&answers[..], [Msg::AgentGroup(agent::Msg::Link(LinkMsg::News(LinkNews::Answer { question: Question::Image(_), result: Err(error) })))] if error.contains("a defect in a command")),
+        matches!(&answers[..], [Msg::Agent(agent::Msg::Link(LinkMsg::News(LinkNews::Answer { question: Question::Image(_), result: Err(error) })))] if error.contains("a defect in a command")),
         "{answers:?}"
     );
 }
@@ -602,7 +606,7 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
     let ended = |m: &Msg| {
         matches!(
             m,
-            Msg::AgentGroup(agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 1 })))
+            Msg::Agent(agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 1 })))
         )
     };
     assert!(
@@ -617,7 +621,7 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
         matches!(
             &dirty[..],
             [
-                Msg::AgentGroup(agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 2 }))),
+                Msg::Agent(agent::Msg::Sides(Sides::Told(Told::Failed { ticket: 2 }))),
                 _
             ]
         ),
@@ -641,7 +645,7 @@ fn a_failed_look_at_an_edit_of_a_fork_asks_the_user() {
         blind: false,
     };
     let answers = failed(Cmd::agent(ForkCmd::Edit(Box::new(edit))));
-    let asks = |m: &Msg| matches!(m, Msg::AgentGroup(agent::Msg::Sides(Sides::Told(Told::Edit { edit, outside: true }))) if edit.request == 4);
+    let asks = |m: &Msg| matches!(m, Msg::Agent(agent::Msg::Sides(Sides::Told(Told::Edit { edit, outside: true }))) if edit.request == 4);
     assert!(
         matches!(&answers[..], [m, Msg::Status(status::Msg::CommandFailed { command, .. })] if asks(m) && command == "Forks"),
         "{answers:?}"
@@ -674,7 +678,7 @@ fn the_commands_of_the_chat_inputs_keep_their_names() {
     assert_eq!(name_of(&open), "OpenChip");
     let opened = failed(open);
     assert!(
-        matches!(&opened[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::ChipOpened { session: 1, ticket: t, opened: Opened::Failed(error), .. })))] if *t == ticket && error.contains("a defect in a command")),
+        matches!(&opened[..], [Msg::Agent(agent::Msg::Chat(ChatMsg::News(News::ChipOpened { session: 1, ticket: t, opened: Opened::Failed(error), .. })))] if *t == ticket && error.contains("a defect in a command")),
         "{opened:?}"
     );
 }

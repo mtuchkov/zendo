@@ -7,7 +7,7 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, docs, editor as core_editor, find as core_find, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
 use crate::text::{clipboard, select, shared, windows};
@@ -102,7 +102,6 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 
 /// The commands that read the disk or git.
 fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
-    use crate::docs::disk;
     Ok(match command {
         Cmd::LoadState { root } => {
             let (state, logs) = (state::State::load(&root), logs::load(&root));
@@ -115,10 +114,6 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
-        Cmd::RecapInput { root, candidates, auto } => {
-            let input = disk::recap_input(&root, &context.locks, &candidates, auto, state::hash);
-            vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
-        }
         Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
     })
@@ -151,7 +146,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::AgentGroup(ask) => agent_group(ask, context),
+        Cmd::Agent(ask) => agent_group(ask, context),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
         other => return Err(Box::new(other)),
@@ -239,7 +234,23 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<Msg> {
         agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context)],
         agent::Cmd::Link(ask) => link(ask).into_iter().collect(),
+        agent::Cmd::Jobs(ask) => vec![jobs(ask, context)],
     }
+}
+
+/// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
+/// The answer is the news of the recaps in the message of the group (COMP-6).
+fn jobs(ask: core_jobs::Cmd, context: &Context) -> Msg {
+    use crate::core::recaps::{Cmd as Ask, News};
+    use crate::core::shared::RecapInput;
+    let news = match ask {
+        core_jobs::Cmd::Recaps(Ask::Input { candidates, auto }) => {
+            let read = docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, state::hash);
+            let input = read.map(|docs_disk::RecapInput { rel, text, head, commit }| Box::new(RecapInput { rel, text, head, commit }));
+            News::Input { auto, input }
+        }
+    };
+    Msg::agent(core_jobs::Msg::Read(news))
 }
 
 /// A command of the link: the services took the start of the agent and the commands for it; the

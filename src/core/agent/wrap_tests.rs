@@ -6,11 +6,11 @@ use crate::core::agent::{Cmd, Msg};
 use crate::core::board_link::BoardAsk;
 use crate::core::chat_input::{Msg as ChatMsg, News};
 use crate::core::terms_io::TermCmd;
-use crate::core::{board_link, chat_input, link, side_chats, terms_io};
+use crate::core::{board_link, chat_input, jobs, link, recaps, side_chats, terms_io};
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
-// inputs, the news of the terminals and the news of the link become the message of the group for
-// that child.
+// inputs, the news of the terminals, the news of the link and the message of the jobs become the
+// message of the group for that child.
 #[test]
 fn the_answers_of_each_child_become_the_message_of_the_group() {
     assert!(matches!(
@@ -42,6 +42,17 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
     assert!(matches!(
         Msg::from(link::News::ApiChecked(None)),
         Msg::Link(link::Msg::News(link::News::ApiChecked(None)))
+    ));
+    let none = recaps::News::Input {
+        auto: true,
+        input: None,
+    };
+    assert!(matches!(
+        Msg::from(jobs::Msg::Read(none)),
+        Msg::Jobs(jobs::Msg::Read(recaps::News::Input {
+            auto: true,
+            input: None
+        }))
     ));
 }
 
@@ -80,5 +91,13 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
     assert!(matches!(
         Cmd::from(started),
         Cmd::Link(link::Cmd::StartAgent { .. })
+    ));
+    let read = jobs::Cmd::Recaps(recaps::Cmd::Input {
+        candidates: Vec::new(),
+        auto: false,
+    });
+    assert!(matches!(
+        Cmd::from(read),
+        Cmd::Jobs(jobs::Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))
     ));
 }

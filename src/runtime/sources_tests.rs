@@ -492,7 +492,7 @@ fn the_board_source_tells_the_board_link_through_the_agent_group() {
     let told = eye.look(&watch);
     let link = |msg: &agent::Msg| matches!(msg, agent::Msg::Board(board_link::Msg::Stirred(alive)) if alive.is_empty());
     assert!(
-        matches!(&told, Some(Msg::AgentGroup(msg)) if link(msg)),
+        matches!(&told, Some(Msg::Agent(msg)) if link(msg)),
         "the first look tells the journal: {told:?}"
     );
     assert!(eye.look(&watch).is_none(), "nothing changed: no message");

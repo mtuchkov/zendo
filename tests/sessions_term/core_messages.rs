@@ -184,7 +184,7 @@ fn the_first_frame_does_not_wait() {
     let asks = |want: fn(&Cmd) -> bool| first.iter().any(want);
     assert!(asks(|c| matches!(c, Cmd::LoadState { .. })), "the saved state: {first:?}");
     assert!(asks(|c| matches!(c, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the documents: {first:?}");
-    assert!(asks(|c| matches!(c, Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::StartAgent { .. })))), "the agent: {first:?}");
+    assert!(asks(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::StartAgent { .. })))), "the agent: {first:?}");
     let frame = |core: &mut Core, at| {
         let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
         step::update(core, Msg::Resize { width: 140, height: 30 }, at);
@@ -260,8 +260,8 @@ fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(M
     log.extend("more".chars().enumerate().map(|(i, c)| (key(KeyCode::Char(c)), after(200 + 50 * i as u64))));
     log.push((Msg::Tick, after(2500)));
     log.push((key(KeyCode::Esc), after(2600)));
-    log.push((Msg::Agent(Event::Ready { agent: "mock".into(), can_load: false, can_image: false, can_fork: false }), after(2700)));
-    log.push((Msg::Agent(Event::Text { key: core_app::session_key(0), text: "an answer".into() }), after(2800)));
+    log.push((Msg::agent(Event::Ready { agent: "mock".into(), can_load: false, can_image: false, can_fork: false }), after(2700)));
+    log.push((Msg::agent(Event::Text { key: core_app::session_key(0), text: "an answer".into() }), after(2800)));
     log.push((Msg::Tick, after(9000)));
     log
 }
@@ -654,7 +654,7 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
     assert!(app.agent.threads()[key.as_str()].busy.is_some(), "the question is on its way");
-    app.send(Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() });
+    app.send(Msg::agent(core_agent::Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }));
     let thread = &app.agent.threads()[key.as_str()];
     assert!(thread.busy.is_none(), "the turn ended");
     let error = thread.items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
@@ -665,7 +665,7 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
 
 /// The notes that the question of the commands `cmds` reads, which the gate waits for.
 fn reads_of(cmds: &[core_app::Cmd]) -> Vec<PathBuf> {
-    cmds.iter().find_map(|c| if let core_app::Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { reads, .. }))) = c { Some(reads.clone()) } else { None }).expect("a question goes")
+    cmds.iter().find_map(|c| if let core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { reads, .. }))) = c { Some(reads.clone()) } else { None }).expect("a question goes")
 }
 
 // COMMAND-7 (S72-9): a follow-up question about the same note, after an edit, names the note that
@@ -708,8 +708,8 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     }
     let key = info::key(&app);
     assert_eq!(app.agent.threads()[key.as_str()].queue.len(), 1, "the second question waits in the queue");
-    let cmds = app.commands_of(Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }, clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, core_app::Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { .. }))))), "{cmds:?}");
+    let cmds = app.commands_of(Msg::agent(core_agent::Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }), clock::now());
+    assert!(!cmds.iter().any(|c| matches!(c, core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { .. }))))), "{cmds:?}");
     assert_eq!(info::composer(&app).input().text(), "first question\nsecond question");
     let error = app.agent.threads()[key.as_str()].items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
     assert!(error.contains("the questions after it"), "{error}");
@@ -729,7 +729,7 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
     assert_eq!(key, core_app::session_key(2));
-    app.send(Msg::QuestionNotSent { key, why: "2026-11-18-a.md: no room".into() });
+    app.send(Msg::agent(core_agent::Msg::QuestionNotSent { key, why: "2026-11-18-a.md: no room".into() }));
     assert_eq!(info::composer(&app).input().text(), "a question", "the input of session 2");
     app.switch_session(0);
     assert_eq!(info::composer(&app).input().text(), "", "the input of session 0");

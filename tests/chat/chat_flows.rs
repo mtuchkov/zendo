@@ -388,7 +388,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     let name = a.agent.link_view().name.unwrap_or_default().to_string();
     a.agent_msg(agent::Msg::Link(link::Msg::Ready { name, images: false, fork: true }));
     a.alone(|app, cmds| app_chat::attach_pasted_image(app, cmds, png));
-    let asked = a.waiting().iter().any(|c| matches!(c, Cmd::AgentGroup(agent::Cmd::Link(_))));
+    let asked = a.waiting().iter().any(|c| matches!(c, Cmd::Agent(agent::Cmd::Link(_))));
     assert!(!asked, "no question without images: {:?}", a.waiting());
     assert!(info::composer(&a).input().text().ends_with("⟦Image #1⟧ "), "{}", info::composer(&a).input().text());
     let _ = fs::remove_dir_all(&root);

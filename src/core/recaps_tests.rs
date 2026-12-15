@@ -1,8 +1,22 @@
 //! The recaps without an app (COMP-4).
-use super::{AUTO_PER_HOUR, AUTO_REST, Duration, IDLE, Instant, Msg, Out, RecapInput, Recaps};
+use super::{
+    AUTO_PER_HOUR, AUTO_REST, Cmd, Duration, IDLE, Instant, Msg, News, Out, RecapInput, Recaps,
+};
+
+/// The input of a recap that the runtime read, or none.
+fn news(auto: bool, input: Option<RecapInput>) -> News {
+    News::Input {
+        auto,
+        input: input.map(Box::new),
+    }
+}
 
 fn input(rel: &str) -> RecapInput {
-    RecapInput { rel: rel.into(), text: "text".into(), ..RecapInput::default() }
+    RecapInput {
+        rel: rel.into(),
+        text: "text".into(),
+        ..RecapInput::default()
+    }
 }
 
 // COMP-4, WORK-9: a recap on request waits once, also while it is the job of the agent, goes
@@ -11,19 +25,69 @@ fn input(rel: &str) -> RecapInput {
 #[test]
 fn a_recap_on_request_waits_once_and_goes_first() {
     let (mut r, t0) = (Recaps::default(), Instant::now());
-    let ask = |rel: &str| Msg::Ask { rel: rel.into(), in_work: false, offline: false };
-    assert_eq!(r.update(Msg::Ask { rel: "a.md".into(), in_work: false, offline: true }), [Out::Flash("offline: start zendo without --offline to use {agent}".into())]);
+    let ask = |rel: &str| Msg::Ask {
+        rel: rel.into(),
+        in_work: false,
+        offline: false,
+    };
+    assert_eq!(
+        r.update(Msg::Ask {
+            rel: "a.md".into(),
+            in_work: false,
+            offline: true
+        }),
+        [Out::Flash(
+            "offline: start zendo without --offline to use {agent}".into()
+        )]
+    );
     assert_eq!(r.update(ask("a.md")), [Out::Asked]);
-    assert_eq!(r.update(ask("a.md")), [Out::Flash("the recap is on its way".into())]);
-    let in_work = Msg::Ask { rel: "b.md".into(), in_work: true, offline: false };
-    assert_eq!(r.update(in_work), [Out::Flash("the recap is on its way".into())], "the job of the agent");
+    assert_eq!(
+        r.update(ask("a.md")),
+        [Out::Flash("the recap is on its way".into())]
+    );
+    let in_work = Msg::Ask {
+        rel: "b.md".into(),
+        in_work: true,
+        offline: false,
+    };
+    assert_eq!(
+        r.update(in_work),
+        [Out::Flash("the recap is on its way".into())],
+        "the job of the agent"
+    );
     assert!(!r.waits("b.md"));
-    assert_eq!(r.update(Msg::Next(t0)), [Out::Read { candidates: vec![("a.md".into(), None)], auto: false }]);
+    assert_eq!(
+        r.update(Msg::Next(t0)),
+        [Out::Do(Cmd::Input {
+            candidates: vec![("a.md".into(), None)],
+            auto: false
+        })]
+    );
     assert!(r.reads() && r.waits("a.md"));
-    assert_eq!(r.update(Msg::Read { auto: false, input: Some(input("a.md")), free: false, now: t0 }), []);
-    assert!(!r.reads() && r.waits("a.md"), "the agent had no time: it waits again");
+    assert_eq!(
+        r.update(Msg::Read {
+            news: news(false, Some(input("a.md"))),
+            free: false,
+            now: t0
+        }),
+        []
+    );
+    assert!(
+        !r.reads() && r.waits("a.md"),
+        "the agent had no time: it waits again"
+    );
     r.update(Msg::Next(t0));
-    assert_eq!(r.update(Msg::Read { auto: false, input: Some(input("a.md")), free: true, now: t0 }), [Out::Start { input: input("a.md"), auto: false }]);
+    assert_eq!(
+        r.update(Msg::Read {
+            news: news(false, Some(input("a.md"))),
+            free: true,
+            now: t0
+        }),
+        [Out::Start {
+            input: input("a.md"),
+            auto: false
+        }]
+    );
 }
 
 // COMP-4, ADR 0008, WORK-2, WORK-10: an automatic recap waits until the user is idle, rests after
@@ -37,14 +101,36 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
     let later = t0 + IDLE;
     assert_eq!(r.update(Msg::Next(later)), [Out::Auto]);
     assert_eq!(r.update(Msg::Auto(vec![])), [], "no file");
-    assert_eq!(r.update(Msg::Auto(vec![("a.md".into(), None)])), [Out::Read { candidates: vec![("a.md".into(), None)], auto: true }]);
-    assert_eq!(r.update(Msg::Read { auto: true, input: None, free: true, now: later }), [], "no file needs one");
+    assert_eq!(
+        r.update(Msg::Auto(vec![("a.md".into(), None)])),
+        [Out::Do(Cmd::Input {
+            candidates: vec![("a.md".into(), None)],
+            auto: true
+        })]
+    );
+    assert_eq!(
+        r.update(Msg::Read {
+            news: news(true, None),
+            free: true,
+            now: later
+        }),
+        [],
+        "no file needs one"
+    );
     assert_eq!(r.update(Msg::Next(later)), [], "the rest after no file");
-    assert_eq!(r.update(Msg::Next(later + AUTO_REST)), [Out::Auto], "the rest ends");
+    assert_eq!(
+        r.update(Msg::Next(later + AUTO_REST)),
+        [Out::Auto],
+        "the rest ends"
+    );
     r.update(Msg::Stir);
     for _ in 0..AUTO_PER_HOUR {
         r.update(Msg::Auto(vec![("a.md".into(), None)]));
-        r.update(Msg::Read { auto: true, input: Some(input("a.md")), free: true, now: later });
+        r.update(Msg::Read {
+            news: news(true, Some(input("a.md"))),
+            free: true,
+            now: later,
+        });
     }
     assert_eq!(r.update(Msg::Next(later)), [], "the hour is full");
     assert_eq!(r.auto_at(later), Some(later + Duration::from_secs(3600)));
@@ -54,9 +140,28 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
 #[test]
 fn the_answer_is_the_recap() {
     let mut r = Recaps::default();
-    let done = |answer: &str, failed: Option<&str>| Msg::Done { rel: "a.md".into(), answer: answer.into(), failed: failed.map(str::to_string), of_hash: "h".into(), of_text: "t".into(), auto: true };
-    assert_eq!(r.update(done(" - one\n", None)), [Out::Keep { rel: "a.md".into(), text: "- one".into(), of_hash: "h".into(), of_text: "t".into(), auto: true }]);
-    assert_eq!(r.update(done("", Some("down\nmore"))), [Out::Flash("recap failed: down".into())]);
+    let done = |answer: &str, failed: Option<&str>| Msg::Done {
+        rel: "a.md".into(),
+        answer: answer.into(),
+        failed: failed.map(str::to_string),
+        of_hash: "h".into(),
+        of_text: "t".into(),
+        auto: true,
+    };
+    assert_eq!(
+        r.update(done(" - one\n", None)),
+        [Out::Keep {
+            rel: "a.md".into(),
+            text: "- one".into(),
+            of_hash: "h".into(),
+            of_text: "t".into(),
+            auto: true
+        }]
+    );
+    assert_eq!(
+        r.update(done("", Some("down\nmore"))),
+        [Out::Flash("recap failed: down".into())]
+    );
     assert_eq!(r.update(done("", None)), []);
 }
 
@@ -68,7 +173,30 @@ fn auto_recaps_off_keep_the_recap_on_request() {
     assert_eq!(r.update(Msg::AutoOff), []);
     assert_eq!(r.update(Msg::Next(t0 + IDLE)), [], "idle, but off");
     assert_eq!(r.auto_at(t0), None);
-    assert_eq!(r.update(Msg::Ask { rel: "a.md".into(), in_work: false, offline: false }), [Out::Asked]);
-    assert_eq!(r.update(Msg::Next(t0)), [Out::Read { candidates: vec![("a.md".into(), None)], auto: false }]);
-    assert_eq!(r.update(Msg::Read { auto: false, input: Some(input("a.md")), free: true, now: t0 }), [Out::Start { input: input("a.md"), auto: false }]);
+    assert_eq!(
+        r.update(Msg::Ask {
+            rel: "a.md".into(),
+            in_work: false,
+            offline: false
+        }),
+        [Out::Asked]
+    );
+    assert_eq!(
+        r.update(Msg::Next(t0)),
+        [Out::Do(Cmd::Input {
+            candidates: vec![("a.md".into(), None)],
+            auto: false
+        })]
+    );
+    assert_eq!(
+        r.update(Msg::Read {
+            news: news(false, Some(input("a.md"))),
+            free: true,
+            now: t0
+        }),
+        [Out::Start {
+            input: input("a.md"),
+            auto: false
+        }]
+    );
 }

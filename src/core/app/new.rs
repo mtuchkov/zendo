@@ -129,6 +129,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
     let codex_config = codex.map(|home| codex_trust::config_of(&cfg.agent_env.vars, home));
+    let root = cfg.root.clone();
     let terminals = Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
     let mut app = App {
         identity,
@@ -143,7 +144,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         music: Music::from_config(user),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
-        agent: Agent::of(name_model, naming_off, terminals),
+        agent: Agent::of(name_model, naming_off, terminals, root),
         start_waits: NOTES | DISK,
         machine: Facts { version, dates, plain_past: None, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
         screen: Size::new(80, 24),

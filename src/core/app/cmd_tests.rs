@@ -26,7 +26,7 @@ fn the_command_of_the_agent_group_is_a_command_of_the_root() {
     let text = "a.md".to_string();
     assert!(matches!(
         Cmd::agent(chat_input::Cmd::DroppedFiles { text }),
-        Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. }))
+        Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. }))
     ));
     let dirty = side_chats::Cmd::Dirty {
         dirs: Vec::new(),
@@ -34,15 +34,15 @@ fn the_command_of_the_agent_group_is_a_command_of_the_root() {
     };
     assert!(matches!(
         Cmd::agent(agent::Cmd::Forks(dirty)),
-        Cmd::AgentGroup(agent::Cmd::Forks(side_chats::Cmd::Dirty { ticket: 5, .. }))
+        Cmd::Agent(agent::Cmd::Forks(side_chats::Cmd::Dirty { ticket: 5, .. }))
     ));
     assert!(matches!(
         Cmd::agent(TermCmd::StopAll),
-        Cmd::AgentGroup(agent::Cmd::Term(TermCmd::StopAll))
+        Cmd::Agent(agent::Cmd::Term(TermCmd::StopAll))
     ));
     let forget = AgentCmd::Forget { key: "k".into() };
     assert!(matches!(
         Cmd::agent(link::Cmd::Agent(forget)),
-        Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::Agent(AgentCmd::Forget { .. })))
+        Cmd::Agent(agent::Cmd::Link(link::Cmd::Agent(AgentCmd::Forget { .. })))
     ));
 }

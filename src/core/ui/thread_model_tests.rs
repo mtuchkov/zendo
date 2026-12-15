@@ -180,7 +180,7 @@ fn the_frame_after_an_event_lays_the_window_of_the_thread() {
     let events = [crate_agent::Event::Text { key: k.clone(), text: " and **more** text at the end".into() }, tool(ToolState::Running), tool(ToolState::Done), crate_agent::Event::Text { key: k.clone(), text: "A new message.".into() }];
     for (n, event) in events.into_iter().enumerate() {
         let before = app.agent.threads()[&k].laid().work();
-        step::update(&mut app, app::Msg::Agent(event), at);
+        step::update(&mut app, app::Msg::agent(event), at);
         assert_eq!(app.agent.threads()[&k].laid().work().laid, before.laid, "event {n} lays nothing");
         step::update(&mut app, app::Msg::Frame, at);
         let th = &app.agent.threads()[&k];
@@ -219,7 +219,7 @@ fn a_draw_leaves_the_model_of_the_chat_as_it_was() {
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
     (0..30).for_each(|_| key(&mut app, KeyCode::Up, KeyModifiers::NONE));
     (0..4).for_each(|_| key(&mut app, KeyCode::Down, KeyModifiers::SHIFT));
-    step::update(&mut app, app::Msg::Agent(crate_agent::Event::Text { key: k.clone(), text: "\n\nnew rows below".into() }), at);
+    step::update(&mut app, app::Msg::agent(crate_agent::Event::Text { key: k.clone(), text: "\n\nnew rows below".into() }), at);
     step::update(&mut app, app::Msg::Frame, at);
     for round in 0..3 {
         let before = chat_state(&app);
@@ -249,7 +249,7 @@ fn a_draw_lays_no_item() {
     let (mut app, at) = long_app(300);
     let k = info::key(&app);
     step::update(&mut app, app::Msg::Tick, at);
-    step::update(&mut app, app::Msg::Agent(crate_agent::Event::Error { key: Some(k.clone()), text: "Oops".into() }), at);
+    step::update(&mut app, app::Msg::agent(crate_agent::Event::Error { key: Some(k.clone()), text: "Oops".into() }), at);
     let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
     let before = chat_state(&app);
     super::probe::draw(&mut term, &app, at);
@@ -268,7 +268,7 @@ fn cells(term: &ratatui::Terminal<TestBackend>, rect: Rect) -> String {
 
 /// An event of the agent for the app, with the frame after it, as the loop sends them (MSG-8).
 fn event_and_frame(app: &mut App, event: crate_agent::Event, at: At) {
-    step::update(app, app::Msg::Agent(event), at);
+    step::update(app, app::Msg::agent(event), at);
     step::update(app, app::Msg::Frame, at);
 }
 
@@ -342,7 +342,7 @@ fn the_session_view_that_waits_shows_the_status_of_the_turn() {
     assert!(screen_text(&term).contains(" thinking · "), "the turn runs:\n{}", screen_text(&term));
     // A step that starts leaves the layout as it was: it skips the fit.
     let tool = crate_agent::Event::Tool { key: k.clone(), id: "x".into(), title: "make".into(), kind: "execute".into(), state: ToolState::Running, info: Default::default() };
-    step::update(&mut app, app::Msg::Agent(tool), at);
+    step::update(&mut app, app::Msg::agent(tool), at);
     step::update(&mut app, app::Msg::Frame, at);
     assert!(ui::layout(&app, editor::Pass::Front).base == ui::Base::Hold, "the session view waits");
     super::probe::draw(&mut term, &app, at);

@@ -48,7 +48,7 @@ fn next(messages: &mpsc::Receiver<Msg>, what: &str) -> Option<Link> {
         .recv_timeout(WITHIN)
         .unwrap_or_else(|_| panic!("not within {WITHIN:?}: {what}"))
     {
-        Msg::AgentGroup(agent::Msg::Board(link)) => Some(link),
+        Msg::Agent(agent::Msg::Board(link)) => Some(link),
         Msg::Status(status::Msg::CommandFailed { command, error }) => {
             assert!(
                 command == "Board" && error.contains("a defect in the journal"),

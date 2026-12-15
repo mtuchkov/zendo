@@ -82,8 +82,8 @@ fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
     for step in 0..60u64 {
         let at = after(start, 100 + step * 120);
         let event = || Event::Text { key: key.clone(), text: format!("streamed {step} {}\n\n", "more ".repeat(40)) };
-        a.send_at(Msg::Agent(event()), at);
-        b.send_at(Msg::Agent(event()), at);
+        a.send_at(Msg::agent(event()), at);
+        b.send_at(Msg::agent(event()), at);
         let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
         if sa != sb {
             let row = sa.iter().zip(&sb).position(|(x, y)| x != y).unwrap();
@@ -139,9 +139,9 @@ enum Do {
 
 fn msg_of(a: &App, what: &Do, key: &str) -> Option<Msg> {
     Some(match what {
-        Do::Text(t) => Msg::Agent(Event::Text { key: key.into(), text: (*t).into() }),
-        Do::Tool(id, state) => Msg::Agent(Event::Tool { key: key.into(), id: (*id).into(), title: format!("run {id}"), kind: "execute".into(), state: *state, info: Default::default() }),
-        Do::TurnEnd => Msg::Agent(Event::TurnEnd { key: key.into(), stop: "end_turn".into() }),
+        Do::Text(t) => Msg::agent(Event::Text { key: key.into(), text: (*t).into() }),
+        Do::Tool(id, state) => Msg::agent(Event::Tool { key: key.into(), id: (*id).into(), title: format!("run {id}"), kind: "execute".into(), state: *state, info: Default::default() }),
+        Do::TurnEnd => Msg::agent(Event::TurnEnd { key: key.into(), stop: "end_turn".into() }),
         Do::Act(pane, name) => {
             let k = a.keys.keys_of(*pane, name).first().unwrap_or_else(|| panic!("no key for {name}")).first;
             Msg::Key(KeyEvent::new(k.code, rekey::mods(k)))

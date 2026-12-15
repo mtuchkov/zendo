@@ -3,6 +3,7 @@
 //! ASIDE-7, ASIDE-9, FORK-1, FORK-6, FORK-11).
 
 use crate::board::ids;
+use std::path::{Path, PathBuf};
 
 /// The boundary that goes with the first question of a side chat (ASIDE-3).
 pub const BOUNDARY: &str = "This is a side conversation, not the main thread. The history before this message is context \
@@ -37,6 +38,11 @@ pub fn is_side(key: &str) -> bool {
 /// The thread key of the fork with the zendo session id `id` (FORK-1).
 pub fn fork_key(id: usize) -> String {
     format!("(fork {})", ids::show(id))
+}
+
+/// The worktree of the fork with the zendo session id `id`, in the repository `root` (FORK-10).
+pub fn fork_tree(root: &Path, id: usize) -> PathBuf {
+    root.join(".worktrees").join(ids::show(id))
 }
 
 /// The zendo session id of the fork of the thread key `key`.

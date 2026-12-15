@@ -174,8 +174,6 @@ src/core/hold.rs
 src/core/hold_tests.rs
 src/core/images.rs
 src/core/images_tests.rs
-src/core/jobs.rs
-src/core/jobs_tests.rs
 src/core/key_seq.rs
 src/core/key_seq_tests.rs
 src/core/lsp.rs
@@ -199,8 +197,6 @@ src/core/nav/hover_tests.rs
 src/core/nav/occ.rs
 src/core/nav/occ_tests.rs
 src/core/nav_tests.rs
-src/core/recaps.rs
-src/core/recaps_tests.rs
 src/core/reviews.rs
 src/core/reviews_tests.rs
 src/core/shared/chip_text.rs

@@ -127,7 +127,7 @@ fn blocking_read(command: Cmd, _: &Context) -> Vec<Msg> {
                 failure: Some("read".into()),
             }]
         }
-        Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::CheckApi(_))) => {
+        Cmd::Agent(core_agent::Cmd::Link(link::Cmd::CheckApi(_))) => {
             vec![Msg::agent(link::News::ApiChecked(None))]
         }
         other => panic!("not a command of the test: {other:?}"),
@@ -156,9 +156,9 @@ async fn a_blocking_call_does_not_hold_the_executor() {
     assert!(
         matches!(
             first,
-            Ok(Some(Msg::AgentGroup(core_agent::Msg::Link(
-                link::Msg::News(link::News::ApiChecked(None))
-            ))))
+            Ok(Some(Msg::Agent(core_agent::Msg::Link(link::Msg::News(
+                link::News::ApiChecked(None)
+            )))))
         ),
         "the answer of the agent comes first: {first:?}"
     );

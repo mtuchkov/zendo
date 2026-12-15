@@ -62,7 +62,7 @@ Chosen: the 13 programs, faster than 3 for one test, plus `lsp_end_all` alone: u
 
 **The grouping of `Msg` and `Cmd`.** Issue #177 groups the variants by their kind: `Input`, `Disk`,
 `Service`. This milestone groups them by the component that owns them, as `Msg::Lsp`,
-`docs::Msg::Large`, `Cmd::AgentGroup(agent::Cmd::Term(..))` and `Cmd::Docs(docs::Cmd::Find(..))`
+`docs::Msg::Large`, `Cmd::Agent(agent::Cmd::Term(..))` and `Cmd::Docs(docs::Cmd::Find(..))`
 already do. The message of a parent wraps the
 message of its child (COMP-5), so a group by kind would have to be split again for issue #160. The
 grouping by owner applies ADR 0028.

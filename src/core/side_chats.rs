@@ -29,7 +29,8 @@ mod names;
 mod tabs;
 pub use forks::{Cmd, ForkEdit, Told};
 pub use names::{
-    BOUNDARY, fork_boundary, fork_id, fork_key, is_side, is_tab, side_key, strip_fork, strip_side,
+    BOUNDARY, fork_boundary, fork_id, fork_key, fork_tree, is_side, is_tab, side_key, strip_fork,
+    strip_side,
 };
 
 /// One tab of the second row: a side chat or a fork.
@@ -173,6 +174,8 @@ pub enum Msg {
     AskEdit(Box<ForkEdit>),
     /// The answer of the runtime about the checkouts of the forks (COMP-6).
     Told(Told),
+    /// An event of the agent came for the thread `key`: it is late when its side chat is closed.
+    Late(String),
 }
 
 /// What the side chats tell their parent.
@@ -230,6 +233,9 @@ pub enum Out {
     Failed {
         ticket: u64,
     },
+    /// The event of the thread `key` came after the user closed its side chat: it does not show,
+    /// and the agent gets *no* to each of its requests (ASIDE-2, ASIDE-4).
+    Late(String),
 }
 
 impl SideChats {
@@ -274,6 +280,9 @@ impl SideChats {
             Msg::AskDirty { dirs, ticket } => Some(Out::Ask(Cmd::Dirty { dirs, ticket })),
             Msg::AskEdit(edit) => Some(Out::Ask(Cmd::Edit(edit))),
             Msg::Told(told) => Some(forks::told(told)),
+            Msg::Late(key) => {
+                (is_side(&key) && self.session_of(&key).is_none()).then_some(Out::Late(key))
+            }
             Msg::Press { what, at } => self
                 .confirm
                 .take()

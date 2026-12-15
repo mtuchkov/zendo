@@ -135,13 +135,13 @@ impl Driver {
                 }
             };
             // The facts of the terminals for the quit come at once, not through the inbox.
-            if matches!(command, Cmd::AgentGroup(agent::Cmd::Term(TermCmd::Tell))) {
+            if matches!(command, Cmd::Agent(agent::Cmd::Term(TermCmd::Tell))) {
                 let told = self.services.tell_terms();
                 waiting.extend(step::update(&mut self.app, told, at));
                 continue;
             }
             // An ask of the board is done at once, in place of the journal worker (ADR 0021).
-            if let Cmd::AgentGroup(agent::Cmd::Board(ask)) = command {
+            if let Cmd::Agent(agent::Cmd::Board(ask)) = command {
                 let answers = self.journal.batch(vec![ask]);
                 waiting.extend(answers.into_iter().flat_map(|msg| step::update(&mut self.app, msg, at)));
                 continue;
@@ -149,7 +149,7 @@ impl Driver {
             let Some(command) = self.services.take(command) else { continue };
             // A question to the light model takes its time: its answer comes later, as in the
             // program, and the step that asked does not wait (REKEY-4).
-            if matches!(command, Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::AskApi { .. } | link::Cmd::CheckApi(_))) | Cmd::Rekey { ask: rekey::Cmd::Ask { .. }, .. } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))) {
+            if matches!(command, Cmd::Agent(agent::Cmd::Link(link::Cmd::AskApi { .. } | link::Cmd::CheckApi(_))) | Cmd::Rekey { ask: rekey::Cmd::Ask { .. }, .. } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))) {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
                 thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
                 continue;
@@ -218,7 +218,7 @@ impl Driver {
     }
 
     pub fn on_agent(&mut self, event: Event) {
-        self.send(Msg::Agent(event));
+        self.send(Msg::agent(event));
     }
 
     /// A tick; what the find service has comes first, as the loop takes it. The events of the

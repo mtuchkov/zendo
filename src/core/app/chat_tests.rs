@@ -134,8 +134,7 @@ fn the_cancel_of_an_older_open_of_a_chip_goes_first() {
     click(&mut app, &mut cmds, "@/repo/a.md");
     click(&mut app, &mut cmds, "@/repo/a.md");
     let first = cmds.into_vec();
-    let [Cmd::AgentGroup(agent::Cmd::ChatInput(ChatCmd::OpenChip { ticket, .. }))] = &first[..]
-    else {
+    let [Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { ticket, .. }))] = &first[..] else {
         panic!("the chip asks for its file: {first:?}")
     };
     let ticket = *ticket;
@@ -144,7 +143,7 @@ fn the_cancel_of_an_older_open_of_a_chip_goes_first() {
     click(&mut app, &mut cmds, "@/repo/b.md");
     let second = cmds.into_vec();
     assert!(
-        matches!(&second[..], [Cmd::Cancel(Task::Chip(0), old), Cmd::AgentGroup(agent::Cmd::ChatInput(ChatCmd::OpenChip { session: 0, .. }))] if *old == ticket),
+        matches!(&second[..], [Cmd::Cancel(Task::Chip(0), old), Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { session: 0, .. }))] if *old == ticket),
         "{second:?}"
     );
 }

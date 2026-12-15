@@ -39,7 +39,7 @@ fn a_fork_number_skips_the_worktrees_that_are_there() {
     let d = dir("number");
     std_fs::create_dir_all(d.join(".worktrees/2-1")).unwrap();
     let told = perform(Ask::Number { parent: 2, start: 1, ticket: 9 }, &d);
-    let number = |m: &Msg| matches!(m, Msg::AgentGroup(agent::Msg::Sides(side_chats::Msg::Told(Told::Number { n: Some(2), ticket: 9 }))));
+    let number = |m: &Msg| matches!(m, Msg::Agent(agent::Msg::Sides(side_chats::Msg::Told(Told::Number { n: Some(2), ticket: 9 }))));
     assert!(matches!(told.as_slice(), [m] if number(m)), "{told:?}");
     let _ = std_fs::remove_dir_all(&d);
 }

@@ -4,7 +4,7 @@ use super::{
     title,
 };
 use crate::core::app::{Commands, chat, cmd, events, info, work};
-use crate::core::recaps::{Msg as RecapsMsg, Out as RecapsOut};
+use crate::core::recaps::Msg as RecapsMsg;
 use crate::core::{agent, app, jobs, meta as core_meta, reviews};
 use std::path::Path;
 
@@ -34,50 +34,21 @@ pub fn recap_now(app: &mut App, cmds: &mut Commands) {
     );
 }
 
-/// What the recaps tell the root: start the agent, find the files, read the input, ask the agent,
-/// keep the recap (COMP-3).
-pub(crate) fn recaps_said(app: &mut App, cmds: &mut Commands, out: RecapsOut) {
-    match out {
-        RecapsOut::Asked => {
-            chat::ensure_agent(app, cmds);
-            app.state.show_recap = true;
-            info::flash(app, "writing a recap");
-        }
-        RecapsOut::Auto => {
-            let candidates = auto_candidates(app);
-            events::agent_msg(
-                app,
-                cmds,
-                agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Auto(candidates))),
-            );
-        }
-        // The runtime reads the file and git; the recap starts when the input comes.
-        RecapsOut::Read { candidates, auto } => cmds.push(app::Cmd::RecapInput {
-            root: app.cfg.root.clone(),
-            candidates,
-            auto,
-        }),
-        RecapsOut::Start { input, auto } => start_recap(app, cmds, input, auto),
-        RecapsOut::Keep {
-            rel,
-            text,
-            of_hash,
-            of_text,
-            auto,
-        } => keep_recap(
-            app,
-            cmds,
-            rel,
-            Recap {
-                text,
-                of_hash,
-                of_text,
-                at: app.now.local,
-                auto,
-            },
-        ),
-        RecapsOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),
-    }
+/// The recap of the file waits: the agent has to run, and the recap shows when it comes.
+pub(crate) fn recap_asked(app: &mut App, cmds: &mut Commands) {
+    chat::ensure_agent(app, cmds);
+    app.state.show_recap = true;
+    info::flash(app, "writing a recap");
+}
+
+/// The recaps ask for the files for an automatic recap.
+pub(crate) fn recap_auto(app: &mut App, cmds: &mut Commands) {
+    let candidates = auto_candidates(app);
+    events::agent_msg(
+        app,
+        cmds,
+        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Auto(candidates))),
+    );
 }
 
 fn agent_idle(app: &App) -> bool {
@@ -173,30 +144,8 @@ pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     );
 }
 
-/// The input of a recap came: the recap starts, when the agent still has time for it.
-pub(crate) fn recap_input(
-    app: &mut App,
-    cmds: &mut Commands,
-    auto: bool,
-    input: Option<RecapInput>,
-) {
-    // The input that comes ends the read: the agent is free when it runs and has no job.
-    let link = app.agent.link_view();
-    let free = link.running && link.ready && app.agent.jobs().job().is_none();
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Read {
-            auto,
-            input,
-            free,
-            now: app.now.instant,
-        })),
-    );
-}
-
 /// Ask the agent for the recap of `input`.
-fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput, auto: bool) {
+pub(crate) fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput, auto: bool) {
     let prompt = recap_prompt(&app.cfg.root.join(&input.rel), &input);
     let key = format!("{RECAP_PREFIX}{}", input.rel);
     events::agent_msg(
@@ -223,9 +172,25 @@ fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput, auto: bool
     );
 }
 
-/// Keep the recap of `rel`, and say that it is ready.
-fn keep_recap(app: &mut App, cmds: &mut Commands, rel: String, recap: Recap) {
-    app.state.file(&rel).recap = Some(recap);
+/// Keep `text` as the recap of `rel`, of the text `of_text` with the hash `of_hash`, and say that
+/// it is ready.
+pub(crate) fn keep_recap(
+    app: &mut App,
+    cmds: &mut Commands,
+    rel: String,
+    text: String,
+    of_hash: String,
+    of_text: String,
+    auto: bool,
+) {
+    let at = app.now.local;
+    app.state.file(&rel).recap = Some(Recap {
+        text,
+        of_hash,
+        of_text,
+        at,
+        auto,
+    });
     cmd::save_state(app, cmds);
     let title = app
         .docs
@@ -234,11 +199,6 @@ fn keep_recap(app: &mut App, cmds: &mut Commands, rel: String, recap: Recap) {
         .find(|(path, _)| info::rel(app, path) == rel)
         .map_or(rel, |(_, title)| title);
     info::flash(app, format!("recap ready: {title}"));
-}
-
-/// The turn of a job ended in the throwaway session `key`: the jobs give it back.
-pub(crate) fn recap_done(app: &mut App, cmds: &mut Commands, key: String) {
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Ended(key)));
 }
 
 /// The job of a throwaway session ended: its answer goes to the part that asked.

@@ -193,7 +193,7 @@ async fn a_program_that_does_not_start_says_so() {
 /// The slot and the error of a program that did not start, as the news of the terminals in the
 /// message of the agent group (COMP-6).
 fn failed(msg: &Option<Msg>) -> Option<(usize, &str)> {
-    let Some(Msg::AgentGroup(agent::Msg::TermIo(terms_io::Msg::News(news)))) = msg else {
+    let Some(Msg::Agent(agent::Msg::TermIo(terms_io::Msg::News(news)))) = msg else {
         return None;
     };
     let terms_io::News::Failed { n, error } = news else {

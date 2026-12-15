@@ -4,10 +4,12 @@
 //! images that the name model writes. They send each other out-messages, so they have one parent
 //! below the root.
 mod cmd;
+mod event;
 mod reads;
 mod view;
 mod wrap;
 pub use cmd::Cmd;
+pub use event::Heard;
 
 use crate::core::app::{BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};
 use crate::agent;
@@ -54,6 +56,9 @@ pub struct Agent {
     jobs: Jobs,
     /// The side chats and the forks of the agent sessions, the second row of tabs (ASIDE, FORK).
     sides: SideChats,
+    /// The root of the repository: the files that the agent names are from it (ACT-6), and the
+    /// worktrees of the forks are in it (FORK-10).
+    root: PathBuf,
 }
 
 /// A message of the agent group: the message of one child (COMP-5).
@@ -69,8 +74,6 @@ pub enum Msg {
     Titles(titles::Msg),
     View(ViewMsg),
     TermIo(terms_io::Msg),
-    /// The slash commands of the agent, for the chat inputs.
-    Commands(Vec<agent::Command>),
     Jobs(jobs::Msg),
     Sides(side_chats::Msg),
     /// The drafts of the chat inputs: their load, the look at their changes, their save.
@@ -80,6 +83,11 @@ pub enum Msg {
     Input { session: usize, msg: ComposerMsg },
     Edit { session: usize, msg: EditMsg },
     Window { session: usize, msg: window::Msg },
+    /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
+    Event(agent::Event),
+    /// The question of the thread `key` did not go to the agent: the write of a note that it
+    /// reads failed, for the reason `why`, which names the note (COMMAND-7).
+    QuestionNotSent { key: String, why: String },
 }
 
 /// What the agent group tells the root.
@@ -144,6 +152,8 @@ pub enum Out {
     TermsAsk(Cmd),
     /// A command of a child of the group for the runtime, which the root wraps (COMP-6).
     Ask(Cmd),
+    /// What the group heard from the agent that the root does with the data of the root (COMP-3).
+    Heard(Heard),
 }
 
 /// What the choice of a terminal tells the root: what to show, and a command, which goes on as a
@@ -182,10 +192,10 @@ fn term_io_said(o: terms_io::Out) -> Out {
 }
 
 impl Agent {
-    /// The agent group of a run, with its terminals and a link that names sessions with
-    /// `name_model`; with `naming_off` nothing names (PROFILE-14).
-    pub fn of(name_model: Option<String>, naming_off: bool, cli: Terminals) -> Agent {
-        Agent { link: AgentLink::with_name_model(name_model, naming_off), cli, ..Agent::default() }
+    /// The agent group of a run in the repository `root`, with its terminals and a link that
+    /// names sessions with `name_model`; with `naming_off` nothing names (PROFILE-14).
+    pub fn of(name_model: Option<String>, naming_off: bool, cli: Terminals, root: PathBuf) -> Agent {
+        Agent { link: AgentLink::with_name_model(name_model, naming_off), cli, root, ..Agent::default() }
     }
 
     /// The threads, for a unit test that builds a thread with chosen items; not in the program.
@@ -230,16 +240,20 @@ impl Agent {
                 told.into_iter().for_each(|o| self.transcript_said(o, now, out));
                 out.extend(said.into_iter().map(Out::View));
             }
-            Msg::Commands(list) => self.chat_msg(ChatMsg::Commands(list), out),
             Msg::Edit { session, msg } => self.chat_msg(ChatMsg::Edit { session, msg }, out),
             Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, out),
             Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, out),
             Msg::Chat(msg) => self.chat_msg(msg, out),
-            Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
+            Msg::Jobs(msg) => self.jobs.update(msg, now).into_iter().for_each(|o| self.job_said(o, now, out)),
             Msg::Sides(msg) => self.sides_msg(msg, now, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg, now).into_iter().map(term_io_said)),
+            Msg::Event(e) => event::event(self, e, now, out),
+            // The root says so in the thread and ends its turn between the reads of the thread: it
+            // writes the error with the name of the profile, and the end of a turn moves the forks
+            // and the editor (COMMAND-7).
+            Msg::QuestionNotSent { key, why } => out.push(Out::Heard(Heard::NotSent { key, why })),
         }
     }
 
@@ -290,6 +304,8 @@ impl Agent {
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
             link::Out::Titled { opened, old, answer } => out.push(Out::Titled { opened, old, answer }),
             link::Out::ImageAnswer { path, answer } => self.route(Msg::Images(images::Msg::Answer { path, answer }), now, out),
+            // The jobs start a recap only while the agent is up (WORK-9).
+            link::Out::Up(up) => self.route(Msg::Jobs(jobs::Msg::AgentUp(up)), now, out),
         }
     }
 

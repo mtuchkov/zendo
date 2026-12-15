@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use super::executor::Perform;
 use super::perform::Context;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
-use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, library, link, rekey, side_chats, status, tree as core_tree, work, writes};
+use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, jobs, library, link, recaps, rekey, side_chats, status, tree as core_tree, work, writes};
 use crate::core::chat_input::News;
 use crate::core::docs::large::LargeCmd;
 use crate::core::side_chats::ForkEdit;
@@ -103,26 +103,26 @@ impl Asked {
             Cmd::SetConfig { setting, .. } => Asked::Config(setting.clone()),
             Cmd::Rekey { ask: rekey::Cmd::Write { word, .. }, .. } => Asked::Keys(word.clone()),
             Cmd::Rekey { ask: rekey::Cmd::Ask { generation, .. }, .. } => Asked::Hint(*generation),
-            Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::AskApi { question, .. })) => Asked::Api(question.clone()),
+            Cmd::Agent(agent::Cmd::Link(link::Cmd::AskApi { question, .. })) => Asked::Api(question.clone()),
             Cmd::ReadClipboard { into } => Asked::Clipboard(*into),
-            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { session, ticket, label, .. })) => Asked::Chip(*session, *ticket, label.clone()),
+            Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { session, ticket, label, .. })) => Asked::Chip(*session, *ticket, label.clone()),
             Cmd::LoadState { .. } => Asked::State,
             Cmd::Docs(docs::Cmd::Tree(core_tree::Cmd::LoadStructure { .. })) => Asked::Structure,
             Cmd::Docs(docs::Cmd::Library(library::Cmd::HashFiles { ticket, .. })) => Asked::Hashes(*ticket),
-            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { session })) => Asked::Files(*session),
+            Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { session })) => Asked::Files(*session),
             Cmd::Docs(docs::Cmd::Library(library::Cmd::ListFolders { parent, .. })) => Asked::Folders(parent.clone()),
             Cmd::Base(ask) => Asked::Base(ask.clone()),
-            Cmd::RecapInput { auto, .. } => Asked::Recap(*auto),
-            Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::FindApi(_))) => Asked::Apis,
-            Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::CheckApi(_))) => Asked::ApiCheck,
-            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { text })) => Asked::Dropped(text.clone()),
+            Cmd::Agent(agent::Cmd::Jobs(jobs::Cmd::Recaps(recaps::Cmd::Input { auto, .. }))) => Asked::Recap(*auto),
+            Cmd::Agent(agent::Cmd::Link(link::Cmd::FindApi(_))) => Asked::Apis,
+            Cmd::Agent(agent::Cmd::Link(link::Cmd::CheckApi(_))) => Asked::ApiCheck,
+            Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { text })) => Asked::Dropped(text.clone()),
             Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { .. })) => Asked::Titles,
             Cmd::Docs(docs::Cmd::Tree(core_tree::Cmd::ScanTree(scan))) => Asked::Scan(scan.clone()),
             Cmd::Docs(docs::Cmd::Work(work::Cmd::Diff(ask))) => Asked::Diff(ask.key),
             Cmd::Docs(docs::Cmd::Work(work::Cmd::Read { rel, ticket, .. })) => Asked::Head(rel.clone(), *ticket),
             Cmd::Large(command) => Asked::Large(command.clone()),
-            Cmd::AgentGroup(agent::Cmd::Forks(side_chats::Cmd::Number { ticket, .. } | side_chats::Cmd::Dirty { ticket, .. })) => Asked::Forks(*ticket),
-            Cmd::AgentGroup(agent::Cmd::Forks(side_chats::Cmd::Edit(edit))) => Asked::ForkEdit(edit.clone()),
+            Cmd::Agent(agent::Cmd::Forks(side_chats::Cmd::Number { ticket, .. } | side_chats::Cmd::Dirty { ticket, .. })) => Asked::Forks(*ticket),
+            Cmd::Agent(agent::Cmd::Forks(side_chats::Cmd::Edit(edit))) => Asked::ForkEdit(edit.clone()),
             _ => Asked::Nothing,
         }
     }
@@ -181,7 +181,7 @@ impl Asked {
             Asked::Hashes(ticket) => Msg::docs(library::News::Marked { ticket, marks: Default::default() }),
             Asked::Files(session) => Msg::agent(News::FilesListed { session, files: Vec::new() }),
             Asked::Folders(parent) => Msg::docs(library::News::Folders { parent, names: Vec::new() }),
-            Asked::Recap(auto) => Msg::RecapInput { auto, input: None },
+            Asked::Recap(auto) => Msg::agent(jobs::Msg::Read(recaps::News::Input { auto, input: None })),
             Asked::Apis => Msg::agent(link::News::ApiFound { names: None, hints: None }),
             Asked::ApiCheck => Msg::agent(link::News::ApiChecked(None)),
             Asked::Dropped(text) => Msg::agent(News::Dropped { text, files: None }),
@@ -223,11 +223,14 @@ fn name_of(command: &Cmd) -> String {
     let _ = match command {
         // The commands of the chat inputs keep the names that they had before the agent group:
         // `ListFiles`, `OpenChip` and `DroppedFiles`.
-        Cmd::AgentGroup(agent::Cmd::ChatInput(inner)) => write!(name, "{inner:?}"),
+        Cmd::Agent(agent::Cmd::ChatInput(inner)) => write!(name, "{inner:?}"),
         // The commands of the link keep the names that they had before the agent group:
         // `StartAgent`, `Agent`, `FindApi`, `CheckApi` and `AskApi`.
-        Cmd::AgentGroup(agent::Cmd::Link(inner)) => write!(name, "{inner:?}"),
-        Cmd::AgentGroup(inner) => write!(name, "{inner:?}"),
+        Cmd::Agent(agent::Cmd::Link(inner)) => write!(name, "{inner:?}"),
+        // The read of the input of a recap keeps the name of the command that it was before the
+        // agent group.
+        Cmd::Agent(agent::Cmd::Jobs(jobs::Cmd::Recaps(recaps::Cmd::Input { .. }))) => name.write_str("RecapInput"),
+        Cmd::Agent(inner) => write!(name, "{inner:?}"),
         // The question to the light model about the lost changes of a backup keeps the name of
         // the command that it was before the backups asked it.
         Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. })) => write!(name, "AskApi"),

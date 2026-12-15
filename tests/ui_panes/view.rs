@@ -54,7 +54,7 @@ fn long_document(name: &str) -> (PathBuf, Driver) {
     };
     (0..600).for_each(|i| {
         a.send_at(
-            Msg::Agent(agent::Event::Replay {
+            Msg::agent(agent::Event::Replay {
                 key: thread.clone(),
                 user: i % 2 == 0,
                 text: if i % 2 == 0 {
@@ -327,7 +327,7 @@ fn visit(
     let thread = info::key(core);
     step::update(
         core,
-        Msg::Agent(agent::Event::Text {
+        Msg::agent(agent::Event::Text {
             key: thread,
             text: "an answer of the agent".into(),
         }),

@@ -12,11 +12,10 @@ use crate::{agent, board};
 fn to_agent(cmds: &[Cmd]) -> Vec<String> {
     cmds.iter()
         .filter_map(|c| match c {
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Fork {
-                key,
-                ..
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Fork {
+                key, ..
             }))) => Some(format!("F {key}")),
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
                 text,
                 ..
             }))) => Some(text.clone()),
@@ -68,12 +67,22 @@ fn a_board_message_waits_behind_the_first_question_of_a_fork() {
         id: "f".into(),
         resumed: false,
     };
-    sent.extend(step::run(&mut app, |app, cmds| events::on_agent(app, cmds, copied)).1);
+    sent.extend(
+        step::run(&mut app, |app, cmds| {
+            events::agent_msg(app, cmds, core_agent::Msg::Event(copied))
+        })
+        .1,
+    );
     let ended = agent::Event::TurnEnd {
         key: key.clone(),
         stop: "end_turn".into(),
     };
-    sent.extend(step::run(&mut app, |app, cmds| events::on_agent(app, cmds, ended)).1);
+    sent.extend(
+        step::run(&mut app, |app, cmds| {
+            events::agent_msg(app, cmds, core_agent::Msg::Event(ended))
+        })
+        .1,
+    );
     let asked = to_agent(&sent);
     assert_eq!(asked.len(), 3, "{asked:#?}");
     assert_eq!(asked[0], format!("F {key}"), "one fork");

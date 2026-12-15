@@ -246,7 +246,7 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
     // The end comes at a time of the messages, and each frame is drawn 1 s after it: the shade
     // does not depend on the clock.
     let at = a.now();
-    a.send_at(app::Msg::Agent(Event::TurnEnd { key: key.clone(), stop: "end_turn".into() }), at);
+    a.send_at(app::Msg::agent(Event::TurnEnd { key: key.clone(), stop: "end_turn".into() }), at);
     let peak = at.instant + Duration::from_secs(1);
     // A frame of the loop first: the frame at a fixed time draws in the size that it has.
     frame(&mut a, 160, 40);

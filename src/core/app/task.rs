@@ -48,7 +48,7 @@ impl Cmd {
             Cmd::LinkOpen(
                 link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
             ) => Some((Task::Link, *ticket)),
-            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip {
+            Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip {
                 session,
                 ticket,
                 ..

@@ -88,7 +88,7 @@ async fn an_action_waits_for_the_work_that_it_started() {
     a.drawn_at(t0 + Duration::from_millis(20));
     assert!(waits(&a, Pane::Chat, "send").is_empty(), "the move does not end the wait");
     let end = agent::Event::TurnEnd { key: moved, stop: "end_turn".into() };
-    a.send_at(app::Msg::Agent(end), clock::at(t0 + Duration::from_millis(1400)));
+    a.send_at(app::Msg::agent(end), clock::at(t0 + Duration::from_millis(1400)));
     a.drawn_at(t0 + Duration::from_millis(1500));
     assert_eq!(waits(&a, Pane::Chat, "send"), [Some(1500)], "the time after the answer");
     let _ = fs::remove_dir_all(&root);

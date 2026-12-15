@@ -145,7 +145,7 @@ fn a_frame_during_a_replay_costs_a_bounded_part() {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
     let mut term = term();
-    let replay = |app: &mut App, user: bool, text: String| step::update(app, Msg::Agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
+    let replay = |app: &mut App, user: bool, text: String| step::update(app, Msg::agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
     for batch in 0..6 {
         let items = work(&mut app, |app| {
             for i in (0..250).map(|i| batch * 250 + i) {
@@ -277,7 +277,7 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
     // The rows that the thread gets wait below the frozen rows (PANES-53): the frozen rows have
     // sums of their own.
     let (key, rows) = (info::key(&app), rows_len(&app));
-    step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key, text: "\n\nOne more paragraph.\n\nAnd another.".into() }), at);
+    step::update(&mut app, Msg::agent(crate_agent::Event::Text { key, text: "\n\nOne more paragraph.\n\nAnd another.".into() }), at);
     frame(&mut app, at);
     let new = drawn(&app, at).2;
     tick(&mut app, at);
@@ -331,7 +331,7 @@ fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
     // Short messages: the window holds several items, and the count of each is a guess.
     for i in 0..12 {
         let (user, text) = if i % 2 == 0 { (true, user_text(i)) } else { (false, format!("Answer {i}.")) };
-        step::update(&mut app, Msg::Agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
+        step::update(&mut app, Msg::agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
     }
     frame(&mut app, at);
     let laid = app.agent.threads()[&key].laid();
@@ -396,7 +396,7 @@ fn context_app(n: usize) -> (App, At) {
     let context = "The note is not saved yet. Its text:\n".to_string() + &"A line of the note that went with the question as its context.\n".repeat(190);
     for i in 0..n {
         let (user, text) = if i % 2 == 0 { (true, format!("{context}Question: what about part {i}?")) } else { (false, format!("Answer {i}.")) };
-        step::update(&mut app, Msg::Agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
+        step::update(&mut app, Msg::agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
     }
     (app, at)
 }
@@ -498,7 +498,7 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     };
     let (start, selected) = (anchor(&app), selection::transcript_text(&mut app));
     (0..40).for_each(|_| tick(&mut app, at));
-    step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key, text: "\n\nOne more paragraph.".into() }), at);
+    step::update(&mut app, Msg::agent(crate_agent::Event::Text { key, text: "\n\nOne more paragraph.".into() }), at);
     let msg = core_agent::Msg::View(ViewMsg::Refreeze(Refreeze::End));
     step::run(&mut app, |a, c| events::agent_msg(a, c, msg));
     tick(&mut app, at);
@@ -518,7 +518,7 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
         let key = info::key(&app);
         press(&mut app, KeyCode::Char('x'), at);
         for i in 0..fronts {
-            step::update(&mut app, Msg::Agent(crate_agent::Event::Session { key: key.clone(), id: format!("earlier-{i}"), resumed: true }), at);
+            step::update(&mut app, Msg::agent(crate_agent::Event::Session { key: key.clone(), id: format!("earlier-{i}"), resumed: true }), at);
             tick(&mut app, at);
         }
         (0..10).for_each(|_| press(&mut app, KeyCode::PageUp, at));
@@ -635,7 +635,7 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
     let key = info::key(&app);
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
-    let stream = |app: &mut App, text: &str| step::update(app, Msg::Agent(crate_agent::Event::Text { key: key.clone(), text: text.into() }), at);
+    let stream = |app: &mut App, text: &str| step::update(app, Msg::agent(crate_agent::Event::Text { key: key.clone(), text: text.into() }), at);
     stream(&mut app, "\n\nFirst new paragraph.");
     frame(&mut app, at);
     let new = drawn(&app, at).2;
@@ -670,7 +670,7 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
         tick(&mut app, at);
         assert_eq!(cursor_text(&app), cursor, "cycle {cycle} with the focus away");
         if cycle % 10 == 5 {
-            step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key: key.clone(), text: " more".into() }), at);
+            step::update(&mut app, Msg::agent(crate_agent::Event::Text { key: key.clone(), text: " more".into() }), at);
             frame(&mut app, at);
             screen(&app, at);
         }
@@ -768,7 +768,7 @@ fn a_pane_that_shows_the_transcript_again_shows_the_end() {
     view(&mut app, ViewMsg::Hide);
     tick(&mut app, at);
     for i in 0..6 {
-        step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key: key.clone(), text: format!("\n\nnew paragraph {i} {}", "word ".repeat(80)) }), at);
+        step::update(&mut app, Msg::agent(crate_agent::Event::Text { key: key.clone(), text: format!("\n\nnew paragraph {i} {}", "word ".repeat(80)) }), at);
     }
     tick(&mut app, at);
     view(&mut app, ViewMsg::Show);

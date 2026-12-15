@@ -680,7 +680,7 @@ fn has_beat(dir: &Path) -> bool {
 fn board_commands(cmds: &[app::Cmd]) -> Vec<&board_link::Cmd> {
     cmds.iter()
         .filter_map(|cmd| {
-            if let app::Cmd::AgentGroup(agent::Cmd::Board(board)) = cmd {
+            if let app::Cmd::Agent(agent::Cmd::Board(board)) = cmd {
                 Some(board)
             } else {
                 None

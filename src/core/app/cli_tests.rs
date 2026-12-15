@@ -124,6 +124,6 @@ fn an_ended_session_goes_at_the_agent() {
     let forgot = cmds
         .link
         .into_iter()
-        .any(|c| matches!(c, Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Forget { key }))) if key == session_key(0)));
+        .any(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Forget { key }))) if key == session_key(0)));
     assert!(forgot, "the agent forgets the session");
 }

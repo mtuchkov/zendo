@@ -155,7 +155,7 @@ pub use task::Task;
 pub use undo::external_question;
 
 use crate::agent::{self, Attachment, Event};
-use crate::core::app::work::RECAP_PREFIX;
+use crate::core::shared::RECAP_PREFIX;
 use crate::core::ui::theme::{self, THEMES, Theme};
 use crate::docs::notes::{self, Note};
 use crate::setup::state::{self, State};

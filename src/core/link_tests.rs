@@ -94,6 +94,29 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
     assert!(!l.view().running);
 }
 
+// ADR 0008, COMP-3, WORK-9: the link tells its parent when the agent comes up, running with its
+// name told, and when it goes down; a message that changes neither tells nothing.
+#[test]
+fn the_link_tells_when_the_agent_comes_up_and_goes_down() {
+    let (mut l, now) = (AgentLink::default(), Instant::now());
+    let ups = |outs: Vec<Out>| -> Vec<bool> {
+        outs.into_iter()
+            .filter_map(|o| if let Out::Up(up) = o { Some(up) } else { None })
+            .collect()
+    };
+    let ready = || Msg::Ready {
+        name: "claude".into(),
+        images: false,
+        fork: false,
+    };
+    assert!(ups(l.update(ready(), now)).is_empty(), "not running");
+    assert_eq!(ups(l.update(start(), now)), [true]);
+    assert!(ups(l.update(ready(), now)).is_empty(), "up already");
+    assert_eq!(ups(l.update(Msg::Down("ended".into()), now)), [false]);
+    assert!(ups(l.update(Msg::Down("ended".into()), now)).is_empty());
+    assert_eq!(ups(l.update(start(), now)), [true], "its name stays");
+}
+
 // COMP-4, NAMES-15, REKEY-6, ENV-1: the search for the light models at the start names the name
 // model of the link, beside the model of the key hints and the variables of the agents.
 #[test]

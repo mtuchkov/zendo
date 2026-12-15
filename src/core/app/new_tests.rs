@@ -59,12 +59,9 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
             }),
             testing::now(),
         );
-        let checks = cmds.iter().any(|c| {
-            matches!(
-                c,
-                Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::CheckApi(_)))
-            )
-        });
+        let checks = cmds
+            .iter()
+            .any(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::CheckApi(_)))));
         assert_eq!((checks, app.rekey.api().is_some()), (names, hints), "{off}");
     }
 }

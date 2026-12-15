@@ -339,10 +339,10 @@ async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
         description: String::new(),
         hint: None,
     };
-    a.agent_msg(core_agent::Msg::Commands(vec![
-        command("review"),
-        command("recap"),
-    ]));
+    let list = vec![command("review"), command("recap")];
+    a.agent_msg(core_agent::Msg::Event(zendo_agent::Event::Commands {
+        list,
+    }));
     typ(&mut a, "/");
     assert!(
         info::composer(&a).slash().open && info::composer(&a).slash().hits.len() > 1,

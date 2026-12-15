@@ -2,16 +2,14 @@
 //! knows and talks to (FORK, ADR 0033). The side chats component keeps their tabs and asks the
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
-use super::{App, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
+use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
 use crate::board::ids;
 use crate::core::agent::Msg as AgentMsg;
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
-use crate::core::side_chats::{ForkEdit, MOST, Msg as SidesMsg, Out as SidesOut, fork_id};
+use crate::core::side_chats::{MOST, Msg as SidesMsg, Out as SidesOut, fork_id};
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};
-use crate::agent as crate_agent;
-use crate::agent::DiffView;
 use crate::core::{side_chats, transcript};
 use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
 
@@ -122,16 +120,6 @@ pub(crate) fn with_tells(app: &mut App, cmds: &mut Commands, key: &str, text: St
     format!("{}\n\n{text}", tells.join("\n"))
 }
 
-/// A permission request of the agent of fork `id`: the runtime tells whether its edit stays in
-/// the worktree of the fork (FORK-10). An edit that shows no file may go anywhere.
-pub(crate) fn fork_permission(app: &mut App, cmds: &mut Commands, id: usize, e: (String, u64, String, String, Vec<DiffView>, Vec<crate_agent::Choice>)) {
-    let (key, request, title, kind, diffs, choices) = e;
-    let blind = diffs.is_empty() && matches!(kind.as_str(), "edit" | "delete" | "move");
-    let paths = diffs.into_iter().map(|d| app.cfg.root.join(d.path)).collect();
-    let tree = app.cfg.root.join(".worktrees").join(ids::show(id));
-    sides_msg(app, cmds, SidesMsg::AskEdit(Box::new(ForkEdit { key, request, title, choices, tree, paths, blind })));
-}
-
 /// A fork closes: its parent hears of it, its tab goes, and its worktree and branch stay; with
 /// changes that are not committed, only at a second press (FORK-8, FORK-16, FORK-19).
 pub(crate) fn close_fork(app: &mut App, cmds: &mut Commands, key: &str) {
@@ -184,12 +172,12 @@ pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
         SidesOut::Outside { key, request, title, choices } => {
             let text = format!("The fork asks for an edit outside its worktree: {title}");
             let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
-            questions::on_question(app, cmds, key, request, vec![q]);
+            questions::on_question(app, cmds, key, Box::new(Ask::new(request, vec![q])));
         }
         SidesOut::Failed { ticket } => question_failed(app, cmds, ticket),
         // The callers of the side chats read these (`side_chat::sides_msg`), and the agent group
-        // takes `Ask` and `Allow` before the root hears them.
-        SidesOut::Opened { .. } | SidesOut::Full | SidesOut::Closed { .. } | SidesOut::Tells(_) | SidesOut::Pending(_) | SidesOut::Boundary(_) | SidesOut::Refork(_) | SidesOut::Again | SidesOut::Ask(_) | SidesOut::Allow { .. } => {}
+        // takes `Ask`, `Allow` and `Late` before the root hears them.
+        SidesOut::Opened { .. } | SidesOut::Full | SidesOut::Closed { .. } | SidesOut::Tells(_) | SidesOut::Pending(_) | SidesOut::Boundary(_) | SidesOut::Refork(_) | SidesOut::Again | SidesOut::Ask(_) | SidesOut::Allow { .. } | SidesOut::Late(_) => {}
     }
 }
 

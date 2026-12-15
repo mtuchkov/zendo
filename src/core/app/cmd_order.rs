@@ -27,25 +27,25 @@ impl Cmd {
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::Docs(docs::Cmd::Editor(_))
             | Cmd::Read { .. }
-            | Cmd::RecapInput { .. }
-            | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { .. }))
+            | Cmd::Agent(agent::Cmd::Jobs(_))
+            | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { .. }))
             | Cmd::Large(_)
             | Cmd::Docs(docs::Cmd::Tabs { .. }) => false,
             Cmd::Docs(docs::Cmd::Find(_))
             | Cmd::Highlight(_)
             | Cmd::Docs(docs::Cmd::Work(_))
-            | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { .. }))
+            | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { .. }))
             | Cmd::Syntax { .. }
-            | Cmd::AgentGroup(agent::Cmd::Forks(_))
+            | Cmd::Agent(agent::Cmd::Forks(_))
             | Cmd::Base(_) => false,
             // The journal worker of the board does its asks in their order (ADR 0021).
             Cmd::Lsp(_)
-            | Cmd::AgentGroup(agent::Cmd::Term(_))
+            | Cmd::Agent(agent::Cmd::Term(_))
             | Cmd::Attention(_)
             | Cmd::Tips { .. }
             | Cmd::Record(_)
             | Cmd::Music(_)
-            | Cmd::AgentGroup(agent::Cmd::Board(_))
+            | Cmd::Agent(agent::Cmd::Board(_))
             | Cmd::Pointer(_) => false,
             Cmd::Fonts(fonts::Cmd::Set { .. }) | Cmd::LoadState { .. } => true,
             // The look at the fonts reads, and the loop writes an escape sequence itself.
@@ -63,14 +63,14 @@ impl Cmd {
             // The link: the start of the agent, the commands for it, which the gate of the agent
             // holds in their order (COMMAND-7), and the questions of the light model.
             Cmd::Cancel(..)
-            | Cmd::AgentGroup(agent::Cmd::Link(_))
+            | Cmd::Agent(agent::Cmd::Link(_))
             | Cmd::Rekey {
                 ask: rekey::Cmd::Ask { .. },
                 ..
             } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. }
-            | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => true,
+            | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => true,
             // The read of `project-structure.toml` comes in its order; a walk of a large repository or
             // git must not hold a write (ADR 0009).
             Cmd::Docs(cmd @ docs::Cmd::Tree(_)) => cmd.structure_read(),

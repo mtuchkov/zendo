@@ -642,7 +642,7 @@ fn chat() -> App {
 fn begin_burst(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let key = info::key(app);
     (0..50).for_each(|i| {
-        drop(results.send(Msg::Agent(agent::Event::Text {
+        drop(results.send(Msg::agent(agent::Event::Text {
             key: key.clone(),
             text: format!("w{i:02} "),
         })))

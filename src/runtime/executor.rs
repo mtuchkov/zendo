@@ -187,7 +187,7 @@ impl Executor {
             Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => {
                 self.writer.expect(path);
             }
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(_))) => {
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(_))) => {
                 let releases = self
                     .gate
                     .borrow_mut()
@@ -212,8 +212,10 @@ impl Executor {
         for release in releases {
             match release {
                 Release::Send(command) => drop(self.services.borrow_mut().take(command)),
-                Release::NotSent { key, why } => self.tell(Msg::QuestionNotSent { key, why }),
-                Release::Stopped(key) => self.tell(Msg::Agent(agent::Event::TurnEnd {
+                Release::NotSent { key, why } => {
+                    self.tell(Msg::agent(core_agent::Msg::QuestionNotSent { key, why }))
+                }
+                Release::Stopped(key) => self.tell(Msg::agent(agent::Event::TurnEnd {
                     key,
                     stop: "cancelled".into(),
                 })),

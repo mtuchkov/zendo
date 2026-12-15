@@ -10,7 +10,7 @@ use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{chat, cli, events, side_chat, step as app_step, wake};
 use crate::core::side_chats::Msg as SidesMsg;
-use crate::core::{attention, side_chats};
+use crate::core::{agent as core_agent, attention, side_chats};
 use std::time::Duration;
 
 // COMP-5, COMP-6, ATTN-1, LOFI-13: an end that the user does not see calls the user; the music
@@ -59,7 +59,8 @@ fn fork_answer_ends(app: &mut App, fork: usize) {
         key,
         stop: "end_turn".into(),
     };
-    app_step::run(app, |app, cmds| events::on_agent(app, cmds, ended));
+    let ended = core_agent::Msg::Event(ended);
+    app_step::run(app, |app, cmds| events::agent_msg(app, cmds, ended));
 }
 
 /// A step of the root alone.
