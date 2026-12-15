@@ -1,0 +1,43 @@
+pr = 308
+reviewed = "d2e034f6c6e416423d33147868daadaa27e4bd9e"
+date = "2026-12-15"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "high"
+rule = "No AI attribution"
+where = "PR #308 description, last line"
+summary = "The description ends with a line that names an AI tool as its source."
+fix = "The owner removes the line by hand after the last write of the description."
+outcome = "skipped"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "Code: the workflow does what its comments say"
+where = ".github/workflows/investigate.yml:121"
+summary = "shell(git push) and shell(git switch) allow any branch; only the prompt names fix/issue-<n>."
+fix = "Decision of the owner: the pull request stays a swap of the model provider."
+outcome = "skipped"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "No AI attribution; Commits"
+where = ".github/workflows/investigate.yml:47"
+summary = "git commit --no-verify skips the hook that refuses a Co-authored-by line; nothing checks the commits after the model."
+fix = "Decision of the owner: the pull request stays a swap of the model provider."
+outcome = "skipped"
