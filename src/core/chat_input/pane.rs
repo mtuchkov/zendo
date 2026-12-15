@@ -128,7 +128,18 @@ pub enum Out {
 fn input_said(session: usize, out: ComposerOut) -> Out {
     match out {
         ComposerOut::ListFiles => Out::Do(Cmd::ListFiles { session }),
-        out => Out::Input { session, out },
+        // The callers of the input read the others.
+        out @ (ComposerOut::Label(_)
+        | ComposerOut::Text(_)
+        | ComposerOut::Pick(_)
+        | ComposerOut::At(_)
+        | ComposerOut::Slash
+        | ComposerOut::Question(_)
+        | ComposerOut::Message(..)
+        | ComposerOut::Context(_)
+        | ComposerOut::Attach(_)
+        | ComposerOut::Copied(_)
+        | ComposerOut::Took) => Out::Input { session, out },
     }
 }
 
