@@ -221,14 +221,12 @@ src/core/shared/items.rs
 src/core/shared/items_index.rs
 src/core/shared/items_tests.rs
 src/core/shared/latest.rs
-src/core/terms_io.rs
 src/core/terms_io/choice.rs
 src/core/terms_io/choice_tests.rs
 src/core/terms_io/terminals.rs
 src/core/terms_io/terminals_read.rs
 src/core/terms_io/terminals_shells.rs
 src/core/terms_io/terminals_tests.rs
-src/core/terms_io_tests.rs
 src/core/titles.rs
 src/core/titles_tests.rs
 src/core/transcript.rs

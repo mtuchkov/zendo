@@ -5,11 +5,11 @@
 //! for the runtime go to the parent as outs.
 pub mod choice;
 mod terminals;
-pub use terminals::Terminals;
 use crate::session::{Command, Message, News, Snap};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
-use std::collections::BTreeMap;
+pub use terminals::Terminals;
 
 /// What the model asks of the service of the terminals. `n` is a slot: an agent session, or
 /// `shell(i)` for terminal `i`. A size is rows, columns.
@@ -18,21 +18,55 @@ pub enum TermCmd {
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`; `env`: the variables of the agents (ENV-1).
     /// `zid`: the zendo session of the slot, whose MCP server it gets (SESSIONS-21, FORK-20).
-    Open { n: usize, zid: usize, command: Command, env: BTreeMap<String, String>, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
+    Open {
+        n: usize,
+        zid: usize,
+        command: Command,
+        env: BTreeMap<String, String>,
+        id: String,
+        prompt: Option<String>,
+        root: PathBuf,
+        size: (u16, u16),
+    },
     /// Start the shell of terminal `i`; `shell`: its program, `env`: the variables of the agents
     /// for a shell (ENV-5), `home`: its home directory.
-    OpenShell { i: usize, root: PathBuf, shell: Option<String>, env: BTreeMap<String, String>, home: Option<PathBuf>, size: (u16, u16) },
+    OpenShell {
+        i: usize,
+        root: PathBuf,
+        shell: Option<String>,
+        env: BTreeMap<String, String>,
+        home: Option<PathBuf>,
+        size: (u16, u16),
+    },
     /// Input for the program of slot `n`.
-    Write { n: usize, bytes: Vec<u8> },
+    Write {
+        n: usize,
+        bytes: Vec<u8>,
+    },
     /// Paste `text` into the program of slot `n`, bracketed where the program asks for it.
     /// `soft`: without bracketed paste a new line goes as alt-enter. `submit`: then enter.
-    Paste { n: usize, text: String, soft: bool, submit: bool },
+    Paste {
+        n: usize,
+        text: String,
+        soft: bool,
+        submit: bool,
+    },
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter`.
-    Put { i: usize, command: String, run: bool },
+    Put {
+        i: usize,
+        command: String,
+        run: bool,
+    },
     /// Scroll the screen of slot `n` through the lines that left it.
-    Scroll { n: usize, up: bool },
-    Size { n: usize, size: (u16, u16) },
+    Scroll {
+        n: usize,
+        up: bool,
+    },
+    Size {
+        n: usize,
+        size: (u16, u16),
+    },
     /// Tell the facts of the terminals as they are now: the quit decides with them.
     Tell,
     StopAll,
@@ -43,24 +77,53 @@ pub enum TermCmd {
 pub enum Msg {
     /// Start the Claude Code session of agent session `n` with `command`, resuming `id`; `prompt`:
     /// its first prompt (HANDOFF-5).
-    Open { n: usize, command: Command, id: String, prompt: Option<String>, root: PathBuf },
+    Open {
+        n: usize,
+        command: Command,
+        id: String,
+        prompt: Option<String>,
+        root: PathBuf,
+    },
     /// Start the shell of terminal `i`, if it does not run.
-    OpenShell { i: usize, root: PathBuf },
+    OpenShell {
+        i: usize,
+        root: PathBuf,
+    },
     /// The program of slot `n` did not start.
     Failed(usize),
     /// The slot of the terminal of the fork `zid`: its own, else a free one, never `held` (FORK-20).
-    ForkSlot { zid: usize, held: Option<usize> },
+    ForkSlot {
+        zid: usize,
+        held: Option<usize>,
+    },
     /// Slot `n` shows now: it is the one viewed last.
     Touch(usize),
     /// Bytes for the program of slot `n`.
-    Write { n: usize, bytes: Vec<u8> },
+    Write {
+        n: usize,
+        bytes: Vec<u8>,
+    },
     /// A paste into slot `n`; `soft`: bracketed; `submit`: enter after it.
-    Paste { n: usize, text: String, soft: bool, submit: bool },
+    Paste {
+        n: usize,
+        text: String,
+        soft: bool,
+        submit: bool,
+    },
     /// A turn of the wheel on slot `n`.
-    Scroll { n: usize, up: bool },
+    Scroll {
+        n: usize,
+        up: bool,
+    },
     /// The size of the full screen, and of the terminal in the chat pane.
-    Resize { rows: u16, cols: u16 },
-    ResizePane { rows: u16, cols: u16 },
+    Resize {
+        rows: u16,
+        cols: u16,
+    },
+    ResizePane {
+        rows: u16,
+        cols: u16,
+    },
     /// The press of a button in slot `n`, at its place, for a click; none: released.
     Pressed(Option<(usize, (u16, u16, u16, u16))>),
     /// The news and the screens that the runtime told.
@@ -107,13 +170,24 @@ pub fn update(t: &mut Terminals, msg: Msg) -> Vec<Out> {
 
 fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
     match msg {
-        Msg::Open { n, command, id, prompt, root } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
+        Msg::Open {
+            n,
+            command,
+            id,
+            prompt,
+            root,
+        } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
         Msg::OpenShell { i, root } => t.open_shell(i, &root, asks),
         Msg::Failed(n) => t.failed(n),
         Msg::ForkSlot { zid, held } => return vec![Out::ForkSlot(t.fork_slot(zid, held))],
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
-        Msg::Paste { n, text, soft, submit } => t.paste(n, &text, soft, submit, asks),
+        Msg::Paste {
+            n,
+            text,
+            soft,
+            submit,
+        } => t.paste(n, &text, soft, submit, asks),
         Msg::Scroll { n, up } => t.scroll(n, up, asks),
         Msg::Resize { rows, cols } => t.resize(rows, cols, asks),
         Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols, asks),
@@ -122,7 +196,9 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
         Msg::Screens(snaps) => t.screens(snaps),
         Msg::Tick => {
             let messages = t.messages().into_iter().map(|(n, m)| Out::Message(n, m));
-            return messages.chain(t.tick().into_iter().map(Out::Ended)).collect();
+            return messages
+                .chain(t.tick().into_iter().map(Out::Ended))
+                .collect();
         }
         Msg::Finished => return t.finished().into_iter().map(Out::Finished).collect(),
         Msg::QuitDecided => t.quit_decided(),
