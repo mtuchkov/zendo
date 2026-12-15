@@ -1,29 +1,51 @@
 //! The layout of the items of the chat reads no theme (MODEL-7): the rows of an item with no
 //! theme, in the colors of each theme, are its render in that theme.
 use super::{Item, Line, MessageChips, PLAY, Theme, agent_inked, user_inked};
-use unicode_width::UnicodeWidthStr;
+use crate::agent;
+use crate::agent::{ToolInfo, ToolState};
+use crate::core::app::{Ask, ToolUse, chips};
+use crate::core::transcript::lay::{item_inked, steps};
+use crate::core::ui::ink;
+use crate::core::ui::ink::tests;
+use crate::core::ui::ink::tests::assert_cells;
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown;
+use proptest::prelude::{
+    ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest,
+};
+use proptest::test_runner::RngSeed;
 use ratatui::style::Modifier;
 use ratatui::style::Style;
 use ratatui::text::Span;
-use crate::core::app::{Ask, ToolUse, chips};
-use crate::core::transcript::lay::{item_inked, steps};
-use crate::core::ui::ink::tests::assert_cells;
-use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use std::time::{Duration, Instant};
-use crate::agent;
-use crate::agent::{ToolInfo, ToolState};
-use crate::core::ui::ink;
-use crate::core::ui::ink::tests;
 use std::env;
-use proptest::test_runner::RngSeed;
+use std::time::{Duration, Instant};
+use unicode_width::UnicodeWidthStr;
 
 const LINES: [&str; 24] = [
-    "", "# Title", "Hello **world**, this is a line that is long enough to wrap at a narrow width of the pane.", "- one", "- two with `code`",
-    "```sh", "ls -la | grep x", "```", "```rust", "fn main() { let s = \"a\"; } // done", "| a | b |", "| - | - |", "| 1 | `2` |", "> a quote with a [[link]]",
-    "---", "key: \"a value\"", "漢字の行が長く続いてペインの幅を超える 😀", "WHEN it #tag THEN *it* SHALL.", "averyveryveryverylongwordwithnospacesthatmusthardwrapatanywidth",
-    "why ⟦src/a.rs⟧ and ⟦↩ a chip from the chat⟧ here", "a ⟦a long chip label with words⟧ b ⟦x⟧⟦y⟧ and a long tail of words that wraps", "Question: what is it?", "```", "$ echo",
+    "",
+    "# Title",
+    "Hello **world**, this is a line that is long enough to wrap at a narrow width of the pane.",
+    "- one",
+    "- two with `code`",
+    "```sh",
+    "ls -la | grep x",
+    "```",
+    "```rust",
+    "fn main() { let s = \"a\"; } // done",
+    "| a | b |",
+    "| - | - |",
+    "| 1 | `2` |",
+    "> a quote with a [[link]]",
+    "---",
+    "key: \"a value\"",
+    "漢字の行が長く続いてペインの幅を超える 😀",
+    "WHEN it #tag THEN *it* SHALL.",
+    "averyveryveryverylongwordwithnospacesthatmusthardwrapatanywidth",
+    "why ⟦src/a.rs⟧ and ⟦↩ a chip from the chat⟧ here",
+    "a ⟦a long chip label with words⟧ b ⟦x⟧⟦y⟧ and a long tail of words that wraps",
+    "Question: what is it?",
+    "```",
+    "$ echo",
 ];
 
 /// A message of the agent as the chat rendered it before the rows with no theme: markdown in a
@@ -40,28 +62,71 @@ fn text() -> impl Strategy<Value = String> {
 
 fn tool() -> impl Strategy<Value = ToolUse> {
     let state = prop::sample::select(vec![ToolState::Done, ToolState::Running, ToolState::Failed]);
-    let title = prop::sample::select(vec!["Read f.md", "", "A long title of a step that wraps at the narrow widths of the pane for sure"]);
+    let title = prop::sample::select(vec![
+        "Read f.md",
+        "",
+        "A long title of a step that wraps at the narrow widths of the pane for sure",
+    ]);
     let kind = prop::sample::select(vec!["read", "edit", "execute", "think", "other"]);
-    let info = (any::<bool>(), any::<bool>(), any::<bool>(), 0usize..12, any::<bool>()).prop_map(|(place, error, input, output, exit)| ToolInfo {
-        place: place.then(|| "docs/a.md".to_string()),
-        line: None,
-        error: error.then(|| "it failed: a long error text that wraps at the narrow widths".to_string()),
-        input: input.then(|| "ls -la /a/long/path/of/a/command/that/wraps".to_string()),
-        output: (0..output).map(|i| format!("line {i} of the output 漢字")).collect(),
-        exit: exit.then_some(1),
-    });
-    (state, title, kind, info, any::<bool>()).prop_map(|(state, title, kind, info, open)| ToolUse { id: "t".into(), title: title.into(), kind: kind.into(), state, info, open, ..Default::default() })
+    let info = (
+        any::<bool>(),
+        any::<bool>(),
+        any::<bool>(),
+        0usize..12,
+        any::<bool>(),
+    )
+        .prop_map(|(place, error, input, output, exit)| ToolInfo {
+            place: place.then(|| "docs/a.md".to_string()),
+            line: None,
+            error: error.then(|| {
+                "it failed: a long error text that wraps at the narrow widths".to_string()
+            }),
+            input: input.then(|| "ls -la /a/long/path/of/a/command/that/wraps".to_string()),
+            output: (0..output)
+                .map(|i| format!("line {i} of the output 漢字"))
+                .collect(),
+            exit: exit.then_some(1),
+        });
+    (state, title, kind, info, any::<bool>()).prop_map(|(state, title, kind, info, open)| ToolUse {
+        id: "t".into(),
+        title: title.into(),
+        kind: kind.into(),
+        state,
+        info,
+        open,
+        ..Default::default()
+    })
 }
 
 fn ask() -> impl Strategy<Value = Ask> {
-    let question = |many: bool| agent::Question { field: "f".into(), text: "Which of these is the one that you want, at a long width?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B is a long choice that wraps at the narrow widths".into())], many, other: None };
-    (any::<bool>(), 0usize..3, 0usize..2, any::<bool>(), 0usize..3, any::<bool>()).prop_map(move |(many, at, cursor, done, pick, own)| {
-        let mut a = Ask::new(1, vec![question(false), question(true), question(many)]);
-        (a.at, a.cursor, a.done) = (at, cursor, done);
-        a.picks[pick].values = vec!["b".into()];
-        a.picks[at].own = if own { "my own".into() } else { String::new() };
-        a
-    })
+    let question = |many: bool| agent::Question {
+        field: "f".into(),
+        text: "Which of these is the one that you want, at a long width?".into(),
+        choices: vec![
+            ("a".into(), "A".into()),
+            (
+                "b".into(),
+                "B is a long choice that wraps at the narrow widths".into(),
+            ),
+        ],
+        many,
+        other: None,
+    };
+    (
+        any::<bool>(),
+        0usize..3,
+        0usize..2,
+        any::<bool>(),
+        0usize..3,
+        any::<bool>(),
+    )
+        .prop_map(move |(many, at, cursor, done, pick, own)| {
+            let mut a = Ask::new(1, vec![question(false), question(true), question(many)]);
+            (a.at, a.cursor, a.done) = (at, cursor, done);
+            a.picks[pick].values = vec!["b".into()];
+            a.picks[at].own = if own { "my own".into() } else { String::new() };
+            a
+        })
 }
 
 /// An item of each kind, and the time of a run of tools.
@@ -83,8 +148,13 @@ fn item() -> impl Strategy<Value = (Item, Duration)> {
 /// The places of the chips by the colors of the theme: each chip takes as many cells in the chip
 /// colors as its label with a space on each side, whatever rows the wrap gives it.
 fn places_by_colors(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> MessageChips {
-    let is_chip = |s: &Span| s.style.fg == Some(t.bg) && (s.style.bg == Some(t.acc2) || s.style.bg == Some(t.add));
-    let mut left: Vec<(usize, &String)> = contents.iter().map(|c| (chips::label_of(c).width() + 2, c)).collect();
+    let is_chip = |s: &Span| {
+        s.style.fg == Some(t.bg) && (s.style.bg == Some(t.acc2) || s.style.bg == Some(t.add))
+    };
+    let mut left: Vec<(usize, &String)> = contents
+        .iter()
+        .map(|c| (chips::label_of(c).width() + 2, c))
+        .collect();
     left.reverse();
     let mut out = MessageChips::new();
     for (row, l) in lines.iter().enumerate() {

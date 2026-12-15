@@ -52,14 +52,21 @@ pub struct Ext {
 
 /// The kind of a file by its extension, or its name when it has none.
 pub fn ext_color(ext: &Ext, name: &str) -> Color {
-    let e = name.rsplit_once('.').map_or(name, |(_, e)| e).to_ascii_lowercase();
+    let e = name
+        .rsplit_once('.')
+        .map_or(name, |(_, e)| e)
+        .to_ascii_lowercase();
     match e.as_str() {
         "md" | "txt" | "rst" | "adoc" | "org" => ext.doc,
-        "toml" | "yaml" | "yml" | "json" | "xml" | "ini" | "cfg" | "conf" | "lock" | "properties" | "csv" | "env" => ext.config,
-        "sh" | "bash" | "zsh" | "fish" | "makefile" | "dockerfile" | "containerfile" | "mk" | "ps1" | "bat" => ext.script,
+        "toml" | "yaml" | "yml" | "json" | "xml" | "ini" | "cfg" | "conf" | "lock"
+        | "properties" | "csv" | "env" => ext.config,
+        "sh" | "bash" | "zsh" | "fish" | "makefile" | "dockerfile" | "containerfile" | "mk"
+        | "ps1" | "bat" => ext.script,
         "html" | "htm" | "css" | "scss" | "sass" | "less" | "svg" | "vue" | "svelte" => ext.web,
-        "rs" | "go" | "py" | "java" | "kt" | "kts" | "scala" | "c" | "h" | "cc" | "cpp" | "hpp" | "cs" | "js" | "mjs" | "cjs" | "ts" | "tsx" | "jsx"
-        | "rb" | "php" | "swift" | "lua" | "sql" | "hs" | "ml" | "ex" | "exs" | "erl" | "clj" | "dart" | "zig" | "r" | "pl" | "groovy" | "gradle" | "proto" => ext.code,
+        "rs" | "go" | "py" | "java" | "kt" | "kts" | "scala" | "c" | "h" | "cc" | "cpp" | "hpp"
+        | "cs" | "js" | "mjs" | "cjs" | "ts" | "tsx" | "jsx" | "rb" | "php" | "swift" | "lua"
+        | "sql" | "hs" | "ml" | "ex" | "exs" | "erl" | "clj" | "dart" | "zig" | "r" | "pl"
+        | "groovy" | "gradle" | "proto" => ext.code,
         _ => ext.other,
     }
 }
@@ -86,7 +93,14 @@ pub const THEMES: [Theme; 4] = [
         del: hex(0xE0937F),
         danger: hex(0xFF5A5F),
         foreign: hex(0xE07BD0),
-        ext: Ext { doc: hex(0x7FB4CA), code: hex(0xE2B15B), config: hex(0xB89BD6), script: hex(0x8FBF8F), web: hex(0xE0937F), other: hex(0x8B8D94) },
+        ext: Ext {
+            doc: hex(0x7FB4CA),
+            code: hex(0xE2B15B),
+            config: hex(0xB89BD6),
+            script: hex(0x8FBF8F),
+            web: hex(0xE0937F),
+            other: hex(0x8B8D94),
+        },
     },
     Theme {
         name: "Daylight",
@@ -105,7 +119,14 @@ pub const THEMES: [Theme; 4] = [
         del: hex(0xA63D2A),
         danger: hex(0xC4122F),
         foreign: hex(0xA3369A),
-        ext: Ext { doc: hex(0x1F6FA8), code: hex(0xA84A06), config: hex(0x6B4BA6), script: hex(0x2E6B3A), web: hex(0xA63D2A), other: hex(0x5E646E) },
+        ext: Ext {
+            doc: hex(0x1F6FA8),
+            code: hex(0xA84A06),
+            config: hex(0x6B4BA6),
+            script: hex(0x2E6B3A),
+            web: hex(0xA63D2A),
+            other: hex(0x5E646E),
+        },
     },
     Theme {
         name: "Moss",
@@ -124,7 +145,14 @@ pub const THEMES: [Theme; 4] = [
         del: hex(0xE0937F),
         danger: hex(0xFF6A5A),
         foreign: hex(0xD883C8),
-        ext: Ext { doc: hex(0x8FBF9F), code: hex(0xD9A65A), config: hex(0xB3A1D0), script: hex(0x9CCB9C), web: hex(0xE0937F), other: hex(0x84907F) },
+        ext: Ext {
+            doc: hex(0x8FBF9F),
+            code: hex(0xD9A65A),
+            config: hex(0xB3A1D0),
+            script: hex(0x9CCB9C),
+            web: hex(0xE0937F),
+            other: hex(0x84907F),
+        },
     },
     Theme {
         name: "Mono",
@@ -143,7 +171,14 @@ pub const THEMES: [Theme; 4] = [
         del: hex(0x9A9A9A),
         danger: hex(0xFF4D4D),
         foreign: hex(0xE87AD9),
-        ext: Ext { doc: hex(0xEDEDED), code: hex(0xFFFFFF), config: hex(0xBDBDBD), script: hex(0xD4D4D4), web: hex(0xC8C8C8), other: hex(0x9A9A9A) },
+        ext: Ext {
+            doc: hex(0xEDEDED),
+            code: hex(0xFFFFFF),
+            config: hex(0xBDBDBD),
+            script: hex(0xD4D4D4),
+            web: hex(0xC8C8C8),
+            other: hex(0x9A9A9A),
+        },
     },
 ];
 
@@ -174,7 +209,14 @@ const ON_SAND: Theme = Theme {
     del: hex(0xA03A27),
     danger: hex(0xC01A1A),
     foreign: hex(0x93307F),
-    ext: Ext { doc: hex(0x1D6496), code: hex(0x9A4305), config: hex(0x6B4BA6), script: hex(0x2E6B3A), web: hex(0xA03A27), other: hex(0x5F584C) },
+    ext: Ext {
+        doc: hex(0x1D6496),
+        code: hex(0x9A4305),
+        config: hex(0x6B4BA6),
+        script: hex(0x2E6B3A),
+        web: hex(0xA03A27),
+        other: hex(0x5F584C),
+    },
 };
 
 /// The ink on umber: light, warm colors that read on a dark background.
@@ -196,7 +238,14 @@ const ON_UMBER: Theme = Theme {
     del: hex(0xE0937F),
     danger: hex(0xFF6B5E),
     foreign: hex(0xE08AD0),
-    ext: Ext { doc: hex(0x7FB4CA), code: hex(0xE2B15B), config: hex(0xB89BD6), script: hex(0x8FBF8F), web: hex(0xE0937F), other: hex(0xA49C8C) },
+    ext: Ext {
+        doc: hex(0x7FB4CA),
+        code: hex(0xE2B15B),
+        config: hex(0xB89BD6),
+        script: hex(0x8FBF8F),
+        web: hex(0xE0937F),
+        other: hex(0xA49C8C),
+    },
 };
 
 /// A light color: its perceived brightness is above the middle. A color that is not RGB is not.
@@ -212,7 +261,11 @@ impl Theme {
     /// that reads on it, dark on a light float and light on a dark one (FLOAT-16).
     pub fn on_float(&self) -> Theme {
         let ink = if light(self.float) { ON_SAND } else { ON_UMBER };
-        Theme { bg: self.float, float: self.float, ..ink }
+        Theme {
+            bg: self.float,
+            float: self.float,
+            ..ink
+        }
     }
 }
 

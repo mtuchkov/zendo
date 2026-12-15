@@ -214,14 +214,6 @@ src/core/transcript_tests.rs
 src/core/transcript_tools.rs
 src/core/ui/read.rs
 src/core/ui/status.rs
-src/core/ui/tab_row_tests.rs
-src/core/ui/theme.rs
-src/core/ui/theme_tests.rs
-src/core/ui/thread.rs
-src/core/ui/thread_count_tests.rs
-src/core/ui/thread_ink_tests.rs
-src/core/ui/thread_model_tests.rs
-src/core/ui/thread_probe_tests.rs
 src/core/ui/thread_tests.rs
 src/core/ui/tips.rs
 src/core/ui/tree.rs
