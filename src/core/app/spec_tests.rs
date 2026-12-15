@@ -85,7 +85,7 @@ fn a_question_about_a_file_names_it_in_its_reads() {
             chat::ask_about(app, cmds, question.into(), scope, doc.clone())
         });
         let reads = cmds.iter().find_map(|c| {
-            if let Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
+            if let Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
                 reads,
                 ..
             }))) = c

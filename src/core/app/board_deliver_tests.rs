@@ -12,11 +12,10 @@ use crate::{agent, board};
 fn to_agent(cmds: &[Cmd]) -> Vec<String> {
     cmds.iter()
         .filter_map(|c| match c {
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Fork {
-                key,
-                ..
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Fork {
+                key, ..
             }))) => Some(format!("F {key}")),
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
                 text,
                 ..
             }))) => Some(text.clone()),

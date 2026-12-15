@@ -28,7 +28,7 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         | Cmd::LoadState { .. }
         | Cmd::Docs(docs::Cmd::Tree(tree::Cmd::LoadStructure { .. }))
         | Cmd::ReadClipboard { .. }
-        | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => {
+        | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => {
             return None;
         }
         Cmd::Write {

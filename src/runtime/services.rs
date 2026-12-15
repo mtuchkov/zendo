@@ -92,7 +92,7 @@ impl Services {
     /// The start of the agent and the commands for it, which the link asks for (ADR 0010).
     fn agent(&mut self, command: Cmd) -> Option<Cmd> {
         match command {
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::StartAgent {
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::StartAgent {
                 command,
                 env,
                 root,
@@ -103,7 +103,7 @@ impl Services {
                 let (handle, events) = crate_agent::spawn(command, env, root, Some(log));
                 self.adopt_agent(handle, events);
             }
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(command))) => {
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(command))) => {
                 if let Some(agent) = &self.agent {
                     agent.send(command);
                 }
@@ -244,7 +244,7 @@ impl Services {
     /// Gives a command to its service; the command back when no service takes it.
     pub fn take(&mut self, command: Cmd) -> Option<Cmd> {
         let command = match self.agent(command)? {
-            Cmd::AgentGroup(core_agent::Cmd::Term(term)) => {
+            Cmd::Agent(core_agent::Cmd::Term(term)) => {
                 self.term(term);
                 return None;
             }
@@ -260,7 +260,7 @@ impl Services {
                 self.servers.send(&run, command);
                 return None;
             }
-            Cmd::AgentGroup(core_agent::Cmd::Board(ask)) => {
+            Cmd::Agent(core_agent::Cmd::Board(ask)) => {
                 let sink = self.sink.clone();
                 self.journal
                     .get_or_insert_with(|| {

@@ -43,7 +43,7 @@ pub enum Cmd {
     /// of the terminals, those of the link: the start of the agent, the commands for it, and
     /// the search, the check and the questions of the light model (NAMES-15, NAMES-21), and the
     /// read of the input of a recap of the jobs (WORK-12).
-    AgentGroup(core_agent::Cmd),
+    Agent(core_agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
     /// of the recipe, which the loop writes to the terminal between two frames.
@@ -168,7 +168,7 @@ impl Cmd {
     /// The command of the root for the agent group: the command of one of its children, or of
     /// the group itself (COMP-5). The root names only its child, the group (COMP-2).
     pub fn agent(cmd: impl Into<core_agent::Cmd>) -> Self {
-        Cmd::AgentGroup(cmd.into())
+        Cmd::Agent(cmd.into())
     }
 }
 

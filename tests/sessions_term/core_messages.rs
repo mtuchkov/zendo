@@ -184,7 +184,7 @@ fn the_first_frame_does_not_wait() {
     let asks = |want: fn(&Cmd) -> bool| first.iter().any(want);
     assert!(asks(|c| matches!(c, Cmd::LoadState { .. })), "the saved state: {first:?}");
     assert!(asks(|c| matches!(c, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the documents: {first:?}");
-    assert!(asks(|c| matches!(c, Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::StartAgent { .. })))), "the agent: {first:?}");
+    assert!(asks(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::StartAgent { .. })))), "the agent: {first:?}");
     let frame = |core: &mut Core, at| {
         let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
         step::update(core, Msg::Resize { width: 140, height: 30 }, at);
@@ -665,7 +665,7 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
 
 /// The notes that the question of the commands `cmds` reads, which the gate waits for.
 fn reads_of(cmds: &[core_app::Cmd]) -> Vec<PathBuf> {
-    cmds.iter().find_map(|c| if let core_app::Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { reads, .. }))) = c { Some(reads.clone()) } else { None }).expect("a question goes")
+    cmds.iter().find_map(|c| if let core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { reads, .. }))) = c { Some(reads.clone()) } else { None }).expect("a question goes")
 }
 
 // COMMAND-7 (S72-9): a follow-up question about the same note, after an edit, names the note that
@@ -709,7 +709,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     let key = info::key(&app);
     assert_eq!(app.agent.threads()[key.as_str()].queue.len(), 1, "the second question waits in the queue");
     let cmds = app.commands_of(Msg::agent(core_agent::Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }), clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, core_app::Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { .. }))))), "{cmds:?}");
+    assert!(!cmds.iter().any(|c| matches!(c, core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { .. }))))), "{cmds:?}");
     assert_eq!(info::composer(&app).input().text(), "first question\nsecond question");
     let error = app.agent.threads()[key.as_str()].items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
     assert!(error.contains("the questions after it"), "{error}");

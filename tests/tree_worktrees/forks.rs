@@ -733,7 +733,7 @@ fn send_then_switch(a: &mut App, q: &str) -> Vec<core_app::Cmd> {
     typ(a, q);
     let at = a.now();
     let cmds = a.commands_of(core_app::Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), at);
-    assert!(cmds.iter().any(|c| matches!(c, core_app::Cmd::AgentGroup(core_agent::Cmd::Forks(_)))), "the runtime is asked first: {cmds:?}");
+    assert!(cmds.iter().any(|c| matches!(c, core_app::Cmd::Agent(core_agent::Cmd::Forks(_)))), "the runtime is asked first: {cmds:?}");
     a.switch_session(2);
     cmds
 }

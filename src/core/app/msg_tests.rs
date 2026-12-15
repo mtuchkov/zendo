@@ -28,28 +28,28 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
     };
     assert!(matches!(
         Msg::agent(dropped),
-        Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::Dropped {
+        Msg::Agent(agent::Msg::Chat(ChatMsg::News(News::Dropped {
             files: None,
             ..
         })))
     ));
     assert!(matches!(
         Msg::agent(side_chats::Told::Failed { ticket: 1 }),
-        Msg::AgentGroup(agent::Msg::Sides(side_chats::Msg::Told(_)))
+        Msg::Agent(agent::Msg::Sides(side_chats::Msg::Told(_)))
     ));
     assert!(matches!(
         Msg::agent(agent::Msg::Board(board_link::Msg::Quit)),
-        Msg::AgentGroup(agent::Msg::Board(board_link::Msg::Quit))
+        Msg::Agent(agent::Msg::Board(board_link::Msg::Quit))
     ));
     assert!(matches!(
         Msg::agent(terms_io::News::Screens(Vec::new())),
-        Msg::AgentGroup(agent::Msg::TermIo(terms_io::Msg::News(
+        Msg::Agent(agent::Msg::TermIo(terms_io::Msg::News(
             terms_io::News::Screens(_)
         )))
     ));
     assert!(matches!(
         Msg::agent(link::News::ApiChecked(None)),
-        Msg::AgentGroup(agent::Msg::Link(link::Msg::News(link::News::ApiChecked(
+        Msg::Agent(agent::Msg::Link(link::Msg::News(link::News::ApiChecked(
             None
         ))))
     ));

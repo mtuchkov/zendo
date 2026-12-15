@@ -78,7 +78,7 @@ pub enum Msg {
     /// model, and the news of the jobs: the input of a recap (COMP-6); and the events of the agent
     /// process and a question that did not go to the agent, as the write of a note that it reads
     /// failed (COMMAND-7).
-    AgentGroup(agent::Msg),
+    Agent(agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
     /// FONT-35).
@@ -153,7 +153,7 @@ impl Msg {
     /// The message of the root for the agent group: the answer of one of its children, or a
     /// message of the group itself (COMP-5). The root names only its child, the group (COMP-2).
     pub fn agent(msg: impl Into<agent::Msg>) -> Self {
-        Msg::AgentGroup(msg.into())
+        Msg::Agent(msg.into())
     }
 }
 

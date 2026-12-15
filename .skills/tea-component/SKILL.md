@@ -110,7 +110,7 @@ Keys:
 - `tea_flat_messages` (COMP-5) counts a variant of the root `Cmd` or `Msg` that wraps no message
   of a child of the root (step 7). Data of the root beside the message (`layers` in
   `Cmd::Tips { ask, layers }`) is allowed. For a deeper component, wrap the message of the child of
-  the root above it (`Cmd::AgentGroup(agent::Cmd::Board(..))`); a command that is a struct is no
+  the root above it (`Cmd::Agent(agent::Cmd::Board(..))`); a command that is a struct is no
   message of the measure, so `agent::Cmd::Board(board_link::Cmd)` counts today.
 - `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
   messages, the commands, the subscriptions with what they carry, the seam and the queries.

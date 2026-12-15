@@ -2,7 +2,7 @@
 //! and of the agent group with its constructors, `Msg::docs`, `Cmd::docs`, `Msg::agent` and
 //! `Cmd::agent`, so that each level names only its own child. No code outside the constructor of
 //! its group writes `Msg::Docs(docs::News::..)`, `Cmd::Docs(docs::Cmd::..)`,
-//! `Msg::AgentGroup(agent::Msg::..)` or `Cmd::AgentGroup(agent::Cmd::..)`; a pattern may, for a
+//! `Msg::Agent(agent::Msg::..)` or `Cmd::Agent(agent::Cmd::..)`; a pattern may, for a
 //! pattern has no constructor. And no file has
 //! a glob import: a glob hides the edges of the graph of the app, and clippy `wildcard_imports`,
 //! also with `warn-on-all-wildcard-imports`, does not lint the code that is built for tests: the
@@ -39,7 +39,7 @@ const GROUPS: [Group; 2] = [
         msg: "News",
     },
     Group {
-        variant: "AgentGroup",
+        variant: "Agent",
         constructor: "agent",
         module: "agent",
         msg: "Msg",
@@ -56,8 +56,9 @@ fn names(path: &syn::Path) -> Vec<String> {
 struct Wraps {
     /// The path of each name that a `use` item of the file brings.
     uses: BTreeMap<String, Vec<String>>,
-    /// The last name of the type of the `impl` around the code: what `Self` names.
-    this: Option<String>,
+    /// The path of the type of the `impl` around the code, as `full` resolves it: what `Self`
+    /// names.
+    this: Vec<String>,
     /// The root type that the file declares: `Msg` in `src/core/app/msg.rs`, `Cmd` in
     /// `src/core/app/cmd.rs`.
     declares: Option<&'static str>,
@@ -65,30 +66,66 @@ struct Wraps {
     root: bool,
     /// The constructor of the root around the code: `docs` or `agent`.
     constructor: Option<&'static str>,
+    /// The path of the file from the root of the repository.
+    file: String,
     lines: Vec<usize>,
 }
 
+/// The files of the link to the agent, where `Cmd` names the command of the link.
+fn of_the_link(file: &str) -> bool {
+    file == "src/core/link.rs"
+        || file == "src/core/link_tests.rs"
+        || file.starts_with("src/core/link/")
+}
+
 impl Wraps {
+    /// The variant `Agent` of the `Cmd` of the link, a command for the agent process with the
+    /// name of the group, which is no wrap of the root: its path goes through `core::link`, or
+    /// the file is one of the link and the path names its own `Cmd` (`Cmd`, `super::Cmd`,
+    /// `super::cmd::Cmd`, `self::Cmd`). Each other `Agent` and `Docs` of a `Msg` or a `Cmd` is the
+    /// wrapper of the root.
+    fn link_agent(&self, full: &[String]) -> bool {
+        let [before @ .., owner, variant] = full else {
+            return false;
+        };
+        if owner != "Cmd" || variant != "Agent" {
+            return false;
+        }
+        let through_link = before.windows(2).any(|w| w[0] == "core" && w[1] == "link");
+        let own = |name: &String| ["super", "self", "cmd"].contains(&name.as_str());
+        through_link || (of_the_link(&self.file) && before.iter().all(own))
+    }
+
     /// The names of `path`, with its first name replaced by the path that a `use` gives it, and
     /// `Self` by the type of the `impl`.
     fn full(&self, path: &syn::Path) -> Vec<String> {
         let names = names(path);
-        let this = self.this.iter().cloned().collect::<Vec<_>>();
+        // A name after a leading `self` is one that a `use` of the file brings, as without it.
+        let names = match &names[..] {
+            [first, name, ..] if first == "self" && self.uses.contains_key(name) => {
+                names[1..].to_vec()
+            }
+            _ => names,
+        };
         match self.uses.get(&names[0]) {
-            _ if names[0] == "Self" => this.into_iter().chain(names[1..].iter().cloned()).collect(),
+            _ if names[0] == "Self" => self.this.iter().chain(&names[1..]).cloned().collect(),
             Some(used) => used.iter().chain(&names[1..]).cloned().collect(),
             None => names,
         }
     }
 
     /// The group whose child `call` wraps by hand: `Msg::Docs(docs::News::..)`,
-    /// `Cmd::Docs(docs::Cmd::..)`, `Msg::AgentGroup(agent::Msg::..)` or
-    /// `Cmd::AgentGroup(agent::Cmd::..)`.
+    /// `Cmd::Docs(docs::Cmd::..)`, `Msg::Agent(agent::Msg::..)` or
+    /// `Cmd::Agent(agent::Cmd::..)`.
     fn wraps_by_hand(&self, call: &syn::ExprCall) -> Option<&'static Group> {
         let syn::Expr::Path(func) = &*call.func else {
             return None;
         };
-        let (group, kind) = match &self.full(&func.path)[..] {
+        let full = self.full(&func.path);
+        if self.link_agent(&full) {
+            return None;
+        }
+        let (group, kind) = match &full[..] {
             [.., owner, variant] => {
                 let group = GROUPS.iter().find(|g| g.variant == variant)?;
                 match owner.as_str() {
@@ -127,7 +164,7 @@ impl<'ast> Visit<'ast> for Wraps {
             _ => false,
         };
         let outer = (
-            mem::replace(&mut self.this, full.last().cloned()),
+            mem::replace(&mut self.this, full.clone()),
             mem::replace(&mut self.root, root),
         );
         visit::visit_item_impl(self, block);
@@ -165,6 +202,15 @@ fn uses(prefix: &mut Vec<String>, tree: &syn::UseTree, out: &mut BTreeMap<String
             prefix.push(p.ident.to_string());
             uses(prefix, &p.tree, out);
             prefix.pop();
+        }
+        // `use a::msg::{self}` brings the module `msg`, and `{self as m}` brings it as `m`.
+        syn::UseTree::Name(n) if n.ident == "self" => {
+            if let Some(module) = prefix.last() {
+                out.insert(module.clone(), prefix.clone());
+            }
+        }
+        syn::UseTree::Rename(r) if r.ident == "self" => {
+            out.insert(r.rename.to_string(), prefix.clone());
         }
         syn::UseTree::Name(n) => {
             out.insert(
@@ -222,6 +268,7 @@ fn wraps_of(path: &str, text: &str) -> Vec<usize> {
     let mut wraps = Wraps {
         uses: found.names,
         declares,
+        file: path.to_string(),
         ..Wraps::default()
     };
     wraps.visit_file(&file);
@@ -307,23 +354,114 @@ fn a_wrap_through_self_a_new_name_or_a_variant_is_found() {
 fn a_wrap_of_the_agent_group_by_hand_is_found() {
     let text = "use crate::core::agent::Msg as Group;\n\
                 use crate::core::agent as core_agent;\n\
-                impl Msg {\n    pub fn agent(m: impl Into<agent::Msg>) -> Self { Msg::AgentGroup(m.into()) }\n}\n\
+                impl Msg {\n    pub fn agent(m: impl Into<agent::Msg>) -> Self { Msg::Agent(m.into()) }\n}\n\
                 fn f(app: &mut App, c: Cmd) {\n\
-                    app.send(Msg::AgentGroup(agent::Msg::Board(m)));\n\
-                    app.run(Cmd::AgentGroup(core_agent::Cmd::Forks(ask)));\n\
-                    assert!(app.sent(Msg::AgentGroup(Group::Sides(s))));\n\
-                    assert!(matches!(c, Cmd::AgentGroup(agent::Cmd::Board(_))));\n\
+                    app.send(Msg::Agent(agent::Msg::Board(m)));\n\
+                    app.run(Cmd::Agent(core_agent::Cmd::Forks(ask)));\n\
+                    assert!(app.sent(Msg::Agent(Group::Sides(s))));\n\
+                    assert!(matches!(c, Cmd::Agent(agent::Cmd::Board(_))));\n\
                     app.send(Msg::agent(told));\n\
-                    app.run(Cmd::AgentGroup(cmd));\n\
+                    app.run(Cmd::Agent(cmd));\n\
                 }\n";
     assert_eq!(wraps_of("src/core/app/msg.rs", text), [7, 8, 9]);
+}
+
+// Issue #187, #304, COMP-5: each wrap `Msg::Agent`, `Cmd::Agent`, `Msg::Docs` and `Cmd::Docs` is
+// the wrap of the root, whatever path names the root type: in the module `app`, which brings the
+// types from `msg` and `cmd`, through `self`, and in a child module of `app` through `super`.
+#[test]
+fn each_path_of_a_root_type_is_found() {
+    let in_app = "pub use msg::Msg;\n\
+                  pub use cmd::{Cmd, Commands};\n\
+                  fn f() {\n\
+                      a(Msg::Agent(agent::Msg::Board(m)));\n\
+                      b(self::Msg::Agent(agent::Msg::Board(m)));\n\
+                      c(self::msg::Msg::Agent(agent::Msg::Board(m)));\n\
+                      d(Cmd::Docs(docs::Cmd::Find(x)));\n\
+                  }\n";
+    assert_eq!(wraps_of("src/core/app/mod.rs", in_app), [4, 5, 6, 7]);
+    let in_a_child = "use super::msg::Msg;\n\
+                      fn f() {\n\
+                          a(Msg::Agent(agent::Msg::Board(m)));\n\
+                          b(super::msg::Msg::Agent(agent::Msg::Board(m)));\n\
+                          c(crate::core::app::cmd::Cmd::Agent(agent::Cmd::Forks(ask)));\n\
+                      }\n";
+    assert_eq!(
+        wraps_of("src/core/app/forks_tests.rs", in_a_child),
+        [3, 4, 5]
+    );
+}
+
+// Issue #187, COMP-5: `use ..::msg::{self}` and `use ..::link::{self as l}` name the module:
+// a wrap of the root through it is found, and the command `Agent` of the link through it is not.
+#[test]
+fn a_module_brought_as_self_is_followed() {
+    let text = "use crate::core::app::msg::{self};\n\
+                use crate::core::app::cmd::{self as c};\n\
+                use crate::core::link::{self};\n\
+                use crate::core::link::{self as l};\n\
+                fn f() {\n\
+                    a(msg::Msg::Agent(agent::Msg::Board(m)));\n\
+                    b(c::Cmd::Docs(docs::Cmd::Find(x)));\n\
+                    d(link::Cmd::Agent(agent::Cmd::Cancel { key }));\n\
+                    e(l::Cmd::Agent(agent::Cmd::Open { key }));\n\
+                }\n";
+    assert_eq!(wraps_of("src/runtime/sources_tests.rs", text), [6, 7]);
+}
+
+// Issue #187, COMP-5: the variant `Agent` of the `Cmd` of the link carries a command for the agent
+// process and is no wrap of the root: through a path of `core::link`, and in the files of the link,
+// where `Cmd` is its own; a root type there is still found, also through `self::` and `Self`.
+#[test]
+fn the_agent_command_of_the_link_is_no_wrap() {
+    let outside = "use crate::core::link;\n\
+                   use crate::core::link::Cmd as LinkCmd;\n\
+                   use crate::core::app::Cmd as Root;\n\
+                   fn f() {\n\
+                       run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Cancel { key })));\n\
+                       run(LinkCmd::Agent(agent::Cmd::Open { key }));\n\
+                       run(Root::Agent(agent::Cmd::Forks(ask)));\n\
+                       run(Cmd::Agent(agent::Cmd::Forks(ask)));\n\
+                   }\n";
+    assert_eq!(wraps_of("src/runtime/executor_tests.rs", outside), [7, 8]);
+    let own = "pub use cmd::{Cmd, Find};\n\
+               fn f() {\n\
+                   a(Cmd::Agent(cmd));\n\
+                   b(Cmd::Agent(agent::Cmd::Cancel { key }));\n\
+               }\n";
+    assert!(wraps_of("src/core/link.rs", own).is_empty());
+    let view = "fn f() { a(super::cmd::Cmd::Agent(agent::Cmd::Cancel { key })); }\n";
+    assert!(wraps_of("src/core/link/view.rs", view).is_empty());
+    let tests = "use super::{AgentLink, Cmd, Msg};\n\
+                 use crate::core::app::Cmd as Root;\n\
+                 fn f() {\n\
+                     a(Cmd::Agent(cmd));\n\
+                     b(Cmd::Agent(agent::Cmd::Cancel { key }));\n\
+                     c(Root::Agent(agent::Cmd::Link(ask)));\n\
+                 }\n";
+    assert_eq!(wraps_of("src/core/link_tests.rs", tests), [6]);
+    let root_in_the_link = "use crate::core::app::Cmd;\n\
+                            fn f() {\n\
+                                a(self::Cmd::Agent(agent::Cmd::Link(ask)));\n\
+                                b(super::super::app::Cmd::Agent(agent::Cmd::Link(ask)));\n\
+                            }\n\
+                            impl crate::core::app::Cmd {\n\
+                                fn g() -> Self { Self::Agent(agent::Cmd::Link(ask)) }\n\
+                            }\n\
+                            impl super::super::app::Cmd {\n\
+                                fn h() -> Self { Self::Agent(agent::Cmd::Link(ask)) }\n\
+                            }\n";
+    assert_eq!(
+        wraps_of("src/core/link/view.rs", root_in_the_link),
+        [3, 4, 7, 10]
+    );
 }
 
 // Issue #187, #304, COMP-2: a constructor of the root wraps only the children of its own group,
 // also through `Self`.
 #[test]
 fn a_constructor_wraps_only_its_own_group() {
-    let text = "impl Msg {\n    pub fn docs(m: M) -> Self { Msg::AgentGroup(agent::Msg::Board(m)) }\n\
+    let text = "impl Msg {\n    pub fn docs(m: M) -> Self { Msg::Agent(agent::Msg::Board(m)) }\n\
                     pub fn agent(n: N) -> Self { Self::Docs(docs::News::Work(n)) }\n}\n";
     assert_eq!(wraps_of("src/core/app/msg.rs", text), [2, 3]);
 }

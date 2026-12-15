@@ -674,7 +674,7 @@ async fn a_burst_of_messages_gives_one_frame() {
     let parts: Vec<usize> = updates
         .iter()
         .enumerate()
-        .filter(|(_, (kind, _))| *kind == "AgentGroup")
+        .filter(|(_, (kind, _))| *kind == "Agent")
         .map(|(i, _)| i)
         .collect();
     assert_eq!(parts.len(), 50, "{updates:#?}");
@@ -682,7 +682,7 @@ async fn a_burst_of_messages_gives_one_frame() {
     assert!(
         updates[first..=last]
             .iter()
-            .all(|(kind, _)| *kind == "AgentGroup"),
+            .all(|(kind, _)| *kind == "Agent"),
         "no frame between the parts: {updates:#?}"
     );
     assert!(

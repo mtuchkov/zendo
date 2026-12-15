@@ -146,7 +146,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::AgentGroup(ask) => agent_group(ask, context),
+        Cmd::Agent(ask) => agent_group(ask, context),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
         other => return Err(Box::new(other)),

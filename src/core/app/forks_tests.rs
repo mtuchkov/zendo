@@ -10,7 +10,7 @@ use crate::testing;
 /// The ticket of the question for the number of a fork of agent session 0 among `cmds`.
 fn number_asked(cmds: &[Cmd]) -> Option<u64> {
     cmds.iter().find_map(|c| match c {
-        Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Number {
+        Cmd::Agent(agent::Cmd::Forks(ForkCmd::Number {
             parent: 0,
             start: 0,
             ticket,
@@ -22,7 +22,7 @@ fn number_asked(cmds: &[Cmd]) -> Option<u64> {
 /// The answer of the runtime with the number `n` for the question `ticket`, as the runtime gives
 /// it: in the messages of the agent group and of the side chats (COMP-6).
 fn number_told(n: usize, ticket: u64) -> Msg {
-    Msg::AgentGroup(AgentMsg::Sides(SidesMsg::Told(Told::Number {
+    Msg::Agent(AgentMsg::Sides(SidesMsg::Told(Told::Number {
         n: Some(n),
         ticket,
     })))
@@ -86,7 +86,7 @@ fn fork_tab(app: &mut App) -> String {
 /// The ticket of the look at the checkouts among `cmds`.
 fn dirty_asked(cmds: &[Cmd]) -> Option<u64> {
     cmds.iter().find_map(|c| match c {
-        Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) => Some(*ticket),
+        Cmd::Agent(agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) => Some(*ticket),
         _ => None,
     })
 }
@@ -95,7 +95,7 @@ fn dirty_asked(cmds: &[Cmd]) -> Option<u64> {
 fn told(app: &mut App, told: Told) {
     step::update(
         app,
-        Msg::AgentGroup(AgentMsg::Sides(SidesMsg::Told(told))),
+        Msg::Agent(AgentMsg::Sides(SidesMsg::Told(told))),
         testing::now(),
     );
 }

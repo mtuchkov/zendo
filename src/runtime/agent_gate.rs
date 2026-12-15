@@ -105,7 +105,7 @@ impl AgentGate {
 /// The command for the agent that `command` of the link holds (ADR 0010).
 fn for_agent(command: &Cmd) -> Option<&AgentCmd> {
     match command {
-        Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(cmd))) => Some(cmd),
+        Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(cmd))) => Some(cmd),
         _ => None,
     }
 }

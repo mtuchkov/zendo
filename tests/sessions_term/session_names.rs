@@ -495,7 +495,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let throwaway = a
         .waiting()
         .iter()
-        .any(|c| matches!(c, Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::Agent(_)))));
+        .any(|c| matches!(c, Cmd::Agent(agent::Cmd::Link(link::Cmd::Agent(_)))));
     until(&mut a, "the text in the chat input", |a| {
         info::composer(a).input().text().contains("login form")
     })

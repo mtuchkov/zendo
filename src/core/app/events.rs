@@ -43,9 +43,9 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::
     let mut rest = Vec::new();
     for out in outs {
         match out {
-            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::AgentGroup(cmd)),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
-            AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
+            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
+            AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
             other => rest.push(other),
         }
@@ -82,9 +82,9 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
             AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
-            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::AgentGroup(cmd)),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
-            AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
+            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
+            AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
             // The light model of the key hints goes to the change of a key (REKEY-6); the answers
             // of the light model for a name and a title go where the answers of a throwaway session

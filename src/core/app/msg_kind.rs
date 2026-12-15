@@ -32,7 +32,7 @@ impl Msg {
             Msg::WasRead { .. } => "WasRead",
             Msg::LinkOpen(_) => "LinkOpen",
             Msg::StateLoaded(_) => "StateLoaded",
-            Msg::AgentGroup(_) => "AgentGroup",
+            Msg::Agent(_) => "Agent",
             Msg::Fonts(_) => "Fonts",
             Msg::Music(_) => "Music",
             Msg::Version(_) => "Version",

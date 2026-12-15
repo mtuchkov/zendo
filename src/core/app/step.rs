@@ -54,7 +54,7 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && mem::take(&mut app.unfit) {
         fit::fit(app, cmds);
     }
-    let event = matches!(msg, Msg::AgentGroup(agent::Msg::Event(_)));
+    let event = matches!(msg, Msg::Agent(agent::Msg::Event(_)));
     let before = event.then(|| ui::layout(app, Pass::Front));
     // Each group takes its messages and gives the others back.
     let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_));
@@ -190,7 +190,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::Rekey(msg) => rekey::rekey_msg(app, cmds, msg),
         Msg::StateLoaded(saved) => new::state_loaded(app, cmds, saved),
-        Msg::AgentGroup(msg) => events::agent_msg(app, cmds, msg),
+        Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
         Msg::Tips(msg) => tips::tips_msg(app, cmds, msg),
         Msg::Attention(msg) => attention::attention_msg(app, cmds, msg),
         Msg::Fonts(msg) => {

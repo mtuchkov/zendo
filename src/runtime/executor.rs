@@ -187,7 +187,7 @@ impl Executor {
             Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => {
                 self.writer.expect(path);
             }
-            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(_))) => {
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(_))) => {
                 let releases = self
                     .gate
                     .borrow_mut()
