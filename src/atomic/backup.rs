@@ -18,6 +18,14 @@ impl Locked {
         Ok((found(fs::read(&self.path))?, found(fs::read(&self.backup))?))
     }
 
+    /// Whether the backup of the file is there, a backup that waits for the choice of the user
+    /// (WRITE-26): a write waits for it. It reads no byte. A look that fails, other than at no
+    /// file, counts as a backup that is there, so that no write goes past a backup that zendo
+    /// cannot read; no file is no backup, as `versions` reads it.
+    pub fn backup_there(&self) -> bool {
+        !fs::metadata(&self.backup).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+    }
+
     /// Keeps `text` in a new backup beside the file, which keeps what it holds (WRITE-19). A
     /// backup that is there stays as it is (WRITE-30). The backup gets the permissions of the
     /// file, where the file is there (WRITE-5), and is on the disk when this returns. It is whole

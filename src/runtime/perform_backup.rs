@@ -148,7 +148,9 @@ pub(super) fn file_op_waits(op: &app::FileOp, real: &app::FileOp) -> Option<Msg>
 /// look at the two files themselves (WRITE-26, COMP-6).
 pub(super) fn waits(path: &Path, locked: &Locked) -> Option<Msg> {
     let path = path.to_path_buf();
-    matches!(found(locked), Found::Both(_)).then(|| Msg::docs(writes::News::Waits { path }))
+    locked
+        .backup_there()
+        .then(|| Msg::docs(writes::News::Waits { path }))
 }
 
 #[cfg(test)]

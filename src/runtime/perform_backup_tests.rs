@@ -168,6 +168,31 @@ fn a_write_over_a_backup_that_waits_tells_the_writes() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
 
+// WRITE-26, FAIL-7: a backup that waits and that zendo cannot read still stops the write: the file
+// keeps what it holds, and the writes hear that the backup waits.
+#[test]
+fn a_write_over_an_unreadable_backup_that_waits_waits_too() {
+    use std::os::unix::fs::PermissionsExt;
+    let (path, context) = file("write-waits-unreadable");
+    fs::write(backup(&path), "zendo\n").unwrap();
+    fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o000)).unwrap();
+    let write = Cmd::docs(writes::Cmd::Write {
+        path: path.clone(),
+        body: "new\n".into(),
+        base: Some(BaseHash::of("outside\n")),
+        queued: false,
+        new: false,
+    });
+    let answers = perform(write, &context);
+    fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Waits { path: p }))] if *p == path),
+        "{answers:?}"
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
+    assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
+}
+
 /// The answers of a file operation `op`.
 fn file_op(context: &Context, op: app::FileOp) -> Vec<Msg> {
     perform(Cmd::File(op), context)
