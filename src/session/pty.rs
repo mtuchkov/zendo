@@ -166,12 +166,12 @@ impl Cli {
         self.pid
     }
 
-    /// Whether a shell runs a command now, from a look at its terminal at this moment: the
-    /// foreground process group of the terminal is not the shell. None for the program of an
-    /// agent session (TERM-18).
+    /// Whether a shell runs a command now, from a look at its terminal at this moment
+    /// (`teller::runs_a_command`, TERM-18). None for the program of an agent session, and when the
+    /// look tells nothing.
     pub fn busy_now(&self) -> Option<bool> {
         let shell = self.state_file.is_none();
-        shell.then(|| self.master.process_group_leader().zip(self.pid).is_some_and(|(group, pid)| i64::from(group) != i64::from(pid)))
+        shell.then(|| super::teller::runs_a_command(self.master.process_group_leader().map(i64::from), self.pid)).flatten()
     }
 
     /// Run `f` with the recorder of the results of the commands.

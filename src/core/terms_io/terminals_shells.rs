@@ -76,22 +76,27 @@ impl Terminals {
     /// The quit decides whether a command runs in a terminal: with a terminal that runs, the quit
     /// asks the service once and goes on with its answer. The service answers with a look at each
     /// shell at the ask, so a command that started a moment ago counts (TERM-18); the news that
-    /// the threads of the terminals tell on their own is no answer. True when no slot runs (the
-    /// slots hold the agent sessions and the terminals), or when the answer came.
+    /// the threads of the terminals tell on their own is no answer, and neither is the answer to an
+    /// earlier ask (TICKET-1). True when no slot runs (the slots hold the agent sessions and the
+    /// terminals), or when the answer came.
     pub(in crate::core::terms_io) fn fresh_for_quit(&mut self, asks: &mut Vec<TermCmd>) -> bool {
         if self.slots.iter().all(Option::is_none) {
             return true;
         }
         if self.told.is_none() {
             self.told = Some(false);
-            asks.push(TermCmd::Tell);
+            self.asked = self.asked.wrapping_add(1);
+            asks.push(TermCmd::Tell { ticket: self.asked });
         }
         self.told == Some(true)
     }
 
-    /// The service answered the ask of the quit (`TermCmd::Tell`).
-    pub(in crate::core::terms_io) fn answered(&mut self) {
-        self.told = self.told.map(|_| true);
+    /// The service answered the ask of the quit with the ticket `ticket` (`TermCmd::Tell`): the
+    /// answer to the last ask counts.
+    pub(in crate::core::terms_io) fn answered(&mut self, ticket: u64) {
+        if ticket == self.asked {
+            self.told = self.told.map(|_| true);
+        }
     }
 
     /// The quit decided: the next one asks for the facts again.

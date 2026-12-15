@@ -62,6 +62,13 @@ impl Tell {
     }
 }
 
+/// Whether a shell with the pid `pid` runs a command, from the foreground process group `group` of
+/// its terminal: a group that is not the shell runs a command (TERM-18). None when the group or the
+/// pid is not known: the look tells nothing.
+pub fn runs_a_command(group: Option<i64>, pid: Option<u32>) -> Option<bool> {
+    group.zip(pid).map(|(group, pid)| group != i64::from(pid))
+}
+
 /// The files of the hooks of a session: the word of its state, and its messages for Claude Code.
 pub struct Hooks {
     pub state: PathBuf,
@@ -153,8 +160,8 @@ impl Teller {
 
     /// A shell runs a command: the foreground process group of the terminal is not the shell.
     fn busy(&self, file: &OwnedFd) -> bool {
-        let group = self.shell.then(|| tcgetpgrp(file).ok()).flatten();
-        group.zip(self.pid).is_some_and(|(group, pid)| i64::from(group.as_raw_nonzero().get()) != i64::from(pid))
+        let group = || tcgetpgrp(file).ok().map(|group| i64::from(group.as_raw_nonzero().get()));
+        self.shell && runs_a_command(group(), self.pid).unwrap_or(false)
     }
 
     /// The result of the command of a shell, looked at each `RESULT_LOOK`: a free quiet shell

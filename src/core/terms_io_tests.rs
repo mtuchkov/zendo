@@ -144,9 +144,31 @@ fn a_program_that_did_not_start_goes_up_with_its_error() {
     assert_eq!(outs, [Out::Said(Said::Failed { n, error })]);
 }
 
+/// The answer to the ask with the ticket `ticket`: the shell of terminal 0 runs a command.
+fn busy_shell_told(ticket: u64) -> Msg {
+    let n = session::shell(0);
+    let mut facts = vec![None; n + 1];
+    facts[n] = Some(session::Fact {
+        state: session::State::Works,
+        pid: Some(7),
+        busy: true,
+        pending: None,
+        result: None,
+    });
+    let news = session::News {
+        facts,
+        ..Default::default()
+    };
+    Msg::News(News::Told {
+        ticket,
+        news: Box::new(news),
+    })
+}
+
 // TERM-18, SESSIONS-6, COMP-6, TICKET-1 (issue #233): with a terminal that runs, the quit asks
 // the service for the facts of this moment and waits for that answer. News that the threads of
-// the terminals told on their own can come before the answer: it does not answer the ask.
+// the terminals told on their own can come before the answer: it does not answer the ask, and
+// neither does the answer to the ask of an earlier quit.
 #[test]
 fn only_the_answer_to_the_ask_lets_the_quit_decide() {
     let now = Instant::now();
@@ -159,7 +181,10 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
     let check = |t: &mut Terminals| update(t, Msg::CheckQuit, now);
     assert_eq!(
         check(&mut t),
-        [Out::Said(Said::QuitReady(false)), Out::Cmd(TermCmd::Tell)],
+        [
+            Out::Said(Said::QuitReady(false)),
+            Out::Cmd(TermCmd::Tell { ticket: 1 })
+        ],
         "the quit asks once"
     );
     update(&mut t, Msg::News(News::Terms(Box::default())), now);
@@ -168,7 +193,13 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
         [Out::Said(Said::QuitReady(false))],
         "the news of a look is no answer, and the quit does not ask again"
     );
-    update(&mut t, Msg::News(News::Told(Box::default())), now);
+    let told = |ticket| {
+        Msg::News(News::Told {
+            ticket,
+            news: Box::default(),
+        })
+    };
+    update(&mut t, told(1), now);
     assert_eq!(
         check(&mut t),
         [Out::Said(Said::QuitReady(true))],
@@ -177,7 +208,26 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
     update(&mut t, Msg::QuitDecided, now);
     assert_eq!(
         check(&mut t),
-        [Out::Said(Said::QuitReady(false)), Out::Cmd(TermCmd::Tell)],
+        [
+            Out::Said(Said::QuitReady(false)),
+            Out::Cmd(TermCmd::Tell { ticket: 2 })
+        ],
         "the next quit asks again"
+    );
+    // That quit decided without the answer (no slot ran); its answer comes during the quit after it.
+    update(&mut t, Msg::QuitDecided, now);
+    check(&mut t);
+    update(&mut t, busy_shell_told(2), now);
+    assert!(t.busy(0), "the facts of the older answer apply");
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(false))],
+        "the answer to an older ask is no answer"
+    );
+    update(&mut t, told(3), now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(true))],
+        "the answer to this ask came"
     );
 }

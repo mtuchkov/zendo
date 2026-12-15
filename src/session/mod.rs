@@ -281,7 +281,8 @@ impl Sessions {
         News { facts: self.told.clone(), ..news }
     }
 
-    /// The facts of slot `n`, with whether its shell runs a command now.
+    /// The facts of slot `n`, with whether its shell runs a command now; where the look tells
+    /// nothing, what the thread of the terminal saw last.
     fn fresh(&self, n: usize) -> Option<Fact> {
         let fact = self.fact(n)?;
         let Some(busy) = self.cli(n)?.busy_now() else { return Some(fact) };

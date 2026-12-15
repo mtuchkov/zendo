@@ -172,8 +172,8 @@ impl Services {
             TermCmd::Put { i, command, run } => self.terms.put(i, &command, run),
             TermCmd::Scroll { n, up } => self.terms.scroll(n, up),
             TermCmd::Size { n, size } => self.terms.size(n, size),
-            TermCmd::Tell => {
-                let told = self.tell_terms();
+            TermCmd::Tell { ticket } => {
+                let told = self.tell_terms(ticket);
                 let _ = self.sink.send(told);
             }
             TermCmd::StopAll => self.terms.stop_all(),
@@ -227,9 +227,11 @@ impl Services {
             .map(|snaps| Msg::agent(terms_io::News::Screens(snaps)))
     }
 
-    /// The facts of the terminals as they are now, as the answer to `TermCmd::Tell`.
-    pub fn tell_terms(&mut self) -> Msg {
-        Msg::agent(terms_io::News::Told(Box::new(self.terms.tell())))
+    /// The facts of the terminals as they are now, as the answer to `TermCmd::Tell` with its
+    /// `ticket`.
+    pub fn tell_terms(&mut self, ticket: u64) -> Msg {
+        let news = Box::new(self.terms.tell());
+        Msg::agent(terms_io::News::Told { ticket, news })
     }
 
     /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.

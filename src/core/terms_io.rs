@@ -69,8 +69,11 @@ pub enum TermCmd {
         n: usize,
         size: (u16, u16),
     },
-    /// Tell the facts of the terminals as they are now: the quit decides with them.
-    Tell,
+    /// Tell the facts of the terminals as they are now: the quit decides with them. The answer
+    /// carries the `ticket` of the ask (TICKET-1).
+    Tell {
+        ticket: u64,
+    },
     StopAll,
 }
 
@@ -146,9 +149,12 @@ pub enum News {
     /// What is new in the terminals: their facts, the ones that ended, the turns and the commands
     /// that ended, and the messages of Claude Code.
     Terms(Box<session::News>),
-    /// The answer to `TermCmd::Tell`: the facts of the terminals with a look at each shell at the
-    /// ask, and what else is new (TERM-18).
-    Told(Box<session::News>),
+    /// The answer to `TermCmd::Tell` with its `ticket`: the facts of the terminals with a look at
+    /// each shell at the ask, and what else is new (TERM-18).
+    Told {
+        ticket: u64,
+        news: Box<session::News>,
+    },
     /// The screens of the terminals that changed.
     Screens(Vec<(usize, Snap)>),
     /// The program of slot `n` did not start, with the error of the system (COMMAND-2).
@@ -229,11 +235,11 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
 /// the answer to the ask of the quit (TERM-18); the screens that changed; a program that did not
 /// start (COMMAND-2).
 fn told(t: &mut Terminals, news: News) -> Vec<Said> {
-    if matches!(news, News::Told(_)) {
-        t.answered();
+    if let News::Told { ticket, .. } = news {
+        t.answered(ticket);
     }
     match news {
-        News::Terms(news) | News::Told(news) => {
+        News::Terms(news) | News::Told { news, .. } => {
             t.news(*news);
             let messages = t.messages().into_iter().map(|(n, m)| Said::Message(n, m));
             messages

@@ -55,6 +55,8 @@ pub struct Terminals {
     /// The quit asked the service for the facts of this moment: false while their answer has
     /// not come.
     pub(super) told: Option<bool>,
+    /// The ticket of the last ask of the quit: only its answer counts (TICKET-1).
+    pub(super) asked: u64,
     /// For the spinners.
     born: Option<Instant>,
 }
@@ -82,6 +84,7 @@ impl Default for Terminals {
             finished: Vec::new(),
             messages: Vec::new(),
             told: None,
+            asked: 0,
             born: None,
         }
     }

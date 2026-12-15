@@ -135,8 +135,8 @@ impl Driver {
                 }
             };
             // The facts of the terminals for the quit come at once, not through the inbox.
-            if matches!(command, Cmd::Agent(agent::Cmd::Term(TermCmd::Tell))) {
-                let told = self.services.tell_terms();
+            if let Cmd::Agent(agent::Cmd::Term(TermCmd::Tell { ticket })) = command {
+                let told = self.services.tell_terms(ticket);
                 waiting.extend(step::update(&mut self.app, told, at));
                 continue;
             }
