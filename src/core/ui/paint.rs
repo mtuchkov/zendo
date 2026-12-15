@@ -1,18 +1,36 @@
 //! Backgrounds: the cursor line, the selection, and the area past the word limit.
-use super::{App, Block, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, delta, markdown};
+use super::{
+    App, Block, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme,
+    UnicodeWidthStr, delta, markdown,
+};
 use crate::core::app::info;
 use crate::keys::Pane;
 use crate::text::editor;
 
 /// From the row of the word after the limit down, the whole pane is slightly red; the left margin
 /// says why, and how to split the document.
-pub(crate) fn draw_over_limit(f: &mut Frame, app: &App, fr: &Cache, t: &Theme, area: Rect, col: Rect, y0: u16) {
+pub(crate) fn draw_over_limit(
+    f: &mut Frame,
+    app: &App,
+    fr: &Cache,
+    t: &Theme,
+    area: Rect,
+    col: Rect,
+    y0: u16,
+) {
     let y0 = y0.max(area.y);
     if y0 >= area.bottom() {
         return;
     }
     let red = delta::mix(t.bg, t.del, 0.10);
-    f.render_widget(Block::new().style(Style::new().bg(red)), Rect { y: y0, height: area.bottom() - y0, ..area });
+    f.render_widget(
+        Block::new().style(Style::new().bg(red)),
+        Rect {
+            y: y0,
+            height: area.bottom() - y0,
+            ..area
+        },
+    );
     let margin = col.x.saturating_sub(area.x);
     if margin < 14 {
         return;
@@ -20,14 +38,36 @@ pub(crate) fn draw_over_limit(f: &mut Frame, app: &App, fr: &Cache, t: &Theme, a
     let w = (margin - 3) as usize;
     let key = app.keys.first(Pane::Read, "split");
     let text = vec![
-        Line::styled(format!("{} words", fr.word_count), Style::new().fg(t.del).add_modifier(Modifier::BOLD)),
+        Line::styled(
+            format!("{} words", fr.word_count),
+            Style::new().fg(t.del).add_modifier(Modifier::BOLD),
+        ),
         Line::styled(format!("over {}", fr.word_limit), Style::new().fg(t.del)),
         Line::raw(""),
     ];
     let mut text = text;
-    text.extend(markdown::wrap(vec![Span::styled(format!("{key} split it with {}, keep the altitude", info::names(app).agent), Style::new().fg(t.dim))], w, "", ""));
+    text.extend(markdown::wrap(
+        vec![Span::styled(
+            format!(
+                "{key} split it with {}, keep the altitude",
+                info::names(app).agent
+            ),
+            Style::new().fg(t.dim),
+        )],
+        w,
+        "",
+        "",
+    ));
     let h = (text.len() as u16).min(area.bottom() - y0);
-    f.render_widget(Paragraph::new(text), Rect { x: area.x + 1, y: y0, width: margin - 2, height: h });
+    f.render_widget(
+        Paragraph::new(text),
+        Rect {
+            x: area.x + 1,
+            y: y0,
+            width: margin - 2,
+            height: h,
+        },
+    );
 }
 
 /// The background of the cursor line: clearly brighter (or darker, on a light theme) than the page.
@@ -51,29 +91,55 @@ pub(crate) type Mark = (usize, usize, usize, bool);
 
 /// The backgrounds of the occurrences `marks` of the row `row`, by the chars of the row: the
 /// text and its colors stay (NAV-28).
-pub(crate) fn paint_marks(l: Line<'static>, row: usize, marks: &[Mark], t: &Theme) -> Line<'static> {
-    marks.iter().filter(|m| m.0 == row).fold(l, |l, &(_, from, to, write)| paint(l, from, to, occurrence_bg(t, write)))
+pub(crate) fn paint_marks(
+    l: Line<'static>,
+    row: usize,
+    marks: &[Mark],
+    t: &Theme,
+) -> Line<'static> {
+    marks
+        .iter()
+        .filter(|m| m.0 == row)
+        .fold(l, |l, &(_, from, to, write)| {
+            paint(l, from, to, occurrence_bg(t, write))
+        })
 }
 
 /// The chars of the cells `from..to` of a line.
 pub(crate) fn chars_of_cells(l: &Line, from: usize, to: usize) -> (usize, usize) {
     let mut x = 0;
-    let ends: Vec<usize> = l.spans.iter().flat_map(|s| s.content.chars()).map(|c| {
-        x += editor::char_width(c);
-        x
-    }).collect();
+    let ends: Vec<usize> = l
+        .spans
+        .iter()
+        .flat_map(|s| s.content.chars())
+        .map(|c| {
+            x += editor::char_width(c);
+            x
+        })
+        .collect();
     let at = |cell: usize| ends.iter().take_while(|end| **end <= cell).count();
     (at(from), at(to))
 }
 
 /// The same line with a background on every span, across the whole width.
 pub(crate) fn tint(l: Line<'static>, bg: Color, width: usize) -> Line<'static> {
-    let mut spans = l.spans.into_iter().map(|s| { let st = s.style.bg(bg); s.style(st) }).collect::<Vec<_>>();
+    let mut spans = l
+        .spans
+        .into_iter()
+        .map(|s| {
+            let st = s.style.bg(bg);
+            s.style(st)
+        })
+        .collect::<Vec<_>>();
     let used: usize = spans.iter().map(|s| s.content.width()).sum();
     if used < width {
         spans.push(Span::styled(" ".repeat(width - used), Style::new().bg(bg)));
     }
-    Line { spans, style: l.style.bg(bg), alignment: l.alignment }
+    Line {
+        spans,
+        style: l.style.bg(bg),
+        alignment: l.alignment,
+    }
 }
 
 /// The same as `tint`, but a span with a background of its own, such as a chip, keeps it.
@@ -81,7 +147,12 @@ pub(crate) fn tint_keep(l: Line<'static>, bg: Color, width: usize) -> Line<'stat
     let own = |s: &Span| s.style.bg.is_some_and(|b| Some(b) != l.style.bg);
     let (keep, line): (Vec<bool>, Line<'static>) = (l.spans.iter().map(own).collect(), l.clone());
     let mut out = tint(line, bg, width);
-    out.spans.iter_mut().zip(&l.spans).zip(keep).filter(|(_, k)| *k).for_each(|((o, s), _)| o.style.bg = s.style.bg);
+    out.spans
+        .iter_mut()
+        .zip(&l.spans)
+        .zip(keep)
+        .filter(|(_, k)| *k)
+        .for_each(|((o, s), _)| o.style.bg = s.style.bg);
     out
 }
 
@@ -110,5 +181,9 @@ pub fn paint(l: Line<'static>, from: usize, to: usize, bg: Color) -> Line<'stati
     if from >= pos && to > from {
         out.push(Span::styled(" ", Style::new().bg(bg)));
     }
-    Line { spans: out, style: l.style, alignment: l.alignment }
+    Line {
+        spans: out,
+        style: l.style,
+        alignment: l.alignment,
+    }
 }

@@ -1,12 +1,20 @@
 //! The theme picker, the layers of the stack, the popup of a worktree and the questions.
-use super::{App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, ScreenLayout, Span, Style, THEMES, Theme, UnicodeWidthStr, draw_chip_view, draw_find, markdown};
 use super::overlay_keys::{answers, draw_help, music_question};
+use super::{
+    App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, ScreenLayout, Span, Style, THEMES,
+    Theme, UnicodeWidthStr, draw_chip_view, draw_find, markdown,
+};
 use crate::core::app;
 use crate::core::app::{info, worktree};
 
 pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
-    let inner = Rect { x: area.x + 2, y: area.y + 1, width: area.width.saturating_sub(4), height: area.height.saturating_sub(1) };
+    let inner = Rect {
+        x: area.x + 2,
+        y: area.y + 1,
+        width: area.width.saturating_sub(4),
+        height: area.height.saturating_sub(1),
+    };
     let dim = Style::new().fg(t.dim);
     let mut lines = vec![Line::styled("THEME", dim), Line::raw("")];
     let row = app.picker.view().list;
@@ -29,7 +37,10 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
         lines.push(Line::raw(""));
     }
     lines.push(Line::raw(""));
-    for s in ["The note changes as you move.", "Your choice is saved in .zendo/."] {
+    for s in [
+        "The note changes as you move.",
+        "Your choice is saved in .zendo/.",
+    ] {
         lines.push(Line::styled(s, dim));
     }
     font_tip(app, fr, t, inner, &mut lines);
@@ -44,7 +55,12 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
     lines.push(Line::raw(""));
     if shown.tip {
         let text = "Fonts: run `zendo setup fonts`.";
-        lines.extend(markdown::wrap(vec![Span::styled(text, Style::new().fg(t.dim))], inner.width as usize, "", ""));
+        lines.extend(markdown::wrap(
+            vec![Span::styled(text, Style::new().fg(t.dim))],
+            inner.width as usize,
+            "",
+            "",
+        ));
     }
     let Some(button) = shown.button else {
         fr.font_button = None;
@@ -52,14 +68,23 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
     };
     let row = |lines: &Vec<Line>, w: usize| {
         let y = inner.y + lines.len() as u16;
-        (y < inner.bottom()).then_some(Rect { x: inner.x, y, width: (w as u16).min(inner.width), height: 1 })
+        (y < inner.bottom()).then_some(Rect {
+            x: inner.x,
+            y,
+            width: (w as u16).min(inner.width),
+            height: 1,
+        })
     };
     fr.font_button = row(lines, button.width());
     lines.push(Line::styled(button, Style::new().fg(t.acc)));
     for item in shown.items {
         let text = format!("  {} {}", if item.selected { "›" } else { " " }, item.name);
         fr.font_items.extend(row(lines, text.width()));
-        let style = if item.selected { Style::new().fg(t.fg).bg(t.sel) } else { Style::new().fg(t.dim) };
+        let style = if item.selected {
+            Style::new().fg(t.fg).bg(t.sel)
+        } else {
+            Style::new().fg(t.dim)
+        };
         lines.push(Line::styled(text, style));
     }
 }
@@ -67,7 +92,12 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
 /// The lines of the popup before a file action in a worktree, `width` wide.
 fn confirm_lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
     let text = worktree::confirm_text(app).unwrap_or_default();
-    markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ")
+    markdown::wrap(
+        vec![Span::styled(text, Style::new().fg(t.fg))],
+        width.saturating_sub(4) as usize,
+        "  ",
+        "  ",
+    )
 }
 
 /// The area of the popup in the middle of `area`: 60 chars wide, as high as its text.
@@ -81,7 +111,10 @@ pub(super) fn confirm_rect(app: &App, t: &Theme, area: Rect) -> Rect {
 fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
     let lines = confirm_lines(app, t, r.width);
     f.render_widget(Clear, r);
-    let block = Block::bordered().title(" the agent works ").border_style(Style::new().fg(t.acc2)).style(Style::new().bg(t.panel));
+    let block = Block::bordered()
+        .title(" the agent works ")
+        .border_style(Style::new().fg(t.acc2))
+        .style(Style::new().bg(t.panel));
     f.render_widget(Paragraph::new(lines).block(block), r);
 }
 
@@ -89,7 +122,13 @@ fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
 /// LAYOUT-5), each in its area of the layout. The find panel and the help under the float are
 /// drawn with the screen behind the float; the help over the float, with the float. The help and
 /// the find panel cover what is under them for the mouse (MOUSE-4).
-pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &ScreenLayout, pass: super::Pass) {
+pub(super) fn draw_overlays(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    lay: &ScreenLayout,
+    pass: super::Pass,
+) {
     use crate::core::app::overlays::Overlay;
     let theme = *info::theme(app);
     let on_float = |yes: bool| if yes { theme.on_float() } else { theme };
@@ -111,7 +150,11 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::Float if pass == super::Pass::Front => {}
             Overlay::Float => continue,
             // The chip window and the popup of a worktree belong to the screen behind a float.
-            Overlay::ChipView | Overlay::WorktreeConfirm | Overlay::BasePick if pass == super::Pass::Front => continue,
+            Overlay::ChipView | Overlay::WorktreeConfirm | Overlay::BasePick
+                if pass == super::Pass::Front =>
+            {
+                continue;
+            }
             _ => draw_layer(f, app, fr, (overlay, r), pass),
         }
         fr.layers.push((overlay, r));
@@ -120,7 +163,13 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
 
 /// The layer `overlay` in its area `r`, in a pass where it shows; `draw_overlays` draws the find
 /// panel, the help and the float itself.
-fn draw_layer(f: &mut Frame, app: &App, fr: &mut Cache, (overlay, r): (app::overlays::Overlay, Rect), pass: super::Pass) {
+fn draw_layer(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    (overlay, r): (app::overlays::Overlay, Rect),
+    pass: super::Pass,
+) {
     use crate::core::app::overlays::Overlay;
     let theme = *info::theme(app);
     match overlay {
@@ -130,27 +179,85 @@ fn draw_layer(f: &mut Frame, app: &App, fr: &mut Cache, (overlay, r): (app::over
         Overlay::WorktreeConfirm => draw_confirm(f, app, &theme, r),
         // The status bar draws the question of a file action in its line.
         Overlay::FilePrompt => {}
-        Overlay::Conflict => (fr.conflict_answers, fr.conflict_explain) = super::conflict::draw_conflict(f, app, &theme, r),
-        Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", &music_question(app), answers(app, "keep on", "turn off")),
-        Overlay::WatchLimit => fr.watch_limit_answers = super::watch_limit::draw_watch_limit(f, app, &theme, r),
+        Overlay::Conflict => {
+            (fr.conflict_answers, fr.conflict_explain) =
+                super::conflict::draw_conflict(f, app, &theme, r)
+        }
+        Overlay::MusicQuestion => {
+            fr.music_answers = question(
+                f,
+                &theme,
+                r,
+                " lofi music ",
+                &music_question(app),
+                answers(app, "keep on", "turn off"),
+            )
+        }
+        Overlay::WatchLimit => {
+            fr.watch_limit_answers = super::watch_limit::draw_watch_limit(f, app, &theme, r)
+        }
         Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
         Overlay::CodexTrust => fr.codex_answers = super::codex_trust::draw(f, app, &theme, r),
-        Overlay::RecipeQuestion => fr.recipe_answers = question(f, &theme, r, " font ", &super::layers::recipe_question(app), answers(app, "yes", "no")),
-        Overlay::SyntaxQuestion => fr.syntax_answers = question(f, &theme, r, " syntax colors ", &super::layers::syntax_question(app), answers(app, "yes", "no")),
+        Overlay::RecipeQuestion => {
+            fr.recipe_answers = question(
+                f,
+                &theme,
+                r,
+                " font ",
+                &super::layers::recipe_question(app),
+                answers(app, "yes", "no"),
+            )
+        }
+        Overlay::SyntaxQuestion => {
+            fr.syntax_answers = question(
+                f,
+                &theme,
+                r,
+                " syntax colors ",
+                &super::layers::syntax_question(app),
+                answers(app, "yes", "no"),
+            )
+        }
         Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
         // The question about the text of the float has the colors of the float.
         Overlay::ExternalQuestion => {
-            let t = if app.docs.writer().seen(pass).float().is_some() { theme.on_float() } else { theme };
-            fr.external_answers = question(f, &t, r, " external change ", &app::external_question(app), answers(app, "undo it", "keep it"));
+            let t = if app.docs.writer().seen(pass).float().is_some() {
+                theme.on_float()
+            } else {
+                theme
+            };
+            fr.external_answers = question(
+                f,
+                &t,
+                r,
+                " external change ",
+                &app::external_question(app),
+                answers(app, "undo it", "keep it"),
+            );
         }
     }
 }
 
 /// The lines of a question with two answers, `width` wide.
-fn question_lines(t: &Theme, width: u16, text: &str, (yes, no): (&str, &str)) -> Vec<Line<'static>> {
-    let mut lines = markdown::wrap(vec![Span::styled(text.to_string(), Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ");
+fn question_lines(
+    t: &Theme,
+    width: u16,
+    text: &str,
+    (yes, no): (&str, &str),
+) -> Vec<Line<'static>> {
+    let mut lines = markdown::wrap(
+        vec![Span::styled(text.to_string(), Style::new().fg(t.fg))],
+        width.saturating_sub(4) as usize,
+        "  ",
+        "  ",
+    );
     lines.push(Line::raw(""));
-    lines.push(Line::from(vec![Span::raw("  "), Span::styled(yes.to_string(), Style::new().fg(t.ext.doc)), Span::raw("   "), Span::styled(no.to_string(), Style::new().fg(t.dim))]));
+    lines.push(Line::from(vec![
+        Span::raw("  "),
+        Span::styled(yes.to_string(), Style::new().fg(t.ext.doc)),
+        Span::raw("   "),
+        Span::styled(no.to_string(), Style::new().fg(t.dim)),
+    ]));
     lines
 }
 
@@ -163,17 +270,32 @@ pub(super) fn question_rect(t: &Theme, area: Rect, text: &str) -> Rect {
 
 /// A question with two answers in the area `r` of its layer; the rects of the answers, when the
 /// whole float fits.
-fn question(f: &mut Frame, t: &Theme, r: Rect, title: &str, text: &str, (yes, no): (String, String)) -> Option<(Rect, Rect)> {
+fn question(
+    f: &mut Frame,
+    t: &Theme,
+    r: Rect,
+    title: &str,
+    text: &str,
+    (yes, no): (String, String),
+) -> Option<(Rect, Rect)> {
     let (yes, no) = (yes.as_str(), no.as_str());
     let lines = question_lines(t, r.width, text, (yes, no));
     let (w, h, rows) = (r.width, r.height, lines.len() as u16);
     f.render_widget(Clear, r);
-    let block = Block::bordered().title(title.to_string()).border_style(Style::new().fg(t.ext.doc)).style(Style::new().bg(t.panel));
+    let block = Block::bordered()
+        .title(title.to_string())
+        .border_style(Style::new().fg(t.ext.doc))
+        .style(Style::new().bg(t.panel));
     f.render_widget(Paragraph::new(lines).block(block), r);
     // On a screen too small for the whole float, the answers take keys only: no rect points at a
     // line that is not drawn.
     let fits = h == rows + 2 && w as usize >= yes.width() + no.width() + 7;
     let (y, x) = (r.bottom().saturating_sub(2), r.x + 3);
-    let button = |x: u16, s: &str| Rect { x, y, width: s.width() as u16, height: 1 };
+    let button = |x: u16, s: &str| Rect {
+        x,
+        y,
+        width: s.width() as u16,
+        height: 1,
+    };
     fits.then(|| (button(x, yes), button(x + yes.width() as u16 + 3, no)))
 }
