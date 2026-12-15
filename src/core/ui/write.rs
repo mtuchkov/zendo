@@ -1,5 +1,5 @@
 //! Write mode: the note looks as in read mode; the line with the cursor shows its source.
-use super::{App, Cache, Focus, Frame, HEAD_ROWS, Line, Mark, Paragraph, Pass, Rect, Style, Theme, chars_of_cells, code, code_column, column, confusing, confusing_rows, cursor_line, delta, draw_gutter, draw_over_limit, draw_spec_button, float_date, float_date_label, markdown, note_head, paint, paint_marks, say_arrow, spec_button_on, stamp, tint, title_rows};
+use super::{App, Cache, Focus, Frame, HEAD_ROWS, Line, Paragraph, Pass, Rect, Style, Theme, code, code_column, column, confusing, confusing_rows, cursor_line, delta, draw_gutter, draw_over_limit, draw_spec_button, float_date, float_date_label, markdown, note_head, occurrences_on, paint, say_arrow, spec_button_on, stamp, tint, title_rows};
 use crate::core::app::write_rows::RowSpan;
 pub use write_shown::WriteRows;
 use write_shown::write_shown;
@@ -35,14 +35,35 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     let head_rows: Vec<String> = (0..head.min(HEAD_ROWS).min(shown.total)).map(|i| line_at(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let lit = selected_rows(app, pass, spans, cur);
+    let view = screen_rows(app, pass, t, &plan, (scroll, h), line_at);
+    // The markup of the cursor row can make it longer than the column: it shows on the margin.
+    let wide = Rect { width: (area.x + area.width).saturating_sub(col.x).min(col.width + 12), ..col };
+    f.render_widget(Paragraph::new(view), wide);
+    draw_spec_buttons(f, app, fr, t, col, &head_rows);
+    if code {
+        draw_gutter(f, t, gut, (shown.line0, &shown.line_rows), scroll, Some(vrow));
+    }
+    if let Some(row) = say_row_write(app, pass, &shown, (vrow, title)) {
+        say_arrow(f, app, pass, t, area, col, row);
+    }
+    // The float has the keys, also while the focus of the screen behind is on the chat.
+    if app.docs.writer().seen(pass).float().is_some() || !(app.agent.view().shown() && app.focus == Focus::Claude) {
+        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(scroll) as u16));
+    }
+}
+
+/// The `h` rows of the screen from the row `scroll`, each from `line_at`: the selection over the
+/// occurrences of the name under the cursor, the cursor row, and the confusing rows.
+fn screen_rows(app: &App, pass: Pass, t: &Theme, plan: &WritePlan, (scroll, h): (usize, usize), line_at: impl Fn(usize) -> Line<'static>) -> Vec<Line<'static>> {
+    let (shown, cur, vrow, w) = (&plan.shown, plan.cur, plan.vrow, plan.col.width as usize);
+    let lit = selected_rows(app, pass, &shown.spans, cur);
     let rel = app.docs.writer().seen(pass).file().map(|p| info::rel(app, p)).unwrap_or_default();
     let marks = confusing_rows(app, &rel, (shown.line0, &shown.line_rows), shown.first + shown.body.len());
     let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
     // The occurrences of the name under the cursor have their backgrounds, by the cells of their
     // rows (NAV-28).
-    let occurrences = occurrences::write_marks(app, spans);
-    let view: Vec<Line> = (scroll..shown.total)
+    let occurrences = occurrences::write_marks(app, &shown.spans);
+    (scroll..shown.total)
         .take(h)
         .map(|i| (i, line_at(i)))
         .map(|(i, l)| match lit.iter().find(|(row, ..)| *row == i) {
@@ -52,38 +73,27 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
             None if marks.contains(&i) => tint(l, confusing(t), w),
             None => occurrences_on(l, i, &occurrences, t),
         })
-        .collect();
-    // The markup of the cursor row can make it longer than the column: it shows on the margin.
-    let wide = Rect { width: (area.x + area.width).saturating_sub(col.x).min(col.width + 12), ..col };
-    f.render_widget(Paragraph::new(view), wide);
-    // The button of the note on the line of its date, as in read mode (SPEC-1).
+        .collect()
+}
+
+/// The `[ → spec ]` button of the note on the line of its date, as in read mode (SPEC-1), or in
+/// the float after the first save of a note (SPEC-6, SPEC-8). `head_rows`: the text of the first
+/// rows.
+fn draw_spec_buttons(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, head_rows: &[String]) {
+    let pass = fr.pass;
     if let Some(n) = info::note(app).filter(|n| app.docs.writer().seen(pass).float().is_none() && app.docs.writer().seen(pass).path() == Some(&n.path)) {
-        draw_spec_button(f, app, fr, t, col, n, &head_rows);
+        draw_spec_button(f, app, fr, t, col, n, head_rows);
     }
-    // The button in the float, after the first save of a note (SPEC-6, SPEC-8).
     if let Some(date) = app.docs.writer().seen(pass).float().filter(|_| app.docs.writer().seen(pass).path().is_some_and(|p| spec::is_note(app, p))).map(|fl| float_date_label(fl.opened)) {
-        spec_button_on(f, app, fr, t, col, &date, &head_rows);
-    }
-    if code {
-        draw_gutter(f, t, gut, (shown.line0, &shown.line_rows), scroll, Some(vrow));
-    }
-    if let Some(say) = app.docs.writer().seen(pass).say().filter(|s| app.docs.writer().seen(pass).path() == Some(&s.path)) {
-        let row = if say.line == app.docs.writer().seen(pass).editor().row { Some(vrow) } else if title == Some(say.line) { Some(0) } else { shown.line_row(say.line) };
-        row.into_iter().for_each(|row| say_arrow(f, app, pass, t, area, col, row));
-    }
-    // The float has the keys, also while the focus of the screen behind is on the chat.
-    if app.docs.writer().seen(pass).float().is_some() || !(app.agent.view().shown() && app.focus == Focus::Claude) {
-        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(scroll) as u16));
+        spec_button_on(f, app, fr, t, col, &date, head_rows);
     }
 }
 
-/// The backgrounds of the occurrences of the row `row`, whose marks count in cells (NAV-28).
-fn occurrences_on(l: Line<'static>, row: usize, cells: &[Mark], t: &Theme) -> Line<'static> {
-    let chars: Vec<Mark> = cells.iter().filter(|m| m.0 == row).map(|&(row, a, b, write)| {
-        let (from, to) = chars_of_cells(&l, a, b);
-        (row, from, to, write)
-    }).collect();
-    paint_marks(l, row, &chars, t)
+/// The row of the mark of "say it here" in this file: the cursor row `vrow` when the mark is on the
+/// line of the cursor, the first row for the line of the title, else the row of its line.
+fn say_row_write(app: &App, pass: Pass, shown: &WriteRows, (vrow, title): (usize, Option<usize>)) -> Option<usize> {
+    let say = app.docs.writer().seen(pass).say().filter(|s| app.docs.writer().seen(pass).path() == Some(&s.path))?;
+    if say.line == app.docs.writer().seen(pass).editor().row { Some(vrow) } else if title == Some(say.line) { Some(0) } else { shown.line_row(say.line) }
 }
 
 /// Where write mode is in `area`, and what it shows: the same for `update`, which moves the view

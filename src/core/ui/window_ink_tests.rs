@@ -2,7 +2,7 @@
 //! that is current, and for the live block of the cursor line: in each theme, their cells are the
 //! cells of the old path, which rendered each block of the window again in the view (MODEL-7,
 //! DOC-1, DOC-7, VIEW-4, VIEW-6).
-use super::{BlockView, Kept};
+use super::{BlockView, Kept, Live};
 use super::super::{Line, Style, Theme, markdown};
 use super::{WindowOf, window};
 use crate::core::ui::ink;
@@ -144,20 +144,30 @@ fn check_plain(kept: &mut Kept, (scroll, height): (usize, usize)) -> Result<(), 
     let cursor = kept.view(kept.blocks_in(scroll..scroll + 1).start).map_or(0, |v| v.line);
     let live = kept.live(cursor, true).expect("a live block");
     let kept = &*kept;
-    let not_current = |row: usize| kept.view(kept.blocks_in(row..row + 1).start).filter(|v| v.state != BlockState::Current && (v.row..v.row + v.rows).contains(&row));
     for t in themes() {
         let read = read_window::window(&ReadOf { kept, head: &[], scroll, height, word_limit: 0 , decor: Decor::none()}, &t);
-        for (k, line) in read.lines.iter().enumerate().filter(|(k, _)| not_current(read.first + k).is_some()) {
+        for (k, line) in read.lines.iter().enumerate().filter(|(k, _)| not_current(kept, read.first + k).is_some()) {
             prop_assert_eq!(cells(slice::from_ref(line)), plain(&read.text[k], &t), "read mode, the row {} in {}", read.first + k, t.name);
         }
-        let write = window(&WindowOf { kept, live: &live, head: 0, scroll, height, word_limit: 0 , decor: Decor::none()}).expect("a window");
-        let shown = live.block.lines.len();
-        let model = |r: usize| if r < live.row { Some(r) } else { (r >= live.row + shown).then(|| r - shown + live.rows) };
-        for (k, row) in write.body.iter().enumerate() {
-            let Some((m, v)) = model(write.first + k).and_then(|m| Some((m, not_current(m)?))) else { continue };
-            let text = v.row_texts(m - v.row..m - v.row + 1).next().expect("the text of the row");
-            prop_assert_eq!(cells(&[row.line(&t)]), plain(text, &t), "write mode, the row {} in {}", write.first + k, t.name);
-        }
+        check_plain_write(kept, &live, &t, (scroll, height))?;
+    }
+    Ok(())
+}
+
+/// The block of the model that holds the row `row`, when it is not current.
+fn not_current(kept: &Kept, row: usize) -> Option<BlockView<'_>> {
+    kept.view(kept.blocks_in(row..row + 1).start).filter(|v| v.state != BlockState::Current && (v.row..v.row + v.rows).contains(&row))
+}
+
+/// The rows of write mode in the blocks that are not current, in the theme `t`, are plain.
+fn check_plain_write(kept: &Kept, live: &Live, t: &Theme, (scroll, height): (usize, usize)) -> Result<(), TestCaseError> {
+    let write = window(&WindowOf { kept, live, head: 0, scroll, height, word_limit: 0 , decor: Decor::none()}).expect("a window");
+    let shown = live.block.lines.len();
+    let model = |r: usize| if r < live.row { Some(r) } else { (r >= live.row + shown).then(|| r - shown + live.rows) };
+    for (k, row) in write.body.iter().enumerate() {
+        let Some((m, v)) = model(write.first + k).and_then(|m| Some((m, not_current(kept, m)?))) else { continue };
+        let text = v.row_texts(m - v.row..m - v.row + 1).next().expect("the text of the row");
+        prop_assert_eq!(cells(&[row.line(t)]), plain(text, t), "write mode, the row {} in {}", write.first + k, t.name);
     }
     Ok(())
 }

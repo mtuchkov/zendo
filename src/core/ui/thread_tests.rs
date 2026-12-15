@@ -346,15 +346,11 @@ pub(super) fn op() -> impl Strategy<Value = Op> {
 pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
     let key = key.to_string();
     let text = |k: usize| TEXTS[k].to_string();
-    let out = |k: usize| Outgoing { question: text(k), text: text(k), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    let state = |done: bool| if done { ToolState::Done } else { ToolState::Running };
-    let ask = || app::Ask::new(1, vec![crate_agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None }]);
-    let note = |n: u8| [Item::Blocked("rm -rf /".into()), Item::Info("stopped".into()), Item::Error("the agent failed".into())][n as usize].clone();
     Some(match *op {
         Op::Text(k) => Msg::Text { key, text: text(k), now: now.instant },
         Op::User(k) => Msg::User { key, text: text(k), now: now.instant },
-        Op::Send(k) => Msg::Send { key, out: out(k), known: None, now: now.instant },
-        Op::Tool(id, done) => Msg::Tool { key, tool: ToolUse { id: format!("t{id}"), title: format!("Read f{id}.md"), kind: "read".into(), state: state(done), ..Default::default() }, now: now.instant },
+        Op::Send(k) => Msg::Send { key, out: outgoing(k), known: None, now: now.instant },
+        Op::Tool(id, done) => Msg::Tool { key, tool: read_tool(id, done), now: now.instant },
         Op::Note(n) => Msg::Item { key, item: note(n), now: now.instant },
         Op::Question => Msg::Item { key, item: Item::Question(Box::new(ask())), now: now.instant },
         Op::Choose => Msg::Choose { key, choice: Choice::Down },
@@ -364,5 +360,27 @@ pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
         Op::TurnEnd => Msg::TurnEnd { key, stop: "end_turn".into(), held: false, now },
         Op::Later | Op::Check(..) => return None,
     })
+}
+
+/// The question `TEXTS[k]`, sent.
+fn outgoing(k: usize) -> Outgoing {
+    let text = TEXTS[k].to_string();
+    Outgoing { question: text.clone(), text, attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false }
+}
+
+/// The read of the file `f<id>.md`, done or running.
+fn read_tool(id: u8, done: bool) -> ToolUse {
+    let state = if done { ToolState::Done } else { ToolState::Running };
+    ToolUse { id: format!("t{id}"), title: format!("Read f{id}.md"), kind: "read".into(), state, ..Default::default() }
+}
+
+/// A question of the agent with two choices.
+fn ask() -> app::Ask {
+    app::Ask::new(1, vec![crate_agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None }])
+}
+
+/// The note `n` of the thread: a blocked command, a stop, or a failure.
+fn note(n: u8) -> Item {
+    [Item::Blocked("rm -rf /".into()), Item::Info("stopped".into()), Item::Error("the agent failed".into())][n as usize].clone()
 }
 

@@ -5,7 +5,7 @@ use crate::core::ui::read_window::tests::over_limit;
 use super::{BlockState, Kept};
 use crate::core::ui::ink::tests::styled_chars as cells;
 use super::super::{Line, Theme};
-use super::{WindowOf, window};
+use super::{Window, WindowOf, window};
 use crate::core::app::write_rows::{self, RowSpan};
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown::{Mark, render_block, render_live_blocks};
@@ -150,17 +150,45 @@ fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Ca
     // The rows above the run that are not rendered count as their source lines (D16-8): the rows of
     // the run are the rows of the whole, moved by the same rows.
     let shift = if title == Some(cursor) { 0 } else { w.line_rows[cursor - w.line0] as isize - all.line_rows[cursor] as isize };
-    let moved = |row: usize| row.saturating_add_signed(shift);
     let (lo, end) = (run.start.max(w.first), (w.first + w.body.len()).min(run.end));
+    check_rows(&w, &all, (lo, end), (shift, head))?;
+    check_spans(&w, &all, (&lines, title, width), (lo, end), (shift, at))?;
+    check_over(&w, &all, &run, shift)?;
+    if kept.stale().is_none() {
+        check_total(&w, &all, head, (scroll, height, cursor_block.row))?;
+    }
+    Ok(())
+}
+
+/// With every block current: the rows of the view are the head and the whole, and the window
+/// starts at the head, a screen above `scroll`, or at the row `cursor_row` of the block of the
+/// cursor.
+fn check_total(w: &Window, all: &Whole, head: usize, (scroll, height, cursor_row): (usize, usize, usize)) -> Result<(), TestCaseError> {
+    prop_assert_eq!(w.total, head + all.lines.len(), "the rows of the view");
+    prop_assert!(w.first == head || w.first <= scroll.saturating_sub(height) || w.first <= head + cursor_row, "the window starts a screen above");
+    Ok(())
+}
+
+/// The rows of the window on the current rows `lo..end`, and the rows of its lines there, are the
+/// rows of the whole, moved by `shift`; `head` rows of the head come first.
+fn check_rows(w: &Window, all: &Whole, (lo, end): (usize, usize), (shift, head): (isize, usize)) -> Result<(), TestCaseError> {
+    let moved = |row: usize| row.saturating_add_signed(shift);
     for row in lo..end {
         let at = row.saturating_add_signed(-shift) - head;
         prop_assert_eq!(cells(&[w.body[row - w.first].line(&THEMES[0])]), cells(&all.lines[at..=at]), "the row {} of the window", row);
     }
-    let n = w.line_rows.len();
     for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| (lo..end).contains(*row)) {
         prop_assert_eq!(*row, moved(all.line_rows[w.line0 + k]), "the row of the line {}", w.line0 + k);
     }
-    let spans = spans_of(&lines[w.line0..w.line0 + n], &w, title, cursor, width);
+    Ok(())
+}
+
+/// The spans of the lines of the window on the current rows `lo..end`, and the row and the column
+/// of the cursor `at`, are those of the whole, moved by `shift`.
+fn check_spans(w: &Window, all: &Whole, (lines, title, width): (&[String], Option<usize>, usize), (lo, end): (usize, usize), (shift, at): (isize, (usize, usize))) -> Result<(), TestCaseError> {
+    let moved = |row: usize| row.saturating_add_signed(shift);
+    let n = w.line_rows.len();
+    let spans = spans_of(&lines[w.line0..w.line0 + n], w, title, at.0, width);
     let all_spans: Vec<RowSpan> = all.spans.iter().map(|s| RowSpan { row: moved(s.row), ..s.clone() }).collect();
     // The spans of the lines of the window on its current rows; the title is in the head, and the
     // whole puts a title below the rows of the window into the row before it.
@@ -168,16 +196,19 @@ fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Ca
     let shown = |s: &&RowSpan| (lo..end).contains(&s.row) && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0 && !titled.contains(&s.row);
     prop_assert_eq!(spans.iter().filter(shown).collect::<Vec<_>>(), all_spans.iter().filter(shown).collect::<Vec<_>>(), "the spans of the current rows");
     prop_assert_eq!(cursor_of(&spans, at), cursor_of(&all_spans, at), "the row and the column of the cursor");
+    Ok(())
+}
+
+/// The words of the whole, and the row of the word after the limit, moved by `shift`: on the
+/// current rows `run`, above them, or below the screen.
+fn check_over(w: &Window, all: &Whole, run: &Range<usize>, shift: isize) -> Result<(), TestCaseError> {
+    let moved = |row: usize| row.saturating_add_signed(shift);
     prop_assert_eq!(w.words, all.words, "the words of the whole");
     match all.over.map(moved) {
         Some(row) if run.contains(&row) => prop_assert_eq!(w.over_limit, Some(row), "the row of the word after the limit"),
         Some(row) if row < run.start => prop_assert!(w.over_limit.is_some_and(|row| row < run.start), "the word after the limit is above the run: {:?}", w.over_limit),
         Some(_) => prop_assert!(w.over_limit.is_some_and(|row| row >= run.end), "the word after the limit is not on the screen: {:?}", w.over_limit),
         None => prop_assert_eq!(w.over_limit, None, "no word after the limit"),
-    }
-    if kept.stale().is_none() {
-        prop_assert_eq!(w.total, head + all.lines.len(), "the rows of the view");
-        prop_assert!(w.first == head || w.first <= scroll.saturating_sub(height) || w.first <= head + cursor_block.row, "the window starts a screen above");
     }
     Ok(())
 }

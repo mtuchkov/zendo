@@ -82,7 +82,7 @@ pub use layers::Layer;
 pub use layout::{MUSIC, NOTE_MIN, SOUND, UPGRADE, panes, shown_sides, side_widths};
 pub(crate) use layout::{column, date_label, draw_left, draw_top};
 use overlays::draw_themes;
-pub(crate) use paint::{Mark, chars_of_cells, draw_over_limit, paint_marks, tint, tint_keep};
+pub(crate) use paint::{Mark, draw_over_limit, occurrences_on, paint_marks, tint, tint_keep};
 pub use paint::{cursor_line, occurrence_bg, paint, selection_bg};
 pub(crate) use read::{
     HEAD_ROWS, draw_read, draw_spec_button, note_head, say_arrow, shows_code, spec_button_on,
