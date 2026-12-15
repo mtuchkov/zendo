@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/evidence/evidence_changes.rs
-tests/evidence/evidence_comment.rs
-tests/evidence/evidence_render.rs
-tests/evidence/evidence_snapshot.rs
-tests/evidence/mod.rs
-tests/evidence/picture.rs
-tests/evidence/render.rs
-tests/evidence/snapshot.rs
-tests/evidence/snapshots.rs
-tests/governance/book_review.rs
 tests/governance/boyscout.rs
 tests/governance/code_size.rs
 tests/governance/core_source.rs
