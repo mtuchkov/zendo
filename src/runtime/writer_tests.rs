@@ -46,9 +46,14 @@ impl Disk {
                 new,
                 ..
             })) => (path, body.to_string(), base, new),
-            Cmd::Docs(docs::Cmd::Conflicts(r)) => {
-                (r.path().clone(), "reconcile".to_string(), None, false)
-            }
+            Cmd::Docs(docs::Cmd::Conflicts(r)) => (
+                r.path()
+                    .cloned()
+                    .expect("a command of a backup names its file"),
+                "reconcile".to_string(),
+                None,
+                false,
+            ),
             command => panic!("not a write of a document: {command:?}"),
         };
         self.new.lock().unwrap().push(new);

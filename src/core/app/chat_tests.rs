@@ -2,7 +2,7 @@ use super::{input, take_attach, take_message, take_text};
 use crate::agent::Attachment;
 use crate::core::app::new::tests;
 use crate::core::app::{
-    App, Cmd, Commands, ComposerMsg, LinkMsg, Outgoing, Task, chat_keys, chip_keys, events, info,
+    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, events, info,
     session_key,
 };
 use crate::core::chat_input::Cmd as ChatCmd;
@@ -98,10 +98,10 @@ fn background_changes_go_to_the_input_of_their_session() {
     events::agent_msg(
         &mut a,
         &mut cmds,
-        core_agent::Msg::Link(LinkMsg::Images(images::Msg::Answer {
+        core_agent::Msg::Images(images::Msg::Answer {
             path: img.clone(),
             answer: "red car".into(),
-        })),
+        }),
     );
     assert_eq!(
         info::composer(&a).input().text(),

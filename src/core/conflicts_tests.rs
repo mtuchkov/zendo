@@ -4,10 +4,21 @@ use super::{
     BTreeMap, BaseHash, Cmd, Conflicts, Found, Light, Lost, Msg, Out, PathBuf, Row, Side, Stamp,
     Version, Versions, View, lost, window,
 };
+use crate::agent::api::Api;
 use std::time::{Duration, SystemTime};
 
 fn path() -> PathBuf {
     PathBuf::from("/r/docs/a.md")
+}
+
+/// The light model that the root gives with a click (WRITE-20).
+fn api() -> Api {
+    Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: BTreeMap::new(),
+    }
 }
 
 fn text(t: &str) -> Version {
@@ -730,26 +741,36 @@ fn the_view_gives_what_the_question_shows() {
     );
 }
 
-// WRITE-20, TICKET-1: a click on the button asks the light model once, with a new ticket and the
-// lost changes; a second click while it runs asks nothing, and with no model the question says
-// why and asks nothing.
+// WRITE-20, TICKET-1: a click on the button asks the light model that the root gives once, with a
+// new ticket and the lost changes; a second click while it runs asks nothing, and with no model
+// the question says why and asks nothing.
 #[test]
 fn a_click_on_explain_asks_the_light_model_once() {
     let mut c = kept();
     let outs = c.update(Msg::Explain {
-        light: Light::Ready,
+        light: Light::Ready(api()),
         agent: "claude".into(),
     });
-    let [Out::Explain { ticket, prompt }] = &outs[..] else {
+    let [
+        Out::Ask(Cmd::Explain {
+            api: asked,
+            ticket,
+            prompt,
+        }),
+    ] = &outs[..]
+    else {
         panic!("one question to the model: {outs:?}")
     };
     assert!(
-        *ticket == 1 && prompt.contains("− mine") && prompt.contains("zendo\noutside"),
+        *asked == api()
+            && *ticket == 1
+            && prompt.contains("− mine")
+            && prompt.contains("zendo\noutside"),
         "{prompt}"
     );
     assert_eq!(
         c.update(Msg::Explain {
-            light: Light::Ready,
+            light: Light::Ready(api()),
             agent: "claude".into()
         }),
         vec![],
@@ -773,6 +794,19 @@ fn a_click_on_explain_asks_the_light_model_once() {
             .explanation
             .is_some_and(|said| said.contains("no light model"))
     );
+}
+
+// WRITE-20, WRITE-1: the question to the light model names no file, so it waits in the queue of
+// no path; each command of a backup names its file.
+#[test]
+fn only_the_question_to_the_light_model_names_no_file() {
+    let explain = Cmd::Explain {
+        api: api(),
+        ticket: 1,
+        prompt: "why".into(),
+    };
+    assert_eq!(explain.path(), None);
+    assert_eq!(Cmd::Look { path: path() }.path(), Some(&path()));
 }
 
 // WRITE-20 (S77-3, S77-9): a page down moves the list by the rows that show; a page up by the

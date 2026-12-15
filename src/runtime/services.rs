@@ -14,7 +14,7 @@ use crate::core::app::{Cmd, Msg};
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::terms_io::TermCmd;
-use crate::core::{agent as core_agent, app, docs, find, music as core_music, terms_io};
+use crate::core::{agent as core_agent, app, docs, find, link, music as core_music, terms_io};
 use crate::session::{Resume, Sessions};
 use crate::{agent as crate_agent, music as crate_music, session, telemetry};
 use std::{fs, io};
@@ -89,20 +89,25 @@ impl Services {
         self.agent = None;
     }
 
+    /// The start of the agent and the commands for it, which the link asks for (ADR 0010).
     fn agent(&mut self, command: Cmd) -> Option<Cmd> {
         match command {
-            Cmd::StartAgent {
+            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::StartAgent {
                 command,
                 env,
                 root,
                 log,
-            } => {
+            })) => {
                 // The folder of the log is a folder of zendo itself.
                 let _ = log.parent().map(fs::create_dir_all);
                 let (handle, events) = crate_agent::spawn(command, env, root, Some(log));
                 self.adopt_agent(handle, events);
             }
-            Cmd::Agent(command) => drop(self.agent.as_ref().map(|agent| agent.send(command))),
+            Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(command))) => {
+                if let Some(agent) = &self.agent {
+                    agent.send(command);
+                }
+            }
             other => return Some(other),
         }
         None

@@ -342,10 +342,11 @@ fn the_group_says_when_the_undo_history_changes() {
 }
 
 // COMP-5, COMP-6, WRITE-23, WRITE-20: the backups ask the runtime with a command of the group, the
-// answer of the runtime comes down to them in the news of the group, and their question to the
-// light model goes up to the root, which has the model.
+// answer of the runtime comes down to them in the news of the group; so do their question to the
+// light model that the root gives them, and its answer.
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
+    use crate::agent::api::Api;
     use crate::core::conflicts::{Found, Light, Msg as BackupMsg, Version, Versions};
     let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
     let stamp = disk::Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, 4)) };
@@ -354,8 +355,11 @@ fn the_backups_ask_and_hear_through_the_group() {
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("zendo\n".into()) };
     d.update(Msg::News(News::Backup { path: path.clone(), found: Found::Both(versions) }), news_at(at));
     assert!(d.backup_holds(&path) && d.conflicts_view().shows, "the question of the backup shows");
-    let explain = d.update(Msg::Conflicts(BackupMsg::Explain { light: Light::Ready, agent: "claude".into() }), news_at(at));
-    assert!(matches!(&explain[..], [Out::Explain { ticket: 1, prompt }] if prompt.contains("zendo")), "{explain:?}");
+    let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
+    let explain = d.update(Msg::Conflicts(BackupMsg::Explain { light: Light::Ready(api), agent: "claude".into() }), news_at(at));
+    assert!(matches!(&explain[..], [Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Explain { ticket: 1, prompt, .. }))] if prompt.contains("zendo")), "{explain:?}");
+    d.update(Msg::News(News::Explained { ticket: 1, answer: Ok("The heading loses a word.".into()) }), news_at(at));
+    assert_eq!(d.conflicts_view().explanation.as_deref(), Some("claude: The heading loses a word."));
 }
 
 // TABS-21, TABS-22, TICKET-6, COMP-6: a question of the tabs of a session goes up as a command of

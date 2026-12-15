@@ -1,9 +1,9 @@
 //! The title of a new note in the float, joined with the app: the parent of the titles component
 //! (`crate::core::titles`) asks the agent or its API, and writes the title into the float or the
 //! file (COMP-7, docs/zendo/float-title.md).
-use super::{App, Cmd, Local, RECAP_PREFIX, RecapJob, state};
-use crate::agent::api::Question;
-use crate::core::app::{Commands, LinkMsg, chat, events, files, files_apply, info, version};
+use super::{App, Local, RECAP_PREFIX, RecapJob, state};
+use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
+use crate::core::link::Question;
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
 use crate::core::{agent, app, docs, editor, jobs, meta};
 use crate::docs::notes;
@@ -17,7 +17,7 @@ const TITLE_KEY: &str = "title";
 /// the question that it took had no float any more.
 pub(crate) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) -> bool {
     match out {
-        TitlesOut::Waits if app.agent.link().api().is_none() => chat::ensure_agent(app, cmds),
+        TitlesOut::Waits if app.agent.link_view().api.is_none() => chat::ensure_agent(app, cmds),
         TitlesOut::Waits => {}
         TitlesOut::AskFloat(job) => return ask_for_float(app, cmds, job),
         TitlesOut::Ask { job, path } => return ask_for_file(app, cmds, job, &path),
@@ -47,7 +47,7 @@ pub(super) fn wants_title(app: &App) -> bool {
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
 pub(super) fn title_tick(app: &mut App, cmds: &mut Commands) -> bool {
     // PROFILE-14: with the naming off, no title is asked.
-    if app.agent.link().naming_off() {
+    if app.agent.link_view().naming_off {
         return false;
     }
     let typed = app.docs.writer().float().map(|fl| TitlesMsg::Typed {
@@ -75,6 +75,18 @@ pub(crate) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) 
             quiet,
         }),
     );
+}
+
+/// The answer of the light model for the title of the float that opened at `opened`, whose title
+/// of the agent was `old`; empty after an error (FLOAT-19).
+pub(crate) fn title_answered(
+    app: &mut App,
+    cmds: &mut Commands,
+    opened: DateTime<Local>,
+    old: Option<String>,
+    answer: &str,
+) {
+    titled(app, cmds, TitleJob { opened, old }, answer, None);
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
@@ -138,19 +150,12 @@ fn send_title(
         &rel,
         &text,
     );
-    if app.agent.link().api().is_some() {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Link(LinkMsg::AskApi {
-                question: Question::Title {
-                    opened: job.opened,
-                    old: job.old,
-                },
-                prompt,
-                image: None,
-            }),
-        );
+    if app.agent.link_view().api.is_some() {
+        let question = Question::Title {
+            opened: job.opened,
+            old: job.old,
+        };
+        events::ask_light(app, cmds, question, prompt);
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
@@ -165,27 +170,7 @@ fn send_title(
             ..RecapJob::default()
         }))),
     );
-    if let Some(model) = app.agent.link().name_model() {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Link(LinkMsg::Send(Cmd::Model {
-                key: key.clone(),
-                model,
-            })),
-        );
-    }
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Link(LinkMsg::Send(Cmd::Prompt {
-            key,
-            known: None,
-            text: prompt,
-            attach: vec![],
-            reads: vec![],
-        })),
-    );
+    events::ask_throwaway(app, cmds, key, prompt);
     true
 }
 
@@ -193,8 +178,8 @@ fn send_title(
 fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
     let in_api = app
         .agent
-        .link()
-        .api_asks()
+        .link_view()
+        .asks
         .iter()
         .any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
     in_api

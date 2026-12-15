@@ -2,7 +2,7 @@
 //! own, after the slots of the terminals, with the MCP server `zendo` of the fork.
 use super::{App, Commands, SESSIONS, agent, session_key};
 use crate::board::ids;
-use crate::core::app::{LinkMsg, chat, cmd, events, forks, info};
+use crate::core::app::{chat, cmd, events, forks, info};
 use crate::core::{agent as core_agent, side_chats, terms_io, transcript};
 
 /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
@@ -53,11 +53,7 @@ pub(crate) fn fork_cli_started(app: &mut App, cmds: &mut Commands, n: usize, id:
 /// chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13, FORK-20).
 pub(crate) fn cli_ended(app: &mut App, cmds: &mut Commands, n: usize) {
     let key = key_of_slot(app, n);
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })),
-    );
+    events::to_agent(app, cmds, agent::Cmd::Forget { key: key.clone() });
     events::agent_msg(
         app,
         cmds,

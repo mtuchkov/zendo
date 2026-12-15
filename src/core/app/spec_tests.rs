@@ -5,7 +5,7 @@ use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::{chat, events, info, step};
 use crate::core::shared::Item;
-use crate::core::transcript;
+use crate::core::{agent as core_agent, link, transcript};
 use std::slice;
 
 // SPEC-2, SPEC-4: the task names the note and the project structure, asks to update or to write a
@@ -85,7 +85,11 @@ fn a_question_about_a_file_names_it_in_its_reads() {
             chat::ask_about(app, cmds, question.into(), scope, doc.clone())
         });
         let reads = cmds.iter().find_map(|c| {
-            if let Cmd::Agent(agent::Cmd::Prompt { reads, .. }) = c {
+            if let Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
+                reads,
+                ..
+            }))) = c
+            {
                 Some(reads.clone())
             } else {
                 None

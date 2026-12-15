@@ -88,7 +88,7 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
     a.step(chat::ensure_agent);
-    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
 
     // On request.
     a.step(recap::recap_now);
@@ -125,7 +125,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
     a.step(chat::ensure_agent);
-    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
     a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(Instant::now()))));
     // A recap starts in the step of a tick: the test counts the steps.
@@ -143,7 +143,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     fs::write(root.join("zendo-config.toml"), "music = false\nauto_recap = false\n").unwrap();
     let mut a = app(&root);
     a.step(chat::ensure_agent);
-    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
     fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
@@ -172,7 +172,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.reload();
     a.open_file(root.join(REL));
     a.step(chat::ensure_agent);
-    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);
     assert!(!a.agent.jobs().reviews().waits(REL), "one ctrl-r waits for the second");

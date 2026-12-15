@@ -1,8 +1,8 @@
 //! The messages of Claude Code and the ends of its sessions, in the order of one tick.
 use super::{App, Cmd, Item, agent, session_key};
 use crate::core::app::new::tests;
-use crate::core::app::{Commands, LinkMsg, ViewMsg, events};
-use crate::core::{agent as core_agent, terms_io, transcript};
+use crate::core::app::{Commands, ViewMsg, events};
+use crate::core::{agent as core_agent, link, terms_io, transcript};
 use crate::session;
 use crate::session::Message;
 
@@ -112,12 +112,11 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
 fn an_ended_session_goes_at_the_agent() {
     let mut app = kept("s1");
     let mut cmds = Commands::default();
-    let start = LinkMsg::Start {
+    let start = link::Msg::Start {
         command: "agent".into(),
         env: Default::default(),
         root: "/r".into(),
         log: "/r/log".into(),
-        now: app.now.instant,
     };
     events::agent_msg(&mut app, &mut cmds, core_agent::Msg::Link(start));
     cmds.link.clear();
@@ -125,6 +124,6 @@ fn an_ended_session_goes_at_the_agent() {
     let forgot = cmds
         .link
         .into_iter()
-        .any(|c| matches!(c, Cmd::Agent(agent::Cmd::Forget { key }) if key == session_key(0)));
+        .any(|c| matches!(c, Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Forget { key }))) if key == session_key(0)));
     assert!(forgot, "the agent forgets the session");
 }

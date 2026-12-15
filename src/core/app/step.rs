@@ -6,14 +6,13 @@ use super::{App, At, Cmd, Commands, Msg, Own, Pass, Setting, Why, held, overlays
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
-use crate::core::app::work::names;
 use crate::core::app::{
-    LinkMsg, at_keys, attention, background, base_pick, conflict, count, decor_ask, delta, events,
+    at_keys, attention, background, base_pick, conflict, count, decor_ask, delta, events,
     field_keys, files, files_apply, fit, fonts, info, library, link_open as app_link_open, lsp,
     music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree, undo,
     unhandled, upgrade, version, wake, watch_limit, work, write_large,
 };
-use crate::core::{agent, docs, link_open as core_link_open, side, ui};
+use crate::core::{docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
 use std::mem;
 
@@ -186,6 +185,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
             docs::News::Library(news) => files::library_news(app, cmds, news),
             news @ (docs::News::Work(_)
+            | docs::News::Explained { .. }
             | docs::News::Editor(_)
             | docs::News::Find(_)
             | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
@@ -215,9 +215,6 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Background(msg) => {
             background::background_msg(app, cmds, msg);
         }
-        Msg::ApiFound { names, hints } => new::api_found(app, cmds, names, hints),
-        Msg::ApiChecked(api) => events::agent_msg(app, cmds, agent::Msg::Link(LinkMsg::Api(api))),
-        Msg::ApiAnswer { question, result } => names::api_answer(app, cmds, question, result),
         Msg::Lsp(news) => lsp::lsp_news(app, cmds, news),
         other => return Some(other),
     }

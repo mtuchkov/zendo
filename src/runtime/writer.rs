@@ -246,7 +246,7 @@ impl Shared {
 /// of its backup.
 fn path_of(command: &Cmd) -> Option<&PathBuf> {
     match command {
-        Cmd::Docs(docs::Cmd::Conflicts(r)) => Some(r.path()),
+        Cmd::Docs(docs::Cmd::Conflicts(r)) => r.path(),
         command => write_path(command),
     }
 }

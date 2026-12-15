@@ -90,13 +90,11 @@ src/core/app/frozen_tests.rs
 src/core/app/held.rs
 src/core/app/held_model.rs
 src/core/app/hold.rs
-src/core/app/info_tests.rs
 src/core/app/input.rs
 src/core/app/mouse.rs
 src/core/app/mouse_buttons.rs
 src/core/app/music.rs
 src/core/app/new.rs
-src/core/app/new_tests.rs
 src/core/app/overlay_keys.rs
 src/core/app/overlays_tests.rs
 src/core/app/read.rs

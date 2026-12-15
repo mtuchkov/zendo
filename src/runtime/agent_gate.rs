@@ -10,6 +10,7 @@ use tokio::sync::Notify;
 use super::writer::Writer;
 use crate::agent::Cmd as AgentCmd;
 use crate::core::app::Cmd;
+use crate::core::{agent as core_agent, link};
 use std::path::{Path, PathBuf};
 use std::thread::Builder;
 
@@ -42,7 +43,7 @@ impl AgentGate {
             return vec![Release::Send(command)];
         };
         let stopped = self.stop(&key, &command);
-        if !stopped.is_empty() && matches!(command, Cmd::Agent(AgentCmd::Cancel { .. })) {
+        if !stopped.is_empty() && matches!(for_agent(&command), Some(AgentCmd::Cancel { .. })) {
             return stopped;
         }
         let waits = reads(&command)
@@ -68,11 +69,13 @@ impl AgentGate {
                 outcome.as_ref().map_or(Some(Ok(())), |o| o.get().cloned())
             }) {
                 let (_, command) = queue.pop_front().expect("the front of the commands");
-                out.push(match (end, command) {
-                    (Err(why), Cmd::Agent(AgentCmd::Prompt { key, .. })) => {
-                        Release::NotSent { key, why }
-                    }
-                    (_, command) => Release::Send(command),
+                let question = match for_agent(&command) {
+                    Some(AgentCmd::Prompt { key, .. }) => Some(key.clone()),
+                    _ => None,
+                };
+                out.push(match (end, question) {
+                    (Err(why), Some(key)) => Release::NotSent { key, why },
+                    _ => Release::Send(command),
                 });
             }
         }
@@ -85,31 +88,37 @@ impl AgentGate {
     fn stop(&mut self, key: &str, command: &Cmd) -> Vec<Release> {
         let Some(queue) = self.held.get_mut(key).filter(|_| {
             matches!(
-                command,
-                Cmd::Agent(AgentCmd::Cancel { .. } | AgentCmd::Forget { .. })
+                for_agent(command),
+                Some(AgentCmd::Cancel { .. } | AgentCmd::Forget { .. })
             )
         }) else {
             return Vec::new();
         };
         let before = queue.len();
-        queue.retain(|(_, c)| !matches!(c, Cmd::Agent(AgentCmd::Prompt { .. })));
+        queue.retain(|(_, c)| !matches!(for_agent(c), Some(AgentCmd::Prompt { .. })));
         (0..before - queue.len())
             .map(|_| Release::Stopped(key.to_string()))
             .collect()
     }
 }
 
+/// The command for the agent that `command` of the link holds (ADR 0010).
+fn for_agent(command: &Cmd) -> Option<&AgentCmd> {
+    match command {
+        Cmd::AgentGroup(core_agent::Cmd::Link(link::Cmd::Agent(cmd))) => Some(cmd),
+        _ => None,
+    }
+}
+
 /// The thread of a command for the agent; none for a command that goes at once: an answer to a
 /// request of the agent names no thread.
 fn key_of(command: &Cmd) -> Option<&str> {
-    match command {
-        Cmd::Agent(
-            AgentCmd::Prompt { key, .. }
-            | AgentCmd::Cancel { key }
-            | AgentCmd::Forget { key }
-            | AgentCmd::Model { key, .. }
-            | AgentCmd::Open { key, .. },
-        ) => Some(key),
+    match for_agent(command)? {
+        AgentCmd::Prompt { key, .. }
+        | AgentCmd::Cancel { key }
+        | AgentCmd::Forget { key }
+        | AgentCmd::Model { key, .. }
+        | AgentCmd::Open { key, .. } => Some(key),
         _ => None,
     }
 }
@@ -117,8 +126,8 @@ fn key_of(command: &Cmd) -> Option<&str> {
 /// The notes that a question reads, which the core names: the files that go with it and the note
 /// that its text names (S72-9).
 fn reads(command: &Cmd) -> impl Iterator<Item = &Path> {
-    let reads = match command {
-        Cmd::Agent(AgentCmd::Prompt { reads, .. }) => reads.as_slice(),
+    let reads = match for_agent(command) {
+        Some(AgentCmd::Prompt { reads, .. }) => reads.as_slice(),
         _ => &[],
     };
     reads.iter().map(PathBuf::as_path)

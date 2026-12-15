@@ -2,7 +2,7 @@
 //! question with the context of the chat input (HISTORY-8 to HISTORY-10, ADR 0027). `ctrl-n` starts
 //! the same new thread.
 use super::{App, Commands, Outgoing, SESSIONS, agent, session_key};
-use crate::core::app::{LinkMsg, chat, cmd, events, side_chat};
+use crate::core::app::{chat, cmd, events, side_chat};
 use crate::core::{agent as core_agent, transcript};
 
 /// The text after `/new` when a question is the command `/new`.
@@ -65,12 +65,12 @@ fn forget_thread(app: &mut App, cmds: &mut Commands, key: &str) {
     if let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) {
         side_chat::close_children_of(app, cmds, s);
     }
-    events::agent_msg(
+    events::to_agent(
         app,
         cmds,
-        core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Forget {
+        agent::Cmd::Forget {
             key: key.to_string(),
-        })),
+        },
     );
     if let Some(id) = app.state.take_session(&app.cfg.threads_key(), key) {
         app.state.names.remove(&id);

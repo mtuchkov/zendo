@@ -1,18 +1,18 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
 use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held, state};
-use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
-use crate::core::app::{ComposerMsg, ComposerOut, LinkMsg, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
+use crate::core::{agent, board_link, docs, editor, link, picker, side_chats, transcript};
+use crate::core::app::{ComposerMsg, ComposerOut, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io::choice;
 use crate::keys::{ChatAct, Pane};
 use crate::text::editor::DateKey;
 
 pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
-    if app.agent.link().running() || app.cfg.offline {
+    if app.agent.link_view().running || app.cfg.offline {
         return;
     }
     let log = state::dir(&app.cfg.root).join("agent.log");
-    events::agent_msg(app, cmds, agent::Msg::Link(LinkMsg::Start { command: app.cfg.agent.clone(), env: app.cfg.agent_env.vars.clone(), root: app.cfg.root.clone(), log, now: app.now.instant }));
+    events::agent_msg(app, cmds, agent::Msg::Link(link::Msg::Start { command: app.cfg.agent.clone(), env: app.cfg.agent_env.vars.clone(), root: app.cfg.root.clone(), log }));
 }
 
 pub fn open_panel(app: &mut App, cmds: &mut Commands) {
@@ -235,7 +235,7 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     // a fork (TOOLS-3).
     let with_doc = tools::chosen(app);
     let Some(q) = input(app, cmds, ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let ComposerOut::Question(v) = o { Some(Question { with_doc, ..v }) } else { None }) else { return };
-    if !app.agent.link().images() && info::composer(app).sends_image() {
+    if !app.agent.link_view().images && info::composer(app).sends_image() {
         info::flash(app, format!("{} takes no images here: they go as file links", info::agent_label(app)));
     }
     let scope = info::scope(app, Pass::Front);

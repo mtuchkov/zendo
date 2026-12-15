@@ -2,7 +2,7 @@
 //! parent of the metadata component (`crate::core::meta`) reads the file, asks the agent and
 //! writes the text (COMP-7).
 use super::{App, Cmd, RECAP_PREFIX, RecapJob, state};
-use crate::core::app::{Commands, LinkMsg, chat, events, files, info};
+use crate::core::app::{Commands, chat, events, files, info};
 use crate::core::meta::{Meta, Msg as MetaMsg, Out as MetaOut, needs, prompt};
 use crate::core::{agent, jobs};
 use std::path::Path;
@@ -99,16 +99,16 @@ fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
             title: None,
         }))),
     );
-    events::agent_msg(
+    events::to_agent(
         app,
         cmds,
-        agent::Msg::Link(LinkMsg::Send(Cmd::Prompt {
+        Cmd::Prompt {
             key,
             known: None,
             text: text_of_prompt,
             attach: vec![],
             reads: vec![],
-        })),
+        },
     );
 }
 

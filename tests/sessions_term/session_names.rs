@@ -16,9 +16,9 @@ use std::time::{Duration, Instant};
 #[cfg(unix)]
 use zendo::core::app::chat;
 use zendo::core::app::work::names;
-use zendo::core::app::{Focus, Item, LinkMsg, info, session_key};
+use zendo::core::app::{Cmd, Focus, Item, info, session_key};
 use zendo::core::names::STEP_TIME;
-use zendo::core::{agent, app as core_app};
+use zendo::core::{agent, app as core_app, link};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
@@ -438,9 +438,9 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
 async fn a_light_model_names_the_session() {
     let root = repo("names-model", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::Link(LinkMsg::NameModel(Some("light".into()))));
+    a.agent_msg(agent::Msg::Link(link::Msg::NameModel(Some("light".into()))));
     assert_eq!(named(&mut a, 0).await, "light");
-    a.agent_msg(agent::Msg::Link(LinkMsg::NameModel(Some(
+    a.agent_msg(agent::Msg::Link(link::Msg::NameModel(Some(
         "no-such-model".into(),
     ))));
     assert_eq!(named(&mut a, 1).await, "mock");
@@ -456,7 +456,9 @@ async fn claude_p_names_a_claude_session() {
     let root = repo("names-claude-p", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "hooks, layout");
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::Link(LinkMsg::Api(Some(cli.api("haiku")))));
+    a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(
+        cli.api("haiku"),
+    ))));
     assert_eq!(named(&mut a, 0).await, "hooks");
     let asked = cli.asked();
     assert_eq!(asked.len(), 1, "{asked:#?}");
@@ -482,12 +484,18 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let root = repo("names-image-api", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "Login form");
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::Link(LinkMsg::Api(Some(cli.api("haiku")))));
+    a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(
+        cli.api("haiku"),
+    ))));
     a.open_panel();
     a.focus_on(Focus::Claude);
     let png = root.join("paste.png");
     fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-    a.step(|app, cmds| chat::attach_pasted_image(app, cmds, png));
+    a.alone(|app, cmds| chat::attach_pasted_image(app, cmds, png));
+    let throwaway = a
+        .waiting()
+        .iter()
+        .any(|c| matches!(c, Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::Agent(_)))));
     until(&mut a, "the text in the chat input", |a| {
         info::composer(a).input().text().contains("login form")
     })
@@ -499,7 +507,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
         (source["media_type"].as_str(), source["data"].as_str()),
         (Some("image/png"), Some("iVBORw=="))
     );
-    assert!(a.agent.link().image_names().idle(), "no throwaway session");
+    assert!(!throwaway, "no throwaway session");
     done(&root, &mut a);
 }
 
@@ -511,7 +519,9 @@ async fn an_error_of_the_light_model_shows_once() {
     let root = repo("names-api-error", &[("README.txt", "no notes\n")]);
     let cli = mock_claude_with(&root.join(".claude-mock"), Err("Not logged in"));
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::Link(LinkMsg::Api(Some(cli.api("haiku")))));
+    a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(
+        cli.api("haiku"),
+    ))));
     ask(&mut a, 0, "first question").await;
     until(&mut a, "the error of the light model", |a| {
         a.status
@@ -530,7 +540,7 @@ async fn an_error_of_the_light_model_shows_once() {
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     // The second question got its answer, an error again.
     until(&mut a, "the answer of the second question", |a| {
-        cli.asked().len() >= 2 && a.agent.link().api_asks().is_empty()
+        cli.asked().len() >= 2 && a.agent.link_view().asks.is_empty()
     })
     .await;
     assert!(

@@ -27,7 +27,10 @@ fn backup(path: &Path) -> PathBuf {
 }
 
 fn found(context: &Context, r: BackupCmd) -> Found {
-    let path = r.path().clone();
+    let path = r
+        .path()
+        .cloned()
+        .expect("a command of a backup names its file");
     match &perform(Cmd::docs(r), context)[..] {
         [Msg::Docs(docs::News::Backup { path: told, found })] if *told == path => found.clone(),
         other => panic!("not the answer of a backup: {other:?}"),

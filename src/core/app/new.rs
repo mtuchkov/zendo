@@ -1,11 +1,11 @@
 //! Start: the first model and the first commands from the config, with no IO (CORE-6); the
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
-use super::{AgentLink, App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
+use super::{App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::agent::api::Api;
 use crate::setup::config::UserConfig;
-use crate::core::{agent, board_link, docs, fonts as core_fonts, jobs, key_seq, logs, picker, recaps, rekey as core_rekey};
+use crate::core::{agent, board_link, docs, fonts as core_fonts, jobs, key_seq, link, logs, picker, recaps, rekey as core_rekey};
 use crate::core::agent::Agent;
-use crate::core::app::{LinkMsg, chat, events, files, find, fonts as app_fonts, forks, info, library, lsp, note_tabs, step, syntax_question, terminal, tree};
+use crate::core::app::{chat, events, files, find, fonts as app_fonts, forks, info, library, lsp, note_tabs, step, syntax_question, terminal, tree};
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::note_tabs::colors;
 use crate::core::codex_trust::CodexTrust;
@@ -143,7 +143,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         music: Music::from_config(user),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
-        agent: Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
+        agent: Agent::of(name_model, naming_off, terminals),
         start_waits: NOTES | DISK,
         machine: Facts { version, dates, plain_past: None, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
         screen: Size::new(80, 24),
@@ -178,7 +178,8 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     };
     settings_file(&mut app, cmds, user, at);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
-    cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
+    let env = app.cfg.agent_env.vars.clone();
+    events::agent_msg(&mut app, cmds, agent::Msg::Link(link::Msg::FindApi { kind, hints: user.hint_model(kind), env }));
     files::reload(&mut app, cmds);
     if connect {
         with_agent(&mut app, cmds, user);
@@ -251,13 +252,11 @@ pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
     start_step(app, cmds, DISK);
 }
 
-/// The light models that the runtime found on the machine: the one of the names counts after
-/// its check, the one of the key hints asks with low effort (REKEY-6).
-/// PROFILE-14: with `names` off nothing names, and with `hints` off no key hint comes.
-pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, hints: Option<Api>) {
-    let names = names.filter(|_| !app.agent.link().naming_off());
+/// The light model of the key hints that the runtime found on the machine, which the link tells
+/// after its light model of the names: it asks with low effort (REKEY-6). PROFILE-14: with `hints`
+/// off no key hint comes.
+pub(crate) fn hints_found(app: &mut App, cmds: &mut Commands, hints: Option<Api>) {
     let hints = hints.filter(|_| !light_off(&app.cfg, "hint_models"));
-    events::agent_msg(app, cmds, agent::Msg::Link(LinkMsg::StartApi(names)));
     rekey::rekey_msg(app, cmds, core_rekey::Msg::Api(hints.map(|a| Api { effort: Some("low".into()), ..a })));
 }
 

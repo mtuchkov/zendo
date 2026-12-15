@@ -1,0 +1,97 @@
+//! The command of the docs group: the command of one of its children, which the root gives to the
+//! runtime (COMP-5, COMP-6), and the lane and the part of the step where it goes.
+use super::loads;
+use crate::core::shared::Visible;
+use crate::core::{
+    app, conflicts, editor, find, library, shared as core_shared, tabs, tree, work, writes,
+};
+use std::path::Path;
+
+/// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
+#[derive(Clone, Debug)]
+pub enum Cmd {
+    /// A command of the backups that wait (WRITE-23).
+    Conflicts(conflicts::Cmd),
+    /// A command of the tabs of agent session `session` (TABS-21, TABS-22).
+    Tabs { session: usize, ask: tabs::Cmd },
+    /// A write of a document (WRITE-13).
+    Writes(writes::Cmd),
+    /// A command of the work: a diff of the delta pane, the text of its changes, the text of its
+    /// base (WORK-8, WORK-14).
+    Work(work::Cmd),
+    /// A command of the editor: the room of a first save, the message of an annotation (BUDGET-1,
+    /// DOC-23).
+    Editor(editor::Cmd),
+    /// A command of the find panel: for its worker, the titles of files, the file of its preview
+    /// (ADR 0017, FIND-3).
+    Find(find::Cmd),
+    /// A command of the file tree: a scan, the read of `project-structure.toml` (ADR 0009).
+    Tree(tree::Cmd),
+    /// A command of the library: a load, an open, a look, a hash, the folders of a question, the
+    /// changes of a worktree (ADR 0008).
+    Library(library::Cmd),
+}
+
+impl Cmd {
+    /// The read of `project-structure.toml`, which goes with the commands of the root and keeps its
+    /// order among them, as before the docs group; a scan of the tree does not (ADR 0009).
+    pub fn structure_read(&self) -> bool {
+        matches!(self, Cmd::Tree(tree::Cmd::LoadStructure { .. }))
+    }
+
+    /// The command goes with the commands of the root, in the order of the step, as the root sent
+    /// it before the docs group: the read of `project-structure.toml`, the commands of the library
+    /// that the root sent, and the question to the light model of a backup; the other ones go after
+    /// them.
+    pub fn with_root(&self) -> bool {
+        match self {
+            Cmd::Library(cmd) => cmd.with_root(),
+            Cmd::Conflicts(conflicts::Cmd::Explain { .. }) => true,
+            cmd => cmd.structure_read(),
+        }
+    }
+
+    /// The order of a command of the backups among the commands of its kind counts: a command of a
+    /// backup goes into the queue of its file (WRITE-1); the question to the light model about the
+    /// lost changes has no file (WRITE-20).
+    pub fn backup_in_order(&self) -> bool {
+        matches!(self, Cmd::Conflicts(cmd) if cmd.path().is_some())
+    }
+
+    /// The order of a command of the library among the commands of its kind counts: a load of
+    /// the documents (ADR 0009).
+    pub fn library_in_order(&self) -> bool {
+        matches!(self, Cmd::Library(cmd) if cmd.in_order())
+    }
+
+    /// The task and the ticket of a command of a child that a cancel names (TICKET-6, TICKET-7):
+    /// the documents of a load and the marks of the tree, the file of the preview of find, the text
+    /// of the base of the delta, whose files the tabs of a session show.
+    pub fn task(&self) -> Option<(app::Task, core_shared::Ticket)> {
+        use crate::core::app::Task;
+        match self {
+            Cmd::Library(cmd) => cmd
+                .ticket()
+                .map(|(asked, ticket)| (loads::task_of(asked), ticket)),
+            Cmd::Find(find::Cmd::Preview { ticket, .. }) => Some((Task::Preview, *ticket)),
+            Cmd::Work(work::Cmd::Read { ticket, .. }) => Some((Task::Head, *ticket)),
+            Cmd::Tabs {
+                session,
+                ask: tabs::Cmd::Whose { ticket, .. },
+            } => Some((Task::TabsWhose(*session), *ticket)),
+            Cmd::Find(_)
+            | Cmd::Work(_)
+            | Cmd::Conflicts(_)
+            | Cmd::Writes(_)
+            | Cmd::Editor(_)
+            | Cmd::Tree(_) => None,
+        }
+    }
+
+    /// The open of `opening` shows the part `visible` of the screen (DOC-9).
+    pub fn see_from(&mut self, opening: &Path, visible: Visible) {
+        if let Cmd::Library(cmd) = self {
+            cmd.see_from(opening, visible);
+        }
+    }
+}

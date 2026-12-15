@@ -1,13 +1,13 @@
 //! The action "explain the lost changes" of the question of a backup (WRITE-20): a button of the
 //! question asks the light model of Claude, off the loop, with a ticket (TICKET-1).
-use super::{App, Cmd, Found, PathBuf, Pointed, Side, Target};
-use crate::agent::api::{Api, Question};
+use super::{App, Found, PathBuf, Pointed, Side, Target};
+use crate::agent::api::Api;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
-use crate::core::app::{Under, conflict, step};
+use crate::core::app::{Cmd, Under, conflict, step};
 use crate::core::conflicts::{Version, Versions};
 use crate::core::shared::At;
-use crate::core::{docs, editor, ui};
+use crate::core::{conflicts, docs, editor, link, ui};
 use crate::text::decor::Decor;
 use crate::{keys, testing};
 use ratatui::backend::TestBackend;
@@ -54,7 +54,7 @@ fn asking_at(
     // The words name the agent of the config (CODEXCLI-4).
     app.cfg.agent = "claude".into();
     step::update(&mut app, Msg::Resize { width, height }, at);
-    step::update(&mut app, Msg::ApiChecked(api), at);
+    step::update(&mut app, Msg::agent(link::News::ApiChecked(api)), at);
     let path = app.cfg.root.join("docs/notes").join(note);
     let versions = Versions {
         file: Version::Text(file.into()),
@@ -161,11 +161,9 @@ fn click(app: &mut App, at: At, target: &Target) -> Vec<Cmd> {
 fn asked(cmds: &[Cmd]) -> Vec<(u64, String)> {
     cmds.iter()
         .filter_map(|c| {
-            if let Cmd::AskApi {
-                question: Question::Lost(ticket),
-                prompt,
-                ..
-            } = c
+            if let Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain {
+                ticket, prompt, ..
+            })) = c
             {
                 Some((*ticket, prompt.clone()))
             } else {
@@ -212,10 +210,10 @@ fn the_answer_of_claude_shows_in_the_question() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::ApiAnswer {
-            question: Question::Lost(ticket),
-            result: Ok("The heading loses the word mine.".into()),
-        },
+        Msg::docs(docs::News::Explained {
+            ticket,
+            answer: Ok("The heading loses the word mine.".into()),
+        }),
         at,
     );
     let shown = words(&app, at);
@@ -242,10 +240,10 @@ fn a_late_answer_after_the_choice_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::ApiAnswer {
-            question: Question::Lost(ticket),
-            result: Ok("old words".into()),
-        },
+        Msg::docs(docs::News::Explained {
+            ticket,
+            answer: Ok("old words".into()),
+        }),
         at,
     );
     step::update(
@@ -302,10 +300,10 @@ fn an_answer_about_older_versions_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::ApiAnswer {
-            question: Question::Lost(ticket),
-            result: Ok("old words".into()),
-        },
+        Msg::docs(docs::News::Explained {
+            ticket,
+            answer: Ok("old words".into()),
+        }),
         at,
     );
     let shown = words(&app, at);
@@ -331,10 +329,10 @@ fn with_no_light_model_the_question_says_so() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::ApiAnswer {
-            question: Question::Lost(ticket),
-            result: Err("claude: no answer in 60 s".into()),
-        },
+        Msg::docs(docs::News::Explained {
+            ticket,
+            answer: Err("claude: no answer in 60 s".into()),
+        }),
         at,
     );
     let shown = words(&app, at);
@@ -362,10 +360,10 @@ fn the_question_with_its_button_and_answer_fits_80_by_24() {
     let answer = "The note loses three long paragraphs. ".repeat(30);
     step::update(
         &mut app,
-        Msg::ApiAnswer {
-            question: Question::Lost(ticket),
-            result: Ok(answer),
-        },
+        Msg::docs(docs::News::Explained {
+            ticket,
+            answer: Ok(answer),
+        }),
         at,
     );
     let shown = words(&app, at);
@@ -390,10 +388,10 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     );
     step::update(
         &mut app,
-        Msg::ApiAnswer {
-            question: Question::Lost(ticket),
-            result: Ok("old words".into()),
-        },
+        Msg::docs(docs::News::Explained {
+            ticket,
+            answer: Ok("old words".into()),
+        }),
         at,
     );
     step::update(
@@ -422,10 +420,10 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
 fn answer(app: &mut App, at: At, ticket: u64, result: Result<String, String>) {
     step::update(
         app,
-        Msg::ApiAnswer {
-            question: Question::Lost(ticket),
-            result,
-        },
+        Msg::docs(docs::News::Explained {
+            ticket,
+            answer: result,
+        }),
         at,
     );
 }
@@ -592,13 +590,13 @@ fn while_the_light_model_is_checked_the_button_waits() {
     let (mut app, at, _) = asking(None, FILE, BACKUP, 80, 24);
     step::update(
         &mut app,
-        Msg::ApiFound {
+        Msg::agent(link::News::ApiFound {
             names: Some(api()),
             hints: None,
-        },
+        }),
         at,
     );
-    assert!(app.agent.link().api_pending());
+    assert!(app.agent.link_view().api_pending);
     assert!(asked(&click(&mut app, at, &Target::ConflictExplain)).is_empty());
     let shown = question_words(&app);
     assert!(
@@ -609,7 +607,11 @@ fn while_the_light_model_is_checked_the_button_waits() {
         place_of(&app, at, &Target::ConflictExplain).is_some(),
         "the button stays"
     );
-    step::update(&mut app, Msg::ApiChecked(Some(api())), at);
+    step::update(
+        &mut app,
+        Msg::agent(link::News::ApiChecked(Some(api()))),
+        at,
+    );
     assert_eq!(
         asked(&click(&mut app, at, &Target::ConflictExplain)).len(),
         1

@@ -33,9 +33,10 @@ pub(crate) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
 /// starts.
 pub(crate) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
     let mut rows = thread_after(app, pass, w);
-    if let Some(down) = app.agent.link().down() {
+    let link = app.agent.link_view();
+    if let Some(down) = link.down {
         rows.extend(after::down(down, w));
-    } else if !app.agent.link().ready() && app.agent.link().running() {
+    } else if !link.ready && link.running {
         rows.push(after::starting(
             &short_agent(&app.cfg.agent),
             app.docs.writer().seen(pass).last_edit(),

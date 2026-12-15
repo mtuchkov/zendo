@@ -1,17 +1,18 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
-use crate::core::app::{AgentLink, BoardLink, ChatView, Hold, Terminals, Threads};
+use crate::core::app::{BoardLink, ChatView, Hold, Terminals, Threads};
 use crate::core::chat_input::ChatPane;
 use crate::core::jobs::Jobs;
+use crate::core::link;
 use crate::core::names;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
 
 impl Agent {
-    /// The connection to the agent.
-    pub fn link(&self) -> &AgentLink {
-        &self.link
+    /// What the root and the screen read of the link to the agent (VIEW-1).
+    pub fn link_view(&self) -> link::View<'_> {
+        self.link.view()
     }
 
     /// The chat threads: their items, turns and queues.

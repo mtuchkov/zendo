@@ -5,6 +5,7 @@
 //! a choice goes to the disk only while both files hold what the question showed (WRITE-29).
 //! A component of the docs group (COMP-1): its commands go up in its `Out`, the answers of the
 //! runtime come down in its `Msg` (COMP-6), and its view gives what the question shows (VIEW-1).
+use crate::agent::api::Api;
 use crate::core::shared::BaseHash;
 use crate::docs::disk::Stamp;
 use std::collections::{BTreeMap, BTreeSet};
@@ -95,7 +96,8 @@ pub enum Found {
     Failed(String),
 }
 
-/// A command of a backup. It goes into the queue of the path of its file (WRITE-1).
+/// A command of a backup. It goes into the queue of the path of its file (WRITE-1); the question
+/// to the light model has no file and goes on its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cmd {
     /// Read the file and its backup (WRITE-23).
@@ -110,12 +112,21 @@ pub enum Cmd {
         file: Option<BaseHash>,
         backup: Option<BaseHash>,
     },
+    /// Ask the light model `api` `prompt`, the question with `ticket` about the lost changes; its
+    /// answer comes back in `Msg::Explained` (WRITE-20, TICKET-1).
+    Explain {
+        api: Api,
+        ticket: u64,
+        prompt: String,
+    },
 }
 
 impl Cmd {
-    pub fn path(&self) -> &PathBuf {
+    /// The file of the command; none for the question to the light model.
+    pub fn path(&self) -> Option<&PathBuf> {
         match self {
-            Cmd::Look { path } | Cmd::Keep { path, .. } | Cmd::Choose { path, .. } => path,
+            Cmd::Look { path } | Cmd::Keep { path, .. } | Cmd::Choose { path, .. } => Some(path),
+            Cmd::Explain { .. } => None,
         }
     }
 }
@@ -238,12 +249,6 @@ pub enum Out {
     Flash(String),
     /// The text of zendo of `path` is in no file: the editor keeps it as not saved (WRITE-3).
     Unsaved(PathBuf),
-    /// Ask the light model `prompt`, the question with `ticket` about the lost changes; its answer
-    /// comes back in `Msg::Explained` (WRITE-20, TICKET-1).
-    Explain {
-        ticket: u64,
-        prompt: String,
-    },
 }
 
 impl Conflicts {

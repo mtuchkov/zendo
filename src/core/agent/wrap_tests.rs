@@ -6,10 +6,11 @@ use crate::core::agent::{Cmd, Msg};
 use crate::core::board_link::BoardAsk;
 use crate::core::chat_input::{Msg as ChatMsg, News};
 use crate::core::terms_io::TermCmd;
-use crate::core::{board_link, chat_input, side_chats, terms_io};
+use crate::core::{board_link, chat_input, link, side_chats, terms_io};
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
-// inputs and the news of the terminals become the message of the group for that child.
+// inputs, the news of the terminals and the news of the link become the message of the group for
+// that child.
 #[test]
 fn the_answers_of_each_child_become_the_message_of_the_group() {
     assert!(matches!(
@@ -37,6 +38,10 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
     assert!(matches!(
         Msg::from(failed),
         Msg::TermIo(terms_io::Msg::News(terms_io::News::Failed { n: 2, error })) if error == "no shell"
+    ));
+    assert!(matches!(
+        Msg::from(link::News::ApiChecked(None)),
+        Msg::Link(link::Msg::News(link::News::ApiChecked(None)))
     ));
 }
 
@@ -66,4 +71,14 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
         Cmd::ChatInput(chat_input::Cmd::ListFiles { session: 2 })
     ));
     assert!(matches!(Cmd::from(TermCmd::Tell), Cmd::Term(TermCmd::Tell)));
+    let started = link::Cmd::StartAgent {
+        command: "agent".into(),
+        env: Default::default(),
+        root: PathBuf::from("/r"),
+        log: PathBuf::from("/r/log"),
+    };
+    assert!(matches!(
+        Cmd::from(started),
+        Cmd::Link(link::Cmd::StartAgent { .. })
+    ));
 }

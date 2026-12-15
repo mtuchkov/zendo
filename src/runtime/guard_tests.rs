@@ -356,6 +356,97 @@ fn a_command_of_a_backup_that_panics_answers_its_failure() {
     );
 }
 
+// COMMAND-2, FAIL-1, NAMES-15, NAMES-19, NAMES-21: the commands of the link keep the names that
+// they had before the agent group; the search and the check of the light model that panic find no
+// light model, and a question to it that panics answers with the failure, which the link shows
+// once.
+#[test]
+fn the_commands_of_the_link_keep_their_names_and_answer_when_they_panic() {
+    use crate::agent::Cmd as AgentCmd;
+    use crate::agent::api::Api;
+    use crate::core::link::{Cmd as LinkCmd, Find, Msg as LinkMsg, News as LinkNews, Question};
+    use crate::setup::config::Kind;
+    let api = Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    };
+    let find = Find {
+        kind: Kind::Claude,
+        names: None,
+        hints: None,
+        env: Default::default(),
+    };
+    let start = LinkCmd::StartAgent {
+        command: "agent".into(),
+        env: Default::default(),
+        root: "/r".into(),
+        log: "/r/log".into(),
+    };
+    let forget = AgentCmd::Forget { key: "k".into() };
+    let names: Vec<String> = [
+        start,
+        LinkCmd::Agent(forget),
+        LinkCmd::FindApi(find.clone()),
+        LinkCmd::CheckApi(api.clone()),
+    ]
+    .into_iter()
+    .map(|cmd| name_of(&Cmd::agent(cmd)))
+    .collect();
+    assert_eq!(names, ["StartAgent", "Agent", "FindApi", "CheckApi"]);
+    let news = |messages: Vec<Msg>| match &messages[..] {
+        [Msg::AgentGroup(agent::Msg::Link(LinkMsg::News(news))), ..] => format!("{news:?}"),
+        other => panic!("no news of the link: {other:?}"),
+    };
+    assert_eq!(
+        news(failed(Cmd::agent(LinkCmd::FindApi(find)))),
+        "ApiFound { names: None, hints: None }"
+    );
+    assert_eq!(
+        news(failed(Cmd::agent(LinkCmd::CheckApi(api.clone())))),
+        "ApiChecked(None)"
+    );
+    let ask = Cmd::agent(LinkCmd::AskApi {
+        api,
+        question: Question::Image("/a.png".into()),
+        prompt: "name".into(),
+        image: None,
+    });
+    assert_eq!(name_of(&ask), "AskApi");
+    let answers = failed(ask);
+    assert!(
+        matches!(&answers[..], [Msg::AgentGroup(agent::Msg::Link(LinkMsg::News(LinkNews::Answer { question: Question::Image(_), result: Err(error) })))] if error.contains("a defect in a command")),
+        "{answers:?}"
+    );
+}
+
+// COMMAND-2, FAIL-1, WRITE-20, TICKET-1: the question of a backup to the light model that panics
+// answers its ticket through the docs group with the failure, which the question shows, and keeps
+// the name `AskApi` that it had before the backups asked it.
+#[test]
+fn a_question_of_a_backup_to_the_light_model_that_panics_answers_its_ticket() {
+    use crate::agent::api::Api;
+    use crate::core::conflicts::Cmd as BackupCmd;
+    let api = Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    };
+    let ask = Cmd::docs(BackupCmd::Explain {
+        api,
+        ticket: 3,
+        prompt: "why".into(),
+    });
+    assert_eq!(name_of(&ask), "AskApi");
+    let answers = failed(ask);
+    assert!(
+        matches!(&answers[..], [Msg::Docs(docs::News::Explained { ticket: 3, answer: Err(error) })] if error.contains("a defect in a command")),
+        "{answers:?}"
+    );
+}
+
 // COMMAND-2, FAIL-1, TABS-21, COMP-6: a question whose files the tabs show that panics shows its
 // failure by the name `TabsWhose`, as before it went through the docs group.
 #[test]

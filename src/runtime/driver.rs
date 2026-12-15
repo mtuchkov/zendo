@@ -12,7 +12,7 @@ use super::perform::{Context, perform};
 use crate::agent::Event;
 use crate::core::app::{App, At, Cmd, Commands, Config, Msg, fit, lsp, new, step, sub};
 use crate::core::terms_io::TermCmd;
-use crate::core::{agent, app, docs, find, library, pointer, rekey};
+use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rekey};
 use crate::runtime::syntax_load;
 use crate::setup::config::layers;
 use std::{mem, thread};
@@ -149,7 +149,7 @@ impl Driver {
             let Some(command) = self.services.take(command) else { continue };
             // A question to the light model takes its time: its answer comes later, as in the
             // program, and the step that asked does not wait (REKEY-4).
-            if matches!(command, Cmd::AskApi { .. } | Cmd::CheckApi(_) | Cmd::Rekey { ask: rekey::Cmd::Ask { .. }, .. }) {
+            if matches!(command, Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::AskApi { .. } | link::Cmd::CheckApi(_))) | Cmd::Rekey { ask: rekey::Cmd::Ask { .. }, .. } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))) {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
                 thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
                 continue;

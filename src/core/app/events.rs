@@ -2,8 +2,8 @@
 use super::{App, CONTINUE, Cmd, Commands, Event, Item, RECAP_PREFIX, SESSIONS, ToolUse, agent};
 use crate::core::agent::Out as AgentOut;
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
-use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, side_chats};
-use crate::core::app::{ComposerMsg, LinkMsg, Task, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, work};
+use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, link, side_chats};
+use crate::core::app::{ComposerMsg, Task, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, work};
 use crate::core::images::IMAGE_PREFIX;
 use std::path::Path;
 
@@ -29,7 +29,7 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
     }
     let msg = match e {
         Event::Ready { agent, can_image, can_fork, .. } => {
-            return agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Ready { name: agent, images: can_image, fork: can_fork }));
+            return agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Ready { name: agent, images: can_image, fork: can_fork }));
         }
         Event::Session { key, id, resumed } => {
             agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Session { key: key.clone(), id, resumed }));
@@ -52,7 +52,7 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
         // The agent edits without a question to the user (CLAUDE-33); the tool line shows it.
         Event::Permission { request, choices, .. } => {
             let allow = choices.iter().find(|c| c.allow && !c.always).or_else(|| choices.iter().find(|c| c.allow));
-            return agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Answer { request, option: allow.map(|c| c.id.clone()) })));
+            return to_agent(app, cmds, agent::Cmd::Answer { request, option: allow.map(|c| c.id.clone()) });
         }
         Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
         Event::TurnEnd { key, stop } => {
@@ -107,6 +107,22 @@ pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
     agent_step(app, cmds, msg);
 }
 
+/// A command for the agent: the link of the group sends it while the agent runs (ADR 0008).
+pub(crate) fn to_agent(app: &mut App, cmds: &mut Commands, cmd: agent::Cmd) {
+    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Send(cmd)));
+}
+
+/// A question in the throwaway session `key`, with nothing beside its text: the link sets its name
+/// model first, while the agent runs (NAMES-12, NAMES-16).
+pub(crate) fn ask_throwaway(app: &mut App, cmds: &mut Commands, key: String, text: String) {
+    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Throwaway { key, text, attach: Vec::new() }));
+}
+
+/// A question to the light model with no image: the link asks it when it has one (NAMES-15).
+pub(crate) fn ask_light(app: &mut App, cmds: &mut Commands, question: link::Question, prompt: String) {
+    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::AskApi { question, prompt, image: None }));
+}
+
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
 /// the names and the titles ask one at a time.
 pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) -> bool {
@@ -123,7 +139,7 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::
     let mut rest = Vec::new();
     for out in outs {
         match out {
-            AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
+            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::AgentGroup(cmd)),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
@@ -162,10 +178,16 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
             AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
-            AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
+            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::AgentGroup(cmd)),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
+            // The light model of the key hints goes to the change of a key (REKEY-6); the answers
+            // of the light model for a name and a title go where the answers of a throwaway session
+            // go (NAMES-10, FLOAT-19).
+            AgentOut::Hints(api) => super::new::hints_found(app, cmds, api),
+            AgentOut::Named { n, id, answer } => work::named(app, cmds, n, id, &answer),
+            AgentOut::Titled { opened, old, answer } => work::title_answered(app, cmds, opened, old, &answer),
         }
     }
     asked
@@ -196,7 +218,7 @@ fn from_transcript(app: &mut App, cmds: &mut Commands, out: TOut) {
         }
         TOut::Open(key) => {
             let known = app.state.session(&app.cfg.threads_key(), &key);
-            agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Open { key, known })));
+            to_agent(app, cmds, agent::Cmd::Open { key, known });
         }
         TOut::CliAnswered(key) => agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::TurnEnded(side_info::id_of_key(&key).unwrap_or(SESSIONS)))),
         TOut::Reload => files::reload(app, cmds),
@@ -263,7 +285,7 @@ fn on_recap_event(app: &mut App, cmds: &mut Commands, e: Event) {
             agent_msg(app, cmds, core_agent::Msg::Jobs(jobs::Msg::Text(text)));
         }
         Event::Permission { request, .. } => {
-            agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Answer { request, option: None })));
+            to_agent(app, cmds, agent::Cmd::Answer { request, option: None });
         }
         Event::Error { text, .. } => {
             agent_msg(app, cmds, core_agent::Msg::Jobs(jobs::Msg::Failed(text)));
@@ -286,7 +308,7 @@ fn on_closed_side(app: &mut App, cmds: &mut Commands, e: Event) {
         Event::Question { request, .. } => agent::Cmd::Reply { request, picks: None },
         _ => return,
     };
-    agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Send(cmd)));
+    to_agent(app, cmds, cmd);
 }
 
 /// A late message of a turn that the chat ended (HANDOFF-6): it does not show, the agent may not
@@ -294,7 +316,7 @@ fn on_closed_side(app: &mut App, cmds: &mut Commands, e: Event) {
 fn on_dropped(app: &mut App, cmds: &mut Commands, e: Event) {
     match e {
         Event::Permission { request, .. } => {
-            agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Answer { request, option: None })));
+            to_agent(app, cmds, agent::Cmd::Answer { request, option: None });
         }
         Event::TurnEnd { key, .. } => agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Undrop(key))),
         _ => {}
@@ -304,7 +326,7 @@ fn on_dropped(app: &mut App, cmds: &mut Commands, e: Event) {
 fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     agent_msg(app, cmds, core_agent::Msg::Jobs(jobs::Msg::Drop));
     agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Exited));
-    agent_msg(app, cmds, core_agent::Msg::Link(LinkMsg::Down(text)));
+    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Down(text)));
     // The forks went with the agent: a side chat must not come back as a session that edits.
     side_chat::reopen_sides(app, cmds);
     let key = side_info::thread_key(app);

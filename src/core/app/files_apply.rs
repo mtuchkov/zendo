@@ -2,7 +2,7 @@
 //! sessions, the tree and the focus (ADR 0008).
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, Path, PathBuf, Refusal};
 use crate::core::{agent, docs, editor, logs, titles, transcript, writes};
-use crate::core::app::{Task, cmd, conflict, events, field_keys, files, files_open, find, info, library, library_said, new, version, work, write_large};
+use crate::core::app::{Task, cmd, events, field_keys, files, files_open, find, info, library, library_said, new, version, work, write_large};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cmd::own_text::OwnText;
 use crate::core::docs::FieldAt;
@@ -57,7 +57,6 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         // open and a hash of a note go after them (ADR 0008, ADR 0009).
         docs::Out::Do(cmd) if cmd.with_root() => cmds.push(Cmd::Docs(cmd)),
         docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
-        docs::Out::Explain { ticket, prompt } => conflict::ask_light(app, cmds, ticket, prompt),
     }
 }
 

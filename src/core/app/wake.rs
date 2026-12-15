@@ -235,7 +235,8 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     }
     let works =
         (0..session::SLOTS).any(|n| app.agent.cli().state(n) == Some(session::State::Works));
-    let waits = app.agent.link().running() && !app.agent.link().ready();
+    let link = app.agent.link_view();
+    let waits = link.running && !link.ready;
     let moves = works
         || waits
         || app.agent.hold().is_some()

@@ -4,7 +4,7 @@
 use crate::common;
 use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, LinkMsg, SAY_HERE, TAB_PAUSE, ViewMsg, chat as app_chat, chips, fit, info};
+use zendo::core::app::{CHAT_KEY, Cmd, ComposerMsg, Focus, Item, SAY_HERE, TAB_PAUSE, ViewMsg, chat as app_chat, chips, fit, info};
 use zendo::runtime::Driver as App;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event;
@@ -12,7 +12,7 @@ use std::{fs, thread};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use zendo::session;
-use zendo::core::{agent, app as core_app, editor};
+use zendo::core::{agent, app as core_app, editor, link};
 use zendo::core::editor::read;
 use zendo::setup::state;
 
@@ -375,7 +375,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     let mut a = app(&root);
     a.open_panel();
     a.focus_on(Focus::Claude);
-    until(&mut a, "the images of the agent", |a| a.agent.link().images()).await;
+    until(&mut a, "the images of the agent", |a| a.agent.link_view().images).await;
     let png = root.join("docs/paste.png");
     fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
     a.step(|app, cmds| app_chat::attach_pasted_image(app, cmds, png.clone()));
@@ -385,10 +385,11 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     assert_eq!(info::composer(&a).input().text(), "⟦Image: red button⟧ what is it");
     assert_eq!(info::composer(&a).chips().iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["⟦Image: red button⟧"]);
     assert!(a.agent.threads().values().all(|t| t.items.is_empty()), "no message in a thread");
-    let name = a.agent.link().name().unwrap_or_default().to_string();
-    a.agent_msg(agent::Msg::Link(LinkMsg::Ready { name, images: false, fork: true }));
-    a.step(|app, cmds| app_chat::attach_pasted_image(app, cmds, png));
-    assert!(a.agent.link().image_names().idle(), "no question without images");
+    let name = a.agent.link_view().name.unwrap_or_default().to_string();
+    a.agent_msg(agent::Msg::Link(link::Msg::Ready { name, images: false, fork: true }));
+    a.alone(|app, cmds| app_chat::attach_pasted_image(app, cmds, png));
+    let asked = a.waiting().iter().any(|c| matches!(c, Cmd::AgentGroup(agent::Cmd::Link(_))));
+    assert!(!asked, "no question without images: {:?}", a.waiting());
     assert!(info::composer(&a).input().text().ends_with("⟦Image #1⟧ "), "{}", info::composer(&a).input().text());
     let _ = fs::remove_dir_all(&root);
 }

@@ -13,20 +13,40 @@ use crate::text::windows;
 use std::io;
 
 pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
-    let path = context.real(r.path().clone());
     let failed = |error: io::Error| Found::Failed(error.to_string());
-    let found = match r {
+    let (path, found) = match r {
         // The backup of a write of a second zendo that runs now is no backup that waits.
-        Cmd::Look { .. } => atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| {
-            locked.map_or(Found::Busy, |locked| found(&locked))
-        }),
-        Cmd::Keep { text, .. } => {
-            atomic::lock(&context.locks, &path).map_or_else(failed, |locked| keep(&locked, &text))
+        Cmd::Look { path } => {
+            let path = context.real(path);
+            let found = atomic::try_lock(&context.locks, &path).map_or_else(failed, |locked| {
+                locked.map_or(Found::Busy, |locked| found(&locked))
+            });
+            (path, found)
+        }
+        Cmd::Keep { path, text } => {
+            let path = context.real(path);
+            let found = atomic::lock(&context.locks, &path)
+                .map_or_else(failed, |locked| keep(&locked, &text));
+            (path, found)
         }
         Cmd::Choose {
-            keep, file, backup, ..
-        } => atomic::lock(&context.locks, &path)
-            .map_or_else(failed, |locked| choose(&locked, keep, (file, backup))),
+            path,
+            keep,
+            file,
+            backup,
+        } => {
+            let path = context.real(path);
+            let found = atomic::lock(&context.locks, &path)
+                .map_or_else(failed, |locked| choose(&locked, keep, (file, backup)));
+            (path, found)
+        }
+        // The question to the light model goes to it beside the files, as the other questions to
+        // it do.
+        Cmd::Explain {
+            api,
+            ticket,
+            prompt,
+        } => return vec![super::perform::explained(&api, ticket, &prompt)],
     };
     vec![told(path, shrink(found, context.large))]
 }

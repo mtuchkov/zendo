@@ -28,7 +28,7 @@ pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: 
     let why = match () {
         _ if app.agent.sides().shown(s).and_then(fork_id).is_some() => Some("a fork has no forks of its own"),
         _ if app.agent.cli().running(s) => Some("this thread runs in its terminal: make the fork when it is back in zendo"),
-        _ if app.agent.link().can_fork() == Some(false) => Some("this agent cannot copy a session, so it has no forks"),
+        _ if app.agent.link_view().fork == Some(false) => Some("this agent cannot copy a session, so it has no forks"),
         _ if app.agent.sides().of(s).iter().filter(|x| x.fork().is_some()).count() >= MOST => Some("this agent session has 5 forks: close one first"),
         _ => None,
     };

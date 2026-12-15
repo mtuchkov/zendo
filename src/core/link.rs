@@ -1,0 +1,290 @@
+//! What the model knows of the agent, as a child of the agent group (COMP-1, COMP-4, COMP-8):
+//! whether it runs, its name and what it can do, and the questions for the names of sessions,
+//! images and titles, through the agent or its light model (ADR 0008, ADR 0010). The runtime has
+//! the process of the agent and the light model: the link asks them with its commands, which go
+//! up in its `Out`, and hears back in its `News` (ADR 0028, COMP-6). The link does not see the
+//! app.
+mod cmd;
+mod view;
+pub use cmd::{Cmd, Find, News, Question};
+pub use view::View;
+
+use crate::agent;
+use crate::agent::Attachment;
+use crate::agent::api::Api;
+use crate::setup::config;
+use chrono::{DateTime, Local};
+use std::collections::BTreeMap;
+use std::mem;
+use std::path::PathBuf;
+use std::time::Instant;
+
+#[derive(Default)]
+pub struct AgentLink {
+    /// The model asked the runtime to start the agent, and no message said that it went down.
+    running: bool,
+    /// When the model asked for the agent process.
+    asked_at: Option<Instant>,
+    /// The name of the agent, from the time it is ready.
+    name: Option<String>,
+    /// Why the agent went down.
+    down: Option<String>,
+    /// The agent takes images in a prompt (from its ACP capabilities).
+    images: bool,
+    /// The agent forks sessions; none until it is ready (ASIDE-6).
+    fork: Option<bool>,
+    /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
+    name_model: Option<String>,
+    /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
+    /// NAMES-21).
+    api: ApiState,
+    /// The questions to the API without an answer yet.
+    open: Vec<Question>,
+    /// An error of the API has shown in the flash line (NAMES-19).
+    api_failed: bool,
+    /// Nothing names a session, a note or an image: a strict setting that they need has an error
+    /// (PROFILE-14).
+    naming_off: bool,
+}
+
+/// The light model: known, or the runtime checks the `claude` login.
+enum ApiState {
+    Ready(Option<Api>),
+    Pending,
+}
+
+impl Default for ApiState {
+    fn default() -> Self {
+        Self::Ready(None)
+    }
+}
+
+/// A message of the link.
+#[derive(Debug)]
+pub enum Msg {
+    /// Send a command to the agent, when it runs.
+    Send(agent::Cmd),
+    /// Ask the runtime for a new agent process, with its log in the file `log`, at the time of
+    /// the message. What made the last one go down is past.
+    Start {
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    },
+    /// The agent process is gone, for the reason `why`.
+    Down(String),
+    /// The agent is ready: its name, and whether it takes images in a prompt.
+    Ready {
+        name: String,
+        images: bool,
+        fork: bool,
+    },
+    /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
+    NameModel(Option<String>),
+    /// Find the light models on the machine, at the start: the one that names, with the name model
+    /// of the link, and the one of the key hints `hints`, for the agent `kind`, with the variables
+    /// of the agents `env` (NAMES-15, REKEY-6, ENV-1).
+    FindApi {
+        kind: config::Kind,
+        hints: Option<String>,
+        env: BTreeMap<String, String>,
+    },
+    /// Ask the agent `text` with `attach` in the throwaway session `key`, while it runs: with the
+    /// name model of the link, when it has one (NAMES-12, NAMES-16, CLAUDE-39).
+    Throwaway {
+        key: String,
+        text: String,
+        attach: Vec<Attachment>,
+    },
+    /// Ask the API, when there is one, with `prompt` and the image at `image`.
+    AskApi {
+        question: Question,
+        prompt: String,
+        image: Option<PathBuf>,
+    },
+    /// What the runtime tells the link: the light models, the check of the login, an answer
+    /// (COMP-6).
+    News(News),
+}
+
+/// What the link tells its parent.
+#[derive(Debug)]
+pub enum Out {
+    /// A line for the status bar: an error of the API shows once (NAMES-19).
+    Flash(String),
+    /// A command for the runtime: to the agent process or the light model, in their order.
+    Cmd(Cmd),
+    /// The search for the light models at the start, which goes with the commands of the root.
+    Find(Find),
+    /// The light model of the key hints that the runtime found (REKEY-6).
+    Hints(Option<Api>),
+    /// The answer for the name of agent session `n`, whose Claude session is `id`; empty after an
+    /// error (NAMES-10).
+    Named {
+        n: usize,
+        id: String,
+        answer: String,
+    },
+    /// The answer for the title of the float that opened at `opened`, whose title of the agent was
+    /// `old`; empty after an error (FLOAT-19).
+    Titled {
+        opened: DateTime<Local>,
+        old: Option<String>,
+        answer: String,
+    },
+    /// The answer for the name of the pasted image at `path`; empty after an error (CLAUDE-37).
+    ImageAnswer { path: PathBuf, answer: String },
+}
+
+impl AgentLink {
+    /// A link that names sessions with `name_model`; with `naming_off` nothing names (PROFILE-14).
+    pub fn with_name_model(name_model: Option<String>, naming_off: bool) -> Self {
+        Self {
+            name_model,
+            naming_off,
+            ..Self::default()
+        }
+    }
+
+    /// The message changes the link; `now`: the time of the message (MSG-3).
+    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
+        match msg {
+            Msg::Send(cmd) => self.send(cmd).into_iter().collect(),
+            Msg::Start {
+                command,
+                env,
+                root,
+                log,
+            } => {
+                (self.running, self.down, self.asked_at) = (true, None, Some(now));
+                vec![Out::Cmd(Cmd::StartAgent {
+                    command,
+                    env,
+                    root,
+                    log,
+                })]
+            }
+            Msg::Down(why) => {
+                (self.running, self.down) = (false, Some(why));
+                vec![]
+            }
+            Msg::Ready { name, images, fork } => {
+                (self.name, self.images, self.fork) = (Some(name), images, Some(fork));
+                vec![]
+            }
+            Msg::NameModel(model) => {
+                self.name_model = model;
+                vec![]
+            }
+            Msg::FindApi { kind, hints, env } => {
+                let names = self.name_model.clone();
+                vec![Out::Find(Find {
+                    kind,
+                    names,
+                    hints,
+                    env,
+                })]
+            }
+            Msg::Throwaway { key, text, attach } => self.throwaway(key, text, attach),
+            Msg::AskApi {
+                question,
+                prompt,
+                image,
+            } => self.ask_api(question, prompt, image).into_iter().collect(),
+            Msg::News(news) => self.news(news),
+        }
+    }
+
+    /// A command for the agent goes only while it runs.
+    fn send(&self, cmd: agent::Cmd) -> Option<Out> {
+        self.running.then_some(Out::Cmd(Cmd::Agent(cmd)))
+    }
+
+    /// The name model of the link for the throwaway session `key`, when it has one, and then the
+    /// prompt; each goes only while the agent runs.
+    fn throwaway(&self, key: String, text: String, attach: Vec<Attachment>) -> Vec<Out> {
+        let model = self.name_model.clone().map(|model| agent::Cmd::Model {
+            key: key.clone(),
+            model,
+        });
+        let prompt = agent::Cmd::Prompt {
+            key,
+            known: None,
+            text,
+            attach,
+            reads: Vec::new(),
+        };
+        let cmds = model.into_iter().chain([prompt]);
+        cmds.filter_map(|cmd| self.send(cmd)).collect()
+    }
+
+    fn ask_api(
+        &mut self,
+        question: Question,
+        prompt: String,
+        image: Option<PathBuf>,
+    ) -> Option<Out> {
+        let ApiState::Ready(Some(api)) = &self.api else {
+            return None;
+        };
+        let api = api.clone();
+        self.open.push(question.clone());
+        Some(Out::Cmd(Cmd::AskApi {
+            api,
+            question,
+            prompt,
+            image,
+        }))
+    }
+
+    /// What the runtime tells. The light model of the names counts after the check of the
+    /// `claude` login, since the CLI may refresh its login over the network (NAMES-21); with the
+    /// naming off, none names (PROFILE-14). The one of the key hints goes up.
+    fn news(&mut self, news: News) -> Vec<Out> {
+        match news {
+            News::ApiFound { names, hints } => {
+                let names = names.filter(|_| !self.naming_off);
+                let check = names.map(Cmd::CheckApi).map(Out::Cmd);
+                self.api = match check {
+                    Some(_) => ApiState::Pending,
+                    None => ApiState::Ready(None),
+                };
+                check.into_iter().chain([Out::Hints(hints)]).collect()
+            }
+            News::ApiChecked(api) => {
+                self.api = ApiState::Ready(api);
+                vec![]
+            }
+            News::Answer { question, result } => self.answered(question, result),
+        }
+    }
+
+    /// The answer to `question` came, or its error: an error of the names shows once (NAMES-19).
+    /// The answer goes up, empty after an error.
+    fn answered(&mut self, question: Question, result: Result<String, String>) -> Vec<Out> {
+        self.open.retain(|open| *open != question);
+        let (answer, error) = match result {
+            Ok(text) => (text, None),
+            Err(e) => (String::new(), Some(e)),
+        };
+        let first = error.is_some() && !mem::replace(&mut self.api_failed, true);
+        let flash = error
+            .filter(|_| first)
+            .map(|e| Out::Flash(format!("names through the API: {e}")));
+        let told = match question {
+            Question::Name { n, id } => Out::Named { n, id, answer },
+            Question::Image(path) => Out::ImageAnswer { path, answer },
+            Question::Title { opened, old } => Out::Titled {
+                opened,
+                old,
+                answer,
+            },
+        };
+        flash.into_iter().chain([told]).collect()
+    }
+}
+
+#[cfg(test)]
+#[path = "link_tests.rs"]
+mod tests;

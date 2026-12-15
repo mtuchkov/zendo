@@ -20,6 +20,7 @@ pub mod images;
 pub mod jobs;
 pub mod key_seq;
 pub mod library;
+pub mod link;
 pub mod link_open;
 pub mod logs;
 pub mod lsp;

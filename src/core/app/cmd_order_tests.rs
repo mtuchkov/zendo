@@ -45,6 +45,31 @@ fn a_write_of_the_keys_is_in_order_and_a_question_is_not() {
     assert!(!rekey(ask).in_order(), "a question to the light model");
 }
 
+// WRITE-1, WRITE-20, ASYNC-4: a command of a backup goes in the lane of the writes; the question
+// of a backup to the light model runs beside it, so that its wait holds no write, and goes with the
+// commands of the root.
+#[test]
+fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not() {
+    use crate::core::conflicts::Cmd as BackupCmd;
+    use crate::core::docs;
+    let look = docs::Cmd::Conflicts(BackupCmd::Look {
+        path: "/r/a.md".into(),
+    });
+    assert!(Cmd::Docs(look.clone()).in_order() && !look.with_root());
+    let api = Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    };
+    let explain = docs::Cmd::Conflicts(BackupCmd::Explain {
+        api,
+        ticket: 1,
+        prompt: "why".into(),
+    });
+    assert!(!Cmd::Docs(explain.clone()).in_order() && explain.with_root());
+}
+
 // WRITE-1, FONT-35: the set of a font writes the file of the recipes in the lane of the writes;
 // the look at the fonts reads beside it, and the loop writes an escape sequence itself.
 #[test]
