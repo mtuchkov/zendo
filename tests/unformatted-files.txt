@@ -12,7 +12,6 @@ src/agent/model.rs
 src/agent/model_tests.rs
 src/agent/questions.rs
 src/agent/questions_tests.rs
-src/agent/sessions.rs
 src/agent/settings.rs
 src/agent/settings_tests.rs
 src/agent/tool_events.rs
@@ -54,7 +53,6 @@ src/board/watch_tests.rs
 src/core/agent.rs
 src/core/agent/view.rs
 src/core/app/after.rs
-src/core/app/after_tests.rs
 src/core/app/board_deliver_tests.rs
 src/core/app/chat.rs
 src/core/app/chat_follow.rs
@@ -66,8 +64,6 @@ src/core/app/chat_view.rs
 src/core/app/chat_view_msg.rs
 src/core/app/chat_view_tests.rs
 src/core/app/cli.rs
-src/core/app/cli_forks.rs
-src/core/app/cli_tests.rs
 src/core/app/cmd_setting.rs
 src/core/app/code_hover_lay.rs
 src/core/app/code_hover_lay_tests.rs
@@ -221,14 +217,12 @@ src/core/shared/items.rs
 src/core/shared/items_index.rs
 src/core/shared/items_tests.rs
 src/core/shared/latest.rs
-src/core/terms_io.rs
 src/core/terms_io/choice.rs
 src/core/terms_io/choice_tests.rs
 src/core/terms_io/terminals.rs
 src/core/terms_io/terminals_read.rs
 src/core/terms_io/terminals_shells.rs
 src/core/terms_io/terminals_tests.rs
-src/core/terms_io_tests.rs
 src/core/titles.rs
 src/core/titles_tests.rs
 src/core/transcript.rs

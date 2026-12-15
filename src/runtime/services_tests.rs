@@ -1,7 +1,7 @@
 //! The services of the runtime, with the real find worker.
 use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
 use crate::core::app::BoardAsk;
-use crate::core::{board_link, docs, find, tree};
+use crate::core::{agent, board_link, docs, find, terms_io, tree};
 use crate::docs::grep::{Ask, Out};
 use crate::keys::Pane;
 use crate::runtime::board_worker::JournalWorker;
@@ -152,7 +152,7 @@ async fn a_program_that_does_not_start_says_so() {
         size: (24, 80),
     };
     assert!(
-        services.take(Cmd::Term(open)).is_none(),
+        services.take(Cmd::agent(open)).is_none(),
         "the terminals take the command"
     );
     let told = inbox.try_recv().ok();
@@ -175,19 +175,31 @@ async fn a_program_that_does_not_start_says_so() {
         size: (24, 80),
     };
     assert!(
-        services.take(Cmd::Term(open)).is_none(),
+        services.take(Cmd::agent(open)).is_none(),
         "the terminals take the command"
     );
     let session = inbox.try_recv().ok();
     let _ = fs::remove_dir_all(&root);
     assert!(
-        matches!(&told, Some(Msg::TermFailed { n, error }) if *n == session::shell(0) && !error.is_empty()),
+        matches!(failed(&told), Some((n, error)) if n == session::shell(0) && !error.is_empty()),
         "{told:?}"
     );
     assert!(
-        matches!(&session, Some(Msg::TermFailed { n: 2, error }) if !error.is_empty()),
+        matches!(failed(&session), Some((2, error)) if !error.is_empty()),
         "{session:?}"
     );
+}
+
+/// The slot and the error of a program that did not start, as the news of the terminals in the
+/// message of the agent group (COMP-6).
+fn failed(msg: &Option<Msg>) -> Option<(usize, &str)> {
+    let Some(Msg::AgentGroup(agent::Msg::TermIo(terms_io::Msg::News(news)))) = msg else {
+        return None;
+    };
+    let terms_io::News::Failed { n, error } = news else {
+        return None;
+    };
+    Some((*n, error.as_str()))
 }
 
 // TELEM-9, BOARD-22, WRITE-7: at the exit an ask of the board that the journal holds does not

@@ -10,7 +10,8 @@ use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 use super::clock;
 use super::perform::{Context, perform};
 use crate::agent::Event;
-use crate::core::app::{App, At, Cmd, Commands, Config, Msg, TermCmd, fit, lsp, new, step, sub};
+use crate::core::app::{App, At, Cmd, Commands, Config, Msg, fit, lsp, new, step, sub};
+use crate::core::terms_io::TermCmd;
 use crate::core::{agent, app, docs, find, library, pointer, rekey};
 use crate::runtime::syntax_load;
 use crate::setup::config::layers;
@@ -134,7 +135,7 @@ impl Driver {
                 }
             };
             // The facts of the terminals for the quit come at once, not through the inbox.
-            if matches!(command, Cmd::Term(TermCmd::Tell)) {
+            if matches!(command, Cmd::AgentGroup(agent::Cmd::Term(TermCmd::Tell))) {
                 let told = self.services.tell_terms();
                 waiting.extend(step::update(&mut self.app, told, at));
                 continue;

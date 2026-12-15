@@ -8,12 +8,12 @@ use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::work::names;
 use crate::core::app::{
-    LinkMsg, at_keys, attention, background, base_pick, cli, conflict, count, decor_ask, delta,
-    events, field_keys, files, files_apply, fit, fonts, info, library, link_open as app_link_open,
-    lsp, music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree,
-    undo, unhandled, upgrade, version, wake, watch_limit, work, write_large,
+    LinkMsg, at_keys, attention, background, base_pick, conflict, count, decor_ask, delta, events,
+    field_keys, files, files_apply, fit, fonts, info, library, link_open as app_link_open, lsp,
+    music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree, undo,
+    unhandled, upgrade, version, wake, watch_limit, work, write_large,
 };
-use crate::core::{agent, docs, link_open as core_link_open, side, terms_io, ui};
+use crate::core::{agent, docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
 use std::mem;
 
@@ -215,14 +215,6 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Background(msg) => {
             background::background_msg(app, cmds, msg);
         }
-        Msg::Terms(news) => {
-            events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::News(news)));
-            cli::cli_tick(app, cmds);
-        }
-        Msg::Screens(snaps) => {
-            events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Screens(snaps)))
-        }
-        Msg::TermFailed { n, error } => cli::term_failed(app, cmds, n, &error),
         Msg::ApiFound { names, hints } => new::api_found(app, cmds, names, hints),
         Msg::ApiChecked(api) => events::agent_msg(app, cmds, agent::Msg::Link(LinkMsg::Api(api))),
         Msg::ApiAnswer { question, result } => names::api_answer(app, cmds, question, result),

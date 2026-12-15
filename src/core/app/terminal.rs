@@ -1,10 +1,8 @@
 //! The terminals of zendo (docs/zendo/terminal/shell-blocks.md): `F5` puts the shell block under the cursor of
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
-use super::{App, Cmd, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
-use crate::core::app::{
-    ComposerMsg, ViewMsg, chat, events, files_apply, info, input, modes, side_info,
-};
+use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
+use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
 use crate::core::terms_io::choice;
 use crate::core::ui::cli;
 use crate::core::{agent, docs, editor, picker, terms_io};
@@ -171,20 +169,14 @@ fn output_text(name: &str, o: &output::Output) -> String {
     )
 }
 
-/// What the choice of a terminal tells the root: show the terminal, switch the session (COMP-3).
-pub(crate) fn terms_said(app: &mut App, cmds: &mut Commands, out: choice::Out) {
-    use crate::core::terms_io::choice::Out;
-    match out {
-        Out::Open(i) => open_terminal(app, cmds, i),
-        Out::Session(n) => chat::switch_session(app, cmds, n),
-        Out::Flash(text) => info::flash(app, text),
-        // After the open: the command goes into the terminal that runs now.
-        Out::Then { i, command, run } => events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Terms(choice::Msg::PutInto { i, command, run }),
-        ),
-        Out::ThenFull(n) => events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Full(n))),
-        Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
-    }
+/// After the open of terminal `i`: the command goes into the terminal that runs now (COMP-3).
+pub(crate) fn then_put(app: &mut App, cmds: &mut Commands, i: usize, command: String, run: bool) {
+    let put = choice::Msg::PutInto { i, command, run };
+    events::agent_msg(app, cmds, agent::Msg::Terms(put));
+}
+
+/// After the chat of a session or a terminal shows: slot `n` shows on the full screen when it
+/// runs (TERM-51).
+pub(crate) fn then_full(app: &mut App, cmds: &mut Commands, n: usize) {
+    events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Full(n)));
 }

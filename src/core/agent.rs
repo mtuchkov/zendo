@@ -87,13 +87,23 @@ pub enum Out {
     /// Start Claude Code for agent session `n`, with the prompt to continue after a stop
     /// (HANDOFF-5, HANDOFF-11).
     StartCli { n: usize, stopped: bool },
-    /// What the board, the terminals, the names and the titles tell the root.
+    /// What the board, the names and the titles tell the root.
     Board(board_link::Out),
-    Terms(choice::Out),
     Names(names::Out),
     Titles(titles::Out),
     View(ViewOut),
-    TermIo(terms_io::Out),
+    /// What the choice of a terminal tells the root (COMP-3): show terminal `i` in the chat pane
+    /// and start its shell (TERM-12, TERM-37), and then put the command into it
+    /// (`choice::Msg::PutInto`); show the chat of agent session `n`, and then show slot `n` on the
+    /// full screen when it runs (`choice::Msg::Full`); a line for the status bar, as it is.
+    OpenTerminal(usize),
+    ThenPut { i: usize, command: String, run: bool },
+    ShowSession(usize),
+    ThenFull(usize),
+    TermFlash(String),
+    /// What the terminals tell the root: the messages of Claude Code, the programs that ended or
+    /// did not start, the turns that ended, and the answers to the quit and to the slot of a fork.
+    TermIo(terms_io::Said),
     Jobs(jobs::Out),
     Sides(side_chats::Out),
     Input { session: usize, out: ComposerOut },
@@ -113,17 +123,23 @@ pub enum Out {
     DraftsDue,
     /// A command of the link for the runtime: it goes after the asks of the library.
     LinkAsk(app::Cmd),
-    /// A command of the terminals for the runtime: it goes after those of the link.
-    TermsAsk(app::Cmd),
+    /// A command of the terminals for the runtime, which the root wraps (COMP-6): it goes after
+    /// those of the link.
+    TermsAsk(Cmd),
     /// A command of a child of the group for the runtime, which the root wraps (COMP-6).
     Ask(Cmd),
 }
 
-/// What the choice of a terminal tells: a command goes on to the root.
+/// What the choice of a terminal tells the root: what to show, and a command, which goes on as a
+/// command of the group.
 fn terms_said(o: choice::Out) -> Out {
     match o {
-        choice::Out::Cmd(cmd) => Out::TermsAsk(app::Cmd::Term(cmd)),
-        o => Out::Terms(o),
+        choice::Out::Open(i) => Out::OpenTerminal(i),
+        choice::Out::Then { i, command, run } => Out::ThenPut { i, command, run },
+        choice::Out::Session(n) => Out::ShowSession(n),
+        choice::Out::ThenFull(n) => Out::ThenFull(n),
+        choice::Out::Flash(text) => Out::TermFlash(text),
+        choice::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
     }
 }
 
@@ -141,11 +157,11 @@ fn chat_said(o: ChatOut) -> Out {
     }
 }
 
-/// What the terminals tell: a command goes on to the root.
+/// What the terminals tell goes on to the root, and a command goes on as a command of the group.
 fn term_io_said(o: terms_io::Out) -> Out {
     match o {
-        terms_io::Out::Cmd(cmd) => Out::TermsAsk(app::Cmd::Term(cmd)),
-        o => Out::TermIo(o),
+        terms_io::Out::Said(said) => Out::TermIo(said),
+        terms_io::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
     }
 }
 
@@ -205,7 +221,7 @@ impl Agent {
             Msg::Sides(msg) => self.sides_msg(msg, now, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
-            Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
+            Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg, now).into_iter().map(term_io_said)),
         }
     }
 

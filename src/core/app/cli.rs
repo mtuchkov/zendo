@@ -70,9 +70,9 @@ pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Opt
     events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::View(Some(n))));
 }
 
-/// The program of slot `n` did not start: the model shows no terminal for it.
-pub(crate) fn term_failed(app: &mut App, cmds: &mut Commands, n: usize, error: &str) {
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Failed(n)));
+/// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
+/// says why (COMMAND-2, FAIL-1).
+fn term_failed(app: &mut App, n: usize, error: &str) {
     let what = if session::agent(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
     info::flash(app, format!("could not start {what}: {error}"));
 }
@@ -112,12 +112,6 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
 /// Paste in the session view.
 pub(crate) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
     events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
-}
-
-/// The states, and the sessions that ended: zendo goes back, and opens the agent session again,
-/// so the chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13).
-pub(crate) fn cli_tick(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Tick));
 }
 
 /// `enter` in the chat of an agent session whose Claude Code session runs: the question goes to
@@ -173,7 +167,7 @@ pub fn writes_done(app: &App) -> bool {
 pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // The quit stays asked for until the service told the terminals as they are now. The
     // background processes get their signal after it, one time.
-    let ready = |o: &core_agent::Out| matches!(o, core_agent::Out::TermIo(terms_io::Out::QuitReady(true)));
+    let ready = |o: &core_agent::Out| matches!(o, core_agent::Out::TermIo(terms_io::Said::QuitReady(true)));
     let fresh = app.quit && events::agent_update(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::CheckQuit)).iter().any(ready);
     if !fresh {
         return false;
@@ -190,7 +184,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
         return quit_now(app, cmds);
     }
     app.quit = false;
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitAsked(app.now.instant)));
+    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitAsked));
     let n = app.agent.cli().count();
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));
@@ -213,11 +207,12 @@ pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
 
 /// What the terminals tell the root: a Claude session started; a Claude Code session ended, so
 /// zendo goes back and opens the agent session again, so the chat shows what happened in Claude
-/// Code; a turn or a command ended (SESSIONS-12, SESSIONS-13, NAMES-4, ATTN-1).
-pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: terms_io::Out) {
-    use crate::core::terms_io::Out;
-    match out {
-        Out::Message(n, Message::Session { id, clear }) if n < SESSIONS => {
+/// Code; a turn or a command ended; a program did not start (SESSIONS-12, SESSIONS-13, NAMES-4,
+/// ATTN-1, COMMAND-2).
+pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, said: terms_io::Said) {
+    use crate::core::terms_io::Said;
+    match said {
+        Said::Message(n, Message::Session { id, clear }) if n < SESSIONS => {
             // `/clear` typed in Claude Code: the thread ends, and its side chats and forks with it
             // (FORK-22, ASIDE-24).
             if clear {
@@ -225,17 +220,17 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: terms_io::Out) {
             }
             names::claude_session_started(app, cmds, n, id, clear);
         }
-        Out::Message(n, Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
-        Out::Message(n, message) => {
+        Said::Message(n, Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
+        Said::Message(n, message) => {
             let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message, now: app.now.instant };
             events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
         }
-        Out::Ended(n) if !session::agent(n) => {}
-        Out::Ended(n) => cli_ended(app, cmds, n),
-        Out::Finished(n) => attention::turn_ended(app, cmds, n),
-        Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
+        Said::Ended(n) if !session::agent(n) => {}
+        Said::Ended(n) => cli_ended(app, cmds, n),
+        Said::Finished(n) => attention::turn_ended(app, cmds, n),
+        Said::Failed { n, error } => term_failed(app, n, &error),
         // The quit and the open of the terminal of a fork read them where they ask.
-        Out::QuitReady(_) | Out::ForkSlot(_) => {}
+        Said::QuitReady(_) | Said::ForkSlot(_) => {}
     }
 }
 

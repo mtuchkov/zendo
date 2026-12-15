@@ -387,7 +387,7 @@ fn a_draw_changes_nothing_with_a_running_turn() {
     th.queue.push(Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 2, fresh: false });
     let fact = Fact { state: session::State::Works, pid: Some(1), busy: false, pending: None, result: None };
     let news = session::News { facts: vec![Some(fact)], ..Default::default() };
-    app.agent.update(core_agent::Msg::TermIo(terms_io::Msg::News(Box::new(news))), at.instant);
+    app.agent.update(core_agent::Msg::from(terms_io::News::Terms(Box::new(news))), at.instant);
     step::update(&mut app, app::Msg::Tick, at);
     let state = |app: &App| {
         let view = app.agent.view();
@@ -422,7 +422,7 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     app.agent.threads_mut().entry_in_test(&k).push(Item::User("why?".into()), at.instant);
     let fact = Fact { state: session::State::Idle, pid: Some(1), busy: false, pending: None, result: None };
     let news = session::News { facts: vec![Some(fact)], ..Default::default() };
-    app.agent.update(core_agent::Msg::TermIo(terms_io::Msg::News(Box::new(news))), at.instant);
+    app.agent.update(core_agent::Msg::from(terms_io::News::Terms(Box::new(news))), at.instant);
     step::update(&mut app, app::Msg::Tick, at);
     let view = |app: &mut App, msg| drop(app.agent.update(core_agent::Msg::View(msg), at.instant));
     view(&mut app, ViewMsg::Focus(true));

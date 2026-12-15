@@ -124,7 +124,7 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::
     for out in outs {
         match out {
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
             other => rest.push(other),
@@ -144,22 +144,26 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::StartCli { n, stopped } => cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE)),
             AgentOut::Transcript(out) => from_transcript(app, cmds, out),
             AgentOut::Board(out) => super::board::board_said(app, cmds, out),
-            AgentOut::Terms(out) => super::terminal::terms_said(app, cmds, out),
             AgentOut::Names(out) => asked |= work::names_said(app, cmds, out),
             AgentOut::Titles(out) => asked |= work::titles_said(app, cmds, out),
             // The only out of the view is a key that the transcript did not use: the caller of
             // the key reads it (`key_transcript`).
             AgentOut::View(_) => {}
-            AgentOut::TermIo(out) => super::cli::io_said(app, cmds, out),
+            AgentOut::OpenTerminal(i) => super::terminal::open_terminal(app, cmds, i),
+            // After the open: the command goes into the terminal that runs now.
+            AgentOut::ThenPut { i, command, run } => super::terminal::then_put(app, cmds, i, command, run),
+            AgentOut::ShowSession(n) => chat::switch_session(app, cmds, n),
+            AgentOut::ThenFull(n) => super::terminal::then_full(app, cmds, n),
+            AgentOut::TermIo(said) => cli::io_said(app, cmds, said),
             AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
             AgentOut::Sides(out) => super::forks::sides_said(app, cmds, out),
             // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`).
             AgentOut::Input { .. } | AgentOut::Edit { .. } => {}
-            AgentOut::ChipFlash(text) => info::flash(app, text),
+            AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
             AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
         }

@@ -1,10 +1,12 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::{Agent, Msg, Out};
+use super::{Agent, Cmd, Msg, Out};
 use crate::agent::Attachment;
 use crate::core::app::{ChatMsg, ComposerMsg, LinkMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
-use crate::core::{app, hold, images, jobs, transcript};
+use crate::core::terms_io::{TermCmd, choice};
+use crate::core::{app, hold, images, jobs, terms_io, transcript};
+use crate::session::TERMINALS;
 use crate::{agent, testing};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -362,6 +364,118 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     );
     assert!(
         matches!(&out[..], [Out::ChipFlash(text)] if text.contains("opens in the program of the system")),
+        "{out:?}"
+    );
+}
+
+// COMP-6, TERM-12, TERM-37: a command of the terminals goes up as the command of the group for the
+// terminals, which the root puts in the part of the terminals; a command of the choice of a
+// terminal goes up the same way.
+#[test]
+fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
+    let mut g = Agent::default();
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: PathBuf::from("/repo"),
+    };
+    let out = g.update(Msg::TermIo(open), Instant::now());
+    assert!(
+        matches!(
+            &out[..],
+            [Out::TermsAsk(Cmd::Term(TermCmd::OpenShell { i: 0, .. }))]
+        ),
+        "{out:?}"
+    );
+    let put = choice::Msg::PutInto {
+        i: 0,
+        command: "ls".into(),
+        run: true,
+    };
+    let out = g.update(Msg::Terms(put), Instant::now());
+    assert!(
+        matches!(
+            &out[..],
+            [Out::TermsAsk(Cmd::Term(TermCmd::Put {
+                i: 0,
+                run: true,
+                ..
+            }))]
+        ),
+        "{out:?}"
+    );
+}
+
+// COMP-3, COMP-7, TERM-1, TERM-12, TERM-51, TERM-54: the choice of a terminal tells the root what
+// to show in the outs of the group, in their order: the terminal and then the command for it, the
+// chat of an agent session and then the full screen, and the line for the status bar when no new
+// terminal can open.
+#[test]
+fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
+    let mut g = Agent::default();
+    let put = choice::Msg::Put {
+        command: "ls".into(),
+        run: true,
+    };
+    let out = g.update(Msg::Terms(put), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::OpenTerminal(0), Out::ThenPut { i: 0, command, run: true }] if command == "ls"),
+        "{out:?}"
+    );
+    g.update(Msg::Terms(choice::Msg::View(Some(0))), Instant::now());
+    let step = choice::Msg::StepFull { forward: true };
+    let out = g.update(Msg::Terms(step), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::ShowSession(1), Out::ThenFull(1)]),
+        "{out:?}"
+    );
+    for i in 1..TERMINALS {
+        let root = PathBuf::from("/repo");
+        g.update(
+            Msg::TermIo(terms_io::Msg::OpenShell { i, root }),
+            Instant::now(),
+        );
+    }
+    let out = g.update(Msg::Terms(choice::Msg::New), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::TermFlash(text)] if text == "all 4 [>] terminals are open"),
+        "{out:?}"
+    );
+}
+
+// COMP-3, COMMAND-2, FORK-20, CLIMSG-1, SESSIONS-12: what the terminals say goes up to the root in
+// its order: the messages of Claude Code and then the ends, a program that did not start, and the
+// slot of the terminal of a fork.
+#[test]
+fn what_the_terminals_say_goes_up_to_the_root() {
+    use crate::core::terms_io::Said;
+    use crate::session::{Message, News};
+    let mut g = Agent::default();
+    let news = News {
+        ended: vec![2],
+        messages: vec![(2, Message::Text("the parser".into()))],
+        ..News::default()
+    };
+    let out = g.update(
+        Msg::from(terms_io::News::Terms(Box::new(news))),
+        Instant::now(),
+    );
+    assert!(
+        matches!(&out[..], [Out::TermIo(Said::Message(2, Message::Text(text))), Out::TermIo(Said::Ended(2))] if text == "the parser"),
+        "{out:?}"
+    );
+    let failed = terms_io::News::Failed {
+        n: 3,
+        error: "no shell".into(),
+    };
+    let out = g.update(Msg::from(failed), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::TermIo(Said::Failed { n: 3, error })] if error == "no shell"),
+        "{out:?}"
+    );
+    let fork = terms_io::Msg::ForkSlot { zid: 7, held: None };
+    let out = g.update(Msg::TermIo(fork), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::TermIo(Said::ForkSlot(Some(_)))]),
         "{out:?}"
     );
 }

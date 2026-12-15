@@ -129,7 +129,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 /// them before.
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
-        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
+        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
         // The runtime takes these before `perform`: the loop writes the first two to its
         // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
         // defect, whose failure the guard gives to the core (COMMAND-2).
@@ -244,6 +244,8 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<Msg> {
     match ask {
         // The journal worker of the services takes each command of the board (ADR 0021).
         agent::Cmd::Board(_) => Vec::new(),
+        // The services take each command of the terminals.
+        agent::Cmd::Term(_) => Vec::new(),
         agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context)],
     }

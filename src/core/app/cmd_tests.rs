@@ -1,5 +1,6 @@
 //! The constructors of the commands of the docs group and of the agent group (COMP-5).
 use crate::core::app::Cmd;
+use crate::core::terms_io::TermCmd;
 use crate::core::{agent, chat_input, docs, editor, find, side_chats};
 
 // COMP-5: the root wraps the command of a child of the docs group, or the command of the group,
@@ -33,5 +34,9 @@ fn the_command_of_the_agent_group_is_a_command_of_the_root() {
     assert!(matches!(
         Cmd::agent(agent::Cmd::Forks(dirty)),
         Cmd::AgentGroup(agent::Cmd::Forks(side_chats::Cmd::Dirty { ticket: 5, .. }))
+    ));
+    assert!(matches!(
+        Cmd::agent(TermCmd::StopAll),
+        Cmd::AgentGroup(agent::Cmd::Term(TermCmd::StopAll))
     ));
 }

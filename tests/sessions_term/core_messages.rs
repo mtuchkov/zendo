@@ -438,7 +438,7 @@ fn a_source_pushes_its_events() {
     assert_eq!(core.agent.cli().text(1), "", "the core got no message of the session");
     let mut printed = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
     printed.process(b"one output");
-    step::update(&mut core, Msg::Screens(vec![(1, Snap::of(printed.screen()))]), later(at, 1000));
+    step::update(&mut core, Msg::agent(terms_io::News::Screens(vec![(1, Snap::of(printed.screen()))])), later(at, 1000));
     assert_eq!(core.agent.cli().text(1), "one output");
 }
 
@@ -572,8 +572,9 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
     assert_eq!(flash(&core), "the undo history is not saved: no space", "each file has its own failure");
 }
 
-// COMMAND-2, FAIL-1: the program of a terminal did not start: the model has no terminal in its
-// slot, and the status bar says why.
+// COMMAND-2, FAIL-1, COMP-6: the program of a terminal did not start: the root gives the news to
+// the terminals in the agent group, the model has no terminal in its slot, and the status bar says
+// why.
 #[test]
 fn a_program_that_did_not_start_leaves_no_terminal() {
     use zendo::core::terms_io::Msg as Io;
@@ -581,7 +582,7 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
     let slot = session::shell(0);
     step::run(&mut core, |app, cmds| events::agent_msg(app, cmds, core_agent::Msg::TermIo(Io::OpenShell { i: 0, root: root.clone() })));
     assert!(core.agent.cli().running(slot), "the model waits for the shell");
-    step::update(&mut core, Msg::TermFailed { n: slot, error: "No such file or directory".into() }, at);
+    step::update(&mut core, Msg::agent(terms_io::News::Failed { n: slot, error: "No such file or directory".into() }), at);
     assert!(!core.agent.cli().running(slot), "no terminal in the slot");
     assert_eq!(flash(&core), "could not start the shell: No such file or directory");
 }
