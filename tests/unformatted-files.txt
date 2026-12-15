@@ -212,16 +212,6 @@ src/core/transcript_cli.rs
 src/core/transcript_life.rs
 src/core/transcript_tests.rs
 src/core/transcript_tools.rs
-src/core/ui/ink.rs
-src/core/ui/ink_tests.rs
-src/core/ui/layers.rs
-src/core/ui/layout.rs
-src/core/ui/memo.rs
-src/core/ui/memo_tests.rs
-src/core/ui/mod.rs
-src/core/ui/mod_tests.rs
-src/core/ui/overlays.rs
-src/core/ui/paint.rs
 src/core/ui/read.rs
 src/core/ui/read_large.rs
 src/core/ui/read_window.rs

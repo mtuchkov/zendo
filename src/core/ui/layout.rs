@@ -1,7 +1,10 @@
 //! The layout: which side panels show, their widths, the top bar.
-use super::{ALL_KEY, App, Cache, Focus, Frame, Line, Mode, Modifier, Note, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled};
-use crate::core::side::Side;
+use super::{
+    ALL_KEY, App, Cache, Focus, Frame, Line, Mode, Modifier, Note, Paragraph, Rect, Span, Style,
+    Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled,
+};
 use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
+use crate::core::side::Side;
 use crate::docs::notes;
 use crate::docs::tree::worktree;
 
@@ -47,9 +50,16 @@ fn user_width(app: &App, side: Side) -> Option<u16> {
 /// down to their least widths, so that the note keeps its least width; the ones that the user gave
 /// stay (SIDE-8, SIDE-10).
 pub fn side_widths(app: &App, sides: &[Side], total: u16) -> Vec<u16> {
-    let mut widths: Vec<u16> = sides.iter().map(|side| side_width(app, *side, total)).collect();
+    let mut widths: Vec<u16> = sides
+        .iter()
+        .map(|side| side_width(app, *side, total))
+        .collect();
     let mut excess = (widths.iter().sum::<u16>() + NOTE_MIN).saturating_sub(total);
-    for (side, w) in sides.iter().zip(widths.iter_mut()).filter(|(side, _)| user_width(app, **side).is_none()) {
+    for (side, w) in sides
+        .iter()
+        .zip(widths.iter_mut())
+        .filter(|(side, _)| user_width(app, **side).is_none())
+    {
         let give = excess.min(w.saturating_sub(side_min(*side)));
         (*w, excess) = (*w - give, excess - give);
     }
@@ -80,7 +90,11 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
         Side::Chat => app.agent.view().shown(),
-        Side::Delta => app.docs.work_view().open && app.docs.library_view().current.is_some() && app.agent.view().pinned().is_none(),
+        Side::Delta => {
+            app.docs.work_view().open
+                && app.docs.library_view().current.is_some()
+                && app.agent.view().pinned().is_none()
+        }
         Side::Theme => app.picker.view().list.is_some(),
     };
     let all = [Side::Tree, Side::Chat, Side::Delta, Side::Theme];
@@ -116,16 +130,77 @@ pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
 
 pub(crate) fn column(area: Rect, width: u16) -> Rect {
     let w = width.min(area.width.saturating_sub(4)).max(10);
-    Rect { x: area.x + (area.width.saturating_sub(w)) / 2, width: w, ..area }
+    Rect {
+        x: area.x + (area.width.saturating_sub(w)) / 2,
+        width: w,
+        ..area
+    }
 }
 
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+    let left = top_path(app, fr);
+    // PROFILE-8: the profile of the agents stands first, as the badge of the pane in the status bar.
+    let badge = app.cfg.agent_env.profile.as_ref().map(|p| format!(" {p} "));
+    let lead = badge.as_ref().map_or(0, |b| b.width() + 2);
+    let badge = badge.map(|b| {
+        [
+            Span::styled(
+                b,
+                Style::new()
+                    .bg(t.ext.doc)
+                    .fg(t.bg)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("  "),
+        ]
+    });
+    let spans = [Span::raw("  ")]
+        .into_iter()
+        .chain(badge.into_iter().flatten())
+        .chain([Span::raw(left.clone())]);
+    f.render_widget(
+        Paragraph::new(Line::from(spans.collect::<Vec<_>>())).style(Style::new().fg(t.dim)),
+        area,
+    );
+    let right = draw_top_right(f, app, fr, t, area);
+
+    // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
+    if app.update.latest().is_some() && app.picker.view().list.is_none() {
+        let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
+        let x = area.right().saturating_sub(right + 5 + w);
+        if x > area.x + (lead + left.width()) as u16 + 4 {
+            let line = Line::from(vec![
+                Span::styled(format!("{UPGRADE_HINT} "), Style::new().fg(t.acc)),
+                Span::styled(UPGRADE, switch(t, true)),
+            ]);
+            f.render_widget(
+                Paragraph::new(line),
+                Rect {
+                    x,
+                    width: w,
+                    ..area
+                },
+            );
+            let b = UPGRADE.width() as u16;
+            fr.upgrade_button = Some(Rect {
+                x: x + w - b,
+                width: b,
+                ..area
+            });
+        }
+    }
+}
+
+/// The text at the left of the top bar: the branch of the context, then the path of the note in
+/// write mode, of the notes or of the version that a held key shows.
+fn top_path(app: &App, fr: &Cache) -> String {
     let pass = fr.pass;
     let left = match app.docs.writer().seen(pass).mode() {
         Mode::Write => match app.docs.writer().seen(pass).path() {
             Some(p) => info::rel(app, p),
             None => {
-                let title = notes::title_of(&app.docs.writer().seen(pass).editor().text()).unwrap_or_default();
+                let title = notes::title_of(&app.docs.writer().seen(pass).editor().text())
+                    .unwrap_or_default();
                 let p = version::new_note_path(app, if title.is_empty() { "note" } else { &title });
                 format!("new note → {}", info::rel(app, &p))
             }
@@ -134,36 +209,27 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
             Some(ALL_KEY) => format!("{} · all notes", info::rel(app, &app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
             _ if app.docs.library_view().peek.is_some() => {
-                let doc = app.docs.library_view().current.and_then(|p| version::doc_rel(app, p)).unwrap_or_default();
-                format!("{} · {doc}", app.docs.library_view().peek.map_or("", |o| o.name()))
+                let doc = app
+                    .docs
+                    .library_view()
+                    .current
+                    .and_then(|p| version::doc_rel(app, p))
+                    .unwrap_or_default();
+                format!(
+                    "{} · {doc}",
+                    app.docs.library_view().peek.map_or("", |o| o.name())
+                )
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
-            _ => info::note(app).map(|n| worktree::in_worktree(&info::rel(app, &n.path))).unwrap_or_else(|| info::rel(app, &app.cfg.notes_dir)),
+            _ => info::note(app)
+                .map(|n| worktree::in_worktree(&info::rel(app, &n.path)))
+                .unwrap_or_else(|| info::rel(app, &app.cfg.notes_dir)),
         },
     };
     // FILES-80: the branch of the context stands first, before the path.
-    let left = match branch::top_branch(app, pass) {
+    match branch::top_branch(app, pass) {
         Some(b) => format!("{b} · {left}"),
         None => left,
-    };
-    // PROFILE-8: the profile of the agents stands first, as the badge of the pane in the status bar.
-    let badge = app.cfg.agent_env.profile.as_ref().map(|p| format!(" {p} "));
-    let lead = badge.as_ref().map_or(0, |b| b.width() + 2);
-    let badge = badge.map(|b| [Span::styled(b, Style::new().bg(t.ext.doc).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")]);
-    let spans = [Span::raw("  ")].into_iter().chain(badge.into_iter().flatten()).chain([Span::raw(left.clone())]);
-    f.render_widget(Paragraph::new(Line::from(spans.collect::<Vec<_>>())).style(Style::new().fg(t.dim)), area);
-    let right = draw_top_right(f, app, fr, t, area);
-
-    // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
-    if app.update.latest().is_some() && app.picker.view().list.is_none() {
-        let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
-        let x = area.right().saturating_sub(right + 5 + w);
-        if x > area.x + (lead + left.width()) as u16 + 4 {
-            let line = Line::from(vec![Span::styled(format!("{UPGRADE_HINT} "), Style::new().fg(t.acc)), Span::styled(UPGRADE, switch(t, true))]);
-            f.render_widget(Paragraph::new(line), Rect { x, width: w, ..area });
-            let b = UPGRADE.width() as u16;
-            fr.upgrade_button = Some(Rect { x: x + w - b, width: b, ..area });
-        }
     }
 }
 
@@ -186,15 +252,38 @@ fn switch(t: &Theme, on: bool) -> Style {
 /// The right of the top line: the sessions that blink while their buttons are not on the screen
 /// (ATTN-10), the music button (LOFI-10), and the sound button (ATTN-7). Returns its width.
 fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
-    let chips: Vec<usize> = if fr.session_buttons.is_empty() { attention::blinks(app) } else { Vec::new() };
-    let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
-    let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();
+    let chips: Vec<usize> = if fr.session_buttons.is_empty() {
+        attention::blinks(app)
+    } else {
+        Vec::new()
+    };
+    let chip = |n: usize| {
+        Style::new().fg(t.bg).bg(pulse_bg(
+            app,
+            t,
+            n,
+            if n >= SESSIONS {
+                t.fg
+            } else {
+                super::cli::agent_bg(t, n)
+            },
+            fr.now(),
+        ))
+    };
+    let mut pieces: Vec<(String, Style)> = chips
+        .iter()
+        .map(|n| (format!(" {} ", titled(app, *n)), chip(*n)))
+        .collect();
     pieces.push((MUSIC.into(), switch(t, app.music.view().lit)));
     pieces.push((SOUND.into(), switch(t, app.attention.sound())));
     let width = (pieces.iter().map(|(s, _)| s.width() + 2).sum::<usize>() - 2) as u16;
     let mut x = area.right().saturating_sub(width + 2);
     for (i, (text, style)) in pieces.into_iter().enumerate() {
-        let r = Rect { x, width: (text.width() as u16).min(area.right().saturating_sub(x)), ..area };
+        let r = Rect {
+            x,
+            width: (text.width() as u16).min(area.right().saturating_sub(x)),
+            ..area
+        };
         x += r.width + 2;
         f.render_widget(Paragraph::new(Span::styled(text, style)), r);
         match chips.get(i) {
@@ -209,6 +298,10 @@ fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
 
 pub(crate) fn date_label(n: &Note) -> String {
     let d = n.created.unwrap_or_else(|| n.modified.date_naive());
-    let time = if n.created.is_none_or(|c| c == n.modified.date_naive()) { n.modified.format(" · %H:%M").to_string() } else { String::new() };
+    let time = if n.created.is_none_or(|c| c == n.modified.date_naive()) {
+        n.modified.format(" · %H:%M").to_string()
+    } else {
+        String::new()
+    };
     format!("{}{}", d.format("%a %-d %b"), time)
 }

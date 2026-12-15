@@ -35,10 +35,26 @@ impl Hue {
 impl Ink {
     /// The style of the ink in the theme `t`.
     pub fn style(self, t: &Theme) -> Style {
-        let flags = [(self.bold, Modifier::BOLD), (self.italic, Modifier::ITALIC), (self.underline, Modifier::UNDERLINED), (self.crossed, Modifier::CROSSED_OUT)];
-        let mods = flags.into_iter().filter(|(on, _)| *on).fold(Modifier::empty(), |all, (_, m)| all | m);
-        let style = Style { fg: self.fg.color(t), bg: self.bg.color(t), ..Style::new() };
-        if mods.is_empty() { style } else { style.add_modifier(mods) }
+        let flags = [
+            (self.bold, Modifier::BOLD),
+            (self.italic, Modifier::ITALIC),
+            (self.underline, Modifier::UNDERLINED),
+            (self.crossed, Modifier::CROSSED_OUT),
+        ];
+        let mods = flags
+            .into_iter()
+            .filter(|(on, _)| *on)
+            .fold(Modifier::empty(), |all, (_, m)| all | m);
+        let style = Style {
+            fg: self.fg.color(t),
+            bg: self.bg.color(t),
+            ..Style::new()
+        };
+        if mods.is_empty() {
+            style
+        } else {
+            style.add_modifier(mods)
+        }
     }
 }
 
@@ -57,7 +73,11 @@ impl Row {
     /// The row in the colors of the theme `t`: a span for each piece, a kind of code over its ink.
     pub fn line(&self, t: &Theme) -> Line<'static> {
         COLORED.set(COLORED.get() + 1);
-        let spans: Vec<Span<'static>> = self.pieces().into_iter().map(|(text, tone)| Span::styled(text, tone.kind.style(tone.ink.style(t), t))).collect();
+        let spans: Vec<Span<'static>> = self
+            .pieces()
+            .into_iter()
+            .map(|(text, tone)| Span::styled(text, tone.kind.style(tone.ink.style(t), t)))
+            .collect();
         Line::from(spans).style(self.fill.style(t))
     }
 }

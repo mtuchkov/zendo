@@ -2,12 +2,12 @@
 //! highlight of code and the rows of a document are heavy, and `update` and the view both need
 //! them for the same model (LAYOUT-2): the second one takes the result of the first. The cache
 //! is no state of the application: the same input gives the same result with it and without it.
+use crate::docs::notes;
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
-use crate::docs::notes;
 use std::{cell, mem};
 
 /// The results that one generation holds; an older generation goes when the new one is full.
@@ -95,13 +95,22 @@ pub fn asked(kind: &'static str) -> usize {
 /// The result of `make` for the input with the hash `stamp` and the size `weight` in bytes;
 /// `kind` names the function, so two functions with the same input do not share a result. The
 /// cache holds a bounded weight (VIEW-6).
-pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, weight: usize, make: impl FnOnce() -> V) -> Rc<V> {
+pub(crate) fn memo<V: 'static>(
+    kind: &'static str,
+    stamp: u64,
+    weight: usize,
+    make: impl FnOnce() -> V,
+) -> Rc<V> {
     memo_weighed(kind, stamp, || (make(), weight))
 }
 
 /// The result of `make` for the input with the hash `stamp`, as `memo`; `make` gives the weight of
 /// the input with the result, so a found result costs no measure of its input.
-pub(crate) fn memo_weighed<V: 'static>(kind: &'static str, stamp: u64, make: impl FnOnce() -> (V, usize)) -> Rc<V> {
+pub(crate) fn memo_weighed<V: 'static>(
+    kind: &'static str,
+    stamp: u64,
+    make: impl FnOnce() -> (V, usize),
+) -> Rc<V> {
     let key = (kind, stamp);
     ASKED.with_borrow_mut(|asked| *asked.entry(kind).or_default() += 1);
     let found = MEMO.with_borrow_mut(|memo| memo.find(key));
@@ -148,7 +157,12 @@ pub fn bytes_hashed() -> usize {
 pub(crate) fn text_stamp(note: &notes::Note) -> u64 {
     match note.text_hash() {
         Some(hash) => stamp(hash),
-        None => stamp((&note.path, note.modified, note.shared_body().place(), note.body().len())),
+        None => stamp((
+            &note.path,
+            note.modified,
+            note.shared_body().place(),
+            note.body().len(),
+        )),
     }
 }
 
@@ -167,7 +181,12 @@ pub(crate) fn stamp_text(text: &str) -> u64 {
     let bytes = text.as_bytes();
     BYTES_HASHED.set(BYTES_HASHED.get() + bytes.len());
     let (steps, rest) = bytes.as_chunks::<32>();
-    let mut lanes = [MIX, MIX.rotate_left(16), MIX.rotate_left(32), MIX.rotate_left(48)];
+    let mut lanes = [
+        MIX,
+        MIX.rotate_left(16),
+        MIX.rotate_left(32),
+        MIX.rotate_left(48),
+    ];
     for step in steps {
         for (lane, word) in lanes.iter_mut().zip(step.as_chunks::<8>().0) {
             *lane = fold(lane.rotate_left(23) ^ u64::from_le_bytes(*word));
@@ -205,8 +224,12 @@ impl Hasher for Fast {
     fn write(&mut self, bytes: &[u8]) {
         self.1 += bytes.len();
         let (words, rest) = bytes.as_chunks::<8>();
-        words.iter().for_each(|word| self.word(u64::from_le_bytes(*word)));
-        let rest = rest.iter().fold(bytes.len() as u64, |word, byte| (word << 8) | u64::from(*byte));
+        words
+            .iter()
+            .for_each(|word| self.word(u64::from_le_bytes(*word)));
+        let rest = rest.iter().fold(bytes.len() as u64, |word, byte| {
+            (word << 8) | u64::from(*byte)
+        });
         self.word(rest);
     }
 

@@ -1,20 +1,18 @@
 //! Drawing. One calm column of text, a status bar, and a side panel for Claude.
 
-pub mod theme;
-pub mod caret;
 mod background;
 mod base_pick;
+pub mod caret;
 mod chat;
 mod chat_buttons;
 mod chat_input;
 mod chat_plan;
-mod questions;
 mod chip_view;
+pub(crate) mod cli;
+pub(crate) mod code_hover;
+mod code_pane;
 mod codex_trust;
 mod conflict;
-pub(crate) mod cli;
-mod code_pane;
-pub(crate) mod code_hover;
 mod delta_pane;
 mod field;
 mod find;
@@ -28,30 +26,33 @@ pub mod ink;
 mod layers;
 mod layout;
 mod memo;
-pub use ink::rows_colored;
-pub use memo::{asked, bytes_hashed, lines_hashed, made};
-pub(crate) use memo::{Fast, stamp, stamp_lines, stamp_text, text_stamp};
+mod questions;
+pub mod theme;
 use crate::core::app;
 use crate::text::decor::Decor;
+pub use ink::rows_colored;
+pub(crate) use memo::{Fast, stamp, stamp_lines, stamp_text, text_stamp};
+pub use memo::{asked, bytes_hashed, lines_hashed, made};
+mod back_button;
+mod overlay_keys;
 mod overlays;
 mod paint;
 mod read;
 mod read_large;
 mod read_plan;
 mod read_window;
-mod review;
 mod rekey;
+mod review;
 mod screen;
 mod side_tabs;
 mod status;
 mod status_seq;
 mod tab_row;
-mod back_button;
-mod tips;
-mod watch_limit;
 mod thread;
 mod thread_chips;
 mod thread_ink;
+mod tips;
+mod watch_limit;
 pub use thread_chips::{chip_spans_at, chip_styles};
 mod tree;
 mod tree_strip;
@@ -62,14 +63,16 @@ use chat_buttons::{BUTTON_W, agent_row};
 pub use chat_plan::{ChatPlaces, ChatRows, chat_places, transcript_holds};
 pub use chip_view::CHIP_DIM;
 pub(crate) use chip_view::chip_view_cells;
-pub(crate) use conflict::conflict_list_room;
 use chip_view::{chip_rects, draw_chip_view, draw_doc_line, transcript_chip_rects};
 pub(crate) use cli::blink;
-use cli::{agent_bg, agent_label, button_label, draw_cli, draw_hold, draw_pane_terminal, pulse_bg, titled};
-use code_pane::draw_gutter;
+use cli::{
+    agent_bg, agent_label, button_label, draw_cli, draw_hold, draw_pane_terminal, pulse_bg, titled,
+};
 pub(crate) use code_pane::code_column;
-pub use delta_pane::{DeltaPlan, delta_plan};
+use code_pane::draw_gutter;
+pub(crate) use conflict::conflict_list_room;
 pub(crate) use delta_pane::draw_delta;
+pub use delta_pane::{DeltaPlan, delta_plan};
 use find::draw_find;
 pub(crate) use find::{find_list_rows, find_preview_size};
 pub use float::float_rect;
@@ -79,33 +82,41 @@ pub use layers::Layer;
 pub use layout::{MUSIC, NOTE_MIN, SOUND, UPGRADE, panes, shown_sides, side_widths};
 pub(crate) use layout::{column, date_label, draw_left, draw_top};
 use overlays::draw_themes;
-pub use paint::{cursor_line, occurrence_bg, paint, selection_bg};
 pub(crate) use paint::{Mark, chars_of_cells, draw_over_limit, paint_marks, tint, tint_keep};
-pub(crate) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, say_arrow, shows_code, spec_button_on, title_rows};
-pub use read_plan::{ReadPlan, doc_lines, held_editor, read_area, read_body, read_geometry, read_key, read_plan};
+pub use paint::{cursor_line, occurrence_bg, paint, selection_bg};
+pub(crate) use read::{
+    HEAD_ROWS, draw_read, draw_spec_button, note_head, say_arrow, shows_code, spec_button_on,
+    title_rows,
+};
 pub(crate) use read_plan::read_plan_lit;
+pub use read_plan::{
+    ReadPlan, doc_lines, held_editor, read_area, read_body, read_geometry, read_key, read_plan,
+};
 pub use read_window::ReadShown;
 use read_window::{ReadOf, model_text, say_row, window};
-pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use review::{confusing, confusing_rows, review_lines};
+pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use status::draw_bottom;
 #[cfg(test)]
 pub(crate) use thread::user_lines;
-pub(crate) use write::live_at;
-pub use write::{WritePlan, WriteRows, write_columns, write_plan};
-pub(crate) use write::write_key;
-pub use tree::{TreePlan, tree_plan};
 pub(crate) use tree::draw_tree;
+pub use tree::{TreePlan, tree_plan};
 use write::draw_write;
+pub(crate) use write::live_at;
+pub(crate) use write::write_key;
+pub use write::{WritePlan, WriteRows, write_columns, write_plan};
 
-use crate::core::app::{ALL_KEY, App, DEFAULT_WORDS, Focus, Mode, cli as app_cli, info, overlays as app_overlays, selection as app_selection, wake};
+use crate::core::app::{
+    ALL_KEY, App, DEFAULT_WORDS, Focus, Mode, cli as app_cli, info, overlays as app_overlays,
+    selection as app_selection, wake,
+};
 pub use crate::core::editor::Pass;
+use crate::core::ui::theme::{THEMES, Theme};
 use crate::docs::delta;
-use crate::text::select::{Region, Selection};
+use crate::docs::notes::Note;
 use crate::text::code;
 use crate::text::markdown;
-use crate::docs::notes::Note;
-use crate::core::ui::theme::{THEMES, Theme};
+use crate::text::select::{Region, Selection};
 use chrono::Local;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
@@ -121,7 +132,12 @@ pub const COLUMN: u16 = 76;
 /// view `decor`, changes nothing, and builds the whole frame. The result names the elements of
 /// the frame for the mouse.
 pub fn draw<'d>(f: &mut Frame, app: &App, now: app::At, pass: Pass, decor: &'d Decor) -> Cache<'d> {
-    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, DEFAULT_WORDS, now);
+    let mut fr = Cache::sized(
+        f.area().height.saturating_sub(4) as usize,
+        70,
+        DEFAULT_WORDS,
+        now,
+    );
     (fr.pass, fr.decor) = (pass, Some(decor));
     draw_into(f, app, &mut fr);
     draw_saving(f, app);
@@ -141,14 +157,25 @@ fn draw_saving(f: &mut Frame, app: &App) {
     let t = info::theme(app);
     let text = " saving… ";
     let width = (text.chars().count() as u16).min(area.width);
-    let at = Rect { x: area.right() - width, y: area.bottom() - 1, width, height: 1 };
-    f.render_widget(Paragraph::new(text).style(Style::new().fg(t.fg).bg(t.panel)), at);
+    let at = Rect {
+        x: area.right() - width,
+        y: area.bottom() - 1,
+        width,
+        height: 1,
+    };
+    f.render_widget(
+        Paragraph::new(text).style(Style::new().fg(t.fg).bg(t.panel)),
+        at,
+    );
 }
 
 /// The selection of the mouse that the pass shows: the one of the float is not on the screen
 /// behind it.
 pub(crate) fn selection(app: &App, pass: Pass) -> Option<Selection> {
-    app.pointer.view(app_selection::pointer_context(app)).sel.filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
+    app.pointer
+        .view(app_selection::pointer_context(app))
+        .sel
+        .filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
 }
 
 /// The float with a new note, over the screen behind it that `draw` drew. The overlays of the
@@ -186,7 +213,10 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
     let (main, rule) = (rows.main, rows.rule);
     fr.clear_places();
-    f.render_widget(Paragraph::new("─".repeat(rule.width as usize)).style(Style::new().fg(t.line)), rule);
+    f.render_widget(
+        Paragraph::new("─".repeat(rule.width as usize)).style(Style::new().fg(t.line)),
+        rule,
+    );
     fr.view_height = main.height as usize;
 
     match &rows.body {
@@ -201,7 +231,10 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         }
     }
     // The theme picker is a side panel at the right of the note (SIDE-1).
-    if let Some(themes) = rows.themes.filter(|_| lay.layer(app_overlays::Overlay::Find).is_none()) {
+    if let Some(themes) = rows
+        .themes
+        .filter(|_| lay.layer(app_overlays::Overlay::Find).is_none())
+    {
         draw_themes(f, app, fr, &t, themes);
     }
     // After the panes: the top line shows the blinking sessions whose buttons are not on the screen.
@@ -215,10 +248,15 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
 /// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
 /// the transcript paints it (PANES-50).
 pub(super) fn draw_selection(f: &mut Frame, app: &App, fr: &Cache, t: &Theme) {
-    let Some(sel) = selection(app, fr.pass).filter(|_| !app.pointer.view(app_selection::pointer_context(app)).rows) else { return };
+    let Some(sel) = selection(app, fr.pass)
+        .filter(|_| !app.pointer.view(app_selection::pointer_context(app)).rows)
+    else {
+        return;
+    };
     // The model has the selection in the cells of its region; the frame knows where the region is.
     if let Some((_, area)) = fr.regions.iter().find(|(region, _)| *region == sel.region) {
-        sel.at(Position::new(area.x, area.y)).paint(f.buffer_mut(), t.acc2, t.bg);
+        sel.at(Position::new(area.x, area.y))
+            .paint(f.buffer_mut(), t.acc2, t.bg);
     }
 }
 
@@ -235,8 +273,14 @@ fn draw_panes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, panes: &[(Foc
         }
         // The edge between panes: drag it to resize.
         if i > 0 {
-            let dragging = app.pointer.view(app_selection::pointer_context(app)).grabbed.is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
-            let style = Style::new().fg(if dragging { t.acc2 } else { t.line }).bg(t.bg);
+            let dragging = app
+                .pointer
+                .view(app_selection::pointer_context(app))
+                .grabbed
+                .is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
+            let style = Style::new()
+                .fg(if dragging { t.acc2 } else { t.line })
+                .bg(t.bg);
             let rule: Vec<Line> = (0..a.height).map(|_| Line::styled("│", style)).collect();
             f.render_widget(Paragraph::new(rule), Rect { width: 1, ..*a });
         }
