@@ -1,13 +1,17 @@
 //! The chat pane: the thread and the input.
-use super::{ALL_KEY, App, Block, Cache, Clear, Focus, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme, button_label, chat_places, draw_doc_line, draw_pane_terminal, pulse_bg, transcript_chip_rects, transcript_holds};
-use crate::session;
+use super::chat_buttons::{draw_agent_column, draw_agent_row};
+use super::chat_input::{draw_input, draw_picks};
+use super::{
+    ALL_KEY, App, Block, Cache, Clear, Focus, Frame, Line, Modifier, Paragraph, Pass, Rect, Span,
+    Style, Theme, button_label, chat_places, draw_doc_line, draw_pane_terminal, pulse_bg,
+    transcript_chip_rects, transcript_holds,
+};
 use crate::core::app;
 use crate::core::app::info;
 use crate::keys::Pane;
+use crate::session;
 use crate::session::TERMINALS;
 use crate::text::select::Region;
-use super::chat_buttons::{draw_agent_column, draw_agent_row};
-use super::chat_input::{draw_input, draw_picks};
 
 pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
@@ -17,7 +21,19 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let (side, inner) = (places.side, places.inner);
     let in_row = places.agents.is_some();
     match places.agents {
-        Some(labels) => draw_agent_row(f, app, fr, t, labels, Rect { x: area.x + 3, width: inner.width, height: 1, ..area }),
+        Some(labels) => draw_agent_row(
+            f,
+            app,
+            fr,
+            t,
+            labels,
+            Rect {
+                x: area.x + 3,
+                width: inner.width,
+                height: 1,
+                ..area
+            },
+        ),
         None => draw_agent_column(f, app, fr, t, side),
     };
     draw_terminals(f, app, fr, t, side, !in_row);
@@ -28,19 +44,32 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     // it the size of its area (LAYOUT-3).
     let (Some(rows), None) = (places.rows, app.agent.cli().pane()) else {
         let n = app.agent.cli().pane().unwrap_or_default();
-        return draw_pane_terminal(f, app, fr, t, n, Rect { height: 1, ..inner }, places.terminal);
+        return draw_pane_terminal(
+            f,
+            app,
+            fr,
+            t,
+            n,
+            Rect { height: 1, ..inner },
+            places.terminal,
+        );
     };
     let w = inner.width as usize;
     let (in_w, in_h) = (rows.in_w, rows.in_h);
     fr.input_width = in_w;
-    let (head, body, bg, doc, input, picks) = (rows.head, rows.body, rows.bg, rows.doc, rows.input, rows.picks);
+    let (head, body, bg, doc, input, picks) = (
+        rows.head, rows.body, rows.bg, rows.doc, rows.input, rows.picks,
+    );
     (fr.input_rect, fr.doc_line) = (Some(input), draw_doc_line(f, app, t, doc));
     draw_picks(f, app, t, picks);
     draw_head(f, app, t, pass, head, w);
     draw_thread(f, app, fr, t, body, w);
     super::background::draw(f, app, fr, t, bg);
     let focused = app.focus == Focus::Claude && !app.agent.view().transcript().on();
-    let hint = info::composer(app).input().is_empty().then(|| input_hint(app, pass, &info::key(app)));
+    let hint = info::composer(app)
+        .input()
+        .is_empty()
+        .then(|| input_hint(app, pass, &info::key(app)));
     draw_input(f, app, fr, t, (input, focused, hint), (in_h, in_w));
 }
 
@@ -49,11 +78,22 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
 fn draw_head(f: &mut Frame, app: &App, t: &Theme, pass: Pass, head: Rect, w: usize) {
     let dim = Style::new().fg(t.dim);
     // The chat tools say whether the open document goes; only all notes show here (CLAUDE-58).
-    let scope = if info::scope(app, pass) == ALL_KEY { "ALL NOTES" } else { "" };
+    let scope = if info::scope(app, pass) == ALL_KEY {
+        "ALL NOTES"
+    } else {
+        ""
+    };
     let agent = info::profile(app).map_or("AGENT".to_string(), |p| p.name.to_uppercase());
     let left = agent.as_str();
     let pad = w.saturating_sub(left.len() + scope.len());
-    f.render_widget(Paragraph::new(Line::from(vec![Span::styled(left, dim.add_modifier(Modifier::BOLD)), Span::raw(" ".repeat(pad)), Span::styled(scope, dim)])), head);
+    f.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(left, dim.add_modifier(Modifier::BOLD)),
+            Span::raw(" ".repeat(pad)),
+            Span::styled(scope, dim),
+        ])),
+        head,
+    );
 }
 
 /// The transcript in `body`, `w` columns wide, and the count of the rows that wait below it.
@@ -64,7 +104,10 @@ fn draw_thread(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, 
     // first row, colors the rows of the screen, and changes nothing (MODEL-7, LAYOUT-3, VIEW-1).
     let (now, hold, h) = (fr.now(), transcript_holds(app), body.height as usize);
     let key = info::key(app);
-    let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), now);
+    let (rows, new) = app
+        .agent
+        .view()
+        .drawn((&key, w), hold, app.agent.threads(), now);
     let rows = rows.keyed(&app.keys).lit(fr.decor());
     let start = app.agent.view().start_rows(&rows, h, hold).min(rows.len());
     let window = rows.window(start..start + h, |row| row.line(t));
@@ -79,23 +122,57 @@ fn draw_new_rows(f: &mut Frame, t: &Theme, body: Rect, new: usize) {
         return;
     }
     let text = format!("↓ {new} new row{} · End", if new == 1 { "" } else { "s" });
-    let row = Rect { y: body.bottom() - 1, height: 1, ..body };
+    let row = Rect {
+        y: body.bottom() - 1,
+        height: 1,
+        ..body
+    };
     f.render_widget(Clear, row);
-    f.render_widget(Paragraph::new(Line::styled(text, Style::new().fg(t.acc))).style(Style::new().bg(t.panel)), row);
+    f.render_widget(
+        Paragraph::new(Line::styled(text, Style::new().fg(t.acc))).style(Style::new().bg(t.panel)),
+        row,
+    );
 }
 
 /// The hint of the empty input: where a question goes, and the keys for it.
 fn input_hint(app: &App, pass: Pass, key: &str) -> String {
-    let busy = app.agent.threads().get(key).is_some_and(|th| th.busy.is_some());
-    if app.agent.cli().running(app.state.session.min(app::SESSIONS - 1)) {
-        format!("goes to {}, which queues it while it works", info::names(app).cli)
+    let busy = app
+        .agent
+        .threads()
+        .get(key)
+        .is_some_and(|th| th.busy.is_some());
+    if app
+        .agent
+        .cli()
+        .running(app.state.session.min(app::SESSIONS - 1))
+    {
+        format!(
+            "goes to {}, which queues it while it works",
+            info::names(app).cli
+        )
     } else if busy {
-        let send = app.keys.key(Pane::Chat, "send").map(|k| format!("{k} queues the next question"));
-        let stop = app.keys.key(Pane::Chat, "back").map(|k| format!("{k} stops"));
+        let send = app
+            .keys
+            .key(Pane::Chat, "send")
+            .map(|k| format!("{k} queues the next question"));
+        let stop = app
+            .keys
+            .key(Pane::Chat, "back")
+            .map(|k| format!("{k} stops"));
         send.into_iter().chain(stop).collect::<Vec<_>>().join(" · ")
     } else if info::composer(app).has_context() {
-        let about = if info::composer(app).about().is_empty() { "it" } else { info::composer(app).about() };
-        format!("ask about {about}{}", app.keys.key(Pane::Chat, "send").map(|k| format!(", or press {k}")).unwrap_or_default())
+        let about = if info::composer(app).about().is_empty() {
+            "it"
+        } else {
+            info::composer(app).about()
+        };
+        format!(
+            "ask about {about}{}",
+            app.keys
+                .key(Pane::Chat, "send")
+                .map(|k| format!(", or press {k}"))
+                .unwrap_or_default()
+        )
     } else if info::scope(app, pass) == ALL_KEY {
         "ask about all notes".to_string()
     } else {
@@ -112,25 +189,72 @@ pub(super) fn shown_session(app: &App) -> usize {
 /// The buttons of the terminals on the right edge, in the color of the text, and the one in the chat
 /// pane in the accent color: `F5`, then each `[>]`, then `[+]` while a `[>]` is free (TERM-53). Under the agent buttons when they are on the right edge, after a line; else from the top of the
 /// edge (TERM-14, TERM-15).
-fn draw_terminals(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect, under_agents: bool) {
+fn draw_terminals(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    area: Rect,
+    under_agents: bool,
+) {
     let w = area.width as usize;
     let rule = area.y + 2 + 2 * app::SESSIONS as u16;
     if under_agents && rule < area.bottom() {
-        f.render_widget(Paragraph::new("─".repeat(w)).style(Style::new().fg(t.dim)), Rect { y: rule, height: 1, ..area });
+        f.render_widget(
+            Paragraph::new("─".repeat(w)).style(Style::new().fg(t.dim)),
+            Rect {
+                y: rule,
+                height: 1,
+                ..area
+            },
+        );
     }
     let top = if under_agents { rule + 2 } else { area.y + 2 };
-    let terms: Vec<usize> = (0..TERMINALS).filter(|i| *i == 0 || app.agent.cli().running(session::shell(*i))).collect();
+    let terms: Vec<usize> = (0..TERMINALS)
+        .filter(|i| *i == 0 || app.agent.cli().running(session::shell(*i)))
+        .collect();
     let plus = top + 2 * terms.len() as u16;
     if terms.len() < TERMINALS && plus < area.bottom() {
-        let r = Rect { y: plus, height: 1, ..area };
-        f.render_widget(Paragraph::new(Line::styled(format!("{:^w$}", "[+]"), Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), r);
+        let r = Rect {
+            y: plus,
+            height: 1,
+            ..area
+        };
+        f.render_widget(
+            Paragraph::new(Line::styled(
+                format!("{:^w$}", "[+]"),
+                Style::new().fg(t.fg).add_modifier(Modifier::BOLD),
+            )),
+            r,
+        );
         fr.new_terminal_button = Some(r);
     }
-    for (y, n) in terms.into_iter().enumerate().map(|(k, i)| (top + 2 * k as u16, session::shell(i))).filter(|(y, _)| *y < area.bottom()) {
-        let r = Rect { y, height: 1, ..area };
-        let bg = pulse_bg(app, t, n, if n == shown_session(app) { t.acc } else { t.fg }, fr.now());
+    for (y, n) in terms
+        .into_iter()
+        .enumerate()
+        .map(|(k, i)| (top + 2 * k as u16, session::shell(i)))
+        .filter(|(y, _)| *y < area.bottom())
+    {
+        let r = Rect {
+            y,
+            height: 1,
+            ..area
+        };
+        let bg = pulse_bg(
+            app,
+            t,
+            n,
+            if n == shown_session(app) { t.acc } else { t.fg },
+            fr.now(),
+        );
         let label = button_label(app, n);
-        f.render_widget(Paragraph::new(Line::styled(format!("{label:^w$}"), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD))), r);
+        f.render_widget(
+            Paragraph::new(Line::styled(
+                format!("{label:^w$}"),
+                Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD),
+            )),
+            r,
+        );
         fr.session_buttons.push((r, n));
     }
 }

@@ -212,16 +212,6 @@ src/core/transcript_cli.rs
 src/core/transcript_life.rs
 src/core/transcript_tests.rs
 src/core/transcript_tools.rs
-src/core/ui/caret.rs
-src/core/ui/caret_tests.rs
-src/core/ui/chat.rs
-src/core/ui/chat_plan.rs
-src/core/ui/chip_view.rs
-src/core/ui/chip_view_tests.rs
-src/core/ui/cli.rs
-src/core/ui/code_hover.rs
-src/core/ui/code_hover_tests.rs
-src/core/ui/code_pane.rs
 src/core/ui/code_pane_tests.rs
 src/core/ui/codex_trust.rs
 src/core/ui/conflict.rs
