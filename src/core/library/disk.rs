@@ -106,7 +106,8 @@ impl Library {
         self.branches.get(path).cloned().flatten()
     }
 
-    /// The paths of `wanted` whose branch no look has told yet; the model counts them as asked.
+    /// The paths of `wanted` whose branch no look told yet and no earlier call of this method
+    /// asked about; the model counts them as asked.
     pub(super) fn unknown_branches(&mut self, wanted: Vec<PathBuf>) -> Vec<PathBuf> {
         let unknown: Vec<PathBuf> = wanted
             .into_iter()

@@ -159,7 +159,9 @@ pub(crate) fn watch(app: &mut App, cmds: &mut Commands, named: Vec<PathBuf>) -> 
     ask(app, cmds, Msg::Watch(named)).contains(&Out::Watched)
 }
 
-/// The paths of `wanted` whose branch no look told yet.
+/// The paths of `wanted` whose branch the library neither knows nor waits for: no look told it,
+/// and no earlier call of this function asked about it. The library counts them as asked from now
+/// on.
 pub(crate) fn branches(app: &mut App, cmds: &mut Commands, wanted: Vec<PathBuf>) -> Vec<PathBuf> {
     let said = ask(app, cmds, Msg::Branches(wanted));
     said.into_iter()
