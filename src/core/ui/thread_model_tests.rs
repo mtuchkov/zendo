@@ -368,13 +368,8 @@ fn a_view_away_from_the_end_keeps_its_text_when_an_item_comes_before_the_first()
     assert_eq!(screen_text(&term), before, "the screen");
 }
 
-// VIEW-1, VIEW-8, MODEL-7, KEYMAP-11: with a turn that runs, a step that runs, a queue and a Claude
-// Code session that works, draws at later times change nothing in the model: the rows after the
-// items, the laid rows and the rows that the cursor reads stay, and their count with them. The
-// screen shows the spinner, the seconds and the minutes with no news of the time of each draw, and
-// the key of the keymap.
-#[test]
-fn a_draw_changes_nothing_with_a_running_turn() {
+/// A chat whose turn runs: a read that runs, a queued question, and a command line that works.
+fn running_turn_app() -> (App, At) {
     let (mut app, at) = chat_app();
     // A chat pane that is wide enough for the whole row of the status.
     app.state.widths.insert(mouse::pane_key(Focus::Claude).expect("a key").into(), 90);
@@ -389,6 +384,18 @@ fn a_draw_changes_nothing_with_a_running_turn() {
     let news = session::News { facts: vec![Some(fact)], ..Default::default() };
     app.agent.update(core_agent::Msg::from(terms_io::News::Terms(Box::new(news))), at.instant);
     step::update(&mut app, app::Msg::Tick, at);
+    (app, at)
+}
+
+// VIEW-1, VIEW-8, MODEL-7, KEYMAP-11: with a turn that runs, a step that runs, a queue and a Claude
+// Code session that works, draws at later times change nothing in the model: the rows after the
+// items, the laid rows and the rows that the cursor reads stay, and their count with them. The
+// screen shows the spinner, the seconds and the minutes with no news of the time of each draw, and
+// the key of the keymap.
+#[test]
+fn a_draw_changes_nothing_with_a_running_turn() {
+    let (app, at) = running_turn_app();
+    let k = info::key(&app);
     let state = |app: &App| {
         let view = app.agent.view();
         format!("{:?} {:?} {:?}", view.after(), app.agent.threads()[&k].laid(), view.rows(app.agent.threads()).texts())

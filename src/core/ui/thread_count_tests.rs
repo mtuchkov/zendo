@@ -243,6 +243,22 @@ fn a_scrolled_view_keeps_its_rows_while_the_counts_arrive() {
     assert_eq!(now, whole(&app, at)[start..start + now.len()], "the screen is a part of the whole render");
 }
 
+/// Ten pages up from the cursor with a selection, whose row `text` gives: each page up reaches
+/// items whose counts are guesses, and the fit after it gives them their counts, which moves the
+/// rows of the cursor and of the selection.
+fn page_up_selects(app: &mut App, at: At, text: impl Fn(&App) -> String) {
+    for page in 0..10 {
+        let (tr, rows) = (app.agent.view().transcript(), app.agent.view().rows(app.agent.threads()));
+        let above = tr.row_text(tr.cursor().0 - 20, &rows);
+        let before = selection::transcript_text(app);
+        act(app, "page_up", at);
+        assert_eq!(text(app), above, "page up {page} goes to the row 20 rows above");
+        let selected = selection::transcript_text(app);
+        let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().skip(1).collect(), selected.lines().collect());
+        assert!(new.len() > old.len() + 1 && new.ends_with(&old), "page up {page} adds rows above to the selection:\n{before}\n\n{selected}");
+    }
+}
+
 // PANES-51, PANES-54, VIEW-4: the cursor of the transcript, a selection and the frozen rows keep
 // their text while the counts arrive, also after a jump to the first row, where no item is counted;
 // the rows from the first row to the cursor are then those of the whole render.
@@ -255,18 +271,7 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
     assert!(app.agent.view().transcript().on() && app.agent.view().transcript().cursor().0 > 1000, "the transcript has the keys, the cursor at its end");
     let text = |app: &App| app.agent.view().transcript().row_text(app.agent.view().transcript().cursor().0, &app.agent.view().rows(app.agent.threads()));
     act(&mut app, "select", at);
-    // Each page up reaches items whose counts are guesses: the fit after it gives them their
-    // counts, which moves the rows of the cursor and of the selection.
-    for page in 0..10 {
-        let (tr, rows) = (app.agent.view().transcript(), app.agent.view().rows(app.agent.threads()));
-        let above = tr.row_text(tr.cursor().0 - 20, &rows);
-        let before = selection::transcript_text(&mut app);
-        act(&mut app, "page_up", at);
-        assert_eq!(text(&app), above, "page up {page} goes to the row 20 rows above");
-        let selected = selection::transcript_text(&mut app);
-        let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().skip(1).collect(), selected.lines().collect());
-        assert!(new.len() > old.len() + 1 && new.ends_with(&old), "page up {page} adds rows above to the selection:\n{before}\n\n{selected}");
-    }
+    page_up_selects(&mut app, at, text);
     let (cursor, selected, shown) = (text(&app), selection::transcript_text(&mut app), screen(&app, at).0);
     assert!(selected.lines().count() >= 150 && !cursor.is_empty(), "a selection of rows with text: {selected:?}");
     budget(&mut app, COUNT_BYTES);
