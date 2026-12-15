@@ -9,7 +9,7 @@ use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::core::app::{Cmd, Own};
-use crate::core::{docs, library, rekey, tree};
+use crate::core::{agent, chat_input, docs, library, rekey, tree};
 use crate::runtime::writer;
 use std::path::PathBuf;
 use std::thread;
@@ -28,7 +28,9 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         | Cmd::LoadState { .. }
         | Cmd::Docs(docs::Cmd::Tree(tree::Cmd::LoadStructure { .. }))
         | Cmd::ReadClipboard { .. }
-        | Cmd::DroppedFiles { .. } => return None,
+        | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => {
+            return None;
+        }
         Cmd::Write {
             file: Own::State, ..
         } => "the write of the state of zendo",

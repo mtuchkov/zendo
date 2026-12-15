@@ -1,17 +1,18 @@
 //! What goes into the next question: the chat input, its chips and attachments, the suggestions
 //! under it, and the context that the question brings (ADR 0008). The composer does not see the
 //! app. The chips are in `chips.rs`, the suggestions in `slash.rs` and `at.rs`.
-use super::{AtPick, Chip, Slash};
 #[cfg(test)]
 use super::AtKey;
+use super::{AtPick, Chip, Slash};
 use crate::agent::Attachment;
-use crate::setup::history::Sent;
-use crate::text::editor::Editor;
-use std::path::PathBuf;
 use crate::core::shared;
 use crate::core::shared::DELTA_QUESTION;
-use std::mem;
+use crate::core::shared::question::Question;
+use crate::setup::history::Sent;
+use crate::text::editor::Editor;
 use std::collections::BTreeSet;
+use std::mem;
+use std::path::PathBuf;
 use std::time::Instant;
 
 pub struct Composer {
@@ -55,7 +56,10 @@ impl Default for Composer {
             input: Editor::new(""),
             chips: Vec::new(),
             attach: Vec::new(),
-            slash: Slash { commands: slash::with_own(Vec::new()), ..Slash::default() },
+            slash: Slash {
+                commands: slash::with_own(Vec::new()),
+                ..Slash::default()
+            },
             at: None,
             at_files: None,
             at_asked: false,
@@ -119,8 +123,13 @@ impl Composer {
     /// chips and the cursor on the first row. False when there is none (HISTORY-5, HISTORY-7).
     pub(in crate::core::chat_input) fn recall_back(&mut self, history: &[Sent]) -> bool {
         let at = self.recall.as_ref().map_or(history.len(), |(i, ..)| *i);
-        let Some(i) = at.checked_sub(1).filter(|i| *i < history.len()) else { return false };
-        let (_, input, chips) = self.recall.take().unwrap_or_else(|| (0, self.input.clone(), self.chips.clone()));
+        let Some(i) = at.checked_sub(1).filter(|i| *i < history.len()) else {
+            return false;
+        };
+        let (_, input, chips) = self
+            .recall
+            .take()
+            .unwrap_or_else(|| (0, self.input.clone(), self.chips.clone()));
         self.recall = Some((i, input, chips));
         self.show_sent(&history[i]);
         true
@@ -129,7 +138,9 @@ impl Composer {
     /// `down` on the last row: the next message, with the cursor at its end; after the newest, the
     /// input and the chips from before the first `up` (HISTORY-6). False when no recall is on.
     pub(in crate::core::chat_input) fn recall_forward(&mut self, history: &[Sent]) -> bool {
-        let Some((i, input, chips)) = self.recall.take() else { return false };
+        let Some((i, input, chips)) = self.recall.take() else {
+            return false;
+        };
         let Some(next) = history.get(i + 1) else {
             (self.input, self.chips) = (input, chips);
             return true;
@@ -144,7 +155,15 @@ impl Composer {
     /// A message of the history in the input: its text, and its text chips as chips again.
     fn show_sent(&mut self, m: &Sent) {
         self.input = Editor::new(&m.text);
-        self.chips = m.chips.iter().map(|c| Chip { label: c.label.clone(), context: Some(c.text.clone()), attach: None }).collect();
+        self.chips = m
+            .chips
+            .iter()
+            .map(|c| Chip {
+                label: c.label.clone(),
+                context: Some(c.text.clone()),
+                attach: None,
+            })
+            .collect();
     }
 
     pub fn slash(&self) -> &Slash {
@@ -176,7 +195,12 @@ impl Composer {
             }
             None => 0,
         };
-        self.pick = Some((next, self.input.lines.clone(), self.input.row, self.input.col));
+        self.pick = Some((
+            next,
+            self.input.lines.clone(),
+            self.input.row,
+            self.input.col,
+        ));
         next
     }
 
@@ -198,7 +222,11 @@ impl Composer {
     }
 
     /// The question that goes when the user writes none, and what the context is about.
-    pub(in crate::core::chat_input) fn set_default(&mut self, question: String, about: &'static str) {
+    pub(in crate::core::chat_input) fn set_default(
+        &mut self,
+        question: String,
+        about: &'static str,
+    ) {
         (self.default, self.about) = (Some(question), about);
     }
 
@@ -220,14 +248,19 @@ impl Composer {
 
     /// An image waits for the next question.
     pub fn sends_image(&self) -> bool {
-        self.attach.iter().any(|a| matches!(a, Attachment::Image(_)))
+        self.attach
+            .iter()
+            .any(|a| matches!(a, Attachment::Image(_)))
     }
 
     /// The text of the input and the chips that are still in it; the input is empty after it.
     pub(in crate::core::chat_input) fn take_message(&mut self) -> (String, Vec<Chip>) {
         self.recall = None;
         let q = self.input.take();
-        let chips = mem::take(&mut self.chips).into_iter().filter(|c| q.contains(c.label.as_str())).collect();
+        let chips = mem::take(&mut self.chips)
+            .into_iter()
+            .filter(|c| q.contains(c.label.as_str()))
+            .collect();
         (q, chips)
     }
 
@@ -235,31 +268,40 @@ impl Composer {
     /// CLAUDE-60), as the transcript shows it and as it goes to the agent. The files of the chips go
     /// to the attachments. Only chips, or nothing, with a context: the default question goes after
     /// the chips.
-    pub(in crate::core::chat_input) fn take_question(&mut self, absent: &BTreeSet<PathBuf>) -> Question {
+    pub(in crate::core::chat_input) fn take_question(
+        &mut self,
+        absent: &BTreeSet<PathBuf>,
+    ) -> Question {
         let (q, chips) = self.take_message();
         // The file of a red chip is gone: the label goes without it (CLAUDE-57).
-        self.attach = chips.iter().filter_map(|c| c.attach.clone()).filter(|a| !absent.contains(a.path())).collect();
-        let (mut shown, mut text) = (chips::inline(&q, &chips, shown_chip), chips::inline(&q, &chips, sent_chip));
-        let bare = chips::chip_ranges(&q).into_iter().rev().fold(q.clone(), |t, (a, b)| t.chars().take(a).chain(t.chars().skip(b)).collect());
-        if bare.trim().is_empty() && (self.context.is_some() || chips.iter().any(|c| c.context.is_some())) {
+        self.attach = chips
+            .iter()
+            .filter_map(|c| c.attach.clone())
+            .filter(|a| !absent.contains(a.path()))
+            .collect();
+        let (mut shown, mut text) = (
+            chips::inline(&q, &chips, shown_chip),
+            chips::inline(&q, &chips, sent_chip),
+        );
+        let bare = chips::chip_ranges(&q)
+            .into_iter()
+            .rev()
+            .fold(q.clone(), |t, (a, b)| {
+                t.chars().take(a).chain(t.chars().skip(b)).collect()
+            });
+        if bare.trim().is_empty()
+            && (self.context.is_some() || chips.iter().any(|c| c.context.is_some()))
+        {
             let default = self.default.take().unwrap_or_else(|| DELTA_QUESTION.into());
             shown = format!("{} {default}", shown.trim()).trim().to_string();
             text = format!("{} {default}", text.trim()).trim().to_string();
         }
-        Question { shown, text, ..Question::default() }
+        Question {
+            shown,
+            text,
+            ..Question::default()
+        }
     }
-}
-
-/// A question from the chat input: as the transcript shows it, and as it goes to the agent.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Question {
-    pub shown: String,
-    pub text: String,
-    /// The file that the question is about, in place of the open document (SPEC-1).
-    pub doc: Option<PathBuf>,
-    /// The open document goes with the question: the user selected the chat tool `open document`
-    /// in the input where the question was written (TOOLS-3).
-    pub with_doc: bool,
 }
 
 /// A chip as the transcript keeps it: its label, then its text, or `@` and its file (CLAUDE-62).
@@ -268,7 +310,10 @@ pub fn shown_chip(c: &Chip) -> String {
     let label = c.label.trim_matches([OPEN, CLOSE]);
     match (&c.context, &c.attach) {
         (Some(ctx), _) => format!("{OPEN}{label}{LABEL_END}{ctx}{CLOSE}"),
-        (None, Some(a)) => format!("{OPEN}{label}{LABEL_END}@{}{CLOSE}", chips::escape(&a.path().display().to_string())),
+        (None, Some(a)) => format!(
+            "{OPEN}{label}{LABEL_END}@{}{CLOSE}",
+            chips::escape(&a.path().display().to_string())
+        ),
         (None, None) => c.label.clone(),
     }
 }
@@ -282,13 +327,12 @@ fn sent_chip(c: &Chip) -> String {
     }
 }
 
-
 #[path = "at.rs"]
 pub(crate) mod at;
-#[path = "chips.rs"]
-pub mod chips;
 #[path = "chip_view.rs"]
 pub mod chip_view;
+#[path = "chips.rs"]
+pub mod chips;
 #[path = "draft.rs"]
 mod draft;
 pub use chip_view::ChipView;

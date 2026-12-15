@@ -3,7 +3,7 @@ use super::{App, Cmd, Commands, Focus, KeyEvent, KeyModifiers, Mode, Pass, Point
 use crate::docs::search::NEW_LINE;
 use crate::keys;
 use crate::core::{agent, docs, editor, ui};
-use crate::core::app::{ComposerMsg, ComposerOut, chat, code_nav, count, docs_calls, events, files_apply, fit, info, pointer, side_info, work};
+use crate::core::app::{ComposerMsg, chat, code_nav, count, docs_calls, events, files_apply, fit, info, pointer, side_info, work};
 use crate::core::app::code_nav::comments;
 use crate::core::app::code_nav::comments::ScreenCells;
 use crate::core::editor::read;
@@ -226,7 +226,7 @@ pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane
             let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(editor::Msg::Selected { cut }));
             outs.into_iter().find_map(|o| if let docs::Out::Editor(editor::Out::Copy(t)) = o { Some(t) } else { None })
         }
-        Pane::Chat => super::chat::input(app, cmds, ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let ComposerOut::Copied(t) = o { Some(t) } else { None }),
+        Pane::Chat => super::chat::selected(app, cmds, cut),
         _ => None,
     };
     let Some(text) = text else { return false };

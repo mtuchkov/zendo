@@ -15,22 +15,59 @@ impl Composer {
             file: c.attach.as_ref().map(|a| a.path().to_path_buf()),
             image: matches!(c.attach, Some(Attachment::Image(_))),
         });
-        InputDraft { text: self.input.text(), chips: chips.collect(), context: self.context.clone(), default: self.default.clone(), about: self.about.to_string() }
+        InputDraft {
+            text: self.input.text(),
+            chips: chips.collect(),
+            context: self.context.clone(),
+            default: self.default.clone(),
+            about: self.about.to_string(),
+        }
     }
 
     /// The input of a draft, with the cursor at its end.
     pub fn from_draft(d: &InputDraft) -> Self {
-        let attach = |c: &DraftChip| c.file.clone().map(|f| if c.image { Attachment::Image(f) } else { Attachment::File(f) });
-        let chips = d.chips.iter().map(|c| Chip { label: c.label.clone(), context: c.context.clone(), attach: attach(c) }).collect();
+        let attach = |c: &DraftChip| {
+            c.file.clone().map(|f| {
+                if c.image {
+                    Attachment::Image(f)
+                } else {
+                    Attachment::File(f)
+                }
+            })
+        };
+        let chips = d
+            .chips
+            .iter()
+            .map(|c| Chip {
+                label: c.label.clone(),
+                context: c.context.clone(),
+                attach: attach(c),
+            })
+            .collect();
         let mut input = Editor::new(&d.text);
         input.move_to_end();
-        let about = ABOUTS.iter().find(|a| **a == d.about).copied().unwrap_or("");
-        Self { input, chips, context: d.context.clone(), default: d.default.clone(), about, ..Self::default() }
+        let about = ABOUTS
+            .iter()
+            .find(|a| **a == d.about)
+            .copied()
+            .unwrap_or("");
+        Self {
+            input,
+            chips,
+            context: d.context.clone(),
+            default: d.default.clone(),
+            about,
+            ..Self::default()
+        }
     }
 
     /// The labels of the chips whose file or image is gone: they show in red (CLAUDE-46).
     pub fn gone(&self, absent: &BTreeSet<PathBuf>) -> Vec<String> {
-        self.chips.iter().filter(|c| c.attach.as_ref().is_some_and(|a| absent.contains(a.path()))).map(|c| c.label.clone()).collect()
+        self.chips
+            .iter()
+            .filter(|c| c.attach.as_ref().is_some_and(|a| absent.contains(a.path())))
+            .map(|c| c.label.clone())
+            .collect()
     }
 
     /// Nothing in the input and no context. A chip that the input does not show any more goes

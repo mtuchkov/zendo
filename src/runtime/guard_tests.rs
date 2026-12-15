@@ -1,10 +1,12 @@
 //! The failure of a command that panics, for each kind of answer.
 use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
 use crate::core::app::{Task, Visible};
+use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
 use crate::core::{
     agent, app, attention, docs, fonts, library, pointer, status, tabs, tips, tree, work, writes,
 };
+use crate::docs::disk::Opened;
 use crate::docs::tree::base::AtBase;
 use crate::runtime::perform;
 use crate::text::decor::{DeltaText, DiffAsk};
@@ -164,12 +166,9 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
             && told(&state),
         "the state of a first start: {state:?}"
     );
-    let files = failed(Cmd::ListFiles {
-        root: "/r".into(),
-        session: 2,
-    });
+    let files = failed(Cmd::agent(ChatCmd::ListFiles { session: 2 }));
     assert!(
-        matches!(&files[..], [Msg::FilesListed { session: 2, files }, _] if files.is_empty())
+        matches!(&files[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::FilesListed { session: 2, files }))), _] if files.is_empty())
             && told(&files),
         "{files:?}"
     );
@@ -191,11 +190,11 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
         ) && told(&recap),
         "{recap:?}"
     );
-    let dropped = failed(Cmd::DroppedFiles {
+    let dropped = failed(Cmd::agent(ChatCmd::DroppedFiles {
         text: "a.md".into(),
-    });
+    }));
     assert!(
-        matches!(&dropped[..], [Msg::Dropped { text, files: None }, _] if text == "a.md")
+        matches!(&dropped[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::Dropped { text, files: None }))), _] if text == "a.md")
             && told(&dropped),
         "{dropped:?}"
     );
@@ -500,7 +499,7 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
         start: 0,
         ticket: 1,
     };
-    let answers = failed(Cmd::AgentGroup(agent::Cmd::Forks(ask)));
+    let answers = failed(Cmd::agent(ask));
     let ended = |m: &Msg| {
         matches!(
             m,
@@ -511,10 +510,10 @@ fn a_fork_command_that_panics_is_named_by_the_forks() {
         matches!(&answers[..], [m, Msg::Status(status::Msg::CommandFailed { command, .. })] if ended(m) && command == "Forks"),
         "{answers:?}"
     );
-    let dirty = failed(Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Dirty {
+    let dirty = failed(Cmd::agent(ForkCmd::Dirty {
         dirs: Vec::new(),
         ticket: 2,
-    })));
+    }));
     assert!(
         matches!(
             &dirty[..],
@@ -542,12 +541,41 @@ fn a_failed_look_at_an_edit_of_a_fork_asks_the_user() {
         paths: Vec::new(),
         blind: false,
     };
-    let answers = failed(Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Edit(Box::new(
-        edit,
-    )))));
+    let answers = failed(Cmd::agent(ForkCmd::Edit(Box::new(edit))));
     let asks = |m: &Msg| matches!(m, Msg::AgentGroup(agent::Msg::Sides(Sides::Told(Told::Edit { edit, outside: true }))) if edit.request == 4);
     assert!(
         matches!(&answers[..], [m, Msg::Status(status::Msg::CommandFailed { command, .. })] if asks(m) && command == "Forks"),
         "{answers:?}"
+    );
+}
+
+// COMMAND-2, FAIL-1, COMP-6, TICKET-1: the commands of the chat inputs keep the names that they
+// had before the agent group: `ListFiles`, `OpenChip` and `DroppedFiles`. The open of the file of
+// a chip that panics answers its ticket with the failure, which the chip window shows
+// (CLAUDE-53).
+#[test]
+fn the_commands_of_the_chat_inputs_keep_their_names() {
+    assert_eq!(
+        name_of(&Cmd::agent(ChatCmd::ListFiles { session: 0 })),
+        "ListFiles"
+    );
+    let text = "a.md".to_string();
+    assert_eq!(
+        name_of(&Cmd::agent(ChatCmd::DroppedFiles { text })),
+        "DroppedFiles"
+    );
+    let ticket = app::Latest::<()>::default().start().0;
+    let open = Cmd::agent(ChatCmd::OpenChip {
+        session: 1,
+        ticket,
+        label: "a.md".into(),
+        path: "/r/a.md".into(),
+        image: false,
+    });
+    assert_eq!(name_of(&open), "OpenChip");
+    let opened = failed(open);
+    assert!(
+        matches!(&opened[..], [Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::ChipOpened { session: 1, ticket: t, opened: Opened::Failed(error), .. })))] if *t == ticket && error.contains("a defect in a command")),
+        "{opened:?}"
     );
 }

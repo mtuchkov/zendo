@@ -6,9 +6,8 @@ use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::side_chats::{Msg as SidesMsg, Out as SidesOut, fork_id, is_side};
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
-use crate::agent::Attachment;
 use crate::core::side_chats;
-use crate::core::app::{ComposerMsg, ComposerOut, LinkMsg, ViewMsg, chat, events, forks, info};
+use crate::core::app::{ComposerMsg, LinkMsg, ViewMsg, chat, events, forks, info};
 
 /// A message of the side chats; their outs come back to the caller.
 pub(crate) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<SidesOut> {
@@ -23,15 +22,9 @@ pub(crate) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) 
 }
 
 /// A message of the chat input of the thread `key`: of its tab, or of its agent session.
-pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: ComposerMsg) -> Vec<ComposerOut> {
+pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: ComposerMsg) {
     let slot = slot_of_key(app, key);
-    chat::input_of(app, cmds, slot, msg)
-}
-
-/// The files and images of the input that shows, which go with a question into a new tab.
-fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment> {
-    let outs = chat::input(app, cmds, ComposerMsg::TakeAttach);
-    outs.into_iter().find_map(|o| if let ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default()
+    chat::input_of(app, cmds, slot, msg);
 }
 
 /// Open a side chat of the active agent session for `q`, `/side <question>` as the user sent it,
@@ -44,7 +37,7 @@ pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
         return say_in(app, cmds, &thread, Item::Error("this agent cannot copy a session, so it has no side chats".into()));
     }
     // The files and images of the question go with it into the side chat.
-    let attach = take_attach(app, cmds);
+    let attach = chat::take_attach(app, cmds);
     let opened = sides_msg(app, cmds, SidesMsg::Open { session: side_session(app) });
     chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
     if !opened.iter().any(|o| matches!(o, SidesOut::Opened { .. })) {
@@ -179,7 +172,7 @@ pub(crate) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: 
     let waiting = events::agent_update(app, cmds, AgentMsg::Transcript(TMsg::TakeQueue(key.to_string())));
     let waiting = waiting.into_iter().find_map(|o| if let AgentOut::Transcript(TOut::Queued { parts, .. }) = o { Some(parts) } else { None }).unwrap_or_default();
     // The draft keeps its chips: their contexts and files go with their labels.
-    let draft = input_of_key(app, cmds, key, ComposerMsg::TakeMessage).into_iter().find_map(|o| if let ComposerOut::Message(q, chips) = o { Some(chips::inline(&q, &chips, composer::shown_chip)) } else { None });
+    let draft = chat::take_message(app, cmds, slot_of_key(app, key)).map(|(q, chips)| chips::inline(&q, &chips, composer::shown_chip));
     let text_back: Vec<String> = sent.into_iter().chain(waiting).chain(draft).filter(|t| !t.trim().is_empty()).collect();
     close_side_key(app, cmds, key);
     if !text_back.is_empty() {

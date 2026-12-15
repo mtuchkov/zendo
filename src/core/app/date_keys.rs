@@ -1,10 +1,10 @@
 //! The keys of the date selector in the note in write mode, the float and the chat input: they come
 //! before every other key while the selector is on (TEXT-15, TEXT-16, TEXT-17).
 use super::{App, Commands, KeyCode, KeyEvent};
-use crate::text::editor::DateKey;
-use crate::keys;
+use crate::core::app::{docs_calls, files_apply};
 use crate::core::{docs, editor};
-use crate::core::app::{ComposerMsg, ComposerOut, docs_calls, files_apply};
+use crate::keys;
+use crate::text::editor::DateKey;
 
 /// A key while the date selector is on. True when the selector took it.
 pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane, k: &KeyEvent) -> bool {
@@ -21,14 +21,20 @@ pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane, k: 
     };
     let took = match pane {
         Pane::Write => {
-            let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(editor::Msg::Date(key)));
-            outs.iter().any(|o| matches!(o, docs::Out::Editor(editor::Out::Edited)))
+            let outs =
+                docs_calls::docs_update(app, cmds, docs::Msg::Editor(editor::Msg::Date(key)));
+            outs.iter()
+                .any(|o| matches!(o, docs::Out::Editor(editor::Out::Edited)))
         }
-        Pane::Chat => super::chat::input(app, cmds, ComposerMsg::Date(key)).iter().any(|o| matches!(o, ComposerOut::Took)),
+        Pane::Chat => super::chat::date_key(app, cmds, key),
         _ => false,
     };
     if took && pane == Pane::Write {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch(app.now.instant)));
+        files_apply::docs_msg(
+            app,
+            cmds,
+            docs::Msg::Editor(editor::Msg::Touch(app.now.instant)),
+        );
     }
     took
 }

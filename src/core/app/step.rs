@@ -3,13 +3,17 @@
 //! in three groups: the input and the clock, the answers of the disk, the answers of the
 //! services.
 use super::{App, At, Cmd, Commands, Msg, Own, Pass, Setting, Why, held, overlays};
-use crate::core::{agent, docs, link_open as core_link_open, side, terms_io, ui};
-use crate::core::app::{LinkMsg, at_keys, attention, background, base_pick, chat, chip_keys, cli, conflict, count, decor_ask, delta, events, field_keys, files, files_apply, fit, fonts, info, library, link_open as app_link_open, lsp, music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree, undo, unhandled, upgrade, version, wake, watch_limit, work, write_large};
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::work::names;
-use crate::core::chat_input::window;
+use crate::core::app::{
+    LinkMsg, at_keys, attention, background, base_pick, cli, conflict, count, decor_ask, delta,
+    events, field_keys, files, files_apply, fit, fonts, info, library, link_open as app_link_open,
+    lsp, music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree,
+    undo, unhandled, upgrade, version, wake, watch_limit, work, write_large,
+};
+use crate::core::{agent, docs, link_open as core_link_open, side, terms_io, ui};
 use ratatui::layout::Size;
 use std::mem;
 
@@ -32,13 +36,19 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     app.now = at;
     library::today(app, cmds);
     // A key that comes while the model waits for the clipboard plays after the paste.
-    let held::Told::Back(msg) = app.held.update(held::Ask::Input(Box::new(msg), at)) else { return };
+    let held::Told::Back(msg) = app.held.update(held::Ask::Input(Box::new(msg), at)) else {
+        return;
+    };
     let msg = *msg;
     // The stack follows the overlays that a step without a message opened or closed.
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(side::Msg::Follow(overlays::sides_now(app)));
-    let (timer, drawn, frame) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn { .. }), matches!(msg, Msg::Frame));
+    let (timer, drawn, frame) = (
+        matches!(msg, Msg::Tick),
+        matches!(msg, Msg::Drawn { .. }),
+        matches!(msg, Msg::Frame),
+    );
     // The events of the agent come in bursts. One that changes no geometry needs no
     // correction: the transcript keeps its view by itself (PANES-58). The input of the user
     // gets a model that is corrected for all of them.
@@ -48,7 +58,9 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     let before = matches!(msg, Msg::Agent(_)).then(|| ui::layout(app, Pass::Front));
     // Each group takes its messages and gives the others back.
     let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_));
-    let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
+    let rest = on_input(app, cmds, msg)
+        .and_then(|msg| on_disk(app, cmds, msg))
+        .and_then(|msg| on_service(app, cmds, msg));
     if let Some(msg) = rest {
         unhandled::unhandled(app, cmds, &msg);
     }
@@ -105,7 +117,10 @@ fn settle_tree(app: &mut App, cmds: &mut Commands) {
 
 /// The input of the user, the clock, and the events of the agent.
 fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
-    if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_)) {
+    if matches!(
+        msg,
+        Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_)
+    ) {
         count::input_read(app);
     }
     match msg {
@@ -134,15 +149,13 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::QuestionNotSent { key, why } => events::question_not_sent(app, cmds, key, &why),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
-        Msg::Clipboard { into, image, text, files } => field_keys::clipboard(app, cmds, into, image, text, files),
+        Msg::Clipboard {
+            into,
+            image,
+            text,
+            files,
+        } => field_keys::clipboard(app, cmds, into, image, text, files),
         Msg::Mouse(msg) => pointer::outside_msg(app, cmds, msg),
-        Msg::Dropped { text, files } => {
-            chat::pasted_into_chat(app, cmds, &text, files);
-            undo::commit_edits(app, cmds);
-            if matches!(app.held.update(held::Ask::Answered), held::Told::Play) {
-                held::play_held(app, cmds);
-            }
-        }
         other => return Some(other),
     }
     None
@@ -159,12 +172,12 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::LinkOpen(news) => {
             app_link_open::link_open_msg(app, cmds, core_link_open::Msg::News(news));
         }
-        Msg::FilesListed { session, files } => at_keys::files_listed(app, cmds, session, files),
         Msg::Syntax(msg) => syntax_question::syntax_msg(app, cmds, msg),
         Msg::Base(msg) => base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => codex_hooks::trust_msg(app, cmds, msg),
-        Msg::ChipOpened { session, ticket, label, opened } => chip_keys::chip_msg(app, cmds, session, window::Msg::Opened { ticket, label, opened }),
-        Msg::RecapInput { auto, input } => work::recap_input(app, cmds, auto, input.map(|input| *input)),
+        Msg::RecapInput { auto, input } => {
+            work::recap_input(app, cmds, auto, input.map(|input| *input))
+        }
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
         Msg::Docs(news) => match news {
             docs::News::Large(news) => write_large::answer(app, cmds, news),
@@ -172,7 +185,10 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             news @ docs::News::Tabs(_) => colors::whose_found(app, cmds, news),
             news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
             docs::News::Library(news) => files::library_news(app, cmds, news),
-            news @ (docs::News::Work(_) | docs::News::Editor(_) | docs::News::Find(_) | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
+            news @ (docs::News::Work(_)
+            | docs::News::Editor(_)
+            | docs::News::Find(_)
+            | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
         },
         Msg::FileDone { op, result } => files_apply::file_done(app, cmds, op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
@@ -203,7 +219,9 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::News(news)));
             cli::cli_tick(app, cmds);
         }
-        Msg::Screens(snaps) => events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Screens(snaps))),
+        Msg::Screens(snaps) => {
+            events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Screens(snaps)))
+        }
         Msg::TermFailed { n, error } => cli::term_failed(app, cmds, n, &error),
         Msg::ApiFound { names, hints } => new::api_found(app, cmds, names, hints),
         Msg::ApiChecked(api) => events::agent_msg(app, cmds, agent::Msg::Link(LinkMsg::Api(api))),
@@ -219,7 +237,12 @@ fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) 
     match why {
         Why::Peek(other, ticket) => version::peeked(app, cmds, other, ticket, text),
         Why::Tab(path) => note_tabs::tab_read(app, cmds, &path, text.is_some()),
-        Why::Step { place, line, output, ticket } => steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
+        Why::Step {
+            place,
+            line,
+            output,
+            ticket,
+        } => steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
     }
 }
 
@@ -246,7 +269,9 @@ fn config_set(app: &mut App, setting: Setting, failure: Option<String>) {
         Setting::Music { word, .. } => word.clone(),
         // A no that did not persist asks again at the next start (SYNTAX-11).
         Setting::TipsOff | Setting::Declined(_) => match failure {
-            Some(error) => return info::flash(app, format!("{}: not saved: {error}", setting.key())),
+            Some(error) => {
+                return info::flash(app, format!("{}: not saved: {error}", setting.key()));
+            }
             None => return,
         },
     };

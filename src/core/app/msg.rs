@@ -2,7 +2,7 @@
 //! a value that says what occurred, and each message goes into `update` (MSG-1, MSG-2, MSG-5).
 //! The runtime brings the time with the message; the core reads no clock (MSG-3).
 use super::{
-    Event, FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Ticket, Why,
+    Event, FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why,
 };
 use crate::agent::api;
 use crate::agent::api::Api;
@@ -11,7 +11,6 @@ use crate::core::{
     agent, attention, background, base_pick, codex_trust, docs, fonts, link_open, lsp, music,
     pointer, rekey, status, syntax_ask, tips, version, watch_limit,
 };
-use crate::docs::disk;
 use crate::docs::disk::RecapInput;
 use crate::session;
 use crate::session::Snap;
@@ -91,7 +90,8 @@ pub enum Msg {
     },
     /// A message of a child of the agent group, which the root passes on to the group (COMP-5):
     /// the runtime tells with it what the source of the message board saw, the answer of the
-    /// journal, and the answers about the checkouts of the forks (COMP-6).
+    /// journal, the answers about the checkouts of the forks, and the answers to the chat inputs:
+    /// the files of the `@` suggestions, the file of a chip, the files that a paste names (COMP-6).
     AgentGroup(agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
@@ -134,11 +134,6 @@ pub enum Msg {
         question: api::Question,
         result: Result<String, String>,
     },
-    /// The files of the repository, for the `@` suggestions of an agent session.
-    FilesListed {
-        session: usize,
-        files: Vec<PathBuf>,
-    },
     /// A message of the question about the syntaxes (SYNTAX-1, SYNTAX-2), and the news of the
     /// plugin folder of the syntaxes and of their load (SYNTAX-5).
     Syntax(syntax_ask::Msg),
@@ -149,7 +144,7 @@ pub enum Msg {
     /// FILES-95).
     Base(base_pick::Msg),
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
-    /// chat also the files that the text names (`Dropped`).
+    /// chat also the files that the text names (`chat_input::News::Dropped`).
     Clipboard {
         into: PasteInto,
         image: Option<PathBuf>,
@@ -160,19 +155,6 @@ pub enum Msg {
     /// timer of a drag at the edge of the transcript, and the text of a mouse selection as the
     /// last frame showed it.
     Mouse(pointer::Msg),
-    /// The files that a text pasted into the chat names, when it is nothing but paths of files
-    /// that are there: what a terminal pastes when files are dropped on it.
-    Dropped {
-        text: String,
-        files: Option<Vec<PathBuf>>,
-    },
-    /// What the file of a chip gave.
-    ChipOpened {
-        session: usize,
-        ticket: Ticket,
-        label: String,
-        opened: disk::Opened,
-    },
     /// The input of a recap; none: no file needs one, or its file is not there.
     RecapInput {
         auto: bool,
@@ -202,6 +184,12 @@ impl Msg {
     /// group itself (COMP-5). The root names only its child, the group (COMP-2).
     pub fn docs(news: impl Into<docs::News>) -> Self {
         Msg::Docs(news.into())
+    }
+
+    /// The message of the root for the agent group: the answer of one of its children, or a
+    /// message of the group itself (COMP-5). The root names only its child, the group (COMP-2).
+    pub fn agent(msg: impl Into<agent::Msg>) -> Self {
+        Msg::AgentGroup(msg.into())
     }
 }
 

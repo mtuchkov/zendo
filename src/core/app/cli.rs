@@ -5,7 +5,7 @@ use crate::keys::{Pane, SessionAct};
 use crate::session::{Message, QUIT_AGAIN, keys};
 use crate::{keys as crate_keys, session};
 use crate::core::{agent as core_agent, background as core_background, board_link, hold, side_chats, terms_io, transcript};
-use crate::core::app::{ComposerMsg, ComposerOut, ViewMsg, attention, background as app_background, chat, composer, events, find, info, side_chat, work};
+use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, side_chat, side_info, work};
 use crate::core::app::work::names;
 use crate::core::terms_io::choice;
 
@@ -126,7 +126,7 @@ pub(crate) fn cli_tick(app: &mut App, cmds: &mut Commands) {
 /// label (CLAUDE-57, CLAUDE-59, CLAUDE-60).
 pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     let n = active(app);
-    let message = super::chat::input(app, cmds, ComposerMsg::TakeMessage).into_iter().find_map(|o| if let ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None });
+    let message = super::chat::take_message(app, cmds, side_info::input_slot(app));
     let Some((q, chips)) = message else { return };
     let (root, absent) = (app.cfg.root.clone(), app.docs.library_view().absent.clone());
     let cli_chip = |c: &Chip| match (&c.context, &c.attach) {

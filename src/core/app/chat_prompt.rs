@@ -1,7 +1,7 @@
 //! The text of a question with its context: the rules of the file, its path, the line of the
 //! cursor, the context of the chat input and the posts of the board.
-use super::{ALL_KEY, App, Commands, Mode, NEW_KEY, Pass, Path, PathBuf, Thread, input};
-use crate::core::app::{ComposerMsg, ComposerOut, board, info, side_info, version};
+use super::{ALL_KEY, App, Commands, Mode, NEW_KEY, Pass, Path, PathBuf, Thread};
+use crate::core::app::{board, info, side_info, version};
 
 /// The text of a question with its context, and the file to attach: the file on screen when
 /// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).
@@ -44,17 +44,7 @@ pub(super) fn prompt_text(
         // The document of the tool, as the screen shows it: not a float over it (TOOLS-16).
         file = screen_doc_lines(app, key, fresh, &mut text);
     }
-    if let Some(c) = input(app, cmds, ComposerMsg::TakeContext)
-        .into_iter()
-        .find_map(|o| {
-            if let ComposerOut::Context(v) = o {
-                Some(v)
-            } else {
-                None
-            }
-        })
-        .flatten()
-    {
+    if let Some(c) = super::take_context(app, cmds) {
         text.push_str(&c);
         text.push('\n');
     }

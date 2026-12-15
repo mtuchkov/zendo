@@ -5,9 +5,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 use crate::board::{How, Journal, Place};
+use crate::core::app;
 use crate::core::app::{BoardAsk, Msg};
 use crate::core::board_link::{Cmd as Ask, Msg as Link};
-use crate::core::{agent, app};
 use std::process;
 
 /// The claims of one ask that this zendo won, for each session.
@@ -44,7 +44,7 @@ impl Cursor {
         let Some(first) = asks.first() else {
             return Vec::new();
         };
-        let named = app::Cmd::AgentGroup(agent::Cmd::Board(first.clone()));
+        let named = app::Cmd::agent(first.clone());
         let failed: Vec<Msg> = asks
             .iter()
             .map(|a| {
@@ -137,7 +137,7 @@ pub(super) fn ask(dir: &Path, ask: BoardAsk) -> Won {
 
 /// The message of the board link, which the root and the agent group pass down to it (COMP-6).
 fn link(msg: Link) -> Msg {
-    Msg::AgentGroup(agent::Msg::Board(msg))
+    Msg::agent(msg)
 }
 
 #[cfg(test)]

@@ -126,7 +126,7 @@ pub(crate) fn board_said(app: &mut App, cmds: &mut Commands, out: BoardOut) {
             board_deliver::board_show_watched(app, cmds, session, &msg)
         }
         BoardOut::Ask { request, msg } => board_deliver::board_ask(app, cmds, request, &msg),
-        BoardOut::Command(cmd) => cmds.push(Cmd::AgentGroup(agent::Cmd::Board(cmd))),
+        BoardOut::Command(cmd) => cmds.push(Cmd::agent(cmd)),
         BoardOut::Context(_) | BoardOut::Replied => {}
     }
 }

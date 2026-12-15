@@ -1,6 +1,6 @@
-//! The constructor of the command of the docs group (COMP-5).
+//! The constructors of the commands of the docs group and of the agent group (COMP-5).
 use crate::core::app::Cmd;
-use crate::core::{docs, editor, find};
+use crate::core::{agent, chat_input, docs, editor, find, side_chats};
 
 // COMP-5: the root wraps the command of a child of the docs group, or the command of the group,
 // into its command for the group.
@@ -14,5 +14,24 @@ fn the_command_of_the_docs_group_is_a_command_of_the_root() {
     assert!(matches!(
         Cmd::docs(titles),
         Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { .. }))
+    ));
+}
+
+// COMP-5: the root wraps the command of a child of the agent group, or the command of the group,
+// into its command for the group.
+#[test]
+fn the_command_of_the_agent_group_is_a_command_of_the_root() {
+    let text = "a.md".to_string();
+    assert!(matches!(
+        Cmd::agent(chat_input::Cmd::DroppedFiles { text }),
+        Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. }))
+    ));
+    let dirty = side_chats::Cmd::Dirty {
+        dirs: Vec::new(),
+        ticket: 5,
+    };
+    assert!(matches!(
+        Cmd::agent(agent::Cmd::Forks(dirty)),
+        Cmd::AgentGroup(agent::Cmd::Forks(side_chats::Cmd::Dirty { ticket: 5, .. }))
     ));
 }

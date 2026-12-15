@@ -3,10 +3,10 @@
 //! chat tools under the input (TOOLS-1 to TOOLS-12). Its model is the composer of a session; the
 //! parent gives the session, the document and the time, and opens the file of a chip with the
 //! runtime (COMP-7).
-use crate::agent::Attachment;
+use super::Composer;
 use super::composer::chip_view::{ChipView, context_lines};
 use super::composer::chips;
-use super::Composer;
+use crate::agent::Attachment;
 use crate::core::shared::{CHAT_MARK, Ticket};
 use crate::docs::disk::Opened;
 use std::path::PathBuf;
@@ -21,12 +21,19 @@ pub enum Msg {
     ClickMessage { content: String, at: Instant },
     /// The file of a chip gave its text, opened in the program of the system, or did neither
     /// (CLAUDE-49, CLAUDE-52, CLAUDE-53).
-    Opened { ticket: Ticket, label: String, opened: Opened },
+    Opened {
+        ticket: Ticket,
+        label: String,
+        opened: Opened,
+    },
     /// Show a text that is no chip, such as the output of a step whose line is past the end of
     /// its file, in the window with the style of text from the chat (INTER-15).
     Show { label: String, lines: Vec<String> },
     /// Move the scroll of the window, in rows of `width` cells (CLAUDE-50).
-    Scroll { by: super::composer::chip_view::ChipMove, width: usize },
+    Scroll {
+        by: super::composer::chip_view::ChipMove,
+        width: usize,
+    },
     /// `esc` closes the window (CLAUDE-51).
     Close,
     /// A message of the chat tools under the input (TOOLS-1 to TOOLS-12).
@@ -37,7 +44,12 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     /// The runtime opens the file of a chip; the answer comes with the ticket.
-    Fetch { ticket: Ticket, label: String, path: PathBuf, image: bool },
+    Fetch {
+        ticket: Ticket,
+        label: String,
+        path: PathBuf,
+        image: bool,
+    },
     /// A line for the status bar.
     Flash(String),
     /// The open of a file with this ticket is old: a new one replaced it, or the window closed
@@ -54,17 +66,34 @@ impl Composer {
     fn window(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::ClickChip { label, at } if self.double_click(&label, at) => {
-                let Some(chip) = self.chips().iter().find(|c| c.label == label).cloned() else { return Vec::new() };
+                let Some(chip) = self.chips().iter().find(|c| c.label == label).cloned() else {
+                    return Vec::new();
+                };
                 let name = label.trim_matches([chips::OPEN, chips::CLOSE]).to_string();
                 return self.open_source(name, chip.attach, chip.context);
             }
-            Msg::ClickMessage { content, at } if self.double_click(&content, at) => return self.open_message_chip(&content),
+            Msg::ClickMessage { content, at } if self.double_click(&content, at) => {
+                return self.open_message_chip(&content);
+            }
             Msg::ClickChip { .. } | Msg::ClickMessage { .. } => {}
-            Msg::Opened { ticket, label, opened } if self.view_opened(ticket) => {
+            Msg::Opened {
+                ticket,
+                label,
+                opened,
+            } if self.view_opened(ticket) => {
                 let view = |lines, style| Some(ChipView::new(label.clone(), lines, style));
                 match opened {
-                    Opened::Text(text) => self.view = view(text.lines().map(|l| (l.to_string(), false)).collect(), usize::from(label.starts_with(CHAT_MARK))),
-                    Opened::Outside => return vec![Out::Flash(format!("{label} opens in the program of the system"))],
+                    Opened::Text(text) => {
+                        self.view = view(
+                            text.lines().map(|l| (l.to_string(), false)).collect(),
+                            usize::from(label.starts_with(CHAT_MARK)),
+                        )
+                    }
+                    Opened::Outside => {
+                        return vec![Out::Flash(format!(
+                            "{label} opens in the program of the system"
+                        ))];
+                    }
                     Opened::Failed(text) => self.view = view(vec![(text, false)], 2),
                 }
             }
@@ -72,7 +101,11 @@ impl Composer {
             Msg::Show { label, lines } => {
                 // An open of a chip file that is still on its way does not replace this text.
                 let (_, replaced) = self.open_view();
-                self.view = Some(ChipView::new(label, lines.into_iter().map(|l| (l, false)).collect(), 1));
+                self.view = Some(ChipView::new(
+                    label,
+                    lines.into_iter().map(|l| (l, false)).collect(),
+                    1,
+                ));
                 return replaced.map(Out::Cancel).into_iter().collect();
             }
             Msg::Scroll { by, width } => self.scroll_view(by, width),
@@ -87,12 +120,18 @@ impl Composer {
     fn open_message_chip(&mut self, content: &str) -> Vec<Out> {
         let name = chips::label_of(content);
         if chips::unknown(content) {
-            let lines = vec![("zendo does not know what this chip brought".to_string(), true)];
+            let lines = vec![(
+                "zendo does not know what this chip brought".to_string(),
+                true,
+            )];
             self.view = Some(ChipView::new(name, lines, 0));
             return Vec::new();
         }
         let body = chips::body_of(content);
-        match chips::unescape(body).strip_prefix('@').filter(|p| !p.contains('\n')) {
+        match chips::unescape(body)
+            .strip_prefix('@')
+            .filter(|p| !p.contains('\n'))
+        {
             Some(p) => self.open_source(name, Some(Attachment::of(PathBuf::from(p))), None),
             None => self.open_source(name, None, Some(body.to_string())),
         }
@@ -101,14 +140,30 @@ impl Composer {
     /// The window of a chip with its text; the runtime opens its file, and the window or the
     /// program of the system shows it with the answer. The text shows without its escapes
     /// (CLAUDE-61).
-    fn open_source(&mut self, name: String, attach: Option<Attachment>, context: Option<String>) -> Vec<Out> {
+    fn open_source(
+        &mut self,
+        name: String,
+        attach: Option<Attachment>,
+        context: Option<String>,
+    ) -> Vec<Out> {
         if let Some(a) = attach {
             let image = matches!(a, Attachment::Image(_));
             let (ticket, replaced) = self.open_view();
-            return replaced.map(Out::Cancel).into_iter().chain([Out::Fetch { ticket, label: name, path: a.path().to_path_buf(), image }]).collect();
+            return replaced
+                .map(Out::Cancel)
+                .into_iter()
+                .chain([Out::Fetch {
+                    ticket,
+                    label: name,
+                    path: a.path().to_path_buf(),
+                    image,
+                }])
+                .collect();
         }
         let style = usize::from(name.starts_with(CHAT_MARK));
-        let lines = context.map(|ctx| context_lines(&chips::unescape(&ctx))).unwrap_or_default();
+        let lines = context
+            .map(|ctx| context_lines(&chips::unescape(&ctx)))
+            .unwrap_or_default();
         self.view = Some(ChipView::new(name, lines, style));
         Vec::new()
     }

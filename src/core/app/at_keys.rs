@@ -1,7 +1,7 @@
 //! The file suggestions of the chat input, joined with the files and the chat of the app.
 use super::{App, AtKey, Attachment, Commands, KeyEvent, Path, PathBuf, chips};
 use crate::core::agent;
-use crate::core::app::{ComposerMsg, ComposerOut, chat, events, info, library, side_info};
+use crate::core::app::{ComposerMsg, chat, events, info, library, side_info};
 use crate::keys::GlobalAct;
 
 /// After a key in the chat input: open, update or close the file suggestions.
@@ -41,16 +41,7 @@ pub(crate) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
         .keys
         .get_or_plain(&k, |a: &ChatAct| matches!(a, ChatAct::Up | ChatAct::Down));
     let take = app.keys.get(&k) == Some(GlobalAct::NextPane);
-    let at = super::chat::input(app, cmds, ComposerMsg::KeyAt { key: k, act, take })
-        .into_iter()
-        .find_map(|o| {
-            if let ComposerOut::At(v) = o {
-                Some(v)
-            } else {
-                None
-            }
-        });
-    let (rel, templates) = match at.unwrap_or(AtKey::Unused) {
+    let (rel, templates) = match super::chat::at_key(app, cmds, k, act, take) {
         AtKey::Unused => return false,
         AtKey::Used => return true,
         AtKey::Taken(rel, templates) => (rel, templates),

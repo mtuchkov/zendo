@@ -15,7 +15,7 @@ graph_cross_edges = 1261
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
 # of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
 # a method of the child that is a view.
-graph_core_cross_edges = 674
+graph_core_cross_edges = 638
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -26,12 +26,12 @@ graph_split_structs = 65
 # delegation of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A
 # call of a method on a parameter whose type is a model of another component reads it, but for
 # `update`, `view` and `draw`.
-graph_foreign_reads = 431
+graph_foreign_reads = 427
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
 # text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drives it to 0.
-graph_core_to_io = 393
+graph_core_to_io = 392
 
 # The TEA keys (tests/governance/app_graph/tea.rs and tea_paths.rs). The parent of a component is
 # the deepest component that holds a model of it in a field of a struct; a component that no other
@@ -49,14 +49,14 @@ tea_components_without_shape = 24
 # COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
 # of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
 # that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = 200
+tea_edges_past_the_parent = 193
 
 # Variants of the `Msg` and the `Cmd` of a parent that wrap no message of a child (COMP-5), without
 # the variants that [tea_flat_messages_kept] names. A variant wraps a child when one field carries,
 # also in a Box, an Rc or an Arc, an enum of the child whose name ends with `Msg` or `Cmd`, or an
 # enum that one of them carries directly (an answer), and no other field holds a type of a
 # component other than the parent (#243). #187 lowers it with each component.
-tea_flat_messages = 53
+tea_flat_messages = 43
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).

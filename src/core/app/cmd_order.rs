@@ -1,7 +1,7 @@
 //! Which commands keep their order among the commands of their kind.
 use super::Cmd;
 use crate::core::docs::large::LargeCmd;
-use crate::core::{agent, docs, fonts, link_open, rekey};
+use crate::core::{agent, chat_input, docs, fonts, link_open, rekey};
 
 impl Cmd {
     /// Whether the order of this command among the commands of its kind counts: two writes of
@@ -25,13 +25,13 @@ impl Cmd {
             Cmd::Docs(docs::Cmd::Editor(_))
             | Cmd::Read { .. }
             | Cmd::RecapInput { .. }
-            | Cmd::OpenChip { .. }
+            | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { .. }))
             | Cmd::Large(_)
             | Cmd::Docs(docs::Cmd::Tabs { .. }) => false,
             Cmd::Docs(docs::Cmd::Find(_))
             | Cmd::Highlight(_)
             | Cmd::Docs(docs::Cmd::Work(_))
-            | Cmd::ListFiles { .. }
+            | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { .. }))
             | Cmd::Syntax { .. }
             | Cmd::AgentGroup(agent::Cmd::Forks(_))
             | Cmd::Base(_) => false,
@@ -68,7 +68,8 @@ impl Cmd {
                 ..
             } => false,
             // The text of a paste comes before the keys after it are done with.
-            Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } => true,
+            Cmd::ReadClipboard { .. }
+            | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => true,
             // The read of `project-structure.toml` comes in its order; a walk of a large repository or
             // git must not hold a write (ADR 0009).
             Cmd::Docs(cmd @ docs::Cmd::Tree(_)) => cmd.structure_read(),

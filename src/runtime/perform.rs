@@ -7,7 +7,7 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, app, background as core_background, docs, editor as core_editor, find as core_find, library as core_library, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, docs, editor as core_editor, find as core_find, library as core_library, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
 use crate::text::{clipboard, select, shared, windows};
@@ -111,15 +111,10 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Tips { ask, layers } => tips(ask, &layers, context),
-        Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
         Cmd::Syntax { ask, layers } => vec![syntax(ask, &layers, context)],
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
-        Cmd::OpenChip { session, ticket, label, path, image } => {
-            let opened = disk::open_chip(&path, image, context.opener);
-            vec![Msg::ChipOpened { session, ticket, label, opened }]
-        }
         Cmd::RecapInput { root, candidates, auto } => {
             let input = disk::recap_input(&root, &context.locks, &candidates, auto, state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
@@ -151,7 +146,6 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let files = text.as_deref().filter(|_| into == PasteInto::Chat).and_then(select::dropped_files);
             vec![Msg::Clipboard { into, image, text, files }]
         }
-        Cmd::DroppedFiles { text } => vec![Msg::Dropped { files: select::dropped_files(&text), text }],
         Cmd::Background(ask) => background(&context.root, ask),
         Cmd::Log(lines) => {
             lines.iter().for_each(|line| log_line(&context.root, line));
@@ -251,7 +245,23 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<Msg> {
         // The journal worker of the services takes each command of the board (ADR 0021).
         agent::Cmd::Board(_) => Vec::new(),
         agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
+        agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context)],
     }
+}
+
+/// A command of the chat inputs: the files of the repository for the `@` suggestions, the file
+/// of a chip for its window or the program of the system (CLAUDE-49, CLAUDE-52), and the files
+/// that a paste names (CLAUDE-16). The answer is the news of the chat inputs in the message of
+/// the group (COMP-6).
+fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> Msg {
+    use crate::core::chat_input::{Cmd as Ask, News};
+    use crate::docs::disk;
+    let news = match ask {
+        Ask::ListFiles { session } => News::FilesListed { session, files: disk::repo_files(&context.root) },
+        Ask::OpenChip { session, ticket, label, path, image } => News::ChipOpened { session, ticket, label, opened: disk::open_chip(&path, image, context.opener) },
+        Ask::DroppedFiles { text } => News::Dropped { files: select::dropped_files(&text), text },
+    };
+    Msg::agent(news)
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.
