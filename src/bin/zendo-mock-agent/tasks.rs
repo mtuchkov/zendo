@@ -1,5 +1,6 @@
-//! Scripted answers to the tasks of zendo: an edit, a fixed structure file, moved notes.
-use super::{Cx, Diff, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest, Result, StopReason, ToolCallContent, ToolCallUpdate, ToolCallUpdateFields, ToolKind, stream};
+//! Scripted answers to the tasks of zendo: an edit, a fixed structure file, moved notes, metadata,
+//! a session name, a review and a recap.
+use super::{Cx, Diff, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest, Result, StopReason, ToolCallContent, ToolCallUpdate, ToolCallUpdateFields, ToolKind, model_of, stream};
 use agent_client_protocol::v1::schema::SessionId;
 use std::fs;
 use std::path::Path;
@@ -69,4 +70,83 @@ pub(super) async fn move_notes(cx: &Cx, sid: &SessionId, text: &str) -> Result<S
     }
     stream(cx, sid, &format!("Moved {moved} notes.\nThe edit outside the target was {}.", if outside_ok { "allowed" } else { "refused" })).await?;
     Ok(StopReason::EndTurn)
+}
+
+/// A task of zendo that needs no note, from the text of its prompt.
+enum Script {
+    FixStructure,
+    MoveNotes,
+    /// A task whose answer is one text.
+    Say(String),
+}
+
+/// The tasks of zendo that need no note: fix the structure, metadata, a session name, move notes,
+/// a review, a recap.
+pub(super) async fn scripted(cx: &Cx, sid: &SessionId, text: &str) -> Result<Option<StopReason>> {
+    match script(sid, text) {
+        None => Ok(None),
+        Some(Script::FixStructure) => fix_structure(cx, sid, text).await.map(Some),
+        Some(Script::MoveNotes) => move_notes(cx, sid, text).await.map(Some),
+        Some(Script::Say(out)) => {
+            stream(cx, sid, &out).await?;
+            Ok(Some(StopReason::EndTurn))
+        }
+    }
+}
+
+/// The task of the prompt `text`, in the order in which the mock agent looks for them.
+fn script(sid: &SessionId, text: &str) -> Option<Script> {
+    if text.contains("You are fixing the project structure file") {
+        return Some(Script::FixStructure);
+    }
+    if text.contains("Write metadata for the markdown document") {
+        return Some(Script::Say(metadata(text)));
+    }
+    if text.starts_with("Name this conversation") {
+        let light = model_of(&sid.0).as_deref() == Some("mock-light");
+        return Some(Script::Say(if light { "light, stub, fake" } else { "mock, stub, fake" }.to_string()));
+    }
+    if text.contains("You are moving the notes") || text.contains("You are consolidating the notes") {
+        return Some(Script::MoveNotes);
+    }
+    if text.contains("that a reader will find confusing") {
+        let line = text.lines().find(|l| l.contains("| ") && l.contains("soon")).and_then(|l| l.split('|').next()).map_or("1", str::trim).to_string();
+        return Some(Script::Say(format!("SUMMARY: The mock agent read the file.\nLINE {line}: \"soon\" says no time.\nEND")));
+    }
+    if text.contains("Recap the changes of the worktree") {
+        let n = text.lines().filter(|l| l.starts_with("diff --git ") || l.starts_with("--- new file ")).count();
+        return Some(Script::Say(format!("- The worktree changes {n} file{}.", if n == 1 { "" } else { "s" })));
+    }
+    text.contains("Write a recap").then(|| Script::Say(recap(text)))
+}
+
+/// The metadata of a markdown document: the title and the front matter that the prompt asks for.
+fn metadata(text: &str) -> String {
+    let mut out = String::new();
+    if text.contains("TITLE: <the title>") {
+        out.push_str(&format!("TITLE: Mock title of {} lines\n", text_lines(text)));
+    }
+    if text.contains("FRONT MATTER:") {
+        out.push_str("FRONT MATTER:\nstatus: draft\ndate: 2026-11-12\nlevel: what the mock agent can see\n");
+    }
+    out.push_str("END");
+    out
+}
+
+/// The recap of a note: its title and its change against git.
+fn recap(text: &str) -> String {
+    let title = text.lines().find_map(|l| l.strip_prefix("# ")).unwrap_or("this note").trim().to_string();
+    let commit = text.lines().skip_while(|l| !l.starts_with("--- no changes against git HEAD")).nth(1);
+    let changed = match commit {
+        _ if text.contains("--- changes against git HEAD") => "Changes against git HEAD: one new requirement.".to_string(),
+        Some(c) => format!("Last commit: {}.", c.split_whitespace().skip(2).collect::<Vec<_>>().join(" ")),
+        None => "The file is not in git yet.".to_string(),
+    };
+    format!("- Decides: {title}.\n- {changed}")
+}
+
+/// The lines of the document in a question for metadata that have text and are no title.
+fn text_lines(text: &str) -> usize {
+    let doc = text.split_once("\nDocument ").map_or("", |(_, d)| d);
+    doc.lines().skip(1).filter(|l| !l.trim().is_empty() && !l.starts_with("# ")).count()
 }

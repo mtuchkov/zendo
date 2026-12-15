@@ -1,6 +1,7 @@
 //! One turn of the mock agent: the scripted tasks, a blocked shell command, or an answer that
 //! proposes one line for the note.
-use super::{ContentBlock, Cx, Diff, Duration, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, Result, SessionNotification, SessionUpdate, StopReason, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind, fix_structure, model_of, move_notes, prompt_text, propose, setting_of, stream};
+use super::{ContentBlock, Cx, Diff, Duration, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, Result, SessionNotification, SessionUpdate, StopReason, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind, model_of, prompt_text, propose, setting_of, stream};
+use super::tasks::scripted;
 use agent_client_protocol::v1::schema::SessionId;
 use std::{env, fs, path, process as std_process, time as std_time};
 use std::os::unix::process as unix_process;
@@ -61,56 +62,6 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
         return Ok(StopReason::EndTurn);
     };
     propose_edit(&cx, &sid, &path, n).await
-}
-
-/// The tasks of zendo that need no note: fix the structure, metadata, a session name, move notes,
-/// a recap.
-async fn scripted(cx: &Cx, sid: &SessionId, text: &str) -> Result<Option<StopReason>> {
-    if text.contains("You are fixing the project structure file") {
-        return fix_structure(cx, sid, text).await.map(Some);
-    }
-    if text.contains("Write metadata for the markdown document") {
-        let mut out = String::new();
-        if text.contains("TITLE: <the title>") {
-            out.push_str(&format!("TITLE: Mock title of {} lines\n", text_lines(text)));
-        }
-        if text.contains("FRONT MATTER:") {
-            out.push_str("FRONT MATTER:\nstatus: draft\ndate: 2026-11-12\nlevel: what the mock agent can see\n");
-        }
-        out.push_str("END");
-        stream(cx, sid, &out).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.starts_with("Name this conversation") {
-        let light = model_of(&sid.0).as_deref() == Some("mock-light");
-        stream(cx, sid, if light { "light, stub, fake" } else { "mock, stub, fake" }).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.contains("You are moving the notes") || text.contains("You are consolidating the notes") {
-        return move_notes(cx, sid, text).await.map(Some);
-    }
-    if text.contains("that a reader will find confusing") {
-        let line = text.lines().find(|l| l.contains("| ") && l.contains("soon")).and_then(|l| l.split('|').next()).map_or("1", str::trim).to_string();
-        stream(cx, sid, &format!("SUMMARY: The mock agent read the file.\nLINE {line}: \"soon\" says no time.\nEND")).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.contains("Recap the changes of the worktree") {
-        let n = text.lines().filter(|l| l.starts_with("diff --git ") || l.starts_with("--- new file ")).count();
-        stream(cx, sid, &format!("- The worktree changes {n} file{}.", if n == 1 { "" } else { "s" })).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.contains("Write a recap") {
-        let title = text.lines().find_map(|l| l.strip_prefix("# ")).unwrap_or("this note").trim().to_string();
-        let commit = text.lines().skip_while(|l| !l.starts_with("--- no changes against git HEAD")).nth(1);
-        let changed = match commit {
-            _ if text.contains("--- changes against git HEAD") => "Changes against git HEAD: one new requirement.".to_string(),
-            Some(c) => format!("Last commit: {}.", c.split_whitespace().skip(2).collect::<Vec<_>>().join(" ")),
-            None => "The file is not in git yet.".to_string(),
-        };
-        stream(cx, sid, &format!("- Decides: {title}.\n- {changed}")).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    Ok(None)
 }
 
 /// A slow question: one message, a tool call, and seconds of work before the end of the turn.
@@ -246,10 +197,4 @@ async fn propose_edit(cx: &Cx, sid: &SessionId, path: &Path, n: u64) -> Result<S
         stream(cx, sid, "\n\nOK, I left the note as it is.").await?;
     }
     Ok(StopReason::EndTurn)
-}
-
-/// The lines of the document in a question for metadata that have text and are no title.
-fn text_lines(text: &str) -> usize {
-    let doc = text.split_once("\nDocument ").map_or("", |(_, d)| d);
-    doc.lines().skip(1).filter(|l| !l.trim().is_empty() && !l.starts_with("# ")).count()
 }

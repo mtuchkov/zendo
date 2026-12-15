@@ -29,7 +29,6 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use std::{env, fs, process};
-use tasks::{fix_structure, move_notes};
 use tokio::time;
 use turn::turn;
 
