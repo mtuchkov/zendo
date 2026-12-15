@@ -368,5 +368,8 @@ pub(super) fn writes_news(docs: &mut Docs, news: News, at: shared::At) -> Vec<su
         }
         News::Ended { path, done } => ended(docs, path, done),
         News::Outside { path, disk } => docs.outside(path, disk, at).unwrap_or_default(),
+        news @ (News::Placed { .. } | News::Waits { .. }) => {
+            super::backups::writes_told(docs, news, at)
+        }
     }
 }

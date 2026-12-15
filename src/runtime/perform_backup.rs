@@ -6,10 +6,9 @@ use std::path::{Path, PathBuf};
 use super::perform::Context;
 use crate::atomic;
 use crate::atomic::Locked;
-use crate::core::app;
 use crate::core::app::{BaseHash, Msg};
 use crate::core::conflicts::{Cmd, Found, News, Side, Version, Versions};
-use crate::text::windows;
+use crate::core::{app, writes};
 use std::io;
 
 pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
@@ -150,10 +149,11 @@ pub(super) fn file_op_waits(
     Some(answers)
 }
 
-/// The answer to a write of `path` over a backup that waits: the two files (WRITE-26).
+/// The answer to a write of `path` over a backup that waits, which the writes get: the backups
+/// look at the two files themselves (WRITE-26, COMP-6).
 pub(super) fn waits(path: &Path, locked: &Locked) -> Option<Msg> {
-    let found = shrink(found(locked), windows::BUDGET);
-    matches!(found, Found::Both(_)).then(|| told(path.to_path_buf(), found))
+    let path = path.to_path_buf();
+    matches!(found(locked), Found::Both(_)).then(|| Msg::docs(writes::News::Waits { path }))
 }
 
 #[cfg(test)]

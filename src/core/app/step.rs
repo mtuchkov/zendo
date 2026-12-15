@@ -143,7 +143,6 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
-        Msg::NotePlaced { asked, at } => files_apply::note_placed(app, cmds, &asked, &at),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
         Msg::LinkOpen(news) => {
             app_link_open::link_open_msg(app, cmds, core_link_open::Msg::News(news));

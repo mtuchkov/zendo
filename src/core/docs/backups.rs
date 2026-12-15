@@ -6,7 +6,7 @@ use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;
 use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
-use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
+use crate::core::writes::{Msg as WritesMsg, News as WritesNews, Out as WritesOut};
 use crate::core::conflicts::{Found, Msg as ConflictsMsg, News as ConflictsNews, Out as ConflictsOut};
 use std::path::PathBuf;
 use crate::core::{editor, shared as core_shared};
@@ -28,6 +28,18 @@ pub(super) fn conflicts_news(docs: &mut Docs, news: ConflictsNews, at: core_shar
     let mut outs = docs.conflicts_msg(ConflictsMsg::News(news), at);
     outs.extend(failed.map(Out::BackupFailed));
     outs
+}
+
+/// What the writes tell of a new note or of a write that met a backup that waits: the group, the
+/// nearest common parent, gives the backup to the backups (WRITE-26, COMP-7); a new note goes to
+/// the root, which keeps the names of the new notes (NOTE-35, COMP-3).
+pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At) -> Vec<Out> {
+    let outs = docs.writes_update(WritesMsg::News(news));
+    let said = |docs: &mut Docs, out| match out {
+        WritesOut::BackupWaits(path) => docs.conflicts_msg(ConflictsMsg::Look(path), at),
+        out => vec![Out::Writes(out)],
+    };
+    outs.into_iter().flat_map(|out| said(docs, out)).collect()
 }
 
 /// The newest load came: the editors take the changes, or keep both versions (WRITE-12, WRITE-18).

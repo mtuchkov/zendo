@@ -886,3 +886,44 @@ fn the_answer_of_the_model_is_news_of_the_backups_with_its_ticket() {
         Some("claude: The heading loses a word.")
     );
 }
+
+// WRITE-26, COMP-6: a write that met a backup that waits makes the backups look at the two files,
+// and the writes of the file wait; the answer of the look shows the question. A look that finds no
+// backup any more ends the wait.
+#[test]
+fn a_write_over_a_backup_that_waits_asks_for_a_look() {
+    let mut c = Conflicts::default();
+    assert_eq!(
+        c.update(Msg::Look(path())),
+        vec![Out::Ask(Cmd::Look { path: path() }), Out::Hold(path())]
+    );
+    assert!(
+        c.holds(&path()) && c.shown().is_none(),
+        "no question before the look"
+    );
+    let outs = c.update(Msg::News(News::Found {
+        path: path(),
+        found: both(text("outside\n"), text("zendo\n")),
+    }));
+    assert_eq!(outs, vec![Out::Hold(path())]);
+    assert!(c.shown().is_some(), "the question of the backup");
+
+    let mut c = Conflicts::default();
+    c.update(Msg::Look(path()));
+    let outs = c.update(Msg::News(News::Found {
+        path: path(),
+        found: Found::None,
+    }));
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::Done {
+                side: None,
+                versions: None,
+                ..
+            }]
+        ),
+        "{outs:?}"
+    );
+    assert!(!c.holds(&path()));
+}

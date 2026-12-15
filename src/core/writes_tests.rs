@@ -589,3 +589,34 @@ fn a_failure_tells_whether_the_exit_stopped_for_its_text() {
     go(&mut writes, "mine more\n", Some("old\n"));
     assert_eq!(writes.update(failed()), vec![failure(false)]);
 }
+
+// COMP-6, NOTE-35: the runtime tells the writes that a new note took the next free name; the
+// writes tell their parent, which makes the document follow the file.
+#[test]
+fn a_placed_note_goes_up_from_the_writes() {
+    let mut writes = Writes::default();
+    let at = PathBuf::from("/r/docs/a-2.md");
+    let outs = writes.update(Msg::News(News::Placed {
+        asked: path().to_path_buf(),
+        at: at.clone(),
+    }));
+    assert_eq!(
+        outs,
+        vec![Out::Placed {
+            asked: path().to_path_buf(),
+            at
+        }]
+    );
+}
+
+// COMP-6, WRITE-26: the runtime tells the writes that a write met a backup that waits; the writes
+// tell their parent, which gives it to the backups.
+#[test]
+fn a_write_over_a_backup_that_waits_goes_up_from_the_writes() {
+    let mut writes = Writes::default();
+    go(&mut writes, "mine", Some("old"));
+    let outs = writes.update(Msg::News(News::Waits {
+        path: path().to_path_buf(),
+    }));
+    assert_eq!(outs, vec![Out::BackupWaits(path().to_path_buf())]);
+}

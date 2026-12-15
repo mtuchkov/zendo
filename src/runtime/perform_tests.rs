@@ -75,7 +75,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
     assert!(
-        matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(
@@ -547,9 +547,10 @@ fn file_that_is_not_utf8_is_not_written_over() {
 
 #[test]
 fn write_after_a_failed_restore_is_refused() {
-    // WRITE-26, WRITE-23 (S71-2): a half file beside its backup is not a change from outside:
-    // the write waits for any base, and the core gets the two files as the two versions of the
-    // recovery, not the half file as a change.
+    // WRITE-26, WRITE-23 (S71-2), COMP-6: a half file beside its backup is not a change from
+    // outside: the write waits for any base, and tells the writes that the backup waits; the look
+    // of the backups gets the two files as the two versions of the recovery, not the half file as
+    // a change.
     let dir = folder("after-restore");
     let path = dir.join("a.md");
     fs::write(&path, "one two t").unwrap();
@@ -558,12 +559,21 @@ fn write_after_a_failed_restore_is_refused() {
     assert!(
         matches!(
             &answer,
+            Msg::Docs(docs::News::Writes(writes::News::Waits { path: p })) if *p == path
+        ),
+        "{answer:?}"
+    );
+    let look = Cmd::docs(conflicts::Cmd::Look { path: path.clone() });
+    let looked = one(&dir, look);
+    assert!(
+        matches!(
+            &looked,
             Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
                 found: conflicts::Found::Both(_),
                 ..
             }))
         ),
-        "{answer:?}"
+        "{looked:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "one two t");
 }
@@ -694,7 +704,7 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
         &context(&dir),
     );
     assert!(
-        matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { at, .. })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read(&asked).unwrap(), b"caf\xE9\n");

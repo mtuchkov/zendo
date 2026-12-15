@@ -58,6 +58,19 @@ fn gate_started(gate: &str) {
 /// name of its own (S76-13).
 static WRITES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
+/// The paths of the writes that a backup that waits stopped: a look of the backups finds the two
+/// files there, and no backup at another path.
+static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// The answer of the fake disk to a look of the backups at `path` (WRITE-23, WRITE-26).
+fn looked(path: PathBuf) -> Vec<Msg> {
+    use crate::core::conflicts::{Found, Version, Versions};
+    let stopped = STOPPED.lock().unwrap_or_else(PoisonError::into_inner).contains(&path);
+    let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
+    let found = if stopped { Found::Both(versions) } else { Found::None };
+    vec![Msg::docs(conflicts::News::Found { path, found })]
+}
+
 /// The writes of documents whose path has `name` that the fake disk got.
 fn writes_of(name: &str) -> usize {
     WRITES.lock().unwrap_or_else(PoisonError::into_inner).iter().filter(|path| path.to_string_lossy().contains(name)).count()
@@ -65,7 +78,7 @@ fn writes_of(name: &str) -> usize {
 
 /// A write of a document: "held:<gate>" waits for its gate, "never" does not end in the time of a
 /// test, "fails" fails; a move to a name with "never" does not end either; the other commands
-/// give nothing.
+/// give nothing, but a look of the backups (`looked`).
 fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     if let Cmd::File(app::FileOp::Move { target, .. }) = &command {
         if target.to_string_lossy().contains("never") {
@@ -78,6 +91,9 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
+    if let Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Look { path })) = command {
+        return looked(path);
+    }
     let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else { return Vec::new() };
     WRITES.lock().unwrap_or_else(PoisonError::into_inner).push(path.clone());
     match body.as_str() {
@@ -85,13 +101,12 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         // A new note whose name a file holds goes to the next free name, as `write_note` does.
         placed if placed.contains("placed") => {
             let at = path.with_file_name(format!("{}-2.md", path.file_stem().unwrap_or_default().to_string_lossy()));
-            return vec![Msg::NotePlaced { asked: path, at: at.clone() }, Msg::docs(writes::News::Written { path: at, result: Ok(body) })];
+            return vec![Msg::docs(writes::News::Placed { asked: path, at: at.clone() }), Msg::docs(writes::News::Written { path: at, result: Ok(body) })];
         }
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
-            use crate::core::conflicts::{Found, Version, Versions};
-            let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
-            return vec![Msg::docs(conflicts::News::Found { path, found: Found::Both(versions) })];
+            STOPPED.lock().unwrap_or_else(PoisonError::into_inner).push(path.clone());
+            return vec![Msg::docs(writes::News::Waits { path })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}

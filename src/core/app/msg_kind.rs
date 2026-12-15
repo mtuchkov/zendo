@@ -25,7 +25,6 @@ impl Msg {
             Msg::Wrote { .. } => "Wrote",
             Msg::Status(_) => "Status",
             Msg::WatchLimit(_) => "WatchLimit",
-            Msg::NotePlaced { .. } => "NotePlaced",
             Msg::WasRead { .. } => "WasRead",
             Msg::LinkOpen(_) => "LinkOpen",
             Msg::StateLoaded(_) => "StateLoaded",

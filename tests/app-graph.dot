@@ -7498,6 +7498,9 @@ digraph app {
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::At" [label="uses"];
+  "core::docs::backups::fn" -> "core::writes::msg::News" [label="uses"];
+  "core::docs::backups::fn" -> "core::writes::msg::Msg" [label="uses"];
+  "core::docs::backups::fn" -> "core::writes::msg::Out" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::conflicts::Cmd" [label="has"];
   "core::docs::cmd::Cmd" -> "core::conflicts::Cmd" [label="uses"];
@@ -11060,10 +11063,10 @@ digraph app {
   "runtime::perform_backup::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "runtime::perform_backup::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
+  "runtime::perform_backup::fn" -> "core::writes::msg::News" [label="uses"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::perform_backup::fn" -> "runtime::perform::fn" [label="uses"];
-  "runtime::perform_backup::fn" -> "text::windows::fn" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::board_link::cmd::Cmd" [label="uses"];
@@ -11518,7 +11521,6 @@ digraph app {
   "runtime::writer::Queue" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::writer::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::writer::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::writer::fn" -> "core::conflicts::News" [label="uses"];
   "runtime::writer::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::writer::fn" -> "core::docs::News" [label="uses"];
   "runtime::writer::fn" -> "core::writes::msg::Cmd" [label="uses"];

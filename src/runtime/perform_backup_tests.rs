@@ -146,10 +146,10 @@ fn a_choice_over_a_changed_file_changes_nothing() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
 
-// WRITE-26: a write of a file whose backup waits writes nothing, and tells the two files: it does
-// not fail.
+// WRITE-26, COMP-6: a write of a file whose backup waits writes nothing, and tells the writes
+// that the backup waits: it does not fail. The backups look at the two files themselves.
 #[test]
-fn a_write_over_a_backup_that_waits_tells_the_versions() {
+fn a_write_over_a_backup_that_waits_tells_the_writes() {
     let (path, context) = file("write-waits");
     fs::write(backup(&path), "zendo\n").unwrap();
     let write = Cmd::docs(writes::Cmd::Write {
@@ -160,12 +160,8 @@ fn a_write_over_a_backup_that_waits_tells_the_versions() {
         new: false,
     });
     let answers = perform(write, &context);
-    let both = Found::Both(Versions {
-        file: text("outside\n"),
-        backup: text("zendo\n"),
-    });
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Conflicts(conflicts::News::Found { found, .. }))] if *found == both),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Waits { path: p }))] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");

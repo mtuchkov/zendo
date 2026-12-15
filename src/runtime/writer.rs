@@ -12,7 +12,7 @@ use std::time::Instant;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::app::{Cmd, Msg};
-use crate::core::{conflicts, docs, writes};
+use crate::core::{docs, writes};
 use std::thread::Builder;
 
 /// Does one write and gives its answers.
@@ -274,7 +274,7 @@ fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
         None if answers.iter().any(|msg| {
             matches!(
                 msg,
-                Msg::Docs(docs::News::Conflicts(conflicts::News::Found { .. }))
+                Msg::Docs(docs::News::Writes(writes::News::Waits { .. }))
             )
         }) =>
         {

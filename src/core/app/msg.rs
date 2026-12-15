@@ -53,11 +53,6 @@ pub enum Msg {
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
     WatchLimit(watch_limit::Msg),
-    /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
-    NotePlaced {
-        asked: PathBuf,
-        at: PathBuf,
-    },
     /// An answer of the runtime to the search of a link, which the root passes on to it (COMP-5,
     /// COMP-6): what the link at a cursor opens (LINK-3, TICKET-1), and whether the program of the
     /// system took a web address (LINK-4, LINK-12).

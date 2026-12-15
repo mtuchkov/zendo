@@ -39,6 +39,12 @@ pub enum News {
     /// The file `path` holds `disk`, which no request of the model made: the write did not run
     /// (WRITE-10, WRITE-12).
     Outside { path: PathBuf, disk: String },
+    /// A new note did not take the file `asked` that is there: the runtime wrote it to `at`, the
+    /// next free name beside it (NOTE-35).
+    Placed { asked: PathBuf, at: PathBuf },
+    /// The write of `path` met a backup that waits for the choice of the user: nothing is written
+    /// (WRITE-26).
+    Waits { path: PathBuf },
 }
 
 /// A message of the writes.
@@ -125,6 +131,11 @@ pub enum Out {
         body: Shared,
         base: Option<Shared>,
     },
+    /// The runtime gave a new note the file `at` in place of `asked`: the document follows the
+    /// file (NOTE-35).
+    Placed { asked: PathBuf, at: PathBuf },
+    /// A write of `path` met a backup that waits: the backups look at the two files (WRITE-26).
+    BackupWaits(PathBuf),
 }
 
 impl Writes {
@@ -213,6 +224,8 @@ impl Writes {
                     .into_iter()
                     .collect()
             }
+            News::Placed { asked, at } => vec![Out::Placed { asked, at }],
+            News::Waits { path } => vec![Out::BackupWaits(path)],
         }
     }
 }

@@ -194,6 +194,9 @@ pub enum Msg {
     /// What a save of a large document found at the file `path` and its backup that waits
     /// (WRITE-26, A6W-110).
     Waits { path: PathBuf, found: Found },
+    /// A write of `path` met a backup that waits: its writes wait, and the backups look at the two
+    /// files (WRITE-26).
+    Look(PathBuf),
     /// What the runtime tells of a command of the backups (COMP-6).
     News(News),
     /// The answer of the user to the question that shows: a side, or later.
@@ -270,6 +273,11 @@ impl Conflicts {
                 ]
             }
             Msg::Seen(seen) => self.seen(seen),
+            Msg::Look(path) => {
+                self.waiting.entry(path.clone()).or_default();
+                self.asked.insert(path.clone());
+                vec![Out::Ask(Cmd::Look { path: path.clone() }), Out::Hold(path)]
+            }
             Msg::Waits { path, found } | Msg::News(News::Found { path, found }) => {
                 self.found(path, found)
             }

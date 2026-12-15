@@ -153,6 +153,31 @@ fn the_runtime_forgets_a_move_when_the_model_follows_it() {
     }
 }
 
+// COMP-6, COMP-3, NOTE-35: the runtime tells the writes that a new note took the next free name;
+// the writes tell it up to the root, which makes the document follow the file, tells the user,
+// and says to the runtime that the model follows the new name.
+#[test]
+fn a_placed_note_is_news_of_the_writes_that_the_root_follows() {
+    let mut app = tests::app();
+    let (asked, at) = (
+        PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
+        PathBuf::from("/r/docs/notes/2026-11-20-a-2.md"),
+    );
+    let placed = writes::News::Placed {
+        asked: asked.clone(),
+        at,
+    };
+    let commands = step::update(&mut app, Msg::docs(placed), testing::now());
+    assert!(
+        commands
+            .iter()
+            .any(|c| matches!(c, Cmd::NoteFollowed { asked: a } if *a == asked)),
+        "{commands:?}"
+    );
+    let said = app.status.view().said.unwrap_or_default();
+    assert!(said.contains("saved as"), "{said}");
+}
+
 // COMP-3: the file `notes/a.md` is deleted: the library tells its parent, the root gives the
 // agent group the message to drop the thread of the file, and the chat has no thread of it.
 #[test]

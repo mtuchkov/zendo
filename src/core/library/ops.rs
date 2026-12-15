@@ -205,7 +205,7 @@ impl Library {
         let base = format!("{}-{slug}", date.format("%Y-%m-%d"));
         // The model knows the notes that it loaded. A file that it does not know, of a
         // worktree or of another program, can have the name: the runtime then gives the new
-        // note the next free name (`Msg::NotePlaced`).
+        // note the next free name (`writes::News::Placed`).
         let taken = |path: &Path| self.notes().iter().any(|n| n.path == path) || known(path);
         let names = iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
         names
