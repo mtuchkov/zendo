@@ -432,7 +432,11 @@ changed() {
 	if [ "$now" = "$before" ] || printf '%s\n' "$before" | grep -qxF -- "$now"; then
 		return 0
 	fi
-	listed=$(printf '%s\n' "$before" | awk 'NF' | paste -s -d '|' - | sed 's/|/ or /g')
+	listed=$(printf '%s\n' "$before" | awk '
+		{ e = $0 == "" ? "none" : $0 }
+		!(e in seen) { seen[e] = 1; s = s (n++ ? " or " : "") e }
+		END { print s }
+	')
 	admit "$1" "$2" "has the end ${now:-none}, and the base has ${listed:-none}" "$(latest_date "$before")"
 }
 

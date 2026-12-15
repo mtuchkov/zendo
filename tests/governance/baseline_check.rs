@@ -853,10 +853,16 @@ fn a_renamed_table_keeps_the_end_of_its_own_name_only() {
 
 #[test]
 fn two_merged_tables_keep_the_ends_of_both() {
-    // Issues #227 and #293: a table that takes the place of two tables of the base keeps the end
-    // of either, and a new date comes after the dates of both.
+    // Issues #227 and #293: a table that takes the place of several tables of the base keeps the
+    // end of any of them, and a new date comes after the latest of their dates, also when that
+    // date is not in the first of them.
+    let table =
+        |name: &str, end: &str| format!("\n[{name}]\n\"y::P\" = {{ reason = \"r\", {end} }}\n");
     let base = format!(
-        "{GRAPH}\n[o1]\n\"y::P\" = {{ reason = \"r\", by_design = \"2026-01-08\" }}\n\n[o2]\n\"y::P\" = {{ reason = \"r\", issue = 2 }}\n"
+        "{GRAPH}{}{}{}",
+        table("o1", "by_design = \"2026-01-03\""),
+        table("o2", "by_design = \"2026-01-08\""),
+        table("o3", "issue = 2")
     );
     let extra = [("tests/graph-baseline.toml", base.as_str())];
     let dir = repo_on("merged-tables", &extra, Some("2026-01-01T12:00:00Z"));
