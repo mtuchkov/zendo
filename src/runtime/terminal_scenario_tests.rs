@@ -499,9 +499,12 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 ///   same number and differ in their text, such as a `LookAtDisk` that names only the unknown
 ///   branches and a subscription of the same number that names all of them.
 /// - No look tells after a look with a higher number: a fact with a lower number does not go
-///   (`tell_disk`). It fails where two looks of the core are in flight, each on its own thread, and
-///   the later one tells first. The scenarios hold it: the start asks one `LookAtDisk`, and the
-///   events ask none.
+///   (`tell_disk`). It fails, for example, where two looks of the core are in flight, each on its
+///   own thread, and the later one tells first, or where a look of the source still holds the
+///   number of the last subscription when a newer look of the core tells first. The scenarios hold
+///   it: a start asks at most one `LookAtDisk`, in a step before the first subscription to the
+///   disk, so the source looks with the same number, and the events ask none. The start of the
+///   events scenario asks none: the look of `init` goes with the commands that `tests::app` drops.
 fn looks_of(did: &[Did]) -> usize {
     let subs = did.iter().filter_map(|did| {
         if let Did::Subs(subs) = did {
