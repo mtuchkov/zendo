@@ -59,6 +59,8 @@ mod tips;
 mod watch_limit;
 pub use thread_chips::{chip_spans_at, chip_styles};
 mod tree;
+mod tree_head;
+mod tree_rows;
 mod tree_strip;
 mod write;
 
