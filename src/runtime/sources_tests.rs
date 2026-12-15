@@ -357,6 +357,38 @@ fn a_fact_of_the_disk_goes_to_the_core_once() {
     );
 }
 
+// SUB-3, TICKET-1: the source told the fact of the newer look 2 first, as after an event of a
+// folder; the older look 1 of the core, which came late, sends nothing, since the core drops an
+// answer older than one that it has, and the look 2 of the core finds its fact told: the core gets
+// one fact, not three.
+#[test]
+fn an_older_look_of_the_core_tells_nothing_after_a_newer_fact() {
+    let (sink, mut inbox) = mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    (sources.look, sources.disk_every) = (numbered, WITHIN * 4);
+    let held = sources.hold_looks();
+    let newer = Look {
+        number: 2,
+        ..Look::default()
+    };
+    sources.sync(&[Sub::Disk(newer.clone())], &mut Record::default());
+    assert_eq!(
+        number_of(next(&mut inbox, WITHIN)),
+        Some(2),
+        "the source tells the newer fact first"
+    );
+    sources.look_now(Look {
+        number: 1,
+        ..Look::default()
+    });
+    held.open();
+    assert_eq!(held.sent(1), [false], "the older look comes too late");
+    sources.look_now(newer);
+    assert_eq!(held.sent(2), [false, false], "the newer fact went already");
+    sources.sync(&[], &mut Record::default());
+    assert!(all(&mut inbox).is_empty(), "one fact of the disk");
+}
+
 /// The messages that wait in the inbox now.
 fn all(inbox: &mut UnboundedReceiver<Msg>) -> Vec<Msg> {
     iter::from_fn(|| inbox.try_recv().ok()).collect()

@@ -189,15 +189,21 @@ fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&T
     }
 }
 
-/// One look: its fact goes to the core when it is not the last fact that went. A look of the core
-/// has a new number, so its fact goes also when the disk did not change; the fact of a look of the
-/// same number that the source told already, as a subscription that looked first, does not go
-/// again: the core has its answer, and a second one would wake the loop for nothing (SUB-3,
-/// TICKET-1). True when it went.
+/// One look, of the source or of the core: its fact goes to the core when no fact went yet, or
+/// when it differs from the last fact that went and its number is not below the number of that
+/// fact (SUB-3, TICKET-1). True when it went.
+///
+/// - A look of the core has a new number, so its fact goes also when the disk did not change.
+/// - A fact equal to the last one, with its number, does not go again: the core has that answer,
+///   as when a subscription to the look of the core looked first.
+/// - A fact with a lower number does not go: the facts go under the lock, in the order of the
+///   queue, so the core has the newer one already and drops the older one (`number < looked`).
+///
+/// A second fact would only wake the loop.
 fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(&Look) -> Seen)) -> bool {
     let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
     let seen = does(look);
-    let tells = last.as_ref() != Some(&seen);
+    let tells = last.as_ref().is_none_or(|last| seen != *last && seen.number >= last.number);
     if tells {
         *last = Some(seen.clone());
         let _ = sink.send(Msg::docs(library::News::Seen(Box::new(seen))));

@@ -234,10 +234,14 @@ fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
     answers
 }
 
-/// The look at the disk of a test: the facts never change, so the source tells them once.
+/// The look at the disk of a test: the facts never change but for the number of the look, so the
+/// source tells them once for each look.
 fn look(look: &disk::Look) -> disk::Seen {
     lock(&CALLS).push(format!("look {look:?}"));
-    disk::Seen::default()
+    disk::Seen {
+        number: look.number,
+        ..Default::default()
+    }
 }
 
 /// The walk of the find panel of a test: it finds no file.
@@ -401,17 +405,14 @@ async fn each_event_becomes_one_message() {
     one("the answer of the load", &|_, msg| {
         msg.starts_with("Docs(Library(Loaded")
     });
-    let looks = asked_of(&did)
-        .iter()
-        .filter(|cmd| cmd.starts_with("Docs(Library(LookAtDisk"))
-        .count();
     assert_eq!(
         updates
             .iter()
             .filter(|(_, msg)| msg.starts_with("Docs(Library(Seen("))
             .count(),
-        1 + looks,
-        "the source tells its facts once, and each look of the core once: {updates:#?}"
+        looks_of(&did),
+        "one fact of the disk for each look of the record, of the source and of the core: \
+         {updates:#?}"
     );
     // One timer after the last input of the burst. On a loaded machine the loop can take the
     // inputs in two cycles, with the timer of the first part between them, but never a timer
@@ -487,6 +488,11 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 /// the core, each once. A fact goes to the core only when it is new (SUB-3, TICKET-1): a
 /// subscription to the look that a `LookAtDisk` asked for, as the first full step of the start
 /// asks, tells its fact once, whichever of the two looks first.
+///
+/// The count assumes that two looks with different texts give different facts. It fails where
+/// two looks differ only in a part that the fact does not show: the same number with other
+/// `sessions`, other `exist` paths that are all there, or another `root`. The record then has
+/// fewer facts than looks, and the check names it.
 fn looks_of(did: &[Did]) -> usize {
     let subs = did.iter().filter_map(|did| {
         if let Did::Subs(subs) = did {
@@ -542,7 +548,8 @@ fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str]))
         assert_eq!(
             seen_in(&got),
             looks,
-            "one fact of the disk for each look of the start"
+            "one fact of the disk for each look of the start: {}",
+            record_so_far()
         );
     }
     settled
