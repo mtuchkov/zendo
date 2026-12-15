@@ -6,7 +6,8 @@ sources:
   - "The user, 2026-11-18: end a command when the terminal is free and quiet for 300 ms; load no script into the shell."
   - "auditd on the machine of the user, 2026-11-18 15:41:29 and 21:27:29: falcon-sensor-bpf sent SIGKILL to zendo and to the zsh that zendo had just started."
   - "herdr ee5bfb5: starts the shell of a pane as it is, and reads the foreground process group from /proc."
-  - "../../zendo/terminal/terminal-output.md (TERM-26, TERM-27, TERM-34, TERM-77)"
+  - "../../zendo/terminal/terminal-output.md (TERM-26, TERM-27)"
+  - "../../zendo/terminal/terminal-command-end.md (TERM-34, TERM-77)"
 ---
 
 # 0018 The shells of the terminals start as they are

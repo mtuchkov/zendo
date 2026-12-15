@@ -5,7 +5,7 @@ revision: "3"
 date: "2026-11-19"
 parent: "zendo.md"
 prev: "notes-list.md"
-next: "float.md"
+next: "note-to-spec-float.md"
 level: "turn a note into specifications: the buttons, the key, the session that gets the task, and the task"
 note: "Draft of the request of the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2, asked and approved by the user on 2026-11-19: the button in the float (SPEC-6 to SPEC-8), the task goes to the free agent session with the lowest id (SPEC-1, SPEC-9), else into the chat input of the active session with `/new` (SPEC-10). SPEC-6 to SPEC-10 are new identifiers that the user approved. Revision 3, from the decisions of the user of 2026-11-19 after the code review: the task goes at the click with the name that the file has, and a title that comes later goes into the note, does not rename the file, and changes nothing else (SPEC-7). SPEC-11 and SPEC-12 are new identifiers for behavior that no requirement covered. The user approved revision 3 and the new identifiers on 2026-11-19, and answered the open point: the note pane shows the note of the user, also in a session with a checkout of its own (SPEC-11). On 2026-12-01 the text of SPEC-1 and 3 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
@@ -18,20 +18,14 @@ date of the note, in the note pane or in the [float](float.md) of a new note, or
 zendo gives the task to an agent session and shows its chat, so the user sees the plan and the
 edits, and can stop the turn with `esc`.
 
-**Which session.** The task goes to a free agent session: one with no session ID (CLAUDE-40) and an
-empty chat input (CLAUDE-43). The one with the lowest id gets it, so session 0, in the main checkout,
-comes first; a session 1 to 4 makes the edits in its worktree ([zendo session](zendo-session.md)).
-The task names the file of the note where the user wrote it, and the note pane shows that file,
-also in a session with a checkout of its own. When no session is free, zendo puts
-`/new` and the task into the chat input of the active session and sends nothing: `enter` starts a
-new thread with the task ([Chat history](chat-history.md)), and the user can delete `/new` to send
-it into the current thread. The instructions are a chip of that line, so they go only with it.
+**Which session.** The free agent session with the lowest id gets the task (SPEC-9), so session 0,
+in the main checkout, comes first; a session 1 to 4 makes the edits in its worktree
+([zendo session](zendo-session.md)). The note pane shows the file of the note where the user wrote
+it (SPEC-11). When no session is free, `enter` on `/new` and the task starts a new thread
+([Chat history](chat-history.md)), and the user can delete `/new` to send it into the current
+thread. The instructions are a chip of that line, so they go only with it.
 
-**From the float.** `[ → spec ]` in the float saves the note, closes the float, opens the note in the
-note pane, and sends the task at the click, with the name that the file has. When the name model
-titles the note later ([Title of a new note](float-title.md)), the title goes in only when the note
-has none, the file keeps its name, and nothing else changes (User, 2026-11-19). A note that has no
-file yet shows no button.
+**From the float.** See [Note to spec from the float](note-to-spec-float.md).
 
 The agent decides how: for each topic of the note it updates the specification that covers it, or
 writes a new one, with the plan first and the rules of the repository; the note stays as it is. The
@@ -94,15 +88,12 @@ program. The notes list is in [Notes list and search](notes-list.md).
 | SPEC-3 | Unwanted   | If the open file is not a note of the notes folder, then the system shall show no `[ → spec ]` button and send no task for the action `read.to_spec`. | Design |
 | SPEC-4 | Ubiquitous | The system shall have the agent keep the note unchanged, follow the rules of the repository, and write new documents as drafts. | Design |
 | SPEC-5 | Unwanted   | If the chat answers already when the user asks for a spec, then the system shall queue the task as every question. | Design |
-| SPEC-7 | Event      | When the name model titles a note (FLOAT-19) after the note went to spec, the system shall put the title into the note only when the note has no title, keep the name of the file, and change no other state: not the open document, the agent session or the mode. | User, 2026-11-19 |
-| SPEC-8 | Unwanted   | If the note in the float has no file yet, then the system shall show no `[ → spec ]` button in the float. | User, 2026-11-19 |
 | SPEC-9 | Ubiquitous | The system shall count an agent session as free while it has no session ID (CLAUDE-40) and its chat input is empty (CLAUDE-43). | User, 2026-11-19 |
 | SPEC-11 | Event     | When the system sends the task to a free agent session, the system shall name and attach the file of the note where the user wrote it, and show that file in the note pane until another document opens, also when that session has a checkout of its own (an exception to FILES-38 and FILES-40). | Design; User, 2026-11-19 |
 | SPEC-12 | Unwanted  | If no agent session is free and Claude Code runs in the active agent session, then the system shall put no task into the chat input and shall say that the session is open in Claude Code. | Design |
 
-Tests that verify detailed requirements: `a_late_title_changes_only_the_note`,
-`a_late_title_goes_into_the_open_editor`, `a_note_that_goes_to_spec_after_esc_keeps_its_name` and
-`a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec` (SPEC-7);
-`the_float_over_a_full_screen_session_shows_the_note` (SPEC-6);
+SPEC-7 and SPEC-8, on the float, are in [Note to spec from the float](note-to-spec-float.md).
+
+Tests that verify detailed requirements: `the_float_over_a_full_screen_session_shows_the_note` (SPEC-6);
 `enter_sends_the_task_of_the_input_to_a_new_thread` (SPEC-10); `the_task_names_the_note_where_it_is`
 (SPEC-11); `no_task_goes_into_the_input_of_a_claude_code_session` (SPEC-12).

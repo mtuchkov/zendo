@@ -1,0 +1,39 @@
+---
+status: "draft"
+revision: "1"
+date: "2026-12-15"
+parent: "zendo.md"
+prev: "attention.md"
+next: "attention-sound.md"
+level: "what calls the user back when the answer of a fork or its turn in its terminal ends"
+note: "Split from attention.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged. ATTN-13 comes from the decision of the user on 2026-12-13 (issue #252), and waits for the review of the user."
+---
+
+# Attention for forks
+
+When a turn ends, what the user sees, and what rings and blinks, are in [Attention](attention.md).
+This document states the turns of a [fork](forks.md).
+
+**Forks.** The end of the answer of a fork is no turn of ATTN-1 and ATTN-2: it rings nothing. Its
+turn in its terminal (FORK-20) is a turn of that terminal: the bell follows the terminal (ATTN-1),
+also while the tab of the fork is open, and the blink follows whether the user sees the fork
+(ATTN-13), in place of ATTN-2. When the user sees a fork is in [Attention](attention.md), under
+**Seen**.
+
+## Architecturally significant requirements
+
+| ID     | Pattern  | Requirement | Source |
+| ------ | -------- | ----------- | ------ |
+| ATTN-13 | Event   | When the answer of a fork, or its turn in its terminal, ends while the user does not see the fork, the system shall blink the button of its parent agent session while the chat of the parent is not on the screen, and the tab of the fork while it is, until the user sees the fork or the fork closes. | User, 2026-12-13 |
+
+### Acceptance tests
+
+The tests are in `tests/sessions_term/attention.rs`.
+
+**`the_end_of_a_fork_blinks_its_parent_and_then_its_tab`** (unit test of the frame; verifies ATTN-13)
+
+- Given fork `0-0` of agent session 1, and the chat on agent session 2.
+- When its answer ends, the user chooses agent session 1, and then the tab of `0-0`.
+- Then `F6` blinks, then the tab of `0-0`, and then nothing.
+
+Test of a detailed case: `a_closed_fork_ends_its_blink` (ATTN-13).

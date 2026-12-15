@@ -28,7 +28,7 @@ MCP server `zendo`. The instructions of the server name the id and carry the rul
 in XML tags, so the agent has them at the start without a tool call. The tool `session` returns the
 same id. The tool `command_result` gives the output of the commands that the user watches for the
 session, and the tool `end_watch` ends a watch ([Watched commands](terminal/terminal-watch.md),
-TERM-59, TERM-71). The text of the instructions is part of the zendo program. Only sessions that zendo runs
+TERM-71; [What the agent gets](terminal/terminal-watch-agent.md), TERM-59). The text of the instructions is part of the zendo program. Only sessions that zendo runs
 get it. The tools of the [message board](board.md) let the sessions send work and messages to each
 other.
 

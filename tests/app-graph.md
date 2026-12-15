@@ -17,7 +17,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_flat_messages` | 28 |
 | `tea_components_without_alone_test` | 5 |
 | `tea_runtime_past_update` | 38 |
-| `governance_exceptions` | 107 |
+| `governance_exceptions` | 105 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -4055,8 +4055,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `numbers.model_changers` (issue 160)
 - `numbers.parent_doors` (issue 188)
 - `numbers.test_arrange` (issue 160)
-- `numbers.documents_over_limit` (issue 238)
-- `numbers.patterns_wrong` (issue 238)
 - `numbers.graph_core_cross_edges` (issue 187)
 - `numbers.graph_core_to_io` (issue 188)
 - `numbers.graph_cross_edges` (by design 2026-12-13)

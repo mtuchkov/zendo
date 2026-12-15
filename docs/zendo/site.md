@@ -4,7 +4,7 @@ revision: "1"
 date: "2026-11-13"
 parent: "zendo.md"
 prev: "cli/cli.md"
-next: "lofi.md"
+next: "site-demo.md"
 level: "what a visitor of the landing page sees, hears and does, and the decisions of the user that shaped it"
 note: "Draft from the requests of the user on 2026-11-13, after site/index.html was built. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
 ---
@@ -78,14 +78,9 @@ spec and the agent chat. When the visitor does nothing, the page shows how `a` w
 | UI-6     | Event      | When the visitor presses `a`, the page shall open the agent chat beside the content in a wide window and below it in a narrow window. | User, 2026-11-13 |
 | UI-7     | Event      | When the visitor presses `a` with selected text, the chat shall quote the selection. | Design |
 | UI-8     | Event      | When the visitor presses `esc`, the page shall close the chat, and at the next `esc` the document. | Design |
-| DEMO-1   | State      | While the visitor does nothing, the page shall from time to time select "See it in action", press `a`, ask "how?", and let the agent answer with the install command. | User, 2026-11-13 |
-| DEMO-2   | Event      | When the visitor clicks "See it in action", the page shall run the demo at once. | Design |
-| DEMO-3   | Unwanted   | If the chat of the demo is open, then a move of the mouse shall not close it or stop the answer. | User, 2026-11-13 |
-| DEMO-4   | Event      | When the visitor started the demo, the chat shall stay open until the visitor closes it. | User, 2026-11-13 |
-| MUSIC-1  | Ubiquitous | The music shall be on by default, and it shall start at the first click, touch or key that the browser allows. | User, 2026-11-13 |
-| MUSIC-2  | Event      | When the visitor presses `m` or the music button, the page shall stop the music if it plays, and start it otherwise. | User, 2026-11-13 |
-| MUSIC-3  | Ubiquitous | The music shall play without breaks until the visitor stops it, also in a background tab. | User, 2026-11-13 |
-| MUSIC-4  | State      | While the music plays, the caret shall blink on the beat and a drop shall fall beside a stone on each bar. | User, 2026-11-13 |
+
+The requirements of the demo (DEMO) and of the music (MUSIC) are in
+[Demo and music of the landing page](site-demo.md).
 
 ## Open points
 
@@ -93,5 +88,4 @@ spec and the agent chat. When the visitor does nothing, the page shows how `a` w
 | ------------- | ------- | ----------- |
 | Which host serves `site/`: GitHub Pages from a workflow, or another host? | SITE-1 | User |
 | Does the page get a CC0 track in `site/lofi.mp3`, and which one? | SITE-5 | User |
-| Should a hint tell the visitor that a click starts the music? | MUSIC-1 | User |
 | No test in `cargo test` covers the page. Is a browser check in CI enough? | SITE-1 to SITE-6 | User |

@@ -13,24 +13,21 @@ note: "Draft from the request of the user on 2026-11-17. Revision 2 takes the an
 # Change a key
 
 The user changes the key of one action in place, from the status bar or the help. See
-[Keys, hints and help](keymap.md), [Keymap check and wizard](../cli/keymap-wizard.md),
+[Keymap](keymap.md), [Keymap wizard](../cli/keymap-wizard.md),
 [Key hints](key-hints.md), [ADR 0013](../../architecture/decisions/0013-key-hints-from-a-light-model.md) and [Tips](../tips.md).
 
-**The float.** A click on a key in the status bar or in the help makes that key a button. A click
-on the button opens a small float with the action, its pane and its keys; a double click does both.
-When the focus moves, the button turns back into text. Every key of the keymap can change, except
-`esc`: the escape actions keep it, and no action gets it.
+**The float.** A click on a key in the status bar or the help makes it a button until the focus
+moves; a click on the button opens a small float with the action, its pane and its keys. A double
+click does both. Every key can change but `esc`: the escape actions keep it, and no action gets it.
 
-The float has three choices: `[replace]` (the default), `[add]` and `[remove]`. It says that the
-hints and the help show the first key of the action; an added key goes first. The float takes the
-next key: `esc` closes it. A free key replaces the old key or joins the keys of the action; zendo
-writes and applies the keymap at once and says what it changed. A key that clashes changes nothing,
-and the float shows the clash and waits. A key clashes under the rules of WIZARD-10: another action
-of the pane or of the global pane has it, or it has no modifier where the user types text.
+The float has three choices: `[replace]` (the default), `[add]` and `[remove]`. An added key goes
+first, and the float says that the hints and the help show the first key. The float takes the next
+key; `esc` closes it. A free key replaces the old key or joins the keys of the action; zendo writes
+and applies the keymap at once and says what it changed. A key that clashes changes nothing: the
+float shows the clash and waits. A key clashes under WIZARD-10: another action of the pane or of
+the global pane has it, or it has no modifier where the user types text.
 
-**Suggestions.** On a clash, a light model suggests free keys: see [Key hints](key-hints.md).
-
-The tip menu tells the user about the float: see [Tips](../tips.md).
+On a clash, a light model suggests free keys; the tip menu tells the user about the float.
 
 ## Architecturally significant requirements
 
@@ -90,7 +87,7 @@ in [Key hints](key-hints.md))
 
 Retired in revision 2: REKEY-8 (a key path in the help), because the user wants only a click.
 Retired in revision 4: REKEY-19 to REKEY-24, moved to [Tips](../tips.md) as TIPS-1 to TIPS-6.
-Retired in revision 6: REKEY-17 and REKEY-18, because each had two meanings in the drafts (a new
-keymap file, the failed write, `esc`); they are REKEY-16, REKEY-27 and REKEY-28 now. REKEY-19 also
-had two meanings (the message of a change, now in REKEY-2, and the tip menu).
+Retired in revision 6: REKEY-17 and REKEY-18, which had two meanings in the drafts (a new keymap
+file, the failed write, `esc`): REKEY-16, REKEY-27 and REKEY-28 now. REKEY-19 also had two: the
+message of a change (REKEY-2) and the tip menu.
 Retired identifiers are never reused.
