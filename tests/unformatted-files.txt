@@ -35,13 +35,6 @@ src/bin/zendo-mock-lsp/main.rs
 src/bin/zendo-mock-lsp/mock.rs
 src/bin/zendo-mock-lsp/script.rs
 src/bin/zendo-mock-panic/main.rs
-src/board/beats.rs
-src/board/compact.rs
-src/board/compact_tests.rs
-src/board/deliver.rs
-src/board/events.rs
-src/board/mod_tests.rs
-src/board/schema.rs
 src/board/state.rs
 src/board/state_posts.rs
 src/board/state_tests.rs
@@ -326,9 +319,6 @@ src/docs/tree/scan.rs
 src/docs/tree/sections.rs
 src/docs/tree/shown.rs
 src/docs/tree/worktree.rs
-src/keys/pane.rs
-src/keys/resolve.rs
-src/keys/seq.rs
 src/lib.rs
 src/lsp/answers.rs
 src/lsp/answers_tests.rs
