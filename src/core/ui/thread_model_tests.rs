@@ -615,8 +615,9 @@ fn a_view_away_from_the_end_keeps_its_text_when_an_item_comes_before_the_first()
     assert_eq!(screen_text(&term), before, "the screen");
 }
 
-/// A chat whose turn runs: a read that runs, a queued question, and a command line that works.
-fn running_turn_app() -> (App, At) {
+/// A chat whose turn runs: a read that runs, a queued question, and a command line that works;
+/// with the key of its thread.
+fn running_turn_app() -> (App, At, String) {
     let (mut app, at) = chat_app();
     // A chat pane that is wide enough for the whole row of the status.
     app.state
@@ -669,7 +670,7 @@ fn running_turn_app() -> (App, At) {
         at.instant,
     );
     step::update(&mut app, app::Msg::Tick, at);
-    (app, at)
+    (app, at, k)
 }
 
 // VIEW-1, VIEW-8, MODEL-7, KEYMAP-11: with a turn that runs, a step that runs, a queue and a Claude
@@ -679,8 +680,7 @@ fn running_turn_app() -> (App, At) {
 // the key of the keymap.
 #[test]
 fn a_draw_changes_nothing_with_a_running_turn() {
-    let (app, at) = running_turn_app();
-    let k = info::key(&app);
+    let (app, at, k) = running_turn_app();
     let state = |app: &App| {
         let view = app.agent.view();
         format!(

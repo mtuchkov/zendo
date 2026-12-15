@@ -74,24 +74,22 @@ impl Key {
     fn take_modifiers<'a>(&mut self, mut rest: &'a str) -> &'a str {
         loop {
             let lower = rest.to_ascii_lowercase();
-            let (strip, flag) = if lower.starts_with("ctrl-") {
-                (5, 0)
-            } else if lower.starts_with("alt-") {
-                (4, 1)
-            } else if lower.starts_with("shift-") {
-                (6, 2)
-            } else {
+            let mut flags = [
+                ("ctrl-", &mut self.ctrl),
+                ("alt-", &mut self.alt),
+                ("shift-", &mut self.shift),
+            ];
+            let Some((prefix, flag)) = flags
+                .iter_mut()
+                .find(|(prefix, _)| lower.starts_with(prefix))
+            else {
                 break;
             };
-            if rest.len() == strip {
+            if rest.len() == prefix.len() {
                 break; // "ctrl-" alone: not a modifier
             }
-            match flag {
-                0 => self.ctrl = true,
-                1 => self.alt = true,
-                _ => self.shift = true,
-            }
-            rest = &rest[strip..];
+            **flag = true;
+            rest = &rest[prefix.len()..];
         }
         rest
     }

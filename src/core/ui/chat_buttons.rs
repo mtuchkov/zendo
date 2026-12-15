@@ -1,6 +1,5 @@
 //! The buttons of the agent sessions in the chat pane: in a row over the header, or on the right
 //! edge.
-use super::chat::shown_session;
 use super::{
     App, Cache, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr, agent_bg,
     agent_label, button_label, pulse_bg,
@@ -45,13 +44,14 @@ pub(super) fn agent_row(app: &App, room: usize) -> Option<Vec<String>> {
 }
 
 /// The style of the button of agent session `n`: session 0 always in the third accent; of the
-/// others, the one that the chat shows in the accent color, the rest in the second accent.
-fn agent_style(app: &App, t: &Theme, n: usize, now: app::At) -> Style {
+/// others, the session `shown` that the chat shows in the accent color, the rest in the second
+/// accent.
+fn agent_style(app: &App, t: &Theme, (n, shown): (usize, usize), now: app::At) -> Style {
     let bg = pulse_bg(
         app,
         t,
         n,
-        if n != 0 && n == shown_session(app) {
+        if n != 0 && n == shown {
             t.acc
         } else {
             agent_bg(t, n)
@@ -61,15 +61,15 @@ fn agent_style(app: &App, t: &Theme, n: usize, now: app::At) -> Style {
     Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)
 }
 
-/// The buttons of the agent sessions in one row above the header (CLAUDE-32). Returns the rows
-/// that it takes.
+/// The buttons of the agent sessions in one row above the header (CLAUDE-32); `shown`: the
+/// session that the chat shows. Returns the rows that it takes.
 pub(super) fn draw_agent_row(
     f: &mut Frame,
     app: &App,
     fr: &mut Cache,
     t: &Theme,
     labels: Vec<String>,
-    row: Rect,
+    (row, shown): (Rect, usize),
 ) -> u16 {
     let mut x = row.x;
     for (n, text) in labels.into_iter().enumerate() {
@@ -79,7 +79,10 @@ pub(super) fn draw_agent_row(
             ..row
         };
         f.render_widget(
-            Paragraph::new(Line::styled(text, agent_style(app, t, n, fr.now()))),
+            Paragraph::new(Line::styled(
+                text,
+                agent_style(app, t, (n, shown), fr.now()),
+            )),
             r,
         );
         fr.session_buttons.push((r, n));
@@ -90,13 +93,13 @@ pub(super) fn draw_agent_row(
 
 /// The buttons of the agent sessions on the right edge, one under the other, with their keys and
 /// the marks of the states: when the row does not fit (CLAUDE-32, NAMES-8). They take no row of
-/// the chat.
+/// the chat. `shown`: the session that the chat shows.
 pub(super) fn draw_agent_column(
     f: &mut Frame,
     app: &App,
     fr: &mut Cache,
     t: &Theme,
-    area: Rect,
+    (area, shown): (Rect, usize),
 ) -> u16 {
     let w = area.width as usize;
     for (y, n) in (0..app::SESSIONS)
@@ -112,7 +115,7 @@ pub(super) fn draw_agent_column(
         f.render_widget(
             Paragraph::new(Line::styled(
                 format!("{label:^w$}"),
-                agent_style(app, t, n, fr.now()),
+                agent_style(app, t, (n, shown), fr.now()),
             )),
             r,
         );

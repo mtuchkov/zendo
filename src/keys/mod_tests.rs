@@ -10,7 +10,7 @@ fn ev(code: KeyCode, m: KeyModifiers) -> KeyEvent {
 #[test]
 fn keys_parse_and_match_events() {
     let k = Keymap::defaults();
-    let (none, shift, ctrl, alt) = (
+    let (no, sh, ctrl, alt) = (
         KeyModifiers::NONE,
         KeyModifiers::SHIFT,
         KeyModifiers::CONTROL,
@@ -18,31 +18,36 @@ fn keys_parse_and_match_events() {
     );
     let cs = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
     let cases = [
-        (Pane::Read, KeyCode::Char('J'), shift, Some("select_down")),
-        (Pane::Read, KeyCode::Char('J'), none, Some("select_down")),
-        (Pane::Read, KeyCode::Down, shift, Some("select_down")),
-        (Pane::Read, KeyCode::Char('+'), shift, Some("add_to_chat")),
+        (Pane::Read, KeyCode::Char('J'), sh, Some("select_down"), ""),
+        (Pane::Read, KeyCode::Char('J'), no, Some("select_down"), ""),
+        (Pane::Read, KeyCode::Down, sh, Some("select_down"), ""),
+        (Pane::Read, KeyCode::Char('+'), sh, Some("add_to_chat"), ""),
         // ctrl-b is bold in write; ctrl-shift-b is the tree in both modes.
-        (Pane::Write, KeyCode::Char('b'), ctrl, Some("bold")),
-        (Pane::Write, KeyCode::Char('B'), cs, Some("toggle_tree")),
-        (Pane::Read, KeyCode::Char('b'), cs, Some("toggle_tree")),
+        (Pane::Write, KeyCode::Char('b'), ctrl, Some("bold"), ""),
+        (Pane::Write, KeyCode::Char('B'), cs, Some("toggle_tree"), ""),
+        (Pane::Read, KeyCode::Char('b'), cs, Some("toggle_tree"), ""),
         // ctrl-shift-hjkl select in both modes.
-        (Pane::Read, KeyCode::Char('J'), cs, Some("select_down")),
-        (Pane::Write, KeyCode::Char('h'), cs, Some("select_left")),
-        (Pane::Write, KeyCode::Char('c'), ctrl, Some("copy")),
-        (Pane::Tree, KeyCode::Char('q'), ctrl, Some("quit")),
+        (Pane::Read, KeyCode::Char('J'), cs, Some("select_down"), ""),
+        (Pane::Write, KeyCode::Char('h'), cs, Some("select_left"), ""),
+        (Pane::Write, KeyCode::Char('c'), ctrl, Some("copy"), ""),
+        (Pane::Tree, KeyCode::Char('q'), ctrl, Some("quit"), ""),
         // ctrl-shift and an arrow selects a char, as ctrl-shift-h j k l; alt-shift and an arrow, a word.
-        (Pane::Write, KeyCode::Left, cs, Some("select_left")),
-        (Pane::Chat, KeyCode::Enter, alt, Some("send_now")),
-        (Pane::Chat, KeyCode::Enter, shift, Some("newline")),
-        // A letter in write mode is text.
-        (Pane::Write, KeyCode::Char('x'), none, None),
+        (Pane::Write, KeyCode::Left, cs, Some("select_left"), ""),
+        (Pane::Chat, KeyCode::Enter, alt, Some("send_now"), ""),
+        (Pane::Chat, KeyCode::Enter, sh, Some("newline"), ""),
+        (
+            Pane::Write,
+            KeyCode::Char('x'),
+            no,
+            None,
+            "a letter in write mode is text",
+        ),
     ];
-    for (pane, code, m, want) in cases {
+    for (pane, code, m, want, why) in cases {
         assert_eq!(
             k.action(pane, &ev(code, m)),
             want,
-            "{pane:?} {code:?} {m:?}"
+            "{pane:?} {code:?} {m:?} {why}"
         );
     }
     for s in [
