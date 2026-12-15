@@ -25,9 +25,9 @@ then a critic with a fresh context. Fix every finding, low ones too. Then push a
 
 ## Decisions of the user on 2026-12-15
 
-1. **#226: the check stays off in #177.** Typed answers in #188 take its place: each function of the runtime returns only the answers of its component, and `From` wraps them once at the dispatch. Draft [ADR 0043](fix-answers-to-owner/adr-0043-typed-answers.md). Until then, critics measure the check by hand on a /tmp copy of each pull request that moves a command to another owner: apply `git diff a8cdfb3c~1 a8cdfb3c`. #319 steps 5 and 7 are dropped. This is recorded in the comments of #226, #319 and #188.
-2. **COMMAND-2 is split** into COMMAND-2, COMMAND-8, COMMAND-9 and COMMAND-10. The user approved the four sentences in [commands-rev2.md](fix-answers-to-owner/commands-rev2.md) word for word.
-3. **ADR 0042.** Revision 1 (option C) was approved and committed in a325b506. A review found conflicts with TELEM-11, ADR 0035 and COMMAND-2. [Revision 2](fix-answers-to-owner/adr-0042-rev2.md) is a draft and waits for the user:
+1. **#226: the check stays off in #177.** Typed answers in #188 take its place: each function of the runtime returns only the answers of its component, and `From` wraps them once at the dispatch. Draft ADR 0043. Until then, critics measure the check by hand on a /tmp copy of each pull request that moves a command to another owner: apply `git diff a8cdfb3c~1 a8cdfb3c`. #319 steps 5 and 7 are dropped. This is recorded in the comments of #226, #319 and #188.
+2. **COMMAND-2 is split** into COMMAND-2, COMMAND-8, COMMAND-9 and COMMAND-10. The user approved the four sentences in docs/zendo/internals/commands.md word for word.
+3. **ADR 0042.** Revision 2 is approved and committed in 19d35e00, with ADR 0043 and commands.md revision 2 (status approved until the code lands). Revision 1 (a325b506) conflicted with TELEM-11, ADR 0035 and COMMAND-2. Revision 2:
    - `Log` and `Copy` answer only a failure (fixes #354);
    - `SafeCmd` holds `Cancel`, `NoteFollowed`, `Record`, `Ring` and `Escape`;
    - the work goes to a worker with no answer only where no state of the model depends on its outcome, so `Music` keeps an answer.
@@ -46,9 +46,9 @@ The implementer was fixing finding 1 when the session restarted. Its changes are
 
 ## Next
 
-1. Ask the user to launch an implementer for the 6 findings and step 6. For step 6, `editor::Cmd::Annotation` is built on a click (DOC-23). The default: the runtime answers it with the existing answer of a source of annotations, saying there is no source. If no variant fits, stop.
+1. The 6 findings and step 6 (ask the user whether an implementer agent does them or the session itself). For step 6, `editor::Cmd::Annotation` is built on a click (DOC-23). The default: the runtime answers it with the existing answer of a source of annotations, saying there is no source. If no variant fits, stop.
 2. Then my check, a new critic, and a key measured by hand (15 after the fixes, 14 after step 6).
-3. Ask the user to launch a critic for ADR 0042 rev2, ADR 0043 and commands rev2, then send them to the user for review. Then step 4 by [plan-319-step4.md](fix-answers-to-owner/plan-319-step4.md), with its order of commits.
+3. Step 4 by [plan-319-step4.md](fix-answers-to-owner/plan-319-step4.md), with its order of commits.
 4. Write the approvals of #296, #297 and #323 on `feat/fork-end-blinks`, `fix/fonts-one-missing` and `docs/doc-limits`:
    - set `status: approved` and `approved: "2026-12-15"`;
    - drop "waits for the review of the user" from the notes and the bodies of the pull requests;

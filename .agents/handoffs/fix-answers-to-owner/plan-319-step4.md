@@ -3,7 +3,7 @@
 One commit per item, TDD, the full check before each.
 
 ## Commit order (traceability stays at its baseline)
-1. ADR 0042 rev2 (after the user approves it) and docs/zendo/internals/commands.md rev2 with `status: "approved"` (the check counts only implemented/completed specs), from notes/commands-rev2.md.
+1. Done in 19d35e00: ADR 0042 rev2, ADR 0043 and commands.md rev2 with `status: "approved"` (the check counts only implemented/completed specs).
 2. 4a and 4b with their tests, naming COMMAND-8, COMMAND-9, COMMAND-10.
 3. The commit that adds the last acceptance function (`a_command_whose_success_tells_nothing_answers_only_its_failure`, `a_safe_command_gets_no_answer`) sets commands.md back to `status: "implemented"`.
 
