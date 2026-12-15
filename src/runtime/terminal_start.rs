@@ -92,6 +92,10 @@ fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.cfg.root.clone());
     context.locks = atomic::user_locks();
+    // WRITE-40: a backup of the notes that is a link to no file is abandoned; the start removes
+    // the link, off the loop.
+    let (locks, notes) = (context.locks.clone(), app.cfg.notes_dir.clone());
+    thread::spawn(move || atomic::remove_abandoned(&locks, &notes));
     Executor::start(context, results)
 }
 

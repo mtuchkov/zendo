@@ -5,7 +5,7 @@ date: "2026-11-14"
 parent: "panes.md"
 next: "transcript-selection.md"
 level: "how the user selects and copies text in the panes: the mouse, tables, the selection keys"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of PANES-42 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of PANES-42 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-15 the user approved PANES-69."
 ---
 
 # Text selection
@@ -55,6 +55,7 @@ and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md).
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
 | PANES-13 | Event      | When the user releases the mouse button after a drag, the system shall copy the selected text to the clipboard, also over SSH.       | User, 2026-11-11 |
+| PANES-69 | Event      | When the user copies twice, the system shall give the copies to the clipboard tool in their order, so that the clipboard keeps the last copy. | User, 2026-12-15 |
 | PANES-35 | Ubiquitous | The system shall look for the borders of a table at most 100 rows up and down from the start of the selection. Where the rows of a pane end before a border, the border on the other side shall be enough. | User, 2026-11-13 |
 | PANES-36 | Unwanted   | If a selection starts outside a table, or in a table drawn with `\|`, `-` and `+`, then the system shall select the text line by line. | User, 2026-11-13 |
 | PANES-40 | Event      | When the user copies a selection in a table, the system shall put a tab between the cells of a row, leave out the lines and the rules of the table, and leave out the rows with no text. | Design |

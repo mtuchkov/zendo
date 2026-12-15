@@ -1,4 +1,4 @@
-//! The worker of the copies (PANES-13, COMMAND-8): one thread takes the copies in their order, so
+//! The worker of the copies (PANES-69, COMMAND-8): one thread takes the copies in their order, so
 //! that the tool of the clipboard of the system gets the last copy last, and no write in the lane
 //! waits behind a tool. A copy that no tool takes is the one answer (`perform::copied`).
 use std::sync::mpsc;

@@ -59,13 +59,20 @@ pub fn copy_outside(text: &str, tools: &[(&str, &[&str])]) -> bool {
 /// Whether the tool `tool` with `args` took `text`: it started, read the text and ended well
 /// within `TOOL_WAIT`.
 fn took(text: &str, tool: &str, args: &[&str]) -> bool {
+    took_within(text, tool, args, TOOL_WAIT)
+}
+
+/// As `took`, with the wait `bound`. The text goes to the tool on a thread of its own, which closes
+/// the input at its end, so a tool that reads no more holds no wait past `bound`: when the bound
+/// stops the tool, the write ends with the pipe.
+fn took_within(text: &str, tool: &str, args: &[&str], bound: Duration) -> bool {
     use std::io::Write;
     let Ok(mut child) = spawn(tool, args) else { return false };
-    // The input closes before the wait: the tool reads to its end.
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(text.as_bytes());
+        let text = text.to_owned();
+        thread::spawn(move || drop(stdin.write_all(text.as_bytes())));
     }
-    ended_within(&mut child, TOOL_WAIT)
+    ended_within(&mut child, bound)
 }
 
 /// The tool `tool` with `args`, started with its input open and its output dropped.

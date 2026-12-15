@@ -1113,7 +1113,7 @@ const NAMED: [(&str, &str); 35] = [
     ),
     (
         "AgentLog",
-        "a line of the log of the start that did not go into the log: the log of the start shows the first failure of a run, and no request waits for it (COMMAND-8)",
+        "a line that did not go into the log of the agent, at the start or from a stop that the background processes pass up: the log shows the first failure of a run, and no request waits for it (COMMAND-8)",
     ),
     (
         "Attention",
@@ -1121,7 +1121,7 @@ const NAMED: [(&str, &str); 35] = [
     ),
     (
         "Background",
-        "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, a refused stop is applied once, and a line of a stop that did not go into the log shows once in a run (COMMAND-8)",
+        "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, a refused stop is applied once, and a line of a stop that did not go into the log goes up to the log of the agent, which shows the first failure of a run (COMMAND-8)",
     ),
     (
         "Base",

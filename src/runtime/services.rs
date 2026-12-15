@@ -31,7 +31,7 @@ pub struct Services {
     agent: Option<AgentHandle>,
     /// The journal worker of the message board, started with its first ask.
     journal: Option<super::board_worker::JournalWorker>,
-    /// The copies to the clipboard of the system, in their order (PANES-13).
+    /// The copies to the clipboard of the system, in their order (PANES-69).
     pub(super) copying: super::copy_worker::Copying,
     /// The Claude Code sessions and the shells in their terminals.
     terms: Sessions,
@@ -267,7 +267,7 @@ impl Services {
                 super::perform_music::music(&mut self.speaker, ask);
                 return None;
             }
-            // The worker of the copies takes them in their order, off the lane (PANES-13).
+            // The worker of the copies takes them in their order, off the lane (PANES-69).
             Cmd::Copies(ask) => return self.copying.take(ask),
             Cmd::Lsp(LspCmd::Send(run, command)) => {
                 self.servers.send(&run, command);

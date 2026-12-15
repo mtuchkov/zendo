@@ -50,7 +50,7 @@ impl Cmd {
             Cmd::Safe(safe) => safe.in_order(),
             // The answers of the user and the Codex config change in the order of the asks (CMD-33).
             Cmd::Codex(_) => true,
-            // The copies go to the worker of the copies, in their order (PANES-13): no write
+            // The copies go to the worker of the copies, in their order (PANES-69): no write
             // waits behind a tool of the clipboard, and its failure comes back (COMMAND-8).
             Cmd::Copies(_) => false,
             // The signals of a quit go out before the program ends.

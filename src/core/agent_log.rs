@@ -57,7 +57,8 @@ impl AgentLog {
         }
     }
 
-    /// What the screen can show of the log of the start (VIEW-1).
+    /// What the screen can show of the log of the start (VIEW-1). Nothing reads it yet: the user
+    /// decided on 2026-12-15 that this state gets a journal view later (#355).
     pub fn view(&self) -> Shown {
         Shown {
             failed: self.failed,

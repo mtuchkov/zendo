@@ -7,7 +7,7 @@ use std::sync::mpsc;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::time;
 
-// PANES-13, COMMAND-8: the worker takes the copies in their order: a copy that comes while the one
+// PANES-69, COMMAND-8: the worker takes the copies in their order: a copy that comes while the one
 // before it runs waits for it, so the tool gets the last copy last; each answer goes to the sink.
 #[tokio::test]
 async fn the_copies_reach_the_tool_in_their_order() {

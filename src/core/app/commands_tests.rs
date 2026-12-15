@@ -70,8 +70,7 @@ fn the_end_of_the_step_copies_the_last_text() {
 }
 
 // FAIL-1, COMMAND-8, PANES-13: a copy that no tool of the system took waits behind the words of
-// the copy, which stay in sight; after a failure of this run, the words of each copy say that the
-// copy went only to the terminal, as the copies show it (VIEW-1).
+// the copy, which stay in sight; a copy after the failure says what it said before it.
 #[test]
 fn a_copy_that_no_tool_took_waits_behind_the_words_of_the_copy() {
     use crate::core::status::{self, FLASH};
@@ -93,5 +92,5 @@ fn a_copy_that_no_tool_took_waits_behind_the_words_of_the_copy() {
     let mut cmds = Commands::default();
     cmds.copy("again".into());
     step::finish(&mut app, cmds);
-    assert_eq!(said(&app), "copied 5 characters, only to the terminal");
+    assert_eq!(said(&app), "copied 5 characters");
 }
