@@ -9,6 +9,7 @@ use zendo::runtime::{Driver as App, test_folder};
 use zendo::docs::delta;
 use std::time::{Duration, Instant};
 use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
 use ratatui::crossterm::event;
 use std::{env, fs, process};
 use std::path::{Path, PathBuf};
@@ -183,7 +184,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let rows: Vec<String> = (0..30).map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
+    let rows = rows_of(&buf);
     assert!(rows.iter().any(|r| r.contains("REVIEW") && r.contains("1 confusing line")), "{rows:#?}");
     assert!(rows.iter().any(|r| r.contains("The mock agent read the file.")), "the summary at the top: {rows:#?}");
     let y = rows.iter().position(|r| r.contains("The log goes away soon")).unwrap() as u16;
@@ -196,6 +197,11 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     assert!(a.agent.jobs().reviews().shown().as_ref().is_none(), "the review goes when another file opens");
     a.open_file(root.join(REL));
     term.draw(|f| a.draw(f)).unwrap();
-    let rows: Vec<String> = (0..30).map(|y| (0..120).map(|x| term.backend().buffer()[(x, y)].symbol().to_string()).collect()).collect();
+    let rows = rows_of(term.backend().buffer());
     assert!(!rows.iter().any(|r| r.contains("REVIEW")), "zendo does not keep it: {rows:#?}");
+}
+
+/// The rows of a screen of 120 x 30 cells.
+fn rows_of(buf: &Buffer) -> Vec<String> {
+    (0..30).map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect()
 }
