@@ -121,6 +121,24 @@ pub(crate) fn chars_of_cells(l: &Line, from: usize, to: usize) -> (usize, usize)
     (at(from), at(to))
 }
 
+/// The backgrounds of the occurrences of the row `row`, whose marks count in cells (NAV-28).
+pub(crate) fn occurrences_on(
+    l: Line<'static>,
+    row: usize,
+    cells: &[Mark],
+    t: &Theme,
+) -> Line<'static> {
+    let chars: Vec<Mark> = cells
+        .iter()
+        .filter(|m| m.0 == row)
+        .map(|&(row, a, b, write)| {
+            let (from, to) = chars_of_cells(&l, a, b);
+            (row, from, to, write)
+        })
+        .collect();
+    paint_marks(l, row, &chars, t)
+}
+
 /// The same line with a background on every span, across the whole width.
 pub(crate) fn tint(l: Line<'static>, bg: Color, width: usize) -> Line<'static> {
     let mut spans = l
