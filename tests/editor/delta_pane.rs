@@ -163,9 +163,7 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     draw(&mut a, W, H);
     let r = pane(&a);
     let body = Rect { y: r.y + 3, height: r.height - 3, ..r };
-    let mouse = |kind, column, row| MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE };
-    a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), body.x + 2, body.y + 1));
-    a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), body.x + 20, body.y + 4));
+    drag_over_rows(&mut a, body);
     draw(&mut a, W, H);
     let (scroll, sel, shown) = (a.docs.work_view().scroll, a.pointer.view(Default::default()).sel, text(&cells(&a), body));
     assert!(scroll > 0 && sel.is_some(), "the pane scrolled and has a selection");
@@ -180,6 +178,13 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     assert_eq!((a.docs.work_view().scroll, a.pointer.view(Default::default()).sel), (scroll, sel), "after the answer");
     assert_eq!(text(&cells(&a), body), shown, "the same rows of the diff after the answer");
     let _ = fs::remove_dir_all(&root);
+}
+
+/// A drag of the mouse from the second row of `body` to its fifth: a selection of the delta pane.
+fn drag_over_rows(a: &mut App, body: Rect) {
+    let mouse = |kind, column, row| MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE };
+    a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), body.x + 2, body.y + 1));
+    a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), body.x + 20, body.y + 4));
 }
 
 // ASYNC-4, VIEW-7: one diff is asked for at a time: a key while the diff of the one before is made

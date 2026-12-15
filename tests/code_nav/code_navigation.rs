@@ -13,6 +13,7 @@ use zendo::core::lsp::{Shows, State};
 use zendo::runtime::Driver as App;
 use ratatui::crossterm::event;
 use std::fs;
+use std::path::Path;
 use zendo::core::app;
 use zendo::core::find::FindMode;
 use zendo::lsp::client;
@@ -64,38 +65,50 @@ async fn each_action_asks_the_server_for_its_place() {
     let mut a = ready(&p, keys).await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     assert_eq!(read_cursor(&mut a), (4, 14));
+    each_jump_goes_and_comes_back(&mut a, &p.root).await;
+    the_uses_show_in_the_symbols_tab(&mut a, &p.root).await;
+}
+
+/// The definition, the type definition and the implementation each jump to their place, and
+/// `read.jump_back` comes back to the name.
+async fn each_jump_goes_and_comes_back(a: &mut App, root: &Path) {
     let cases = [
         (KeyCode::F(12), KeyModifiers::NONE, "src/store.rs", (6, 11)),
         (KeyCode::F(11), KeyModifiers::NONE, "src/store.rs", (8, 5)),
         (KeyCode::F(11), KeyModifiers::SHIFT, "src/main.rs", (1, 11)),
     ];
     for (code, modifiers, doc, at) in cases {
-        let before = jumps::landing(&a);
-        press(&mut a, code, modifiers);
-        until(&mut a, &format!("the jump to {doc}"), |a| a.docs.library_view().current == Some(&a.cfg.root.join(doc)) && a.docs.library_view().opening.is_none() && jumps::landing(a) != before).await;
-        assert_eq!(read_cursor(&mut a), at, "{code:?} {modifiers:?}");
-        press(&mut a, KeyCode::Left, KeyModifiers::ALT);
-        shows(&mut a, &p.root, "src/main.rs").await;
-        assert_eq!(read_cursor(&mut a), (4, 14), "back at the name after {code:?} {modifiers:?}");
+        let before = jumps::landing(a);
+        press(a, code, modifiers);
+        until(a, &format!("the jump to {doc}"), |a| a.docs.library_view().current == Some(&a.cfg.root.join(doc)) && a.docs.library_view().opening.is_none() && jumps::landing(a) != before).await;
+        assert_eq!(read_cursor(a), at, "{code:?} {modifiers:?}");
+        press(a, KeyCode::Left, KeyModifiers::ALT);
+        shows(a, root, "src/main.rs").await;
+        assert_eq!(read_cursor(a), (4, 14), "back at the name after {code:?} {modifiers:?}");
     }
+}
+
+/// The references show in the Symbols tab of the find panel: `esc` closes the panel, and nothing
+/// opens; `enter` opens the place of a row.
+async fn the_uses_show_in_the_symbols_tab(a: &mut App, root: &Path) {
     // `esc` closes the panel, and nothing opens.
-    press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until(&mut a, "the Symbols tab", symbols_tab).await;
-    key(&mut a, KeyCode::Esc);
-    assert!(!symbols_tab(&a));
-    assert_eq!(current(&a, &p.root), "src/main.rs");
-    press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until(&mut a, "the Symbols tab", symbols_tab).await;
-    let rows = draw(&mut a, 160, 30);
+    press(a, KeyCode::F(12), KeyModifiers::SHIFT);
+    until(a, "the Symbols tab", symbols_tab).await;
+    key(a, KeyCode::Esc);
+    assert!(!symbols_tab(a));
+    assert_eq!(current(a, root), "src/main.rs");
+    press(a, KeyCode::F(12), KeyModifiers::SHIFT);
+    until(a, "the Symbols tab", symbols_tab).await;
+    let rows = draw(a, 160, 30);
     assert!(rows.iter().any(|r| r.contains("uses of Store")), "{rows:#?}");
     assert!(rows.iter().any(|r| r.contains("src/main.rs:5") && r.contains("let _ = Store::new();")), "{rows:#?}");
     assert!(rows.iter().any(|r| r.contains("src/store.rs:11") && r.contains("Store")), "{rows:#?}");
-    key(&mut a, KeyCode::Down);
-    key(&mut a, KeyCode::Enter);
+    key(a, KeyCode::Down);
+    key(a, KeyCode::Enter);
     a.tick();
-    shows(&mut a, &p.root, "src/store.rs").await;
-    assert_eq!(read_cursor(&mut a), (10, 8));
-    assert!(!symbols_tab(&a), "the panel closed");
+    shows(a, root, "src/store.rs").await;
+    assert_eq!(read_cursor(a), (10, 8));
+    assert!(!symbols_tab(a), "the panel closed");
 }
 
 // NAV-4, NAV-7: while the server of the active checkout reads the code, the right end of the tab

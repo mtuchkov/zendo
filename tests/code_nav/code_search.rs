@@ -124,38 +124,49 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     let p = searches("uses", uses_and_calls, json!({}));
     let mut a = ready(&p, "").await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
-    g(&mut a, 'r');
-    until(&mut a, "the Symbols tab", symbols_tab).await;
-    assert_eq!(rows(&a), [("Store".into(), "main.rs".into(), 4), ("Store".into(), "store.rs".into(), 6), ("Store".into(), "store.rs".into(), 10)]);
-    let screen = draw(&mut a, 160, 30).join("\n");
-    assert!(screen.contains("uses of Store") && screen.contains("Symbols 3") && screen.contains("src/store.rs:11"), "{screen}");
-    for _ in 0..3 {
-        previews(&mut a).await;
-        key(&mut a, KeyCode::Down);
-    }
-    let screen = draw(&mut a, 160, 30).join("\n");
-    assert!(screen.contains("pub fn new() -> Store {"), "the preview shows the place in its file: {screen}");
-    key(&mut a, KeyCode::Esc);
-    assert!(!a.overlays.has(Overlay::Find));
-    click_on(&mut a, "fn open", 4, KeyModifiers::NONE);
-    g(&mut a, 'c');
-    until(&mut a, "the Symbols tab", symbols_tab).await;
-    assert_eq!(rows(&a), [("main".into(), "main.rs".into(), 5), ("other".into(), "main.rs".into(), 11)]);
-    let screen = draw(&mut a, 160, 30).join("\n");
-    assert!(screen.contains("callers of open") && screen.contains("F  main  fn main()") && screen.contains("src/main.rs:6"), "{screen}");
-    previews(&mut a).await;
-    key(&mut a, KeyCode::Down);
-    previews(&mut a).await;
-    key(&mut a, KeyCode::Up);
-    key(&mut a, KeyCode::Enter);
-    a.tick();
-    assert!(!a.overlays.has(Overlay::Find), "enter closed the panel");
-    until(&mut a, "the landing on the line 6", |a| jumps::landing(a) == Some(6)).await;
-    assert_eq!(read_cursor(&mut a), (5, 4), "the first call, in `main`");
+    the_uses_of_store_show_with_their_previews(&mut a).await;
+    the_first_caller_of_open_opens(&mut a).await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
     assert!(a.overlays.has(Overlay::Find) && a.docs.find_view().tab.is_none());
     let modes = draw(&mut a, 160, 30).into_iter().find(|r| r.contains("Notes")).unwrap_or_default();
     assert!(modes.contains("Docs") && modes.contains("Code") && modes.contains("All") && !modes.contains("Symbols"), "{modes}");
+}
+
+/// `g r` on `Store` shows its three uses in the Symbols tab, each with its preview; `esc` closes
+/// the panel.
+async fn the_uses_of_store_show_with_their_previews(a: &mut App) {
+    g(a, 'r');
+    until(a, "the Symbols tab", symbols_tab).await;
+    assert_eq!(rows(a), [("Store".into(), "main.rs".into(), 4), ("Store".into(), "store.rs".into(), 6), ("Store".into(), "store.rs".into(), 10)]);
+    let screen = draw(a, 160, 30).join("\n");
+    assert!(screen.contains("uses of Store") && screen.contains("Symbols 3") && screen.contains("src/store.rs:11"), "{screen}");
+    for _ in 0..3 {
+        previews(a).await;
+        key(a, KeyCode::Down);
+    }
+    let screen = draw(a, 160, 30).join("\n");
+    assert!(screen.contains("pub fn new() -> Store {"), "the preview shows the place in its file: {screen}");
+    key(a, KeyCode::Esc);
+    assert!(!a.overlays.has(Overlay::Find));
+}
+
+/// `g c` on `open` shows its two callers, and `enter` opens the first.
+async fn the_first_caller_of_open_opens(a: &mut App) {
+    click_on(a, "fn open", 4, KeyModifiers::NONE);
+    g(a, 'c');
+    until(a, "the Symbols tab", symbols_tab).await;
+    assert_eq!(rows(a), [("main".into(), "main.rs".into(), 5), ("other".into(), "main.rs".into(), 11)]);
+    let screen = draw(a, 160, 30).join("\n");
+    assert!(screen.contains("callers of open") && screen.contains("F  main  fn main()") && screen.contains("src/main.rs:6"), "{screen}");
+    previews(a).await;
+    key(a, KeyCode::Down);
+    previews(a).await;
+    key(a, KeyCode::Up);
+    key(a, KeyCode::Enter);
+    a.tick();
+    assert!(!a.overlays.has(Overlay::Find), "enter closed the panel");
+    until(a, "the landing on the line 6", |a| jumps::landing(a) == Some(6)).await;
+    assert_eq!(read_cursor(a), (5, 4), "the first call, in `main`");
 }
 
 // NAV-29, NAV-37: the acceptance test of code-search.md. `g s` opens the Symbols tab with a query;

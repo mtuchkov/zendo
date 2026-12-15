@@ -227,19 +227,7 @@ async fn the_calls_of_a_function_come_through_its_item() {
     let dir = folder("calls");
     let main = dir.join("src/main.rs");
     fs::write(&main, "fn open() {}\nfn a() { open(); }\nfn b() { open(); }\n").unwrap();
-    let open = call_item(&dir, "open", "src/main.rs", 0);
-    let incoming = json!([
-        {"from": call_item(&dir, "a", "src/main.rs", 1), "fromRanges": [location(&dir, "x", 1, 9)["range"]]},
-        {"from": call_item(&dir, "b", "src/main.rs", 2), "fromRanges": [location(&dir, "x", 2, 9)["range"]]},
-    ]);
-    let outgoing = json!([{"to": open.clone(), "fromRanges": [location(&dir, "x", 1, 9)["range"]]}]);
-    let answers = [
-        fixed("textDocument/prepareCallHierarchy", "src/main.rs", (0, 3), json!([open])),
-        json!({"method": "callHierarchy/incomingCalls", "item": "open", "result": incoming}),
-        json!({"method": "callHierarchy/incomingCalls", "item": "a", "result": []}),
-        json!({"method": "callHierarchy/outgoingCalls", "item": "a", "result": outgoing}),
-    ];
-    let (server, mut rx) = start(&dir, json!({"answers": answers}));
+    let (server, mut rx) = start(&dir, json!({"answers": call_answers(&dir)}));
     ready(&mut rx).await;
     server.send(ask(5, Kind::Callers, &main, 0, 3));
     let (ticket, Answer::Symbols(callers)) = answer(&mut rx).await else { panic!("no symbols") };
@@ -254,6 +242,23 @@ async fn the_calls_of_a_function_come_through_its_item() {
     assert_eq!((callees[0].name.as_str(), callees[0].place.path.clone(), callees[0].place.line), ("open", main.clone(), 1), "the call in `a`");
     server.send(ask(8, Kind::Callees, &main, 2, 0));
     assert_eq!(answer(&mut rx).await, (8, Answer::Symbols(vec![])), "no function at the place: no call");
+}
+
+/// The answers of the server of `the_calls_of_a_function_come_through_its_item`: `a` and `b` call
+/// `open`, nothing calls `a`, and `a` calls `open`.
+fn call_answers(dir: &Path) -> [Value; 4] {
+    let open = call_item(dir, "open", "src/main.rs", 0);
+    let incoming = json!([
+        {"from": call_item(dir, "a", "src/main.rs", 1), "fromRanges": [location(dir, "x", 1, 9)["range"]]},
+        {"from": call_item(dir, "b", "src/main.rs", 2), "fromRanges": [location(dir, "x", 2, 9)["range"]]},
+    ]);
+    let outgoing = json!([{"to": open.clone(), "fromRanges": [location(dir, "x", 1, 9)["range"]]}]);
+    [
+        fixed("textDocument/prepareCallHierarchy", "src/main.rs", (0, 3), json!([open])),
+        json!({"method": "callHierarchy/incomingCalls", "item": "open", "result": incoming}),
+        json!({"method": "callHierarchy/incomingCalls", "item": "a", "result": []}),
+        json!({"method": "callHierarchy/outgoingCalls", "item": "a", "result": outgoing}),
+    ]
 }
 
 // NAV-29, NAV-37: the symbols of the project match the query; the dependencies come only with
