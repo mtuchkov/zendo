@@ -2,22 +2,29 @@
 //! pane and on the full screen, with `/bin/sh` as the shell.
 
 use crate::common;
-use common::{ctrl, draw, repo};
 use common::waits::{tick_until_told, wait_for};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use common::{ctrl, draw, repo};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
+use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
-use std::fs;
-use std::path::PathBuf;
-use zendo::core::app;
 
 const W: u16 = 160;
 const H: u16 = 40;
 
 fn mouse(a: &mut App, kind: MouseEventKind, column: u16, row: u16) {
-    a.on_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind,
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
 }
 
 /// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the F5 terminal.
@@ -28,7 +35,14 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 /// The F5 terminal, in the chat pane or on the full screen (`full`).
 fn open(name: &str, full: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
-    let mut a = App::new(app::Config { programs: app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(app::Config {
+        programs: app::Programs {
+            shell: Some("/bin/sh".into()),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
     a.open_panel();
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     draw(&mut a, W, H);
@@ -44,7 +58,11 @@ fn open(name: &str, full: bool) -> (PathBuf, App) {
 fn terminal(name: &str, full: bool) -> (PathBuf, App) {
     let (root, mut a) = open(name, full);
     a.term_write(shell(0), b"seq -f 'line-%g' 1 200\r");
-    wait(&mut a, "the prompt after the 200 lines", |a| a.terminal_text(shell(0)).rsplit_once("line-200").is_some_and(|(_, after)| after.contains('$')));
+    wait(&mut a, "the prompt after the 200 lines", |a| {
+        a.terminal_text(shell(0))
+            .rsplit_once("line-200")
+            .is_some_and(|(_, after)| after.contains('$'))
+    });
     (root, a)
 }
 
@@ -54,9 +72,12 @@ fn terminal(name: &str, full: bool) -> (PathBuf, App) {
 /// screen.
 fn program(name: &str, full: bool, modes: &str) -> (PathBuf, App, (u16, u16)) {
     let (root, mut a) = open(name, full);
-    let command = format!("printf '{modes}\\033[2J\\033[H'; stty -icanon -echo; printf MARK; cat -v\r");
+    let command =
+        format!("printf '{modes}\\033[2J\\033[H'; stty -icanon -echo; printf MARK; cat -v\r");
     a.term_write(shell(0), command.as_bytes());
-    wait(&mut a, "the program prints MARK", |a| a.terminal_text(shell(0)).starts_with("MARK"));
+    wait(&mut a, "the program prints MARK", |a| {
+        a.terminal_text(shell(0)).starts_with("MARK")
+    });
     let at = find(&draw(&mut a, W, H), "MARK");
     (root, a, at)
 }
@@ -68,7 +89,11 @@ fn got(a: &mut App, want: &str) -> String {
         // The screen of the terminal comes to the model as a message of the runtime.
         a.poll_terminals();
         let text = a.terminal_text(shell(0)).replace('\n', "");
-        if text.contains(want) { Ok(text) } else { Err(text) }
+        if text.contains(want) {
+            Ok(text)
+        } else {
+            Err(text)
+        }
     })
 }
 
@@ -79,8 +104,17 @@ fn done(root: PathBuf, mut a: App) {
 
 /// The cell of the first char of `text` on the screen.
 fn find(screen: &[String], text: &str) -> (u16, u16) {
-    let (y, row) = screen.iter().enumerate().find(|(_, r)| r.contains(text)).unwrap_or_else(|| panic!("no {text}:\n{}", screen.join("\n")));
-    let x = row.chars().collect::<Vec<_>>().windows(text.chars().count()).position(|w| w.iter().collect::<String>() == text).unwrap();
+    let (y, row) = screen
+        .iter()
+        .enumerate()
+        .find(|(_, r)| r.contains(text))
+        .unwrap_or_else(|| panic!("no {text}:\n{}", screen.join("\n")));
+    let x = row
+        .chars()
+        .collect::<Vec<_>>()
+        .windows(text.chars().count())
+        .position(|w| w.iter().collect::<String>() == text)
+        .unwrap();
     (x as u16, y as u16)
 }
 
@@ -95,7 +129,11 @@ fn wheel_shows_earlier_lines(name: &str, full: bool) {
         a.pass(Duration::from_millis(50));
     }
     let screen = draw(&mut a, W, H);
-    assert!(screen.iter().any(|r| r.contains("line-130")), "the wheel shows earlier lines:\n{}", screen.join("\n"));
+    assert!(
+        screen.iter().any(|r| r.contains("line-130")),
+        "the wheel shows earlier lines:\n{}",
+        screen.join("\n")
+    );
     done(root, a);
 }
 
@@ -106,10 +144,17 @@ fn drag_copies(name: &str, full: bool) {
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 7, y);
     let screen = draw(&mut a, W, H);
-    assert!(screen.iter().any(|r| r.contains("line-199")), "the terminal stays on the screen");
+    assert!(
+        screen.iter().any(|r| r.contains("line-199")),
+        "the terminal stays on the screen"
+    );
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 7, y);
     draw(&mut a, W, H);
-    assert_eq!(a.clip(), Some("line-199"), "the release copies the selection");
+    assert_eq!(
+        a.clip(),
+        Some("line-199"),
+        "the release copies the selection"
+    );
     done(root, a);
 }
 
@@ -120,26 +165,49 @@ fn the_program_gets_the_mouse(name: &str, full: bool) {
     let (root, mut a, (x, y)) = program(name, full, REPORTS);
     a.focus_on(Focus::Note);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
-    assert!(full || a.focus == Focus::Claude, "TERM-47: the press gives the keys to the terminal in the chat pane");
-    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 2, y + 1);
+    assert!(
+        full || a.focus == Focus::Claude,
+        "TERM-47: the press gives the keys to the terminal in the chat pane"
+    );
+    mouse(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        x + 2,
+        y + 1,
+    );
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 2, y + 1);
     mouse(&mut a, MouseEventKind::ScrollUp, x + 1, y);
     mouse(&mut a, MouseEventKind::ScrollDown, x + 1, y);
     let want = "^[[<0;1;1M^[[<32;3;2M^[[<0;3;2m^[[<64;2;1M^[[<65;2;1M";
-    assert!(got(&mut a, want).contains(want), "the program gets the press, the drag, the release and the wheel:\n{}", got(&mut a, want));
+    assert!(
+        got(&mut a, want).contains(want),
+        "the program gets the press, the drag, the release and the wheel:\n{}",
+        got(&mut a, want)
+    );
     draw(&mut a, W, H);
-    assert!(a.pointer.view(Default::default()).sel.is_none() && a.clip().is_none(), "zendo does not select text itself");
+    assert!(
+        a.pointer.view(Default::default()).sel.is_none() && a.clip().is_none(),
+        "zendo does not select text itself"
+    );
     done(root, a);
 }
 
 fn the_wheel_sends_arrows(name: &str, full: bool) {
     let (root, mut a, (x, y)) = program(name, full, "\\033[?1049h");
     mouse(&mut a, MouseEventKind::ScrollUp, x, y);
-    assert!(got(&mut a, "^[[A^[[A^[[A").contains("^[[A^[[A^[[A"), "the wheel up is arrow up, three lines:\n{}", got(&mut a, "^[[A"));
+    assert!(
+        got(&mut a, "^[[A^[[A^[[A").contains("^[[A^[[A^[[A"),
+        "the wheel up is arrow up, three lines:\n{}",
+        got(&mut a, "^[[A")
+    );
     // The next notch is not in a fast run of a trackpad: 60 ms later on the clock of the model.
     a.pass(Duration::from_millis(60));
     mouse(&mut a, MouseEventKind::ScrollDown, x, y);
-    assert!(got(&mut a, "^[[B^[[B^[[B").contains("^[[B^[[B^[[B"), "the wheel down is arrow down, three lines:\n{}", got(&mut a, "^[[B"));
+    assert!(
+        got(&mut a, "^[[B^[[B^[[B").contains("^[[B^[[B^[[B"),
+        "the wheel down is arrow down, three lines:\n{}",
+        got(&mut a, "^[[B")
+    );
     done(root, a);
 }
 

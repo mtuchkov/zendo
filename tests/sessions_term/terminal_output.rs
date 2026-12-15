@@ -2,16 +2,16 @@
 //! of a chat, the OSC 133 marks that the shell of the user sends, and a shell without marks.
 
 use crate::common;
-use common::{key, repo};
 use common::waits::tick_until_told;
+use common::{key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
+use std::{fs, process};
 use zendo::core::app::{Focus, Item, ViewMsg, info, session_key};
+use zendo::core::terms_io::choice;
+use zendo::core::{agent, app};
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
-use std::{fs, process};
-use zendo::core::{agent, app};
-use zendo::core::terms_io::choice;
 
 /// An app with `program` for the terminals, a home directory with `bashrc`, and the chat open.
 fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
@@ -19,8 +19,16 @@ fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
     let home = root.join(".home");
     fs::create_dir_all(&home).unwrap();
     fs::write(home.join(".bashrc"), bashrc).unwrap();
-    let programs = app::Programs { shell: Some(program.into()), home: Some(home), ..Default::default() };
-    let mut a = App::new(app::Config { programs, ..common::config(&root) }).unwrap();
+    let programs = app::Programs {
+        shell: Some(program.into()),
+        home: Some(home),
+        ..Default::default()
+    };
+    let mut a = App::new(app::Config {
+        programs,
+        ..common::config(&root)
+    })
+    .unwrap();
     a.open_panel();
     (root, a)
 }
@@ -31,13 +39,23 @@ fn alt(a: &mut App, c: char) {
 
 /// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the terminals.
 fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
-    tick_until_told(a, what, done, |a| (5..10).map(|n| a.terminal_text(n)).collect::<Vec<_>>().join("\n----\n"));
+    tick_until_told(a, what, done, |a| {
+        (5..10)
+            .map(|n| a.terminal_text(n))
+            .collect::<Vec<_>>()
+            .join("\n----\n")
+    });
 }
 
 /// Run `command` in terminal `i` when its prompt is ready, and wait for its result.
 fn run(a: &mut App, i: usize, command: &str) {
     a.term_put(i, command, true);
-    wait(a, &format!("the result of {command}"), |a| a.agent.cli().result(shell(i)).is_some_and(|o| o.done && o.command.contains(command)));
+    wait(a, &format!("the result of {command}"), |a| {
+        a.agent
+            .cli()
+            .result(shell(i))
+            .is_some_and(|o| o.done && o.command.contains(command))
+    });
 }
 
 /// Back in the input of the chat of agent session 1.
@@ -74,9 +92,18 @@ async fn alt_o_puts_the_result_into_the_input_and_does_not_send_it() {
     to_input(&mut a);
     alt(&mut a, 'o');
     let text = input(&a);
-    assert!(text.contains("echo zendo-out; false") && text.contains("exit 1") && text.contains("zendo-out"), "{text}");
+    assert!(
+        text.contains("echo zendo-out; false")
+            && text.contains("exit 1")
+            && text.contains("zendo-out"),
+        "{text}"
+    );
     assert!(!text.contains("PROMPT>"), "no prompt: {text}");
-    let sent = a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(_))));
+    let sent = a
+        .agent
+        .threads()
+        .get(&session_key(0))
+        .is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(_))));
     assert!(!sent, "the agent got no message");
     done(&root, &mut a);
 }
@@ -90,7 +117,10 @@ async fn a_shell_without_marks_gives_the_output_and_no_exit_code() {
     to_input(&mut a);
     alt(&mut a, 'o');
     let text = input(&a);
-    assert!(text.contains("plain-out") && text.contains("exit code unknown"), "{text}");
+    assert!(
+        text.contains("plain-out") && text.contains("exit code unknown"),
+        "{text}"
+    );
     done(&root, &mut a);
 }
 
@@ -102,16 +132,35 @@ fn two_results(name: &str) -> (PathBuf, App) {
     // The command of the F5 terminal runs until the test makes the file `go`, in the folder of the
     // shell: a short command fits on one line of the terminal, whatever the temporary folder.
     let go = root.join("go");
-    a.term_put(0, "sh -c 'until [ -e go ]; do sleep 0.01; done'; echo first", true);
-    wait(&mut a, "the F5 terminal runs its command", |a| a.agent.cli().busy(0));
-    a.agent_msg(agent::Msg::Terms(choice::Msg::Put { command: "echo second".into(), run: true }));
+    a.term_put(
+        0,
+        "sh -c 'until [ -e go ]; do sleep 0.01; done'; echo first",
+        true,
+    );
+    wait(&mut a, "the F5 terminal runs its command", |a| {
+        a.agent.cli().busy(0)
+    });
+    a.agent_msg(agent::Msg::Terms(choice::Msg::Put {
+        command: "echo second".into(),
+        run: true,
+    }));
     assert_eq!(a.agent.cli().pane(), Some(shell(1)), "the [>] terminal");
-    wait(&mut a, "the result of the [>] terminal", |a| a.agent.cli().result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
+    wait(&mut a, "the result of the [>] terminal", |a| {
+        a.agent
+            .cli()
+            .result(shell(1))
+            .is_some_and(|o| o.done && o.text.contains("second"))
+    });
     fs::write(&go, "").unwrap();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal");
-    wait(&mut a, "the result of the F5 terminal", |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.done && o.text.contains("first")));
+    wait(&mut a, "the result of the F5 terminal", |a| {
+        a.agent
+            .cli()
+            .result(shell(0))
+            .is_some_and(|o| o.done && o.text.contains("first"))
+    });
     to_input(&mut a);
     (root, a)
 }
@@ -135,7 +184,10 @@ async fn alt_o_again_goes_through_the_terminals() {
     for want in ["first", "second", "first"] {
         alt(&mut a, 'o');
         let text = input(&a);
-        assert!(text.contains(want) && text.matches("echo ").count() == 1, "{want}: {text}");
+        assert!(
+            text.contains(want) && text.matches("echo ").count() == 1,
+            "{want}: {text}"
+        );
     }
     done(&root, &mut a);
 }
@@ -147,11 +199,19 @@ async fn a_command_that_runs_gives_output_that_is_not_complete() {
     key(&mut a, KeyCode::F(5));
     // The command runs until the end of the test.
     a.term_put(0, "echo part; cat >/dev/null", true);
-    wait(&mut a, "the output so far", |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.text.contains("part")));
+    wait(&mut a, "the output so far", |a| {
+        a.agent
+            .cli()
+            .result(shell(0))
+            .is_some_and(|o| o.text.contains("part"))
+    });
     to_input(&mut a);
     alt(&mut a, 'o');
     let text = input(&a);
-    assert!(text.contains("part") && text.contains("not complete"), "{text}");
+    assert!(
+        text.contains("part") && text.contains("not complete"),
+        "{text}"
+    );
     done(&root, &mut a);
 }
 
@@ -162,7 +222,14 @@ async fn no_result_puts_nothing() {
     a.focus_on(Focus::Claude);
     alt(&mut a, 'o');
     assert_eq!(input(&a), "");
-    assert!(a.status.view().said.is_some_and(|s| s.contains("no terminal")), "{:?}", a.status.view().said);
+    assert!(
+        a.status
+            .view()
+            .said
+            .is_some_and(|s| s.contains("no terminal")),
+        "{:?}",
+        a.status.view().said
+    );
     done(&root, &mut a);
 }
 
@@ -176,7 +243,10 @@ async fn a_long_output_keeps_the_last_500_lines() {
     alt(&mut a, 'o');
     let text = input(&a);
     let lines: Vec<&str> = text.lines().collect();
-    assert!(lines.contains(&"101") && lines.contains(&"600") && !lines.contains(&"100"), "{text}");
+    assert!(
+        lines.contains(&"101") && lines.contains(&"600") && !lines.contains(&"100"),
+        "{text}"
+    );
     assert!(text.contains("100 earlier lines dropped"), "{text}");
     done(&root, &mut a);
 }
@@ -185,7 +255,12 @@ async fn a_long_output_keeps_the_last_500_lines() {
 /// shows the prompt of the user, and gets no startup file, no `ZDOTDIR` and no `ENV` from zendo.
 /// zendo writes no file of a shell, and the file of the user stays the same.
 fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
-    if process::Command::new(program).arg("-c").arg("true").status().is_err() {
+    if process::Command::new(program)
+        .arg("-c")
+        .arg("true")
+        .status()
+        .is_err()
+    {
         return eprintln!("{program} is not installed: skipped");
     }
     let (root, mut a) = app_with(name, program, "");
@@ -195,17 +270,32 @@ fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
     key(&mut a, KeyCode::F(5));
     run(&mut a, 0, "echo \"rc=$ZENDO_RC z=$ZDOTDIR e=$ENV\"");
     let o = a.agent.cli().result(shell(0)).unwrap();
-    assert_eq!(o.text.as_str(), "rc=from-rc z= e=", "{program}: only the files of the user");
+    assert_eq!(
+        o.text.as_str(),
+        "rc=from-rc z= e=",
+        "{program}: only the files of the user"
+    );
     let screen = a.terminal_text(shell(0));
-    assert!(screen.contains("PROMPT>"), "{program}: the prompt of the user:\n{screen}");
-    assert!(!root.join(".zendo/shell").exists(), "{program}: zendo wrote no file of a shell");
+    assert!(
+        screen.contains("PROMPT>"),
+        "{program}: the prompt of the user:\n{screen}"
+    );
+    assert!(
+        !root.join(".zendo/shell").exists(),
+        "{program}: zendo wrote no file of a shell"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), rc);
     done(&root, &mut a);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn bash_starts_as_it_is() {
-    the_shell_starts_as_it_is("out-rc", "bash", ".bashrc", "export ZENDO_RC=from-rc\nPS1='PROMPT> '\n");
+    the_shell_starts_as_it_is(
+        "out-rc",
+        "bash",
+        ".bashrc",
+        "export ZENDO_RC=from-rc\nPS1='PROMPT> '\n",
+    );
 }
 
 // TERM-77: the same for zsh, with a prompt as oh-my-zsh sets it.
