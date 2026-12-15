@@ -5,6 +5,8 @@ pub mod caret;
 mod background;
 mod base_pick;
 mod chat;
+mod chat_buttons;
+mod chat_input;
 mod chat_plan;
 mod questions;
 mod chip_view;
@@ -54,7 +56,8 @@ mod tree;
 mod tree_strip;
 mod write;
 
-use chat::{BUTTON_W, agent_row, draw_panel};
+use chat::draw_panel;
+use chat_buttons::{BUTTON_W, agent_row};
 pub use chat_plan::{ChatPlaces, ChatRows, chat_places, transcript_holds};
 pub use chip_view::CHIP_DIM;
 pub(crate) use chip_view::chip_view_cells;
