@@ -96,8 +96,6 @@ src/core/app/held_model.rs
 src/core/app/hold.rs
 src/core/app/info_tests.rs
 src/core/app/input.rs
-src/core/app/link.rs
-src/core/app/link_tests.rs
 src/core/app/mouse.rs
 src/core/app/mouse_buttons.rs
 src/core/app/music.rs

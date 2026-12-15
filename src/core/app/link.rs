@@ -5,12 +5,12 @@
 //! as outs; they go to the runtime after the asks of the files, as the runtime has to do them.
 use crate::agent::Cmd;
 use crate::agent::api::{Api, Question};
+use crate::core::images::ImageNames;
+use crate::core::{app, images};
 use std::collections::BTreeMap;
+use std::mem;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use crate::core::{app, images};
-use crate::core::images::ImageNames;
-use std::mem;
 
 #[derive(Default)]
 pub struct AgentLink {
@@ -61,11 +61,21 @@ pub enum Msg {
     Send(Cmd),
     /// Ask the runtime for a new agent process, with its log in the file `log`. What made the
     /// last one go down is past.
-    Start { command: String, env: BTreeMap<String, String>, root: PathBuf, log: PathBuf, now: Instant },
+    Start {
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+        now: Instant,
+    },
     /// The agent process is gone, for the reason `why`.
     Down(String),
     /// The agent is ready: its name, and whether it takes images in a prompt.
-    Ready { name: String, images: bool, fork: bool },
+    Ready {
+        name: String,
+        images: bool,
+        fork: bool,
+    },
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     NameModel(Option<String>),
     /// The light model that `find` gave: it counts after the runtime checked the `claude` login,
@@ -75,9 +85,16 @@ pub enum Msg {
     /// of the `claude` login ends with this too.
     Api(Option<Api>),
     /// Ask the API, when there is one, with `prompt` and the image at `image`.
-    AskApi { question: Question, prompt: String, image: Option<PathBuf> },
+    AskApi {
+        question: Question,
+        prompt: String,
+        image: Option<PathBuf>,
+    },
     /// The answer to `question` came, or the error `error`.
-    Answered { question: Question, error: Option<String> },
+    Answered {
+        question: Question,
+        error: Option<String>,
+    },
     /// A message of the names of pasted images (COMP-5).
     Images(images::Msg),
 }
@@ -96,7 +113,11 @@ pub enum Out {
 impl AgentLink {
     /// A link that names sessions with `name_model`; with `naming_off` nothing names (PROFILE-14).
     pub fn with_name_model(name_model: Option<String>, naming_off: bool) -> Self {
-        Self { name_model, naming_off, ..Self::default() }
+        Self {
+            name_model,
+            naming_off,
+            ..Self::default()
+        }
     }
 
     /// Nothing names a session, a note or an image in this run (PROFILE-14).
@@ -108,12 +129,25 @@ impl AgentLink {
         match msg {
             Msg::Send(cmd) if self.running => return vec![Out::Cmd(app::Cmd::Agent(cmd))],
             Msg::Send(_) => {}
-            Msg::Start { command, env, root, log, now } => {
+            Msg::Start {
+                command,
+                env,
+                root,
+                log,
+                now,
+            } => {
                 (self.running, self.down, self.asked_at) = (true, None, Some(now));
-                return vec![Out::Cmd(app::Cmd::StartAgent { command, env, root, log })];
+                return vec![Out::Cmd(app::Cmd::StartAgent {
+                    command,
+                    env,
+                    root,
+                    log,
+                })];
             }
             Msg::Down(why) => (self.running, self.down) = (false, Some(why)),
-            Msg::Ready { name, images, fork } => (self.name, self.images, self.fork) = (Some(name), images, Some(fork)),
+            Msg::Ready { name, images, fork } => {
+                (self.name, self.images, self.fork) = (Some(name), images, Some(fork))
+            }
             Msg::NameModel(model) => self.name_model = model,
             Msg::StartApi(Some(api)) => {
                 self.api = ApiState::Pending;
@@ -121,22 +155,48 @@ impl AgentLink {
             }
             Msg::StartApi(None) => self.api = ApiState::Ready(None),
             Msg::Api(api) => self.api = ApiState::Ready(api),
-            Msg::AskApi { question, prompt, image } => return self.ask_api(question, prompt, image).into_iter().collect(),
+            Msg::AskApi {
+                question,
+                prompt,
+                image,
+            } => return self.ask_api(question, prompt, image).into_iter().collect(),
             Msg::Answered { question, error } => {
                 self.open.retain(|open| *open != question);
                 let Some(e) = error else { return vec![] };
                 let first = !mem::replace(&mut self.api_failed, true);
-                return first.then(|| Out::Flash(format!("names through the API: {e}"))).into_iter().collect();
+                return first
+                    .then(|| Out::Flash(format!("names through the API: {e}")))
+                    .into_iter()
+                    .collect();
             }
-            Msg::Images(msg) => return self.image_names.update(msg).into_iter().map(Out::Images).collect(),
+            Msg::Images(msg) => {
+                return self
+                    .image_names
+                    .update(msg)
+                    .into_iter()
+                    .map(Out::Images)
+                    .collect();
+            }
         }
         vec![]
     }
 
-    fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) -> Option<Out> {
-        let ApiState::Ready(Some(api)) = &self.api else { return None };
+    fn ask_api(
+        &mut self,
+        question: Question,
+        prompt: String,
+        image: Option<PathBuf>,
+    ) -> Option<Out> {
+        let ApiState::Ready(Some(api)) = &self.api else {
+            return None;
+        };
         self.open.push(question.clone());
-        Some(Out::Cmd(app::Cmd::AskApi { api: api.clone(), question, prompt, image }))
+        Some(Out::Cmd(app::Cmd::AskApi {
+            api: api.clone(),
+            question,
+            prompt,
+            image,
+        }))
     }
 
     /// The agent process runs, as far as the model knows.
@@ -147,12 +207,18 @@ impl AgentLink {
     /// The agent process was asked for more than `limit` ago, and it has not told its name: it
     /// does not answer (ZENDO-2).
     pub fn late(&self, now: Instant, limit: Duration) -> bool {
-        self.running && self.name.is_none() && self.asked_at.is_some_and(|at| now.saturating_duration_since(at) > limit)
+        self.running
+            && self.name.is_none()
+            && self
+                .asked_at
+                .is_some_and(|at| now.saturating_duration_since(at) > limit)
     }
 
     /// The time at which the agent counts as late, while it has not told its name.
     pub fn late_at(&self, limit: Duration) -> Option<Instant> {
-        self.asked_at.filter(|_| self.running && self.name.is_none()).map(|at| at + limit + Duration::from_millis(1))
+        self.asked_at
+            .filter(|_| self.running && self.name.is_none())
+            .map(|at| at + limit + Duration::from_millis(1))
     }
 
     /// The name of the agent, when it is ready.
