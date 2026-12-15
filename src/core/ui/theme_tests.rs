@@ -10,7 +10,10 @@ fn the_pulse_goes_from_0_to_1_and_back_in_2_s() {
     assert!(at(2000).abs() < 1e-6);
     assert!((at(500) - 0.5).abs() < 1e-6);
     let rise: Vec<f32> = (0..=20).map(|i| at(50 * i)).collect();
-    assert!(rise.windows(2).all(|w| w[0] < w[1]), "rises in the first second: {rise:?}");
+    assert!(
+        rise.windows(2).all(|w| w[0] < w[1]),
+        "rises in the first second: {rise:?}"
+    );
 }
 
 // ATTN-3: a mix of two colors.
@@ -21,7 +24,11 @@ fn mix_gives_the_ends_and_the_middle() {
     assert_eq!(mix(a, b, 1.0), b);
     assert_eq!(mix(a, b, 0.5), Color::Rgb(100, 50, 25));
     assert_eq!(mix(a, b, 2.0), b, "k stays in 0 to 1");
-    assert_eq!(mix(Color::Reset, b, 0.4), Color::Reset, "no RGB: the nearer end");
+    assert_eq!(
+        mix(Color::Reset, b, 0.4),
+        Color::Reset,
+        "no RGB: the nearer end"
+    );
     assert_eq!(mix(Color::Reset, b, 0.6), b);
 }
 
@@ -37,17 +44,31 @@ fn each_theme_has_a_float_color_of_its_own() {
 #[test]
 fn each_theme_has_a_third_accent_of_its_own() {
     for t in THEMES.into_iter().chain(THEMES.iter().map(Theme::on_float)) {
-        assert!(![t.acc, t.acc2, t.fg, t.dim].contains(&t.acc3), "{}", t.name);
-        assert!(contrast(t.acc3, t.bg) >= 3.0, "{}: the text of the button reads", t.name);
+        assert!(
+            ![t.acc, t.acc2, t.fg, t.dim].contains(&t.acc3),
+            "{}",
+            t.name
+        );
+        assert!(
+            contrast(t.acc3, t.bg) >= 3.0,
+            "{}: the text of the button reads",
+            t.name
+        );
     }
 }
 
 /// The relative luminance of an RGB color (WCAG 2).
 fn luminance(c: Color) -> f64 {
-    let Color::Rgb(r, g, b) = c else { panic!("{c:?} is not RGB") };
+    let Color::Rgb(r, g, b) = c else {
+        panic!("{c:?} is not RGB")
+    };
     let lin = |v: u8| {
         let s = f64::from(v) / 255.0;
-        if s <= 0.039_28 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+        if s <= 0.039_28 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
     };
     0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
@@ -65,14 +86,33 @@ fn the_float_stands_out_of_its_theme() {
     for t in THEMES {
         let f = t.on_float();
         assert_eq!(f.bg, t.float, "{}", t.name);
-        let Color::Rgb(r, g, b) = f.bg else { panic!("{}", t.name) };
+        let Color::Rgb(r, g, b) = f.bg else {
+            panic!("{}", t.name)
+        };
         assert!(r > g && g > b, "{}: warm", t.name);
         let dark_theme = luminance(t.bg) < 0.5;
-        assert_eq!(luminance(f.bg) > 0.5, dark_theme, "{}: light on a dark theme, dark on a light one", t.name);
-        assert!(contrast(f.bg, t.bg) >= 3.0, "{}: the float stands out of the screen behind", t.name);
+        assert_eq!(
+            luminance(f.bg) > 0.5,
+            dark_theme,
+            "{}: light on a dark theme, dark on a light one",
+            t.name
+        );
+        assert!(
+            contrast(f.bg, t.bg) >= 3.0,
+            "{}: the float stands out of the screen behind",
+            t.name
+        );
         assert!(contrast(f.fg, f.bg) >= 7.0, "{}: the text reads", t.name);
-        assert!(contrast(f.dim, f.bg) >= 3.0, "{}: the dim text reads", t.name);
-        assert!(contrast(f.line, f.bg) >= 1.5, "{}: the border shows", t.name);
+        assert!(
+            contrast(f.dim, f.bg) >= 3.0,
+            "{}: the dim text reads",
+            t.name
+        );
+        assert!(
+            contrast(f.line, f.bg) >= 1.5,
+            "{}: the border shows",
+            t.name
+        );
         assert_ne!(f.panel, f.bg, "{}: code stands out (FLOAT-2)", t.name);
         assert!(contrast(f.fg, f.panel) >= 7.0, "{}: code reads", t.name);
     }
@@ -92,14 +132,24 @@ fn the_float_of_a_dark_theme_is_light_sand() {
 #[test]
 fn each_theme_has_a_danger_color_of_its_own() {
     for t in THEMES.into_iter().chain(THEMES.iter().map(Theme::on_float)) {
-        assert!(![t.acc, t.acc2, t.acc3, t.fg, t.dim, t.del].contains(&t.danger), "{}", t.name);
-        assert!(contrast(t.danger, t.bg) >= 3.0, "{}: the name of the tab reads", t.name);
+        assert!(
+            ![t.acc, t.acc2, t.acc3, t.fg, t.dim, t.del].contains(&t.danger),
+            "{}",
+            t.name
+        );
+        assert!(
+            contrast(t.danger, t.bg) >= 3.0,
+            "{}: the name of the tab reads",
+            t.name
+        );
     }
 }
 
 /// The hue of an RGB color in degrees, 0 to 360; none for a gray.
 fn hue(c: Color) -> Option<f64> {
-    let Color::Rgb(r, g, b) = c else { panic!("{c:?} is not RGB") };
+    let Color::Rgb(r, g, b) = c else {
+        panic!("{c:?} is not RGB")
+    };
     let (r, g, b) = (f64::from(r), f64::from(g), f64::from(b));
     let (max, min) = (r.max(g).max(b), r.min(g).min(b));
     let d = max - min;
@@ -124,13 +174,32 @@ fn hue_apart(a: f64, b: f64) -> f64 {
 #[test]
 fn each_theme_has_a_foreign_color_other_than_the_danger_color() {
     for t in THEMES.into_iter().chain(THEMES.iter().map(Theme::on_float)) {
-        assert!(![t.acc, t.acc2, t.acc3, t.fg, t.dim, t.add, t.del, t.danger].contains(&t.foreign), "{}", t.name);
-        let (foreign, danger) = (hue(t.foreign).expect("the foreign color has a hue"), hue(t.danger).expect("the danger color has a hue"));
-        assert!(hue_apart(foreign, danger) >= 30.0, "{}: the foreign hue {foreign:.0} is too near the danger hue {danger:.0}", t.name);
+        assert!(
+            ![t.acc, t.acc2, t.acc3, t.fg, t.dim, t.add, t.del, t.danger].contains(&t.foreign),
+            "{}",
+            t.name
+        );
+        let (foreign, danger) = (
+            hue(t.foreign).expect("the foreign color has a hue"),
+            hue(t.danger).expect("the danger color has a hue"),
+        );
+        assert!(
+            hue_apart(foreign, danger) >= 30.0,
+            "{}: the foreign hue {foreign:.0} is too near the danger hue {danger:.0}",
+            t.name
+        );
         for accent in [t.acc, t.acc2].into_iter().filter_map(hue) {
-            assert!(hue_apart(foreign, accent) >= 30.0, "{}: the foreign hue {foreign:.0} is too near the tab accent {accent:.0}", t.name);
+            assert!(
+                hue_apart(foreign, accent) >= 30.0,
+                "{}: the foreign hue {foreign:.0} is too near the tab accent {accent:.0}",
+                t.name
+            );
         }
         // One ratio for both ways: the name in `bg` on the foreign color, and in it on `bg`.
-        assert!(contrast(t.foreign, t.bg) >= 4.5, "{}: the name of the tab reads", t.name);
+        assert!(
+            contrast(t.foreign, t.bg) >= 4.5,
+            "{}: the name of the tab reads",
+            t.name
+        );
     }
 }

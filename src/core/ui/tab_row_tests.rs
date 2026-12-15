@@ -1,6 +1,6 @@
 use super::{Modifier, cut, server_text, tab_style, window};
-use crate::testing;
 use crate::core::ui::theme;
+use crate::testing;
 use std::time::Duration;
 
 #[test]
@@ -26,7 +26,10 @@ fn the_active_tab_shows_also_when_it_is_too_wide() {
 fn a_name_is_cut_by_its_width_on_the_screen() {
     // TABS-12: wide chars take two columns.
     let c = cut("日本語日本語", 5);
-    assert!(unicode_width::UnicodeWidthStr::width(c.as_str()) <= 5, "{c}");
+    assert!(
+        unicode_width::UnicodeWidthStr::width(c.as_str()) <= 5,
+        "{c}"
+    );
     assert!(c.ends_with('…'));
     assert_eq!(cut("abc", 5), "abc");
 }
@@ -76,6 +79,11 @@ fn the_color_of_a_tab_tells_whose_file_it_holds() {
     assert_eq!(colors(true, Whose::Outside), (Some(t.bg), Some(t.danger)));
     assert_eq!(colors(false, Whose::Outside), (Some(t.danger), Some(t.bg)));
     for whose in [Whose::Ours, Whose::Foreign, Whose::Outside] {
-        assert!(tab_style(&t, true, whose).add_modifier.contains(Modifier::BOLD), "the active tab is bold");
+        assert!(
+            tab_style(&t, true, whose)
+                .add_modifier
+                .contains(Modifier::BOLD),
+            "the active tab is bold"
+        );
     }
 }
