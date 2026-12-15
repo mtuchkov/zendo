@@ -103,7 +103,7 @@ pub mod work;
 pub(crate) mod worktree;
 mod write;
 pub mod write_rows;
-pub use crate::core::chat_input::{ChatMsg, ComposerMsg, ComposerOut};
+pub use crate::core::chat_input::{ComposerMsg, ComposerOut, Msg as ChatMsg};
 pub use crate::core::shared::BaseHash;
 pub mod version;
 pub(crate) mod write_large;

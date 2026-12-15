@@ -11,7 +11,7 @@ use super::perform::Context;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
 use crate::agent::api;
 use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, library, rekey, side_chats, status, tree as core_tree, work, writes};
-use crate::core::chat_input::{ChatMsg, News};
+use crate::core::chat_input::{Msg as ChatMsg, News};
 use crate::core::docs::large::LargeCmd;
 use crate::core::side_chats::ForkEdit;
 use crate::docs::{disk, tree as docs_tree};

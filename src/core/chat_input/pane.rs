@@ -2,7 +2,7 @@
 //! the agent, which are the same for all sessions (ADR 0011). The chat pane does not see the app.
 //! It asks the runtime for what an input needs (COMP-6): the input and the chip window do not
 //! know their slot, the pane does.
-use super::{Cmd, Composer, ComposerMsg, ComposerOut, News};
+use super::{Cmd, Composer, ComposerMsg, ComposerOut, EditMsg, EditOut, News};
 use crate::agent::{Attachment, Command};
 use crate::core::chat_input;
 use crate::core::chat_input::window;
@@ -61,7 +61,7 @@ pub enum Msg {
     },
     Edit {
         session: usize,
-        msg: chat_input::Msg,
+        msg: EditMsg,
     },
     Window {
         session: usize,
@@ -90,21 +90,30 @@ pub enum Msg {
 #[derive(Debug)]
 pub enum Out {
     /// What the input of slot `session` tells.
-    Input { session: usize, out: ComposerOut },
+    Input {
+        session: usize,
+        out: ComposerOut,
+    },
     Edit {
         session: usize,
-        out: chat_input::Out,
+        out: EditOut,
     },
     /// A line of the chip window for the status bar.
     Flash(String),
     /// The open of the file of a chip of slot `session` with this ticket is old: a new one
     /// replaced it, or the window closed (TICKET-6, TICKET-7).
-    Cancel { session: usize, ticket: Ticket },
+    Cancel {
+        session: usize,
+        ticket: Ticket,
+    },
     /// A command for the runtime (COMP-6).
     Do(Cmd),
     /// The files of the repository came for the suggestions of slot `session`: the root gives
     /// them to the input with the templates of the docs group (COMP-7).
-    FilesListed { session: usize, files: Vec<PathBuf> },
+    FilesListed {
+        session: usize,
+        files: Vec<PathBuf>,
+    },
     /// The answer to `Pasted`: the root puts the text or its files into the active input, and
     /// plays the input that waited for it (TEXT-18).
     Dropped {

@@ -44,11 +44,11 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
         // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
         None => match app.keys.get::<ChatAct>(&keys::plain(&k)).filter(|_| keys::typed(&k).is_none()) {
-            Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, cmds, chat_input::Msg::Move { up: a == ChatAct::Up, width: fit::input_width(app).max(10) }),
+            Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, cmds, chat_input::EditMsg::Move { up: a == ChatAct::Up, width: fit::input_width(app).max(10) }),
             Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(app, cmds, input_act(app, a)),
             _ => {
                 if let Some(c) = keys::typed(&k) {
-                    chat_input_msg(app, cmds, chat_input::Msg::Type { c, today: app.now.today(), dates: app.machine.dates });
+                    chat_input_msg(app, cmds, chat_input::EditMsg::Type { c, today: app.now.today(), dates: app.machine.dates });
                 }
             }
         },
@@ -135,24 +135,24 @@ pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
 
 /// A message of the chat input: the parent gives it the width and the history, and does
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
-fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::Msg) {
-    use crate::core::chat_input::Out;
+fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) {
+    use crate::core::chat_input::EditOut;
     let session = side_info::input_slot(app);
     let outs = events::agent_update(app, cmds, core_agent::Msg::Edit { session, msg });
     let outs = outs.into_iter().filter_map(|o| if let core_agent::Out::Edit { out, .. } = o { Some(out) } else { None });
     for out in outs.collect::<Vec<_>>() {
         match out {
-            Out::Paste => {
+            EditOut::Paste => {
                 app.held.update(held::Ask::Hold(app.now.instant));
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
-            Out::Templates => at_keys::pick_template(app, cmds),
-            Out::Below => tools::enter(app, cmds),
-            Out::Copy(text) => cmds.copy(text),
+            EditOut::Templates => at_keys::pick_template(app, cmds),
+            EditOut::Below => tools::enter(app, cmds),
+            EditOut::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
-            Out::Send if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
-            Out::Send => {
+            EditOut::Send if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
+            EditOut::Send => {
                 remember_input(app, cmds);
                 chat::send_input(app, cmds);
             }
@@ -161,10 +161,10 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::Msg) {
 }
 
 /// An action of `[chat]` on the input, with its width and the history of the session.
-fn input_act(app: &App, act: ChatAct) -> chat_input::Msg {
+fn input_act(app: &App, act: ChatAct) -> chat_input::EditMsg {
     // Only up and down on the edge read the history (HISTORY-5).
     let history = if matches!(act, ChatAct::Up | ChatAct::Down) { app.state.history.list(app.state.session.min(SESSIONS - 1)) } else { Vec::new() };
-    chat_input::Msg::Act { act, width: fit::input_width(app).max(10), history }
+    chat_input::EditMsg::Act { act, width: fit::input_width(app).max(10), history }
 }
 
 /// The message that goes now goes into the history of the active session, with its text

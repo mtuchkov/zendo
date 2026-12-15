@@ -20,11 +20,11 @@ pub use composer::Composer;
 pub use composer::at::{AT_ROWS, AtKey, AtPick};
 pub use composer::slash::Slash;
 pub use composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
-pub use pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
+pub use pane::{ChatPane, Msg, Out};
 
-/// A message of the chat input.
+/// A message of the edits of a chat input.
 #[derive(Clone, Debug)]
-pub enum Msg {
+pub enum EditMsg {
     /// An action of `[chat]` on the input, `width` chars wide; `history`: the messages before.
     Act {
         act: ChatAct,
@@ -42,9 +42,9 @@ pub enum Msg {
     Move { up: bool, width: usize },
 }
 
-/// What the chat input tells its parent.
+/// What the edits of a chat input tell its parent.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Out {
+pub enum EditOut {
     /// Read the clipboard into the input (TEXT-2).
     Paste,
     /// Add a template (CLAUDE-62).
@@ -59,14 +59,14 @@ pub enum Out {
 }
 
 /// The update of the input: a key that edits it.
-pub fn update(composer: &mut Composer, msg: Msg) -> Vec<Out> {
+pub fn update(composer: &mut Composer, msg: EditMsg) -> Vec<EditOut> {
     composer.edit(msg)
 }
 
 impl Composer {
-    fn edit(&mut self, msg: Msg) -> Vec<Out> {
+    fn edit(&mut self, msg: EditMsg) -> Vec<EditOut> {
         let (act, w, history) = match msg {
-            Msg::Type { c, today, dates } => {
+            EditMsg::Type { c, today, dates } => {
                 let e = self.input_mut();
                 e.type_over(c);
                 if c == '/' {
@@ -74,11 +74,11 @@ impl Composer {
                 }
                 return Vec::new();
             }
-            Msg::Move { up, width } => {
+            EditMsg::Move { up, width } => {
                 self.input_mut().vertical(if up { -1 } else { 1 }, width);
                 return Vec::new();
             }
-            Msg::Act {
+            EditMsg::Act {
                 act,
                 width,
                 history,
@@ -93,12 +93,12 @@ impl Composer {
             }
             // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
             ChatAct::Send if self.in_code() => self.input_mut().enter(true),
-            ChatAct::Send | ChatAct::SendNow => return vec![Out::Send],
+            ChatAct::Send | ChatAct::SendNow => return vec![EditOut::Send],
             ChatAct::Newline => self.input_mut().enter(true),
             // The clear can be undone; the chips stay for their labels (UNDO-1).
             ChatAct::Clear => self.input_mut().clear_text(),
-            ChatAct::Paste => return vec![Out::Paste],
-            ChatAct::Templates => return vec![Out::Templates],
+            ChatAct::Paste => return vec![EditOut::Paste],
+            ChatAct::Templates => return vec![EditOut::Templates],
             ChatAct::SelectUp => self.input_mut().select_with(|e| e.vertical(-1, w)),
             ChatAct::SelectDown => self.input_mut().select_with(|e| e.vertical(1, w)),
             // A chip is one unit for the moves and the deletes.
@@ -107,7 +107,7 @@ impl Composer {
             // On the edge of the input, up and down take the messages before (HISTORY-1, HISTORY-5).
             ChatAct::Up if self.input().on_edge(-1, w) && self.recall_back(&history) => {}
             ChatAct::Down if self.input().on_edge(1, w) && self.recall_forward(&history) => {}
-            ChatAct::Down if self.input().on_edge(1, w) => return vec![Out::Below],
+            ChatAct::Down if self.input().on_edge(1, w) => return vec![EditOut::Below],
             ChatAct::Backspace => self.input_mut().delete_selection_or(Editor::backspace),
             ChatAct::Delete => self.input_mut().delete(),
             ChatAct::Left => self.input_mut().left(),
@@ -118,7 +118,7 @@ impl Composer {
             _ => {
                 return edit::rich_edit(self.input_mut(), act.name())
                     .and_then(|(_, copied)| copied)
-                    .map(Out::Copy)
+                    .map(EditOut::Copy)
                     .into_iter()
                     .collect();
             }

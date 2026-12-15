@@ -1,7 +1,7 @@
 //! The failure of a command that panics, for each kind of answer.
 use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
 use crate::core::app::{Task, Visible};
-use crate::core::chat_input::{ChatMsg, Cmd as ChatCmd, News};
+use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
 use crate::core::{
     agent, app, attention, docs, fonts, library, pointer, status, tabs, tips, tree, work, writes,

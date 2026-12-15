@@ -827,8 +827,8 @@ digraph app {
   }
   subgraph "cluster_core::chat_input" {
     label="core::chat_input";
-    "core::chat_input::Msg" [label="Msg"];
-    "core::chat_input::Out" [label="Out"];
+    "core::chat_input::EditMsg" [label="EditMsg"];
+    "core::chat_input::EditOut" [label="EditOut"];
     "core::chat_input::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::chat_input::cmd" {
@@ -4150,7 +4150,7 @@ digraph app {
   "core::agent::Msg" -> "core::chat_input::composer_msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::chat_input::pane::Msg" [label="has"];
   "core::agent::Msg" -> "core::chat_input::window::Msg" [label="has"];
-  "core::agent::Msg" -> "core::chat_input::Msg" [label="has"];
+  "core::agent::Msg" -> "core::chat_input::EditMsg" [label="has"];
   "core::agent::Msg" -> "core::hold::Msg" [label="has"];
   "core::agent::Msg" -> "core::jobs::Msg" [label="has"];
   "core::agent::Msg" -> "core::names::Msg" [label="has"];
@@ -4164,7 +4164,7 @@ digraph app {
   "core::agent::Out" -> "core::app::cmd::Cmd" [label="has"];
   "core::agent::Out" -> "core::board_link::msg::Out" [label="has"];
   "core::agent::Out" -> "core::chat_input::composer_msg::Out" [label="has"];
-  "core::agent::Out" -> "core::chat_input::Out" [label="has"];
+  "core::agent::Out" -> "core::chat_input::EditOut" [label="has"];
   "core::agent::Out" -> "core::jobs::Out" [label="has"];
   "core::agent::Out" -> "core::names::Out" [label="has"];
   "core::agent::Out" -> "core::shared::latest::Ticket" [label="has"];
@@ -4452,8 +4452,8 @@ digraph app {
   "core::app::chat_keys::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::chat_keys::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
   "core::app::chat_keys::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
-  "core::app::chat_keys::fn" -> "core::chat_input::Msg" [label="uses"];
-  "core::app::chat_keys::fn" -> "core::chat_input::Out" [label="uses"];
+  "core::app::chat_keys::fn" -> "core::chat_input::EditMsg" [label="uses"];
+  "core::app::chat_keys::fn" -> "core::chat_input::EditOut" [label="uses"];
   "core::app::chat_keys::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::chat_keys::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::chat_keys::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
@@ -7285,8 +7285,8 @@ digraph app {
   "core::chat_input::composer::Composer" -> "core::chat_input::tools::Tools" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::chat_input::window::Msg" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::chat_input::window::Out" [label="uses"];
-  "core::chat_input::composer::Composer" -> "core::chat_input::Msg" [label="uses"];
-  "core::chat_input::composer::Composer" -> "core::chat_input::Out" [label="uses"];
+  "core::chat_input::composer::Composer" -> "core::chat_input::EditMsg" [label="uses"];
+  "core::chat_input::composer::Composer" -> "core::chat_input::EditOut" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::shared::chip_text::fn" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::shared::latest::Ticket" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::shared::latest::Latest" [label="has"];
@@ -7349,11 +7349,11 @@ digraph app {
   "core::chat_input::pane::Msg" -> "core::chat_input::cmd::News" [label="has"];
   "core::chat_input::pane::Msg" -> "core::chat_input::composer_msg::Msg" [label="has"];
   "core::chat_input::pane::Msg" -> "core::chat_input::window::Msg" [label="has"];
-  "core::chat_input::pane::Msg" -> "core::chat_input::Msg" [label="has"];
+  "core::chat_input::pane::Msg" -> "core::chat_input::EditMsg" [label="has"];
   "core::chat_input::pane::Msg" -> "setup::state::InputDraft" [label="has"];
   "core::chat_input::pane::Out" -> "core::chat_input::cmd::Cmd" [label="has"];
   "core::chat_input::pane::Out" -> "core::chat_input::composer_msg::Out" [label="has"];
-  "core::chat_input::pane::Out" -> "core::chat_input::Out" [label="has"];
+  "core::chat_input::pane::Out" -> "core::chat_input::EditOut" [label="has"];
   "core::chat_input::pane::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::chat_input::composer::slash::Slash" -> "agent::Command" [label="has"];
   "core::chat_input::composer::slash::fn" -> "agent::Command" [label="uses"];
@@ -7367,11 +7367,11 @@ digraph app {
   "core::chat_input::window::fn" -> "core::chat_input::composer::Composer" [label="uses"];
   "core::chat_input::window::fn" -> "core::chat_input::window::Msg" [label="uses"];
   "core::chat_input::window::fn" -> "core::chat_input::window::Out" [label="uses"];
-  "core::chat_input::Msg" -> "setup::history::Sent" [label="has"];
-  "core::chat_input::Msg" -> "text::editor::date::DateFormat" [label="has"];
+  "core::chat_input::EditMsg" -> "setup::history::Sent" [label="has"];
+  "core::chat_input::EditMsg" -> "text::editor::date::DateFormat" [label="has"];
   "core::chat_input::fn" -> "core::chat_input::composer::Composer" [label="uses"];
-  "core::chat_input::fn" -> "core::chat_input::Msg" [label="uses"];
-  "core::chat_input::fn" -> "core::chat_input::Out" [label="uses"];
+  "core::chat_input::fn" -> "core::chat_input::EditMsg" [label="uses"];
+  "core::chat_input::fn" -> "core::chat_input::EditOut" [label="uses"];
   "core::codex_trust::Cmd" -> "core::codex_trust::Question" [label="has"];
   "core::codex_trust::Msg" -> "core::codex_trust::Told" [label="has"];
   "core::codex_trust::Msg" -> "core::codex_trust::Answer" [label="has"];

@@ -10,9 +10,10 @@ pub use cmd::Cmd;
 use crate::core::app::{AgentLink, BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};
 use crate::agent;
 use crate::agent::api;
-use crate::core::{app, board_link, chat_input, hold, jobs, names, side_chats, terms_io, titles, transcript};
+use crate::core::{app, board_link, hold, jobs, names, side_chats, terms_io, titles, transcript};
 use crate::core::board_link::BOARD_REQUEST;
-use crate::core::chat_input::{ChatMsg, ChatOut, ChatPane, ComposerMsg, ComposerOut, window};
+use crate::core::chat_input::{ChatPane, ComposerMsg, ComposerOut, EditMsg, EditOut, window};
+use crate::core::chat_input::{Msg as ChatMsg, Out as ChatOut};
 use crate::core::shared::Ticket;
 use crate::core::jobs::Jobs;
 use crate::core::side_chats::{FORK_ASK, SideChats};
@@ -69,7 +70,7 @@ pub enum Msg {
     /// A message of the chat input of agent session `session`: its changes, its edits, its chip
     /// window.
     Input { session: usize, msg: ComposerMsg },
-    Edit { session: usize, msg: chat_input::Msg },
+    Edit { session: usize, msg: EditMsg },
     Window { session: usize, msg: window::Msg },
 }
 
@@ -95,7 +96,7 @@ pub enum Out {
     Jobs(jobs::Out),
     Sides(side_chats::Out),
     Input { session: usize, out: ComposerOut },
-    Edit { session: usize, out: chat_input::Out },
+    Edit { session: usize, out: EditOut },
     /// A line of the chip window of a chat input for the status bar, as it is.
     ChipFlash(String),
     /// The open of the file of a chip of the input of slot `session` with this ticket is old
