@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/code_nav/code_keys.rs
-tests/code_nav/code_navigation.rs
-tests/code_nav/code_search.rs
-tests/code_nav/language_servers.rs
-tests/code_nav/lsp_client.rs
-tests/common/claude.rs
-tests/common/rekey.rs
-tests/common/waits.rs
-tests/editor/decoration.rs
-tests/editor/delta_pane.rs
 tests/editor/document_text.rs
 tests/editor/float.rs
 tests/editor/note_to_spec.rs
