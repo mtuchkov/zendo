@@ -6,8 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
-use syn::visit::Visit;
 use std::{fs, iter};
+use syn::visit::Visit;
 
 /// The folders of the root.
 const ROOT: [&str; 1] = ["src/core/app"];
@@ -18,7 +18,19 @@ const ROOT: [&str; 1] = ["src/core/app"];
 const NOT_MODELS: [&str; 2] = ["App", "Commands"];
 
 fn files() -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = ROOT.iter().flat_map(|dir| fs::read_dir(dir).unwrap().flatten().map(|entry| entry.path())).filter(|path| path.extension().is_some_and(|x| x == "rs") && !path.to_string_lossy().ends_with("_tests.rs")).collect();
+    let mut found: Vec<PathBuf> = ROOT
+        .iter()
+        .flat_map(|dir| {
+            fs::read_dir(dir)
+                .unwrap()
+                .flatten()
+                .map(|entry| entry.path())
+        })
+        .filter(|path| {
+            path.extension().is_some_and(|x| x == "rs")
+                && !path.to_string_lossy().ends_with("_tests.rs")
+        })
+        .collect();
     found.sort();
     found
 }
@@ -26,9 +38,16 @@ fn files() -> Vec<PathBuf> {
 /// The files that `file` includes with `#[path]`, and the ones that they include.
 fn included(file: &Path) -> Vec<PathBuf> {
     let text = fs::read_to_string(file).unwrap();
-    let names = text.lines().filter_map(|line| line.trim().strip_prefix("#[path = \"")?.strip_suffix("\"]")).filter(|name| !name.ends_with("_tests.rs"));
+    let names = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("#[path = \"")?.strip_suffix("\"]"))
+        .filter(|name| !name.ends_with("_tests.rs"));
     let direct: Vec<PathBuf> = names.map(|name| file.with_file_name(name)).collect();
-    direct.iter().cloned().chain(direct.iter().flat_map(|child| included(child))).collect()
+    direct
+        .iter()
+        .cloned()
+        .chain(direct.iter().flat_map(|child| included(child)))
+        .collect()
 }
 
 /// Each module of the root with its files, the file of the module first: a file that another
@@ -37,11 +56,29 @@ pub fn modules() -> Vec<(Vec<String>, Vec<PathBuf>)> {
     let all = files();
     let parts: Vec<PathBuf> = all.iter().flat_map(|file| included(file)).collect();
     let home = |file: &Path| {
-        let folder = file.parent().unwrap().file_name().unwrap().to_string_lossy().into_owned();
+        let folder = file
+            .parent()
+            .unwrap()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
         let stem = file.file_stem().unwrap().to_string_lossy().into_owned();
-        ["crate", "core", &folder].iter().map(ToString::to_string).chain((stem != "mod").then_some(stem)).collect::<Vec<_>>()
+        ["crate", "core", &folder]
+            .iter()
+            .map(ToString::to_string)
+            .chain((stem != "mod").then_some(stem))
+            .collect::<Vec<_>>()
     };
-    all.iter().filter(|file| !parts.contains(file)).map(|file| (home(file), iter::once(file.clone()).chain(included(file)).collect())).collect()
+    all.iter()
+        .filter(|file| !parts.contains(file))
+        .map(|file| {
+            (
+                home(file),
+                iter::once(file.clone()).chain(included(file)).collect(),
+            )
+        })
+        .collect()
 }
 
 /// The types with a function of their own that takes `&mut self`.
@@ -51,7 +88,11 @@ struct Changed(Vec<String>);
 impl<'ast> Visit<'ast> for Changed {
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
         let changes = |inner: &syn::ImplItem| matches!(inner, syn::ImplItem::Fn(function) if function.sig.receiver().is_some_and(|receiver| receiver.mutability.is_some() && receiver.reference.is_some()));
-        let name = super::type_name(&item.self_ty).filter(|name| item.trait_.is_none() && item.items.iter().any(changes) && !NOT_MODELS.contains(&name.as_str()));
+        let name = super::type_name(&item.self_ty).filter(|name| {
+            item.trait_.is_none()
+                && item.items.iter().any(changes)
+                && !NOT_MODELS.contains(&name.as_str())
+        });
         self.0.extend(name.filter(|name| !self.0.contains(name)));
     }
 }
@@ -65,7 +106,9 @@ pub fn models() -> Vec<String> {
 /// component, such as the laid rows of a thread (review W52X-8).
 pub fn changed_in(files: &[PathBuf]) -> Vec<String> {
     let mut changed = Changed::default();
-    files.iter().for_each(|file| changed.visit_file(&super::parse(file)));
+    files
+        .iter()
+        .for_each(|file| changed.visit_file(&super::parse(file)));
     changed.0
 }
 
@@ -90,9 +133,19 @@ struct RootFunctions(Vec<String>);
 impl<'ast> Visit<'ast> for RootFunctions {
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
         let app = ["App".to_string()];
-        let mut to_app = super::ToAModel { models: &app, self_is_a_model: false, behind_mut: 0, found: false };
-        function.sig.inputs.iter().for_each(|input| to_app.visit_fn_arg(input));
-        self.0.extend(to_app.found.then(|| function.sig.ident.to_string()));
+        let mut to_app = super::ToAModel {
+            models: &app,
+            self_is_a_model: false,
+            behind_mut: 0,
+            found: false,
+        };
+        function
+            .sig
+            .inputs
+            .iter()
+            .for_each(|input| to_app.visit_fn_arg(input));
+        self.0
+            .extend(to_app.found.then(|| function.sig.ident.to_string()));
     }
 }
 
@@ -107,7 +160,11 @@ pub fn root_functions(text: &str) -> Vec<String> {
 fn declared(text: &str, models: &[String]) -> Vec<String> {
     let mut found = Declared::default();
     found.visit_file(&syn::parse_file(text).unwrap());
-    found.0.into_iter().filter(|name| models.contains(name)).collect()
+    found
+        .0
+        .into_iter()
+        .filter(|name| models.contains(name))
+        .collect()
 }
 
 /// The root functions that can reach the private fields of a model of the root: those of the
@@ -118,8 +175,16 @@ pub fn beside_a_model() -> Vec<String> {
     let of_a_model = |file: &PathBuf| {
         let names = declared(&read(file), &models);
         let inside: Vec<PathBuf> = iter::once(file.clone()).chain(included(file)).collect();
-        let found = move |inner: PathBuf| root_functions(&read(&inner)).into_iter().map(move |name| format!("{}: fn {name}", inner.display()));
-        inside.into_iter().filter(move |_| !names.is_empty()).flat_map(found).collect::<Vec<_>>()
+        let found = move |inner: PathBuf| {
+            root_functions(&read(&inner))
+                .into_iter()
+                .map(move |name| format!("{}: fn {name}", inner.display()))
+        };
+        inside
+            .into_iter()
+            .filter(move |_| !names.is_empty())
+            .flat_map(found)
+            .collect::<Vec<_>>()
     };
     files().iter().flat_map(of_a_model).collect()
 }

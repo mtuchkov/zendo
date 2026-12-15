@@ -8,15 +8,18 @@
 //! temporary file and a rename (`atomic::write`) puts a new file in place of the old one, so it is
 //! only for the files of `rename_writes` (ADR 0029, WRITE-5).
 
-use std::path::{Path, PathBuf};
 use crate::exceptions;
 use crate::exceptions::LISTS;
+use std::path::{Path, PathBuf};
 use std::{fs, iter, slice};
 use syn::visit;
 
 /// The names of the table `table` of `tests/lists-baseline.toml` (issue #229).
 fn names_of(table: &str) -> Vec<String> {
-    exceptions::list(LISTS, table).into_iter().map(|e| e.name).collect()
+    exceptions::list(LISTS, table)
+        .into_iter()
+        .map(|e| e.name)
+        .collect()
 }
 
 /// The files of `src` that write files of zendo itself, the table `own_writes` of
@@ -28,7 +31,14 @@ fn own() -> Vec<String> {
 /// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
 /// with their options on the next lines. A call of a crate of system calls is a possible write by
 /// the closed rule of `SYSTEM_CRATES`.
-const WRITES: [&str; 6] = ["fs::write(", "File::create(", "File::create_new(", "OpenOptions::new(", "File::options(", "fs::copy("];
+const WRITES: [&str; 6] = [
+    "fs::write(",
+    "File::create(",
+    "File::create_new(",
+    "OpenOptions::new(",
+    "File::options(",
+    "fs::copy(",
+];
 
 /// The crates of system calls. A file of `src` that names one of them can open, make or rename a
 /// file in a form that no list of calls holds for good, so it names only the items of its entry of
@@ -42,7 +52,10 @@ const SYSTEM_CRATES: [&str; 3] = ["libc", "rustix", "nix"];
 /// check. These files are still checked for the writes of `std::fs`.
 fn system_calls() -> Vec<(String, Vec<String>)> {
     let entries = exceptions::list(LISTS, "system_calls");
-    entries.iter().map(|e| (e.name.clone(), e.strings("calls"))).collect()
+    entries
+        .iter()
+        .map(|e| (e.name.clone(), e.strings("calls")))
+        .collect()
 }
 
 /// The functions of `std::fs` that write a file, which an import can name with no `fs::` before
@@ -58,7 +71,12 @@ fn renames() -> Vec<String> {
 
 /// The calls of the write by a temporary file and a rename, and the rename itself, which also
 /// puts a new file in place of a file of the user (A3R-3).
-const RENAME_WRITES: [&str; 4] = ["atomic::write(", "atomic::write_with(", "atomic::replace(", "fs::rename("];
+const RENAME_WRITES: [&str; 4] = [
+    "atomic::write(",
+    "atomic::write_with(",
+    "atomic::replace(",
+    "fs::rename(",
+];
 
 /// The rename of `std::fs` by an import (`use std::fs::rename as mv`, A3R-13).
 const RENAME_IMPORTS: [&str; 1] = ["rename"];
@@ -68,7 +86,9 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
         let p = e.path();
         if p.is_dir() {
             sources(&p, out);
-        } else if p.extension().is_some_and(|x| x == "rs") && !p.to_string_lossy().ends_with("_tests.rs") {
+        } else if p.extension().is_some_and(|x| x == "rs")
+            && !p.to_string_lossy().ends_with("_tests.rs")
+        {
             out.push(p);
         }
     }
@@ -99,11 +119,26 @@ impl Code {
     }
 
     fn tree(&mut self, prefix: &[String], tree: &syn::UseTree) {
-        let at = |name: &syn::Ident| prefix.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>();
-        let path = |name: &syn::Ident| if name == "self" { prefix.to_vec() } else { at(name) };
+        let at = |name: &syn::Ident| {
+            prefix
+                .iter()
+                .cloned()
+                .chain([name.to_string()])
+                .collect::<Vec<_>>()
+        };
+        let path = |name: &syn::Ident| {
+            if name == "self" {
+                prefix.to_vec()
+            } else {
+                at(name)
+            }
+        };
         match tree {
             syn::UseTree::Path(p) => self.tree(&at(&p.ident), &p.tree),
-            syn::UseTree::Name(n) => self.bound.push((path(&n.ident).last().cloned().unwrap_or_default(), path(&n.ident))),
+            syn::UseTree::Name(n) => self.bound.push((
+                path(&n.ident).last().cloned().unwrap_or_default(),
+                path(&n.ident),
+            )),
             syn::UseTree::Rename(r) => self.bound.push((r.rename.to_string(), path(&r.ident))),
             // Each name of `std::fs`, under its own name (A3R-30).
             syn::UseTree::Glob(_) => self.bound.push(("*".into(), prefix.to_vec())),
@@ -120,7 +155,12 @@ impl Code {
         while next < all.len() && all.len() < 64 {
             let p = all[next].clone();
             next += 1;
-            for (i, (_, to)) in p.iter().enumerate().flat_map(|(i, seg)| self.bound.iter().filter(move |(n, _)| n == seg).map(move |b| (i, b))) {
+            for (i, (_, to)) in p.iter().enumerate().flat_map(|(i, seg)| {
+                self.bound
+                    .iter()
+                    .filter(move |(n, _)| n == seg)
+                    .map(move |b| (i, b))
+            }) {
                 let q: Vec<String> = to.iter().chain(&p[i + 1..]).cloned().collect();
                 if !all.contains(&q) {
                     all.push(q);
@@ -134,21 +174,28 @@ impl Code {
     /// starts a path (A3R-53: `f::write` for `use std::fs as f`).
     fn spelled(&self, tokens: &str) -> String {
         let ident = |c: char| c.is_alphanumeric() || c == '_' || c == ':';
-        self.bound.iter().filter(|(name, _)| name != "*").fold(tokens.to_string(), |text, (name, to)| {
-            let path = to.join("::");
-            let mut out = String::new();
-            let mut i = 0;
-            while let Some(c) = text[i..].chars().next() {
-                if text[i..].strip_prefix(name.as_str()).is_some_and(|rest| rest.starts_with("::")) && !text[..i].ends_with(ident) {
-                    out.push_str(&path);
-                    i += name.len();
-                } else {
-                    out.push(c);
-                    i += c.len_utf8();
+        self.bound.iter().filter(|(name, _)| name != "*").fold(
+            tokens.to_string(),
+            |text, (name, to)| {
+                let path = to.join("::");
+                let mut out = String::new();
+                let mut i = 0;
+                while let Some(c) = text[i..].chars().next() {
+                    if text[i..]
+                        .strip_prefix(name.as_str())
+                        .is_some_and(|rest| rest.starts_with("::"))
+                        && !text[..i].ends_with(ident)
+                    {
+                        out.push_str(&path);
+                        i += name.len();
+                    } else {
+                        out.push(c);
+                        i += c.len_utf8();
+                    }
                 }
-            }
-            out
-        })
+                out
+            },
+        )
     }
 }
 
@@ -169,7 +216,10 @@ impl<'a> visit::Visit<'a> for Code {
         let own = names(&expr.path);
         let path = match &expr.qself {
             Some(q) => match &*q.ty {
-                syn::Type::Path(ty) => names(&ty.path).into_iter().chain(own.into_iter().skip(q.position)).collect(),
+                syn::Type::Path(ty) => names(&ty.path)
+                    .into_iter()
+                    .chain(own.into_iter().skip(q.position))
+                    .collect(),
                 _ => own,
             },
             None => own,
@@ -179,7 +229,8 @@ impl<'a> visit::Visit<'a> for Code {
     }
 
     fn visit_macro(&mut self, mac: &'a syn::Macro) {
-        self.macros.push(mac.tokens.to_string().split_whitespace().collect());
+        self.macros
+            .push(mac.tokens.to_string().split_whitespace().collect());
         visit::visit_macro(self, mac);
     }
 }
@@ -190,8 +241,15 @@ impl<'a> visit::Visit<'a> for Code {
 /// from `std::fs`, under any name or by a glob, counts as a write too.
 fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
     let code = Code::of(text);
-    let targets: Vec<Vec<&str>> = calls.iter().map(|c| c.trim_end_matches('(').split("::").collect()).collect();
-    let ends = |p: &[String]| targets.iter().any(|t| p.len() >= t.len() && p[p.len() - t.len()..].iter().zip(t).all(|(a, b)| a == b));
+    let targets: Vec<Vec<&str>> = calls
+        .iter()
+        .map(|c| c.trim_end_matches('(').split("::").collect())
+        .collect();
+    let ends = |p: &[String]| {
+        targets.iter().any(|t| {
+            p.len() >= t.len() && p[p.len() - t.len()..].iter().zip(t).all(|(a, b)| a == b)
+        })
+    };
     let imported = |name: &str, path: &[String]| match path {
         [std, fs, f] if std == "std" && fs == "fs" => imports.contains(&f.as_str()),
         [std, fs] if std == "std" && fs == "fs" => name == "*" && !imports.is_empty(),
@@ -199,8 +257,15 @@ fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
         _ => ends(path),
     };
     calls.iter().any(|w| text.contains(w))
-        || code.macros.iter().map(|m| code.spelled(m)).any(|m| calls.iter().any(|c| m.contains(c)))
-        || code.paths.iter().any(|p| code.resolve(p).iter().any(|r| ends(r)))
+        || code
+            .macros
+            .iter()
+            .map(|m| code.spelled(m))
+            .any(|m| calls.iter().any(|c| m.contains(c)))
+        || code
+            .paths
+            .iter()
+            .any(|p| code.resolve(p).iter().any(|r| ends(r)))
         || code.bound.iter().any(|(name, path)| imported(name, path))
 }
 
@@ -215,20 +280,38 @@ fn source_texts() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
-    let mut out: Vec<(String, String)> = files.iter().map(|p| (p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), fs::read_to_string(p).unwrap())).collect();
+    let mut out: Vec<(String, String)> = files
+        .iter()
+        .map(|p| {
+            (
+                p.strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+                fs::read_to_string(p).unwrap(),
+            )
+        })
+        .collect();
     out.sort();
     out
 }
 
 /// The files of `files` whose text `does`.
 fn writers(files: &[(String, String)], does: &dyn Fn(&str) -> bool) -> Vec<String> {
-    files.iter().filter(|(_, text)| does(text)).map(|(file, _)| file.clone()).collect()
+    files
+        .iter()
+        .filter(|(_, text)| does(text))
+        .map(|(file, _)| file.clone())
+        .collect()
 }
 
 /// The files of `files` that may write a file and are not in `own_writes`.
 fn unlisted(files: &[(String, String)]) -> Vec<String> {
     let own = own();
-    writers(files, &may_write).into_iter().filter(|f| !listed(&own, f)).collect()
+    writers(files, &may_write)
+        .into_iter()
+        .filter(|f| !listed(&own, f))
+        .collect()
 }
 
 /// The names of the crates of system calls in the code: `SYSTEM_CRATES`, and the name of each
@@ -237,11 +320,30 @@ fn unlisted(files: &[(String, String)]) -> Vec<String> {
 fn system_crates(cargo: &str) -> Vec<String> {
     let manifest: toml::Table = cargo.parse().unwrap_or_default();
     // The tables at the top, and the tables of each target (`[target.'cfg(unix)'.dependencies]`, A3R-90).
-    let targets = manifest.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|t| t.values().filter_map(toml::Value::as_table));
+    let targets = manifest
+        .get("target")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flat_map(|t| t.values().filter_map(toml::Value::as_table));
     let places = iter::once(&manifest).chain(targets);
-    let tables = places.flat_map(|p| ["dependencies", "dev-dependencies", "build-dependencies"].into_iter().filter_map(|t| p.get(t).and_then(toml::Value::as_table)));
-    let renamed = tables.flat_map(|t| t.iter()).filter(|(_, d)| d.get("package").and_then(toml::Value::as_str).is_some_and(|p| SYSTEM_CRATES.contains(&p))).map(|(name, _)| name.replace('-', "_"));
-    SYSTEM_CRATES.iter().map(|c| c.to_string()).chain(renamed).collect()
+    let tables = places.flat_map(|p| {
+        ["dependencies", "dev-dependencies", "build-dependencies"]
+            .into_iter()
+            .filter_map(|t| p.get(t).and_then(toml::Value::as_table))
+    });
+    let renamed = tables
+        .flat_map(|t| t.iter())
+        .filter(|(_, d)| {
+            d.get("package")
+                .and_then(toml::Value::as_str)
+                .is_some_and(|p| SYSTEM_CRATES.contains(&p))
+        })
+        .map(|(name, _)| name.replace('-', "_"));
+    SYSTEM_CRATES
+        .iter()
+        .map(|c| c.to_string())
+        .chain(renamed)
+        .collect()
 }
 
 /// Two tokens `::` at `i`.
@@ -252,7 +354,12 @@ fn path_sep(list: &[proc_macro2::TokenTree], i: usize) -> bool {
 
 /// The path that starts at `list[i]` after `path`, into `out`: a group of a `use` gives each of
 /// its paths, and a glob gives `…::*`. The index after the path.
-fn chain(list: &[proc_macro2::TokenTree], mut i: usize, mut path: Vec<String>, out: &mut Vec<String>) -> usize {
+fn chain(
+    list: &[proc_macro2::TokenTree],
+    mut i: usize,
+    mut path: Vec<String>,
+    out: &mut Vec<String>,
+) -> usize {
     use proc_macro2::{Delimiter, TokenTree};
     loop {
         match list.get(i) {
@@ -264,9 +371,12 @@ fn chain(list: &[proc_macro2::TokenTree], mut i: usize, mut path: Vec<String>, o
             }
             Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace => {
                 let inner: Vec<TokenTree> = g.stream().into_iter().collect();
-                inner.split(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ',')).filter(|part| !part.is_empty()).for_each(|part| {
-                    chain(part, 0, path.clone(), out);
-                });
+                inner
+                    .split(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ','))
+                    .filter(|part| !part.is_empty())
+                    .for_each(|part| {
+                        chain(part, 0, path.clone(), out);
+                    });
                 return i + 1;
             }
             _ => {
@@ -289,7 +399,9 @@ fn items_in(tokens: proc_macro2::TokenStream, crates: &[String], out: &mut Vec<S
     let mut i = 0;
     while i < list.len() {
         match &list[i] {
-            proc_macro2::TokenTree::Ident(id) if crates.iter().any(|c| id == c) => i = chain(&list, i, Vec::new(), out),
+            proc_macro2::TokenTree::Ident(id) if crates.iter().any(|c| id == c) => {
+                i = chain(&list, i, Vec::new(), out)
+            }
             proc_macro2::TokenTree::Group(g) => {
                 items_in(g.stream(), crates, out);
                 i += 1;
@@ -311,9 +423,24 @@ fn system_items(text: &str, crates: &[String]) -> Vec<String> {
 /// The items of the crates of system calls that the file `file` names with no place in its entry
 /// of `system_calls`: each, for a file with no entry; each glob, which no entry closes.
 fn system_misuse(file: &str, text: &str, crates: &[String]) -> Vec<String> {
-    let allowed: Vec<String> = system_calls().into_iter().find(|(f, _)| listed(slice::from_ref(f), file)).map(|(_, items)| items).unwrap_or_default();
-    let ok = |item: &String| !item.ends_with('*') && allowed.iter().any(|a| item == a || item.strip_prefix(a).is_some_and(|rest| rest.starts_with("::")));
-    let mut wrong: Vec<String> = system_items(text, crates).into_iter().filter(|i| !ok(i)).collect();
+    let allowed: Vec<String> = system_calls()
+        .into_iter()
+        .find(|(f, _)| listed(slice::from_ref(f), file))
+        .map(|(_, items)| items)
+        .unwrap_or_default();
+    let ok = |item: &String| {
+        !item.ends_with('*')
+            && allowed.iter().any(|a| {
+                item == a
+                    || item
+                        .strip_prefix(a)
+                        .is_some_and(|rest| rest.starts_with("::"))
+            })
+    };
+    let mut wrong: Vec<String> = system_items(text, crates)
+        .into_iter()
+        .filter(|i| !ok(i))
+        .collect();
     wrong.sort();
     wrong.dedup();
     wrong
@@ -321,27 +448,44 @@ fn system_misuse(file: &str, text: &str, crates: &[String]) -> Vec<String> {
 
 /// The crates of system calls of this crate, by their names in the code.
 fn our_system_crates() -> Vec<String> {
-    system_crates(&fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap())
+    system_crates(
+        &fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap(),
+    )
 }
 
 /// `file` is in `list`: its name, or a folder that ends with `/`.
 fn listed(list: &[String], file: &str) -> bool {
-    list.iter().any(|p| if p.ends_with('/') { file.starts_with(p.as_str()) } else { file == p })
+    list.iter().any(|p| {
+        if p.ends_with('/') {
+            file.starts_with(p.as_str())
+        } else {
+            file == p
+        }
+    })
 }
 
 /// The entries of `list` that no file of `writers` matches.
 fn stale<'a>(list: &'a [String], writers: &[String]) -> Vec<&'a str> {
-    list.iter().filter(|p| !writers.iter().any(|f| listed(slice::from_ref(*p), f))).map(String::as_str).collect()
+    list.iter()
+        .filter(|p| !writers.iter().any(|f| listed(slice::from_ref(*p), f)))
+        .map(String::as_str)
+        .collect()
 }
 
 #[test]
 fn user_data_goes_through_the_atomic_write() {
     let files = source_texts();
     let (writers, direct) = (writers(&files, &may_write), unlisted(&files));
-    assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (the command `writes::Cmd::Write`, atomic::Locked::write), other user data through zendo::atomic, or add the file to [own_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{direct:#?}");
+    assert!(
+        direct.is_empty(),
+        "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (the command `writes::Cmd::Write`, atomic::Locked::write), other user data through zendo::atomic, or add the file to [own_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{direct:#?}"
+    );
     let own = own();
     let stale = stale(&own, &writers);
-    assert!(stale.is_empty(), "these entries of [own_writes] of tests/lists-baseline.toml write no file any more; remove them:\n{stale:#?}");
+    assert!(
+        stale.is_empty(),
+        "these entries of [own_writes] of tests/lists-baseline.toml write no file any more; remove them:\n{stale:#?}"
+    );
 }
 
 // FAIL-2, WRITE-5, WRITE-8, ADR 0029: user data goes in place, with a backup, under the lock:
@@ -349,12 +493,23 @@ fn user_data_goes_through_the_atomic_write() {
 // temporary file and a rename.
 #[test]
 fn user_data_is_written_in_place() {
-    let writers = writers(&source_texts(), &|text| writes(text, &RENAME_WRITES, &RENAME_IMPORTS));
+    let writers = writers(&source_texts(), &|text| {
+        writes(text, &RENAME_WRITES, &RENAME_IMPORTS)
+    });
     let listed_renames = renames();
-    let renames: Vec<&String> = writers.iter().filter(|f| !listed(&listed_renames, f)).collect();
-    assert!(renames.is_empty(), "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to [rename_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{renames:#?}");
+    let renames: Vec<&String> = writers
+        .iter()
+        .filter(|f| !listed(&listed_renames, f))
+        .collect();
+    assert!(
+        renames.is_empty(),
+        "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to [rename_writes] of tests/lists-baseline.toml when it writes a file of zendo itself:\n{renames:#?}"
+    );
     let stale = stale(&listed_renames, &writers);
-    assert!(stale.is_empty(), "these entries of [rename_writes] of tests/lists-baseline.toml write no file by a rename any more; remove them:\n{stale:#?}");
+    assert!(
+        stale.is_empty(),
+        "these entries of [rename_writes] of tests/lists-baseline.toml write no file by a rename any more; remove them:\n{stale:#?}"
+    );
 }
 
 // FAIL-2, A3R-70, A3R-80: each file of `src` that names a crate of system calls has its entry in
@@ -362,12 +517,29 @@ fn user_data_is_written_in_place() {
 #[test]
 fn system_calls_name_only_their_items() {
     let (files, crates) = (source_texts(), our_system_crates());
-    let wrong: Vec<(String, Vec<String>)> = files.iter().map(|(f, t)| (f.clone(), system_misuse(f, t, &crates))).filter(|(_, w)| !w.is_empty()).collect();
-    assert!(wrong.is_empty(), "these files name items of a crate of system calls that their entry of [system_calls] of tests/lists-baseline.toml does not hold: a system call can open, make or rename a file outside zendo::atomic (FAIL-2); write through zendo::atomic, or add the items with the reason:\n{wrong:#?}");
-    let naming: Vec<&String> = files.iter().filter(|(_, t)| !system_items(t, &crates).is_empty()).map(|(f, _)| f).collect();
+    let wrong: Vec<(String, Vec<String>)> = files
+        .iter()
+        .map(|(f, t)| (f.clone(), system_misuse(f, t, &crates)))
+        .filter(|(_, w)| !w.is_empty())
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "these files name items of a crate of system calls that their entry of [system_calls] of tests/lists-baseline.toml does not hold: a system call can open, make or rename a file outside zendo::atomic (FAIL-2); write through zendo::atomic, or add the items with the reason:\n{wrong:#?}"
+    );
+    let naming: Vec<&String> = files
+        .iter()
+        .filter(|(_, t)| !system_items(t, &crates).is_empty())
+        .map(|(f, _)| f)
+        .collect();
     let entries: Vec<String> = system_calls().into_iter().map(|(f, _)| f).collect();
-    let stale: Vec<&String> = entries.iter().filter(|f| !naming.iter().any(|n| listed(slice::from_ref(*f), n))).collect();
-    assert!(stale.is_empty(), "these entries of [system_calls] of tests/lists-baseline.toml name no crate of system calls any more; remove them:\n{stale:#?}");
+    let stale: Vec<&String> = entries
+        .iter()
+        .filter(|f| !naming.iter().any(|n| listed(slice::from_ref(*f), n)))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "these entries of [system_calls] of tests/lists-baseline.toml name no crate of system calls any more; remove them:\n{stale:#?}"
+    );
 }
 
 // FAIL-2, A3R-13: the check sees a write by `File::create_new` and a write or a rename that an
@@ -375,12 +547,36 @@ fn system_calls_name_only_their_items() {
 // alone is no write.
 #[test]
 fn the_check_sees_each_form_of_a_write() {
-    assert!(writes("let f = File::create_new(path)?;", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use std::fs::rename as mv;\nfn f() { mv(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
-    assert!(writes("use std::fs::{self, write};\nfn f() { write(p, b); }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use std::fs::{File, copy as dup};", &WRITES, &WRITE_IMPORTS));
-    assert!(!writes("use std::fs::{self, File, OpenOptionsExt};\nuse std::fs::read;", &WRITES, &WRITE_IMPORTS));
-    assert!(!writes("use std::fs::{self, File};", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(writes(
+        "let f = File::create_new(path)?;",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "use std::fs::rename as mv;\nfn f() { mv(a, b); }",
+        &RENAME_WRITES,
+        &RENAME_IMPORTS
+    ));
+    assert!(writes(
+        "use std::fs::{self, write};\nfn f() { write(p, b); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "use std::fs::{File, copy as dup};",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(!writes(
+        "use std::fs::{self, File, OpenOptionsExt};\nuse std::fs::read;",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(!writes(
+        "use std::fs::{self, File};",
+        &RENAME_WRITES,
+        &RENAME_IMPORTS
+    ));
 }
 
 // FAIL-2, A3R-22: the check sees a write through an import in a `use std::{…}` list, through a
@@ -388,24 +584,72 @@ fn the_check_sees_each_form_of_a_write() {
 // `OpenOptions`.
 #[test]
 fn the_check_sees_the_writes_of_each_import() {
-    assert!(writes("use std::{fs::write as w, io as _};\nfn f() { w(a, b\"x\"); }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use std::fs as f;\nfn g() { f::write(a, b\"x\"); }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use std::fs::File as F;\nfn g() { F::create(a); }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use std::fs::OpenOptions as O;\nfn g() { O::new().write(true).open(a); }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("fn g() { use std::fs::{self as f}; f::rename(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
-    assert!(!writes("use std::fs as f;\nfn g() { f::read(a); }", &WRITES, &WRITE_IMPORTS));
-    assert!(!writes("use std::fs::File as F;\nfn g() { F::open(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes(
+        "use std::{fs::write as w, io as _};\nfn f() { w(a, b\"x\"); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "use std::fs as f;\nfn g() { f::write(a, b\"x\"); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "use std::fs::File as F;\nfn g() { F::create(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "use std::fs::OpenOptions as O;\nfn g() { O::new().write(true).open(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "fn g() { use std::fs::{self as f}; f::rename(a, b); }",
+        &RENAME_WRITES,
+        &RENAME_IMPORTS
+    ));
+    assert!(!writes(
+        "use std::fs as f;\nfn g() { f::read(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(!writes(
+        "use std::fs::File as F;\nfn g() { F::open(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
 }
 
 // FAIL-2, A3R-30: a glob import of `std::fs` brings each function that writes, and a type alias
 // of `File` or `OpenOptions` is a name of its own for it.
 #[test]
 fn the_check_sees_a_glob_import_and_a_type_alias() {
-    assert!(writes("use std::fs::*;\nfn p(a: &Path) { let _ = write(a, b\"x\"); }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use std::fs::*;\nfn p(a: &Path, b: &Path) { let _ = rename(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
-    assert!(writes("type F = std::fs::File;\nfn p(a: &Path) { let _ = F::create(a); }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("type O = std::fs::OpenOptions;\nfn p(a: &Path) { let _ = O::new().write(true).open(a); }", &WRITES, &WRITE_IMPORTS));
-    assert!(!writes("type F = std::fs::File;\nfn p(a: &Path) { let _ = F::open(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes(
+        "use std::fs::*;\nfn p(a: &Path) { let _ = write(a, b\"x\"); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "use std::fs::*;\nfn p(a: &Path, b: &Path) { let _ = rename(a, b); }",
+        &RENAME_WRITES,
+        &RENAME_IMPORTS
+    ));
+    assert!(writes(
+        "type F = std::fs::File;\nfn p(a: &Path) { let _ = F::create(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "type O = std::fs::OpenOptions;\nfn p(a: &Path) { let _ = O::new().write(true).open(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(!writes(
+        "type F = std::fs::File;\nfn p(a: &Path) { let _ = F::open(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
 }
 
 // FAIL-2, A3R-41: the check reads the code, not only its text: a type alias over a name of an
@@ -424,8 +668,16 @@ fn the_check_sees_the_writes_through_the_code() {
     for form in forms {
         assert!(writes(form, &WRITES, &WRITE_IMPORTS), "{form}");
     }
-    assert!(writes("fn p(a: &Path, b: &Path) { let mv = std::fs::rename; let _ = mv(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
-    assert!(!writes("fn p(a: &Path) { let r = std::fs::read; let _ = <std::fs::File>::open(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes(
+        "fn p(a: &Path, b: &Path) { let mv = std::fs::rename; let _ = mv(a, b); }",
+        &RENAME_WRITES,
+        &RENAME_IMPORTS
+    ));
+    assert!(!writes(
+        "fn p(a: &Path) { let r = std::fs::read; let _ = <std::fs::File>::open(a); }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
 }
 
 // FAIL-2, A3R-53: the check sees a write through a name of an import in the body of a macro, a name
@@ -441,8 +693,16 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
     for form in writes_by {
         assert!(writes(form, &WRITES, &WRITE_IMPORTS), "{form}");
     }
-    assert!(writes("use std::fs as f;\nmacro_rules! mv { ($a:expr, $b:expr) => { f::rename($a, $b) }; }", &RENAME_WRITES, &RENAME_IMPORTS));
-    assert!(!writes("use std::fs as f;\nmacro_rules! get { ($p:expr) => { f::read($p) }; }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes(
+        "use std::fs as f;\nmacro_rules! mv { ($a:expr, $b:expr) => { f::rename($a, $b) }; }",
+        &RENAME_WRITES,
+        &RENAME_IMPORTS
+    ));
+    assert!(!writes(
+        "use std::fs as f;\nmacro_rules! get { ($p:expr) => { f::read($p) }; }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
 }
 
 // FAIL-2, A3R-53, A3R-61, A3R-70, A3R-71, A3R-83: an item of a crate of system calls in a file with
@@ -451,7 +711,9 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
 // no item.
 #[test]
 fn each_form_of_a_system_call_is_an_item() {
-    let crates = system_crates("[dependencies]\nsys = { package = \"rustix\", version = \"1\" }\nother = \"1\"\n\n[target.'cfg(unix)'.dependencies]\nc-sys = { package = \"libc\", version = \"0.2\" }\n");
+    let crates = system_crates(
+        "[dependencies]\nsys = { package = \"rustix\", version = \"1\" }\nother = \"1\"\n\n[target.'cfg(unix)'.dependencies]\nc-sys = { package = \"libc\", version = \"0.2\" }\n",
+    );
     assert_eq!(crates, ["libc", "rustix", "nix", "sys", "c_sys"]);
     let forms = [
         "fn p(a: &Path) { let _ = rustix::fs::open(a, OFlags::WRONLY | OFlags::CREATE, Mode::RUSR); }",
@@ -467,7 +729,10 @@ fn each_form_of_a_system_call_is_an_item() {
         "fn p(a: &CStr) { unsafe { c_sys::open(a.as_ptr(), 1) }; }",
     ];
     for form in forms {
-        assert!(!system_misuse("src/x.rs", form, &crates).is_empty(), "{form}");
+        assert!(
+            !system_misuse("src/x.rs", form, &crates).is_empty(),
+            "{form}"
+        );
     }
     let none = "use std::fs::metadata;\n// rustix::fs::open is not called here\nfn p(a: &Path) { let _ = metadata(a); let _ = \"libc::open\"; }";
     assert!(system_misuse("src/x.rs", none, &crates).is_empty());
@@ -481,24 +746,63 @@ fn a_file_of_system_calls_is_still_checked_for_writes() {
     let file = "src/setup/config/change.rs";
     let text = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
     let crates = our_system_crates();
-    assert!(system_misuse(file, &text, &crates).is_empty() && unlisted(&[(file.into(), text.clone())]).is_empty(), "the file as it is");
+    assert!(
+        system_misuse(file, &text, &crates).is_empty()
+            && unlisted(&[(file.into(), text.clone())]).is_empty(),
+        "the file as it is"
+    );
     let with = |extra: &str| (file.to_string(), format!("{text}\n{extra}\n"));
-    assert_eq!(unlisted(&[with("fn put(p: &Path) { let _ = std::fs::write(p, b\"x\"); }")]), [file]);
+    assert_eq!(
+        unlisted(&[with(
+            "fn put(p: &Path) { let _ = std::fs::write(p, b\"x\"); }"
+        )]),
+        [file]
+    );
     let renamed = with("fn mv(a: &Path, b: &Path) { let _ = rustix::fs::renameat(rustix::fs::CWD, a, rustix::fs::CWD, b); }").1;
-    assert_eq!(system_misuse(file, &renamed, &crates), ["rustix::fs::renameat"]);
+    assert_eq!(
+        system_misuse(file, &renamed, &crates),
+        ["rustix::fs::renameat"]
+    );
     let opened = with("fn cut(a: &Path) { let _ = rustix::fs::open(a, rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::TRUNC, rustix::fs::Mode::RUSR); }").1;
-    assert_eq!(system_misuse(file, &opened, &crates), ["rustix::fs::Mode::RUSR", "rustix::fs::OFlags::TRUNC", "rustix::fs::OFlags::WRONLY", "rustix::fs::open"]);
+    assert_eq!(
+        system_misuse(file, &opened, &crates),
+        [
+            "rustix::fs::Mode::RUSR",
+            "rustix::fs::OFlags::TRUNC",
+            "rustix::fs::OFlags::WRONLY",
+            "rustix::fs::open"
+        ]
+    );
     let glob = "use libc::*;\nfn stop(pid: i32) { unsafe { kill(pid, SIGTERM) }; }";
-    assert_eq!(system_misuse("src/procs/mod.rs", glob, &crates), ["libc::*"], "no entry closes a glob");
+    assert_eq!(
+        system_misuse("src/procs/mod.rs", glob, &crates),
+        ["libc::*"],
+        "no entry closes a glob"
+    );
     // Also a glob under an item of the entry: it can bring any name (A3R-91).
-    assert_eq!(system_misuse("src/runtime/tty.rs", "use rustix::fs::OFlags::*;", &crates), ["rustix::fs::OFlags::*"]);
+    assert_eq!(
+        system_misuse("src/runtime/tty.rs", "use rustix::fs::OFlags::*;", &crates),
+        ["rustix::fs::OFlags::*"]
+    );
 }
 
 // FAIL-2, A3R-83: an import of a write of another crate counts under any name, also when only a
 // macro calls it.
 #[test]
 fn an_import_of_a_write_of_any_crate_counts() {
-    assert!(writes("use tokio::fs::write as w;\nmacro_rules! put { ($p:expr) => { w($p, b\"x\") }; }", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use tokio::fs::rename as mv;", &RENAME_WRITES, &RENAME_IMPORTS));
-    assert!(!writes("use tokio::fs::read as r;\nmacro_rules! get { ($p:expr) => { r($p) }; }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes(
+        "use tokio::fs::write as w;\nmacro_rules! put { ($p:expr) => { w($p, b\"x\") }; }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
+    assert!(writes(
+        "use tokio::fs::rename as mv;",
+        &RENAME_WRITES,
+        &RENAME_IMPORTS
+    ));
+    assert!(!writes(
+        "use tokio::fs::read as r;\nmacro_rules! get { ($p:expr) => { r($p) }; }",
+        &WRITES,
+        &WRITE_IMPORTS
+    ));
 }

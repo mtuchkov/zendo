@@ -3,11 +3,11 @@
 //! `src` that starts a program is there, with the programs that it names and what zendo needs them
 //! for. A new program needs the approval of the user (issue #229).
 
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
 use crate::exceptions;
 use crate::exceptions::{Exception, LISTS};
+use std::collections::BTreeSet;
 use std::fs;
+use std::path::{Path, PathBuf};
 
 /// The files of `src` that start a program, the table `external_programs` of
 /// `tests/lists-baseline.toml`: the programs that each file names as a text (`programs`), and what
@@ -19,14 +19,21 @@ fn known() -> Vec<Exception> {
 
 /// The calls that start a program: of the standard library and of tokio, of the terminal, of the
 /// chat agent, and the helper `run` of `zendo doctor`.
-const STARTS: [&str; 4] = ["Command::new(", "CommandBuilder::new(", "AcpAgent::from_str(", "run(\""];
+const STARTS: [&str; 4] = [
+    "Command::new(",
+    "CommandBuilder::new(",
+    "AcpAgent::from_str(",
+    "run(\"",
+];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
         if p.is_dir() {
             sources(&p, out);
-        } else if p.extension().is_some_and(|x| x == "rs") && !p.to_string_lossy().ends_with("_tests.rs") {
+        } else if p.extension().is_some_and(|x| x == "rs")
+            && !p.to_string_lossy().ends_with("_tests.rs")
+        {
             out.push(p);
         }
     }
@@ -42,25 +49,52 @@ fn starters() -> Vec<String> {
     sources(&root().join("src"), &mut files);
     let mut out: Vec<String> = files
         .iter()
-        .filter(|p| STARTS.iter().any(|s| fs::read_to_string(p).unwrap().contains(s)))
-        .map(|p| p.strip_prefix(root()).unwrap().to_string_lossy().replace('\\', "/"))
+        .filter(|p| {
+            STARTS
+                .iter()
+                .any(|s| fs::read_to_string(p).unwrap().contains(s))
+        })
+        .map(|p| {
+            p.strip_prefix(root())
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
         .collect();
     out.sort();
     out
 }
 
 fn covers(known: &str, file: &str) -> bool {
-    if known.ends_with('/') { file.starts_with(known) } else { file == known }
+    if known.ends_with('/') {
+        file.starts_with(known)
+    } else {
+        file == known
+    }
 }
 
 /// The programs that `text` names as a text where it starts one: `Command::new("git")`,
 /// `run("npm", …)`, and a row of a table of programs, `("xclip", &[…])`; also with line breaks
 /// after `(` and after the name, as rustfmt writes a long call or row.
 fn named(text: &str) -> BTreeSet<String> {
-    let text = regex::Regex::new(r#"\(\s+""#).unwrap().replace_all(text, "(\"");
-    let text = regex::Regex::new(r#""\s*,\s+&\["#).unwrap().replace_all(&text, "\", &[");
-    let name = |s: &str| s.split_once('"').filter(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))).map(|(n, after)| (n.to_string(), after.to_string()));
-    let starts = |before: &str, after: &str| before.ends_with("Command::new") || before.ends_with("run") || after.starts_with(", &[");
+    let text = regex::Regex::new(r#"\(\s+""#)
+        .unwrap()
+        .replace_all(text, "(\"");
+    let text = regex::Regex::new(r#""\s*,\s+&\["#)
+        .unwrap()
+        .replace_all(&text, "\", &[");
+    let name = |s: &str| {
+        s.split_once('"')
+            .filter(|(n, _)| {
+                !n.is_empty()
+                    && n.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+            })
+            .map(|(n, after)| (n.to_string(), after.to_string()))
+    };
+    let starts = |before: &str, after: &str| {
+        before.ends_with("Command::new") || before.ends_with("run") || after.starts_with(", &[")
+    };
     let mut out = BTreeSet::new();
     let mut before = "";
     for part in text.split("(\"") {
@@ -75,10 +109,23 @@ fn named(text: &str) -> BTreeSet<String> {
 #[test]
 fn zendo_starts_only_the_known_programs() {
     let (starters, known) = (starters(), known());
-    let new: Vec<&String> = starters.iter().filter(|f| !known.iter().any(|k| covers(&k.name, f))).collect();
-    assert!(new.is_empty(), "these files start a program, and they are not in [external_programs] of tests/lists-baseline.toml. zendo needs no utility: do the work in the code of zendo. Add a file only when the user approves its program (#229):\n{new:#?}");
-    let stale: Vec<&str> = known.iter().map(|k| k.name.as_str()).filter(|k| !starters.iter().any(|f| covers(k, f))).collect();
-    assert!(stale.is_empty(), "these entries of [external_programs] of tests/lists-baseline.toml start no program any more; remove them:\n{stale:#?}");
+    let new: Vec<&String> = starters
+        .iter()
+        .filter(|f| !known.iter().any(|k| covers(&k.name, f)))
+        .collect();
+    assert!(
+        new.is_empty(),
+        "these files start a program, and they are not in [external_programs] of tests/lists-baseline.toml. zendo needs no utility: do the work in the code of zendo. Add a file only when the user approves its program (#229):\n{new:#?}"
+    );
+    let stale: Vec<&str> = known
+        .iter()
+        .map(|k| k.name.as_str())
+        .filter(|k| !starters.iter().any(|f| covers(k, f)))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "these entries of [external_programs] of tests/lists-baseline.toml start no program any more; remove them:\n{stale:#?}"
+    );
 }
 
 // A new program in a file that starts programs already: the names in the file and in
@@ -89,17 +136,28 @@ fn a_known_file_names_only_its_known_programs() {
         let file = &entry.name;
         let found = named(&fs::read_to_string(root().join(file)).unwrap());
         let known: BTreeSet<String> = entry.strings("programs").into_iter().collect();
-        (found != known).then(|| format!("{file}: the file names {found:?}, [external_programs] has {known:?}"))
+        (found != known)
+            .then(|| format!("{file}: the file names {found:?}, [external_programs] has {known:?}"))
     };
-    let wrong: Vec<String> = known().iter().filter(|k| !k.name.ends_with('/')).filter_map(differs).collect();
-    assert!(wrong.is_empty(), "the programs of these files and of [external_programs] of tests/lists-baseline.toml differ. zendo needs no utility: add a program only when the user approves it (#229):\n{wrong:#?}");
+    let wrong: Vec<String> = known()
+        .iter()
+        .filter(|k| !k.name.ends_with('/'))
+        .filter_map(differs)
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "the programs of these files and of [external_programs] of tests/lists-baseline.toml differ. zendo needs no utility: add a program only when the user approves it (#229):\n{wrong:#?}"
+    );
 }
 
 // The check sees a program in each of the three forms, and no other text.
 #[test]
 fn the_check_finds_the_names_of_programs() {
     let text = r#"Command::new("git").arg("status"); run("npm", &["ping"], env); [("xclip", &["-o"]), ("pw-cat", &[])]; o.ok("node", v); format!("{x}"); Command::new("/bin/sh")"#;
-    assert_eq!(named(text).into_iter().collect::<Vec<_>>(), ["/bin/sh", "git", "npm", "pw-cat", "xclip"]);
+    assert_eq!(
+        named(text).into_iter().collect::<Vec<_>>(),
+        ["/bin/sh", "git", "npm", "pw-cat", "xclip"]
+    );
 }
 
 // ADR 0040: rustfmt puts the arguments of a long call and the parts of a long row of a table on
@@ -107,5 +165,8 @@ fn the_check_finds_the_names_of_programs() {
 #[test]
 fn the_check_finds_a_program_on_a_line_of_its_own() {
     let text = "Command::new(\n    \"git\",\n)\nrun(\n    \"npm\",\n    &[\"install\"],\n)\n[(\n    \"paplay\",\n    &[\n        \"--raw\",\n    ],\n)]\no.ok(\n    \"node\",\n    v,\n)";
-    assert_eq!(named(text).into_iter().collect::<Vec<_>>(), ["git", "npm", "paplay"]);
+    assert_eq!(
+        named(text).into_iter().collect::<Vec<_>>(),
+        ["git", "npm", "paplay"]
+    );
 }

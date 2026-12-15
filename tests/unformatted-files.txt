@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/governance/core_update/root.rs
-tests/governance/doc_limits.rs
-tests/governance/external_programs.rs
-tests/governance/handoffs.rs
-tests/governance/old_name.rs
-tests/governance/release.rs
-tests/governance/tea_demo_source.rs
-tests/governance/test_binaries.rs
-tests/governance/traceability.rs
-tests/governance/user_data_writes.rs
 tests/governance/workflows.rs
 tests/lsp_end_all.rs
 tests/project_structure.rs
