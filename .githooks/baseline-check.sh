@@ -27,9 +27,12 @@
 # approval (#293): a day of the calendar, from the day before the first commit of the repository
 # to the day after the head commit, both in UTC, as the user dates it in the zone of the user, and
 # not before the date of approval that it replaces. The base is no bound: in a stack of pull
-# requests it is the head of the pull request below, newer than many true approvals. Once the
-# base has the check of the exceptions (tests/governance/exceptions.rs), a name of a new table
-# and the item of a new number are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the
+# requests it is the head of the pull request below, newer than many true approvals. So a true old
+# date passes, and so does a copied old date: the line of the user in the body is the gate, and the
+# date only catches a date to come, a date before the repository, a day that is not in the
+# calendar, and a new approval before the one that it replaces. Once the base has the check of the
+# exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a new number
+# are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the
 # approved new exceptions. A pull request that closes an issue that an exception still names
 # fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the approved
 # names; by hand, `--body <file>` gives it.
@@ -392,14 +395,15 @@ stale_end() {
 }
 
 # The check of the exception $1 of the file $2, of which $3 says what is new: it passes when the
-# body of the pull request approves it and its end is new.
+# body of the pull request approves it and its end is new. $4 is the end of the base that it
+# replaces; a new exception replaces none.
 admit() {
 	end=$(end_of "$1")
 	if ! grep -qxF -- "$1" "$work/approved"; then
 		echo "✗ $1 of $2 $3. Fix the code in its place; when the user approves the exception, add the line \`Exception approved: $1\` to the body of the pull request, with a new issue or the date of the approval as its end (#229)."
 		return 1
 	fi
-	why=$(stale_end "$end" "$(base_end "$1")")
+	why=$(stale_end "$end" "${4-}")
 	if [ -n "$why" ]; then
 		echo "✗ $1 of $2 $3, and $why: an approved exception names a new issue or the date of its approval (#229)."
 		return 1
@@ -415,7 +419,7 @@ changed() {
 	if [ "$now" = "$before" ]; then
 		return 0
 	fi
-	admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
+	admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}" "$before"
 }
 
 # True when the item $1 of [numbers] is the start of a new key: the base has no value of it, and

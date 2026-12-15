@@ -12,6 +12,12 @@
 //! that the base held in its table, or in a table that a new table takes the place of, is no new
 //! exception; a table that holds such a name goes on from the base, and a table of the base with
 //! names leaves only empty.
+//!
+//! Issues #229 and #293: a new exception, or another end of an exception of the base, passes only
+//! with the line `Exception approved:` of the user in the body of the pull request and a new end:
+//! an issue that the base does not name, or a date of approval between the day before the first
+//! commit of the repository and the day after the head, in UTC, not before the date that it
+//! replaces.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -130,7 +136,11 @@ fn commit(dir: &Path, message: &str) {
 /// Commits each change of `dir` with the date `date`, and gives its hash.
 fn commit_on(dir: &Path, message: &str, date: &str) -> String {
     git(dir, &["add", "-A"]);
-    git_on(dir, Some(date), &["commit", "-q", "--no-verify", "-m", message]);
+    git_on(
+        dir,
+        Some(date),
+        &["commit", "-q", "--no-verify", "-m", message],
+    );
     git(dir, &["rev-parse", "HEAD"])
 }
 
@@ -793,6 +803,24 @@ fn a_changed_date_before_the_date_that_it_replaces_fails() {
         "its end, by_design 2026-01-05, is before by_design 2026-01-08, the approval that it replaces",
     );
     passes(&check_end("2026-01-09"));
+}
+
+#[test]
+fn a_new_exception_with_the_name_of_another_table_replaces_no_date() {
+    // Issue #293: a new exception replaces no approval, also when another table of the base holds
+    // the same name with a later date.
+    let base = format!(
+        "{}\n[tea_c_kept]\n\"y::Z\" = {{ reason = \"r\", issue = 187 }}\n",
+        graph_with_paste("by_design = \"2026-01-10\"")
+    );
+    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let dir = repo_on("other-table", &extra, Some("2026-01-01T12:00:00Z"));
+    let first = git(&dir, &["rev-parse", "HEAD"]);
+    let new = "\"x::Msg::Paste\" = { reason = \"input\", by_design = \"2026-01-05\" }\n";
+    write(&dir, "tests/graph-baseline.toml", &format!("{base}{new}"));
+    commit_on(&dir, "head", "2026-01-10T13:00:00Z");
+    let body = "Exception approved: tea_c_kept.x::Msg::Paste";
+    passes(&check_body_against(&dir, &first, body));
 }
 
 #[test]
