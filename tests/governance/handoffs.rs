@@ -15,30 +15,56 @@ fn for_main(base: Option<&str>, pushed: Option<&str>, branch: Option<&str>) -> b
 /// The files of the handoffs folder `dir`, without the file that keeps the folder in git.
 fn handoffs(dir: &Path) -> Vec<String> {
     let entries = fs::read_dir(dir).into_iter().flatten().flatten();
-    let mut names: Vec<String> = entries.map(|entry| entry.file_name().to_string_lossy().into_owned()).filter(|name| name != ".gitkeep").collect();
+    let mut names: Vec<String> = entries
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name != ".gitkeep")
+        .collect();
     names.sort();
     names
 }
 
 /// The branch of the checkout, as git names it; a detached head has none.
 fn branch_of(root: &Path) -> Option<String> {
-    let out = process::Command::new("git").arg("-C").arg(root).args(["rev-parse", "--abbrev-ref", "HEAD"]).output().ok()?;
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|name| out.status.success() && !name.is_empty() && name != "HEAD")
+    let out = process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["rev-parse", "--abbrev-ref", "HEAD"])
+        .output()
+        .ok()?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        .filter(|name| out.status.success() && !name.is_empty() && name != "HEAD")
 }
 
 #[test]
 fn the_check_counts_for_main_and_for_a_pull_request_to_main() {
-    assert!(for_main(Some("main"), Some("refs/pull/7/merge"), None), "a pull request to main");
-    assert!(for_main(None, Some("refs/heads/main"), None), "a push to main");
+    assert!(
+        for_main(Some("main"), Some("refs/pull/7/merge"), None),
+        "a pull request to main"
+    );
+    assert!(
+        for_main(None, Some("refs/heads/main"), None),
+        "a push to main"
+    );
     assert!(for_main(None, None, Some("main")), "a checkout of main");
-    assert!(!for_main(None, Some("refs/heads/tea-architecture"), Some("tea-architecture")), "a work branch keeps its handoff");
-    assert!(!for_main(Some("release"), None, Some("work")), "a pull request to another branch");
+    assert!(
+        !for_main(
+            None,
+            Some("refs/heads/tea-architecture"),
+            Some("tea-architecture")
+        ),
+        "a work branch keeps its handoff"
+    );
+    assert!(
+        !for_main(Some("release"), None, Some("work")),
+        "a pull request to another branch"
+    );
     assert!(!for_main(None, None, None));
 }
 
 #[test]
 fn a_folder_with_only_its_keep_file_has_no_handoff() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-handoffs-{}", test_folder::tag())));
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-handoffs-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     assert!(handoffs(&dir).is_empty(), "no folder: no handoff");
     fs::create_dir_all(&dir).unwrap();
@@ -52,10 +78,20 @@ fn a_folder_with_only_its_keep_file_has_no_handoff() {
 #[test]
 fn main_has_no_handoff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let (base, pushed) = (env::var("GITHUB_BASE_REF").ok(), env::var("GITHUB_REF").ok());
-    if !for_main(base.as_deref(), pushed.as_deref(), branch_of(root).as_deref()) {
+    let (base, pushed) = (
+        env::var("GITHUB_BASE_REF").ok(),
+        env::var("GITHUB_REF").ok(),
+    );
+    if !for_main(
+        base.as_deref(),
+        pushed.as_deref(),
+        branch_of(root).as_deref(),
+    ) {
         return;
     }
     let left = handoffs(&root.join(".agents/handoffs"));
-    assert!(left.is_empty(), "main has no handoff: the last commit of the work deletes it. Left in .agents/handoffs: {left:?}");
+    assert!(
+        left.is_empty(),
+        "main has no handoff: the last commit of the work deletes it. Left in .agents/handoffs: {left:?}"
+    );
 }
