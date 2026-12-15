@@ -1,7 +1,9 @@
-//! Issue #304, COMP-2, COMP-5: the root builds the message and the command of the docs group with
-//! its constructors, `Msg::docs` and `Cmd::docs`, so that each level names only its own child.
-//! No code outside the two constructors writes `Msg::Docs(docs::News::..)` or
-//! `Cmd::Docs(docs::Cmd::..)`; a pattern may, for a pattern has no constructor. And no file has
+//! Issue #304, #187, COMP-2, COMP-5: the root builds the message and the command of the docs group
+//! and of the agent group with its constructors, `Msg::docs`, `Cmd::docs`, `Msg::agent` and
+//! `Cmd::agent`, so that each level names only its own child. No code outside the constructor of
+//! its group writes `Msg::Docs(docs::News::..)`, `Cmd::Docs(docs::Cmd::..)`,
+//! `Msg::AgentGroup(agent::Msg::..)` or `Cmd::AgentGroup(agent::Cmd::..)`; a pattern may, for a
+//! pattern has no constructor. And no file has
 //! a glob import: a glob hides the edges of the graph of the app, and clippy `wildcard_imports`,
 //! also with `warn-on-all-wildcard-imports`, does not lint the code that is built for tests: the
 //! unit tests (`use super::*`) and the programs of `tests/` (`use common::*`).
@@ -15,6 +17,34 @@ use syn::visit::Visit;
 use crate::short_paths::macro_arguments;
 use std::{fs, mem};
 use syn::visit;
+
+/// A group of the root whose children the root wraps with a constructor.
+struct Group {
+    /// The variant of the root `Msg` and `Cmd` that wraps the group.
+    variant: &'static str,
+    /// The function of the root `Msg` and `Cmd` that builds the variant.
+    constructor: &'static str,
+    /// The module of the group.
+    module: &'static str,
+    /// The enum of the group that the variant of the root `Msg` carries.
+    msg: &'static str,
+}
+
+/// The groups of the root: the docs group answers in its `News`, the agent group in its `Msg`.
+const GROUPS: [Group; 2] = [
+    Group {
+        variant: "Docs",
+        constructor: "docs",
+        module: "docs",
+        msg: "News",
+    },
+    Group {
+        variant: "AgentGroup",
+        constructor: "agent",
+        module: "agent",
+        msg: "Msg",
+    },
+];
 
 /// The names of `path`.
 fn names(path: &syn::Path) -> Vec<String> {
@@ -33,7 +63,8 @@ struct Wraps {
     declares: Option<&'static str>,
     /// Whether the `impl` around the code is one of the root `Msg` or the root `Cmd`.
     root: bool,
-    in_constructor: bool,
+    /// The constructor of the root around the code: `docs` or `agent`.
+    constructor: Option<&'static str>,
     lines: Vec<usize>,
 }
 
@@ -50,28 +81,37 @@ impl Wraps {
         }
     }
 
-    /// Whether `call` is `Msg::Docs(docs::News::..)` or `Cmd::Docs(docs::Cmd::..)`.
-    fn wraps_by_hand(&self, call: &syn::ExprCall) -> bool {
+    /// The group whose child `call` wraps by hand: `Msg::Docs(docs::News::..)`,
+    /// `Cmd::Docs(docs::Cmd::..)`, `Msg::AgentGroup(agent::Msg::..)` or
+    /// `Cmd::AgentGroup(agent::Cmd::..)`.
+    fn wraps_by_hand(&self, call: &syn::ExprCall) -> Option<&'static Group> {
         let syn::Expr::Path(func) = &*call.func else {
-            return false;
+            return None;
         };
-        let kind = match &self.full(&func.path)[..] {
-            [.., owner, docs] if owner == "Msg" && docs == "Docs" => "News",
-            [.., owner, docs] if owner == "Cmd" && docs == "Docs" => "Cmd",
-            _ => return false,
+        let (group, kind) = match &self.full(&func.path)[..] {
+            [.., owner, variant] => {
+                let group = GROUPS.iter().find(|g| g.variant == variant)?;
+                match owner.as_str() {
+                    "Msg" => (group, group.msg),
+                    "Cmd" => (group, "Cmd"),
+                    _ => return None,
+                }
+            }
+            _ => return None,
         };
         let path = match call.args.first() {
             Some(syn::Expr::Call(inner)) => match &*inner.func {
                 syn::Expr::Path(p) => &p.path,
-                _ => return false,
+                _ => return None,
             },
             Some(syn::Expr::Struct(s)) => &s.path,
             Some(syn::Expr::Path(p)) => &p.path,
-            _ => return false,
+            _ => return None,
         };
         self.full(path)
             .windows(2)
-            .any(|pair| pair[0] == "docs" && pair[1] == kind)
+            .any(|pair| pair[0] == group.module && pair[1] == kind)
+            .then_some(group)
     }
 }
 
@@ -94,16 +134,18 @@ impl<'ast> Visit<'ast> for Wraps {
         (self.this, self.root) = outer;
     }
 
-    /// The constructors of the root: `docs` of the root `Msg` and of the root `Cmd`.
+    /// The constructors of the root: `docs` and `agent` of the root `Msg` and of the root `Cmd`.
     fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
-        let before = self.in_constructor;
-        self.in_constructor = self.root && f.sig.ident == "docs";
+        let found = GROUPS.iter().find(|g| f.sig.ident == g.constructor);
+        let constructor = found.filter(|_| self.root).map(|g| g.constructor);
+        let before = mem::replace(&mut self.constructor, constructor);
         visit::visit_impl_item_fn(self, f);
-        self.in_constructor = before;
+        self.constructor = before;
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if !self.in_constructor && self.wraps_by_hand(call) {
+        let wraps = self.wraps_by_hand(call);
+        if wraps.is_some_and(|g| self.constructor != Some(g.constructor)) {
             self.lines.push(call.func.span().start().line);
         }
         visit::visit_expr_call(self, call);
@@ -167,7 +209,7 @@ impl<'ast> Visit<'ast> for Uses {
     }
 }
 
-/// The lines of `text`, the file `path`, that wrap a child of the docs group by hand.
+/// The lines of `text`, the file `path`, that wrap a child of a group of the root by hand.
 fn wraps_of(path: &str, text: &str) -> Vec<usize> {
     let file = syn::parse_file(text).unwrap();
     let mut found = Uses::default();
@@ -258,6 +300,34 @@ fn a_wrap_through_self_a_new_name_or_a_variant_is_found() {
     assert_eq!(wraps_of("src/core/app/msg.rs", text), [5, 8, 10]);
 }
 
+// Issue #187, #304, COMP-2, COMP-5: a wrap of a child of the agent group by hand is found, in
+// code and through a `use`; a pattern, the constructor `agent` of the root, its calls and a wrap
+// of a value of the group are not.
+#[test]
+fn a_wrap_of_the_agent_group_by_hand_is_found() {
+    let text = "use crate::core::agent::Msg as Group;\n\
+                use crate::core::agent as core_agent;\n\
+                impl Msg {\n    pub fn agent(m: impl Into<agent::Msg>) -> Self { Msg::AgentGroup(m.into()) }\n}\n\
+                fn f(app: &mut App, c: Cmd) {\n\
+                    app.send(Msg::AgentGroup(agent::Msg::Board(m)));\n\
+                    app.run(Cmd::AgentGroup(core_agent::Cmd::Forks(ask)));\n\
+                    assert!(app.sent(Msg::AgentGroup(Group::Sides(s))));\n\
+                    assert!(matches!(c, Cmd::AgentGroup(agent::Cmd::Board(_))));\n\
+                    app.send(Msg::agent(told));\n\
+                    app.run(Cmd::AgentGroup(cmd));\n\
+                }\n";
+    assert_eq!(wraps_of("src/core/app/msg.rs", text), [7, 8, 9]);
+}
+
+// Issue #187, #304, COMP-2: a constructor of the root wraps only the children of its own group,
+// also through `Self`.
+#[test]
+fn a_constructor_wraps_only_its_own_group() {
+    let text = "impl Msg {\n    pub fn docs(m: M) -> Self { Msg::AgentGroup(agent::Msg::Board(m)) }\n\
+                    pub fn agent(n: N) -> Self { Self::Docs(docs::News::Work(n)) }\n}\n";
+    assert_eq!(wraps_of("src/core/app/msg.rs", text), [2, 3]);
+}
+
 // Issue #304, COMP-2: only `docs` of the root types `core::app::Msg` and `core::app::Cmd` is a
 // constructor of the root, also under a new name; a `docs` of the `Msg` of a component is not.
 #[test]
@@ -269,14 +339,14 @@ fn only_the_root_types_have_the_constructors() {
     assert!(wraps_of("src/core/app/new.rs", aliased).is_empty());
 }
 
-// Issue #304, COMP-2, COMP-5: no code outside the two constructors of the root wraps the news or
-// the command of a child of the docs group by hand.
+// Issue #304, #187, COMP-2, COMP-5: no code outside the constructors of the root wraps the news,
+// the message or the command of a child of the docs group or of the agent group by hand.
 #[test]
-fn no_code_wraps_a_child_of_the_docs_group_by_hand() {
+fn no_code_wraps_a_child_of_a_group_by_hand() {
     let found = places(wraps_of);
     assert!(
         found.is_empty(),
-        "write Msg::docs(..) or Cmd::docs(..) with the news or the command of the child: {found:?}"
+        "write Msg::docs(..), Cmd::docs(..), Msg::agent(..) or Cmd::agent(..) with the news, the message or the command of the child: {found:?}"
     );
 }
 
