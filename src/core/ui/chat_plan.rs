@@ -42,16 +42,46 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
     // right edge above the ones of the terminals only when the row does not fit the width of
     // the chat (NAMES-8).
     let width = area.width.saturating_sub(5 + BUTTON_W + 1);
-    let side = Rect { x: area.right().saturating_sub(BUTTON_W + 1), width: BUTTON_W, ..area };
+    let side = Rect {
+        x: area.right().saturating_sub(BUTTON_W + 1),
+        width: BUTTON_W,
+        ..area
+    };
     let agents = agent_row(app, width as usize);
     let top = u16::from(agents.is_some());
     // The second row stays above the header, also when the buttons are on the right edge (ASIDE-23).
-    let tabs = super::side_tabs::shows(app).then_some(Rect { x: area.x + 3, y: area.y + top, width, height: 1 });
+    let tabs = super::side_tabs::shows(app).then_some(Rect {
+        x: area.x + 3,
+        y: area.y + top,
+        width,
+        height: 1,
+    });
     let top = top + u16::from(tabs.is_some());
-    let inner = Rect { x: area.x + 3, y: area.y + top, width, height: area.height.saturating_sub(top) };
-    let terminal = Rect { y: inner.y + 2, height: inner.height.saturating_sub(2), ..inner };
-    let rows = app.agent.cli().pane().is_none().then(|| chat_rows(app, inner));
-    ChatPlaces { side, agents, tabs, inner, terminal, rows }
+    let inner = Rect {
+        x: area.x + 3,
+        y: area.y + top,
+        width,
+        height: area.height.saturating_sub(top),
+    };
+    let terminal = Rect {
+        y: inner.y + 2,
+        height: inner.height.saturating_sub(2),
+        ..inner
+    };
+    let rows = app
+        .agent
+        .cli()
+        .pane()
+        .is_none()
+        .then(|| chat_rows(app, inner));
+    ChatPlaces {
+        side,
+        agents,
+        tabs,
+        inner,
+        terminal,
+        rows,
+    }
 }
 
 fn chat_rows(app: &App, inner: Rect) -> ChatRows {
@@ -59,8 +89,14 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
     let in_w = (inner.width as usize).saturating_sub(4).max(10);
     let in_rows = info::composer(app).input().segments(in_w).len().max(1);
     let in_h = in_rows.min((inner.height as usize / 4).max(1)) as u16;
-    let slash_h = if info::composer(app).slash().open { info::composer(app).slash().hits.len().clamp(1, AT_ROWS) } else { 0 };
-    let at_h = info::composer(app).at().map_or(slash_h, |p| p.hits.len().clamp(1, AT_ROWS)) as u16;
+    let slash_h = if info::composer(app).slash().open {
+        info::composer(app).slash().hits.len().clamp(1, AT_ROWS)
+    } else {
+        0
+    };
+    let at_h = info::composer(app)
+        .at()
+        .map_or(slash_h, |p| p.hits.len().clamp(1, AT_ROWS)) as u16;
     let heights = [
         Constraint::Length(1),
         Constraint::Length(1),
@@ -71,7 +107,16 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
         Constraint::Length(1),
     ];
     let [head, _, body, bg, input, picks, doc] = Layout::vertical(heights).areas(inner);
-    ChatRows { head, body, bg, doc, input, picks, in_w, in_h }
+    ChatRows {
+        head,
+        body,
+        bg,
+        doc,
+        input,
+        picks,
+        in_w,
+        in_h,
+    }
 }
 
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).

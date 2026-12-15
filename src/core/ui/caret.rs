@@ -1,9 +1,9 @@
 //! The look of the terminal cursor: its shape, and its color in the float (FLOAT-16). The runtime
 //! writes it to the terminal when it changes.
+use crate::core::app;
 use crate::core::app::{App, info, input};
 use crate::core::ui::theme::CARET;
 use ratatui::style::Color;
-use crate::core::app;
 
 /// The shape and the color of the cursor. No color: the color of the terminal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,7 +22,10 @@ pub fn caret(app: &App) -> Caret {
 /// A blinking block on the char in read mode and in the float; a blinking bar where you type. In
 /// the float the block has the caret color (FLOAT-16).
 fn look(read: bool, float: bool) -> Caret {
-    Caret { block: read || float, color: float.then_some(CARET) }
+    Caret {
+        block: read || float,
+        color: float.then_some(CARET),
+    }
 }
 
 #[cfg(test)]
