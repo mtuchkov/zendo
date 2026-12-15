@@ -3,19 +3,21 @@
 
 use crate::common;
 
-use common::{config, ctrl, draw, key, repo, select_open_document, typ};
 use common::waits::WITHIN;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use common::{config, ctrl, draw, key, repo, select_open_document, typ};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use serde_json::Value;
-use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
-use zendo::runtime::Driver as App;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::{env, fs, process};
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::time;
 use zendo::agent::{self, AgentHandle, Cmd, Event};
 use zendo::core::app::session_key;
-use std::{env, fs, process};
-use tokio::time;
+use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
+use zendo::runtime::Driver as App;
 
 /// A folder of its own for each test, with `.zendo` for the records of the mock agent.
 fn tmpdir(name: &str) -> PathBuf {
@@ -26,7 +28,10 @@ fn tmpdir(name: &str) -> PathBuf {
 }
 
 async fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-    time::timeout(WITHIN, rx.recv()).await.expect("not within WITHIN: the next event of the agent").expect("closed")
+    time::timeout(WITHIN, rx.recv())
+        .await
+        .expect("not within WITHIN: the next event of the agent")
+        .expect("closed")
 }
 
 /// The events up to the first that `done` takes, that one last.
@@ -44,16 +49,35 @@ async fn until(rx: &mut UnboundedReceiver<Event>, done: impl Fn(&Event) -> bool)
 
 /// The mock agent in `dir` with the environment `env`, and whether it can copy a session.
 async fn start(dir: &Path, env: &[(&str, &str)]) -> (AgentHandle, UnboundedReceiver<Event>, bool) {
-    let env: BTreeMap<String, String> = env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    let (h, mut rx) = agent::spawn(env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(), env, dir.to_path_buf(), None);
-    let Event::Ready { can_fork, .. } = next(&mut rx).await else { panic!("the agent is not ready") };
+    let env: BTreeMap<String, String> = env
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let (h, mut rx) = agent::spawn(
+        env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
+        env,
+        dir.to_path_buf(),
+        None,
+    );
+    let Event::Ready { can_fork, .. } = next(&mut rx).await else {
+        panic!("the agent is not ready")
+    };
     (h, rx, can_fork)
 }
 
 /// Open the session of the thread `key` and return its id.
 async fn open(h: &AgentHandle, rx: &mut UnboundedReceiver<Event>, key: &str) -> String {
-    h.send(Cmd::Open { key: key.into(), known: None });
-    match until(rx, |e| matches!(e, Event::Session { key: k, .. } if k == key)).await.pop() {
+    h.send(Cmd::Open {
+        key: key.into(),
+        known: None,
+    });
+    match until(
+        rx,
+        |e| matches!(e, Event::Session { key: k, .. } if k == key),
+    )
+    .await
+    .pop()
+    {
         Some(Event::Session { id, .. }) => id,
         e => panic!("no session: {e:?}"),
     }
@@ -61,7 +85,10 @@ async fn open(h: &AgentHandle, rx: &mut UnboundedReceiver<Event>, key: &str) -> 
 
 /// A record of the mock agent in `.zendo`, or an empty list.
 fn record(dir: &Path, name: &str) -> Vec<Value> {
-    fs::read_to_string(dir.join(".zendo").join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    fs::read_to_string(dir.join(".zendo").join(name))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 // ASIDE-1: a copy is a new session of the agent with the history of the thread; the thread gets no
@@ -75,19 +102,39 @@ async fn a_copy_is_a_new_session_of_the_agent() {
     let thread = session_key(1);
     let parent = open(&h, &mut rx, &thread).await;
     let side = format!("{thread} side 1");
-    h.send(Cmd::Fork { key: side.clone(), from: parent.clone(), servers_of: thread.clone(), read_only: false });
+    h.send(Cmd::Fork {
+        key: side.clone(),
+        from: parent.clone(),
+        servers_of: thread.clone(),
+        read_only: false,
+    });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if *key == side)).await;
-    let Some(Event::Session { id, resumed, .. }) = seen.last() else { panic!("no copy: {seen:?}") };
+    let Some(Event::Session { id, resumed, .. }) = seen.last() else {
+        panic!("no copy: {seen:?}")
+    };
     assert!(!resumed);
     assert_ne!(id, &parent, "the copy is a new session");
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks.len(), 1, "{forks:?}");
     assert_eq!(forks[0]["parent"], parent.as_str());
     assert_eq!(forks[0]["id"], id.as_str());
-    assert_eq!(forks[0]["mcp_servers"][0]["args"], serde_json::json!(["mcp", "--session", "1"]));
+    assert_eq!(
+        forks[0]["mcp_servers"][0]["args"],
+        serde_json::json!(["mcp", "--session", "1"])
+    );
 
-    h.send(Cmd::Prompt { key: side.clone(), known: None, text: "Question: what does the parser do?".into(), attach: vec![], reads: vec![] });
-    until(&mut rx, |e| matches!(e, Event::TurnEnd { key, .. } if *key == side)).await;
+    h.send(Cmd::Prompt {
+        key: side.clone(),
+        known: None,
+        text: "Question: what does the parser do?".into(),
+        attach: vec![],
+        reads: vec![],
+    });
+    until(
+        &mut rx,
+        |e| matches!(e, Event::TurnEnd { key, .. } if *key == side),
+    )
+    .await;
     let prompts = record(&dir, "mock-prompts.json");
     assert_eq!(prompts.len(), 1, "only the copy gets a prompt: {prompts:?}");
     assert_eq!(prompts[0]["session"], id.as_str());
@@ -104,21 +151,44 @@ async fn a_read_only_copy_answers_no_to_each_permission() {
     fs::write(&note, "# X\n\n- a\n").unwrap();
     let (h, mut rx, _) = start(&dir, &[("ZENDO_MOCK_RECORD_PROMPTS", "1")]).await;
     let parent = open(&h, &mut rx, "x").await;
-    h.send(Cmd::Fork { key: "x side".into(), from: parent, servers_of: "x".into(), read_only: true });
+    h.send(Cmd::Fork {
+        key: "x side".into(),
+        from: parent,
+        servers_of: "x".into(),
+        read_only: true,
+    });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "x side")).await;
-    let Some(Event::Session { id, .. }) = seen.last() else { panic!("no copy: {seen:?}") };
+    let Some(Event::Session { id, .. }) = seen.last() else {
+        panic!("no copy: {seen:?}")
+    };
     let id = id.clone();
 
     let text = format!("Note file: {}\nQuestion: add a line", note.display());
-    h.send(Cmd::Prompt { key: "x side".into(), known: None, text, attach: vec![], reads: vec![] });
-    let seen = until(&mut rx, |e| matches!(e, Event::TurnEnd { key, .. } if key == "x side")).await;
-    assert!(!seen.iter().any(|e| matches!(e, Event::Permission { .. })), "no question reaches the app: {seen:?}");
+    h.send(Cmd::Prompt {
+        key: "x side".into(),
+        known: None,
+        text,
+        attach: vec![],
+        reads: vec![],
+    });
+    let seen = until(
+        &mut rx,
+        |e| matches!(e, Event::TurnEnd { key, .. } if key == "x side"),
+    )
+    .await;
+    assert!(
+        !seen.iter().any(|e| matches!(e, Event::Permission { .. })),
+        "no question reaches the app: {seen:?}"
+    );
     assert!(seen.iter().any(|e| matches!(e, Event::Blocked { key, title } if key == "x side" && title.contains("Edit"))), "{seen:?}");
     assert_eq!(fs::read_to_string(&note).unwrap(), "# X\n\n- a\n");
     let prompts = record(&dir, "mock-prompts.json");
     assert_eq!(prompts.len(), 1, "{prompts:?}");
     assert_eq!(prompts[0]["session"], id.as_str());
-    assert_eq!(prompts[0]["mode"], "read-only", "the mode is set before the question");
+    assert_eq!(
+        prompts[0]["mode"], "read-only",
+        "the mode is set before the question"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -130,9 +200,17 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
     let (h, mut rx, can_fork) = start(&dir, &[("ZENDO_MOCK_NO_FORK", "1")]).await;
     assert!(!can_fork);
     let parent = open(&h, &mut rx, "y").await;
-    h.send(Cmd::Fork { key: "y side".into(), from: parent, servers_of: "y".into(), read_only: true });
+    h.send(Cmd::Fork {
+        key: "y side".into(),
+        from: parent,
+        servers_of: "y".into(),
+        read_only: true,
+    });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "y side")).await;
-    assert!(matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("cannot copy")), "{seen:?}");
+    assert!(
+        matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("cannot copy")),
+        "{seen:?}"
+    );
     assert!(record(&dir, "mock-forks.json").is_empty());
     let _ = fs::remove_dir_all(&dir);
 
@@ -140,9 +218,17 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
     let (h, mut rx, can_fork) = start(&dir, &[("ZENDO_MOCK_NO_MODES", "1")]).await;
     assert!(can_fork);
     let parent = open(&h, &mut rx, "z").await;
-    h.send(Cmd::Fork { key: "z side".into(), from: parent, servers_of: "z".into(), read_only: true });
+    h.send(Cmd::Fork {
+        key: "z side".into(),
+        from: parent,
+        servers_of: "z".into(),
+        read_only: true,
+    });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "z side")).await;
-    assert!(matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("no read-only mode")), "{seen:?}");
+    assert!(
+        matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("no read-only mode")),
+        "{seen:?}"
+    );
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks.len(), 1, "{forks:?}");
     assert_eq!(forks[0]["closed"], true, "the copy is closed: {forks:?}");
@@ -156,9 +242,17 @@ async fn an_agent_that_refuses_the_read_only_mode_gives_no_side_chat() {
     let dir = tmpdir("refuse");
     let (h, mut rx, _) = start(&dir, &[("ZENDO_MOCK_REFUSE_MODE", "1")]).await;
     let parent = open(&h, &mut rx, "r").await;
-    h.send(Cmd::Fork { key: "r side".into(), from: parent, servers_of: "r".into(), read_only: true });
+    h.send(Cmd::Fork {
+        key: "r side".into(),
+        from: parent,
+        servers_of: "r".into(),
+        read_only: true,
+    });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "r side")).await;
-    assert!(matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("read-only mode")), "{seen:?}");
+    assert!(
+        matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("read-only mode")),
+        "{seen:?}"
+    );
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks[0]["closed"], true, "{forks:?}");
     let _ = fs::remove_dir_all(&dir);
@@ -171,12 +265,32 @@ async fn a_closed_side_chat_does_not_come_back_as_a_session() {
     let dir = tmpdir("closed");
     let (h, mut rx, _) = start(&dir, &[]).await;
     let parent = open(&h, &mut rx, "c").await;
-    h.send(Cmd::Fork { key: "c side".into(), from: parent, servers_of: "c".into(), read_only: true });
-    until(&mut rx, |e| matches!(e, Event::Session { key, .. } if key == "c side")).await;
-    h.send(Cmd::Forget { key: "c side".into() });
-    h.send(Cmd::Prompt { key: "c side".into(), known: None, text: "again".into(), attach: vec![], reads: vec![] });
+    h.send(Cmd::Fork {
+        key: "c side".into(),
+        from: parent,
+        servers_of: "c".into(),
+        read_only: true,
+    });
+    until(
+        &mut rx,
+        |e| matches!(e, Event::Session { key, .. } if key == "c side"),
+    )
+    .await;
+    h.send(Cmd::Forget {
+        key: "c side".into(),
+    });
+    h.send(Cmd::Prompt {
+        key: "c side".into(),
+        known: None,
+        text: "again".into(),
+        attach: vec![],
+        reads: vec![],
+    });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "c side")).await;
-    assert!(matches!(seen.last(), Some(Event::Error { text, .. }) if text.contains("open a new one")), "{seen:?}");
+    assert!(
+        matches!(seen.last(), Some(Event::Error { text, .. }) if text.contains("open a new one")),
+        "{seen:?}"
+    );
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks.len(), 1, "{forks:?}");
     assert_eq!(forks[0]["closed"], true, "{forks:?}");
@@ -191,7 +305,9 @@ const NOTE: &str = "docs/notes/2026-12-03-parser.md";
 fn side_app(name: &str, env: &[(&str, &str)]) -> (PathBuf, App) {
     let root = repo(name, &[(NOTE, "# Parser\n\n- reads tabs\n")]);
     let mut cfg = config(&root);
-    cfg.agent_env.vars.insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
     for (k, v) in env {
         cfg.agent_env.vars.insert(k.to_string(), v.to_string());
     }
@@ -213,7 +329,10 @@ fn send(a: &mut App, q: &str) {
 
 /// The thread `key` answered.
 fn answered(a: &App, key: &str) -> bool {
-    a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))
+    a.agent
+        .threads()
+        .get(key)
+        .is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))
 }
 
 /// Ask `q` in the thread of session 0 and wait for the answer.
@@ -227,9 +346,19 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn click(a: &mut App, target: Target) {
-    let r = a.place_of(&target).unwrap_or_else(|| panic!("{target:?} is on the screen"));
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: r.x, row: r.y, modifiers: KeyModifiers::NONE });
+    let r = a
+        .place_of(&target)
+        .unwrap_or_else(|| panic!("{target:?} is on the screen"));
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: r.x,
+            row: r.y,
+            modifiers: KeyModifiers::NONE,
+        });
     }
 }
 
@@ -242,20 +371,52 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
     ask_thread(&mut a, "first").await;
     ask_thread(&mut a, "second").await;
     let before = a.agent.threads().get(CHAT_KEY).unwrap().items.len();
-    let parent = a.agent.threads().get(CHAT_KEY).unwrap().session.clone().unwrap();
+    let parent = a
+        .agent
+        .threads()
+        .get(CHAT_KEY)
+        .unwrap()
+        .session
+        .clone()
+        .unwrap();
     send(&mut a, "/side what does the parser do?");
     let side = info::key(&a);
     assert_ne!(side, CHAT_KEY, "the side chat shows");
-    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| {
+        answered(a, &side)
+    })
+    .await;
     let forks = record(&root, "mock-forks.json");
     assert_eq!(forks[0]["parent"], parent.as_str(), "{forks:?}");
     let prompts = record(&root, "mock-prompts.json");
     let last = prompts.last().unwrap();
     assert_eq!(last["session"], forks[0]["id"], "{prompts:?}");
-    assert!(last["text"].as_str().unwrap().starts_with("This is a side conversation"), "{last:?}");
-    assert!(last["text"].as_str().unwrap().contains("what does the parser do?"));
-    assert_eq!(prompts.iter().filter(|p| p["session"] == parent.as_str()).count(), 2, "the thread got only its own questions");
-    assert_eq!(a.agent.threads().get(CHAT_KEY).unwrap().items.len(), before, "the chat of the thread does not change");
+    assert!(
+        last["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("This is a side conversation"),
+        "{last:?}"
+    );
+    assert!(
+        last["text"]
+            .as_str()
+            .unwrap()
+            .contains("what does the parser do?")
+    );
+    assert_eq!(
+        prompts
+            .iter()
+            .filter(|p| p["session"] == parent.as_str())
+            .count(),
+        2,
+        "the thread got only its own questions"
+    );
+    assert_eq!(
+        a.agent.threads().get(CHAT_KEY).unwrap().items.len(),
+        before,
+        "the chat of the thread does not change"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -271,12 +432,26 @@ async fn a_side_chat_answers_no_to_each_permission() {
     let text = fs::read_to_string(root.join(NOTE)).unwrap();
     send(&mut a, "/side add a line");
     let side = info::key(&a);
-    common::until(&mut a, "the blocked step and the end of the turn", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Blocked(_))))).await;
-    assert_eq!(fs::read_to_string(root.join(NOTE)).unwrap(), text, "the file does not change");
+    common::until(&mut a, "the blocked step and the end of the turn", |a| {
+        a.agent.threads().get(&side).is_some_and(|t| {
+            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Blocked(_)))
+        })
+    })
+    .await;
+    assert_eq!(
+        fs::read_to_string(root.join(NOTE)).unwrap(),
+        text,
+        "the file does not change"
+    );
     let prompts = record(&root, "mock-prompts.json");
     assert_eq!(prompts.last().unwrap()["mode"], "read-only", "{prompts:?}");
     let note = root.join(NOTE).display().to_string();
-    assert!(prompts.last().unwrap()["text"].as_str().is_some_and(|t| t.contains(&format!("Note file: {note}"))), "the side question names the selected document: {prompts:?}");
+    assert!(
+        prompts.last().unwrap()["text"]
+            .as_str()
+            .is_some_and(|t| t.contains(&format!("Note file: {note}"))),
+        "the side question names the selected document: {prompts:?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -290,10 +465,20 @@ async fn a_side_question_goes_without_the_document_that_is_not_selected() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/btw what is it?");
     let side = info::key(&a);
-    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| {
+        answered(a, &side)
+    })
+    .await;
     let prompts = record(&root, "mock-prompts.json");
-    let text = prompts.last().and_then(|p| p["text"].as_str()).unwrap_or_default().to_string();
-    assert!(text.contains("what is it?") && !text.contains("Note file:"), "{prompts:?}");
+    let text = prompts
+        .last()
+        .and_then(|p| p["text"].as_str())
+        .unwrap_or_default()
+        .to_string();
+    assert!(
+        text.contains("what is it?") && !text.contains("Note file:"),
+        "{prompts:?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -305,11 +490,19 @@ async fn closing_a_side_chat_ends_its_session() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/btw why?");
     let side = info::key(&a);
-    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| {
+        answered(a, &side)
+    })
+    .await;
     alt(&mut a, 'k');
     assert_eq!(info::key(&a), CHAT_KEY);
     assert!(a.agent.sides().of(0).is_empty());
-    common::until(&mut a, "the closed fork in the record of the mock", |_| record(&root, "mock-forks.json").first().is_some_and(|f| f["closed"] == true)).await;
+    common::until(&mut a, "the closed fork in the record of the mock", |_| {
+        record(&root, "mock-forks.json")
+            .first()
+            .is_some_and(|f| f["closed"] == true)
+    })
+    .await;
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -323,8 +516,14 @@ async fn side_chats_stand_in_a_second_row() {
     alt(&mut a, 'j');
     a.on_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::ALT));
     let screen = draw(&mut a, 240, 40);
-    let row = screen.iter().find(|r| r.contains("side 1")).unwrap_or_else(|| panic!("{screen:#?}"));
-    assert!(row.contains("side 2") && row.contains("0-0") && row.contains("thre"), "the thread, two side chats and the fork: {row}");
+    let row = screen
+        .iter()
+        .find(|r| r.contains("side 1"))
+        .unwrap_or_else(|| panic!("{screen:#?}"));
+    assert!(
+        row.contains("side 2") && row.contains("0-0") && row.contains("thre"),
+        "the thread, two side chats and the fork: {row}"
+    );
     a.switch_session(1);
     let screen = draw(&mut a, 120, 40);
     assert!(!screen.iter().any(|r| r.contains("side 1")), "{screen:#?}");
@@ -349,7 +548,10 @@ async fn the_second_row_chooses_and_closes() {
     click(&mut a, tab(Some(&side), true));
     assert_eq!(info::key(&a), CHAT_KEY);
     let screen = draw(&mut a, 120, 40);
-    assert!(!screen.iter().any(|r| r.contains("side 1")), "the second row is gone: {screen:#?}");
+    assert!(
+        !screen.iter().any(|r| r.contains("side 1")),
+        "the second row is gone: {screen:#?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -360,7 +562,14 @@ async fn an_agent_without_a_copy_gets_no_side_chat() {
     a.open_panel();
     ask_thread(&mut a, "first").await;
     send(&mut a, "/btw why?");
-    common::until(&mut a, "the error of no side chats", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Error(e) if e.contains("no side chats"))))).await;
+    common::until(&mut a, "the error of no side chats", |a| {
+        a.agent.threads().get(CHAT_KEY).is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, Item::Error(e) if e.contains("no side chats")))
+        })
+    })
+    .await;
     assert!(a.agent.sides().of(0).is_empty());
     assert_eq!(info::key(&a), CHAT_KEY);
     let _ = fs::remove_dir_all(&root);
@@ -374,11 +583,23 @@ async fn a_question_in_a_side_chat_marks_its_tab_and_session() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side ask me");
     let side = info::key(&a);
-    common::until(&mut a, "a question of the side chat", |a| a.agent.threads().get(&side).is_some_and(|t| t.asking().is_some())).await;
+    common::until(&mut a, "a question of the side chat", |a| {
+        a.agent
+            .threads()
+            .get(&side)
+            .is_some_and(|t| t.asking().is_some())
+    })
+    .await;
     let screen = draw(&mut a, 200, 40);
-    let row = screen.iter().find(|r| r.contains("side 1")).unwrap_or_else(|| panic!("{screen:#?}"));
+    let row = screen
+        .iter()
+        .find(|r| r.contains("side 1"))
+        .unwrap_or_else(|| panic!("{screen:#?}"));
     assert!(row.contains("side 1 ask me!"), "{row}");
-    assert!(screen.iter().any(|r| r.contains("F6") && r.contains('!')), "{screen:#?}");
+    assert!(
+        screen.iter().any(|r| r.contains("F6") && r.contains('!')),
+        "{screen:#?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -391,27 +612,79 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side why");
     let side = info::key(&a);
-    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
-    let old = a.agent.threads().get(&side).unwrap().session.clone().unwrap();
+    common::until(&mut a, "the answer of the side chat", |a| {
+        answered(a, &side)
+    })
+    .await;
+    let old = a
+        .agent
+        .threads()
+        .get(&side)
+        .unwrap()
+        .session
+        .clone()
+        .unwrap();
     // The process stops for real: an exit that the test fakes while it runs comes a second time
     // when the next question starts a new agent and so ends the old process, and that late exit
     // takes the new fork of the side chat away.
     a.stop_agent();
-    common::until(&mut a, "the exit of the agent", |a| a.agent.link_view().down.is_some()).await;
+    common::until(&mut a, "the exit of the agent", |a| {
+        a.agent.link_view().down.is_some()
+    })
+    .await;
     assert_eq!(a.agent.sides().of(0).len(), 1, "the side chat stays");
     assert_eq!(info::key(&a), side);
     send(&mut a, "and now");
-    let asked = |a: &App| a.agent.threads().get(&side).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(q) if q == "and now")));
-    common::until(&mut a, "the answer of the new session of the side chat", |a| asked(a) && answered(a, &side) && a.agent.threads().get(&side).is_some_and(|t| t.session.as_ref().is_some_and(|s| *s != old) && matches!(t.items.iter().last(), Some(Item::Agent(_))))).await;
-    assert!(a.agent.link_view().running, "the new agent runs: {:?}", a.agent.link_view().down);
-    assert!(info::composer(&a).input().is_empty(), "the question went: {:?}", info::composer(&a).input().text());
-    let forks = record(&root, "mock-forks.json");
-    assert_eq!(forks.last().unwrap()["parent"], old.as_str(), "the side chat forks its own session: {forks:?}");
-    let prompts = record(&root, "mock-prompts.json");
-    let last = prompts.last().unwrap();
-    assert!(last["text"].as_str().is_some_and(|t| t.ends_with("and now")), "the question goes to the new fork: {prompts:?}");
-    assert_eq!(last["mode"], "read-only", "{prompts:?}");
+    let asked = |a: &App| {
+        a.agent.threads().get(&side).is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, Item::User(q) if q == "and now"))
+        })
+    };
+    common::until(
+        &mut a,
+        "the answer of the new session of the side chat",
+        |a| {
+            asked(a)
+                && answered(a, &side)
+                && a.agent.threads().get(&side).is_some_and(|t| {
+                    t.session.as_ref().is_some_and(|s| *s != old)
+                        && matches!(t.items.iter().last(), Some(Item::Agent(_)))
+                })
+        },
+    )
+    .await;
+    assert!(
+        a.agent.link_view().running,
+        "the new agent runs: {:?}",
+        a.agent.link_view().down
+    );
+    assert!(
+        info::composer(&a).input().is_empty(),
+        "the question went: {:?}",
+        info::composer(&a).input().text()
+    );
+    the_question_goes_to_a_read_only_fork(&root, &old, "and now");
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The records of the mock agent in `root`: the side chat forked its own session `old`, and the
+/// question `q` went to the new fork, read-only.
+fn the_question_goes_to_a_read_only_fork(root: &Path, old: &str, q: &str) {
+    let forks = record(root, "mock-forks.json");
+    assert_eq!(
+        forks.last().unwrap()["parent"],
+        old,
+        "the side chat forks its own session: {forks:?}"
+    );
+    let prompts = record(root, "mock-prompts.json");
+    let last = prompts.last().unwrap();
+    assert!(
+        last["text"].as_str().is_some_and(|t| t.ends_with(q)),
+        "the question goes to the new fork: {prompts:?}"
+    );
+    assert_eq!(last["mode"], "read-only", "{prompts:?}");
 }
 
 // ASIDE-24: a new thread ends the side chats of the old one.
@@ -435,7 +708,12 @@ async fn a_failed_fork_keeps_the_question() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side why");
     let side = info::key(&a);
-    common::until(&mut a, "the error and the end of the turn", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Error(_))))).await;
+    common::until(&mut a, "the error and the end of the turn", |a| {
+        a.agent.threads().get(&side).is_some_and(|t| {
+            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Error(_)))
+        })
+    })
+    .await;
     assert_eq!(info::key(&a), side, "the side chat stays");
     assert_eq!(info::composer(&a).input().text(), "why");
     let _ = fs::remove_dir_all(&root);
@@ -450,7 +728,10 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "for the thread");
     alt(&mut a, 'j');
-    assert!(info::composer(&a).input().is_empty(), "the side chat has its own input");
+    assert!(
+        info::composer(&a).input().is_empty(),
+        "the side chat has its own input"
+    );
     typ(&mut a, "for the side");
     alt(&mut a, 'h');
     assert_eq!(info::composer(&a).input().text(), "for the thread");
@@ -469,7 +750,11 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     a.composer(ComposerMsg::Clear);
     send(&mut a, "/side one more");
     assert_eq!(a.agent.sides().of(0).len(), 5);
-    assert_eq!(info::composer(&a).input().text(), "/side one more", "what the user sent stays in the input");
+    assert_eq!(
+        info::composer(&a).input().text(),
+        "/side one more",
+        "what the user sent stays in the input"
+    );
     assert!(flash(&a).contains("5 side chats"), "{}", flash(&a));
     let _ = fs::remove_dir_all(&root);
 }
@@ -483,11 +768,26 @@ async fn other_errors_while_the_fork_is_made() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side why now");
     let side = info::key(&a);
-    a.on_agent(Event::Error { key: None, text: "something else".into() });
-    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
+    a.on_agent(Event::Error {
+        key: None,
+        text: "something else".into(),
+    });
+    common::until(&mut a, "the answer of the side chat", |a| {
+        answered(a, &side)
+    })
+    .await;
     let prompts = record(&root, "mock-prompts.json");
-    let to_side: Vec<&Value> = prompts.iter().filter(|p| p["text"].as_str().is_some_and(|t| t.contains("why now"))).collect();
+    let to_side: Vec<&Value> = prompts
+        .iter()
+        .filter(|p| p["text"].as_str().is_some_and(|t| t.contains("why now")))
+        .collect();
     assert_eq!(to_side.len(), 1, "{prompts:?}");
-    assert!(to_side[0]["text"].as_str().unwrap().starts_with("This is a side conversation"), "{prompts:?}");
+    assert!(
+        to_side[0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("This is a side conversation"),
+        "{prompts:?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }

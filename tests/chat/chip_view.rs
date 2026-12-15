@@ -8,13 +8,13 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use zendo::agent::Attachment;
-use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, info};
-use zendo::runtime::Driver as App;
 use std::{fs, io};
 use zendo::agent;
+use zendo::agent::Attachment;
+use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, info};
 use zendo::core::ui::CHIP_DIM;
 use zendo::docs::delta;
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
 const B: &str = "docs/notes/b.md";
@@ -29,7 +29,13 @@ fn draw_buf(a: &mut App, w: u16, h: u16) -> (Vec<String>, Buffer) {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     // A label keeps its words together with no-break spaces; they look as spaces.
-    let rows = (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().replace('\u{a0}', " ")).collect::<String>()).collect();
+    let rows = (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| buf[(x, y)].symbol().replace('\u{a0}', " "))
+                .collect::<String>()
+        })
+        .collect();
     (rows, buf)
 }
 
@@ -37,16 +43,35 @@ fn draw_buf(a: &mut App, w: u16, h: u16) -> (Vec<String>, Buffer) {
 /// wraps a long message, such as one with a path, so a phrase of it can stand on two rows.
 fn window_text(rows: &[String]) -> String {
     let cells: Vec<Vec<char>> = rows.iter().map(|r| r.chars().collect()).collect();
-    let top = cells.iter().position(|r| r.contains(&'┌')).expect("a window");
+    let top = cells
+        .iter()
+        .position(|r| r.contains(&'┌'))
+        .expect("a window");
     let left = cells[top].iter().position(|c| *c == '┌').unwrap();
     let right = cells[top].iter().position(|c| *c == '┐').unwrap();
-    let inside = cells[top + 1..].iter().take_while(|r| r[left] == '│').map(|r| r[left + 1..right].iter().collect::<String>());
-    inside.collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
+    let inside = cells[top + 1..]
+        .iter()
+        .take_while(|r| r[left] == '│')
+        .map(|r| r[left + 1..right].iter().collect::<String>());
+    inside
+        .collect::<Vec<_>>()
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn click(a: &mut App, x: u16, y: u16) {
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        });
     }
 }
 
@@ -71,15 +96,33 @@ async fn ask(a: &mut App, q: &str) -> String {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, "the end of the turn", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(a, "the end of the turn", |a| {
+        a.agent
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+    })
+    .await;
     last_answer(a)
 }
 
 /// The text of the agent after the last question.
 fn last_answer(a: &App) -> String {
     let items = &a.agent.threads()[CHAT_KEY].items;
-    let from = items.iter().rposition(|i| matches!(i, Item::User(_))).unwrap_or(0);
-    items.iter_from(from).filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
+    let from = items
+        .iter()
+        .rposition(|i| matches!(i, Item::User(_)))
+        .unwrap_or(0);
+    items
+        .iter_from(from)
+        .filter_map(|i| {
+            if let Item::Agent(s) = i {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 // CLAUDE-57: a question with the chip of a gone file goes, with its label and without the file.
@@ -95,13 +138,35 @@ async fn a_red_chip_goes_without_its_file() {
     a.look();
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the end of the turn", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(&mut a, "the end of the turn", |a| {
+        a.agent
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+    })
+    .await;
     let answer = last_answer(&a);
     // The open document can go as a link too (CLAUDE-26); only the gone file must not.
     let gone = format!("file://{}", root.join(B).display());
-    assert!(!answer.contains(&gone), "the gone file does not go: {answer}");
-    let asked = a.agent.threads()[CHAT_KEY].items.iter().find_map(|i| if let Item::User(s) = i { Some(s.clone()) } else { None }).unwrap_or_default();
-    assert!(asked.starts_with("⟦otes/b.md\u{2063}"), "the transcript keeps the label: {asked}");
+    assert!(
+        !answer.contains(&gone),
+        "the gone file does not go: {answer}"
+    );
+    let asked = a.agent.threads()[CHAT_KEY]
+        .items
+        .iter()
+        .find_map(|i| {
+            if let Item::User(s) = i {
+                Some(s.clone())
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default();
+    assert!(
+        asked.starts_with("⟦otes/b.md\u{2063}"),
+        "the transcript keeps the label: {asked}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -116,28 +181,60 @@ async fn a_double_click_on_a_chip_shows_its_text_over_the_input() {
     draw_buf(&mut a, 160, 30);
     let (r, _) = a.screen().chip_rects()[0].clone();
     click(&mut a, r.x + 1, r.y);
-    assert!(info::composer(&a).view().is_none(), "one click changes nothing");
+    assert!(
+        info::composer(&a).view().is_none(),
+        "one click changes nothing"
+    );
     click(&mut a, r.x + 1, r.y);
-    assert!(info::composer(&a).view().is_some(), "a double-click opens the window");
+    assert!(
+        info::composer(&a).view().is_some(),
+        "a double-click opens the window"
+    );
     let (rows, buf) = draw_buf(&mut a, 160, 30);
     let v = a.screen().chip_view_rect().expect("the chip window");
     let input = a.screen().input_rect().expect("the chat input");
-    assert_eq!((v.right(), v.bottom()), (input.right(), input.y), "{v:?} {input:?}");
-    assert!(v.width <= info::column_width(&a) + 4, "at most the text column wide");
+    assert_eq!(
+        (v.right(), v.bottom()),
+        (input.right(), input.y),
+        "{v:?} {input:?}"
+    );
+    assert!(
+        v.width <= info::column_width(&a) + 4,
+        "at most the text column wide"
+    );
     let top = &rows[v.y as usize];
-    assert!(top.contains("first line") && top.contains("[ esc close ]"), "{top}");
-    assert!(rows.iter().any(|r| r.contains("second line") && !r.contains("> second")), "the text without the quote marks");
+    assert!(
+        top.contains("first line") && top.contains("[ esc close ]"),
+        "{top}"
+    );
+    assert!(
+        rows.iter()
+            .any(|r| r.contains("second line") && !r.contains("> second")),
+        "the text without the quote marks"
+    );
     let t = *info::theme(&a);
     let bg = delta::mix(t.panel, t.acc2, CHIP_DIM);
-    assert_eq!(buf[(v.x + 2, v.y + 2)].bg, bg, "the dimmed color of the chip");
+    assert_eq!(
+        buf[(v.x + 2, v.y + 2)].bg,
+        bg,
+        "the dimmed color of the chip"
+    );
     let before = info::composer(&a).input().text();
     typ(&mut a, "x");
     key(&mut a, KeyCode::Down);
-    assert_eq!(info::composer(&a).input().text(), before, "other keys do nothing");
+    assert_eq!(
+        info::composer(&a).input().text(),
+        before,
+        "other keys do nothing"
+    );
     assert!(info::composer(&a).view().is_some());
     key(&mut a, KeyCode::Esc);
     assert!(info::composer(&a).view().is_none(), "esc closes the window");
-    assert_eq!(info::composer(&a).input().text(), before, "and changes nothing else");
+    assert_eq!(
+        info::composer(&a).input().text(),
+        before,
+        "and changes nothing else"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -174,7 +271,12 @@ async fn a_double_click_on_an_image_chip_opens_it_outside() {
     fs::write(&bin, [0u8, 159, 146, 150]).unwrap();
     let mut a = chat(&root);
     a.set_opener(record);
-    a.composer(ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png.clone())), at_end: false });
+    a.composer(ComposerMsg::AddChip {
+        base: "Image #1".into(),
+        context: None,
+        attach: Some(Attachment::Image(png.clone())),
+        at_end: false,
+    });
     a.on_paste(bin.display().to_string());
     double_click_chip(&mut a, 0);
     assert!(info::composer(&a).view().is_none());
@@ -194,7 +296,12 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     let mut a = chat(&root);
     a.set_opener(fail);
     a.on_paste(root.join(B).display().to_string());
-    a.composer(ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png)), at_end: false });
+    a.composer(ComposerMsg::AddChip {
+        base: "Image #1".into(),
+        context: None,
+        attach: Some(Attachment::Image(png)),
+        at_end: false,
+    });
     fs::remove_file(root.join(B)).unwrap();
     double_click_chip(&mut a, 0);
     let (rows, _) = draw_buf(&mut a, 160, 30);
@@ -202,7 +309,10 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     key(&mut a, KeyCode::Esc);
     double_click_chip(&mut a, 1);
     let (rows, _) = draw_buf(&mut a, 160, 30);
-    assert!(window_text(&rows).contains("no program for it"), "{rows:#?}");
+    assert!(
+        window_text(&rows).contains("no program for it"),
+        "{rows:#?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -218,22 +328,44 @@ async fn the_transcript_shows_chips_and_opens_them() {
     a.on_paste("first line\nsecond line\n".into());
     ask(&mut a, "why").await;
     let (rows, _) = draw_buf(&mut a, 160, TALL);
-    let (r, _) = a.screen().transcript_chips().last().cloned().expect("a chip in the transcript");
-    let on_screen: String = rows[r.y as usize].chars().skip(r.x as usize).take(r.width as usize).collect();
-    assert!(on_screen.contains("first line") || rows[r.y as usize].contains("first line"), "the chip shows its label: {rows:#?}");
+    let (r, _) = a
+        .screen()
+        .transcript_chips()
+        .last()
+        .cloned()
+        .expect("a chip in the transcript");
+    let on_screen: String = rows[r.y as usize]
+        .chars()
+        .skip(r.x as usize)
+        .take(r.width as usize)
+        .collect();
+    assert!(
+        on_screen.contains("first line") || rows[r.y as usize].contains("first line"),
+        "the chip shows its label: {rows:#?}"
+    );
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
     let (rows, _) = draw_buf(&mut a, 160, TALL);
-    assert!(rows.iter().any(|r| r.contains("second line")), "the window: {rows:#?}");
+    assert!(
+        rows.iter().any(|r| r.contains("second line")),
+        "the window: {rows:#?}"
+    );
     key(&mut a, KeyCode::Esc);
-    a.on_agent(agent::Event::Replay { key: CHAT_KEY.into(), user: true, text: "see ⟦ates/specificat⟧ there".into() });
+    a.on_agent(agent::Event::Replay {
+        key: CHAT_KEY.into(),
+        user: true,
+        text: "see ⟦ates/specificat⟧ there".into(),
+    });
     draw_buf(&mut a, 160, TALL);
     let n = a.screen().transcript_chips().len();
     let (r, _) = a.screen().transcript_chips()[n - 1].clone();
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
     let (rows, _) = draw_buf(&mut a, 160, TALL);
-    assert!(rows.iter().any(|r| r.contains("does not know")), "{rows:#?}");
+    assert!(
+        rows.iter().any(|r| r.contains("does not know")),
+        "{rows:#?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -244,9 +376,20 @@ async fn a_replayed_question_shows_its_chips() {
     let root = repo("chip-replay", &files());
     let mut a = chat(&root);
     let text = "Question: look ⟦Text from this chat:\n> the old answer⟧ again";
-    a.on_agent(agent::Event::Replay { key: CHAT_KEY.into(), user: true, text: text.into() });
+    a.on_agent(agent::Event::Replay {
+        key: CHAT_KEY.into(),
+        user: true,
+        text: text.into(),
+    });
     let (rows, _) = draw_buf(&mut a, 160, 30);
-    assert!(rows.iter().any(|r| r.contains("› look")) && rows.iter().any(|r| r.contains("↩ the old answer")), "{rows:#?}");
-    assert!(!rows.iter().any(|r| r.contains("Text from")), "the chip, not its text: {rows:#?}");
+    assert!(
+        rows.iter().any(|r| r.contains("› look"))
+            && rows.iter().any(|r| r.contains("↩ the old answer")),
+        "{rows:#?}"
+    );
+    assert!(
+        !rows.iter().any(|r| r.contains("Text from")),
+        "the chip, not its text: {rows:#?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
