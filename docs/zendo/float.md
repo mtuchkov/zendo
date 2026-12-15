@@ -1,13 +1,13 @@
 ---
 status: "draft"
 approved: "2026-11-17"
-revision: "7"
-date: "2026-11-19"
+revision: "8"
+date: "2026-12-15"
 parent: "zendo.md"
 prev: "note-to-spec-float.md"
 next: "float-look.md"
 level: "the new note in a float: how it opens, what it shows, how it closes"
-note: "Draft of the decisions of the user on 2026-11-13, approved by the user. Revision 2: the test names and kinds as in the code. Revision 3: FLOAT-16 (the float color of the theme), asked and reviewed by the user on 2026-11-14. Revision 4: FLOAT-16 states that the float stands out of the theme and that its text and code read on it, asked by the user on 2026-11-14 and approved on 2026-11-15. Revision 5: the note starts with an empty title line and the cursor on the body (FLOAT-17, FLOAT-22), and the title is in float-title.md, asked by the user on 2026-11-17, approved by the user on 2026-11-17. Revision 6: a long path loses its first chars to fit the buttons (FLOAT-24), asked by the user on 2026-11-17; not reviewed yet. 2026-11-18: the notes list is the Notes view of the tree (FILES-69); FLOAT-5 and FLOAT-15 name it. Revision 7, asked and approved by the user on 2026-11-19 (revision 6 waits for its review): FLOAT-3 and FLOAT-13 hold for `esc`; `[ → spec ]` closes the float and opens the note (SPEC-6). On 2026-12-01 the text of FLOAT-1, 5, 11 and 14 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft of the decisions of the user on 2026-11-13, approved by the user. Revision 2: the test names and kinds as in the code. Revision 3: FLOAT-16 (the float color of the theme), asked and reviewed by the user on 2026-11-14. Revision 4: FLOAT-16 states that the float stands out of the theme and that its text and code read on it, asked by the user on 2026-11-14 and approved on 2026-11-15. Revision 5: the note starts with an empty title line and the cursor on the body (FLOAT-17, FLOAT-22), and the title is in float-title.md, asked by the user on 2026-11-17, approved by the user on 2026-11-17. Revision 6: a long path loses its first chars to fit the buttons (FLOAT-24), asked by the user on 2026-11-17; not reviewed yet. 2026-11-18: the notes list is the Notes view of the tree (FILES-69); FLOAT-5 and FLOAT-15 name it. Revision 7, asked and approved by the user on 2026-11-19 (revision 6 waits for its review): FLOAT-3 and FLOAT-13 hold for `esc`; `[ → spec ]` closes the float and opens the note (SPEC-6). On 2026-12-01 the text of FLOAT-1, 5, 11 and 14 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 8 (2026-12-15, issue #238), to keep each document within two pages: rows FLOAT-6 to FLOAT-9, FLOAT-16, FLOAT-22 and FLOAT-24 moved unchanged to float-look.md."
 ---
 
 # New note in a float
@@ -19,7 +19,7 @@ stays as it was, in dim colors.
 `alt-n` opens the float in every pane and every mode, also over the full screen of a Claude Code
 session or a terminal. `n` in read mode and `n` in the Notes view of the tree open the same float.
 The float is the only way to write a new note. A note that is already there opens in the note pane,
-as every other file. Notes, titles and file names: [Notes list](notes-list.md); write mode:
+as every other file. Notes, titles and file names: [Notes list and search](notes-list.md); write mode:
 [Write mode](write.md).
 
 ## What the float shows

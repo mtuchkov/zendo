@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-11-18"
-revision: "3"
-date: "2026-11-18"
+revision: "4"
+date: "2026-12-15"
 parent: "zendo.md"
 prev: "interactivity.md"
 next: "background-line.md"
 level: "the background processes of the agent and of Claude Code: that they still run, which ones, their end, their stop, and the quit"
-note: "Draft from the request of the user on 2026-11-18 in chat: show that background processes still run, and which ones; much asked for. It replaces ACT-12, INTER-4 and INTER-12, which are retired. Approved by the user on 2026-11-18. Revision 2, draft from the user on 2026-11-18 in chat: the line counted processes that it did not show and an MCP server; quit again did not quit; a click on the mark shall open the list of all processes (BG-11, BG-12, BG-4, BG-5). Revision 2 approved by the user on 2026-11-18. Revision 3 (user, 2026-11-18, in chat; the text waits for the review of the user): BG-13 and BG-14, no `ps` and no signal 0 (ADR 0023)."
+note: "Draft from the request of the user on 2026-11-18 in chat: show that background processes still run, and which ones; much asked for. It replaces ACT-12, INTER-4 and INTER-12, which are retired. Approved by the user on 2026-11-18. Revision 2, draft from the user on 2026-11-18 in chat: the line counted processes that it did not show and an MCP server; quit again did not quit; a click on the mark shall open the list of all processes (BG-11, BG-12, BG-4, BG-5). Revision 2 approved by the user on 2026-11-18. Revision 3 (user, 2026-11-18, in chat; the text waits for the review of the user): BG-13 and BG-14, no `ps` and no signal 0 (ADR 0023). Revision 4 (2026-12-15, issue #238), to keep each document within two pages: rows BG-6 to BG-8, BG-11 and BG-12 moved unchanged to background-line.md; rows BG-5, BG-13 and BG-14 moved unchanged to background-tree.md."
 ---
 
 # Background processes

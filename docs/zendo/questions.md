@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "1"
-date: "2026-11-17"
+revision: "2"
+date: "2026-12-15"
 parent: "zendo.md"
 prev: "trust-records.md"
 next: "questions-options.md"
 level: "the questions of the agent before a tool call: which ones zendo answers, the quick action in the chat, its keys, a shell command in a terminal of zendo"
-note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Replaces CLAUDE-3 and CLAUDE-33. See ADR 0019. ASK-14 (a mark on a command that ran without a question) is withdrawn: the user does not want it (2026-11-17); the ID is not reused. The answers of the user on 2026-11-18: `up` goes to the options first (ASK-5), and not for Claude Code in a terminal: ASK-16 is withdrawn, and the ID is not reused. On 2026-12-01 the text of ASK-5 and 8 (the actions of `options` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Replaces CLAUDE-3 and CLAUDE-33. See ADR 0019. ASK-14 (a mark on a command that ran without a question) is withdrawn: the user does not want it (2026-11-17); the ID is not reused. The answers of the user on 2026-11-18: `up` goes to the options first (ASK-5), and not for Claude Code in a terminal: ASK-16 is withdrawn, and the ID is not reused. On 2026-12-01 the text of ASK-5 and 8 (the actions of `options` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 (2026-12-15, issue #238), to keep each document within two pages: rows ASK-8 to ASK-12 moved unchanged to questions-options.md."
 ---
 
 # Questions of the agent
@@ -43,7 +43,7 @@ chat input.
 ([Work](work.md)).
 
 **A Claude Code session.** Claude Code asks in its chat through the hook of its permission request
-(CLIACT-10 in [cli-activity](cli-activity.md)), with the choices of Claude
+(CLIACT-10 in [Activity of a Claude Code session](cli-activity.md)), with the choices of Claude
 Code. A command there runs in Claude Code, never in a terminal of zendo.
 
 ## Architecturally significant requirements

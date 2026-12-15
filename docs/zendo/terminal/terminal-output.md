@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "4"
-date: "2026-11-18"
+revision: "6"
+date: "2026-12-15"
 parent: "terminal.md"
 prev: "terminal-buttons.md"
 next: "terminal-command-end.md"
 level: "the result of the last command of a terminal: how zendo finds it, and how the user puts it into the chat of an agent session"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-24 and 28 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-24 and 28 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 6 (2026-12-15, issue #238), to keep each document within two pages: rows TERM-34, TERM-35 and TERM-74 to TERM-77 moved unchanged to terminal-command-end.md."
 ---
 
 # Terminal output

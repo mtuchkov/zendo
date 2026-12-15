@@ -14,7 +14,7 @@ note: "Split from attention.md on 2026-12-15, to keep each document within two p
 When a turn ends, and what rings and blinks, are in [Attention](attention.md), with ATTN-1 for the
 sound. This document states the sound button and how zendo plays the sound.
 
-**The sound button.** `[sound]` is left of the name of the git branch in the top line. A click turns
+**The sound button.** `[sound]` is right of the name of the git branch in the top line. A click turns
 the bell off (the button is struck through) or on, and saves `sound` in `~/.zendo/config.toml`. The
 sound does not depend on the terminal: on a Mac, zendo plays a system sound itself, so the user
 hears it also where the bell of the terminal is off. Over SSH and on other systems zendo rings the

@@ -18,14 +18,15 @@ Parent: [zendo](zendo.md). What goes into an event: [Usage counts](usage.md) and
 
 ## What the log holds
 
-Each action of the keymap becomes one event: its keymap pane, its action name and its trigger
-(usage counts), and the time that the user waited for its result (responsiveness). The log holds events, not counts: the analytics
-service makes the counts and the distributions (User, 2026-11-19). An event holds only statistics
-of the use of zendo, and nothing that identifies the user (User, 2026-11-19).
+Each action of the keymap becomes one event: its keymap pane, its action name and its trigger (usage
+counts), and the time that the user waited for its result (responsiveness). The log holds events,
+not counts: the analytics service makes the counts and the distributions (User, 2026-11-19). An
+event holds only statistics of the use of zendo, and nothing that identifies the user (User,
+2026-11-19).
 
-The log also holds the events of the
-[measurements of the TUI](internals/frame-and-budget-measurements.md), under the same rules
-(User, 2026-11-21).
+The log also holds the events of
+[The frame and the time budget: measurements](internals/frame-and-budget-measurements.md), under
+the same rules (User, 2026-11-21).
 
 Design: each event is one line of JSON:
 
@@ -36,15 +37,15 @@ Design: each event is one line of JSON:
 ## Sharing
 
 A later step sends the log to an analytics service (User, 2026-11-19). zendo sends nothing before
-the user agrees to share the statistics, in a popup at its first try to send (User, 2026-11-19). The code of
-zendo is public: the user can see what an event holds and what zendo sends.
+the user agrees to share the statistics, in a popup at its first try to send (User, 2026-11-19). The
+code of zendo is public: the user can see what an event holds and what zendo sends.
 
 ## Where and when zendo writes the log
 
 The log is in `telemetry/` of the data folder of zendo (`~/.local/share/zendo`, or
-`$XDG_DATA_HOME/zendo`), outside every repository. It rolls at 1 MB for each file and 50 files for
-all zendo processes together, about 50 MB; the oldest files go first (User, 2026-11-19). The folders `usage/` and `responsiveness/` of earlier
-versions go at the start (User, 2026-11-19).
+`$XDG_DATA_HOME/zendo`), outside every repository. It rolls at 1 MB a file and 50 files for all
+zendo processes together, about 50 MB; the oldest files go first (User, 2026-11-19). The folders
+`usage/` and `responsiveness/` of earlier versions go at the start (User, 2026-11-19).
 
 The new events stay in memory, and a thread of their own writes them every 15 seconds and at the
 exit, so that keys and the draw never wait for the disk (User, 2026-11-19). A crash loses at most

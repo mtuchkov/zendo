@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "1"
-date: "2026-11-11"
+revision: "2"
+date: "2026-12-15"
 parent: "zendo.md"
 prev: "find-pages.md"
 next: "notes-repo-sync.md"
 level: "where the notes live when the user has a private notes repo, and how zendo keeps it in sync"
-note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user, except NOTESREP-20 and NOTESREP-21, the lock of the index that a git of the sync left when zendo ended it, which the user approved on 2026-12-09."
+note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user, except NOTESREP-20 and NOTESREP-21, the lock of the index that a git of the sync left when zendo ended it, which the user approved on 2026-12-09. Revision 2 (2026-12-15, issue #238), to keep each document within two pages: rows NOTESREP-15 to NOTESREP-21 moved unchanged to notes-repo-sync.md."
 ---
 
 # Notes repo

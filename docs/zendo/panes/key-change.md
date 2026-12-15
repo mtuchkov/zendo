@@ -13,19 +13,21 @@ note: "Draft from the request of the user on 2026-11-17. Revision 2 takes the an
 # Change a key
 
 The user changes the key of one action in place, from the status bar or the help. See
-[Keymap](keymap.md), [Keymap wizard](../cli/keymap-wizard.md),
-[Key hints](key-hints.md), [ADR 0013](../../architecture/decisions/0013-key-hints-from-a-light-model.md) and [Tips](../tips.md).
+[Keys, hints and help](keymap.md), [Keymap check and wizard](../cli/keymap-wizard.md),
+[Key hints](key-hints.md),
+[ADR 0013](../../architecture/decisions/0013-key-hints-from-a-light-model.md) and
+[Tips](../tips.md).
 
 **The float.** A click on a key in the status bar or the help makes it a button until the focus
 moves; a click on the button opens a small float with the action, its pane and its keys. A double
-click does both. Every key can change but `esc`: the escape actions keep it, and no action gets it.
+click does both. Every key can change but `esc`, which only the escape actions have.
 
 The float has three choices: `[replace]` (the default), `[add]` and `[remove]`. An added key goes
 first, and the float says that the hints and the help show the first key. The float takes the next
 key; `esc` closes it. A free key replaces the old key or joins the keys of the action; zendo writes
 and applies the keymap at once and says what it changed. A key that clashes changes nothing: the
-float shows the clash and waits. A key clashes under WIZARD-10: another action of the pane or of
-the global pane has it, or it has no modifier where the user types text.
+float shows the clash and waits. A key clashes under WIZARD-10: another action of the pane or the
+global pane has it, or it has no modifier where the user types text.
 
 On a clash, a light model suggests free keys; the tip menu tells the user about the float.
 

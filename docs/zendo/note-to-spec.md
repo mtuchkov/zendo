@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-11-19"
-revision: "3"
-date: "2026-11-19"
+revision: "4"
+date: "2026-12-15"
 parent: "zendo.md"
 prev: "notes-list.md"
 next: "note-to-spec-float.md"
 level: "turn a note into specifications: the buttons, the key, the session that gets the task, and the task"
-note: "Draft of the request of the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2, asked and approved by the user on 2026-11-19: the button in the float (SPEC-6 to SPEC-8), the task goes to the free agent session with the lowest id (SPEC-1, SPEC-9), else into the chat input of the active session with `/new` (SPEC-10). SPEC-6 to SPEC-10 are new identifiers that the user approved. Revision 3, from the decisions of the user of 2026-11-19 after the code review: the task goes at the click with the name that the file has, and a title that comes later goes into the note, does not rename the file, and changes nothing else (SPEC-7). SPEC-11 and SPEC-12 are new identifiers for behavior that no requirement covered. The user approved revision 3 and the new identifiers on 2026-11-19, and answered the open point: the note pane shows the note of the user, also in a session with a checkout of its own (SPEC-11). On 2026-12-01 the text of SPEC-1 and 3 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft of the request of the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2, asked and approved by the user on 2026-11-19: the button in the float (SPEC-6 to SPEC-8), the task goes to the free agent session with the lowest id (SPEC-1, SPEC-9), else into the chat input of the active session with `/new` (SPEC-10). SPEC-6 to SPEC-10 are new identifiers that the user approved. Revision 3, from the decisions of the user of 2026-11-19 after the code review: the task goes at the click with the name that the file has, and a title that comes later goes into the note, does not rename the file, and changes nothing else (SPEC-7). SPEC-11 and SPEC-12 are new identifiers for behavior that no requirement covered. The user approved revision 3 and the new identifiers on 2026-11-19, and answered the open point: the note pane shows the note of the user, also in a session with a checkout of its own (SPEC-11). On 2026-12-01 the text of SPEC-1 and 3 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 4 (2026-12-15, issue #238), to keep each document within two pages: rows SPEC-7 and SPEC-8 moved unchanged to note-to-spec-float.md."
 ---
 
 # Note to spec
@@ -18,19 +18,19 @@ date of the note, in the note pane or in the [float](float.md) of a new note, or
 zendo gives the task to an agent session and shows its chat, so the user sees the plan and the
 edits, and can stop the turn with `esc`.
 
-**Which session.** The free agent session with the lowest id gets the task (SPEC-9), so session 0,
-in the main checkout, comes first; a session 1 to 4 makes the edits in its worktree
+**Which session.** The free agent session with the lowest id gets the task (SPEC-1, SPEC-9), so
+session 0, in the main checkout, comes first; a session 1 to 4 makes the edits in its worktree
 ([zendo session](zendo-session.md)). The note pane shows the file of the note where the user wrote
-it (SPEC-11). When no session is free, `enter` on `/new` and the task starts a new thread
+it (SPEC-11). When no session is free, zendo puts `/new` and the task into the chat input of the
+active session and sends nothing (SPEC-10); `enter` starts a new thread with the task
 ([Chat history](chat-history.md)), and the user can delete `/new` to send it into the current
 thread. The instructions are a chip of that line, so they go only with it.
 
 **From the float.** See [Note to spec from the float](note-to-spec-float.md).
 
-The agent decides how: for each topic of the note it updates the specification that covers it, or
-writes a new one, with the plan first and the rules of the repository; the note stays as it is. The
-instructions are in [resources/note-to-spec.md](../../resources/note-to-spec.md), part of the zendo
-program. The notes list is in [Notes list and search](notes-list.md).
+The agent updates or writes a specification for each topic, plan first, by the rules of the
+repository, and keeps the note (SPEC-2, SPEC-4). The instructions are in
+[resources/note-to-spec.md](../../resources/note-to-spec.md), part of the zendo program. The notes list is in [Notes list and search](notes-list.md).
 
 ## Architecturally significant requirements
 

@@ -13,17 +13,17 @@ note: "Draft from the answer of the user on 2026-11-18 in chat: the chat of a Cl
 # Activity of a Claude Code session
 
 While a Claude Code session runs ([Sessions](sessions.md)), its chat shows the same activity as
-the chat of the agent: the status line, the steps, the checklist, the questions and the commands
-([Activity](activity.md), [Live status](live-status.md)). The source is not ACP. It is the hooks
-of that run (SESSIONS-18) and, for the text and the thought, the transcript of Claude Code
-([messages](cli-messages.md)). The chat shows nothing else, and zendo does not read the screen of
-Claude Code.
+the chat of the agent ([Activity of the agent](activity.md),
+[A status line that is alive](live-status.md)). The source is not ACP but the hooks of that run
+(SESSIONS-18) and, for the text and the thought, the transcript of Claude Code
+([Claude Code messages in the chat](cli-messages.md)). The chat shows nothing else, and zendo does
+not read the screen of Claude Code.
 
 **What shows.**
 
 - The step that runs now and its time come from the hooks before and after each tool; a failed
   tool, from the hook of a failure (ACT-8).
-- A subagent is one step, from the hooks of its start and its stop (ACT-13).
+- A subagent is one step, from the hooks of its start and stop (ACT-13).
 - The checklist comes from the to-do and task tools of Claude Code (ACT-3).
 - `compacting context…` shows between the hooks before and after a compaction (LIVE-2).
 - The last line of the thought shows in the status line, when the transcript has its text (LIVE-1).
@@ -35,21 +35,22 @@ Claude Code.
 
 **Commands.** The hooks tell only the start and the end of a command: its step shows `running`
 until the end, and then, when the user opens it, the last three lines of the output and the exit
-code (ACT-6).
+code from the hook after the tool (ACT-6).
 
 **Answers in the chat.** The chat shows a permission request or a question of Claude Code with its
 choices, as for the agent (ACT-4). The user answers in the chat, and the answer goes back through
-the hook of the permission request, which waits for it (User, 2026-11-18). When the user answers in the session view (`ctrl-o`) first, the
-question in the chat goes away.
+the hook of the permission request, which waits for the answer of the user (User, 2026-11-18).
+When the user answers in the session view (`ctrl-o`) first, the question in the chat goes away.
 
-**Version.** zendo needs the latest Claude Code at the date of its release (User, 2026-11-18);
-with an older one, what its hooks do not give does not show (CLIACT-2).
+**Version.** zendo needs the latest Claude Code (CLIACT-12); an older one shows only what its
+hooks give (CLIACT-2).
 
 **What the user can do.** A question that the user sends during a turn goes into Claude Code
-(SESSIONS-4), which takes it into the running turn: the steering of a Claude Code session.
+(SESSIONS-4), and Claude Code takes it into the running turn itself: the steering of a Claude Code
+session.
 `shift-tab` in the chat input goes to Claude Code and changes its mode. A click or `o` opens a step
 (INTER-2). `steer_now` and the next question are off, because its hooks do not give them
-(CLAUDE-14). Its background processes show and stop as for the agent ([background](background.md)).
+(CLAUDE-14). Its background processes show and stop as for the agent ([Background processes](background.md)).
 
 ## Architecturally significant requirements
 

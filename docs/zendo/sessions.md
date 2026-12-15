@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "12"
-date: "2026-11-14"
+revision: "13"
+date: "2026-12-15"
 parent: "zendo.md"
 prev: "threads.md"
 next: "sessions-view.md"
 level: "Claude Code sessions that zendo runs: open, leave, states, up to five at a time"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 12: SESSIONS-1 lets zendo take a quiet session back to the agent (back-to-the-agent.md, User, 2026-11-18). On 2026-12-01 the user approved the new text of SESSIONS-7 and 10: a requirement names the action of the keymap, not its key."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 12: SESSIONS-1 lets zendo take a quiet session back to the agent (back-to-the-agent.md, User, 2026-11-18). On 2026-12-01 the user approved the new text of SESSIONS-7 and 10: a requirement names the action of the keymap, not its key. Revision 13 (2026-12-15, issue #238), to keep each document within two pages: rows SESSIONS-7 to SESSIONS-12 and SESSIONS-16 moved unchanged to sessions-view.md."
 ---
 
 # Sessions

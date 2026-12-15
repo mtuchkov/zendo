@@ -29,7 +29,7 @@ and `luna` for Codex. No two agent sessions have the same name.
 **Who answers.** The question needs one word back, so zendo asks the model API of the agent that
 the config names when the agent has a credential for it: an API key, the `ant` sign-in or
 `claude -p` for Claude, an API key for Codex. Without one, zendo asks the agent in a throwaway
-session. The names of pasted images ([Attachments](../chat-attachments.md), CLAUDE-37) take the same way; see
+session. The names of pasted images ([Attachments of the chat input](../chat-attachments.md), CLAUDE-37) take the same way; see
 [Session names: API](session-names-api.md) and ADR 0010.
 
 **How long a name stays.** A name belongs to one Claude session, the conversation with one session

@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "1"
-date: "2026-11-17"
+revision: "2"
+date: "2026-12-15"
 parent: "terminal.md"
 prev: "terminal-command-end.md"
 next: "terminal-watch-agent.md"
 level: "watched commands: the play-and-watch button, what output goes to the agent, push and pull, the check-in, the end of a watch"
-note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. See ADR 0018. On 2026-12-01 the user approved the new text of TERM-55: a requirement names the action of the keymap, not its key."
+note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. See ADR 0018. On 2026-12-01 the user approved the new text of TERM-55: a requirement names the action of the keymap, not its key. Revision 2 (2026-12-15, issue #238), to keep each document within two pages: rows TERM-56 to TERM-61, TERM-64 to TERM-66, TERM-69 and TERM-70 moved unchanged to terminal-watch-agent.md."
 ---
 
 # Watched commands
