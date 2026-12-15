@@ -9,13 +9,13 @@ mod script;
 use mock::Mock;
 use script::Script;
 use serde_json::{Value, json};
+use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Stdout, Write};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::{env, fs, io, process, thread};
-use std::fs::OpenOptions;
-use std::path::PathBuf;
 
 /// The log of the mock: one JSON line for each event, when the script names a file.
 #[derive(Clone)]
@@ -24,7 +24,11 @@ pub struct Log(Option<Arc<Mutex<fs::File>>>);
 impl Log {
     fn open(script: &Script) -> Log {
         let open = |p: &PathBuf| OpenOptions::new().create(true).append(true).open(p).ok();
-        Log(script.log.as_ref().and_then(open).map(|f| Arc::new(Mutex::new(f))))
+        Log(script
+            .log
+            .as_ref()
+            .and_then(open)
+            .map(|f| Arc::new(Mutex::new(f))))
     }
 
     pub fn line(&self, value: Value) {
@@ -65,8 +69,12 @@ fn read(input: &mut impl BufRead) -> Option<Value> {
             if line.is_empty() {
                 break;
             }
-            let value = line.split_once(':').filter(|(name, _)| name.eq_ignore_ascii_case("content-length"));
-            length = value.and_then(|(_, n)| n.trim().parse::<usize>().ok()).or(length);
+            let value = line
+                .split_once(':')
+                .filter(|(name, _)| name.eq_ignore_ascii_case("content-length"));
+            length = value
+                .and_then(|(_, n)| n.trim().parse::<usize>().ok())
+                .or(length);
         }
         let mut body = vec![0; length?];
         input.read_exact(&mut body).ok()?;
@@ -84,14 +92,23 @@ fn main() {
     }
     let script = Script::load();
     let log = Log::open(&script);
-    let cwd = env::current_dir().map(|d| d.display().to_string()).unwrap_or_default();
+    let cwd = env::current_dir()
+        .map(|d| d.display().to_string())
+        .unwrap_or_default();
     log.line(json!({"pid": process::id(), "cwd": cwd}));
     if let Some(code) = script.exit_at_start {
         eprintln!("the mock ends at its start");
         process::exit(code);
     }
     if script.child {
-        let child = env::current_exe().and_then(|exe| process::Command::new(exe).arg("--sleep").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn());
+        let child = env::current_exe().and_then(|exe| {
+            process::Command::new(exe)
+                .arg("--sleep")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+        });
         log.line(json!({"child": child.map(|c| c.id()).ok()}));
     }
     let mut mock = Mock::new(script, log, Out(Arc::new(Mutex::new(io::stdout()))));

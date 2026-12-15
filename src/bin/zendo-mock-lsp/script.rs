@@ -120,10 +120,23 @@ impl Fixed {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or_default();
         let at = &params["position"];
         let same = |want: Option<u64>, got: &Value| want.is_none_or(|w| got.as_u64() == Some(w));
-        let text = |want: &Option<String>, got: Option<&str>| want.as_deref().is_none_or(|w| got == Some(w));
-        let scope = params["searchScope"].as_str().or(params.get("query").map(|_| "workspace"));
-        let place = self.file.as_ref().is_none_or(|file| uri.ends_with(&format!("/{file}"))) && same(self.line, &at["line"]) && same(self.character, &at["character"]);
-        self.method == method && place && text(&self.query, params["query"].as_str()) && text(&self.scope, scope) && text(&self.item, params["item"]["name"].as_str())
+        let text = |want: &Option<String>, got: Option<&str>| {
+            want.as_deref().is_none_or(|w| got == Some(w))
+        };
+        let scope = params["searchScope"]
+            .as_str()
+            .or(params.get("query").map(|_| "workspace"));
+        let place = self
+            .file
+            .as_ref()
+            .is_none_or(|file| uri.ends_with(&format!("/{file}")))
+            && same(self.line, &at["line"])
+            && same(self.character, &at["character"]);
+        self.method == method
+            && place
+            && text(&self.query, params["query"].as_str())
+            && text(&self.scope, scope)
+            && text(&self.item, params["item"]["name"].as_str())
     }
 }
 
@@ -151,7 +164,12 @@ impl Script {
     /// The script of the first argument, or of `ZENDO_MOCK_LSP`; a script that cannot be read
     /// ends the mock with the code 2.
     pub fn load() -> Script {
-        let Some(path) = env::args().nth(1).or_else(|| env::var("ZENDO_MOCK_LSP").ok()) else { return Script::default() };
+        let Some(path) = env::args()
+            .nth(1)
+            .or_else(|| env::var("ZENDO_MOCK_LSP").ok())
+        else {
+            return Script::default();
+        };
         let text = fs::read_to_string(&path).unwrap_or_else(|e| fail(&format!("{path}: {e}")));
         serde_json::from_str(&text).unwrap_or_else(|e| fail(&format!("{path}: {e}")))
     }
@@ -180,9 +198,15 @@ impl Script {
             return fixed.result.clone();
         }
         match (method, &self.hover) {
-            ("textDocument/hover", Some(markdown)) => json!({"contents": {"kind": "markdown", "value": markdown}}),
+            ("textDocument/hover", Some(markdown)) => {
+                json!({"contents": {"kind": "markdown", "value": markdown}})
+            }
             ("textDocument/semanticTokens/full", _) => {
-                let data = self.tokens.iter().find(|t| uri.ends_with(&format!("/{}", t.file))).map(|t| t.data.clone());
+                let data = self
+                    .tokens
+                    .iter()
+                    .find(|t| uri.ends_with(&format!("/{}", t.file)))
+                    .map(|t| t.data.clone());
                 data.map_or(Value::Null, |data| json!({"data": data}))
             }
             _ => Value::Null,
