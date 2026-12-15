@@ -27,17 +27,33 @@ pub struct ChipView {
 impl ChipView {
     /// The window of the chip `label` with the lines `lines` in the style `style`, at its top.
     pub fn new(label: String, lines: Vec<(String, bool)>, style: usize) -> Self {
-        let widest = lines.iter().map(|(l, _)| unicode_width::UnicodeWidthStr::width(l.as_str())).max().unwrap_or(0);
-        ChipView { label, lines, widest, scroll: 0, at: 0, style, starts: Default::default() }
+        let widest = lines
+            .iter()
+            .map(|(l, _)| unicode_width::UnicodeWidthStr::width(l.as_str()))
+            .max()
+            .unwrap_or(0);
+        ChipView {
+            label,
+            lines,
+            widest,
+            scroll: 0,
+            at: 0,
+            style,
+            starts: Default::default(),
+        }
     }
 }
 
 /// The lines of a context: the quoted text plain, without `> `; the line of its source dim.
 pub fn context_lines(ctx: &str) -> Vec<(String, bool)> {
-    ctx.lines().map(|l| match l.strip_prefix("> ").or((l == ">").then_some("")) {
-        Some(q) => (q.to_string(), false),
-        None => (l.to_string(), true),
-    }).collect()
+    ctx.lines()
+        .map(
+            |l| match l.strip_prefix("> ").or((l == ">").then_some("")) {
+                Some(q) => (q.to_string(), false),
+                None => (l.to_string(), true),
+            },
+        )
+        .collect()
 }
 
 impl Composer {
@@ -73,7 +89,10 @@ impl Composer {
 
     /// A click on the chip `label` at `now`: true when it is the second one of a double-click.
     pub(in crate::core::chat_input) fn double_click(&mut self, label: &str, now: Instant) -> bool {
-        let double = self.last_click.as_ref().is_some_and(|(l, t)| l == label && now.duration_since(*t) < DOUBLE_CLICK);
+        let double = self
+            .last_click
+            .as_ref()
+            .is_some_and(|(l, t)| l == label && now.duration_since(*t) < DOUBLE_CLICK);
         self.last_click = (!double).then(|| (label.to_string(), now));
         double
     }

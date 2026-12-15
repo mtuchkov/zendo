@@ -1,7 +1,11 @@
 use super::{Command, matches, with_own};
 
 fn cmd(name: &str) -> Command {
-    Command { name: name.into(), description: format!("about {name}"), hint: None }
+    Command {
+        name: name.into(),
+        description: format!("about {name}"),
+        hint: None,
+    }
 }
 
 // CLAUDE-28: the commands that match what follows `/`.
@@ -21,6 +25,13 @@ fn the_commands_of_zendo_come_with_the_ones_of_the_agent() {
     let list = with_own(vec![cmd("review"), cmd("new")]);
     let names: Vec<&str> = list.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, vec!["new", "review"]);
-    assert_ne!(list[0].description, "about new", "the `/new` of zendo, not the one of the agent");
-    assert_eq!(with_own(Vec::new()).len(), 1, "`/new` shows before the agent sends its list");
+    assert_ne!(
+        list[0].description, "about new",
+        "the `/new` of zendo, not the one of the agent"
+    );
+    assert_eq!(
+        with_own(Vec::new()).len(),
+        1,
+        "`/new` shows before the agent sends its list"
+    );
 }

@@ -45,7 +45,9 @@ impl Tools {
         match msg {
             Msg::Enter => self.cursor = Some(0),
             Msg::Leave => self.cursor = None,
-            Msg::Step { by, count, out } => self.cursor = self.cursor.and_then(|at| step(at, by, count, out)),
+            Msg::Step { by, count, out } => {
+                self.cursor = self.cursor.and_then(|at| step(at, by, count, out))
+            }
             Msg::ToggleDoc { id } => self.doc = (!self.doc_selected(&id)).then_some(id),
             Msg::SyncDoc { id } if self.doc != id => self.doc = None,
             Msg::SyncDoc { .. } => {}

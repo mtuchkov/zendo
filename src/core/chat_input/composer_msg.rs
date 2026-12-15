@@ -4,32 +4,44 @@
 //! and what a question takes out of the input. The parent reads the files, the clipboard and the
 //! history (COMP-7).
 use super::{AtKey, Composer};
-use crate::agent::Attachment;
-use ratatui::crossterm::event::KeyEvent;
-use std::collections::BTreeSet;
-use std::path::PathBuf;
 use crate::agent;
+use crate::agent::Attachment;
 use crate::core::shared::Chip;
 use crate::keys::ChatAct;
 use crate::setup::state::InputDraft;
 use crate::text::edit;
 use crate::text::editor::DateKey;
+use ratatui::crossterm::event::KeyEvent;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 /// A message of the chat input.
 #[derive(Debug)]
 pub enum Msg {
     /// A chip at the cursor, or at the end: its label, the context that it brings, its file.
-    AddChip { base: String, context: Option<String>, attach: Option<Attachment>, at_end: bool },
+    AddChip {
+        base: String,
+        context: Option<String>,
+        attach: Option<Attachment>,
+        at_end: bool,
+    },
     /// A long paste as a chip (CLAUDE-42); text at the cursor; the input goes back as it was.
     PasteChip(String),
     TypeStr(String),
     PutBack(String),
     /// The text first, with a chip of `label` that brings `context`.
-    PutFirst { text: String, label: String, context: String },
+    PutFirst {
+        text: String,
+        label: String,
+        context: String,
+    },
     /// The context of the next question, and the default question about it.
     Context(String),
     DropContext,
-    Default { question: String, about: &'static str },
+    Default {
+        question: String,
+        about: &'static str,
+    },
     /// The text goes; the chips go; all of it goes.
     TakeText,
     ClearChips,
@@ -40,8 +52,15 @@ pub enum Msg {
     NextPick(usize),
     /// The file suggestions follow the text; the files came; a key in them; templates only.
     UpdateAt(Vec<PathBuf>),
-    FilesListed { files: Vec<PathBuf>, named: Vec<PathBuf> },
-    KeyAt { key: KeyEvent, act: Option<ChatAct>, take: bool },
+    FilesListed {
+        files: Vec<PathBuf>,
+        named: Vec<PathBuf>,
+    },
+    KeyAt {
+        key: KeyEvent,
+        act: Option<ChatAct>,
+        take: bool,
+    },
     PickTemplate,
     /// The draft that the state kept comes back: the text, the chips and the context
     /// (CLAUDE-45).
@@ -50,10 +69,17 @@ pub enum Msg {
     Commands(Vec<agent::Command>),
     /// The chip `old` gets a free label made from `base`: the name of a pasted image came
     /// (CLAUDE-38).
-    RenameChip { old: String, base: String },
+    RenameChip {
+        old: String,
+        base: String,
+    },
     /// The slash commands follow the text; a key in them.
     UpdateSlash,
-    KeySlash { key: KeyEvent, act: Option<ChatAct>, take: bool },
+    KeySlash {
+        key: KeyEvent,
+        act: Option<ChatAct>,
+        take: bool,
+    },
     /// The question, the message for Claude Code, the context or the files of the input go out.
     TakeQuestion(BTreeSet<PathBuf>),
     TakeMessage,
@@ -64,7 +90,9 @@ pub enum Msg {
     /// The edits of the input become one step of its history.
     Commit,
     /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
-    Selected { cut: bool },
+    Selected {
+        cut: bool,
+    },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
     Date(DateKey),
 }
@@ -97,13 +125,20 @@ pub enum Out {
 impl Composer {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
-            Msg::AddChip { base, context, attach, at_end } => Some(Out::Label(self.add_chip(base, context, attach, at_end))),
+            Msg::AddChip {
+                base,
+                context,
+                attach,
+                at_end,
+            } => Some(Out::Label(self.add_chip(base, context, attach, at_end))),
             Msg::PasteChip(text) => Some(Out::Label(self.paste_chip(&text))),
             Msg::TakeText => Some(Out::Text(self.input_mut().take())),
             Msg::NextPick(n) => Some(Out::Pick(self.next_pick(n))),
             Msg::UpdateAt(named) => self.update_at(&named).then_some(Out::ListFiles),
             Msg::KeyAt { key, act, take } => Some(Out::At(self.key_at(&key, act, take))),
-            Msg::KeySlash { key, act, take } => self.key_slash(&key, act, take).then_some(Out::Slash),
+            Msg::KeySlash { key, act, take } => {
+                self.key_slash(&key, act, take).then_some(Out::Slash)
+            }
             Msg::TakeQuestion(absent) => Some(Out::Question(self.take_question(&absent))),
             Msg::TakeMessage => {
                 let (text, chips) = self.take_message();
@@ -127,7 +162,11 @@ impl Composer {
             Msg::TypeStr(text) => self.input_mut().type_str(&text),
             Msg::PutBack(text) => self.put_back(&text),
             Msg::GiveAttach(attach) => self.give_attach(attach),
-            Msg::PutFirst { text, label, context } => self.put_first(&text, &label, &context),
+            Msg::PutFirst {
+                text,
+                label,
+                context,
+            } => self.put_first(&text, &label, &context),
             Msg::Context(context) => self.set_context(context),
             Msg::DropContext => self.drop_context(),
             Msg::Default { question, about } => self.set_default(question, about),

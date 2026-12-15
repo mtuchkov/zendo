@@ -2,9 +2,9 @@
 //! the commands of the agent through: the list comes from the agent, and the command goes to the
 //! agent as the user typed it. zendo does its own commands itself (CLAUDE-28, ADR 0027).
 use super::Composer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use crate::agent::Command;
 use crate::keys;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 /// The commands of the agent, and the open suggestions.
 #[derive(Clone, Debug, Default)]
@@ -17,20 +17,37 @@ pub struct Slash {
 }
 
 /// The commands of zendo: zendo does them itself and does not send them (ADR 0027).
-pub const OWN: &[(&str, &str, &str)] = &[("new", "a new thread; the text after it goes to the new thread", "text for the new thread")];
+pub const OWN: &[(&str, &str, &str)] = &[(
+    "new",
+    "a new thread; the text after it goes to the new thread",
+    "text for the new thread",
+)];
 
 /// The commands of zendo first, then the ones of the agent; a command of zendo wins over a command
 /// of the agent with the same name (CLAUDE-28, ADR 0027).
 pub fn with_own(agent: Vec<Command>) -> Vec<Command> {
-    let own = OWN.iter().map(|(name, about, hint)| Command { name: (*name).into(), description: (*about).into(), hint: Some((*hint).into()) });
-    own.chain(agent.into_iter().filter(|c| !OWN.iter().any(|(n, ..)| *n == c.name))).collect()
+    let own = OWN.iter().map(|(name, about, hint)| Command {
+        name: (*name).into(),
+        description: (*about).into(),
+        hint: Some((*hint).into()),
+    });
+    own.chain(
+        agent
+            .into_iter()
+            .filter(|c| !OWN.iter().any(|(n, ..)| *n == c.name)),
+    )
+    .collect()
 }
 
 /// The commands whose name starts with `q`, then the ones whose name has it.
 pub fn matches(commands: &[Command], q: &str) -> Vec<Command> {
     let q = q.to_lowercase();
-    let starts = commands.iter().filter(|c| c.name.to_lowercase().starts_with(&q));
-    let has = commands.iter().filter(|c| !c.name.to_lowercase().starts_with(&q) && c.name.to_lowercase().contains(&q));
+    let starts = commands
+        .iter()
+        .filter(|c| c.name.to_lowercase().starts_with(&q));
+    let has = commands
+        .iter()
+        .filter(|c| !c.name.to_lowercase().starts_with(&q) && c.name.to_lowercase().contains(&q));
     starts.chain(has).cloned().collect()
 }
 
@@ -50,7 +67,9 @@ impl Composer {
 
     /// After a key in the chat input: open, update or close the suggestions.
     pub(in crate::core::chat_input) fn update_slash(&mut self) {
-        let token = self.slash_token().filter(|_| !self.slash.commands.is_empty());
+        let token = self
+            .slash_token()
+            .filter(|_| !self.slash.commands.is_empty());
         let Some(q) = token else {
             self.slash.open = false;
             return;
@@ -66,10 +85,17 @@ impl Composer {
     /// The keys of the open suggestions: the arrows choose, `tab` takes one, `esc` closes. `enter`
     /// takes one when the name is not complete yet; else it sends. True when the key was used.
     /// `take`: the key of `next_pane`, which takes a suggestion here.
-    pub(in crate::core::chat_input) fn key_slash(&mut self, k: &KeyEvent, act: Option<keys::ChatAct>, take: bool) -> bool {
+    pub(in crate::core::chat_input) fn key_slash(
+        &mut self,
+        k: &KeyEvent,
+        act: Option<keys::ChatAct>,
+        take: bool,
+    ) -> bool {
         use crate::keys::ChatAct;
         let n = self.slash.hits.len();
-        let exact = self.slash_token().is_some_and(|q| self.slash.hits.iter().any(|c| c.name == q));
+        let exact = self
+            .slash_token()
+            .is_some_and(|q| self.slash.hits.iter().any(|c| c.name == q));
         match act {
             _ if k.code == KeyCode::Esc => self.slash.open = false,
             Some(ChatAct::Down) if n > 0 => self.slash.sel = (self.slash.sel + 1).min(n - 1),
@@ -83,7 +109,9 @@ impl Composer {
 
     /// Put the selected command in place of the first word, and a space after it.
     fn take_slash(&mut self) {
-        let Some(c) = self.slash.hits.get(self.slash.sel).cloned() else { return };
+        let Some(c) = self.slash.hits.get(self.slash.sel).cloned() else {
+            return;
+        };
         let line = &mut self.input.lines[0];
         let rest: String = line.chars().skip_while(|ch| !ch.is_whitespace()).collect();
         let rest = rest.trim_start();

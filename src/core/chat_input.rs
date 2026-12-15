@@ -4,25 +4,33 @@
 //! clipboard, the templates and the shared edits with the copy of the pointer.
 pub mod composer;
 mod composer_msg;
-pub mod window;
 pub mod tools;
+pub mod window;
+use crate::core::shared::Chip;
+use crate::keys::ChatAct;
+use crate::setup::history::Sent;
+use crate::text::edit;
+use crate::text::editor::{DateFormat, Editor};
 pub use composer::at::{AT_ROWS, AtKey, AtPick};
 pub use composer::slash::Slash;
 pub use composer::{Composer, Question};
 pub use composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
-use crate::core::shared::Chip;
-use crate::keys::ChatAct;
-use crate::setup::history::Sent;
-use crate::text::editor::{DateFormat, Editor};
-use crate::text::edit;
 
 /// A message of the chat input.
 #[derive(Clone, Debug)]
 pub enum Msg {
     /// An action of `[chat]` on the input, `width` chars wide; `history`: the messages before.
-    Act { act: ChatAct, width: usize, history: Vec<Sent> },
+    Act {
+        act: ChatAct,
+        width: usize,
+        history: Vec<Sent>,
+    },
     /// A key with no action typed `c`; `//` at the start of a word becomes the date (TEXT-15).
-    Type { c: char, today: chrono::NaiveDate, dates: DateFormat },
+    Type {
+        c: char,
+        today: chrono::NaiveDate,
+        dates: DateFormat,
+    },
     /// An arrow with a modifier and no action of its own: up or down by one row, without the
     /// history (TEXT-1, HISTORY-5).
     Move { up: bool, width: usize },
@@ -64,7 +72,11 @@ impl Composer {
                 self.input_mut().vertical(if up { -1 } else { 1 }, width);
                 return Vec::new();
             }
-            Msg::Act { act, width, history } => (act, width, history),
+            Msg::Act {
+                act,
+                width,
+                history,
+            } => (act, width, history),
         };
         match act {
             // `\` and Enter is a new line in every terminal, as in Claude Code: a terminal without the
@@ -84,7 +96,8 @@ impl Composer {
             ChatAct::SelectUp => self.input_mut().select_with(|e| e.vertical(-1, w)),
             ChatAct::SelectDown => self.input_mut().select_with(|e| e.vertical(1, w)),
             // A chip is one unit for the moves and the deletes.
-            ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete if self.input().selection().is_none() && self.chip_key(act) => {}
+            ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete
+                if self.input().selection().is_none() && self.chip_key(act) => {}
             // On the edge of the input, up and down take the messages before (HISTORY-1, HISTORY-5).
             ChatAct::Up if self.input().on_edge(-1, w) && self.recall_back(&history) => {}
             ChatAct::Down if self.input().on_edge(1, w) && self.recall_forward(&history) => {}
@@ -96,7 +109,13 @@ impl Composer {
             ChatAct::Up => self.input_mut().vertical(-1, w),
             ChatAct::Down => self.input_mut().vertical(1, w),
             // The edits that the rich editors share (TEXT-4, TEXT-5, UNDO-1).
-            _ => return edit::rich_edit(self.input_mut(), act.name()).and_then(|(_, copied)| copied).map(Out::Copy).into_iter().collect(),
+            _ => {
+                return edit::rich_edit(self.input_mut(), act.name())
+                    .and_then(|(_, copied)| copied)
+                    .map(Out::Copy)
+                    .into_iter()
+                    .collect();
+            }
         }
         Vec::new()
     }

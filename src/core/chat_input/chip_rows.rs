@@ -2,11 +2,11 @@
 //! the cells of the screen, and the scroll is a row of a line, so that each key reaches each row of
 //! a long line (CLAUDE-48, CLAUDE-50, W2R-8, W2R-9).
 use super::ChipView;
+use ratatui::buffer::CellWidth;
+use std::collections::VecDeque;
+use std::iter;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthChar;
-use ratatui::buffer::CellWidth;
-use std::iter;
-use std::collections::VecDeque;
 
 /// The row starts of the last lines that the moves up wrapped, each at its width, which they use
 /// again (W2R-13, W2R-15): the line of the scroll and the line above it. A copy of the state, not a
@@ -42,19 +42,32 @@ pub enum ChipMove {
 /// its end, its cells, and true for white space.
 #[cfg(test)]
 fn marks(line: &str, from: usize) -> impl Iterator<Item = (usize, usize, usize, bool)> + '_ {
-    line[from..].grapheme_indices(true).map(move |(i, mark)| (from + i, from + i + mark.len(), cells(mark), mark.starts_with(char::is_whitespace)))
+    line[from..].grapheme_indices(true).map(move |(i, mark)| {
+        (
+            from + i,
+            from + i + mark.len(),
+            cells(mark),
+            mark.starts_with(char::is_whitespace),
+        )
+    })
 }
 
 /// The cells of a cluster as ratatui draws it (`cell_width`, also for a halfwidth sound mark,
 /// W2R-16); none for a cluster with a control char: the screen draws none.
 fn cells(mark: &str) -> usize {
-    if mark.contains(char::is_control) { 0 } else { usize::from(CellWidth::cell_width(mark)) }
+    if mark.contains(char::is_control) {
+        0
+    } else {
+        usize::from(CellWidth::cell_width(mark))
+    }
 }
 
 /// The end of the row of `line` that starts at the byte `from`, in `width` cells: the row breaks
 /// after its last white space, or in a word that is longer than the row.
 fn row_end(line: &str, from: usize, width: usize) -> usize {
-    ascii_row_end(line.as_bytes(), from, width).or_else(|| simple_row_end(line, from, width)).unwrap_or_else(|| mixed_row_end(line, from, width))
+    ascii_row_end(line.as_bytes(), from, width)
+        .or_else(|| simple_row_end(line, from, width))
+        .unwrap_or_else(|| mixed_row_end(line, from, width))
 }
 
 /// A char that is a cluster of its own and that joins no char before it: a letter of Latin,
@@ -75,7 +88,11 @@ fn simple_row_end(line: &str, from: usize, width: usize) -> Option<usize> {
             if chars.next().is_some_and(|(_, next)| !simple(next)) {
                 return None;
             }
-            return Some(if c.is_whitespace() { end } else { space.unwrap_or(i) });
+            return Some(if c.is_whitespace() {
+                end
+            } else {
+                space.unwrap_or(i)
+            });
         }
         cells += w;
         space = if c.is_whitespace() { Some(end) } else { space };
@@ -87,14 +104,22 @@ fn simple_row_end(line: &str, from: usize, width: usize) -> Option<usize> {
 /// cluster of its own and takes no work of the clusters (BUDGET-1, W2R-13, W2R-15).
 fn mixed_row_end(line: &str, from: usize, width: usize) -> usize {
     let (mut cells_used, mut space) = (0, None);
-    let mut chars = line[from..].char_indices().map(|(i, c)| (from + i, c)).peekable();
+    let mut chars = line[from..]
+        .char_indices()
+        .map(|(i, c)| (from + i, c))
+        .peekable();
     while let Some((at, c)) = chars.next() {
-        let (end, w, white) = match simple(c) && chars.peek().is_none_or(|(_, next)| simple(*next)) {
+        let (end, w, white) = match simple(c) && chars.peek().is_none_or(|(_, next)| simple(*next))
+        {
             true => (at + c.len_utf8(), c.width().unwrap_or(0), c.is_whitespace()),
             false => {
                 let mark = line[at..].graphemes(true).next().unwrap_or_default();
                 while chars.next_if(|(i, _)| *i < at + mark.len()).is_some() {}
-                (at + mark.len(), cells(mark), mark.starts_with(char::is_whitespace))
+                (
+                    at + mark.len(),
+                    cells(mark),
+                    mark.starts_with(char::is_whitespace),
+                )
             }
         };
         if cells_used + w > width && cells_used > 0 {
@@ -131,7 +156,10 @@ fn ascii_row_end(bytes: &[u8], from: usize, width: usize) -> Option<usize> {
     Some(match ahead.get(width) {
         None => bytes.len(),
         Some(b' ') => from + width + 1,
-        Some(_) => ahead[..width].iter().rposition(|b| *b == b' ').map_or(from + width, |i| from + i + 1),
+        Some(_) => ahead[..width]
+            .iter()
+            .rposition(|b| *b == b' ')
+            .map_or(from + width, |i| from + i + 1),
     })
 }
 
@@ -139,21 +167,33 @@ fn ascii_row_end(bytes: &[u8], from: usize, width: usize) -> Option<usize> {
 /// one empty row.
 fn rows_of(line: &str, from: usize, width: usize) -> impl Iterator<Item = (usize, usize)> + '_ {
     let first = (from < line.len() || line.is_empty()).then(|| (from, row_end(line, from, width)));
-    iter::successors(first, move |&(_, end)| (end < line.len()).then(|| (end, row_end(line, end, width))))
+    iter::successors(first, move |&(_, end)| {
+        (end < line.len()).then(|| (end, row_end(line, end, width)))
+    })
 }
 
 impl ChipView {
     /// The rows of the text at `width` cells from the byte `at` of the line `line`: the line of
     /// each, its first byte and its end.
-    pub fn rows_at(&self, line: usize, at: usize, width: usize) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
+    pub fn rows_at(
+        &self,
+        line: usize,
+        at: usize,
+        width: usize,
+    ) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
         let width = width.max(1);
-        (line..self.lines.len()).flat_map(move |l| rows_of(&self.lines[l].0, if l == line { at } else { 0 }, width).map(move |(s, e)| (l, s, e)))
+        (line..self.lines.len()).flat_map(move |l| {
+            rows_of(&self.lines[l].0, if l == line { at } else { 0 }, width)
+                .map(move |(s, e)| (l, s, e))
+        })
     }
 
     /// The text of the rows that show in `width` × `height` cells, from the row of the scroll, and
     /// true for a dim line. A frame works in the size of the window, not of its text (BUDGET-1).
     pub fn shown(&self, width: usize, height: usize) -> impl Iterator<Item = (&str, bool)> {
-        self.rows_at(self.scroll, self.at, width).take(height).map(|(l, s, e)| (&self.lines[l].0[s..e], self.lines[l].1))
+        self.rows_at(self.scroll, self.at, width)
+            .take(height)
+            .map(|(l, s, e)| (&self.lines[l].0[s..e], self.lines[l].1))
     }
 
     /// Move the scroll of the text, in rows of `width` cells: at most to the last row, at least to
@@ -164,7 +204,11 @@ impl ChipView {
             _ if self.lines.is_empty() => None,
             ChipMove::Top => Some((0, 0)),
             ChipMove::Bottom => self.starts_of(last, width).last().map(|s| (last, *s)),
-            ChipMove::Rows(n) if n >= 0 => self.rows_at(self.scroll, self.at, width).take(n.unsigned_abs().saturating_add(1)).last().map(|(l, s, _)| (l, s)),
+            ChipMove::Rows(n) if n >= 0 => self
+                .rows_at(self.scroll, self.at, width)
+                .take(n.unsigned_abs().saturating_add(1))
+                .last()
+                .map(|(l, s, _)| (l, s)),
             ChipMove::Rows(n) => Some(self.back(n.unsigned_abs(), width)),
         };
         if let Some((line, at)) = to {
@@ -178,7 +222,11 @@ impl ChipView {
         let (mut line, mut at) = (self.scroll.min(self.lines.len() - 1), self.at);
         loop {
             // At the first byte of a line no row of it is above: the line is not wrapped (W2R-15).
-            let before = if at == 0 { 0 } else { self.starts_of(line, width).partition_point(|&s| s < at) };
+            let before = if at == 0 {
+                0
+            } else {
+                self.starts_of(line, width).partition_point(|&s| s < at)
+            };
             if n <= before {
                 return (line, self.starts_of(line, width)[before - n]);
             }
@@ -198,7 +246,13 @@ impl ChipView {
                 if kept.len() == KEPT_LINES {
                     kept.pop_front();
                 }
-                kept.push_back((line, width, rows_of(&self.lines[line].0, 0, width).map(|(s, _)| s).collect()));
+                kept.push_back((
+                    line,
+                    width,
+                    rows_of(&self.lines[line].0, 0, width)
+                        .map(|(s, _)| s)
+                        .collect(),
+                ));
                 self.starts.made += 1;
                 kept.len() - 1
             }

@@ -1,13 +1,17 @@
 //! The rows of the chip window and its scroll (CLAUDE-48, CLAUDE-50, BUDGET-1).
 use super::{ChipMove, ChipView, ascii_row_end, marks_row_end, mixed_row_end, simple_row_end};
-use unicode_width::UnicodeWidthStr;
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
 use ratatui::buffer::CellWidth;
 use std::{env, iter};
+use unicode_width::UnicodeWidthStr;
 
 fn view(lines: &[&str]) -> ChipView {
-    ChipView::new("label".into(), lines.iter().map(|l| (l.to_string(), false)).collect(), 1)
+    ChipView::new(
+        "label".into(),
+        lines.iter().map(|l| (l.to_string(), false)).collect(),
+        1,
+    )
 }
 
 fn shown(v: &ChipView, width: usize, height: usize) -> Vec<String> {
@@ -21,14 +25,27 @@ fn a_row_holds_the_cells_of_the_window() {
     let marks = view(&[&"e\u{301}".repeat(1_200)]);
     let rows = shown(&marks, 30, 10);
     assert_eq!(rows.len(), 10);
-    assert!(rows.iter().all(|r| r.chars().count() == 60 && r.width() == 30), "{:?}", rows[0]);
+    assert!(
+        rows.iter()
+            .all(|r| r.chars().count() == 60 && r.width() == 30),
+        "{:?}",
+        rows[0]
+    );
     let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
     let emoji = view(&[&family.repeat(150)]);
     let rows = shown(&emoji, 30, 10);
     assert_eq!(rows.len(), 10, "15 of 2 cells in each row");
-    assert!(rows.iter().all(|r| *r == family.repeat(15)), "{:?}", rows[0]);
+    assert!(
+        rows.iter().all(|r| *r == family.repeat(15)),
+        "{:?}",
+        rows[0]
+    );
     let wide = view(&["日本語のテキスト"]);
-    assert_eq!(shown(&wide, 5, 10), ["日本", "語の", "テキ", "スト"], "a wide char that does not fit goes to the next row");
+    assert_eq!(
+        shown(&wide, 5, 10),
+        ["日本", "語の", "テキ", "スト"],
+        "a wide char that does not fit goes to the next row"
+    );
 }
 
 // CLAUDE-48 (W2R-12): a row holds whole grapheme clusters, with the cells that the screen draws: a
@@ -37,20 +54,54 @@ fn a_row_holds_the_cells_of_the_window() {
 #[test]
 fn a_row_holds_whole_clusters() {
     assert_eq!(shown(&view(&["🇩🇪🇫🇷🇯🇵"]), 3, 10), ["🇩🇪", "🇫🇷", "🇯🇵"]);
-    assert_eq!(shown(&view(&[&"👍🏽".repeat(6)]), 4, 10), ["👍🏽👍🏽"; 3], "a skin tone takes 2 cells with its emoji");
+    assert_eq!(
+        shown(&view(&[&"👍🏽".repeat(6)]), 4, 10),
+        ["👍🏽👍🏽"; 3],
+        "a skin tone takes 2 cells with its emoji"
+    );
     for width in 1..6 {
         let rows = shown(&view(&["हिन्दी किताब"]), width, 20);
-        let clusters = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).map(str::to_string).collect::<Vec<_>>();
+        let clusters = |r: &str| {
+            unicode_segmentation::UnicodeSegmentation::graphemes(r, true)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
         let whole = clusters(&rows.concat());
-        assert_eq!(rows.iter().flat_map(|r| clusters(r)).collect::<Vec<_>>(), whole, "no row starts inside a cluster at {width}");
+        assert_eq!(
+            rows.iter().flat_map(|r| clusters(r)).collect::<Vec<_>>(),
+            whole,
+            "no row starts inside a cluster at {width}"
+        );
     }
-    assert_eq!(shown(&view(&["a\u{200D}\tb"]), 1, 10), ["a\u{200D}\t", "b"], "the a draws in a cell");
-    assert_eq!(shown(&view(&[&"ｶﾞ".repeat(5)]), 10, 10), ["ｶﾞｶﾞｶﾞ", "ｶﾞｶﾞ"], "a halfwidth sound mark takes a cell (W2R-16)");
-    for text in ["ｶﾞﾊﾟﾞ日本🇩🇪👍🏽", "e\u{301}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}x"] {
+    assert_eq!(
+        shown(&view(&["a\u{200D}\tb"]), 1, 10),
+        ["a\u{200D}\t", "b"],
+        "the a draws in a cell"
+    );
+    assert_eq!(
+        shown(&view(&[&"ｶﾞ".repeat(5)]), 10, 10),
+        ["ｶﾞｶﾞｶﾞ", "ｶﾞｶﾞ"],
+        "a halfwidth sound mark takes a cell (W2R-16)"
+    );
+    for text in [
+        "ｶﾞﾊﾟﾞ日本🇩🇪👍🏽",
+        "e\u{301}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}x",
+    ] {
         for width in 2..8 {
-            let cells = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).map(|g| usize::from(CellWidth::cell_width(g))).sum::<usize>();
-            let one = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).count() == 1;
-            assert!(shown(&view(&[text]), width, 20).iter().all(|r| cells(r) <= width || one(r)), "{text} at {width}: the cells that ratatui draws");
+            let cells = |r: &str| {
+                unicode_segmentation::UnicodeSegmentation::graphemes(r, true)
+                    .map(|g| usize::from(CellWidth::cell_width(g)))
+                    .sum::<usize>()
+            };
+            let one = |r: &str| {
+                unicode_segmentation::UnicodeSegmentation::graphemes(r, true).count() == 1
+            };
+            assert!(
+                shown(&view(&[text]), width, 20)
+                    .iter()
+                    .all(|r| cells(r) <= width || one(r)),
+                "{text} at {width}: the cells that ratatui draws"
+            );
         }
     }
 }
@@ -60,7 +111,10 @@ fn a_row_holds_whole_clusters() {
 #[test]
 fn wide_marks_and_control_chars() {
     assert_eq!(shown(&view(&["日本"]), 1, 10), ["日", "本"]);
-    assert_eq!(shown(&view(&["a\u{1b}b\u{7}c\u{7f}"]), 3, 10), ["a\u{1b}b\u{7}c\u{7f}"]);
+    assert_eq!(
+        shown(&view(&["a\u{1b}b\u{7}c\u{7f}"]), 3, 10),
+        ["a\u{1b}b\u{7}c\u{7f}"]
+    );
     assert_eq!(shown(&view(&["x\r\ny"]), 2, 10), ["x\r\ny"]);
 }
 
@@ -68,10 +122,21 @@ fn wide_marks_and_control_chars() {
 // cut; an empty line is one row.
 #[test]
 fn a_line_wraps_at_its_words() {
-    assert_eq!(shown(&view(&["alpha beta gamma"]), 11, 10), ["alpha beta ", "gamma"]);
+    assert_eq!(
+        shown(&view(&["alpha beta gamma"]), 11, 10),
+        ["alpha beta ", "gamma"]
+    );
     assert_eq!(shown(&view(&["abcdefghij"]), 4, 10), ["abcd", "efgh", "ij"]);
-    assert_eq!(shown(&view(&["", "", "a"]), 4, 10), ["", "", "a"], "each empty line is a row");
-    assert_eq!(shown(&view(&["a\tb"]), 4, 10), ["a\tb"], "a tab takes no cell, as on the screen");
+    assert_eq!(
+        shown(&view(&["", "", "a"]), 4, 10),
+        ["", "", "a"],
+        "each empty line is a row"
+    );
+    assert_eq!(
+        shown(&view(&["a\tb"]), 4, 10),
+        ["a\tb"],
+        "a tab takes no cell, as on the screen"
+    );
 }
 
 // CLAUDE-50 (W2R-9): the scroll reaches each row of a line that has more rows than the window:
@@ -98,9 +163,24 @@ fn the_scroll_reaches_each_row_of_a_long_line() {
 // showed: no row is skipped, up or down, also where lines wrap.
 #[test]
 fn a_page_moves_by_the_rows_that_show() {
-    let lines: Vec<String> = (0..30).map(|i| if i % 3 == 0 { format!("{i} {}", "w ".repeat(30)) } else { format!("{i}") }).collect();
-    let mut v = ChipView::new("label".into(), lines.into_iter().map(|l| (l, false)).collect(), 1);
-    let all: Vec<String> = v.rows_at(0, 0, 20).map(|(l, s, e)| v.lines[l].0[s..e].to_string()).collect();
+    let lines: Vec<String> = (0..30)
+        .map(|i| {
+            if i % 3 == 0 {
+                format!("{i} {}", "w ".repeat(30))
+            } else {
+                format!("{i}")
+            }
+        })
+        .collect();
+    let mut v = ChipView::new(
+        "label".into(),
+        lines.into_iter().map(|l| (l, false)).collect(),
+        1,
+    );
+    let all: Vec<String> = v
+        .rows_at(0, 0, 20)
+        .map(|(l, s, e)| v.lines[l].0[s..e].to_string())
+        .collect();
     let mut seen = Vec::new();
     loop {
         seen.extend(shown(&v, 20, 7));
@@ -114,7 +194,11 @@ fn a_page_moves_by_the_rows_that_show() {
     let bottom = (v.scroll, v.at);
     v.scroll_rows(ChipMove::Rows(-7), 20);
     v.scroll_rows(ChipMove::Rows(7), 20);
-    assert_eq!((v.scroll, v.at), bottom, "a page up and a page down come back");
+    assert_eq!(
+        (v.scroll, v.at),
+        bottom,
+        "a page up and a page down come back"
+    );
 }
 
 // CLAUDE-50: after the window changes its width, the scroll keeps its place in the text, and a
@@ -126,7 +210,10 @@ fn a_new_width_keeps_the_place_of_the_scroll() {
     assert_eq!(v.at, 60);
     assert_eq!(shown(&v, 25, 1), ["y".repeat(25)]);
     v.scroll_rows(ChipMove::Rows(-1), 25);
-    assert_eq!(v.at, 50, "the start of the row of 25 cells that holds byte 60");
+    assert_eq!(
+        v.at, 50,
+        "the start of the row of 25 cells that holds byte 60"
+    );
 }
 
 // BUDGET-1 (W2R-1): the window of one line of 1,000,000 bytes takes the rows of the window only.
@@ -174,7 +261,10 @@ fn a_move_up_does_not_wrap_its_line_again() {
     assert_eq!(v.starts.made, made, "the line was wrapped again");
     let at = v.at;
     v.scroll_rows(ChipMove::Rows(-1), 30);
-    assert!(v.at < at && v.starts.made == made + 1, "a new width wraps the line again");
+    assert!(
+        v.at < at && v.starts.made == made + 1,
+        "a new width wraps the line again"
+    );
 }
 
 // CLAUDE-48 (W2R-13, W2R-15): the rows of mixed text, where simple chars go with no work of the
@@ -209,16 +299,28 @@ fn a_move_up_at_the_edge_of_two_lines_wraps_once() {
     (v.scroll, v.at) = (1, 0);
     let made = v.starts.made;
     v.scroll_rows(ChipMove::Rows(-1), 40);
-    assert_eq!((v.scroll, v.starts.made), (0, made + 1), "only the line above is wrapped");
+    assert_eq!(
+        (v.scroll, v.starts.made),
+        (0, made + 1),
+        "only the line above is wrapped"
+    );
     v.scroll_rows(ChipMove::Rows(1), 40);
     v.scroll_rows(ChipMove::Rows(-1), 40);
     v.scroll_rows(ChipMove::Rows(1), 40);
     v.scroll_rows(ChipMove::Rows(-2), 40);
-    assert_eq!(v.starts.made, made + 1, "the row starts of the line above stay");
+    assert_eq!(
+        v.starts.made,
+        made + 1,
+        "the row starts of the line above stay"
+    );
     v.scroll_rows(ChipMove::Rows(12), 40);
     v.scroll_rows(ChipMove::Rows(-1), 40);
     v.scroll_rows(ChipMove::Rows(-20), 40);
     v.scroll_rows(ChipMove::Rows(20), 40);
     v.scroll_rows(ChipMove::Rows(-1), 40);
-    assert_eq!(v.starts.made, made + 2, "the line of the scroll and the line above stay wrapped");
+    assert_eq!(
+        v.starts.made,
+        made + 2,
+        "the line of the scroll and the line above stay wrapped"
+    );
 }
