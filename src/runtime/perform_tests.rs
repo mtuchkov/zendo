@@ -1524,20 +1524,27 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
 
 #[test]
 fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
-    // COMMAND-8, FAIL-1, FAIL-6, #354: a line of the log that zendo cannot append gives one
-    // failure that names the log file; a line that it appends gives no message.
-    use crate::core::status;
+    // COMMAND-8, FAIL-1, FAIL-6, #354: in a repository whose `.zendo` is a file, a line of the log
+    // gives one failure that names the log file; in one whose `.zendo` is a folder, it gives no
+    // message.
+    use crate::core::agent_log;
+    let append = |lines: &[&str]| {
+        Cmd::AgentLog(agent_log::Cmd::Append(
+            lines.iter().map(|line| line.to_string()).collect(),
+        ))
+    };
     let broken = folder("log-broken");
     fs::write(broken.join(".zendo"), "a file in the place of the folder").unwrap();
-    let lines = vec!["zendo: one".to_string(), "zendo: two".to_string()];
-    let answers = perform(Cmd::Log(lines.clone()), &Context::new(broken.clone()));
+    let lines = ["zendo: one", "zendo: two"];
+    let answers = perform(append(&lines), &Context::new(broken.clone()));
     let log = broken.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::Status(status::Msg::LogFailed { file, error })] if *file == log && !error.is_empty()),
+        matches!(&answers[..], [Msg::AgentLog(agent_log::Msg::Failed(failure))] if failure.file == log && !failure.error.is_empty()),
         "one failure that names the log file: {answers:?}"
     );
     let fine = folder("log-fine");
-    let answers = perform(Cmd::Log(lines), &Context::new(fine.clone()));
+    fs::create_dir(fine.join(".zendo")).unwrap();
+    let answers = perform(append(&lines), &Context::new(fine.clone()));
     assert!(
         answers.is_empty(),
         "a line that zendo appends gives no message: {answers:?}"
@@ -1563,25 +1570,36 @@ fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
     let answers = perform(Cmd::Background(stop), &Context::new(dir.clone()));
     let log = dir.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, .. }), Msg::Background(BgMsg::LogFailed { file, error })] if *file == log && !error.is_empty()),
+        matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, .. }), Msg::Background(BgMsg::LogFailed(failure))] if failure.file == log && !failure.error.is_empty()),
         "{answers:?}"
     );
     fs::remove_dir_all(dir).unwrap();
 }
 
+// COMMAND-8, FAIL-6: when no tool of the clipboard takes the text, one failure names the tools that
+// zendo tried. The tools are a parameter: the test changes no variable of the process.
 #[test]
-fn a_copy_that_no_tool_takes_tells_its_failure_once() {
-    // COMMAND-8, FAIL-6: when no tool of the clipboard takes the text, one failure names the
-    // tools that zendo tried; the copy went only to the terminal. The tools are a parameter: the
-    // test changes no variable of the process.
-    use crate::core::status;
+fn a_copy_that_no_tool_takes_names_the_tools() {
+    use crate::core::copies;
     let tools: [(&str, &[&str]); 2] = [
         ("zendo-no-such-copy-tool", &[]),
         ("zendo-no-such-copy-tool-2", &["--in"]),
     ];
     let answers = super::copied("hello", &tools);
     assert!(
-        matches!(&answers[..], [Msg::Status(status::Msg::CopyFailed { tools })] if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
+        matches!(&answers[..], [Msg::Copies(copies::Msg::Failed { tools })] if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
         "one failure that names the tools: {answers:?}"
     );
+}
+
+// COMMAND-8: a copy that a tool takes gives no message. The tool is the program of this test,
+// which lists its tests and ends well: the test starts no other program.
+#[test]
+fn a_copy_that_a_tool_takes_tells_nothing() {
+    use std::env;
+    let exe = env::current_exe().expect("the program of the test");
+    let tool = exe.to_str().expect("a path of text");
+    let tools: [(&str, &[&str]); 2] = [("zendo-no-such-copy-tool", &[]), (tool, &["--list"])];
+    let answers = super::copied("hello", &tools);
+    assert!(answers.is_empty(), "{answers:?}");
 }

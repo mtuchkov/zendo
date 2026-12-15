@@ -2,6 +2,7 @@
 //! does no IO and reads no clock; the runtime (`crate::runtime`) does.
 
 pub mod agent;
+pub mod agent_log;
 pub mod app;
 pub mod attention;
 pub mod background;
@@ -10,6 +11,7 @@ pub mod board_link;
 pub mod chat_input;
 pub mod codex_trust;
 pub mod conflicts;
+pub mod copies;
 pub mod docs;
 pub mod editor;
 pub mod find;

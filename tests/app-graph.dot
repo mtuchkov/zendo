@@ -219,6 +219,14 @@ digraph app {
     label="core::agent::view";
     "core::agent::view::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent_log" {
+    label="core::agent_log";
+    "core::agent_log::AgentLog" [label="AgentLog"];
+    "core::agent_log::Msg" [label="Msg"];
+    "core::agent_log::Cmd" [label="Cmd"];
+    "core::agent_log::Out" [label="Out"];
+    "core::agent_log::Shown" [label="Shown"];
+  }
   subgraph "cluster_core::app" {
     label="core::app";
     "core::app::App" [label="App"];
@@ -935,6 +943,14 @@ digraph app {
     "core::conflicts::view::Window" [label="Window"];
     "core::conflicts::view::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::copies" {
+    label="core::copies";
+    "core::copies::Copies" [label="Copies"];
+    "core::copies::Msg" [label="Msg"];
+    "core::copies::Cmd" [label="Cmd"];
+    "core::copies::Out" [label="Out"];
+    "core::copies::Shown" [label="Shown"];
+  }
   subgraph "cluster_core::docs" {
     label="core::docs";
     "core::docs::Docs" [label="Docs"];
@@ -1498,6 +1514,7 @@ digraph app {
     "core::shared::Chip" [label="Chip"];
     "core::shared::Ask" [label="Ask"];
     "core::shared::Programs" [label="Programs"];
+    "core::shared::LogFailure" [label="LogFailure"];
   }
   subgraph "cluster_core::shared::base_hash" {
     label="core::shared::base_hash";
@@ -2548,6 +2565,11 @@ digraph app {
     label="runtime::clock";
     "runtime::clock::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::copy_worker" {
+    label="runtime::copy_worker";
+    "runtime::copy_worker::Copying" [label="Copying"];
+    "runtime::copy_worker::Copier" [label="Copier"];
+  }
   subgraph "cluster_runtime::digest" {
     label="runtime::digest";
     "runtime::digest::fn" [label="fn", shape=note];
@@ -2772,6 +2794,7 @@ digraph app {
   subgraph "cluster_runtime::terminal::panic" {
     label="runtime::terminal::panic";
     "runtime::terminal::panic::fn" [label="fn", shape=note];
+    "runtime::terminal::panic::Unguard" [label="Unguard"];
     "runtime::terminal::panic::Restore" [label="Restore"];
   }
   subgraph "cluster_runtime::terminal::sound" {
@@ -4318,6 +4341,12 @@ digraph app {
   "core::agent::fn" -> "core::terms_io::choice::Out" [label="uses"];
   "core::agent::fn" -> "core::terms_io::Out" [label="uses"];
   "core::agent::fn" -> "core::transcript::thread::fn" [label="uses"];
+  "core::agent_log::AgentLog" -> "core::agent_log::Msg" [label="uses"];
+  "core::agent_log::AgentLog" -> "core::agent_log::Cmd" [label="uses"];
+  "core::agent_log::AgentLog" -> "core::agent_log::Out" [label="uses"];
+  "core::agent_log::AgentLog" -> "core::agent_log::Shown" [label="uses"];
+  "core::agent_log::Msg" -> "core::shared::LogFailure" [label="has"];
+  "core::agent_log::Out" -> "core::agent_log::Cmd" [label="has"];
   "core::app::after::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::after::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::after::fn" -> "core::app::info::fn" [label="uses"];
@@ -4738,6 +4767,7 @@ digraph app {
   "core::app::cli::forks::fn" -> "setup::state::State" [label="reads"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::agent_log::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::SafeCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::PasteInto" [label="has"];
@@ -4751,6 +4781,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::chat_input::cmd::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::copies::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::docs::large::LargeCmd" [label="has"];
@@ -5875,6 +5906,7 @@ digraph app {
   "core::app::lsp::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::lsp::fn" -> "setup::state::State" [label="reads"];
   "core::app::App" -> "core::agent::Agent" [label="has"];
+  "core::app::App" -> "core::agent_log::AgentLog" [label="has"];
   "core::app::App" -> "core::app::app_config::Config" [label="has"];
   "core::app::App" -> "core::app::cmd::Own" [label="has"];
   "core::app::App" -> "core::app::forks::pending::Waits" [label="has"];
@@ -5887,6 +5919,7 @@ digraph app {
   "core::app::App" -> "core::attention::Attention" [label="has"];
   "core::app::App" -> "core::background::Background" [label="has"];
   "core::app::App" -> "core::base_pick::BasePick" [label="has"];
+  "core::app::App" -> "core::copies::Copies" [label="has"];
   "core::app::App" -> "core::docs::Docs" [label="has"];
   "core::app::App" -> "core::fonts::FontTip" [label="has"];
   "core::app::App" -> "core::help::KeyHelp" [label="has"];
@@ -6018,6 +6051,7 @@ digraph app {
   "core::app::mouse::buttons::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::msg::Msg" -> "core::agent::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::agent::Msg" [label="uses"];
+  "core::app::msg::Msg" -> "core::agent_log::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::PasteInto" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::Why" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::Own" [label="has"];
@@ -6028,6 +6062,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::background::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::base_pick::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::copies::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::News" [label="has"];
   "core::app::msg::Msg" -> "core::docs::News" [label="uses"];
   "core::app::msg::Msg" -> "core::fonts::Msg" [label="has"];
@@ -6067,6 +6102,8 @@ digraph app {
   "core::app::new::fn" -> "agent::api::Api" [label="uses"];
   "core::app::new::fn" -> "core::agent::Agent" [label="uses"];
   "core::app::new::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::agent_log::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::agent_log::Out" [label="uses"];
   "core::app::new::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::new::fn" -> "core::app::app_config::Config" [label="uses"];
   "core::app::new::fn" -> "core::app::chat::fn" [label="uses"];
@@ -6379,6 +6416,8 @@ digraph app {
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::selection::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::selection::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
+  "core::app::selection::fn" -> "core::copies::Msg" [label="uses"];
+  "core::app::selection::fn" -> "core::copies::Out" [label="uses"];
   "core::app::selection::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::selection::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::docs::Out" [label="uses"];
@@ -7252,6 +7291,7 @@ digraph app {
   "core::background::Background" -> "procs::fn" [label="uses"];
   "core::background::Background" -> "session::fn" [label="uses"];
   "core::background::Msg" -> "core::background::Bg" [label="has"];
+  "core::background::Msg" -> "core::shared::LogFailure" [label="has"];
   "core::background::Msg" -> "procs::Proc" [label="has"];
   "core::background::Out" -> "core::background::Cmd" [label="has"];
   "core::background::Out" -> "core::background::Group" [label="has"];
@@ -7509,6 +7549,11 @@ digraph app {
   "core::conflicts::Out" -> "core::conflicts::Side" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Versions" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Cmd" [label="has"];
+  "core::copies::Copies" -> "core::copies::Msg" [label="uses"];
+  "core::copies::Copies" -> "core::copies::Cmd" [label="uses"];
+  "core::copies::Copies" -> "core::copies::Out" [label="uses"];
+  "core::copies::Copies" -> "core::copies::Shown" [label="uses"];
+  "core::copies::Out" -> "core::copies::Cmd" [label="has"];
   "core::docs::backups::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::conflicts::News" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
@@ -7685,7 +7730,6 @@ digraph app {
   "core::docs::loads::Loads" -> "core::writes::msg::Msg" [label="uses"];
   "core::docs::loads::Loads" -> "text::shared::Shared" [label="has"];
   "core::docs::loads::Loads" -> "text::shared::Shared" [label="uses"];
-  "core::docs::loads::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::docs::loads::fn" -> "core::app::task::Task" [label="uses"];
   "core::docs::loads::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::docs::loads::fn" -> "core::docs::backups::fn" [label="uses"];
@@ -7839,6 +7883,7 @@ digraph app {
   "core::docs::News" -> "core::writes::msg::News" [label="has"];
   "core::docs::News" -> "core::writes::msg::News" [label="uses"];
   "core::docs::Out" -> "core::app::cmd::Cmd" [label="has"];
+  "core::docs::Out" -> "core::app::task::Task" [label="has"];
   "core::docs::Out" -> "core::docs::cmd::Cmd" [label="has"];
   "core::docs::Out" -> "core::docs::large::Out" [label="has"];
   "core::docs::Out" -> "core::editor::Out" [label="has"];
@@ -10552,6 +10597,17 @@ digraph app {
   "runtime::budget::Budget" -> "runtime::budget::fn" [label="uses"];
   "runtime::budget::Budget" -> "runtime::budget::Calls" [label="has"];
   "runtime::clock::fn" -> "core::shared::At" [label="uses"];
+  "runtime::copy_worker::Copying" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::copy_worker::Copying" -> "core::app::msg::Msg" [label="has"];
+  "runtime::copy_worker::Copying" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::copy_worker::Copying" -> "core::copies::Cmd" [label="uses"];
+  "runtime::copy_worker::Copying" -> "runtime::copy_worker::Copier" [label="has"];
+  "runtime::copy_worker::Copying" -> "runtime::copy_worker::Copier" [label="uses"];
+  "runtime::copy_worker::Copying" -> "runtime::perform::fn" [label="uses"];
+  "runtime::copy_worker::Copier" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::copy_worker::Copier" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::copy_worker::Copier" -> "core::copies::Cmd" [label="uses"];
+  "runtime::copy_worker::Copier" -> "runtime::guard::fn" [label="uses"];
   "runtime::digest::Digest" -> "runtime::digest::fn" [label="uses"];
   "runtime::digest::Minutes" -> "runtime::digest::Digest" [label="has"];
   "runtime::digest::Minutes" -> "runtime::digest::Digest" [label="reads"];
@@ -10659,6 +10715,7 @@ digraph app {
   "runtime::driver::steps::Terminal" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::driver::steps::Terminal" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::driver::steps::Terminal" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::driver::steps::Terminal" -> "core::copies::Cmd" [label="uses"];
   "runtime::driver::steps::Terminal" -> "runtime::pointer::Mouse" [label="has"];
   "runtime::driver::steps::Terminal" -> "runtime::pointer::fn" [label="uses"];
   "runtime::executor::fn" -> "core::app::msg::Msg" [label="uses"];
@@ -10869,6 +10926,7 @@ digraph app {
   "runtime::guard::fn" -> "runtime::guard::Asked" [label="uses"];
   "runtime::guard::fn" -> "runtime::guard::Word" [label="uses"];
   "runtime::guard::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::guard::fn" -> "runtime::terminal::panic::Restore" [label="uses"];
   "runtime::guard::Asked" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::app::cmd::PasteInto" [label="has"];
@@ -10999,6 +11057,8 @@ digraph app {
   "runtime::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
   "runtime::fn" -> "text::editor::date::DateFormat" [label="uses"];
+  "runtime::perform::Context" -> "core::app::msg::Msg" [label="has"];
+  "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
   "runtime::perform::Context" -> "runtime::perform_files::Placed" [label="has"];
   "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
   "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
@@ -11007,6 +11067,8 @@ digraph app {
   "runtime::perform::fn" -> "agent::api::Api" [label="uses"];
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
   "runtime::perform::fn" -> "core::agent::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::agent_log::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::agent_log::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::PasteInto" [label="uses"];
@@ -11018,6 +11080,7 @@ digraph app {
   "runtime::perform::fn" -> "core::background::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::chat_input::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::conflicts::News" [label="uses"];
+  "runtime::perform::fn" -> "core::copies::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::editor::News" [label="uses"];
   "runtime::perform::fn" -> "core::editor::Cmd" [label="uses"];
@@ -11035,6 +11098,7 @@ digraph app {
   "runtime::perform::fn" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::perform::fn" -> "core::shared::recap_input::RecapInput" [label="uses"];
+  "runtime::perform::fn" -> "core::shared::LogFailure" [label="uses"];
   "runtime::perform::fn" -> "core::syntax_ask::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::syntax_ask::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::tabs::Cmd" [label="uses"];
@@ -11239,6 +11303,9 @@ digraph app {
   "runtime::services::Services" -> "music::Speaker" [label="uses"];
   "runtime::services::Services" -> "runtime::board_worker::JournalWorker" [label="has"];
   "runtime::services::Services" -> "runtime::board_worker::JournalWorker" [label="uses"];
+  "runtime::services::Services" -> "runtime::copy_worker::Copying" [label="has"];
+  "runtime::services::Services" -> "runtime::copy_worker::Copying" [label="reads"];
+  "runtime::services::Services" -> "runtime::copy_worker::Copying" [label="uses"];
   "runtime::services::Services" -> "runtime::find::fn" [label="uses"];
   "runtime::services::Services" -> "runtime::find::worker::Settings" [label="uses"];
   "runtime::services::Services" -> "runtime::find::worker::Worker" [label="has"];
@@ -11363,6 +11430,7 @@ digraph app {
   "runtime::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::attention::SafeCmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::copies::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::fonts::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::frames::Bytes" [label="uses"];
@@ -11410,6 +11478,7 @@ digraph app {
   "runtime::terminal::panic::fn" -> "runtime::tty::Shared" [label="uses"];
   "runtime::terminal::panic::Restore" -> "runtime::terminal::modes::fn" [label="uses"];
   "runtime::terminal::panic::Restore" -> "runtime::terminal::panic::fn" [label="uses"];
+  "runtime::terminal::panic::Restore" -> "runtime::terminal::panic::Unguard" [label="uses"];
   "runtime::terminal::panic::Restore" -> "runtime::tty::Shared" [label="uses"];
   "runtime::terminal::start::fn" -> "atomic::lock::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::app_config::Config" [label="reads"];

@@ -6,7 +6,7 @@ use std::io::Write;
 use super::{shown, sound};
 use crate::core::app::{Cmd, SafeCmd};
 use crate::runtime::{Executor, frames, pointer};
-use crate::core::{attention, fonts};
+use crate::core::{attention, copies, fonts};
 use crate::text::select;
 use std::io;
 use std::sync::{Mutex, PoisonError};
@@ -42,9 +42,9 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
             }
             // The clipboard of the terminal takes the text here; the tool of the system runs
             // away from the loop.
-            Cmd::Copy(text) => {
+            Cmd::Copies(copies::Cmd::Copy(text)) => {
                 write(select::osc52(&text).as_bytes());
-                executor.run(Cmd::Copy(text));
+                executor.run(Cmd::Copies(copies::Cmd::Copy(text)));
             }
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
             Cmd::Pointer(ask) => {

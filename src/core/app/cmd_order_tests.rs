@@ -147,3 +147,13 @@ fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
         assert!(!Cmd::Safe(other.clone()).in_order(), "{other:?}");
     }
 }
+
+// PANES-13, COMMAND-8, ADR 0042: a copy is no command of the lane: no write of a document waits
+// behind a tool of the clipboard; the line of the log of the start keeps its order, as the
+// signals of a quit do.
+#[test]
+fn a_copy_is_out_of_the_lane_and_the_log_of_the_start_is_in_it() {
+    use crate::core::{agent_log, copies};
+    assert!(!Cmd::Copies(copies::Cmd::Copy("word".into())).in_order());
+    assert!(Cmd::AgentLog(agent_log::Cmd::Append(vec!["zendo: trusted".into()])).in_order());
+}

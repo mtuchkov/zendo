@@ -8,8 +8,9 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, conflicts, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, status, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::{agent, agent_log, app, background as core_background, chat_input as core_chat_input, conflicts, copies as core_copies, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
+use crate::core::shared::LogFailure;
 use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
 use crate::text::{clipboard, select, shared, windows};
 use crate::text::decor::Decor;
@@ -27,6 +28,9 @@ pub struct Context {
     pub locks: PathBuf,
     /// Opens a file in the program of the system (CLAUDE-52); a test puts its own here.
     pub opener: fn(&Path) -> io::Result<()>,
+    /// Copies a text with the tools of the clipboard of the system, and gives its answer
+    /// (PANES-13, COMMAND-8); a test puts its own here.
+    pub copy: fn(&str) -> Vec<Msg>,
     /// The new notes that got a different file name than the core asked for, and the files that
     /// moved: the name of the core, and the name of the file. The commands that wait in the queue
     /// still have the name of the core (NOTE-35, FILES-13).
@@ -42,7 +46,7 @@ pub struct Context {
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { locks: root.join(".zendo").join("locks"), root, opener: clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: windows::BUDGET, global_ignore: true }
+        Self { locks: root.join(".zendo").join("locks"), root, opener: clipboard::open_outside, copy: by_the_system, placed: Default::default(), decor: Default::default(), large: windows::BUDGET, global_ignore: true }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -86,19 +90,13 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
-        Cmd::Music(_) => Vec::new(),
+        Cmd::Music(_) | Cmd::Copies(_) => Vec::new(),
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
         // failure the guard gives to the core (COMMAND-2).
         Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
-        // The loop wrote the sequence of the copy to the terminal; the tool of the system is left,
-        // on a thread of its own that the executor starts (COMMAND-8).
-        Cmd::Copy(text) => copied(&text, &clipboard::COPY_TOOLS),
         Cmd::ReadClipboard { into } => vec![read_clipboard(into)],
         Cmd::Background(ask) => background(&context.root, ask),
-        Cmd::Log(lines) => match lines.iter().try_for_each(|line| log_line(&context.root, line)) {
-            Ok(()) => Vec::new(),
-            Err(error) => vec![Msg::Status(status::Msg::LogFailed { file: agent_log(&context.root), error: error.to_string() })],
-        },
+        Cmd::AgentLog(ask) => logged(&context.root, ask),
         Cmd::Agent(ask) => agent_group(ask, context),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
@@ -323,7 +321,7 @@ fn background(root: &Path, ask: core_background::Cmd) -> Vec<Msg> {
     let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
     let logged = log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", process::id()));
     let refused = (!sent).then_some(core_background::Msg::Refused { pgid, label });
-    let failed = logged.err().map(|error| core_background::Msg::LogFailed { file: agent_log(root), error: error.to_string() });
+    let failed = logged.err().map(|error| core_background::Msg::LogFailed(log_failure(root, &error)));
     refused.into_iter().chain(failed).map(Msg::Background).collect()
 }
 
@@ -341,6 +339,19 @@ fn agent_log(root: &Path) -> PathBuf {
     state::dir(root).join("agent.log")
 }
 
+/// The lines of the log of the start in the log of `root`: only a failure answers (COMMAND-8).
+fn logged(root: &Path, ask: agent_log::Cmd) -> Vec<Msg> {
+    let agent_log::Cmd::Append(lines) = ask;
+    let failed = lines.iter().try_for_each(|line| log_line(root, line)).err();
+    failed.map(|error| Msg::AgentLog(agent_log::Msg::Failed(log_failure(root, &error)))).into_iter().collect()
+}
+
+/// The copy of `text` with the tools of the clipboard of the system, on the thread of the worker
+/// of the copies (PANES-13).
+pub(super) fn by_the_system(text: &str) -> Vec<Msg> {
+    copied(text, &clipboard::COPY_TOOLS)
+}
+
 /// The copy of `text` with the first of the clipboard `tools` that takes it. A success gives no
 /// message; when no tool takes it, the failure names the tools: the copy went only to the
 /// clipboard of the terminal (COMMAND-8, FAIL-6).
@@ -348,7 +359,12 @@ fn copied(text: &str, tools: &[(&str, &[&str])]) -> Vec<Msg> {
     if clipboard::copy_outside(text, tools) {
         return Vec::new();
     }
-    vec![Msg::Status(status::Msg::CopyFailed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })]
+    vec![Msg::Copies(core_copies::Msg::Failed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })]
+}
+
+/// The failure `error` of a line of the log of the agent of `root`, for its owner (COMMAND-8).
+fn log_failure(root: &Path, error: &io::Error) -> LogFailure {
+    LogFailure { file: agent_log(root), error: error.to_string() }
 }
 
 /// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7).

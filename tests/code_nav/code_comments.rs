@@ -14,7 +14,7 @@ use std::fs;
 use zendo::core::app::code_nav::hover;
 use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg, fit};
 use zendo::core::editor::read;
-use zendo::core::{app, editor};
+use zendo::core::{app, copies, editor};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, clock};
 use zendo::text::select::Region;
@@ -153,7 +153,7 @@ async fn with_the_server_off_comments_stay_as_they_are() {
 fn copied(a: &mut App) -> Option<String> {
     let y = Msg::Key(KeyEvent::new(KeyCode::Char('y'), event::KeyModifiers::NONE));
     a.commands_of(y, clock::now()).into_iter().find_map(|c| {
-        if let Cmd::Copy(text) = c {
+        if let Cmd::Copies(copies::Cmd::Copy(text)) = c {
             Some(text)
         } else {
             None

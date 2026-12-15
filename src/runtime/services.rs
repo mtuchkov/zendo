@@ -31,6 +31,8 @@ pub struct Services {
     agent: Option<AgentHandle>,
     /// The journal worker of the message board, started with its first ask.
     journal: Option<super::board_worker::JournalWorker>,
+    /// The copies to the clipboard of the system, in their order (PANES-13).
+    pub(super) copying: super::copy_worker::Copying,
     /// The Claude Code sessions and the shells in their terminals.
     terms: Sessions,
     /// The log of the actions of the user; off until the start of the program turns it on
@@ -55,6 +57,7 @@ impl Services {
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
         let servers = super::lsp_servers::Servers::new(sink.clone());
+        let copying = super::copy_worker::Copying::new(sink.clone());
         Self {
             sink,
             wake: terms.changed.clone(),
@@ -62,6 +65,7 @@ impl Services {
             walk: super::find::walk,
             agent: None,
             journal: None,
+            copying,
             terms,
             telemetry: Default::default(),
             speaker,
@@ -263,6 +267,8 @@ impl Services {
                 super::perform_music::music(&mut self.speaker, ask);
                 return None;
             }
+            // The worker of the copies takes them in their order, off the lane (PANES-13).
+            Cmd::Copies(ask) => return self.copying.take(ask),
             Cmd::Lsp(LspCmd::Send(run, command)) => {
                 self.servers.send(&run, command);
                 return None;

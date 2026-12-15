@@ -2,6 +2,7 @@
 use super::{Cmd, Commands};
 use crate::core::app::{Msg, Own, held, pointer, step};
 use crate::core::app::new::tests;
+use crate::core::copies;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn write(text: &str) -> Cmd {
@@ -62,8 +63,8 @@ fn the_end_of_the_step_copies_the_last_text() {
     let mut cmds = Commands::default();
     cmds.copy("one".into());
     cmds.copy("two".into());
-    let copies: Vec<Cmd> = step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
-    assert!(matches!(&copies[..], [Cmd::Copy(t)] if t == "two"), "{copies:?}");
+    let copies: Vec<Cmd> = step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copies(_))).collect();
+    assert!(matches!(&copies[..], [Cmd::Copies(copies::Cmd::Copy(t))] if t == "two"), "{copies:?}");
     let pasted = pointer::paste_text(&mut app, &mut Commands::default(), None);
     assert_eq!(pasted.as_deref(), Some("two"), "the pointer keeps the last copy");
 }

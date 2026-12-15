@@ -254,3 +254,28 @@ fn an_ask_of_the_board_that_waits_does_not_hold_the_last_write_of_the_telemetry(
     );
     assert_eq!(written.len(), 1, "{written:?}");
 }
+
+// PANES-13, COMMAND-8, ADR 0042: a copy goes to the worker of the copies and not to the lane of
+// the executor, so no write waits behind a tool of the clipboard; its answer comes to the sink.
+#[tokio::test]
+async fn a_copy_goes_to_the_worker_of_the_copies() {
+    use crate::core::copies;
+    use tokio::time;
+    fn told(text: &str) -> Vec<Msg> {
+        vec![Msg::Copies(copies::Msg::Failed {
+            tools: vec![text.to_string()],
+        })]
+    }
+    let locks = env::temp_dir().join(format!("zendo-services-copy-{}", test_folder::tag()));
+    let (sink, mut inbox) = tokio_sync_mpsc::unbounded_channel();
+    let mut services = Services::new(sink, locks);
+    services.copying.copy = told;
+    let copy = Cmd::Copies(copies::Cmd::Copy("word".into()));
+    assert!(!copy.in_order(), "the copy is no command of the lane");
+    assert!(services.take(copy).is_none(), "the service takes the copy");
+    let answer = time::timeout(waits::WITHIN, inbox.recv()).await;
+    assert!(
+        matches!(&answer, Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) if *tools == ["word"]),
+        "{answer:?}"
+    );
+}

@@ -3,7 +3,7 @@
 use super::{App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::agent::api::Api;
 use crate::setup::config::UserConfig;
-use crate::core::{agent, board_link, docs, fonts as core_fonts, jobs, key_seq, link, logs, picker, recaps, rekey as core_rekey};
+use crate::core::{agent, agent_log, board_link, docs, fonts as core_fonts, jobs, key_seq, link, logs, picker, recaps, rekey as core_rekey};
 use crate::core::agent::Agent;
 use crate::core::app::{chat, events, files, find, fonts as app_fonts, forks, info, library, lsp, note_tabs, step, syntax_question, terminal, tree};
 use crate::core::app::cli::codex_hooks;
@@ -105,9 +105,21 @@ fn settings_file(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) 
 }
 
 /// TRUST-10: the records of the trust that zendo found, in the log of the repository.
-fn log_trust(app: &App, cmds: &mut Commands) {
+fn log_trust(app: &mut App, cmds: &mut Commands) {
     if !app.cfg.agent_env.trusted.is_empty() {
-        cmds.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));
+        let lines = app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect();
+        agent_log_msg(app, cmds, agent_log::Msg::Append(lines));
+    }
+}
+
+/// A message of the log of the start: its command goes to the runtime, and its words wait for
+/// the words that show (COMP-3, ENV-7).
+pub(crate) fn agent_log_msg(app: &mut App, cmds: &mut Commands, msg: agent_log::Msg) {
+    for out in app.agent_log.update(msg) {
+        match out {
+            agent_log::Out::Do(ask) => cmds.push(Cmd::AgentLog(ask)),
+            agent_log::Out::Tell(text) => info::flash_each(app, [text]),
+        }
     }
 }
 
@@ -140,6 +152,8 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
         attention: Attention::new(user.sound, config_file.clone(), terminal::slots()),
         bg: Background::default(),
+        copies: Default::default(),
+        agent_log: Default::default(),
         music: Music::new(user.music, config_file.clone()),
         watch_limit: Default::default(),
         syntaxes: Default::default(),

@@ -9,6 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under, fit};
+use zendo::core::copies;
 use zendo::core::docs::Cmd as DocsCmd;
 use zendo::core::editor::{
     Annotated, Annotation, Geometry, Msg as EditorMsg, News as EditorNews, Pass, read,
@@ -683,7 +684,7 @@ fn copied(a: &mut Driver) -> String {
     let cmds = a.commands_of(y, clock::now());
     cmds.into_iter()
         .find_map(|c| {
-            if let Cmd::Copy(text) = c {
+            if let Cmd::Copies(copies::Cmd::Copy(text)) = c {
                 Some(text)
             } else {
                 None

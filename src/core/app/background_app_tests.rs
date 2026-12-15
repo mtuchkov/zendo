@@ -97,3 +97,36 @@ fn the_tree_is_read_only_around_commands() {
         "a command that runs"
     );
 }
+
+// BG-3, FAIL-1, ENV-7, #354: a refused stop whose line of the log fails: the refusal shows, and
+// the failure of the log waits for it, so the user sees both.
+#[test]
+fn a_refused_stop_whose_log_fails_shows_both() {
+    use super::{App, Commands, background_msg};
+    use crate::core::app::new::tests;
+    use crate::core::background::Msg as BgMsg;
+    use crate::core::shared::LogFailure;
+    use crate::core::status::{self, FLASH};
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let refused = BgMsg::Refused {
+        pgid: 1,
+        label: "npm run dev".into(),
+    };
+    let failure = LogFailure {
+        file: "/repo/.zendo/agent.log".into(),
+        error: "Not a directory".into(),
+    };
+    background_msg(&mut app, &mut cmds, refused);
+    background_msg(&mut app, &mut cmds, BgMsg::LogFailed(failure.clone()));
+    let said = |app: &App| app.status.view().said.unwrap_or_default();
+    let text = "zendo did not stop npm run dev: its group 1 is not a background process";
+    assert_eq!(said(&app), text, "the refusal stays in sight");
+    let later = app.now.instant + FLASH + Duration::from_millis(1);
+    app.status.update(status::Msg::Tick, later);
+    assert_eq!(
+        said(&app),
+        failure.words(),
+        "the failure of the log shows after it"
+    );
+}

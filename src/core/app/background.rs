@@ -84,6 +84,9 @@ pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> 
             BgOut::Place(groups) => place(app, cmds, groups),
             BgOut::Info { key, text } => info(app, cmds, key, text),
             BgOut::Flash(text) => app_info::flash(app, text),
+            // A failure of the log waits for the line that shows: a refusal of the same stop
+            // stays in sight (BG-3, FAIL-1, ENV-7).
+            BgOut::Tell(text) => app_info::flash_each(app, [text]),
             BgOut::MayQuit(may) => {
                 app.quit &= may;
                 goes = may;

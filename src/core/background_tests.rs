@@ -1,10 +1,10 @@
 //! The background processes alone (COMP-4).
 use super::{Background, Bg, Cmd, Duration, FORCE_AFTER, Group, Instant, Msg, Out, Proc};
+use crate::core::shared::LogFailure;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use std::path::PathBuf;
 
 fn bg(pgid: u32, key: &str, at: Instant) -> Bg {
     Bg {
@@ -170,16 +170,19 @@ fn a_stop_that_does_not_end_goes_by_force() {
 }
 
 // COMMAND-8, FAIL-1, #354: the log of a stop that zendo cannot append shows once in a run, with
-// the log file; the stop itself went on.
+// the log file and the words of each failure of the log, after the line that shows; the stop
+// itself went on.
 #[test]
 fn a_log_of_the_stops_that_fails_shows_once() {
     let (mut b, at) = (Background::default(), Instant::now());
-    let failed = || Msg::LogFailed {
-        file: PathBuf::from("/repo/.zendo/agent.log"),
-        error: "Not a directory".into(),
+    let failed = || {
+        Msg::LogFailed(LogFailure {
+            file: "/repo/.zendo/agent.log".into(),
+            error: "Not a directory".into(),
+        })
     };
-    let text = "zendo cannot write the stops into its log /repo/.zendo/agent.log: Not a directory";
-    assert_eq!(b.update(failed(), at, &[]), [Out::Flash(text.into())]);
+    let text = "zendo cannot write its log /repo/.zendo/agent.log: Not a directory";
+    assert_eq!(b.update(failed(), at, &[]), [Out::Tell(text.into())]);
     assert!(
         b.update(failed(), at, &[]).is_empty(),
         "a second failure shows nothing new"

@@ -35,6 +35,8 @@ impl Msg {
             Msg::Tips(_) => "Tips",
             Msg::Attention(_) => "Attention",
             Msg::Background(_) => "Background",
+            Msg::Copies(_) => "Copies",
+            Msg::AgentLog(_) => "AgentLog",
             Msg::Syntax(_) => "Syntax",
             Msg::Codex(_) => "Codex",
             Msg::Base(_) => "Base",
