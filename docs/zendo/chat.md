@@ -16,10 +16,11 @@ The chat input is where the user writes to the agent. The connection, threads an
 [Claude](claude.md).
 
 **The chat input** is an editor: the arrows and the word keys move in it, every word can change.
-`ctrl-j` (or `shift-enter`) adds a line; the status bar names `ctrl-j`, because
-a terminal without the kitty keyboard protocol sends `shift-enter` as `enter`. `alt-enter` (or
-`ctrl-enter`) sends, also from a code block ([Text input](panes/text-input/text-formatting.md)). A `\` at the end of the line and `enter`
-also add a line, in every terminal. The input grows up to a quarter of the panel, then scrolls.
+`ctrl-j` (or `shift-enter`) adds a line; the status bar names `ctrl-j`, because a terminal without
+the kitty keyboard protocol sends `shift-enter` as `enter`. `alt-enter` (or `ctrl-enter`) sends,
+also from a code block ([Text input](panes/text-input/text-formatting.md)). A `\` at the end of the
+line and `enter` also add a line, in every terminal. The input grows up to a quarter of the panel,
+then scrolls.
 
 **Chips.** A chip in the input brings a text, a file or a template to the agent; `@` suggests files
 and `ctrl-t` templates ([Text and file chips](chat-text-chips.md)).
@@ -37,14 +38,14 @@ next question of the queue goes when the turn ends, as in Claude Code and Codex.
 answer and puts the queued questions back into the input. While the Claude Code session of the
 agent session runs, the question goes to it (see [Sessions](sessions.md)).
 
-**Slash commands.** zendo passes the slash commands of the agent through. The agent sends its
-list (ACP `available_commands_update`). `/` and the start of a name at the start of the input show
-the 4 best commands with their descriptions; the arrows choose, `tab` (or `enter` on a name that is
-not complete) takes one. The command goes to the agent as the user typed it. zendo has commands of
-its own, which it does itself and does not send: `/new` ([Chat history](chat-history.md)). They show
-in the list with the commands of the agent, and win over a command of the agent with the same name
-([ADR 0027](../architecture/decisions/0027-zendo-slash-commands.md)). Where the agent lists no `/model` or `/effort`, zendo has them
-([The model and the effort of the session](chat-settings.md)).
+**Slash commands.** zendo passes the slash commands of the agent through. The agent sends its list
+(ACP `available_commands_update`). `/` and the start of a name at the start of the input show the 4
+best commands with their descriptions; the arrows choose, `tab` (or `enter` on a name that is not
+complete) takes one. The command goes to the agent as the user typed it. zendo has commands of its
+own, which it does itself and does not send: `/new` ([Chat history](chat-history.md)). They show in
+the list with the commands of the agent, and win over a command of the agent with the same name
+([ADR 0027](../architecture/decisions/0027-zendo-slash-commands.md)). Where the agent lists no
+`/model` or `/effort`, zendo has them ([The model and the effort of the session](chat-settings.md)).
 
 **Attachments.** Dropped files, pasted paths and pasted images become chips in the input
 ([Attachments of the chat input](chat-attachments.md)).
@@ -71,6 +72,8 @@ Tests that verify detailed requirements: `user_and_agent_messages_look_different
 `a_name_that_starts_with_the_query_comes_first` and
 `slash_commands_come_from_the_agent_and_go_to_it_as_typed` (CLAUDE-28),
 `ctrl_j_is_a_new_line_and_the_status_bar_says_so` (CLAUDE-15, CLAUDE-30),
-`the_cursor_moves_and_selects_in_the_transcript` and `tab_goes_to_the_transcript_to_select_copy_and_add` (CLAUDE-29),
-`the_first_tab_goes_to_the_sister_pane_of_the_chat` (CLAUDE-36), `a_question_while_the_agent_answers_waits_in_the_queue` (CLAUDE-66) and
+`the_cursor_moves_and_selects_in_the_transcript` and
+`tab_goes_to_the_transcript_to_select_copy_and_add` (CLAUDE-29),
+`the_first_tab_goes_to_the_sister_pane_of_the_chat` (CLAUDE-36),
+`a_question_while_the_agent_answers_waits_in_the_queue` (CLAUDE-66) and
 `esc_stops_and_puts_the_queue_back_in_the_input` (CLAUDE-34) in `tests/chat/chat_queue.rs`.

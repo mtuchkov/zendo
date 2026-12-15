@@ -19,8 +19,8 @@ stays as it was, in dim colors.
 `alt-n` opens the float in every pane and every mode, also over the full screen of a Claude Code
 session or a terminal. `n` in read mode and `n` in the Notes view of the tree open the same float.
 The float is the only way to write a new note. A note that is already there opens in the note pane,
-as every other file. Notes, titles and file names: [Notes list and search](notes-list.md); write mode:
-[Write mode](write.md).
+as every other file. Notes, titles and file names: [Notes list and search](notes-list.md); write
+mode: [Write mode](write.md).
 
 ## What the float shows
 

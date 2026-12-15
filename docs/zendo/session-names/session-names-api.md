@@ -13,9 +13,9 @@ note: "From the requests of the user on 2026-11-17. Approved by the user on 2026
 # Session names: API
 
 The questions for the name of an agent session ([Session names](session-names.md), NAMES-1), of a
-pasted image ([Attachments of the chat input](../chat-attachments.md), CLAUDE-37) and for the title of a new note
-([Float: title](../float-title.md), FLOAT-18, FLOAT-19) need a few words back. zendo sends them past the
-agent, straight to the model of the agent that the config names (ADR 0010).
+pasted image ([Attachments of the chat input](../chat-attachments.md), CLAUDE-37) and for the title
+of a new note ([Float: title](../float-title.md), FLOAT-18, FLOAT-19) need a few words back. zendo
+sends them past the agent, straight to the model of the agent that the config names (ADR 0010).
 
 **Which way.** zendo asks only through `claude -p`, with the login of the user (`claude auth
 login`, also with a subscription): no tools, no setting sources, no MCP servers, no slash commands,

@@ -37,8 +37,9 @@ gives the exit code, and a new prompt ends a command whose end mark got lost.
 
 Tests that verify detailed requirements: `bash_starts_as_it_is`, `zsh_starts_as_it_is` and
 `fish_starts_as_it_is` in `tests/sessions_term/terminal_output.rs` (TERM-77);
-`a_c_mark_without_d_ends_when_the_terminal_is_quiet`, `a_b_mark_without_c_ends_when_the_terminal_is_quiet`,
-`an_a_mark_in_the_output_ends_the_command`, `a_b_mark_in_the_output_ends_the_command` and
+`a_c_mark_without_d_ends_when_the_terminal_is_quiet`,
+`a_b_mark_without_c_ends_when_the_terminal_is_quiet`, `an_a_mark_in_the_output_ends_the_command`,
+`a_b_mark_in_the_output_ends_the_command` and
 `marks_without_c_end_a_quiet_command_and_a_late_d_gives_the_exit_code` in
 `src/session/output_tests.rs`, and `a_shell_gets_no_vte_version` in `src/session/pty_tests.rs`
 (TERM-27, TERM-74 to TERM-76).
@@ -48,13 +49,14 @@ Tests that verify detailed requirements: `bash_starts_as_it_is`, `zsh_starts_as_
 Revision 2 of terminal-output.md changed TERM-34: the POSIX shells get the marks too, so that a
 command that prints nothing for a long time does not end before its end.
 
-Revision 3 retired TERM-34 and added TERM-55, TERM-77 since revision 5: CrowdStrike Falcon killed zendo together with the zsh
-that zendo started with its own `ZDOTDIR` (ADR 0018). A command of the shell that prints nothing for
-a long time and starts no program (a loop of the shell) can now end before its end.
+Revision 3 retired TERM-34 and added TERM-55, TERM-77 since revision 5: CrowdStrike Falcon killed
+zendo together with the zsh that zendo started with its own `ZDOTDIR` (ADR 0018). A command of the
+shell that prints nothing for a long time and starts no program (a loop of the shell) can now end
+before its end.
 
 Revision 4 made TERM-27 hold also with marks, and added TERM-74 to TERM-76: with `VTE_VERSION` of
 the terminal of the user, `vte.sh` sent the output-start mark from `preexec`, the prompt of the user
 dropped the end mark, and zendo waited for the end of each command forever.
 
-Revision 5 renamed TERM-55 of terminal-output.md to TERM-77, because [Terminal watch](terminal-watch.md)
-had TERM-55 first.
+Revision 5 renamed TERM-55 of terminal-output.md to TERM-77, because
+[Watched commands](terminal-watch.md) had TERM-55 first.

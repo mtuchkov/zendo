@@ -11,11 +11,12 @@ note: "Split from note-to-spec.md on 2026-12-15, to keep each document within tw
 
 # Note to spec from the float
 
-The button `[ → spec ]`, the task and the session that gets it are in [Note to spec](note-to-spec.md)
-(SPEC-6 for the button in the float). The float is in [New note in a float](float.md).
+The button `[ → spec ]`, the task and the session that gets it are in
+[Note to spec](note-to-spec.md) (SPEC-6 for the button in the float). The float is in
+[New note in a float](float.md).
 
-**From the float.** `[ → spec ]` in the float saves the note, closes the float, opens the note in the
-note pane, and sends the task at the click, with the name that the file has. When the name model
+**From the float.** `[ → spec ]` in the float saves the note, closes the float, opens the note in
+the note pane, and sends the task at the click, with the name that the file has. When the name model
 titles the note later ([Title of a new note](float-title.md)), the title goes in only when the note
 has none, the file keeps its name, and nothing else changes (User, 2026-11-19). A note that has no
 file yet shows no button.

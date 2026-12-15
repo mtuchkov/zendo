@@ -15,10 +15,10 @@ Which questions zendo answers itself and which go to the user are in
 [Questions of the agent](questions.md). This document states how a question that goes to the user
 shows in the chat, and how the user answers it.
 
-**The quick action.** zendo shows the question at the end of the transcript of the thread: the
-tool, and what it will do: the full command, or the input of the tool. The options stand under it
-in one row, as for a question of the agent with choices (ACT-4 in [Activity](activity.md)), and the
-status line shows `waits for your answer` (ACT-5).
+**The quick action.** zendo shows the question at the end of the transcript of the thread: the tool,
+and what it will do: the full command, or the input of the tool. The options stand under it in one
+row, as for a question of the agent with choices (ACT-4 in [Activity of the agent](activity.md)),
+and the status line shows `waits for your answer` (ACT-5).
 
 - For a shell command: `Run in zendo shell`, `No`, `Say what to do instead`.
 - For another tool: the options of the agent, for example `Allow once` and `No`, and

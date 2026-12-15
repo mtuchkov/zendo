@@ -47,10 +47,10 @@ hooks give (CLIACT-2).
 
 **What the user can do.** A question that the user sends during a turn goes into Claude Code
 (SESSIONS-4), and Claude Code takes it into the running turn itself: the steering of a Claude Code
-session.
-`shift-tab` in the chat input goes to Claude Code and changes its mode. A click or `o` opens a step
-(INTER-2). `steer_now` and the next question are off, because its hooks do not give them
-(CLAUDE-14). Its background processes show and stop as for the agent ([Background processes](background.md)).
+session. `shift-tab` in the chat input goes to Claude Code and changes its mode. A click or `o`
+opens a step (INTER-2). `steer_now` and the next question are off, because its hooks do not give
+them (CLAUDE-14). Its background processes show and stop as for the agent
+([Background processes](background.md)).
 
 ## Architecturally significant requirements
 

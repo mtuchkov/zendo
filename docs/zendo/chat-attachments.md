@@ -18,8 +18,8 @@ question goes in [Chips of the chat input](chat-chips.md).
 **Attachments.** When the user drops files on the terminal, or pastes their paths, the chat input
 gets one chip for each file: `[image name]` for an image, `[file name]` for any other file. `ctrl-v`
 in the chat pastes an image from the clipboard as an `Image #1` chip, then `Image #2`, and so on;
-when the name model has named the image, the chip says `Image: <name>`. zendo sends an image as image
-data when the agent takes images, and every other file as a link to it.
+when the name model has named the image, the chip says `Image: <name>`. zendo sends an image as
+image data when the agent takes images, and every other file as a link to it.
 
 ## Detailed requirements
 

@@ -30,7 +30,8 @@ thread. The instructions are a chip of that line, so they go only with it.
 
 The agent updates or writes a specification for each topic, plan first, by the rules of the
 repository, and keeps the note (SPEC-2, SPEC-4). The instructions are in
-[resources/note-to-spec.md](../../resources/note-to-spec.md), part of the zendo program. The notes list is in [Notes list and search](notes-list.md).
+[resources/note-to-spec.md](../../resources/note-to-spec.md), part of the zendo program. The notes
+list is in [Notes list and search](notes-list.md).
 
 ## Architecturally significant requirements
 
@@ -94,6 +95,7 @@ repository, and keeps the note (SPEC-2, SPEC-4). The instructions are in
 
 SPEC-7 and SPEC-8, on the float, are in [Note to spec from the float](note-to-spec-float.md).
 
-Tests that verify detailed requirements: `the_float_over_a_full_screen_session_shows_the_note` (SPEC-6);
-`enter_sends_the_task_of_the_input_to_a_new_thread` (SPEC-10); `the_task_names_the_note_where_it_is`
-(SPEC-11); `no_task_goes_into_the_input_of_a_claude_code_session` (SPEC-12).
+Tests that verify detailed requirements: `the_float_over_a_full_screen_session_shows_the_note`
+(SPEC-6); `enter_sends_the_task_of_the_input_to_a_new_thread` (SPEC-10);
+`the_task_names_the_note_where_it_is` (SPEC-11);
+`no_task_goes_into_the_input_of_a_claude_code_session` (SPEC-12).
