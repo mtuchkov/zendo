@@ -64,7 +64,10 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
 fn the_tip_menu_follows_the_music_question() {
     let (root, cfg) = repo_with("tips-first", "");
     let mut a = start(&root, &cfg);
-    assert!(a.music.asking && !a.tips.open(), "the music question first");
+    assert!(
+        a.overlays.has(app::overlays::Overlay::MusicQuestion) && !a.tips.open(),
+        "the music question first"
+    );
     press(&mut a, KeyCode::Char('y'));
     a.tick();
     assert!(a.tips.open(), "the tip menu after the answer");

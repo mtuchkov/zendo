@@ -36,8 +36,8 @@ pub struct Services {
     /// The log of the actions of the user; off until the start of the program turns it on
     /// (USAGE-1, TELEM-12).
     pub telemetry: telemetry::Telemetry,
-    /// The player of the lofi music, with its audio thread.
-    player: crate_music::Player,
+    /// The speaker of the lofi music, with its audio thread.
+    speaker: crate_music::Speaker,
     /// The language servers of the checkouts (ADR 0037).
     servers: super::lsp_servers::Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
@@ -47,9 +47,9 @@ pub struct Services {
 impl Services {
     /// The services of a run whose reads of the settings take the locks of `locks`.
     pub fn new(sink: UnboundedSender<Msg>, locks: PathBuf) -> Self {
-        // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
+        // The speaker tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = sink.clone();
-        let player = crate_music::Player::telling(Arc::new(move |open| {
+        let speaker = crate_music::Speaker::telling(Arc::new(move |open| {
             drop(told.send(Msg::Music(core_music::Msg::Output(open))))
         }));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
@@ -64,7 +64,7 @@ impl Services {
             journal: None,
             terms,
             telemetry: Default::default(),
-            player,
+            speaker,
             servers,
             locks,
         }
@@ -253,7 +253,7 @@ impl Services {
                 return None;
             }
             Cmd::Music(ask) => {
-                self.player.ask(ask);
+                super::perform_music::music(&mut self.speaker, ask);
                 return None;
             }
             Cmd::Lsp(LspCmd::Send(run, command)) => {

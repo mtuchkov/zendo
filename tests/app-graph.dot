@@ -1364,6 +1364,12 @@ digraph app {
     "core::music::Cmd" [label="Cmd"];
     "core::music::Msg" [label="Msg"];
     "core::music::Out" [label="Out"];
+    "core::music::State" [label="State"];
+    "core::music::Shown" [label="Shown"];
+  }
+  subgraph "cluster_core::music::model" {
+    label="core::music::model";
+    "core::music::model::Music" [label="Music"];
   }
   subgraph "cluster_core::names" {
     label="core::names";
@@ -2358,10 +2364,8 @@ digraph app {
   subgraph "cluster_music" {
     label="music";
     "music::fn" [label="fn", shape=note];
-    "music::State" [label="State"];
     "music::Control" [label="Control"];
-    "music::Player" [label="Player"];
-    "music::Music" [label="Music"];
+    "music::Speaker" [label="Speaker"];
   }
   subgraph "cluster_music::output" {
     label="music::output";
@@ -2638,6 +2642,10 @@ digraph app {
   subgraph "cluster_runtime::perform_link" {
     label="runtime::perform_link";
     "runtime::perform_link::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::perform_music" {
+    label="runtime::perform_music";
+    "runtime::perform_music::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::pointer" {
     label="runtime::pointer";
@@ -5671,7 +5679,6 @@ digraph app {
   "core::app::input::fn" -> "keys::Keymap" [label="reads"];
   "core::app::input::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::input::fn" -> "keys::act::resolve::fn" [label="uses"];
-  "core::app::input::fn" -> "music::Music" [label="reads"];
   "core::app::input::fn" -> "setup::state::State" [label="reads"];
   "core::app::jobs::RecapJob" -> "core::meta::Meta" [label="has"];
   "core::app::jobs::RecapJob" -> "core::titles::TitleJob" [label="has"];
@@ -5816,6 +5823,7 @@ digraph app {
   "core::app::App" -> "core::key_seq::KeySeq" [label="has"];
   "core::app::App" -> "core::link_open::LinkOpen" [label="has"];
   "core::app::App" -> "core::lsp::Lsp" [label="has"];
+  "core::app::App" -> "core::music::model::Music" [label="has"];
   "core::app::App" -> "core::nav::Nav" [label="has"];
   "core::app::App" -> "core::picker::ThemePicker" [label="has"];
   "core::app::App" -> "core::pointer::Pointer" [label="has"];
@@ -5829,7 +5837,6 @@ digraph app {
   "core::app::App" -> "core::version::Update" [label="has"];
   "core::app::App" -> "core::watch_limit::WatchLimit" [label="has"];
   "core::app::App" -> "keys::Keymap" [label="has"];
-  "core::app::App" -> "music::Music" [label="has"];
   "core::app::App" -> "responsiveness::Responsiveness" [label="has"];
   "core::app::App" -> "setup::state::State" [label="has"];
   "core::app::modes::fn" -> "core::app::cmd::fn" [label="uses"];
@@ -5975,6 +5982,8 @@ digraph app {
   "core::app::music::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::music::fn" -> "core::app::App" [label="reads"];
   "core::app::music::fn" -> "core::app::App" [label="uses"];
+  "core::app::music::fn" -> "core::app::overlays::Overlay" [label="uses"];
+  "core::app::music::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::music::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::music::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::music::fn" -> "core::attention::Msg" [label="uses"];
@@ -5982,7 +5991,6 @@ digraph app {
   "core::app::music::fn" -> "core::music::Out" [label="uses"];
   "core::app::music::fn" -> "keys::Keymap" [label="reads"];
   "core::app::music::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::music::fn" -> "music::Music" [label="reads"];
   "core::app::music::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::new::Saved" -> "setup::state::State" [label="has"];
   "core::app::new::Saved" -> "text::loglets::Loglets" [label="has"];
@@ -6030,6 +6038,7 @@ digraph app {
   "core::app::new::fn" -> "core::key_seq::KeySeq" [label="uses"];
   "core::app::new::fn" -> "core::link::Msg" [label="uses"];
   "core::app::new::fn" -> "core::logs::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::music::model::Music" [label="uses"];
   "core::app::new::fn" -> "core::picker::ThemePicker" [label="uses"];
   "core::app::new::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::new::fn" -> "core::recaps::Msg" [label="uses"];
@@ -6043,8 +6052,6 @@ digraph app {
   "core::app::new::fn" -> "core::ui::fn" [label="uses"];
   "core::app::new::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::new::fn" -> "core::version::Update" [label="uses"];
-  "core::app::new::fn" -> "music::Music" [label="reads"];
-  "core::app::new::fn" -> "music::Music" [label="uses"];
   "core::app::new::fn" -> "responsiveness::Responsiveness" [label="uses"];
   "core::app::new::fn" -> "setup::answers::fn" [label="uses"];
   "core::app::new::fn" -> "setup::codex_trust::fn" [label="uses"];
@@ -6131,7 +6138,6 @@ digraph app {
   "core::app::overlays::fn" -> "core::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::overlays::fn" -> "core::tips::Tips" [label="reads"];
   "core::app::overlays::fn" -> "core::watch_limit::WatchLimit" [label="reads"];
-  "core::app::overlays::fn" -> "music::Music" [label="reads"];
   "core::app::overlays::fn" -> "setup::state::State" [label="reads"];
   "core::app::overlays::Overlays" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::overlays::Overlays" -> "core::app::overlays::Overlay" [label="uses"];
@@ -6701,13 +6707,13 @@ digraph app {
   "core::app::tips::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::tips::fn" -> "core::app::App" [label="reads"];
   "core::app::tips::fn" -> "core::app::App" [label="uses"];
+  "core::app::tips::fn" -> "core::app::overlays::Overlay" [label="uses"];
+  "core::app::tips::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::tips::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::tips::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::tips::fn" -> "core::tips::Msg" [label="uses"];
   "core::app::tips::fn" -> "core::tips::Out" [label="uses"];
   "core::app::tips::fn" -> "keys::Keymap" [label="reads"];
-  "core::app::tips::fn" -> "music::State" [label="uses"];
-  "core::app::tips::fn" -> "music::Music" [label="reads"];
   "core::app::tips::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -8354,6 +8360,12 @@ digraph app {
   "core::meta::Metadata" -> "core::meta::Msg" [label="uses"];
   "core::meta::Metadata" -> "core::meta::Out" [label="uses"];
   "core::meta::Msg" -> "core::meta::Meta" [label="has"];
+  "core::music::model::Music" -> "core::music::Output" [label="uses"];
+  "core::music::model::Music" -> "core::music::Cmd" [label="uses"];
+  "core::music::model::Music" -> "core::music::Msg" [label="uses"];
+  "core::music::model::Music" -> "core::music::Out" [label="uses"];
+  "core::music::model::Music" -> "core::music::State" [label="uses"];
+  "core::music::model::Music" -> "core::music::Shown" [label="uses"];
   "core::music::Cmd" -> "core::music::Output" [label="has"];
   "core::music::Msg" -> "core::music::Output" [label="has"];
   "core::music::Out" -> "core::music::Cmd" [label="has"];
@@ -9226,6 +9238,7 @@ digraph app {
   "core::ui::layout::fn" -> "core::attention::Attention" [label="reads"];
   "core::ui::layout::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::layout::fn" -> "core::editor::kinds::Mode" [label="uses"];
+  "core::ui::layout::fn" -> "core::music::model::Music" [label="reads"];
   "core::ui::layout::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::Focus" [label="uses"];
@@ -9243,8 +9256,6 @@ digraph app {
   "core::ui::layout::fn" -> "docs::notes::Note" [label="uses"];
   "core::ui::layout::fn" -> "docs::notes::fn" [label="uses"];
   "core::ui::layout::fn" -> "docs::tree::worktree::fn" [label="uses"];
-  "core::ui::layout::fn" -> "music::State" [label="uses"];
-  "core::ui::layout::fn" -> "music::Music" [label="reads"];
   "core::ui::layout::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::ui::layout::fn" -> "setup::state::State" [label="reads"];
   "core::ui::memo::fn" -> "core::ui::memo::Fast" [label="uses"];
@@ -10175,21 +10186,12 @@ digraph app {
   "music::fn" -> "music::synth::Synth" [label="uses"];
   "music::Control" -> "music::fn" [label="uses"];
   "music::Control" -> "music::tell::Teller" [label="has"];
-  "music::Player" -> "core::music::Output" [label="uses"];
-  "music::Player" -> "core::music::Cmd" [label="uses"];
-  "music::Player" -> "music::Control" [label="has"];
-  "music::Player" -> "music::Control" [label="reads"];
-  "music::Player" -> "music::Control" [label="uses"];
-  "music::Player" -> "music::output::fn" [label="uses"];
-  "music::Player" -> "music::tell::Teller" [label="has"];
-  "music::Player" -> "music::tell::Teller" [label="uses"];
-  "music::Music" -> "core::music::Output" [label="uses"];
-  "music::Music" -> "core::music::Cmd" [label="uses"];
-  "music::Music" -> "core::music::Msg" [label="uses"];
-  "music::Music" -> "core::music::Out" [label="uses"];
-  "music::Music" -> "music::State" [label="uses"];
-  "music::Music" -> "setup::config::UserConfig" [label="reads"];
-  "music::Music" -> "setup::config::UserConfig" [label="uses"];
+  "music::Speaker" -> "music::Control" [label="has"];
+  "music::Speaker" -> "music::Control" [label="reads"];
+  "music::Speaker" -> "music::Control" [label="uses"];
+  "music::Speaker" -> "music::output::fn" [label="uses"];
+  "music::Speaker" -> "music::tell::Teller" [label="has"];
+  "music::Speaker" -> "music::tell::Teller" [label="uses"];
   "music::output::fn" -> "music::fn" [label="uses"];
   "music::output::fn" -> "music::Control" [label="uses"];
   "music::output::fn" -> "music::synth::Synth" [label="uses"];
@@ -10982,6 +10984,9 @@ digraph app {
   "runtime::perform_link::fn" -> "runtime::link_resolve::fn" [label="uses"];
   "runtime::perform_link::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_link::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::perform_music::fn" -> "core::music::Output" [label="uses"];
+  "runtime::perform_music::fn" -> "core::music::Cmd" [label="uses"];
+  "runtime::perform_music::fn" -> "music::Speaker" [label="uses"];
   "runtime::pointer::Mouse" -> "core::app::msg::Msg" [label="uses"];
   "runtime::pointer::Mouse" -> "core::app::target::Target" [label="has"];
   "runtime::pointer::Mouse" -> "core::app::target::Target" [label="uses"];
@@ -11043,9 +11048,8 @@ digraph app {
   "runtime::services::Services" -> "core::music::Msg" [label="uses"];
   "runtime::services::Services" -> "core::terms_io::TermCmd" [label="uses"];
   "runtime::services::Services" -> "core::terms_io::News" [label="uses"];
-  "runtime::services::Services" -> "music::Player" [label="has"];
-  "runtime::services::Services" -> "music::Player" [label="reads"];
-  "runtime::services::Services" -> "music::Player" [label="uses"];
+  "runtime::services::Services" -> "music::Speaker" [label="has"];
+  "runtime::services::Services" -> "music::Speaker" [label="uses"];
   "runtime::services::Services" -> "runtime::board_worker::JournalWorker" [label="has"];
   "runtime::services::Services" -> "runtime::board_worker::JournalWorker" [label="uses"];
   "runtime::services::Services" -> "runtime::find::fn" [label="uses"];
@@ -11055,6 +11059,7 @@ digraph app {
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="has"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="reads"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="uses"];
+  "runtime::services::Services" -> "runtime::perform_music::fn" [label="uses"];
   "runtime::services::Services" -> "runtime::sources::Ptys" [label="implements"];
   "runtime::services::Services" -> "session::Resume" [label="uses"];
   "runtime::services::Services" -> "session::Sessions" [label="has"];
@@ -11219,13 +11224,9 @@ digraph app {
   "runtime::terminal::panic::Restore" -> "runtime::tty::Shared" [label="uses"];
   "runtime::terminal::start::fn" -> "atomic::lock::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::app_config::Config" [label="reads"];
-  "runtime::terminal::start::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::App" [label="reads"];
   "runtime::terminal::start::fn" -> "core::app::App" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::terminal::start::fn" -> "core::app::music::fn" [label="uses"];
-  "runtime::terminal::start::fn" -> "core::app::step::fn" [label="uses"];
-  "runtime::terminal::start::fn" -> "core::app::tips::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::library::msg::News" [label="uses"];
   "runtime::terminal::start::fn" -> "core::music::Output" [label="uses"];
   "runtime::terminal::start::fn" -> "core::music::Msg" [label="uses"];

@@ -4,7 +4,7 @@
 use super::effects::run as executor_run;
 use super::frame::Screen;
 use super::send;
-use crate::core::app::{App, Msg, music as app_music, step, tips as app_tips};
+use crate::core::app::{App, Msg};
 use crate::core::{app, library, music as core_music, tips as core_tips, version};
 use crate::runtime::perform::Context;
 use crate::runtime::{Executor, frames};
@@ -73,15 +73,12 @@ pub struct Start {
     pub music: core_music::Output,
 }
 
-/// The start plays the music (LOFI-11): it opens its output `music` here, not in `init`, so tests
-/// of the core play nothing, and the tip menu starts: their commands go after the first commands
-/// of the core.
-pub(super) fn started(app: &mut App, music: core_music::Output) -> Vec<app::Cmd> {
-    let ((), commands) = super::stepped(step::run(app, |app, cmds| {
-        app_music::music_msg(app, cmds, core_music::Msg::Start(music));
-        app_tips::tips_msg(app, cmds, core_tips::Msg::Start);
-    }));
-    commands
+/// The start plays the music (LOFI-11) and starts the tip menu, each with a message to `update`
+/// once the executor ran the first commands of the core: the music opens its output `music` here,
+/// not in `init`, so tests of the core play nothing (CORE-3).
+pub(super) fn started(app: &mut App, executor: &Executor, music: core_music::Output) {
+    send(app, executor, Msg::Music(core_music::Msg::Start(music)));
+    send(app, executor, Msg::Tips(core_tips::Msg::Start));
 }
 
 /// The executor of the program with its services, and what the start hands over to it.

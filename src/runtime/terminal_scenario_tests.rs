@@ -457,10 +457,12 @@ fn updates_now() -> Vec<(&'static str, String)> {
 const STARTS: [(&str, &str); 1] = [("Music(Start(", "Music")];
 
 /// Each command of the record that gets an answer has it: the source of the disk told its facts
-/// once for each subscription to a look and once for each `LookAtDisk` of the core, as in
-/// `each_event_becomes_one_message`, and each command of `answered` (its name, and the kind of the
-/// message of its answer) got as many answers as the record asked for it. A command that the
-/// services of the test do not answer is not in `answered`.
+/// once for each `LookAtDisk` of the core, and once for each subscription to a look that no
+/// `LookAtDisk` asked for, as in `each_event_becomes_one_message`, and each command of `answered`
+/// (its name, and the kind of the message of its answer) got as many answers as the record asked
+/// for it. The source tells a fact only when it is new (SUB-3): the look of a subscription that a
+/// `LookAtDisk` of the start asked for already, as the first full step of the start asks, tells
+/// nothing new. A command that the services of the test do not answer is not in `answered`.
 fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> bool {
     let record = lock(&RECORD);
     let did = record.as_deref().unwrap_or_default();
@@ -489,10 +491,24 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
         .collect();
     subs.sort();
     subs.dedup();
-    came("Docs(Library(Seen(") >= subs.len() + asked("Docs(Library(LookAtDisk")
+    let looked: Vec<&str> = asked_of(did)
+        .into_iter()
+        .filter_map(|cmd| {
+            cmd.strip_prefix("Docs(Library(LookAtDisk(")?
+                .strip_suffix(")))")
+        })
+        .collect();
+    let new = |sub: &&String| look_of(sub).is_none_or(|look| !looked.contains(&look));
+    let subs = subs.into_iter().filter(new).count();
+    came("Docs(Library(Seen(") >= subs + asked("Docs(Library(LookAtDisk")
         && answered
             .iter()
             .all(|(name, kind)| came(kind) >= asked(name))
+}
+
+/// The look of a subscription to the disk, as the record writes it.
+fn look_of(sub: &str) -> Option<&str> {
+    sub.strip_prefix("Disk(")?.strip_suffix(')')
 }
 
 /// The start of the loop settled: each command of the start that gets an answer has it (with the

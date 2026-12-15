@@ -8,7 +8,7 @@ use zendo::runtime::{Driver as App, clock};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::runtime;
-use zendo::core::{app, attention, tips};
+use zendo::core::{app, attention, music, tips};
 use zendo::setup::config::{AgentEnv, UserConfig};
 
 fn app_with_config(root: &Path, user_config: PathBuf) -> App {
@@ -32,8 +32,9 @@ fn the_app_reads_the_config_file_that_config_names() {
     let root = repo("user-config-read", &[]);
     let file = root.join("zendo-config.toml");
     fs::write(&file, "music = false\nsound = false\n").unwrap();
-    let a = app_with_config(&root, file);
-    assert!(!a.music.on, "music = false");
+    let mut a = app_with_config(&root, file);
+    a.music_msg(music::Msg::Start(music::Output::Test));
+    assert_eq!(a.music.state(), music::State::Stopped, "music = false");
     assert!(!a.attention.sound(), "sound = false");
     let _ = fs::remove_dir_all(&root);
 }
@@ -42,8 +43,10 @@ fn the_app_reads_the_config_file_that_config_names() {
 #[test]
 fn without_the_config_file_the_app_starts_with_the_defaults() {
     let root = repo("user-config-none", &[]);
-    let a = app_with_config(&root, root.join("zendo-config.toml"));
-    assert!(a.music.on && !a.music.asked, "the music plays and the question comes");
+    let mut a = app_with_config(&root, root.join("zendo-config.toml"));
+    a.music_msg(music::Msg::Start(music::Output::Test));
+    let asks = a.overlays.has(app::overlays::Overlay::MusicQuestion);
+    assert!(a.music.state() == music::State::Plays && asks, "the music plays and the question comes");
     assert!(a.attention.sound());
     let _ = fs::remove_dir_all(&root);
 }
@@ -54,7 +57,7 @@ fn the_settings_go_to_the_config_file_that_config_names() {
     let root = repo("user-config-write", &[]);
     let file = root.join("zendo-config.toml");
     let a = app_with_config(&root, file.clone());
-    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config().to_path_buf()], [&file; 4]);
+    assert_eq!([a.attention.config(), a.music.config(), a.tips.config(), &a.rekey.config().to_path_buf()], [&file; 4]);
     let mut a = a;
     a.attention_msg(attention::Msg::ToggleSound);
     let text = fs::read_to_string(&file).unwrap();
@@ -69,7 +72,7 @@ fn a_default_app_names_no_config_file() {
     let user = UserConfig::default();
     let (a, _) = new::init(Config::default(), &user, app::Machine::default(), clock::now(), runtime::app_identity(), false);
     let none = PathBuf::new();
-    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config().to_path_buf()], [&none; 4]);
+    assert_eq!([a.attention.config(), a.music.config(), a.tips.config(), &a.rekey.config().to_path_buf()], [&none; 4]);
     let saved = UserConfig::update(&none, &none, |u| u.sound = Some(false));
     assert!(saved.is_err(), "no file to save to");
 }

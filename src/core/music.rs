@@ -1,8 +1,13 @@
-//! The lofi music as a component (COMP-1, COMP-4; docs/zendo/lofi.md). Its model is
-//! `crate::music::Music`; its messages come from the parent, which knows the keys, the clicks and
-//! the runtime, and it tells the parent what to say and what to save (COMP-3). It asks the player
-//! of the runtime with its own command, which the root wraps in `Cmd::Music` (COMP-5, COMP-6).
-use crate::music::{Music, State};
+//! The lofi music as a component (COMP-1, COMP-4; docs/zendo/lofi.md): its model `Music`, its
+//! messages, which come from the parent that knows the keys, the clicks and the runtime, and what
+//! it tells the parent: what to say, what to save, and when its question opens and closes (COMP-3).
+//! It asks the player of the runtime with its own command, which the root wraps in `Cmd::Music`
+//! (COMP-5, COMP-6); the player and the synth live in the runtime, which performs it (ADR 0028).
+mod model;
+
+pub use model::Music;
+
+use std::path::PathBuf;
 
 /// Where the samples go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,72 +53,39 @@ pub enum Msg {
 pub enum Out {
     /// A line for the status bar.
     Flash(String),
-    /// Write the setting `music` into the config, and say `word` (CMD-19); with `how`, the parent
-    /// adds how the music starts again, with the key of the keymap (KEYMAP-11).
-    Save { on: bool, word: String, how: bool },
+    /// Write the setting `music` into the config file `config`, and say `word` (CMD-19); with
+    /// `how`, the parent adds how the music starts again, with the key of the keymap (KEYMAP-11).
+    Save {
+        config: PathBuf,
+        on: bool,
+        word: String,
+        how: bool,
+    },
     /// The music does not sound: the call needs the bell (LOFI-13).
     Ring,
+    /// The question of the first start opened: it takes the keys and the clicks (LOFI-12,
+    /// OVERLAY-1).
+    QuestionOpened,
+    /// The question of the first start got its answer and closed (LOFI-12, OVERLAY-3).
+    QuestionClosed,
     /// What the player of the runtime has to do.
     Ask(Cmd),
 }
 
-impl Music {
-    /// The music after the message: what it tells, and then what the player has to do.
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
-        let mut asks = Vec::new();
-        let mut out = self.said(msg, &mut asks);
-        out.extend(asks.into_iter().map(Out::Ask));
-        out
-    }
+/// What the user sees of the music.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Plays,
+    Stopped,
+    /// The machine has no audio output (LOFI-3).
+    Unavailable,
+}
 
-    fn said(&mut self, msg: Msg, asks: &mut Vec<Cmd>) -> Vec<Out> {
-        match msg {
-            // Without the setting in the config, the question waits for the output (LOFI-12).
-            Msg::Start(output) => {
-                self.start(output, asks);
-                self.ask_pending = !self.asked;
-            }
-            Msg::Output(open) => self.output(open),
-            // Without an audio output, say so (LOFI-3).
-            Msg::Toggle if self.state() == State::Unavailable => {
-                return vec![Out::Flash("music: no audio output".into())];
-            }
-            Msg::Toggle => {
-                self.set(!self.on, asks);
-                return vec![self.save(if self.on { "music on" } else { "music off" })];
-            }
-            Msg::Call if self.chime(asks) => {}
-            Msg::Call => return vec![Out::Ring],
-            Msg::Focus(focused) => self.focus(focused, asks),
-            Msg::Answer(keep) => {
-                (self.asking, self.asked) = (false, true);
-                self.set(keep, asks);
-                return vec![Out::Save {
-                    on: self.on,
-                    word: if keep {
-                        "music on at each start"
-                    } else {
-                        "music off"
-                    }
-                    .to_string(),
-                    how: !keep,
-                }];
-            }
-        }
-        // The question of the first start opens once the output plays (LOFI-12).
-        if self.ask_pending && self.state() != State::Unavailable {
-            (self.ask_pending, self.asking) = (false, true);
-        }
-        Vec::new()
-    }
-
-    fn save(&self, word: &str) -> Out {
-        Out::Save {
-            on: self.on,
-            word: word.to_string(),
-            how: false,
-        }
-    }
+/// What the screen draws of the music (VIEW-1): the music button is lit, in the blue of the
+/// theme, while the music plays; gray while it is stopped or not available (LOFI-10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub lit: bool,
 }
 
 #[cfg(test)]
