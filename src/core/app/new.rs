@@ -113,7 +113,7 @@ fn log_trust(app: &mut App, cmds: &mut Commands) {
 }
 
 /// A message of the log of the start: its command goes to the runtime, and its words wait for
-/// the words that show (COMP-3, ENV-7).
+/// the words that show (COMP-3, FAIL-1, COMMAND-8).
 pub(crate) fn agent_log_msg(app: &mut App, cmds: &mut Commands, msg: agent_log::Msg) {
     for out in app.agent_log.update(msg) {
         match out {

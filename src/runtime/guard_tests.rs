@@ -684,28 +684,36 @@ fn the_commands_of_the_chat_inputs_keep_their_names() {
     );
 }
 
-// COMMAND-10, FAIL-8: a panic that the guard catches on the thread of the loop does not end the
-// TUI: its failure goes to the core, and the hook of the terminal leaves the terminal to the loop,
-// which goes on and draws. The hook is of the whole process: nextest runs each test in a process
-// of its own, and the test takes the hook back at its end.
+// COMMAND-10, FAIL-8: each guard runs its work as a guarded work, so the hook of a panic leaves
+// the terminal to the loop, which goes on; a panic of a safe command still sends its failure. The
+// test changes no hook of the process.
 #[test]
-fn a_panic_that_the_guard_catches_on_the_loop_keeps_the_terminal() {
+fn each_guard_runs_its_work_as_guarded() {
     use crate::runtime::terminal::Restore;
-    use std::{mem, panic};
-    let restore = Restore::arm();
+    fn depth(_: Cmd, _: &Context) -> Vec<Msg> {
+        vec![Msg::Status(status::Msg::Say(Restore::depth().to_string()))]
+    }
     let (sink, mut told) = mpsc::unbounded_channel();
+    let mut depths = Vec::new();
     let ticket = app::Latest::<()>::default().start().0;
+    super::safe(&sink, SafeCmd::Cancel(Task::Step, ticket), |_| {
+        depths.push(Restore::depth())
+    });
+    let structure = Cmd::docs(tree::Cmd::LoadStructure { root: "/r".into() });
+    caught(&sink, &structure, || depths.push(Restore::depth()));
+    let answer = guarded(depth, structure, &Context::default());
+    assert_eq!(depths, [1, 1], "the work of `safe` and of `caught`");
+    assert!(
+        matches!(&answer[..], [Msg::Status(status::Msg::Say(d))] if d == "1"),
+        "{answer:?}"
+    );
+    assert_eq!(Restore::depth(), 0, "no work runs now");
     super::safe(&sink, SafeCmd::Cancel(Task::Step, ticket), |_| {
         panic!("a defect in a cancel")
     });
-    let given_back = Restore::given().is_back();
-    drop(panic::take_hook());
-    // The drop of `Restore` gives the terminal of the process back, which a test does not have.
-    mem::forget(restore);
     let got = told.try_recv();
     assert!(
         matches!(&got, Ok(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "Cancel" && error.contains("a defect in a cancel")),
         "{got:?}"
     );
-    assert!(!given_back, "the terminal stays with the loop");
 }

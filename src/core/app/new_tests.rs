@@ -196,7 +196,7 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
     );
 }
 
-// COMMAND-8, FAIL-1, ENV-7, #354: a line of the log of the start that does not go into the log
+// COMMAND-8, FAIL-1, #354: a line of the log of the start that does not go into the log
 // shows after the words that show, and hides none; the words of the start come first.
 #[test]
 fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {

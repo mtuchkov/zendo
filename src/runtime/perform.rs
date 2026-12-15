@@ -28,9 +28,9 @@ pub struct Context {
     pub locks: PathBuf,
     /// Opens a file in the program of the system (CLAUDE-52); a test puts its own here.
     pub opener: fn(&Path) -> io::Result<()>,
-    /// Copies a text with the tools of the clipboard of the system, and gives its answer
-    /// (PANES-13, COMMAND-8); a test puts its own here.
-    pub copy: fn(&str) -> Vec<Msg>,
+    /// The tools of the clipboard of the system that a copy tries (PANES-13, COMMAND-8); a test
+    /// puts its own here.
+    pub copy_tools: &'static [clipboard::Tool],
     /// The new notes that got a different file name than the core asked for, and the files that
     /// moved: the name of the core, and the name of the file. The commands that wait in the queue
     /// still have the name of the core (NOTE-35, FILES-13).
@@ -46,7 +46,7 @@ pub struct Context {
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { locks: root.join(".zendo").join("locks"), root, opener: clipboard::open_outside, copy: by_the_system, placed: Default::default(), decor: Default::default(), large: windows::BUDGET, global_ignore: true }
+        Self { locks: root.join(".zendo").join("locks"), root, opener: clipboard::open_outside, copy_tools: SYSTEM_TOOLS, placed: Default::default(), decor: Default::default(), large: windows::BUDGET, global_ignore: true }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -346,16 +346,13 @@ fn logged(root: &Path, ask: agent_log::Cmd) -> Vec<Msg> {
     failed.map(|error| Msg::AgentLog(agent_log::Msg::Failed(log_failure(root, &error)))).into_iter().collect()
 }
 
-/// The copy of `text` with the tools of the clipboard of the system, on the thread of the worker
-/// of the copies (PANES-13).
-pub(super) fn by_the_system(text: &str) -> Vec<Msg> {
-    copied(text, &clipboard::COPY_TOOLS)
-}
+/// The tools of the clipboard of the system that a copy tries (PANES-13).
+pub(super) const SYSTEM_TOOLS: &[clipboard::Tool] = &clipboard::COPY_TOOLS;
 
 /// The copy of `text` with the first of the clipboard `tools` that takes it. A success gives no
 /// message; when no tool takes it, the failure names the tools: the copy went only to the
 /// clipboard of the terminal (COMMAND-8, FAIL-6).
-fn copied(text: &str, tools: &[(&str, &[&str])]) -> Vec<Msg> {
+pub(super) fn copied(text: &str, tools: &[(&str, &[&str])]) -> Vec<Msg> {
     if clipboard::copy_outside(text, tools) {
         return Vec::new();
     }

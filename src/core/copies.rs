@@ -32,7 +32,8 @@ pub enum Cmd {
 pub enum Out {
     /// A command for the runtime (COMP-6).
     Do(Cmd),
-    /// Words for the status bar, after the words that show (ENV-7).
+    /// Words for the status bar, after the words that show, so that a failure hides none (FAIL-1,
+    /// COMMAND-8).
     Tell(String),
 }
 

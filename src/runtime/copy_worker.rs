@@ -1,6 +1,6 @@
 //! The worker of the copies (PANES-13, COMMAND-8): one thread takes the copies in their order, so
 //! that the tool of the clipboard of the system gets the last copy last, and no write in the lane
-//! waits behind a tool. A copy that no tool takes is the one answer (`perform::by_the_system`).
+//! waits behind a tool. A copy that no tool takes is the one answer (`perform::copied`).
 use std::sync::mpsc;
 use std::thread;
 
@@ -9,11 +9,11 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::core::app::{Cmd, Msg};
 use crate::core::copies;
 
-/// The copies of a run: the worker, started with the first copy, and what copies a text.
+/// The copies of a run: the worker, started with the first copy, and the tools that it tries.
 pub(super) struct Copying {
     sink: UnboundedSender<Msg>,
-    /// The tools of the clipboard of the system (`perform::by_the_system`), or the copy of a test.
-    pub(super) copy: fn(&str) -> Vec<Msg>,
+    /// The tools of the clipboard of the system, or the tools of a test.
+    pub(super) tools: &'static [(&'static str, &'static [&'static str])],
     worker: Option<Copier>,
 }
 
@@ -22,7 +22,7 @@ impl Copying {
     pub(super) fn new(sink: UnboundedSender<Msg>) -> Self {
         Self {
             sink,
-            copy: super::perform::by_the_system,
+            tools: super::perform::SYSTEM_TOOLS,
             worker: None,
         }
     }
@@ -30,10 +30,9 @@ impl Copying {
     /// The copy goes to the worker, after the copies before it; no command comes back.
     pub(super) fn take(&mut self, ask: copies::Cmd) -> Option<Cmd> {
         let copies::Cmd::Copy(text) = ask;
-        let (sink, copy) = (self.sink.clone(), self.copy);
-        self.worker
-            .get_or_insert_with(|| Copier::start(sink, copy))
-            .copy(text);
+        let (sink, tools) = (self.sink.clone(), self.tools);
+        let start = || Copier::start(sink, move |text| super::perform::copied(text, tools));
+        self.worker.get_or_insert_with(start).copy(text);
         None
     }
 }

@@ -169,23 +169,24 @@ fn a_stop_that_does_not_end_goes_by_force() {
     assert_eq!(b.list.iter().map(|b| b.pgid).collect::<Vec<_>>(), [7]);
 }
 
-// COMMAND-8, FAIL-1, #354: the log of a stop that zendo cannot append shows once in a run, with
-// the log file and the words of each failure of the log, after the line that shows; the stop
-// itself went on.
+// COMMAND-8, FAIL-1, COMP-3, #354: the log of a stop that zendo cannot append goes up to the
+// parent each time, which gives it to the one owner of the log file; the background processes
+// keep no state for it, and the stop itself went on.
 #[test]
-fn a_log_of_the_stops_that_fails_shows_once() {
+fn a_log_of_the_stops_that_fails_goes_up() {
     let (mut b, at) = (Background::default(), Instant::now());
-    let failed = || {
-        Msg::LogFailed(LogFailure {
-            file: "/repo/.zendo/agent.log".into(),
-            error: "Not a directory".into(),
-        })
+    let failure = LogFailure {
+        file: "/repo/.zendo/agent.log".into(),
+        error: "Not a directory".into(),
     };
-    let text = "zendo cannot write its log /repo/.zendo/agent.log: Not a directory";
-    assert_eq!(b.update(failed(), at, &[]), [Out::Tell(text.into())]);
-    assert!(
-        b.update(failed(), at, &[]).is_empty(),
-        "a second failure shows nothing new"
+    let failed = || Msg::LogFailed(failure.clone());
+    assert_eq!(
+        b.update(failed(), at, &[]),
+        [Out::LogFailed(failure.clone())]
+    );
+    assert_eq!(
+        b.update(failed(), at, &[]),
+        [Out::LogFailed(failure.clone())]
     );
 }
 

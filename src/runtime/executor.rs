@@ -97,7 +97,7 @@ impl Executor {
             }
         });
         let services = RefCell::new(Services::new(results.clone(), context.locks.clone()));
-        services.borrow_mut().copying.copy = context.copy;
+        services.borrow_mut().copying.tools = context.copy_tools;
         let sources = RefCell::new(super::sources::Sources::new(results.clone()));
         #[cfg(test)]
         let senders = results.strong_count();

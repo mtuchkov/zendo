@@ -1,10 +1,10 @@
 //! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md,
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
 use super::{App, Cmd, Commands, Duration, Instant, Item, SESSIONS, Sub, Thread, session_key};
-use crate::core::app::{events, info as app_info, side_info};
+use crate::core::app::{events, info as app_info, new, side_info};
 pub use crate::core::background::{Background, Bg, ran};
 use crate::core::background::{Group, Msg as BgMsg, Out as BgOut};
-use crate::core::{agent, transcript};
+use crate::core::{agent, agent_log, transcript};
 use crate::session::TERMINALS;
 
 /// A process that starts this soon after a step belongs to that step.
@@ -84,9 +84,12 @@ pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> 
             BgOut::Place(groups) => place(app, cmds, groups),
             BgOut::Info { key, text } => info(app, cmds, key, text),
             BgOut::Flash(text) => app_info::flash(app, text),
-            // A failure of the log waits for the line that shows: a refusal of the same stop
-            // stays in sight (BG-3, FAIL-1, ENV-7).
-            BgOut::Tell(text) => app_info::flash_each(app, [text]),
+            // The log of the start owns the failures of the log file: it shows one in a run, after
+            // the line that shows, so a refusal of the same stop stays in sight (BG-3, FAIL-1,
+            // COMMAND-8, COMP-7).
+            BgOut::LogFailed(failure) => {
+                new::agent_log_msg(app, cmds, agent_log::Msg::Failed(failure))
+            }
             BgOut::MayQuit(may) => {
                 app.quit &= may;
                 goes = may;

@@ -119,11 +119,14 @@ pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
     copies_msg(app, cmds, copies::Msg::Copy(text.clone()));
     let n = text.chars().count();
     pointer::pointer_msg(app, cmds, PointerMsg::Copied(text));
-    info::flash(app, format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
+    // After a copy that no tool of the system took, the copies show that a copy goes only to the
+    // terminal (COMMAND-8, FAIL-6).
+    let only = if app.copies.view().failed { ", only to the terminal" } else { "" };
+    info::flash(app, format!("copied {n} character{}{only}", if n == 1 { "" } else { "s" }));
 }
 
 /// A message of the copies: their command goes to the runtime, and their words wait for the words
-/// that show (COMP-3, ENV-7).
+/// that show (COMP-3, FAIL-1, COMMAND-8).
 pub(crate) fn copies_msg(app: &mut App, cmds: &mut Commands, msg: copies::Msg) {
     for out in app.copies.update(msg) {
         match out {

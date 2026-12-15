@@ -33,9 +33,6 @@ pub struct Background {
     quit_open: bool,
     /// The list of the background processes is open under `⏷` (BG-11).
     open: bool,
-    /// A line of a stop did not go into the log of the agent in this run: the failure showed, and
-    /// no success comes to end it (COMMAND-8, FAIL-1).
-    log_failed: bool,
 }
 
 /// A message of the background processes; the parent gives beside it the time of its step
@@ -92,8 +89,9 @@ pub enum Out {
     Info { key: String, text: String },
     /// A line for the status bar.
     Flash(String),
-    /// A line for the status bar after the line that shows, so that it hides none (ENV-7).
-    Tell(String),
+    /// The line of a stop did not go into the log of the agent: the parent gives the failure to
+    /// the owner of the log file, which shows it once in a run (COMMAND-8, FAIL-1, COMP-3).
+    LogFailed(LogFailure),
     /// The quit goes on, or stays asked (BG-4).
     MayQuit(bool),
     /// The key answered the question: quit now.
@@ -169,10 +167,7 @@ impl Background {
                 let why = format!("its group {pgid} is not a background process");
                 vec![Out::Flash(format!("zendo did not stop {label}: {why}"))]
             }
-            Msg::LogFailed(failure) => (!mem::replace(&mut self.log_failed, true))
-                .then(|| Out::Tell(failure.words()))
-                .into_iter()
-                .collect(),
+            Msg::LogFailed(failure) => vec![Out::LogFailed(failure)],
             Msg::Quit { ok } => self.quit(at, ok),
             Msg::Answer { ok, esc } => self.answer(ok, esc, at),
             Msg::ToggleList => {
