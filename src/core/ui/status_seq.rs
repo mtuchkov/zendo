@@ -12,7 +12,11 @@ type Hints = Vec<(String, String, Vec<(Pane, &'static str)>)>;
 pub(super) fn sequence(app: &App, t: &Theme) -> Option<(&'static str, Color, Hints)> {
     let (first, follows) = input::seq_follows(app)?;
     let mut hints: Hints = vec![(first.label(), "then".into(), Vec::new())];
-    hints.extend(follows.into_iter().map(|(k, name)| (k.label(), name.replace('_', " "), Vec::new())));
+    hints.extend(
+        follows
+            .into_iter()
+            .map(|(k, name)| (k.label(), name.replace('_', " "), Vec::new())),
+    );
     hints.push(("esc".into(), "cancel".into(), Vec::new()));
     Some(("SEQUENCE", t.acc2, hints))
 }

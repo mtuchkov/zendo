@@ -4,7 +4,9 @@
 //! A line that no window holds yet shows as loading; after a failure, the words of the failure.
 //! In write mode (DOC-32) the rows are the lines of the edited text, and the line of the cursor
 //! shows the cursor, its start scrolled so that the cursor fits; no row has a line number.
-use super::{App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint};
+use super::{
+    App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint,
+};
 use crate::core::docs::large;
 use crate::text::select::Region;
 
@@ -14,20 +16,41 @@ const LOADING: &str = "loading…";
 /// Draws the read view of the large document that the note pane shows, in `col`: false when the
 /// note pane shows no large document.
 pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) -> bool {
-    let Some(view) = app.docs.large_view() else { return false };
-    let Some((rows, failed)) = app.docs.large().rows(usize::from(col.height)) else { return false };
+    let Some(view) = app.docs.large_view() else {
+        return false;
+    };
+    let Some((rows, failed)) = app.docs.large().rows(usize::from(col.height)) else {
+        return false;
+    };
     fr.regions.push((Region::Note, col));
-    let (width, active) = (usize::from(col.width), app.focus == Focus::Note && app.docs.writer().mode() != Mode::Write);
+    let (width, active) = (
+        usize::from(col.width),
+        app.focus == Focus::Note && app.docs.writer().mode() != Mode::Write,
+    );
     let failed = failed.unwrap_or_default();
-    let writing = app.docs.large().writing().filter(|writing| writing.on() && app.focus == Focus::Note);
-    let lines: Vec<Line> = rows.iter().enumerate().map(|(i, row)| {
-        let on_row = view.top() + i == view.row();
-        let line = match (row, writing) {
-            (large::Row::Text(text), Some(writing)) if on_row => caret_line(text, writing.col(), width, t),
-            _ => row_line(row, failed, width, t),
-        };
-        if (active || writing.is_some()) && on_row { tint(line, cursor_line(t), width) } else { line }
-    }).collect();
+    let writing = app
+        .docs
+        .large()
+        .writing()
+        .filter(|writing| writing.on() && app.focus == Focus::Note);
+    let lines: Vec<Line> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let on_row = view.top() + i == view.row();
+            let line = match (row, writing) {
+                (large::Row::Text(text), Some(writing)) if on_row => {
+                    caret_line(text, writing.col(), width, t)
+                }
+                _ => row_line(row, failed, width, t),
+            };
+            if (active || writing.is_some()) && on_row {
+                tint(line, cursor_line(t), width)
+            } else {
+                line
+            }
+        })
+        .collect();
     f.render_widget(Paragraph::new(lines), col);
     true
 }
@@ -37,7 +60,10 @@ fn row_line(row: &large::Row<'_>, failed: &str, width: usize, t: &Theme) -> Line
     use crate::core::docs::large::Row;
     match row {
         Row::Text(text) => Line::raw(cut(text, width)),
-        Row::Cut(text) => Line::from(vec![Span::raw(cut(text, width.saturating_sub(1))), Span::styled("…", Style::new().fg(t.dim))]),
+        Row::Cut(text) => Line::from(vec![
+            Span::raw(cut(text, width.saturating_sub(1))),
+            Span::styled("…", Style::new().fg(t.dim)),
+        ]),
         Row::Loading => Line::styled(LOADING, Style::new().fg(t.dim)),
         Row::Failed => Line::styled(cut(failed, width), Style::new().fg(t.del)),
     }
@@ -48,18 +74,36 @@ fn row_line(row: &large::Row<'_>, failed: &str, width: usize, t: &Theme) -> Line
 fn caret_line(text: &str, col: usize, width: usize, t: &Theme) -> Line<'static> {
     let chars: Vec<char> = text.chars().collect();
     let col = col.min(chars.len());
-    let wide = |c: &char| if *c == '\t' { 4 } else { unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0) };
+    let wide = |c: &char| {
+        if *c == '\t' {
+            4
+        } else {
+            unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0)
+        }
+    };
     let mut used: usize = chars[..col].iter().map(wide).sum();
     let mut left = 0;
     while used + 1 > width.max(1) && left < col {
         used -= wide(&chars[left]);
         left += 1;
     }
-    let at = chars.get(col).filter(|c| !c.is_control()).map_or_else(|| " ".to_string(), char::to_string);
+    let at = chars
+        .get(col)
+        .filter(|c| !c.is_control())
+        .map_or_else(|| " ".to_string(), char::to_string);
     let before: String = chars[left..col].iter().collect();
     let after: String = chars.get(col + 1..).unwrap_or_default().iter().collect();
-    let rest = width.saturating_sub(used + chars.get(col).filter(|c| !c.is_control()).map_or(1, |c| wide(c).max(1)));
-    Line::from(vec![Span::raw(cut(&before, used)), Span::styled(at, Style::new().fg(t.bg).bg(t.fg)), Span::raw(cut(&after, rest))])
+    let rest = width.saturating_sub(
+        used + chars
+            .get(col)
+            .filter(|c| !c.is_control())
+            .map_or(1, |c| wide(c).max(1)),
+    );
+    Line::from(vec![
+        Span::raw(cut(&before, used)),
+        Span::styled(at, Style::new().fg(t.bg).bg(t.fg)),
+        Span::raw(cut(&after, rest)),
+    ])
 }
 
 /// The start of `text` that fills at most `width` columns, a tab as four spaces and another
@@ -77,7 +121,11 @@ fn cut(text: &str, width: usize) -> String {
             break;
         }
         used += w;
-        if shown.is_empty() { out.push(c) } else { out.push_str(shown) }
+        if shown.is_empty() {
+            out.push(c)
+        } else {
+            out.push_str(shown)
+        }
     }
     out
 }

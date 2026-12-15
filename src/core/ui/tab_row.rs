@@ -1,10 +1,12 @@
 //! The row of tabs over the note pane, in the row under the top line (docs/zendo/panes/tabs.md:
 //! TABS-5, TABS-6, TABS-12; ADR 0031), with the colors of docs/zendo/panes/tab-colors.md.
-use super::{App, Cache, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr};
-use crate::core::tabs::whose::Whose;
-use crate::core::lsp as core_lsp;
-use crate::core::app::{lsp as app_lsp, note_tabs};
+use super::{
+    App, Cache, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
+};
 use crate::core::app::note_tabs::colors;
+use crate::core::app::{lsp as app_lsp, note_tabs};
+use crate::core::lsp as core_lsp;
+use crate::core::tabs::whose::Whose;
 use crate::core::transcript::lay::after;
 use std::time::Instant;
 
@@ -24,7 +26,9 @@ pub(crate) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize
     };
     let mut w = (active.min(n.saturating_sub(1)), (active + 1).min(n));
     loop {
-        let wider = [(w.0, w.1 + 1), (w.0.wrapping_sub(1), w.1)].into_iter().find(|&(a, b)| a < b && b <= n && fits((a, b)));
+        let wider = [(w.0, w.1 + 1), (w.0.wrapping_sub(1), w.1)]
+            .into_iter()
+            .find(|&(a, b)| a < b && b <= n && fits((a, b)));
         match wider {
             Some(next) => w = next,
             None => return w,
@@ -57,29 +61,57 @@ fn tab_style(t: &Theme, active: bool, whose: Whose) -> Style {
 pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     let pass = fr.pass;
     fr.tab_buttons.clear();
-    let Some(note) = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r) else { return };
+    let Some(note) = note_rect(fr) else { return };
     // The right end is the one of the language server: the tabs fit in the rest (NAV-4).
-    let server = draw_server(f, app, fr.now().instant, t, Rect { x: note.x, width: note.width, ..row });
+    let server = draw_server(
+        f,
+        app,
+        fr.now().instant,
+        t,
+        Rect {
+            x: note.x,
+            width: note.width,
+            ..row
+        },
+    );
     let (paths, active) = note_tabs::tab_paths(app, pass);
     if paths.is_empty() {
         return;
     }
-    let area = Rect { x: note.x, width: note.width.saturating_sub(server), ..row };
+    let area = Rect {
+        x: note.x,
+        width: note.width.saturating_sub(server),
+        ..row
+    };
     // A single tab has no `×`: the last tab does not close.
     let cross = if paths.len() > 1 { CROSS } else { "" };
-    // A name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
-    let most = (area.width as usize).saturating_sub(2 * MARK as usize + 3 + cross.width()).max(1);
-    let names: Vec<String> = paths.iter().map(|p| format!(" {}{cross} ", cut(name(p), most))).collect();
-    let widths: Vec<u16> = names.iter().map(|s| s.width() as u16 + 1).collect();
+    let (names, widths) = tab_names(&paths, cross, area.width);
     let (from, to) = window(&widths, active, area.width);
-    let mut spans = vec![Span::styled(if from > 0 { "‹ " } else { "" }, Style::new().fg(t.acc))];
-    let button = |x: u16, w: u16| Rect { x, y: area.y, width: w, height: 1 }.intersection(area);
+    let mut spans = vec![Span::styled(
+        if from > 0 { "‹ " } else { "" },
+        Style::new().fg(t.acc),
+    )];
+    let button = |x: u16, w: u16| {
+        Rect {
+            x,
+            y: area.y,
+            width: w,
+            height: 1,
+        }
+        .intersection(area)
+    };
     if from > 0 {
         fr.tab_buttons.push((button(area.x, MARK), from - 1, false));
     }
     let mut x = area.x + if from > 0 { MARK } else { 0 };
     for i in from..to {
-        spans.extend([Span::styled(names[i].clone(), tab_style(t, i == active, colors::whose(app, &paths[i]))), Span::raw(" ")]);
+        spans.extend([
+            Span::styled(
+                names[i].clone(),
+                tab_style(t, i == active, colors::whose(app, &paths[i])),
+            ),
+            Span::raw(" "),
+        ]);
         let w = widths[i] - 1;
         if !cross.is_empty() {
             // The `×` and the space after it: the close button.
@@ -95,12 +127,33 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
     f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
+/// The area of the note pane on the screen, when it shows.
+fn note_rect(fr: &Cache) -> Option<Rect> {
+    fr.pane_rects
+        .iter()
+        .find(|(p, _)| *p == Focus::Note)
+        .map(|(_, r)| *r)
+}
+
+/// The texts of the tabs in a row `width` wide, and the width of each with the space after it. A
+/// name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
+fn tab_names(paths: &[String], cross: &str, width: u16) -> (Vec<String>, Vec<u16>) {
+    let most = (width as usize)
+        .saturating_sub(2 * MARK as usize + 3 + cross.width())
+        .max(1);
+    let names: Vec<String> = paths
+        .iter()
+        .map(|p| format!(" {}{cross} ", cut(name(p), most)))
+        .collect();
+    let widths = names.iter().map(|s| s.width() as u16 + 1).collect();
+    (names, widths)
+}
+
 /// The right end of the tab row in `area`: the language server of the active checkout while it
 /// reads the code, with a live animation and its progress (NAV-4), or the time of its next start
 /// (LSP-16). The columns that it takes, with the space before it.
 fn draw_server(f: &mut Frame, app: &App, now: Instant, t: &Theme, area: Rect) -> u16 {
-    let Some(text) =
-        app_lsp::shows(app).and_then(|shows| server_text(&shows, now, area.width))
+    let Some(text) = app_lsp::shows(app).and_then(|shows| server_text(&shows, now, area.width))
     else {
         return 0;
     };
@@ -117,15 +170,10 @@ fn draw_server(f: &mut Frame, app: &App, now: Instant, t: &Theme, area: Rect) ->
 /// The text of the language server on a tab row `width` columns wide: it takes at most half of
 /// the row, so the active tab keeps its room: the whole text while it fits there, else the short
 /// one, else none (NAV-4, LSP-16, TABS-12).
-pub(crate) fn server_text(
-    shows: &core_lsp::Shows,
-    now: Instant,
-    width: u16,
-) -> Option<String> {
+pub(crate) fn server_text(shows: &core_lsp::Shows, now: Instant, width: u16) -> Option<String> {
     let (whole, short) = match shows {
         core_lsp::Shows::Reading { since, .. } => {
-            let spin =
-                after::spin(now.saturating_duration_since(*since));
+            let spin = after::spin(now.saturating_duration_since(*since));
             (
                 format!("{spin} {}", shows.text(now)),
                 format!("{spin} {}", shows.short(now))
@@ -146,10 +194,13 @@ fn cut(name: &str, most: usize) -> String {
         return name.to_string();
     }
     let mut w = 0;
-    let head: String = name.chars().take_while(|c| {
-        w += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
-        w < most
-    }).collect();
+    let head: String = name
+        .chars()
+        .take_while(|c| {
+            w += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+            w < most
+        })
+        .collect();
     head + "…"
 }
 
