@@ -506,7 +506,7 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 ///   `LookAtDisk`, in a step before the first subscription to the disk, so the source looks with
 ///   the same number, and the inputs of the events scenario ask none. The start of the events
 ///   scenario asks none either: the look of `init` goes with the commands that `tests::app` drops,
-///   and the steps after it name no new path.
+///   and the steps after it name no new path and no unknown branch.
 fn looks_of(did: &[Did]) -> usize {
     let subs = did.iter().filter_map(|did| {
         if let Did::Subs(subs) = did {
