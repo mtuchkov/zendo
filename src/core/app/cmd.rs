@@ -50,8 +50,9 @@ pub enum Cmd {
     /// Add the lines to the log of the repository, `.zendo/agent.log` (TRUST-10).
     Log(Vec<String>),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
-    /// asks of its journal, and the questions about the checkouts of the forks (FORK-7, FORK-10,
-    /// FORK-19, HISTORY-12).
+    /// asks of its journal, the questions about the checkouts of the forks (FORK-7, FORK-10,
+    /// FORK-19, HISTORY-12), and what the chat inputs ask: the files of the `@` suggestions, the
+    /// file of a chip, the files that a paste names (CLAUDE-16, CLAUDE-49, CLAUDE-52).
     AgentGroup(core_agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
@@ -104,8 +105,6 @@ pub enum Cmd {
         prompt: String,
         image: Option<PathBuf>,
     },
-    /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
-    ListFiles { root: PathBuf, session: usize },
     /// A question of the syntaxes: the search for the extensions that no syntax covers (SYNTAX-1),
     /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the
     /// plugin folder (SYNTAX-5).
@@ -124,19 +123,8 @@ pub enum Cmd {
     /// A command of the pointer for the loop of the program (COMP-6): read the text of a mouse
     /// selection from the cells of the last frame (MOUSE-2).
     Pointer(pointer::Cmd),
-    /// Tell whether `text`, pasted into the chat, is nothing but paths of files that are there.
-    DroppedFiles { text: String },
     /// Read the clipboard of the system for a paste into `into`.
     ReadClipboard { into: PasteInto },
-    /// Open the file of a chip of agent session `session`: its text for the chip window, or the
-    /// program of the system for an image and for a file that is not text (CLAUDE-49, CLAUDE-52).
-    OpenChip {
-        session: usize,
-        ticket: Ticket,
-        label: String,
-        path: PathBuf,
-        image: bool,
-    },
     /// Read what the recap of the first file of `candidates` that needs one takes: its text,
     /// and what git has of it. A candidate: the path from `root`, and the hash of the text that
     /// its recap is of. `auto`: a recap that the user did not ask for.

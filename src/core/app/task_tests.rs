@@ -1,6 +1,7 @@
 //! The tasks of the requests with a ticket.
 use super::{Cmd, Task, Ticket, Why};
-use crate::core::{app, attention, docs, find as core_find, library as core_library, tabs, work as core_work};
+use crate::core::chat_input::Cmd as ChatCmd;
+use crate::core::{agent, app, attention, docs, find as core_find, library as core_library, tabs, work as core_work};
 use crate::core::app::{App, chip_keys, files_apply, find as app_find, library as app_library, work as app_work};
 use crate::core::app::new::tests;
 use crate::docs::disk;
@@ -48,7 +49,7 @@ fn the_root_gives_each_cancel_with_its_field() {
     use crate::core::chat_input::window::Msg as Window;
     chip_keys::chip_msg(&mut app, &mut cmds, 0, Window::ClickMessage { content: content.clone(), at });
     chip_keys::chip_msg(&mut app, &mut cmds, 0, Window::ClickMessage { content, at });
-    let opened = cmds.into_vec().into_iter().find_map(|c| if let Cmd::OpenChip { ticket, .. } = c { Some(ticket) } else { None }).expect("the chip file is asked");
+    let opened = cmds.into_vec().into_iter().find_map(|c| if let Cmd::AgentGroup(agent::Cmd::ChatInput(ChatCmd::OpenChip { ticket, .. })) = c { Some(ticket) } else { None }).expect("the chip file is asked");
     let mut cmds = Commands::default();
     chip_keys::chip_msg(&mut app, &mut cmds, 0, Window::Close);
     assert_eq!(cancels(cmds), [(Task::Chip(0), opened)]);

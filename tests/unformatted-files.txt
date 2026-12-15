@@ -61,14 +61,11 @@ src/core/app/chat.rs
 src/core/app/chat_follow.rs
 src/core/app/chat_follow_tests.rs
 src/core/app/chat_keys.rs
-src/core/app/chat_pane.rs
-src/core/app/chat_pane_tests.rs
 src/core/app/chat_settle.rs
 src/core/app/chat_settle_tests.rs
 src/core/app/chat_view.rs
 src/core/app/chat_view_msg.rs
 src/core/app/chat_view_tests.rs
-src/core/app/chip_keys.rs
 src/core/app/cli.rs
 src/core/app/cli_forks.rs
 src/core/app/cli_tests.rs
@@ -124,7 +121,6 @@ src/core/app/side_chat.rs
 src/core/app/side_chat_keys.rs
 src/core/app/side_info.rs
 src/core/app/spec_tests.rs
-src/core/app/step.rs
 src/core/app/syntax_question_tests.rs
 src/core/app/tab.rs
 src/core/app/tab_colors_tests.rs

@@ -1,9 +1,13 @@
 //! The chat input as a component (COMP-1, COMP-4; docs/zendo/chat.md, TEXT-1 to TEXT-5): the edit
 //! actions, the chars that the keys type, the chips as units, and the history on the edges. The
 //! parent gives the width of the input and the history of the session (COMP-7), and does the
-//! clipboard, the templates and the shared edits with the copy of the pointer.
+//! clipboard, the templates and the shared edits with the copy of the pointer. The chat pane
+//! (`pane.rs`), a child of the agent group, holds the input of each slot and asks the runtime with
+//! `Cmd` for what an input needs; the answers come back as `News` (COMP-6).
+mod cmd;
 pub mod composer;
 mod composer_msg;
+mod pane;
 pub mod tools;
 pub mod window;
 use crate::core::shared::Chip;
@@ -11,10 +15,12 @@ use crate::keys::ChatAct;
 use crate::setup::history::Sent;
 use crate::text::edit;
 use crate::text::editor::{DateFormat, Editor};
+pub use cmd::{Cmd, News};
 pub use composer::Composer;
 pub use composer::at::{AT_ROWS, AtKey, AtPick};
 pub use composer::slash::Slash;
 pub use composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
+pub use pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
 
 /// A message of the chat input.
 #[derive(Clone, Debug)]

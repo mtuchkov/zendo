@@ -4,7 +4,7 @@
 //! The kind of the field and the ticket name the task: the tickets of two fields can be equal.
 use super::{Cmd, Ticket, Why};
 use crate::core::docs::large;
-use crate::core::link_open;
+use crate::core::{agent, chat_input, link_open};
 
 /// The field whose request a task answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -48,9 +48,11 @@ impl Cmd {
             Cmd::LinkOpen(
                 link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
             ) => Some((Task::Link, *ticket)),
-            Cmd::OpenChip {
-                session, ticket, ..
-            } => Some((Task::Chip(*session), *ticket)),
+            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip {
+                session,
+                ticket,
+                ..
+            })) => Some((Task::Chip(*session), *ticket)),
             Cmd::Large(command) => {
                 let (doc, part, ticket) = command.cancel_key();
                 Some((Task::Large(doc, part), ticket))

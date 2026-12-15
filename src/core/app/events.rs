@@ -3,7 +3,7 @@ use super::{App, CONTINUE, Cmd, Commands, Event, Item, RECAP_PREFIX, SESSIONS, T
 use crate::core::agent::Out as AgentOut;
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
 use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, side_chats};
-use crate::core::app::{ComposerMsg, ComposerOut, LinkMsg, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, work};
+use crate::core::app::{ComposerMsg, LinkMsg, Task, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, work};
 use crate::core::images::IMAGE_PREFIX;
 use std::path::Path;
 
@@ -116,7 +116,8 @@ pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: core_agent::Ms
 
 /// A message of the agent group: the commands of the link and of the terminals go into their
 /// parts of the step, after the asks of the library, and the commands of the other children of
-/// the group into the step; the other outs come back to the caller.
+/// the group into the step, with the cancel of an old open of a chip in its order before the new
+/// open; the other outs come back to the caller.
 pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) -> Vec<AgentOut> {
     let outs = app.agent.update(msg, app.now.instant);
     let mut rest = Vec::new();
@@ -125,6 +126,7 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
+            AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
             other => rest.push(other),
         }
     }
@@ -150,14 +152,16 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::View(_) => {}
             AgentOut::TermIo(out) => super::cli::io_said(app, cmds, out),
             AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
-            AgentOut::Input { session, out: ComposerOut::ListFiles } => cmds.push(Cmd::ListFiles { root: app.cfg.root.clone(), session }),
             AgentOut::Sides(out) => super::forks::sides_said(app, cmds, out),
-            // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`,
-            // `chip_msg`).
-            AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } => {}
+            // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`).
+            AgentOut::Input { .. } | AgentOut::Edit { .. } => {}
+            AgentOut::ChipFlash(text) => info::flash(app, text),
+            AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
+            AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
+            AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
         }
     }
     asked

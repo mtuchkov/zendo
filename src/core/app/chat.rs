@@ -1,7 +1,7 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
-use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Cmd, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held, state};
+use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held, state};
 use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
-use crate::core::app::{ComposerMsg, ComposerOut, LinkMsg, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, work};
+use crate::core::app::{ComposerMsg, ComposerOut, LinkMsg, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io::choice;
 use crate::keys::{ChatAct, Pane};
@@ -158,11 +158,21 @@ pub fn attach_pasted_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     work::name_image(app, cmds, path);
 }
 
-/// Text pasted into the chat: the runtime tells whether it is dropped files, and the input
-/// that comes before its answer waits.
+/// Text pasted into the chat: the chat input asks the runtime whether it is dropped files, and
+/// the input that comes before its answer waits.
 pub(crate) fn paste_into_chat(app: &mut App, cmds: &mut Commands, text: String) {
     app.held.update(held::Ask::Hold(app.now.instant));
-    cmds.push(Cmd::DroppedFiles { text });
+    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Pasted(text)));
+}
+
+/// The answer to a paste into the chat: the text or its files go into the input, the edits
+/// become one step of the history, and the input that waited for the answer plays (TEXT-18).
+pub(crate) fn dropped(app: &mut App, cmds: &mut Commands, text: &str, files: Option<Vec<PathBuf>>) {
+    pasted_into_chat(app, cmds, text, files);
+    undo::commit_edits(app, cmds);
+    if matches!(app.held.update(held::Ask::Answered), held::Told::Play) {
+        held::play_held(app, cmds);
+    }
 }
 
 /// The text of a paste into the chat, with the files that it names: dropped files become
@@ -251,15 +261,12 @@ pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: ComposerMsg) -> Vec
     input_of(app, cmds, session, msg)
 }
 
-/// A message of the chat input of agent session `session`; its outs come back to the caller, but
-/// the list of the files for the suggestions, which the runtime gives.
+/// A message of the chat input of agent session `session`; its outs come back to the caller. The
+/// agent group lifts the list of the files for the suggestions, which the runtime gives, as its
+/// command (COMP-6).
 pub(crate) fn input_of(app: &mut App, cmds: &mut Commands, session: usize, msg: ComposerMsg) -> Vec<ComposerOut> {
     let outs = events::agent_update(app, cmds, agent::Msg::Input { session, msg });
-    let mine: Vec<ComposerOut> = outs.into_iter().filter_map(|o| if let agent::Out::Input { out, .. } = o { Some(out) } else { None }).collect();
-    if mine.iter().any(|o| matches!(o, ComposerOut::ListFiles)) {
-        cmds.push(Cmd::ListFiles { root: app.cfg.root.clone(), session });
-    }
-    mine
+    outs.into_iter().filter_map(|o| if let agent::Out::Input { out, .. } = o { Some(out) } else { None }).collect()
 }
 
 /// The label that a chip got, from the outs of the chat input.

@@ -10,7 +10,8 @@ use super::executor::Perform;
 use super::perform::Context;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
 use crate::agent::api;
-use crate::core::{agent, app, base_pick, conflicts, docs, find, fonts, library, rekey, side_chats, status, tree as core_tree, work, writes};
+use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, library, rekey, side_chats, status, tree as core_tree, work, writes};
+use crate::core::chat_input::{ChatMsg, News};
 use crate::core::docs::large::LargeCmd;
 use crate::core::side_chats::ForkEdit;
 use crate::docs::{disk, tree as docs_tree};
@@ -101,17 +102,17 @@ impl Asked {
             Cmd::Rekey { ask: rekey::Cmd::Ask { generation, .. }, .. } => Asked::Hint(*generation),
             Cmd::AskApi { question, .. } => Asked::Api(question.clone()),
             Cmd::ReadClipboard { into } => Asked::Clipboard(*into),
-            Cmd::OpenChip { session, ticket, label, .. } => Asked::Chip(*session, *ticket, label.clone()),
+            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { session, ticket, label, .. })) => Asked::Chip(*session, *ticket, label.clone()),
             Cmd::LoadState { .. } => Asked::State,
             Cmd::Docs(docs::Cmd::Tree(core_tree::Cmd::LoadStructure { .. })) => Asked::Structure,
             Cmd::Docs(docs::Cmd::Library(library::Cmd::HashFiles { ticket, .. })) => Asked::Hashes(*ticket),
-            Cmd::ListFiles { session, .. } => Asked::Files(*session),
+            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { session })) => Asked::Files(*session),
             Cmd::Docs(docs::Cmd::Library(library::Cmd::ListFolders { parent, .. })) => Asked::Folders(parent.clone()),
             Cmd::Base(ask) => Asked::Base(ask.clone()),
             Cmd::RecapInput { auto, .. } => Asked::Recap(*auto),
             Cmd::FindApi { .. } => Asked::Apis,
             Cmd::CheckApi(_) => Asked::ApiCheck,
-            Cmd::DroppedFiles { text } => Asked::Dropped(text.clone()),
+            Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { text })) => Asked::Dropped(text.clone()),
             Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { .. })) => Asked::Titles,
             Cmd::Docs(docs::Cmd::Tree(core_tree::Cmd::ScanTree(scan))) => Asked::Scan(scan.clone()),
             Cmd::Docs(docs::Cmd::Work(work::Cmd::Diff(ask))) => Asked::Diff(ask.key),
@@ -155,7 +156,7 @@ impl Asked {
                 Msg::docs(work::News::Read { rel, ticket, read })
             }
             Asked::Api(question) => Msg::ApiAnswer { question, result: Err(error) },
-            Asked::Chip(session, ticket, label) => Msg::ChipOpened { session, ticket, label, opened: disk::Opened::Failed(error) },
+            Asked::Chip(session, ticket, label) => Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::ChipOpened { session, ticket, label, opened: disk::Opened::Failed(error) }))),
             // The structure file with a reason why it does not read (FAIL-1).
             Asked::Structure => Msg::docs(core_tree::News::Structure(Box::new(StructureNow { structure: Some(Err(error)), ..Default::default() }))),
             other => return (other.empty(error), false),
@@ -174,12 +175,12 @@ impl Asked {
             // A state that does not read is the state of a first start, as `State::load` gives it.
             Asked::State => Msg::StateLoaded(app::Saved { state: Box::new(state::State::unread()), logs: Box::default() }),
             Asked::Hashes(ticket) => Msg::docs(library::News::Marked { ticket, marks: Default::default() }),
-            Asked::Files(session) => Msg::FilesListed { session, files: Vec::new() },
+            Asked::Files(session) => Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::FilesListed { session, files: Vec::new() }))),
             Asked::Folders(parent) => Msg::docs(library::News::Folders { parent, names: Vec::new() }),
             Asked::Recap(auto) => Msg::RecapInput { auto, input: None },
             Asked::Apis => Msg::ApiFound { names: None, hints: None },
             Asked::ApiCheck => Msg::ApiChecked(None),
-            Asked::Dropped(text) => Msg::Dropped { text, files: None },
+            Asked::Dropped(text) => Msg::AgentGroup(agent::Msg::Chat(ChatMsg::News(News::Dropped { text, files: None }))),
             Asked::Titles => Msg::docs(find::News::Titles(Vec::new())),
             // The pane keeps the diff that it shows and asks again for the next input.
             Asked::Diff(key) => Msg::docs(work::News::DiffFailed(key)),
@@ -216,6 +217,9 @@ fn name_of(command: &Cmd) -> String {
     }
     let mut name = Word(String::new());
     let _ = match command {
+        // The commands of the chat inputs keep the names that they had before the agent group:
+        // `ListFiles`, `OpenChip` and `DroppedFiles`.
+        Cmd::AgentGroup(agent::Cmd::ChatInput(inner)) => write!(name, "{inner:?}"),
         Cmd::AgentGroup(inner) => write!(name, "{inner:?}"),
         // The command of a backup keeps the name `Reconcile`, for a status failure in case its
         // answer ever stops holding the failure; today the answer carries it.

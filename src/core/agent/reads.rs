@@ -1,7 +1,8 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
-use crate::core::app::{AgentLink, BoardLink, ChatPane, ChatView, Hold, Terminals, Threads};
+use crate::core::app::{AgentLink, BoardLink, ChatView, Hold, Terminals, Threads};
+use crate::core::chat_input::ChatPane;
 use crate::core::jobs::Jobs;
 use crate::core::names;
 use crate::core::side_chats::SideChats;

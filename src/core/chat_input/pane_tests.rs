@@ -1,0 +1,203 @@
+//! The chat pane alone (COMP-4).
+use super::{ChatPane, Cmd, ComposerMsg, Msg, News, Out};
+use crate::agent as crate_agent;
+use crate::agent::Attachment;
+use crate::core::chat_input::window;
+use crate::docs::disk::Opened;
+use crate::setup::state::InputDraft;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+// CLAUDE-45: the drafts of the sessions go into the state and come back from it, with the chips,
+// their contexts and their files.
+#[test]
+fn drafts_go_to_the_state_and_come_back() {
+    let mut p = ChatPane::default();
+    p.composer_mut(2)
+        .update(ComposerMsg::TypeStr("why ".into()));
+    p.composer_mut(2).update(ComposerMsg::AddChip {
+        base: "sel".into(),
+        context: Some("> text".into()),
+        attach: None,
+        at_end: false,
+    });
+    p.composer_mut(2).update(ComposerMsg::AddChip {
+        base: "otes/b.md".into(),
+        context: None,
+        attach: Some(Attachment::File("/r/notes/b.md".into())),
+        at_end: false,
+    });
+    p.composer_mut(2)
+        .update(ComposerMsg::Context("Changes".into()));
+    let drafts = p.drafts();
+    assert_eq!(
+        drafts.keys().copied().collect::<Vec<_>>(),
+        [2],
+        "only a session with something in it"
+    );
+    let mut q = ChatPane::default();
+    q.load(&drafts);
+    let c = q.composer(2);
+    assert_eq!(c.input().text(), "why ⟦sel⟧ ⟦otes/b.md⟧ ");
+    assert_eq!(c.chips()[0].context.as_deref(), Some("> text"));
+    assert!(matches!(&c.chips()[1].attach, Some(Attachment::File(f)) if f.ends_with("b.md")));
+    assert!(c.has_context());
+    assert_eq!(q.drafts(), drafts, "a load and a save give the same drafts");
+}
+
+// ADR 0011: the drafts go to the state 2 s after the last change, so a crash loses at most 2 s.
+#[test]
+fn the_drafts_are_due_two_seconds_after_the_last_change() {
+    let mut p = ChatPane::default();
+    let t0 = Instant::now();
+    assert!(!p.due(t0), "nothing changed");
+    p.composer_mut(0).update(ComposerMsg::TypeStr("a".into()));
+    assert!(!p.due(t0));
+    p.composer_mut(0).update(ComposerMsg::TypeStr("b".into()));
+    assert!(
+        !p.due(t0 + Duration::from_secs(1)),
+        "a change starts the 2 s again"
+    );
+    assert!(p.due(t0 + Duration::from_secs(3)));
+    p.mark_saved();
+    assert!(!p.due(t0 + Duration::from_secs(9)), "saved");
+}
+
+// CLAUDE-45: a draft that comes back at the start is the text that the user left, and opens no
+// suggestion of the slash commands: `enter` sends it as it is (the review of S12 step 5, P14-7).
+#[test]
+fn a_draft_comes_back_without_suggestions() {
+    let mut p = ChatPane::default();
+    p.set_commands(vec![crate_agent::Command {
+        name: "new".into(),
+        description: "a new thread".into(),
+        hint: None,
+    }]);
+    let draft = InputDraft {
+        text: "/ne".into(),
+        ..Default::default()
+    };
+    p.load(&[(0, draft)].into());
+    assert_eq!(p.composer(0).input().text(), "/ne");
+    assert!(!p.composer(0).slash().open, "no suggestion opens by itself");
+}
+
+// CLAUDE-22, CLAUDE-49, CLAUDE-16, TICKET-6: the pane asks the runtime for what the input of a
+// slot needs, with the slot: the files of the `@` suggestions, the file of a chip after a
+// double-click, with the cancel of the older open first, and the files that a paste names.
+#[test]
+fn the_pane_asks_the_runtime_for_what_an_input_needs() {
+    let mut p = ChatPane::default();
+    let typed = p.update(Msg::Input {
+        session: 2,
+        msg: ComposerMsg::TypeStr("@a".into()),
+    });
+    assert!(typed.is_empty(), "{typed:?}");
+    let at = p.update(Msg::Input {
+        session: 2,
+        msg: ComposerMsg::UpdateAt(Vec::new()),
+    });
+    assert!(
+        matches!(&at[..], [Out::Do(Cmd::ListFiles { session: 2 })]),
+        "{at:?}"
+    );
+    let at = Instant::now();
+    let click = |content: &str| Msg::Window {
+        session: 3,
+        msg: window::Msg::ClickMessage {
+            content: content.into(),
+            at,
+        },
+    };
+    p.update(click("@/repo/a.md"));
+    let first = p.update(click("@/repo/a.md"));
+    let [
+        Out::Do(Cmd::OpenChip {
+            session: 3,
+            ticket,
+            path,
+            image: false,
+            ..
+        }),
+    ] = &first[..]
+    else {
+        panic!("the chip asks for its file: {first:?}")
+    };
+    assert_eq!(path, &PathBuf::from("/repo/a.md"));
+    let ticket = *ticket;
+    p.update(click("@/repo/b.md"));
+    let second = p.update(click("@/repo/b.md"));
+    assert!(
+        matches!(&second[..], [Out::Cancel { session: 3, ticket: old }, Out::Do(Cmd::OpenChip { session: 3, .. })] if *old == ticket),
+        "{second:?}"
+    );
+    let pasted = p.update(Msg::Pasted("/repo/a.md".into()));
+    assert!(
+        matches!(&pasted[..], [Out::Do(Cmd::DroppedFiles { text })] if text == "/repo/a.md"),
+        "{pasted:?}"
+    );
+}
+
+// CLAUDE-53, CLAUDE-22, CLAUDE-16: the answers of the runtime come back as the news of the pane:
+// the text of a chip goes into the window of its slot, an open in the program of the system
+// says so in the status bar, and the files of the repository and of a paste go up to the root,
+// which adds the templates and the input that waited.
+#[test]
+fn the_answers_of_the_runtime_go_to_the_input_or_up() {
+    let mut p = ChatPane::default();
+    let at = Instant::now();
+    let click = Msg::Window {
+        session: 1,
+        msg: window::Msg::ClickMessage {
+            content: "@/repo/a.png".into(),
+            at,
+        },
+    };
+    let click_again = Msg::Window {
+        session: 1,
+        msg: window::Msg::ClickMessage {
+            content: "@/repo/a.png".into(),
+            at,
+        },
+    };
+    p.update(click);
+    let asked = p.update(click_again);
+    let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &asked[..] else {
+        panic!("the chip asks for its file: {asked:?}")
+    };
+    let (ticket, label) = (*ticket, label.clone());
+    let failed = p.update(Msg::News(News::ChipOpened {
+        session: 1,
+        ticket,
+        label: label.clone(),
+        opened: Opened::Failed("gone".into()),
+    }));
+    assert!(failed.is_empty(), "{failed:?}");
+    let view = p.composer(1).view().expect("the window shows the error");
+    assert_eq!(view.lines, [("gone".to_string(), false)]);
+    assert!(
+        p.composer(0).view().is_none(),
+        "only the window of its slot"
+    );
+    p.update(Msg::Window {
+        session: 1,
+        msg: window::Msg::Close,
+    });
+    let files = vec![PathBuf::from("a.md")];
+    let listed = p.update(Msg::News(News::FilesListed {
+        session: 4,
+        files: files.clone(),
+    }));
+    assert!(
+        matches!(&listed[..], [Out::FilesListed { session: 4, files: f }] if *f == files),
+        "{listed:?}"
+    );
+    let dropped = p.update(Msg::News(News::Dropped {
+        text: "a.md".into(),
+        files: Some(files.clone()),
+    }));
+    assert!(
+        matches!(&dropped[..], [Out::Dropped { text, files: Some(f) }] if text == "a.md" && *f == files),
+        "{dropped:?}"
+    );
+}

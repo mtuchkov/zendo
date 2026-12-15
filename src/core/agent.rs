@@ -7,16 +7,18 @@ mod reads;
 mod view;
 pub use cmd::Cmd;
 
-use crate::core::app::{AgentLink, BoardLink, ChatMsg, ChatPane, ChatView, ComposerMsg, ComposerOut, Hold, Terminals, Threads, ViewMsg, ViewOut};
+use crate::core::app::{AgentLink, BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};
 use crate::agent;
 use crate::agent::api;
 use crate::core::{app, board_link, chat_input, hold, jobs, names, side_chats, terms_io, titles, transcript};
 use crate::core::board_link::BOARD_REQUEST;
-use crate::core::chat_input::window;
+use crate::core::chat_input::{ChatMsg, ChatOut, ChatPane, ComposerMsg, ComposerOut, window};
+use crate::core::shared::Ticket;
 use crate::core::jobs::Jobs;
 use crate::core::side_chats::{FORK_ASK, SideChats};
 use crate::core::terms_io::choice;
 use crate::core::titles::Titles;
+use std::path::PathBuf;
 use std::time::Instant;
 
 /// The models of the agent group.
@@ -94,7 +96,17 @@ pub enum Out {
     Sides(side_chats::Out),
     Input { session: usize, out: ComposerOut },
     Edit { session: usize, out: chat_input::Out },
-    Window { session: usize, out: window::Out },
+    /// A line of the chip window of a chat input for the status bar, as it is.
+    ChipFlash(String),
+    /// The open of the file of a chip of the input of slot `session` with this ticket is old
+    /// (TICKET-6, TICKET-7): the root cancels it in the order of the commands of the group.
+    ChipCancel { session: usize, ticket: Ticket },
+    /// The files of the repository came for the `@` suggestions of the input of slot `session`:
+    /// the root gives them to the input with the templates of the docs group (COMP-7).
+    FilesListed { session: usize, files: Vec<PathBuf> },
+    /// What a text pasted into the chat names: the root puts it into the active input, and plays
+    /// the input that waited for it (TEXT-18, CLAUDE-16).
+    Dropped { text: String, files: Option<Vec<PathBuf>> },
     /// The drafts of the chat inputs are due for their save.
     DraftsDue,
     /// A command of the link for the runtime: it goes after the asks of the library.
@@ -110,6 +122,20 @@ fn terms_said(o: choice::Out) -> Out {
     match o {
         choice::Out::Cmd(cmd) => Out::TermsAsk(app::Cmd::Term(cmd)),
         o => Out::Terms(o),
+    }
+}
+
+/// What the chat pane tells: a command goes on to the root as a command of the group.
+fn chat_said(o: ChatOut) -> Out {
+    match o {
+        ChatOut::Input { session, out } => Out::Input { session, out },
+        ChatOut::Edit { session, out } => Out::Edit { session, out },
+        ChatOut::Flash(text) => Out::ChipFlash(text),
+        ChatOut::Cancel { session, ticket } => Out::ChipCancel { session, ticket },
+        ChatOut::Do(cmd) => Out::Ask(Cmd::ChatInput(cmd)),
+        ChatOut::FilesListed { session, files } => Out::FilesListed { session, files },
+        ChatOut::Dropped { text, files } => Out::Dropped { text, files },
+        ChatOut::Due => Out::DraftsDue,
     }
 }
 
@@ -168,11 +194,11 @@ impl Agent {
                 told.into_iter().for_each(|o| self.transcript_said(o, now, out));
                 out.extend(said.into_iter().map(Out::View));
             }
-            Msg::Commands(list) => self.chat_msg(0, ChatMsg::Commands(list), out),
-            Msg::Edit { session, msg } => self.chat_msg(session, ChatMsg::Edit { session, msg }, out),
-            Msg::Window { session, msg } => self.chat_msg(session, ChatMsg::Window { session, msg }, out),
-            Msg::Input { session, msg } => self.chat_msg(session, ChatMsg::Input { session, msg }, out),
-            Msg::Chat(msg) => self.chat_msg(0, msg, out),
+            Msg::Commands(list) => self.chat_msg(ChatMsg::Commands(list), out),
+            Msg::Edit { session, msg } => self.chat_msg(ChatMsg::Edit { session, msg }, out),
+            Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, out),
+            Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, out),
+            Msg::Chat(msg) => self.chat_msg(msg, out),
             Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
             Msg::Sides(msg) => self.sides_msg(msg, now, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
@@ -181,15 +207,10 @@ impl Agent {
         }
     }
 
-    /// A message of the chat pane; what the input of `session` tells goes to the root.
-    fn chat_msg(&mut self, session: usize, msg: ChatMsg, out: &mut Vec<Out>) {
-        use crate::core::app::ChatOut;
-        out.extend(self.chat.update(msg).into_iter().map(|o| match o {
-            ChatOut::Input(o) => Out::Input { session, out: o },
-            ChatOut::Edit(o) => Out::Edit { session, out: o },
-            ChatOut::Window(o) => Out::Window { session, out: o },
-            ChatOut::Due => Out::DraftsDue,
-        }));
+    /// A message of the chat pane: what the inputs tell goes to the root, and a command of
+    /// theirs goes up as a command of the group (COMP-6).
+    fn chat_msg(&mut self, msg: ChatMsg, out: &mut Vec<Out>) {
+        out.extend(self.chat.update(msg).into_iter().map(chat_said));
     }
 
     /// A message of the side chats. A tab that closes takes its chat input with it (ASIDE-12),
@@ -241,7 +262,7 @@ impl Agent {
                 self.route(send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach, reads: Vec::new() }), now, out);
             }
             LinkOut::Images(Images::Forget(key)) => self.route(send(Cmd::Forget { key }), now, out),
-            LinkOut::Images(Images::Named { path, name }) => self.chat_msg(0, ChatMsg::LabelImage { path, name }, out),
+            LinkOut::Images(Images::Named { path, name }) => self.chat_msg(ChatMsg::LabelImage { path, name }, out),
         }
     }
 

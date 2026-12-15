@@ -1,6 +1,6 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
-use crate::core::{board_link, side_chats};
+use crate::core::{board_link, chat_input, side_chats};
 
 /// A command of a child of the agent group. The root wraps it in one variant of its `Cmd`, and
 /// the runtime answers with the message of the child in the message of the group, so it does not
@@ -11,4 +11,7 @@ pub enum Cmd {
     Board(board_link::Cmd),
     /// A question of the side chats about the checkouts of the forks (FORK-7, FORK-10, FORK-19).
     Forks(side_chats::Cmd),
+    /// A command of the chat inputs: the files of the `@` suggestions, the file of a chip, the
+    /// files that a paste names (CLAUDE-16, CLAUDE-49, CLAUDE-52).
+    ChatInput(chat_input::Cmd),
 }
