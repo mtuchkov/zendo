@@ -6,19 +6,23 @@
 use crate::common;
 use common::{app, ask_slow, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
+use std::{env, fs};
 use zendo::core::app::wake::{SETTLE_EVERY, next_wake, timers};
 use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, files, info, new, step};
-use zendo::runtime::{Driver, clock};
-use std::{env, fs};
-use std::path::PathBuf;
-use zendo::runtime;
 use zendo::core::{app as core_app, docs, library, tree};
+use zendo::runtime;
+use zendo::runtime::{Driver, clock};
 use zendo::setup::config::UserConfig;
 
 /// The time of the timer `name` of the model; a timer that is not in the list fails the test.
 fn timer(core: &Core, name: &str) -> Option<Instant> {
-    timers(core).into_iter().find(|(timer, _)| *timer == name).unwrap_or_else(|| panic!("no timer {name} in `wake::timers`")).1
+    timers(core)
+        .into_iter()
+        .find(|(timer, _)| *timer == name)
+        .unwrap_or_else(|| panic!("no timer {name} in `wake::timers`"))
+        .1
 }
 
 fn later(at: At, millis: u64) -> At {
@@ -31,45 +35,109 @@ fn run_out(a: &mut Driver, name: &str) -> (Vec<Cmd>, Instant) {
     let due = timer(a, name).unwrap_or_else(|| panic!("the timer {name} does not run"));
     let (mut commands, mut last) = (Vec::new(), a.now.instant);
     for _ in 0..50 {
-        let Some(wake) = next_wake(a).filter(|_| timer(a, name) == Some(due)) else { break };
-        assert!(wake <= due.max(last) + Duration::from_millis(1), "the next wake, {:?} from now, is after the timer {name}", wake.saturating_duration_since(last));
+        let Some(wake) = next_wake(a).filter(|_| timer(a, name) == Some(due)) else {
+            break;
+        };
+        assert!(
+            wake <= due.max(last) + Duration::from_millis(1),
+            "the next wake, {:?} from now, is after the timer {name}",
+            wake.saturating_duration_since(last)
+        );
         last = wake.max(last);
         commands.extend(a.commands_of(Msg::Tick, clock::at(last)));
     }
-    assert_ne!(timer(a, name), Some(due), "the wakes of the model did not end the timer {name}");
+    assert_ne!(
+        timer(a, name),
+        Some(due),
+        "the wakes of the model did not end the timer {name}"
+    );
     (commands, last)
 }
 
 fn chat_app(name: &str) -> (PathBuf, Driver) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     (root, a)
 }
 
 /// Each timer of `wake::timers` with the test that waits for its wake
 /// (`each_timer_has_a_test_of_its_wake`).
 const TESTED: [(&str, &str); 20] = [
-    ("rewrap", "a_new_width_while_a_document_loads_wakes_for_its_wrap"),
-    ("settle", "the_steps_after_a_burst_of_messages_run_at_a_wake"),
-    ("edge", "a_drag_at_the_edge_scrolls_at_its_wakes (tests/chat/transcript_selection.rs)"),
-    ("flash", "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)"),
-    ("autosave", "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)"),
+    (
+        "rewrap",
+        "a_new_width_while_a_document_loads_wakes_for_its_wrap",
+    ),
+    (
+        "settle",
+        "the_steps_after_a_burst_of_messages_run_at_a_wake",
+    ),
+    (
+        "edge",
+        "a_drag_at_the_edge_scrolls_at_its_wakes (tests/chat/transcript_selection.rs)",
+    ),
+    (
+        "flash",
+        "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)",
+    ),
+    (
+        "autosave",
+        "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)",
+    ),
     ("drafts", "a_draft_of_the_chat_is_saved_at_a_wake"),
-    ("peek", "holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up (tests/tree_worktrees/worktree.rs)"),
+    (
+        "peek",
+        "holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up (tests/tree_worktrees/worktree.rs)",
+    ),
     ("tree", "a_tree_that_was_never_filled_is_scanned_at_a_wake"),
-    ("worktree recap", "the_worktree_recap_refreshes_every_10_minutes_when_it_changed (tests/tree_worktrees/worktree.rs)"),
-    ("agent late", "an_agent_that_does_not_answer_is_late_at_a_wake"),
-    ("held input", "the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer (tests/sessions_term/core_messages.rs)"),
-    ("tree hint", "the_end_of_the_view_hint_is_a_wake (tests/tree_worktrees/tree_views.rs)"),
+    (
+        "worktree recap",
+        "the_worktree_recap_refreshes_every_10_minutes_when_it_changed (tests/tree_worktrees/worktree.rs)",
+    ),
+    (
+        "agent late",
+        "an_agent_that_does_not_answer_is_late_at_a_wake",
+    ),
+    (
+        "held input",
+        "the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer (tests/sessions_term/core_messages.rs)",
+    ),
+    (
+        "tree hint",
+        "the_end_of_the_view_hint_is_a_wake (tests/tree_worktrees/tree_views.rs)",
+    ),
     ("quiet", "a_turn_with_no_news_wakes_when_it_gets_quiet"),
-    ("status room", "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/sessions_term/activity.rs)"),
-    ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/editor/write_conflicts.rs)"),
-    ("language server", "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/code_nav/language_servers.rs)"),
-    ("hover", "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_nav/code_hover.rs)"),
-    ("occurrences", "the_occurrences_of_a_name_have_a_background (tests/code_nav/code_search.rs)"),
-    ("syntaxes", "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)"),
-    ("follow", "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/chat/transcript_follow.rs)"),
+    (
+        "status room",
+        "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/sessions_term/activity.rs)",
+    ),
+    (
+        "saving",
+        "a_write_that_runs_shows_in_the_status_bar (tests/editor/write_conflicts.rs)",
+    ),
+    (
+        "language server",
+        "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/code_nav/language_servers.rs)",
+    ),
+    (
+        "hover",
+        "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_nav/code_hover.rs)",
+    ),
+    (
+        "occurrences",
+        "the_occurrences_of_a_name_have_a_background (tests/code_nav/code_search.rs)",
+    ),
+    (
+        "syntaxes",
+        "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)",
+    ),
+    (
+        "follow",
+        "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/chat/transcript_follow.rs)",
+    ),
 ];
 
 // VIEW-11: each timer has a test that waits for its wake. A new timer comes here with its test.
@@ -84,7 +152,10 @@ fn each_timer_has_a_test_of_its_wake() {
     names.sort_unstable();
     listed.sort_unstable();
     let _ = fs::remove_dir_all(&root);
-    assert_eq!(names, listed, "each timer of `wake::timers` is in the list of this test, with the test of its wake");
+    assert_eq!(
+        names, listed,
+        "each timer of `wake::timers` is in the list of this test, with the test of its wake"
+    );
 }
 
 // VIEW-11, ASYNC-2: messages that come in a burst run the steps that follow the state once; the
@@ -95,14 +166,20 @@ async fn the_steps_after_a_burst_of_messages_run_at_a_wake() {
     // The answers of the first commands are messages too: the model comes to rest first.
     let mut now = clock::now().instant;
     for _ in 0..20 {
-        let Some(wake) = timer(&a, "settle") else { break };
+        let Some(wake) = timer(&a, "settle") else {
+            break;
+        };
         now = wake.max(now);
         a.send_at(Msg::Tick, clock::at(now));
     }
     assert_eq!(timer(&a, "settle"), None, "a timer message runs the steps");
     a.send_at(Msg::Focus(true), clock::at(now + Duration::from_millis(10)));
     let due = timer(&a, "settle").expect("a message soon after the steps waits for the wake");
-    assert!(due > now + Duration::from_millis(10) && due <= now + SETTLE_EVERY, "{:?}", due.saturating_duration_since(now));
+    assert!(
+        due > now + Duration::from_millis(10) && due <= now + SETTLE_EVERY,
+        "{:?}",
+        due.saturating_duration_since(now)
+    );
     run_out(&mut a, "settle");
     assert_eq!(timer(&a, "settle"), None);
     let _ = fs::remove_dir_all(&root);
@@ -116,7 +193,10 @@ async fn a_draft_of_the_chat_is_saved_at_a_wake() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     let typed = clock::now();
-    a.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), typed);
+    a.send_at(
+        Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
+        typed,
+    );
     // The steps after the key see the draft; then its pause runs.
     for _ in 0..5 {
         if timer(&a, "drafts").is_some() {
@@ -126,8 +206,20 @@ async fn a_draft_of_the_chat_is_saved_at_a_wake() {
         a.send_at(Msg::Tick, clock::at(wake));
     }
     let (commands, at) = run_out(&mut a, "drafts");
-    assert!(at.saturating_duration_since(typed.instant) >= Duration::from_secs(2), "after the pause of two seconds");
-    assert!(commands.iter().any(|c| matches!(c, Cmd::Write { file: Own::State, .. })), "the wake saves the draft: {commands:?}");
+    assert!(
+        at.saturating_duration_since(typed.instant) >= Duration::from_secs(2),
+        "after the pause of two seconds"
+    );
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            Cmd::Write {
+                file: Own::State,
+                ..
+            }
+        )),
+        "the wake saves the draft: {commands:?}"
+    );
     assert_eq!(timer(&a, "drafts"), None);
     let _ = fs::remove_dir_all(&root);
 }
@@ -139,9 +231,17 @@ async fn a_tree_that_was_never_filled_is_scanned_at_a_wake() {
     // Arranged (S13a): the start of the driver does its scan at once, so a tree that shows with no
     // rows lasts only while a scan runs, which the driver does not hold; this sets that moment.
     a.arrange(|app| app.state.tree = true);
-    assert!(timer(&a, "tree").is_some(), "the tree shows and has no rows");
+    assert!(
+        timer(&a, "tree").is_some(),
+        "the tree shows and has no rows"
+    );
     let (commands, _) = run_out(&mut a, "tree");
-    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Tree(tree::Cmd::ScanTree(_))))), "the wake asks for the scan: {commands:?}");
+    assert!(
+        commands
+            .iter()
+            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Tree(tree::Cmd::ScanTree(_))))),
+        "the wake asks for the scan: {commands:?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -149,18 +249,43 @@ async fn a_tree_that_was_never_filled_is_scanned_at_a_wake() {
 // the model asks for the wake.
 #[tokio::test]
 async fn a_new_width_while_a_document_loads_wakes_for_its_wrap() {
-    let root = repo("wakes-rewrap", &[("docs/a.md", "# A\n\ntext\n"), ("big/loads.md", "# Loads\n\ntext\n")]);
+    let root = repo(
+        "wakes-rewrap",
+        &[
+            ("docs/a.md", "# A\n\ntext\n"),
+            ("big/loads.md", "# Loads\n\ntext\n"),
+        ],
+    );
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join("docs/a.md"));
     a.tick();
     a.alone(|app, cmds| files::open_file(app, cmds, root.join("big/loads.md")));
     let resized = later(clock::at(a.now.instant), 10);
-    let _ = a.commands_of(Msg::Resize { width: 70, height: 30 }, resized);
+    let _ = a.commands_of(
+        Msg::Resize {
+            width: 70,
+            height: 30,
+        },
+        resized,
+    );
     let due = timer(&a, "rewrap").expect("the new width waits");
-    assert!(due > resized.instant && due < resized.instant + Duration::from_secs(1), "{:?}", due.saturating_duration_since(resized.instant));
+    assert!(
+        due > resized.instant && due < resized.instant + Duration::from_secs(1),
+        "{:?}",
+        due.saturating_duration_since(resized.instant)
+    );
     let (commands, _) = run_out(&mut a, "rewrap");
-    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. })))), "the wake asks for the wrap: {commands:?}");
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))
+        )),
+        "the wake asks for the wrap: {commands:?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -169,19 +294,46 @@ async fn a_new_width_while_a_document_loads_wakes_for_its_wrap() {
 #[test]
 fn an_agent_that_does_not_answer_is_late_at_a_wake() {
     let root = env::temp_dir().join("zendo-wakes-no-such-repository");
-    let config = core_app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
+    let config = core_app::Config {
+        root: root.clone(),
+        notes_dir: root.join("docs/notes"),
+        agent: "no-such-agent".into(),
+        user_config: root.join("config.toml"),
+        ..Default::default()
+    };
     let at = clock::now();
-    let (mut core, _) = new::init(config, &UserConfig::default(), core_app::Machine::default(), at, runtime::app_identity(), true);
+    let (mut core, _) = new::init(
+        config,
+        &UserConfig::default(),
+        core_app::Machine::default(),
+        at,
+        runtime::app_identity(),
+        true,
+    );
     let due = timer(&core, "agent late").expect("the agent was asked for");
-    assert!(due > at.instant + Duration::from_secs(59) && due < at.instant + Duration::from_secs(61), "{:?}", due.duration_since(at.instant));
+    assert!(
+        due > at.instant + Duration::from_secs(59) && due < at.instant + Duration::from_secs(61),
+        "{:?}",
+        due.duration_since(at.instant)
+    );
     let mut last = at.instant;
     for _ in 0..50 {
-        let Some(wake) = next_wake(&core).filter(|_| timer(&core, "agent late").is_some()) else { break };
+        let Some(wake) = next_wake(&core).filter(|_| timer(&core, "agent late").is_some()) else {
+            break;
+        };
         last = wake.max(last);
         step::update(&mut core, Msg::Tick, clock::at(last));
     }
-    assert_eq!(timer(&core, "agent late"), None, "the wakes of the model reach the limit");
-    assert!(info::agent_late(&core), "the agent is late {:?} after its start", last.duration_since(at.instant));
+    assert_eq!(
+        timer(&core, "agent late"),
+        None,
+        "the wakes of the model reach the limit"
+    );
+    assert!(
+        info::agent_late(&core),
+        "the agent is late {:?} after its start",
+        last.duration_since(at.instant)
+    );
 }
 
 // VIEW-11, ACT-2 (S81-62): a turn that runs asks for a wake when it has had no news for a minute;
@@ -191,9 +343,18 @@ async fn a_turn_with_no_news_wakes_when_it_gets_quiet() {
     let (root, mut a) = chat_app("wakes-quiet");
     a.open_panel();
     ask_slow(&mut a);
-    let asked = a.agent.threads().get(&info::key(&a)).and_then(|t| t.busy).expect("the turn runs");
+    let asked = a
+        .agent
+        .threads()
+        .get(&info::key(&a))
+        .and_then(|t| t.busy)
+        .expect("the turn runs");
     let at = timer(&a, "quiet").expect("a wake when the turn gets quiet");
-    assert!(at > asked + Duration::from_secs(59) && at <= asked + Duration::from_secs(61), "{:?}", at - asked);
+    assert!(
+        at > asked + Duration::from_secs(59) && at <= asked + Duration::from_secs(61),
+        "{:?}",
+        at - asked
+    );
     a.pass(Duration::from_secs(61));
     assert_eq!(timer(&a, "quiet"), None, "the turn is quiet: no more wake");
     a.stop_all();

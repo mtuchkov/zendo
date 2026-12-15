@@ -4,17 +4,17 @@
 
 use crate::common;
 use common::{ahead, draw, key, measured_app, repo, typ};
+use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::runtime::{Driver as App, clock, test_folder};
-use zendo::keys::Pane;
-use zendo::telemetry::Telemetry;
-use ratatui::crossterm::event;
 use std::{env, fs, process};
 use zendo::agent;
-use zendo::core::{app, transcript};
 use zendo::core::app::{Focus, info};
+use zendo::core::{app, transcript};
+use zendo::keys::Pane;
+use zendo::runtime::{Driver as App, clock, test_folder};
+use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
 
@@ -28,7 +28,12 @@ fn timing(root: &Path, data: &Path) -> App {
 
 /// The waits of the events of `name` of `pane`, in milliseconds; `None` for an event without a time.
 fn waits(a: &App, pane: Pane, name: &str) -> Vec<Option<u128>> {
-    a.telemetry().waiting().iter().filter(|e| e.pane == pane && e.action == name).map(|e| e.wait.map(|w| w.as_millis())).collect()
+    a.telemetry()
+        .waiting()
+        .iter()
+        .filter(|e| e.pane == pane && e.action == name)
+        .map(|e| e.wait.map(|w| w.as_millis()))
+        .collect()
 }
 
 /// The key `alt-c` read at `t`, and the draw of its screen 10 ms later.
@@ -43,8 +48,14 @@ fn alt_in_10_ms(a: &mut App, c: char, t: Instant) {
 // its keymap pane and its name.
 #[tokio::test]
 async fn every_action_gets_a_time() {
-    let root = repo("responsiveness-time", &[(NOTE, "# A\n\nBefore the table there is text.\n")]);
-    let data = test_folder::own(env::temp_dir().join(format!("zendo-responsiveness-data-time-{}", test_folder::tag())));
+    let root = repo(
+        "responsiveness-time",
+        &[(NOTE, "# A\n\nBefore the table there is text.\n")],
+    );
+    let data = test_folder::own(env::temp_dir().join(format!(
+        "zendo-responsiveness-data-time-{}",
+        test_folder::tag()
+    )));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
     let t0 = ahead(&a);
@@ -54,8 +65,16 @@ async fn every_action_gets_a_time() {
     alt_in_10_ms(&mut a, 'a', t0 + Duration::from_secs(1));
     key(&mut a, KeyCode::Esc);
     alt_in_10_ms(&mut a, 'b', t0 + Duration::from_secs(2));
-    assert_eq!(waits(&a, Pane::Read, "add_to_chat"), [Some(10), Some(10)], "each run took 10 ms");
-    assert_eq!(waits(&a, Pane::Global, "toggle_tree"), [Some(10)], "the global action");
+    assert_eq!(
+        waits(&a, Pane::Read, "add_to_chat"),
+        [Some(10), Some(10)],
+        "each run took 10 ms"
+    );
+    assert_eq!(
+        waits(&a, Pane::Global, "toggle_tree"),
+        [Some(10)],
+        "the global action"
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&data);
 }
@@ -66,7 +85,10 @@ async fn every_action_gets_a_time() {
 #[tokio::test]
 async fn an_action_waits_for_the_work_that_it_started() {
     let root = repo("responsiveness-wait", &[(NOTE, "# A\n\nSome text.\n")]);
-    let data = test_folder::own(env::temp_dir().join(format!("zendo-responsiveness-data-wait-{}", test_folder::tag())));
+    let data = test_folder::own(env::temp_dir().join(format!(
+        "zendo-responsiveness-data-wait-{}",
+        test_folder::tag()
+    )));
     let mut a = timing(&root, &data);
     a.open_panel();
     a.focus_on(Focus::Claude);
@@ -78,19 +100,44 @@ async fn an_action_waits_for_the_work_that_it_started() {
     key(&mut a, KeyCode::Enter);
     // The action started a turn: the thread of the chat answers.
     let key = info::key(&a);
-    assert!(a.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()), "the turn runs");
+    assert!(
+        a.agent
+            .threads()
+            .get(&key)
+            .is_some_and(|t| t.busy.is_some()),
+        "the turn runs"
+    );
     draw(&mut a, 140, 30);
     a.drawn_at(t0 + Duration::from_millis(10));
-    assert!(waits(&a, Pane::Chat, "send").is_empty(), "the screen shows the turn, the answer is not there");
+    assert!(
+        waits(&a, Pane::Chat, "send").is_empty(),
+        "the screen shows the turn, the answer is not there"
+    );
     // The note moves while the agent answers: the thread moves to the new key, the answer is the same.
     let moved = format!("{key}-moved");
-    a.transcript(transcript::Msg::Rename { old: key, new: moved.clone() });
+    a.transcript(transcript::Msg::Rename {
+        old: key,
+        new: moved.clone(),
+    });
     a.drawn_at(t0 + Duration::from_millis(20));
-    assert!(waits(&a, Pane::Chat, "send").is_empty(), "the move does not end the wait");
-    let end = agent::Event::TurnEnd { key: moved, stop: "end_turn".into() };
-    a.send_at(app::Msg::agent(end), clock::at(t0 + Duration::from_millis(1400)));
+    assert!(
+        waits(&a, Pane::Chat, "send").is_empty(),
+        "the move does not end the wait"
+    );
+    let end = agent::Event::TurnEnd {
+        key: moved,
+        stop: "end_turn".into(),
+    };
+    a.send_at(
+        app::Msg::agent(end),
+        clock::at(t0 + Duration::from_millis(1400)),
+    );
     a.drawn_at(t0 + Duration::from_millis(1500));
-    assert_eq!(waits(&a, Pane::Chat, "send"), [Some(1500)], "the time after the answer");
+    assert_eq!(
+        waits(&a, Pane::Chat, "send"),
+        [Some(1500)],
+        "the time after the answer"
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&data);
 }
@@ -99,10 +146,22 @@ async fn an_action_waits_for_the_work_that_it_started() {
 const HOOKS: [(&str, &str); 6] = [
     ("src/lib.rs", "declares the module"),
     ("src/core/app/mod.rs", "the field of the app"),
-    ("src/core/app/new.rs", "the start makes the field, with the measurements on where the machine of the start says so"),
-    ("src/core/app/count.rs", "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background"),
-    ("src/runtime/driver.rs", "the driver of the tests: the read of an input event, as the terminal loop marks it"),
-    ("src/telemetry/mod.rs", "deletes the old folder `responsiveness/` of the data folder (TELEM-14)"),
+    (
+        "src/core/app/new.rs",
+        "the start makes the field, with the measurements on where the machine of the start says so",
+    ),
+    (
+        "src/core/app/count.rs",
+        "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background",
+    ),
+    (
+        "src/runtime/driver.rs",
+        "the driver of the tests: the read of an input event, as the terminal loop marks it",
+    ),
+    (
+        "src/telemetry/mod.rs",
+        "deletes the old folder `responsiveness/` of the data folder (TELEM-14)",
+    ),
 ];
 
 /// The words that use the measurements: the module, and the marks of the input and of the draw.
@@ -113,7 +172,9 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
         let p = e.path();
         if p.is_dir() {
             sources(&p, out);
-        } else if p.extension().is_some_and(|x| x == "rs") && !p.to_string_lossy().ends_with("_tests.rs") {
+        } else if p.extension().is_some_and(|x| x == "rs")
+            && !p.to_string_lossy().ends_with("_tests.rs")
+        {
             out.push(p);
         }
     }
@@ -127,20 +188,45 @@ fn actions_hold_no_measurement_code() {
     sources(&root.join("src"), &mut files);
     let users: Vec<String> = files
         .iter()
-        .map(|p| p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"))
+        .map(|p| {
+            p.strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
         .filter(|f| !f.starts_with("src/responsiveness/"))
         .filter(|f| {
             let text = fs::read_to_string(root.join(f)).unwrap();
             USES.iter().any(|w| text.contains(w))
         })
         .collect();
-    let other: Vec<&String> = users.iter().filter(|f| !HOOKS.iter().any(|(h, _)| h == f)).collect();
-    assert!(other.is_empty(), "these files measure time outside the one place (RESP-2); measure in `count::did`:\n{other:#?}");
+    let other: Vec<&String> = users
+        .iter()
+        .filter(|f| !HOOKS.iter().any(|(h, _)| h == f))
+        .collect();
+    assert!(
+        other.is_empty(),
+        "these files measure time outside the one place (RESP-2); measure in `count::did`:\n{other:#?}"
+    );
     let count = fs::read_to_string(root.join("src/core/app/count.rs")).unwrap();
-    assert_eq!(count.matches(".responsiveness.ran(").count(), 1, "one call, in the hook that every action passes");
+    assert_eq!(
+        count.matches(".responsiveness.ran(").count(),
+        1,
+        "one call, in the hook that every action passes"
+    );
     // The loop tells the end of a draw in one place: `Writes::drawn` of its frame (VIEW-10).
-    let (step, tui) = (fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(), fs::read_to_string(root.join("src/runtime/terminal_frame.rs")).unwrap());
-    assert_eq!((step.matches("count::input_read(app)").count(), tui.matches("Msg::Drawn").count()), (1, 1), "the step of the core marks each input once, and the loop each draw once");
+    let (step, tui) = (
+        fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(),
+        fs::read_to_string(root.join("src/runtime/terminal_frame.rs")).unwrap(),
+    );
+    assert_eq!(
+        (
+            step.matches("count::input_read(app)").count(),
+            tui.matches("Msg::Drawn").count()
+        ),
+        (1, 1),
+        "the step of the core marks each input once, and the loop each draw once"
+    );
 }
 
 // RESP-1: the time starts when the input thread reads the event, not when the loop takes it from
@@ -148,7 +234,10 @@ fn actions_hold_no_measurement_code() {
 #[tokio::test]
 async fn the_time_starts_at_the_read_of_the_event() {
     let root = repo("responsiveness-read", &[(NOTE, "# A\n\nSome text.\n")]);
-    let data = test_folder::own(env::temp_dir().join(format!("zendo-responsiveness-data-read-{}", test_folder::tag())));
+    let data = test_folder::own(env::temp_dir().join(format!(
+        "zendo-responsiveness-data-read-{}",
+        test_folder::tag()
+    )));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
     let read = ahead(&a);
@@ -158,7 +247,11 @@ async fn the_time_starts_at_the_read_of_the_event() {
     a.input(key, read);
     draw(&mut a, 140, 30);
     a.drawn_at(read + Duration::from_millis(410));
-    assert_eq!(waits(&a, Pane::Global, "toggle_tree"), [Some(410)], "410 ms from the read");
+    assert_eq!(
+        waits(&a, Pane::Global, "toggle_tree"),
+        [Some(410)],
+        "410 ms from the read"
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&data);
 }

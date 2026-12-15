@@ -6,24 +6,35 @@ use common::{on_branch, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::agent::Event;
-use zendo::core::app::{info, session_key};
-use zendo::runtime::Driver as App;
-use zendo::core::music::Output;
-use zendo::core::music::State;
-use zendo::setup::config::UserConfig;
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::agent::Event;
+use zendo::core::app::{info, session_key};
+use zendo::core::music::Output;
+use zendo::core::music::State;
 use zendo::core::{app, music};
+use zendo::runtime::Driver as App;
+use zendo::setup::config::UserConfig;
 
 /// An app with its config file in the repository, not in the home folder, and the music of that
 /// config on `output`.
 fn app_with(name: &str, music: Option<bool>, output: Output) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-14-a.md", "# A\n\n- one\n")]);
     let config = root.join("config.toml");
-    UserConfig { music, ..Default::default() }.save_to(&root.join(".zendo/locks"), &config).unwrap();
-    let mut a = App::new(app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
+    UserConfig {
+        music,
+        ..Default::default()
+    }
+    .save_to(&root.join(".zendo/locks"), &config)
+    .unwrap();
+    let mut a = App::new(app::Config {
+        user_config: config.clone(),
+        ..common::config(&root)
+    })
+    .unwrap();
     a.music_msg(music::Msg::Start(output));
     on_branch(&mut a, "main");
     (root, a)
@@ -38,18 +49,37 @@ fn frame(a: &mut App) -> Buffer {
 /// The first cell of `text` in the buffer: column and row.
 fn find(buf: &Buffer, text: &str) -> Option<(u16, u16)> {
     (0..buf.area.height).find_map(|y| {
-        let row: String = (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect();
+        let row: String = (0..buf.area.width)
+            .map(|x| buf[(x, y)].symbol().to_string())
+            .collect();
         row.find(text).map(|i| (row[..i].chars().count() as u16, y))
     })
 }
 
 fn screen(buf: &Buffer) -> String {
-    (0..buf.area.height).map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>() + "\n").collect()
+    (0..buf.area.height)
+        .map(|y| {
+            (0..buf.area.width)
+                .map(|x| buf[(x, y)].symbol().to_string())
+                .collect::<String>()
+                + "\n"
+        })
+        .collect()
 }
 
 fn click(a: &mut App, (column, row): (u16, u16)) {
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
 }
 
 fn saved(root: &Path) -> String {
@@ -65,7 +95,10 @@ fn lofi_toggles() {
     let buf = frame(&mut a);
     let at = find(&buf, "[music]").expect("the music button");
     let sound = find(&buf, "[sound]").expect("the sound button");
-    assert!(at.1 == sound.1 && at.0 < sound.0, "left of the sound button");
+    assert!(
+        at.1 == sound.1 && at.0 < sound.0,
+        "left of the sound button"
+    );
     let branch = find(&buf, "main").expect("the branch");
     assert!(branch.1 == at.1 && branch.0 < at.0, "right of the branch");
     assert_eq!(buf[at].fg, blue);
@@ -74,7 +107,14 @@ fn lofi_toggles() {
         click(&mut a, at);
         seen.push((a.music.state(), frame(&mut a)[at].fg));
     }
-    assert_eq!(seen, [(State::Stopped, gray), (State::Plays, blue), (State::Stopped, gray)]);
+    assert_eq!(
+        seen,
+        [
+            (State::Stopped, gray),
+            (State::Plays, blue),
+            (State::Stopped, gray)
+        ]
+    );
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
     let _ = fs::remove_dir_all(&root);
 }
@@ -112,14 +152,25 @@ fn lofi_asks_at_the_first_start() {
     let (root, mut a) = app_with("lofi-ask", None, Output::Test);
     assert!(a.music.sounds(), "the music plays while the float asks");
     let text = screen(&frame(&mut a));
-    assert!(text.contains("lofi music") && text.contains("turn off"), "{text}");
+    assert!(
+        text.contains("lofi music") && text.contains("turn off"),
+        "{text}"
+    );
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
     assert!(!a.music.sounds() && !a.overlays.has(app::overlays::Overlay::MusicQuestion));
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
     // The next start reads the config again.
-    let mut a = App::new(app::Config { user_config: root.join("config.toml"), ..common::config(&root) }).unwrap();
+    let mut a = App::new(app::Config {
+        user_config: root.join("config.toml"),
+        ..common::config(&root)
+    })
+    .unwrap();
     a.music_msg(music::Msg::Start(Output::Test));
-    assert!(!a.overlays.has(app::overlays::Overlay::MusicQuestion) && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
+    assert!(
+        !a.overlays.has(app::overlays::Overlay::MusicQuestion)
+            && !screen(&frame(&mut a)).contains("lofi music"),
+        "the next start does not ask"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -141,7 +192,11 @@ fn lofi_pauses_without_focus() {
     let (root, mut a) = app_with("lofi-focus", Some(true), Output::Test);
     a.on_focus(false);
     assert!(!a.music.sounds());
-    assert_eq!(a.music.state(), State::Plays, "the button stays blue: the music is on");
+    assert_eq!(
+        a.music.state(),
+        State::Plays,
+        "the button stays blue: the music is on"
+    );
     a.on_focus(true);
     assert!(a.music.sounds());
     let _ = fs::remove_dir_all(&root);
@@ -152,10 +207,16 @@ fn lofi_pauses_without_focus() {
 #[test]
 fn lofi_chime_in_place_of_the_bell() {
     let (root, mut a) = app_with("lofi-chime", Some(true), Output::Test);
-    a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
+    a.on_agent(Event::TurnEnd {
+        key: session_key(3),
+        stop: "end_turn".into(),
+    });
     assert_eq!((a.attention.bells(), a.music.chimes()), (0, 1));
     a.music_msg(music::Msg::Toggle);
-    a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
+    a.on_agent(Event::TurnEnd {
+        key: session_key(2),
+        stop: "end_turn".into(),
+    });
     assert_eq!((a.attention.bells(), a.music.chimes()), (1, 1));
     let _ = fs::remove_dir_all(&root);
 }
@@ -168,7 +229,10 @@ fn a_dead_output_rings_the_bell_again() {
     // The player tells that its output died: the root gives it to the music (COMP-5).
     a.send(app::Msg::Music(music::Msg::Output(false)));
     assert_eq!(a.music.state(), State::Unavailable);
-    a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
+    a.on_agent(Event::TurnEnd {
+        key: session_key(3),
+        stop: "end_turn".into(),
+    });
     assert_eq!((a.attention.bells(), a.music.chimes()), (1, 0));
     let _ = fs::remove_dir_all(&root);
 }
@@ -181,10 +245,20 @@ fn a_line_with_an_error_stays_when_the_music_is_saved() {
     let config = root.join("config.toml");
     fs::write(&config, "width = \"wide\"\nsound = true\n").unwrap();
     drop(a);
-    let mut a = App::new(app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
+    let mut a = App::new(app::Config {
+        user_config: config.clone(),
+        ..common::config(&root)
+    })
+    .unwrap();
     a.music_msg(music::Msg::Start(Output::Test));
-    assert!(a.overlays.has(app::overlays::Overlay::MusicQuestion), "no setting `music`: the first start");
+    assert!(
+        a.overlays.has(app::overlays::Overlay::MusicQuestion),
+        "no setting `music`: the first start"
+    );
     a.music_msg(music::Msg::Answer(false));
-    assert_eq!(fs::read_to_string(&config).unwrap(), "width = \"wide\"\nsound = true\nmusic = false\n");
+    assert_eq!(
+        fs::read_to_string(&config).unwrap(),
+        "width = \"wide\"\nsound = true\nmusic = false\n"
+    );
     let _ = fs::remove_dir_all(&root);
 }
