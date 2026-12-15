@@ -23,7 +23,11 @@ pub struct Sources {
 
 impl Sources {
     pub fn new(sender: UnboundedSender<Event>, watch: Option<Arc<dyn Watch>>) -> Self {
-        Self { sender, watch, file: None }
+        Self {
+            sender,
+            watch,
+            file: None,
+        }
     }
 
     /// Each source builds the messages of the component that declared it; the wrapper of the
@@ -31,7 +35,9 @@ impl Sources {
     pub fn sync(&mut self, wanted: &[Sub]) {
         let wants_file = wanted.contains(&Sub::Store(store::Sub::File));
         match (wants_file, &self.file, &self.watch) {
-            (true, None, Some(watch)) => self.file = Some(start(Arc::clone(watch), self.sender.clone(), Msg::Store)),
+            (true, None, Some(watch)) => {
+                self.file = Some(start(Arc::clone(watch), self.sender.clone(), Msg::Store))
+            }
             (false, Some(_), _) => self.file = None,
             _ => {}
         }
@@ -41,7 +47,11 @@ impl Sources {
 /// A thread of its own starts the watch, keeps it, and ends it when the loop drops `stop`. The
 /// start and the end can wait for the system, and the loop waits for neither (ASYNC-1, ASYNC-3).
 /// A watch that does not start is a failure for the core (MSG-7).
-fn start(watch: Arc<dyn Watch>, events: UnboundedSender<Event>, wrap: fn(store::Msg) -> Msg) -> Sender<()> {
+fn start(
+    watch: Arc<dyn Watch>,
+    events: UnboundedSender<Event>,
+    wrap: fn(store::Msg) -> Msg,
+) -> Sender<()> {
     let (stop, stopped) = channel::<()>();
     thread::spawn(move || {
         // A closed queue means the loop has ended; nothing listens any more.

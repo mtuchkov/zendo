@@ -21,10 +21,16 @@ impl Telemetry {
             for record in inbox {
                 // The telemetry is not data of the user: a failed line is lost, and the demo runs on.
                 let line = format!("{record}\n");
-                let _ = OpenOptions::new().create(true).append(true).open(&path).and_then(|mut f| f.write_all(line.as_bytes()));
+                let _ = OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&path)
+                    .and_then(|mut f| f.write_all(line.as_bytes()));
             }
         });
-        Self { records: Some(records) }
+        Self {
+            records: Some(records),
+        }
     }
 
     #[cfg(test)]

@@ -1,8 +1,8 @@
 //! The writes of a file of the user, each test in a folder of its own.
 
-use std::{fs, thread};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use std::{fs, thread};
 
 use std::io;
 use std::path::Path;
@@ -24,7 +24,10 @@ fn a_write_leaves_no_backup() {
     let dir = folder("backup");
     let disk = SafeFile::new(dir.join("state.toml"));
     assert_eq!(disk.write("one", None).unwrap(), Written::Done(hash("one")));
-    assert_eq!(disk.write("two", Some(hash("one"))).unwrap(), Written::Done(hash("two")));
+    assert_eq!(
+        disk.write("two", Some(hash("one"))).unwrap(),
+        Written::Done(hash("two"))
+    );
     assert_eq!(fs::read_to_string(dir.join("state.toml")).unwrap(), "two");
     assert!(!disk.backup().exists());
     fs::remove_dir_all(dir).unwrap();
@@ -39,7 +42,10 @@ fn a_write_keeps_the_permissions() {
     disk.write("one", None).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
     disk.write("two", Some(hash("one"))).unwrap();
-    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -51,14 +57,22 @@ fn a_changed_file_is_not_written() {
     let disk = SafeFile::new(path.clone());
     disk.write("one", None).unwrap();
     fs::write(&path, "outside").unwrap();
-    let Written::Conflict(outside) = disk.write("mine", Some(hash("one"))).unwrap() else { panic!("no conflict") };
-    assert_eq!((outside.text.as_str(), outside.hash), ("outside", hash("outside")));
+    let Written::Conflict(outside) = disk.write("mine", Some(hash("one"))).unwrap() else {
+        panic!("no conflict")
+    };
+    assert_eq!(
+        (outside.text.as_str(), outside.hash),
+        ("outside", hash("outside"))
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside");
     assert_eq!(fs::read_to_string(disk.backup()).unwrap(), "mine");
     let stored = disk.read().unwrap();
     assert_eq!(stored.backup.as_deref(), Some("mine"));
 
-    assert_eq!(disk.keep("mine", Some(hash("outside"))).unwrap(), Written::Done(hash("mine")));
+    assert_eq!(
+        disk.keep("mine", Some(hash("outside"))).unwrap(),
+        Written::Done(hash("mine"))
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "mine");
     assert!(!disk.backup().exists());
     fs::remove_dir_all(dir).unwrap();
@@ -68,7 +82,12 @@ fn a_changed_file_is_not_written() {
 fn the_write_holds_the_lock() {
     // WRITE-17: while a second demo holds the lock, the write waits.
     let dir = folder("lock");
-    let held = fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("state.toml.lock")).unwrap();
+    let held = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("state.toml.lock"))
+        .unwrap();
     held.lock().unwrap();
     let path = dir.join("state.toml");
     // The write stops at its first pause between two tries of the lock, until the test lets it go.
@@ -77,7 +96,11 @@ fn the_write_holds_the_lock() {
         super::on_first_pause(tell, gate);
         SafeFile::new(path).write("one", None).unwrap()
     });
-    assert_eq!(paused.recv_timeout(super::super::test_folder::WITHIN), Ok(()), "the write did not wait for the lock");
+    assert_eq!(
+        paused.recv_timeout(super::super::test_folder::WITHIN),
+        Ok(()),
+        "the write did not wait for the lock"
+    );
     assert!(!dir.join("state.toml").exists(), "the write waits");
     drop(held);
     drop(go);
@@ -96,13 +119,21 @@ fn a_conflict_is_settled_on_the_disk() {
     fs::write(&path, "outside").unwrap();
     disk.write("mine", Some(hash("one"))).unwrap();
     fs::write(&path, "third").unwrap();
-    let Written::Conflict(third) = disk.keep("mine", Some(hash("outside"))).unwrap() else { panic!("keep wrote over a new file") };
+    let Written::Conflict(third) = disk.keep("mine", Some(hash("outside"))).unwrap() else {
+        panic!("keep wrote over a new file")
+    };
     assert_eq!(third.text, "third");
     assert_eq!(fs::read_to_string(&path).unwrap(), "third");
-    let Taken::Done(taken) = disk.take_disk("mine", Some(hash("third"))).unwrap() else { panic!("the file is the one that the user saw") };
+    let Taken::Done(taken) = disk.take_disk("mine", Some(hash("third"))).unwrap() else {
+        panic!("the file is the one that the user saw")
+    };
     assert_eq!(taken.text, "third");
     assert!(!disk.backup().exists());
-    assert_eq!(disk.keep("mine", Some(hash("third"))).unwrap(), Written::Done(hash("mine")), "no backup is no error");
+    assert_eq!(
+        disk.keep("mine", Some(hash("third"))).unwrap(),
+        Written::Done(hash("mine")),
+        "no backup is no error"
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -116,8 +147,14 @@ fn a_write_leaves_a_backup_that_waits_for_a_choice() {
     disk.write("one", None).unwrap();
     fs::write(disk.backup(), "theirs").unwrap();
     let error = disk.write("two", Some(hash("one"))).unwrap_err();
-    assert_eq!(error.to_string(), "state.toml: state.toml~ waits for a choice; start the demo again");
-    assert!(format!("save failed: {error}").chars().count() <= 80, "the status row of the smallest screen cuts it");
+    assert_eq!(
+        error.to_string(),
+        "state.toml: state.toml~ waits for a choice; start the demo again"
+    );
+    assert!(
+        format!("save failed: {error}").chars().count() <= 80,
+        "the status row of the smallest screen cuts it"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "one");
     assert_eq!(fs::read_to_string(disk.backup()).unwrap(), "theirs");
 
@@ -138,8 +175,14 @@ fn the_backup_has_the_permissions_of_the_file() {
     disk.write("one", None).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
     fs::write(&path, "outside").unwrap();
-    assert!(matches!(disk.write("mine", Some(hash("one"))).unwrap(), Written::Conflict(_)));
-    assert_eq!(fs::metadata(disk.backup()).unwrap().permissions().mode() & 0o777, 0o600);
+    assert!(matches!(
+        disk.write("mine", Some(hash("one"))).unwrap(),
+        Written::Conflict(_)
+    ));
+    assert_eq!(
+        fs::metadata(disk.backup()).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -153,11 +196,17 @@ fn a_write_that_fails_leaves_no_backup_of_its_own() {
     disk.write("one", None).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();
     let error = disk.write("two", Some(hash("one"))).unwrap_err();
-    assert!(error.to_string().starts_with("state.toml: "), "FAIL-6, the failure names its file: {error}");
+    assert!(
+        error.to_string().starts_with("state.toml: "),
+        "FAIL-6, the failure names its file: {error}"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "one");
     assert!(!disk.backup().exists(), "the failed write left its backup");
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
-    assert_eq!(disk.write("two", Some(hash("one"))).unwrap(), Written::Done(hash("two")));
+    assert_eq!(
+        disk.write("two", Some(hash("one"))).unwrap(),
+        Written::Done(hash("two"))
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -172,10 +221,18 @@ fn a_choice_drops_only_the_backup_of_its_own_conflict() {
     fs::write(&path, "outside").unwrap();
     disk.write("mine", Some(hash("one"))).unwrap();
     fs::write(disk.backup(), "theirs").unwrap();
-    let error = disk.keep("mine", Some(hash("outside"))).expect_err("keep mine wrote the file of a conflict that waits");
-    assert_eq!(error.to_string(), "state.toml: state.toml~ is the conflict of another demo; settle that one first");
+    let error = disk
+        .keep("mine", Some(hash("outside")))
+        .expect_err("keep mine wrote the file of a conflict that waits");
+    assert_eq!(
+        error.to_string(),
+        "state.toml: state.toml~ is the conflict of another demo; settle that one first"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside");
-    assert!(matches!(disk.take_disk("mine", Some(hash("outside"))).unwrap(), Taken::Done(_)));
+    assert!(matches!(
+        disk.take_disk("mine", Some(hash("outside"))).unwrap(),
+        Taken::Done(_)
+    ));
     assert_eq!(fs::read_to_string(disk.backup()).unwrap(), "theirs");
     fs::remove_dir_all(dir).unwrap();
 }
@@ -189,10 +246,20 @@ fn a_file_that_is_not_text_is_read_and_written_over() {
     fs::write(&path, [0xff, 0xfe, 0x00, b'x']).unwrap();
     let disk = SafeFile::new(path.clone());
     let found = disk.read().unwrap().file.expect("the file is there");
-    assert!(matches!(disk.write("mine", None).unwrap(), Written::Conflict(_)), "a base that is not this file");
-    assert_eq!(fs::read(&path).unwrap(), [0xff, 0xfe, 0x00, b'x'], "the file keeps its bytes");
+    assert!(
+        matches!(disk.write("mine", None).unwrap(), Written::Conflict(_)),
+        "a base that is not this file"
+    );
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        [0xff, 0xfe, 0x00, b'x'],
+        "the file keeps its bytes"
+    );
     fs::remove_file(disk.backup()).unwrap();
-    assert_eq!(disk.write("new", Some(found.hash)).unwrap(), Written::Done(hash("new")));
+    assert_eq!(
+        disk.write("new", Some(found.hash)).unwrap(),
+        Written::Done(hash("new"))
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "new");
     fs::remove_dir_all(dir).unwrap();
 }
@@ -210,7 +277,10 @@ fn a_file_that_a_failed_write_changed_gets_its_content_back() {
     fs::write(&path, "a part of the new").unwrap();
     disk.undo(old.as_ref()).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), "old");
-    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
 
     fs::write(&path, "a part of the first").unwrap();
     disk.undo(None).unwrap();
@@ -229,7 +299,9 @@ fn take_disk_takes_only_the_file_that_the_user_saw() {
     fs::write(&path, "outside").unwrap();
     disk.write("mine", Some(hash("one"))).unwrap();
     fs::write(&path, "third").unwrap();
-    let Taken::Changed(third) = disk.take_disk("mine", Some(hash("outside"))).unwrap() else { panic!("take disk took a file that the user did not see") };
+    let Taken::Changed(third) = disk.take_disk("mine", Some(hash("outside"))).unwrap() else {
+        panic!("take disk took a file that the user did not see")
+    };
     assert_eq!(third.text, "third");
     assert_eq!(fs::read_to_string(disk.backup()).unwrap(), "mine");
     fs::remove_file(&path).unwrap();
@@ -247,7 +319,10 @@ fn a_backup_that_is_not_text_goes_with_its_conflict() {
     fs::write(&path, "outside").unwrap();
     fs::write(disk.backup(), [0xff, 0xfe, 0x00, b'x']).unwrap();
     let mine = disk.read().unwrap().backup.expect("the backup is there");
-    assert!(matches!(disk.take_disk(&mine, Some(hash("outside"))).unwrap(), Taken::Done(_)));
+    assert!(matches!(
+        disk.take_disk(&mine, Some(hash("outside"))).unwrap(),
+        Taken::Done(_)
+    ));
     assert!(!disk.backup().exists());
     fs::remove_dir_all(dir).unwrap();
 }
@@ -256,7 +331,12 @@ fn a_backup_that_is_not_text_goes_with_its_conflict() {
 fn stops_halfway(target: &Path, times: usize) -> Put {
     let (target, left) = (target.to_owned(), AtomicUsize::new(times));
     Box::new(move |path, content, mode| {
-        let stops = path == target && left.try_update(Ordering::SeqCst, Ordering::SeqCst, |left| left.checked_sub(1)).is_ok();
+        let stops = path == target
+            && left
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                    left.checked_sub(1)
+                })
+                .is_ok();
         if !stops {
             return write_synced(path, content, mode);
         }
@@ -266,12 +346,19 @@ fn stops_halfway(target: &Path, times: usize) -> Put {
 }
 
 /// The state file with the text "one", on a disk whose writes of `target` stop halfway.
-fn file_on_a_full_disk(name: &str, target: fn(&SafeFile) -> PathBuf, times: usize) -> (PathBuf, SafeFile) {
+fn file_on_a_full_disk(
+    name: &str,
+    target: fn(&SafeFile) -> PathBuf,
+    times: usize,
+) -> (PathBuf, SafeFile) {
     let dir = folder(name);
     let path = dir.join("state.toml");
     SafeFile::new(path.clone()).write("one", None).unwrap();
     let plain = SafeFile::new(path.clone());
-    let disk = SafeFile { put: stops_halfway(&target(&plain), times), path };
+    let disk = SafeFile {
+        put: stops_halfway(&target(&plain), times),
+        path,
+    };
     (dir, disk)
 }
 
@@ -283,7 +370,10 @@ fn a_write_that_stops_halfway_puts_the_old_content_back() {
     assert!(disk.write("two-two", Some(hash("one"))).is_err());
     assert_eq!(fs::read_to_string(&disk.path).unwrap(), "one");
     assert!(!disk.backup().exists());
-    assert_eq!(disk.write("two", Some(hash("one"))).unwrap(), Written::Done(hash("two")));
+    assert_eq!(
+        disk.write("two", Some(hash("one"))).unwrap(),
+        Written::Done(hash("two"))
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -294,7 +384,10 @@ fn a_file_that_cannot_be_put_back_keeps_its_backup() {
     let (dir, disk) = file_on_a_full_disk("halfway-restore", |disk| disk.path.clone(), 2);
     assert!(disk.write("two-two", Some(hash("one"))).is_err());
     assert_eq!(fs::read_to_string(disk.backup()).unwrap(), "one");
-    assert!(disk.write("two", Some(hash("one"))).is_err(), "a write went while the backup waits");
+    assert!(
+        disk.write("two", Some(hash("one"))).is_err(),
+        "a write went while the backup waits"
+    );
     assert_eq!(fs::read_to_string(disk.backup()).unwrap(), "one");
     fs::remove_dir_all(dir).unwrap();
 }
@@ -307,7 +400,10 @@ fn a_backup_that_stops_halfway_goes() {
     assert!(disk.write("two", Some(hash("one"))).is_err());
     assert_eq!(fs::read_to_string(&disk.path).unwrap(), "one");
     assert!(!disk.backup().exists());
-    assert_eq!(disk.write("two", Some(hash("one"))).unwrap(), Written::Done(hash("two")));
+    assert_eq!(
+        disk.write("two", Some(hash("one"))).unwrap(),
+        Written::Done(hash("two"))
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -321,7 +417,10 @@ fn keep_mine_that_stops_halfway_leaves_the_conflict_as_it_was() {
     assert!(disk.keep("mine-mine", Some(hash("outside"))).is_err());
     assert_eq!(fs::read_to_string(&disk.path).unwrap(), "outside");
     assert_eq!(fs::read_to_string(disk.backup()).unwrap(), "mine-mine");
-    assert_eq!(disk.keep("mine-mine", Some(hash("outside"))).unwrap(), Written::Done(hash("mine-mine")));
+    assert_eq!(
+        disk.keep("mine-mine", Some(hash("outside"))).unwrap(),
+        Written::Done(hash("mine-mine"))
+    );
     assert!(!disk.backup().exists());
     fs::remove_dir_all(dir).unwrap();
 }
@@ -347,8 +446,14 @@ fn a_backup_that_cannot_be_read_is_named_in_each_failure() {
     let file = SafeFile::new(path.clone());
     let read = file.read().unwrap_err().to_string();
     assert!(read.starts_with("state.toml: state.toml~: "), "{read}");
-    let write = file.write("new", Some(hash("old"))).unwrap_err().to_string();
-    assert!(write.starts_with("state.toml: state.toml~: ") && !write.contains("waits for a choice"), "{write}");
+    let write = file
+        .write("new", Some(hash("old")))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        write.starts_with("state.toml: state.toml~: ") && !write.contains("waits for a choice"),
+        "{write}"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "old");
     fs::remove_dir_all(dir).unwrap();
 }

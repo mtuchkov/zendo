@@ -588,16 +588,6 @@ src/setup/sync/mod_tests.rs
 src/setup/sync/pull.rs
 src/setup/sync/stage.rs
 src/setup/sync/syncer.rs
-src/tea_demo/runtime/safe_file.rs
-src/tea_demo/runtime/safe_file_tests.rs
-src/tea_demo/runtime/saver.rs
-src/tea_demo/runtime/saver_tests.rs
-src/tea_demo/runtime/sources.rs
-src/tea_demo/runtime/sources_tests.rs
-src/tea_demo/runtime/telemetry.rs
-src/tea_demo/runtime/test_folder.rs
-src/tea_demo/runtime/test_folder_tests.rs
-src/tea_demo/runtime/watch.rs
 src/tea_demo/runtime/watch_tests.rs
 src/telemetry/log.rs
 src/telemetry/log_tests.rs

@@ -38,7 +38,9 @@ impl Watch for FolderWatch {
         };
         let mut watcher = notify::recommended_watcher(on_event).map_err(|e| e.to_string())?;
         let folder = self.file.parent().unwrap_or(Path::new("."));
-        watcher.watch(folder, RecursiveMode::NonRecursive).map_err(|e| e.to_string())?;
+        watcher
+            .watch(folder, RecursiveMode::NonRecursive)
+            .map_err(|e| e.to_string())?;
         Ok(Box::new(watcher))
     }
 }
