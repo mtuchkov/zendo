@@ -18,7 +18,8 @@ fn make_repo(dir: &Path) {
 }
 
 fn repo(name: &str) -> (PathBuf, PathBuf) {
-    let base = test_folder::own(env::temp_dir().join(format!("zendo-fix-{name}-{}", test_folder::tag())));
+    let base =
+        test_folder::own(env::temp_dir().join(format!("zendo-fix-{name}-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&base);
     let root = base.join("repo");
     fs::create_dir_all(root.join("docs")).unwrap();
@@ -32,7 +33,14 @@ fn repo(name: &str) -> (PathBuf, PathBuf) {
 /// repository.
 fn trust(home: &Path, folder: &Path) {
     fs::create_dir_all(home.join(".zendo")).unwrap();
-    fs::write(home.join(".zendo/config.toml"), format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n", folder.display())).unwrap();
+    fs::write(
+        home.join(".zendo/config.toml"),
+        format!(
+            "trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n",
+            folder.display()
+        ),
+    )
+    .unwrap();
 }
 
 fn doctor(root: &Path, home: &Path, args: &[&str]) -> (bool, String) {
@@ -56,12 +64,24 @@ fn zendo(root: &Path, home: &Path, args: &[&str]) -> (bool, String) {
         .env_remove("CODEX_HOME")
         .output()
         .unwrap();
-    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+    (
+        out.status.success(),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ),
+    )
 }
 
 /// The files that zendo can write in the repository, and the instructions of the user for Claude Code.
 fn zendo_files(root: &Path, home: &Path) -> [PathBuf; 4] {
-    [root.join("project-structure.toml"), root.join("CLAUDE.md"), root.join(".gitignore"), home.join(".claude/CLAUDE.md")]
+    [
+        root.join("project-structure.toml"),
+        root.join("CLAUDE.md"),
+        root.join(".gitignore"),
+        home.join(".claude/CLAUDE.md"),
+    ]
 }
 
 fn understood(root: &Path) -> bool {
@@ -71,23 +91,40 @@ fn understood(root: &Path) -> bool {
 #[test]
 fn zendo_fixes_key_names_and_paths_by_itself() {
     let (root, home) = repo("quick");
-    fs::write(root.join("project-structure.toml"), "# mine\n[[entry]]\npath = \"./docs\"\ndescription = \"Docs.\" # keep\nmain = \"yes\"\n").unwrap();
+    fs::write(
+        root.join("project-structure.toml"),
+        "# mine\n[[entry]]\npath = \"./docs\"\ndescription = \"Docs.\" # keep\nmain = \"yes\"\n",
+    )
+    .unwrap();
     let (ok, out) = doctor(&root, &home, &["--fix"]);
     assert!(ok, "{out}");
-    assert!(out.contains("zendo fixed") && !out.contains("is fixing the file"), "{out}");
+    assert!(
+        out.contains("zendo fixed") && !out.contains("is fixing the file"),
+        "{out}"
+    );
     let text = fs::read_to_string(root.join("project-structure.toml")).unwrap();
-    assert!(text.contains("# mine") && text.contains("# keep") && text.contains("about = \"Docs.\""), "{text}");
+    assert!(
+        text.contains("# mine") && text.contains("# keep") && text.contains("about = \"Docs.\""),
+        "{text}"
+    );
     assert!(understood(&root));
 }
 
 #[test]
 fn claude_fixes_the_rest_and_may_change_only_that_file() {
     let (root, home) = repo("claude");
-    fs::write(root.join("project-structure.toml"), "[[entry]\npath = docs\n").unwrap();
+    fs::write(
+        root.join("project-structure.toml"),
+        "[[entry]\npath = docs\n",
+    )
+    .unwrap();
     let (ok, out) = doctor(&root, &home, &["--fix", "--agent"]);
     assert!(ok, "{out}");
     assert!(out.contains("refused") && out.contains("allowed"), "{out}");
-    assert_eq!(fs::read_to_string(root.join("README.md")).unwrap(), "# readme\n");
+    assert_eq!(
+        fs::read_to_string(root.join("README.md")).unwrap(),
+        "# readme\n"
+    );
     assert!(understood(&root));
     // A copy of the broken file is kept outside the repo.
     let backups = home.join(".local/share/zendo/backups");
@@ -102,13 +139,20 @@ fn without_fix_nothing_changes() {
     let (ok, out) = doctor(&root, &home, &[]);
     assert!(!ok);
     assert!(out.contains("zendo doctor --fix"), "{out}");
-    assert_eq!(fs::read_to_string(root.join("project-structure.toml")).unwrap(), "[[entry]\n");
+    assert_eq!(
+        fs::read_to_string(root.join("project-structure.toml")).unwrap(),
+        "[[entry]\n"
+    );
 }
 
 #[test]
 fn a_missing_file_is_created_from_project_structure_md() {
     let (root, home) = repo("create");
-    fs::write(root.join("project-structure.md"), "# Project directory structure\n\n- docs/: the docs\n").unwrap();
+    fs::write(
+        root.join("project-structure.md"),
+        "# Project directory structure\n\n- docs/: the docs\n",
+    )
+    .unwrap();
     let (ok, out) = doctor(&root, &home, &["--fix", "--agent"]);
     assert!(ok, "{out}");
     assert!(out.contains("created"), "{out}");
@@ -120,11 +164,21 @@ fn a_missing_file_is_created_from_project_structure_md() {
 #[test]
 fn fix_without_claude_does_not_call_the_agent() {
     let (root, home) = repo("no-claude");
-    fs::write(root.join("project-structure.toml"), "[[entry]\npath = docs\n").unwrap();
+    fs::write(
+        root.join("project-structure.toml"),
+        "[[entry]\npath = docs\n",
+    )
+    .unwrap();
     let (ok, out) = doctor(&root, &home, &["--fix"]);
     assert!(!ok, "{out}");
-    assert!(out.contains("zendo doctor --fix --agent") && !out.contains("is fixing the file"), "{out}");
-    assert_eq!(fs::read_to_string(root.join("project-structure.toml")).unwrap(), "[[entry]\npath = docs\n");
+    assert!(
+        out.contains("zendo doctor --fix --agent") && !out.contains("is fixing the file"),
+        "{out}"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("project-structure.toml")).unwrap(),
+        "[[entry]\npath = docs\n"
+    );
 }
 
 // CMD-14, LSP-9: `zendo doctor` without `--fix` creates and changes no file, and names `zendo doctor
@@ -141,8 +195,14 @@ fn doctor_writes_no_file() {
         assert!(!f.exists(), "{} · {out}", f.display());
     }
     assert!(out.contains("zendo doctor --fix"), "{out}");
-    assert!(out.contains("rust-analyzer: no choice for this repository yet"), "{out}");
-    assert_eq!(fs::read_to_string(home.join(".zendo/config.toml")).unwrap(), config);
+    assert!(
+        out.contains("rust-analyzer: no choice for this repository yet"),
+        "{out}"
+    );
+    assert_eq!(
+        fs::read_to_string(home.join(".zendo/config.toml")).unwrap(),
+        config
+    );
 }
 
 // CMD-15, STRUCT-16 to STRUCT-18, SESSIONS-22: `zendo doctor --fix` repairs the repository and the
@@ -158,12 +218,27 @@ fn doctor_fix_repairs_the_repository_and_the_machine() {
     for f in &files {
         assert!(f.exists(), "{} · {out}", f.display());
     }
-    assert!(out.contains("project-structure.toml") && out.contains("CLAUDE.md") && out.contains(".gitignore"), "{out}");
-    assert!(fs::read_to_string(&files[3]).unwrap().contains("MCP server `zendo`"));
-    let before: Vec<String> = files.iter().map(|f| fs::read_to_string(f).unwrap()).collect();
+    assert!(
+        out.contains("project-structure.toml")
+            && out.contains("CLAUDE.md")
+            && out.contains(".gitignore"),
+        "{out}"
+    );
+    assert!(
+        fs::read_to_string(&files[3])
+            .unwrap()
+            .contains("MCP server `zendo`")
+    );
+    let before: Vec<String> = files
+        .iter()
+        .map(|f| fs::read_to_string(f).unwrap())
+        .collect();
     let (ok, out) = doctor(&root, &home, &["--fix"]);
     assert!(ok, "{out}");
-    let after: Vec<String> = files.iter().map(|f| fs::read_to_string(f).unwrap()).collect();
+    let after: Vec<String> = files
+        .iter()
+        .map(|f| fs::read_to_string(f).unwrap())
+        .collect();
     assert_eq!(before, after, "a second run changes nothing");
 }
 
@@ -176,8 +251,16 @@ fn init_prepares_the_repository_only() {
     let (ok, out) = zendo(&root, &home, &["init"]);
     assert!(ok, "{out}");
     let files = zendo_files(&root, &home);
-    assert!(files[..3].iter().all(|f| f.exists()) && !files[3].exists(), "{out}");
-    assert!(out.contains("project-structure.toml") && out.contains("CLAUDE.md") && out.contains(".gitignore"), "{out}");
+    assert!(
+        files[..3].iter().all(|f| f.exists()) && !files[3].exists(),
+        "{out}"
+    );
+    assert!(
+        out.contains("project-structure.toml")
+            && out.contains("CLAUDE.md")
+            && out.contains(".gitignore"),
+        "{out}"
+    );
     assert!(setup_doctor::structure_problem(&root).is_none());
 }
 
@@ -190,8 +273,16 @@ fn init_without_a_terminal_prints_the_choice() {
     let config = fs::read_to_string(home.join(".zendo/config.toml")).unwrap();
     let (ok, out) = zendo(&root, &home, &["init"]);
     assert!(ok, "{out}");
-    assert!(out.contains("[lsp.rust]") && out.contains("on = [") && out.contains("No one can answer here"), "{out}");
-    assert_eq!(fs::read_to_string(home.join(".zendo/config.toml")).unwrap(), config);
+    assert!(
+        out.contains("[lsp.rust]")
+            && out.contains("on = [")
+            && out.contains("No one can answer here"),
+        "{out}"
+    );
+    assert_eq!(
+        fs::read_to_string(home.join(".zendo/config.toml")).unwrap(),
+        config
+    );
 }
 
 // LSP-8, LSP-12, PROFILE-2, PROFILE-23: `zendo init` reads the choice through the profile of the
@@ -203,12 +294,23 @@ fn init_reads_the_choice_through_the_profile_of_the_folder() {
     let main = fs::canonicalize(&root).unwrap();
     let config = home.join(".zendo/config.toml");
     let text = fs::read_to_string(&config).unwrap();
-    fs::write(&config, format!("{text}[profile_dirs]\n\"{}\" = \"work\"\n", main.display())).unwrap();
+    fs::write(
+        &config,
+        format!("{text}[profile_dirs]\n\"{}\" = \"work\"\n", main.display()),
+    )
+    .unwrap();
     fs::create_dir_all(home.join(".zendo/profiles")).unwrap();
-    fs::write(home.join(".zendo/profiles/work.toml"), format!("[lsp.rust]\noff = [\"{}\"]\n", main.display())).unwrap();
+    fs::write(
+        home.join(".zendo/profiles/work.toml"),
+        format!("[lsp.rust]\noff = [\"{}\"]\n", main.display()),
+    )
+    .unwrap();
     let (ok, out) = zendo(&root, &home, &["init"]);
     assert!(ok, "{out}");
-    assert!(!out.contains("[lsp.rust]") && !out.contains("no choice for this repository"), "{out}");
+    assert!(
+        !out.contains("[lsp.rust]") && !out.contains("no choice for this repository"),
+        "{out}"
+    );
 }
 
 // CMD-16, PROFILE-3, LSP-7: a profile of `[profile_dirs]` whose file is not there does not stop
@@ -220,12 +322,19 @@ fn init_goes_on_without_a_profile_that_is_not_there() {
     fs::write(root.join("Cargo.toml"), "[package]\n").unwrap();
     let main = fs::canonicalize(&root).unwrap();
     let config = home.join(".zendo/config.toml");
-    let text = format!("{}[profile_dirs]\n\"{}\" = \"gone\"\n", fs::read_to_string(&config).unwrap(), main.display());
+    let text = format!(
+        "{}[profile_dirs]\n\"{}\" = \"gone\"\n",
+        fs::read_to_string(&config).unwrap(),
+        main.display()
+    );
     fs::write(&config, &text).unwrap();
     let (ok, out) = zendo(&root, &home, &["init"]);
     assert!(ok, "{out}");
     assert!(root.join("project-structure.toml").exists(), "{out}");
-    assert!(out.contains("no profile `gone`") && out.contains("[lsp.rust]"), "{out}");
+    assert!(
+        out.contains("no profile `gone`") && out.contains("[lsp.rust]"),
+        "{out}"
+    );
     assert_eq!(fs::read_to_string(&config).unwrap(), text);
 }
 
@@ -241,8 +350,14 @@ fn init_outside_a_repository_fails() {
     let (ok, out) = zendo(&root, &home, &["init"]);
     assert!(!ok, "{out}");
     assert!(out.contains("not a git repository"), "{out}");
-    let written: Vec<PathBuf> = zendo_files(&root, &home).into_iter().filter(|f| f.exists()).collect();
-    assert!(written.is_empty(), "init writes no file: {written:?}\n{out}");
+    let written: Vec<PathBuf> = zendo_files(&root, &home)
+        .into_iter()
+        .filter(|f| f.exists())
+        .collect();
+    assert!(
+        written.is_empty(),
+        "init writes no file: {written:?}\n{out}"
+    );
 }
 
 // WRITE-17, ADR 0029, CMD-16: the command line takes the locks of the files of the user in the
@@ -254,9 +369,15 @@ fn init_waits_for_the_lock_of_the_runtime() {
     let held = atomic::lock(&home.join(".zendo/locks"), &root.join("CLAUDE.md")).unwrap();
     let (ok, out) = zendo(&root, &home, &["init"]);
     drop(held);
-    assert!(!ok && out.contains("cannot write") && out.contains("CLAUDE.md"), "{out}");
+    assert!(
+        !ok && out.contains("cannot write") && out.contains("CLAUDE.md"),
+        "{out}"
+    );
     assert!(!root.join("CLAUDE.md").exists(), "{out}");
-    assert!(root.join("project-structure.toml").exists(), "the other files are written: {out}");
+    assert!(
+        root.join("project-structure.toml").exists(),
+        "the other files are written: {out}"
+    );
 }
 
 // WRITE-5, ADR 0029, STRUCT-2: the fix of zendo goes in place into the structure file, so a second
@@ -265,12 +386,24 @@ fn init_waits_for_the_lock_of_the_runtime() {
 #[test]
 fn the_fix_of_zendo_keeps_the_identity_of_the_file() {
     let (root, home) = repo("quick-in-place");
-    let (file, link) = (root.join("project-structure.toml"), root.parent().unwrap().join("second.toml"));
-    fs::write(&file, "# mine\n[[entry]]\npath = \"./docs\"\ndescription = \"Docs.\"\n").unwrap();
+    let (file, link) = (
+        root.join("project-structure.toml"),
+        root.parent().unwrap().join("second.toml"),
+    );
+    fs::write(
+        &file,
+        "# mine\n[[entry]]\npath = \"./docs\"\ndescription = \"Docs.\"\n",
+    )
+    .unwrap();
     fs::hard_link(&file, &link).unwrap();
     let (ok, out) = doctor(&root, &home, &["--fix"]);
     assert!(ok && out.contains("zendo fixed"), "{out}");
-    assert!(fs::read_to_string(&link).unwrap().contains("about = \"Docs.\""), "the second link sees the fix: {out}");
+    assert!(
+        fs::read_to_string(&link)
+            .unwrap()
+            .contains("about = \"Docs.\""),
+        "the second link sees the fix: {out}"
+    );
 }
 
 // WRITE-23, WRITE-26, FAIL-6, FAIL-7, A3R-2: a write of the config stopped halfway and left the
@@ -286,8 +419,25 @@ fn doctor_names_a_left_backup_of_the_config() {
     fs::write(&backup, &whole).unwrap();
     let (ok, out) = doctor(&root, &home, &[]);
     assert!(!ok, "doctor fails: {out}");
-    let named = format!("{} holds the text of {}", backup.display(), config.display());
-    assert!(out.contains(&format!("zendo: {named}")), "the start names it: {out}");
-    assert!(out.lines().any(|l| l.contains("config") && l.contains(&named) && l.contains("then delete")), "the line config names it: {out}");
-    assert_eq!((fs::read_to_string(&config).unwrap(), fs::read_to_string(&backup).unwrap()), ("# mine\nwid".to_string(), whole));
+    let named = format!(
+        "{} holds the text of {}",
+        backup.display(),
+        config.display()
+    );
+    assert!(
+        out.contains(&format!("zendo: {named}")),
+        "the start names it: {out}"
+    );
+    assert!(
+        out.lines()
+            .any(|l| l.contains("config") && l.contains(&named) && l.contains("then delete")),
+        "the line config names it: {out}"
+    );
+    assert_eq!(
+        (
+            fs::read_to_string(&config).unwrap(),
+            fs::read_to_string(&backup).unwrap()
+        ),
+        ("# mine\nwid".to_string(), whole)
+    );
 }
