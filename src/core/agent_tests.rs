@@ -6,6 +6,7 @@ use crate::core::app::{ChatMsg, ComposerMsg, LinkMsg, Outgoing, RecapJob, ViewMs
 use crate::core::board_link::BOARD_REQUEST;
 use crate::core::terms_io::{TermCmd, choice};
 use crate::core::{app, hold, images, jobs, terms_io, transcript};
+use crate::session::TERMINALS;
 use crate::{agent, testing};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -404,9 +405,10 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
     );
 }
 
-// COMP-3, COMP-7, TERM-1, TERM-12, TERM-51: the choice of a terminal tells the root what to show
-// in the outs of the group, in their order: the terminal and then the command for it, the chat of
-// an agent session and then the full screen.
+// COMP-3, COMP-7, TERM-1, TERM-12, TERM-51, TERM-54: the choice of a terminal tells the root what
+// to show in the outs of the group, in their order: the terminal and then the command for it, the
+// chat of an agent session and then the full screen, and the line for the status bar when no new
+// terminal can open.
 #[test]
 fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
     let mut g = Agent::default();
@@ -424,6 +426,18 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
     let out = g.update(Msg::Terms(step), Instant::now());
     assert!(
         matches!(&out[..], [Out::ShowSession(1), Out::ThenFull(1)]),
+        "{out:?}"
+    );
+    for i in 1..TERMINALS {
+        let root = PathBuf::from("/repo");
+        g.update(
+            Msg::TermIo(terms_io::Msg::OpenShell { i, root }),
+            Instant::now(),
+        );
+    }
+    let out = g.update(Msg::Terms(choice::Msg::New), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::TermFlash(text)] if text == "all 4 [>] terminals are open"),
         "{out:?}"
     );
 }
