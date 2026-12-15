@@ -326,15 +326,6 @@ src/docs/tree/scan.rs
 src/docs/tree/sections.rs
 src/docs/tree/shown.rs
 src/docs/tree/worktree.rs
-src/keys/act_tests.rs
-src/keys/actions.rs
-src/keys/actions_later.rs
-src/keys/free.rs
-src/keys/free_tests.rs
-src/keys/key.rs
-src/keys/legacy.rs
-src/keys/mod.rs
-src/keys/mod_tests.rs
 src/keys/pane.rs
 src/keys/resolve.rs
 src/keys/seq.rs
@@ -588,7 +579,6 @@ src/setup/sync/mod_tests.rs
 src/setup/sync/pull.rs
 src/setup/sync/stage.rs
 src/setup/sync/syncer.rs
-src/tea_demo/runtime/watch_tests.rs
 src/telemetry/log.rs
 src/telemetry/log_tests.rs
 src/telemetry/mod.rs

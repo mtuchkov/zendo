@@ -5,10 +5,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The folders and files whose texts the user sees.
-const UI: [&str; 3] = [
+const UI: [&str; 5] = [
     "src/core",
     "src/keys/actions.rs",
+    "src/keys/actions_edit.rs",
     "src/keys/actions_later.rs",
+    "src/keys/actions_last.rs",
 ];
 
 /// The `.rs` files under `p`, without the unit tests.
