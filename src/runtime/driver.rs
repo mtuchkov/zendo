@@ -218,7 +218,7 @@ impl Driver {
     }
 
     pub fn on_agent(&mut self, event: Event) {
-        self.send(Msg::Agent(event));
+        self.send(Msg::agent(event));
     }
 
     /// A tick; what the find service has comes first, as the loop takes it. The events of the

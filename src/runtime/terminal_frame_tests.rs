@@ -57,7 +57,7 @@ async fn the_frame_after_messages_lays_its_rows_first() {
     let key = info::key(&app);
     app.agent.threads_mut().entry_in_test(&key).push(app::Item::Agent("An answer.".into()), at.instant);
     step::update(&mut app, Msg::Tick, at);
-    step::update(&mut app, Msg::Agent(agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
+    step::update(&mut app, Msg::agent(agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
     let (results, _answers) = mpsc::unbounded_channel();
     let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     let mut term = ratatui::Terminal::new(backend::TestBackend::new(120, 40)).expect("a terminal");

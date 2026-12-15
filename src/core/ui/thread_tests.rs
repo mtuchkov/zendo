@@ -179,7 +179,7 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
     };
     let before = state(&app);
     assert!(before.3.as_ref().is_some_and(|c| c.contains("ls -la")), "the cursor is in the block");
-    step::update(&mut app, app::Msg::Agent(crate_agent::Event::Text { key: k, text: " more".into() }), at);
+    step::update(&mut app, app::Msg::agent(crate_agent::Event::Text { key: k, text: " more".into() }), at);
     assert_eq!(state(&app), before, "the rows, the cursor, the selection and the block under the cursor stay");
     assert!(before.4.contains("ls -la"), "the row of the cursor has its text");
 }

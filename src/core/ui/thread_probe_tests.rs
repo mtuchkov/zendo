@@ -139,7 +139,7 @@ fn stream_into_a_long_message() -> Work {
     let k = info::key(&app);
     measure(&mut app, |app| {
         for c in 0..10 {
-            step::update(app, Msg::Agent(agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
+            step::update(app, Msg::agent(agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
             frame_draw(&mut term, app, at);
         }
     })
@@ -152,7 +152,7 @@ fn burst_into_a_long_message() -> Work {
     let k = info::key(&app);
     measure(&mut app, |app| {
         for c in 0..100 {
-            step::update(app, Msg::Agent(agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
+            step::update(app, Msg::agent(agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
         }
         frame_draw(&mut term, app, at);
     })
@@ -168,7 +168,7 @@ fn replay(n: usize) -> (Work, f64) {
     let all = measure(&mut app, |app| {
         for i in 0..n {
             let (user, text) = if i % 2 == 0 { (true, user_text(i)) } else { (false, agent_text(i)) };
-            step::update(app, Msg::Agent(agent::Event::Replay { key: key.clone(), user, text }), at);
+            step::update(app, Msg::agent(agent::Event::Replay { key: key.clone(), user, text }), at);
             if i % 256 == 255 || i + 1 == n {
                 frame_draw(&mut term, app, at);
                 worst = worst.max(batch.elapsed().as_secs_f64() * 1000.0);
@@ -198,7 +198,7 @@ fn count_all(app: &mut App, term: &mut ratatui::Terminal<TestBackend>, at: At, m
 /// An event of the agent in the thread `k`, with its draw.
 fn event(app: &mut App, term: &mut ratatui::Terminal<TestBackend>, e: agent::Event, at: At) -> Work {
     measure(app, |app| {
-        step::update(app, Msg::Agent(e), at);
+        step::update(app, Msg::agent(e), at);
         frame_draw(term, app, at);
     })
 }
@@ -226,7 +226,7 @@ fn first_steps(app: &mut App, term: &mut ratatui::Terminal<TestBackend>, at: At)
     });
     let second = measure(app, |app| draw(term, app, at));
     let chunk = measure(app, |app| {
-        step::update(app, Msg::Agent(agent::Event::Text { key: k.clone(), text: " more words".into() }), at);
+        step::update(app, Msg::agent(agent::Event::Text { key: k.clone(), text: " more words".into() }), at);
         frame_draw(term, app, at);
     });
     let typed = measure(app, |app| {

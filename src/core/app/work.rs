@@ -18,12 +18,12 @@ pub mod review;
 #[path = "work_title.rs"]
 mod title;
 
-pub(crate) use image_names::{name_image, on_image_event};
+pub(crate) use image_names::name_image;
 pub(crate) use meta::ask_for_meta;
 pub(crate) use meta::meta_said;
 pub(crate) use names::{name_at, named, names_said};
 pub(crate) use recap::{
-    job_ended, keep_recap, recap_asked, recap_at, recap_auto, recap_done, recap_tick, start_recap,
+    job_ended, keep_recap, recap_asked, recap_at, recap_auto, recap_tick, start_recap,
 };
 pub(crate) use review::reviews_said;
 pub use review::{
@@ -37,7 +37,7 @@ use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Mode, RecapJob, Task, chat, cmd, events,
     files_apply, fit, info, library, side_info, tree,
 };
-use crate::core::shared::RecapInput;
+use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::{agent, app, docs, jobs, recaps, ui, work};
 use crate::docs::delta;
 use crate::docs::tree::worktree;
@@ -46,8 +46,6 @@ use crate::text::decor::DeltaText;
 use chrono::Local;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-
-pub const RECAP_PREFIX: &str = "(recap) ";
 
 /// The text of the note on screen, with unsaved edits.
 pub fn note_text(app: &App, pass: app::Pass) -> Option<String> {

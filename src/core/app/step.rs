@@ -12,7 +12,7 @@ use crate::core::app::{
     music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree, undo,
     unhandled, upgrade, version, wake, watch_limit, work, write_large,
 };
-use crate::core::{docs, link_open as core_link_open, side, ui};
+use crate::core::{agent, docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
 use std::mem;
 
@@ -54,7 +54,8 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && mem::take(&mut app.unfit) {
         fit::fit(app, cmds);
     }
-    let before = matches!(msg, Msg::Agent(_)).then(|| ui::layout(app, Pass::Front));
+    let event = matches!(msg, Msg::AgentGroup(agent::Msg::Event(_)));
+    let before = event.then(|| ui::layout(app, Pass::Front));
     // Each group takes its messages and gives the others back.
     let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_));
     let rest = on_input(app, cmds, msg)
@@ -144,8 +145,6 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         }
         Msg::Resize { width, height } => (app.screen, app.sized) = (Size::new(width, height), true),
         Msg::Keyboard { legacy } => app.keys.legacy = legacy,
-        Msg::Agent(event) => events::on_agent(app, cmds, event),
-        Msg::QuestionNotSent { key, why } => events::question_not_sent(app, cmds, key, &why),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
         Msg::Clipboard {

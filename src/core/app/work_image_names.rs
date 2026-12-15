@@ -1,7 +1,7 @@
-//! The names of pasted images, joined with the app: a pasted image and the events of its
-//! throwaway session become messages of the agent group (CLAUDE-37 to CLAUDE-39).
-use super::{App, Cmd};
-use crate::agent::Event;
+//! The names of pasted images, joined with the app: a pasted image becomes a message of the agent
+//! group, which gives the events of its throwaway session to the image names (CLAUDE-37 to
+//! CLAUDE-39).
+use super::App;
 use crate::core::agent;
 use crate::core::app::{Commands, events};
 use crate::core::images::Msg as ImagesMsg;
@@ -24,32 +24,4 @@ pub(crate) fn name_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
             sessions,
         }),
     );
-}
-
-/// An event of a throwaway session that names an image.
-pub(crate) fn on_image_event(app: &mut App, cmds: &mut Commands, e: Event) {
-    match e {
-        Event::Text { key, text } => {
-            events::agent_msg(app, cmds, agent::Msg::Images(ImagesMsg::Text { key, text }))
-        }
-        Event::Permission { request, .. } => events::to_agent(
-            app,
-            cmds,
-            Cmd::Answer {
-                request,
-                option: None,
-            },
-        ),
-        Event::TurnEnd { key, .. } => events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Images(ImagesMsg::Ended { key, ok: true }),
-        ),
-        Event::Error { key: Some(key), .. } => events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Images(ImagesMsg::Ended { key, ok: false }),
-        ),
-        _ => {}
-    }
 }

@@ -302,3 +302,19 @@ fn the_end_of_a_turn_times_each_open_run() {
     let timed = items.iter().filter(|it| matches!(it, Item::Tools { took: Some(_), .. })).count();
     assert_eq!((timed, th.get("k").unwrap().items.open_tools().len()), (2, 0), "{items:?}");
 }
+
+// COMP-4, ACT-2, HANDOFF-6: the news of a thread whose late turn the chat ended tells that it is
+// late, until the end of that turn takes it back; the news of a busy thread is kept.
+#[test]
+fn the_news_of_a_dropped_turn_tells_that_it_is_late() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    let news = |th: &mut Threads| update(th, Msg::News { key: "k".into(), now: t0 });
+    assert!(news(&mut th).is_empty(), "no thread");
+    th.entry("k").busy = Some(t0);
+    assert!(news(&mut th).is_empty());
+    assert_eq!(th.get("k").unwrap().news, Some(t0));
+    update(&mut th, Msg::Late { key: "k".into(), now: t0 });
+    assert!(matches!(&news(&mut th)[..], [Out::Late(k)] if k == "k"));
+    update(&mut th, Msg::Undrop("k".into()));
+    assert!(news(&mut th).is_empty(), "the turn ended");
+}

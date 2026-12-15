@@ -65,7 +65,7 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
     // A thread that comes back from the agent: its items come in a burst, with no fit between.
     let key = info::key(&a);
     let at = clock::now();
-    (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
+    (0..1200).for_each(|i| a.send_at(Msg::agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
     let _ = draw(&mut a, 140, 40);
     a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
     let mut wrong = Vec::new();
@@ -147,7 +147,7 @@ fn a_frame_leaves_the_rows_of_the_transcript_of_the_model() {
     let _ = draw(&mut a, 140, 40);
     let key = info::key(&a);
     let at = clock::now();
-    (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
+    (0..1200).for_each(|i| a.send_at(Msg::agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
     a.send_at(Msg::Tick, at);
     let before = a.agent.view().rows(a.agent.threads()).len();
     let _ = loop_draw(&mut a, at, 140, 40);
@@ -171,7 +171,7 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
     for round in 0..6 {
         let _ = draw(&mut a, W2, 40);
         let at = clock::now();
-        (0..3).for_each(|i| a.send_at(Msg::Agent(Event::Text { key: key.clone(), text: format!("\n\nstreamed {round} {i} {}", "more ".repeat(30)) }), at));
+        (0..3).for_each(|i| a.send_at(Msg::agent(Event::Text { key: key.clone(), text: format!("\n\nstreamed {round} {i} {}", "more ".repeat(30)) }), at));
         let b = body_of(&a);
         let rows = body_rows(&loop_draw(&mut a, at, W2, 40), b);
         let k = rows.iter().position(|r| r.contains("paragraph")).expect("a row with text");
@@ -211,7 +211,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     let key = info::key(&a);
     let at = clock::now();
     let text = |i: usize| (0..3 + i % 7).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n");
-    (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { text(i) } }), at));
+    (0..1200).for_each(|i| a.send_at(Msg::agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { text(i) } }), at));
     draw(&mut a, 160, 40);
     a.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     (0..8).for_each(|_| act(&mut a, Pane::Transcript, "page_up"));
@@ -229,7 +229,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     for cycle in 0..60 {
         a.send(Msg::Tick);
         if cycle % 10 == 5 {
-            a.send(Msg::Agent(Event::Text { key: key.clone(), text: " more".into() }));
+            a.send(Msg::agent(Event::Text { key: key.clone(), text: " more".into() }));
         }
         draw(&mut a, 160, 40);
         if cursor(&a) != before {

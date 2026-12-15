@@ -1,9 +1,7 @@
 //! The one input of the core (chapter 2 of the zendo book): each event from outside is a message,
 //! a value that says what occurred, and each message goes into `update` (MSG-1, MSG-2, MSG-5).
 //! The runtime brings the time with the message; the core reads no clock (MSG-3).
-use super::{
-    Event, FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why,
-};
+use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::{
     agent, attention, background, base_pick, codex_trust, docs, fonts, link_open, lsp, music,
@@ -29,7 +27,6 @@ pub enum Msg {
     Keyboard {
         legacy: bool,
     },
-    Agent(Event),
     /// The poll of the services, until each of them is a subscription.
     Tick,
     /// The cache of the view has new highlight of code: the screen draws it (DOC-6).
@@ -52,12 +49,6 @@ pub enum Msg {
     /// runtime tells with it a failure that the user sees there, a command that ended by a defect
     /// of zendo and a watch that did not start (COMMAND-2, FAIL-1).
     Status(status::Msg),
-    /// The question of the thread `key` did not go to the agent: the write of a note that it
-    /// reads failed, for the reason `why`, which names the note (COMMAND-7).
-    QuestionNotSent {
-        key: String,
-        why: String,
-    },
     /// A message of the question of the limit of the watches, which the root passes on to the
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
@@ -84,7 +75,9 @@ pub enum Msg {
     /// the files of the `@` suggestions, the file of a chip, the files that a paste names, the
     /// news of the terminals: what is new in them, their screens, a program that did not start,
     /// and the news of the link: the light models, the check of the login, an answer of the light
-    /// model, and the news of the jobs: the input of a recap (COMP-6).
+    /// model, and the news of the jobs: the input of a recap (COMP-6); and the events of the agent
+    /// process and a question that did not go to the agent, as the write of a note that it reads
+    /// failed (COMMAND-7).
     AgentGroup(agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,

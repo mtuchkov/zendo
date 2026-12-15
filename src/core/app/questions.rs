@@ -2,7 +2,6 @@
 //! `enter`, or types an own answer; `esc` stops the turn and cancels the question
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11).
 use super::{App, Ask, Commands, Item, KeyEvent, SESSIONS, Thread, session_key};
-use crate::agent::Question;
 use crate::core::app::{attention, events, info};
 use crate::core::{agent, transcript};
 use crate::keys;
@@ -10,19 +9,13 @@ use crate::keys::QuestionAct;
 
 /// The agent asks: the question goes into its thread, and the user who does not see the
 /// session hears the bell and sees the blink (ACT-4, ACT-11).
-pub(crate) fn on_question(
-    app: &mut App,
-    cmds: &mut Commands,
-    key: String,
-    request: u64,
-    questions: Vec<Question>,
-) {
+pub(crate) fn on_question(app: &mut App, cmds: &mut Commands, key: String, ask: Box<Ask>) {
     events::agent_msg(
         app,
         cmds,
         agent::Msg::Transcript(transcript::Msg::Item {
             key: key.to_string(),
-            item: Item::Question(Box::new(Ask::new(request, questions))),
+            item: Item::Question(ask),
             now: app.now.instant,
         }),
     );

@@ -76,7 +76,7 @@ impl Services {
         let sink = self.sink.clone();
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
-                if sink.send(Msg::Agent(event)).is_err() {
+                if sink.send(Msg::agent(event)).is_err() {
                     break;
                 }
             }

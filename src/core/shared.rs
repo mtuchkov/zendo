@@ -12,6 +12,10 @@ pub const SESSIONS: usize = 5;
 /// The mark at the start of the label of a chip from the transcript.
 pub const CHAT_MARK: char = '↩';
 
+/// The start of the key of the throwaway session of a job of the agent: a recap, a review, a title
+/// and front matter, a name, a title of a float. Its events never reach the chat.
+pub const RECAP_PREFIX: &str = "(recap) ";
+
 /// The question about the changes of the work, when the user asks none.
 pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
 

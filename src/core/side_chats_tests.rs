@@ -389,3 +389,16 @@ fn a_failed_look_goes_to_the_parent_with_its_ticket() {
     let out = s.update(Msg::Told(Told::Failed { ticket: 3 }));
     assert!(matches!(&out[..], [Out::Failed { ticket: 3 }]), "{out:?}");
 }
+
+// COMP-4, ASIDE-2, ASIDE-4: an event of the agent is late for a side chat that the user closed,
+// and for no open side chat and no other thread.
+#[test]
+fn an_event_of_a_closed_side_chat_is_late() {
+    let mut s = SideChats::default();
+    let key = open(&mut s, 1).expect("a side chat");
+    let late = |s: &mut SideChats, key: &str| s.update(Msg::Late(key.to_string()));
+    assert!(late(&mut s, &key).is_empty(), "open");
+    assert!(late(&mut s, "(agent 0)").is_empty(), "no side chat");
+    s.update(Msg::Close(key.clone()));
+    assert!(matches!(&late(&mut s, &key)[..], [Out::Late(k)] if *k == key));
+}

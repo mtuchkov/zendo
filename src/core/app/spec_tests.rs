@@ -102,14 +102,11 @@ fn a_question_about_a_file_names_it_in_its_reads() {
         );
         let key = info::key(&app);
         step::run(&mut app, |app, cmds| {
-            events::on_agent(
-                app,
-                cmds,
-                agent::Event::TurnEnd {
-                    key,
-                    stop: "end_turn".into(),
-                },
-            )
+            let end = agent::Event::TurnEnd {
+                key,
+                stop: "end_turn".into(),
+            };
+            events::agent_msg(app, cmds, core_agent::Msg::Event(end))
         });
     }
 }

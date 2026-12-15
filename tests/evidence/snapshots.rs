@@ -105,7 +105,7 @@ async fn chat() {
     a.focus_on(Focus::Claude);
     agent_started(&mut a).await;
     let (thread, at) = (info::key(&a), a.now());
-    let replay = |user: bool, text: &str| Msg::Agent(zendo_agent::Event::Replay { key: thread.clone(), user, text: text.to_string() });
+    let replay = |user: bool, text: &str| Msg::agent(zendo_agent::Event::Replay { key: thread.clone(), user, text: text.to_string() });
     a.send_at(replay(true, "What does the note say?"), at);
     a.send_at(replay(false, "The note has **one paragraph**, a list of two items and a block of Rust code."), at);
     a.send_at(Msg::Tick, at);
@@ -140,7 +140,7 @@ async fn fork_blink() {
     a.switch_session(1);
     let at = a.now();
     let ended = zendo_agent::Event::TurnEnd { key: side_chats::fork_key(fork), stop: "end_turn".into() };
-    a.send_at(Msg::Agent(ended), at);
+    a.send_at(Msg::agent(ended), at);
     let half = app::At { instant: at.instant + Duration::from_millis(500), local: at.local };
     let hidden = frame_at(&mut a, half);
     a.switch_session(0);

@@ -14,7 +14,6 @@ impl Msg {
             Msg::Focus(_) => "Focus",
             Msg::Resize { .. } => "Resize",
             Msg::Keyboard { .. } => "Keyboard",
-            Msg::Agent(_) => "Agent",
             Msg::Tick => "Tick",
             Msg::Highlighted => "Highlighted",
             Msg::Drawn { .. } => "Drawn",
@@ -29,7 +28,6 @@ impl Msg {
             Msg::Wrote { .. } => "Wrote",
             Msg::Status(_) => "Status",
             Msg::WatchLimit(_) => "WatchLimit",
-            Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::WasRead { .. } => "WasRead",
             Msg::LinkOpen(_) => "LinkOpen",
@@ -58,7 +56,6 @@ impl Msg {
             | Msg::Focus(_)
             | Msg::Resize { .. }
             | Msg::Keyboard { .. }
-            | Msg::Agent(_)
             | Msg::Tick => self.kind(),
             Msg::Highlighted | Msg::Drawn { .. } | Msg::Frame => self.kind(),
         }

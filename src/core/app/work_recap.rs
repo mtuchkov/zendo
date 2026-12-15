@@ -201,11 +201,6 @@ pub(crate) fn keep_recap(
     info::flash(app, format!("recap ready: {title}"));
 }
 
-/// The turn of a job ended in the throwaway session `key`: the jobs give it back.
-pub(crate) fn recap_done(app: &mut App, cmds: &mut Commands, key: String) {
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Ended(key)));
-}
-
 /// The job of a throwaway session ended: its answer goes to the part that asked.
 pub(crate) fn job_ended(app: &mut App, cmds: &mut Commands, job: RecapJob) {
     if job.meta.is_some() {
