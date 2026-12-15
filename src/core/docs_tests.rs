@@ -341,9 +341,6 @@ fn the_group_says_when_the_undo_history_changes() {
     assert!(matches!(&d.update(gone("docs/a.md"), testing::now())[..], [Out::Logs]));
 }
 
-// COMP-5, COMP-6, WRITE-23, WRITE-20: the backups ask the runtime with a command of the group, the
-// answer of the runtime comes down to them in the news of the group; so do their question to the
-// light model that the root gives them, and its answer.
 // COMP-6, COMP-7, WRITE-26: a write that met a backup that waits is news of the writes; the group,
 // the nearest common parent, gives it to the backups, which look at the two files.
 #[test]
@@ -364,6 +361,9 @@ fn a_placed_note_goes_up_through_the_group() {
     assert!(matches!(&outs[..], [Out::Writes(writes::Out::Placed { asked: a, at: p })] if *a == asked && *p == placed), "{outs:?}");
 }
 
+// COMP-5, COMP-6, WRITE-23, WRITE-20: the backups ask the runtime with a command of the group, the
+// answer of the runtime comes down to them in the news of the group; so do their question to the
+// light model that the root gives them, and its answer.
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
     use crate::agent::api::Api;

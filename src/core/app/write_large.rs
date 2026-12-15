@@ -296,7 +296,7 @@ fn saved_words(
 /// The backup of a save waits: its question shows with the bytes and the hashes of the two files
 /// (WRITE-26, A6W-110).
 fn backup_waits(app: &mut App, cmds: &mut Commands, waiting: &Waiting) {
-    conflict::backup_found(app, cmds, waiting.path.clone(), waiting.found());
+    conflict::backup_found(app, cmds, waiting.path.clone(), waiting.versions());
 }
 
 fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {

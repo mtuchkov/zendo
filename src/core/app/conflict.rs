@@ -3,7 +3,7 @@
 //! while it shows.
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
-use crate::core::conflicts::{Found, Msg as ConflictsMsg, Side};
+use crate::core::conflicts::{Msg as ConflictsMsg, Side, Versions};
 use crate::core::{docs, status, ui, writes};
 use crate::docs::disk;
 use std::collections::BTreeMap;
@@ -14,8 +14,8 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
 
 /// What a save of a large document found at the file `path` and its backup that waits (WRITE-26,
 /// A6W-110).
-pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
-    conflicts_msg(app, cmds, ConflictsMsg::Waits { path, found });
+pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, versions: Versions) {
+    conflicts_msg(app, cmds, ConflictsMsg::Waits { path, versions });
 }
 
 /// A command of the backup of `path` failed. A keep that fails after the quit stayed for its text:

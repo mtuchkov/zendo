@@ -59,7 +59,8 @@ fn gate_started(gate: &str) {
 static WRITES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// The paths of the writes that a backup that waits stopped: a look of the backups finds the two
-/// files there, and no backup at another path.
+/// files there, and no backup at another path. Each test stops the writes of a name of its own
+/// (S76-13).
 static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// The answer of the fake disk to a look of the backups at `path` (WRITE-23, WRITE-26).

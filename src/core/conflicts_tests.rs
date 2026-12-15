@@ -302,7 +302,7 @@ fn the_question_of_a_stopped_write_says_so() {
     );
 }
 
-// FAIL-6: a failure of the runtime is told, and the backup still waits.
+// FAIL-6, COMP-3: a failure of the runtime is told, to the parent too, and the backup still waits.
 #[test]
 fn a_failure_is_told_and_the_backup_waits() {
     let mut c = kept();
@@ -312,7 +312,7 @@ fn a_failure_is_told_and_the_backup_waits() {
         found: Found::Failed("the disk is full".into()),
     }));
     assert!(
-        matches!(&outs[..], [Out::Flash(f)] if f.contains("a.md") && f.contains("the disk is full")),
+        matches!(&outs[..], [Out::Flash(f), Out::Failed(p)] if f.contains("a.md") && f.contains("the disk is full") && *p == path()),
         "{outs:?}"
     );
     assert!(c.holds(&path()));
@@ -320,7 +320,8 @@ fn a_failure_is_told_and_the_backup_waits() {
 }
 
 // WRITE-18, FAIL-6 (S74-1): a keep that fails holds the writes, says that the text is only in the
-// editor, marks it not saved, and the next write tries the keep again with its text.
+// editor, marks it not saved, tells the parent (COMP-3), and the next write tries the keep again
+// with its text.
 #[test]
 fn a_failed_keep_is_told_and_tried_again() {
     let mut c = Conflicts::default();
@@ -334,7 +335,7 @@ fn a_failed_keep_is_told_and_tried_again() {
         found: Found::Failed("Permission denied".into()),
     }));
     assert!(
-        matches!(&outs[..], [Out::Flash(f), Out::Unsaved(p)] if f.contains("only in the editor") && f.contains("Permission denied") && *p == path()),
+        matches!(&outs[..], [Out::Flash(f), Out::Unsaved(p), Out::Failed(q)] if f.contains("only in the editor") && f.contains("Permission denied") && *p == path() && *q == path()),
         "{outs:?}"
     );
     assert!(c.holds(&path()));

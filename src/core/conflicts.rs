@@ -193,7 +193,7 @@ pub enum Msg {
     Seen(BTreeMap<PathBuf, Stamp>),
     /// What a save of a large document found at the file `path` and its backup that waits
     /// (WRITE-26, A6W-110).
-    Waits { path: PathBuf, found: Found },
+    Waits { path: PathBuf, versions: Versions },
     /// A write of `path` met a backup that waits: its writes wait, and the backups look at the two
     /// files (WRITE-26).
     Look(PathBuf),
@@ -249,6 +249,8 @@ pub enum Out {
     Flash(String),
     /// The text of zendo of `path` is in no file: the editor keeps it as not saved (WRITE-3).
     Unsaved(PathBuf),
+    /// A command of the backup of `path` failed (WRITE-27); the parent tells it on (COMP-3).
+    Failed(PathBuf),
 }
 
 impl Conflicts {
@@ -278,9 +280,8 @@ impl Conflicts {
                 self.asked.insert(path.clone());
                 vec![Out::Ask(Cmd::Look { path: path.clone() }), Out::Hold(path)]
             }
-            Msg::Waits { path, found } | Msg::News(News::Found { path, found }) => {
-                self.found(path, found)
-            }
+            Msg::Waits { path, versions } => self.found(path, Found::Both(versions)),
+            Msg::News(News::Found { path, found }) => self.found(path, found),
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),
             Msg::Scroll { by, room } => self.scroll(by, room),

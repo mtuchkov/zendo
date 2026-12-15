@@ -1,10 +1,11 @@
 //! The action "explain the lost changes" of the question of a backup (WRITE-20): a button of the
 //! question asks the light model of Claude, off the loop, with a ticket (TICKET-1).
-use super::{App, Found, PathBuf, Pointed, Side, Target};
+use super::{App, PathBuf, Pointed, Side, Target};
 use crate::agent::api::Api;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, Under, conflict, step};
+use crate::core::conflicts::Found;
 use crate::core::conflicts::{Version, Versions};
 use crate::core::shared::At;
 use crate::core::{conflicts, docs, editor, link, ui};

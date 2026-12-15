@@ -93,8 +93,14 @@ impl Conflicts {
     /// The runtime failed. A keep that failed leaves the text of zendo in the editor alone: it is
     /// not saved, and the next write tries the keep again (S74-1). Else the question stays.
     fn failed(&mut self, path: PathBuf, why: &str) -> Vec<Out> {
-        let name = name(&path);
-        let Some(waiting) = self.waiting.get_mut(&path) else {
+        let mut outs = self.failure(&path, why);
+        outs.push(Out::Failed(path));
+        outs
+    }
+
+    fn failure(&mut self, path: &PathBuf, why: &str) -> Vec<Out> {
+        let name = name(path);
+        let Some(waiting) = self.waiting.get_mut(path) else {
             return vec![Out::Flash(format!("{name}: {why}"))];
         };
         waiting.chosen = None;
@@ -106,7 +112,7 @@ impl Conflicts {
             Out::Flash(format!(
                 "{name}: zendo could not keep its text in {name}~~ ({why}): the text is only in the editor, not saved; the next save tries again"
             )),
-            Out::Unsaved(path),
+            Out::Unsaved(path.clone()),
         ]
     }
 
