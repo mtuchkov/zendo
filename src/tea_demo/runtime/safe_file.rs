@@ -12,11 +12,11 @@ use sha2::{Digest, Sha256};
 
 use super::disk::{Disk, Taken, Written};
 use crate::tea_demo::core::file::{FileText, Hash, Stored};
-use std::thread;
 #[cfg(test)]
 use std::cell::RefCell;
 #[cfg(test)]
 use std::sync::mpsc::{Receiver, Sender};
+use std::thread;
 
 const LOCK_TRIES: u32 = 50;
 const LOCK_PAUSE: Duration = Duration::from_millis(20);
@@ -41,13 +41,19 @@ impl Bytes {
     /// For the core: what is not text shows as a mark, and the hash is of the bytes, so a write
     /// over this file names exactly this file as its base (WRITE-13).
     fn text(&self) -> FileText {
-        FileText { text: String::from_utf8_lossy(&self.0).into_owned(), hash: self.hash() }
+        FileText {
+            text: String::from_utf8_lossy(&self.0).into_owned(),
+            hash: self.hash(),
+        }
     }
 }
 
 impl SafeFile {
     pub fn new(path: PathBuf) -> Self {
-        Self { path, put: Box::new(write_synced) }
+        Self {
+            path,
+            put: Box::new(write_synced),
+        }
     }
 
     pub fn backup(&self) -> PathBuf {
@@ -58,7 +64,11 @@ impl SafeFile {
     /// own, because a lock on the file would have to create it. A lock that is held too long
     /// gives an error, not a wait without end.
     fn lock(&self) -> io::Result<File> {
-        let file = OpenOptions::new().create(true).truncate(false).write(true).open(with_suffix(&self.path, ".lock"))?;
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(with_suffix(&self.path, ".lock"))?;
         for _ in 0..LOCK_TRIES {
             match file.try_lock() {
                 Ok(()) => return Ok(file),
@@ -66,7 +76,10 @@ impl SafeFile {
                 Err(TryLockError::Error(error)) => return Err(error),
             }
         }
-        Err(io::Error::new(io::ErrorKind::WouldBlock, "a different program holds its lock"))
+        Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            "a different program holds its lock",
+        ))
     }
 
     fn current(&self) -> io::Result<Option<Bytes>> {
@@ -77,7 +90,8 @@ impl SafeFile {
     /// that cannot be read fails with its own name (FAIL-6).
     fn backup_text(&self) -> io::Result<Option<String>> {
         let backup = self.backup();
-        let bytes = found(fs::read(&backup)).map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", name(&backup))))?;
+        let bytes = found(fs::read(&backup))
+            .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", name(&backup))))?;
         Ok(bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
     }
 
@@ -93,11 +107,14 @@ impl SafeFile {
     /// (WRITE-5). A part of a backup is no version: it goes, so that it does not stop the next
     /// write (WRITE-26).
     fn back_up(&self, content: &[u8]) -> io::Result<()> {
-        let made = (self.put)(&self.backup(), content, Some(0o600)).and_then(|()| match fs::metadata(&self.path) {
-            Ok(file) => fs::set_permissions(self.backup(), file.permissions()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e),
-        });
+        let made =
+            (self.put)(&self.backup(), content, Some(0o600)).and_then(|()| {
+                match fs::metadata(&self.path) {
+                    Ok(file) => fs::set_permissions(self.backup(), file.permissions()),
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                    Err(e) => Err(e),
+                }
+            });
         if made.is_err() {
             let _ = fs::remove_file(self.backup());
         }
@@ -114,14 +131,23 @@ impl SafeFile {
     /// (WRITE-26). The next start shows its two versions as a conflict (WRITE-23), so the
     /// failure names the backup and that step (FAIL-6).
     fn waits(&self) -> io::Error {
-        io::Error::new(io::ErrorKind::AlreadyExists, format!("{} waits for a choice; start the demo again", name(&self.backup())))
+        io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!(
+                "{} waits for a choice; start the demo again",
+                name(&self.backup())
+            ),
+        )
     }
 
     /// For "keep mine" in a dialog that is old: the backup holds the version of a new conflict
     /// of a second demo. This demo still shows its own version, so the next step is in that
     /// demo, and not a new start, which would lose the version (FAIL-6).
     fn of_another_demo(&self) -> io::Error {
-        let other = format!("{} is the conflict of another demo; settle that one first", name(&self.backup()));
+        let other = format!(
+            "{} is the conflict of another demo; settle that one first",
+            name(&self.backup())
+        );
         io::Error::new(io::ErrorKind::AlreadyExists, other)
     }
 
@@ -131,7 +157,10 @@ impl SafeFile {
     /// not there goes again.
     fn undo(&self, old: Option<&Bytes>) -> io::Result<()> {
         let old = old.map(|bytes| bytes.0.as_slice());
-        if self.current().is_ok_and(|now| now.as_ref().map(|bytes| bytes.0.as_slice()) == old) {
+        if self
+            .current()
+            .is_ok_and(|now| now.as_ref().map(|bytes| bytes.0.as_slice()) == old)
+        {
             return Ok(());
         }
         match old {
@@ -143,7 +172,10 @@ impl SafeFile {
     /// Under the lock, so that a read never sees a write halfway.
     fn read_both(&self) -> io::Result<Stored> {
         let _lock = self.lock()?;
-        Ok(Stored { file: self.current()?.map(|bytes| bytes.text()), backup: self.backup_text()? })
+        Ok(Stored {
+            file: self.current()?.map(|bytes| bytes.text()),
+            backup: self.backup_text()?,
+        })
     }
 
     fn write_in_place(&self, text: &str, base: Option<Hash>) -> io::Result<Written> {
@@ -202,7 +234,9 @@ impl SafeFile {
 
     fn take_theirs(&self, mine: &str, base: Option<Hash>) -> io::Result<Taken> {
         let _lock = self.lock()?;
-        let file = self.current()?.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "it is gone"))?;
+        let file = self
+            .current()?
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "it is gone"))?;
         if Some(file.hash()) != base {
             return Ok(Taken::Changed(file.text()));
         }
@@ -216,7 +250,8 @@ impl SafeFile {
 
     /// FAIL-6: the message of a failure names the file.
     fn named<T>(&self, result: io::Result<T>) -> io::Result<T> {
-        result.map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", name(&self.path))))
+        result
+            .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", name(&self.path))))
     }
 }
 
@@ -290,7 +325,10 @@ fn write_synced(path: &Path, content: &[u8], mode: Option<u32>) -> io::Result<()
 
 /// The name of a file for a message: the user knows the folder.
 fn name(path: &Path) -> String {
-    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {

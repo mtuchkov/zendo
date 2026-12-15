@@ -40,17 +40,31 @@ fn the_source_follows_the_subscription() {
     let file = [Sub::Store(store::Sub::File)];
 
     sources.sync(&file);
-    wait_until("the source starts", || watch.starts.load(Ordering::SeqCst) == 1);
+    wait_until("the source starts", || {
+        watch.starts.load(Ordering::SeqCst) == 1
+    });
     // The test keeps a copy of the stop of the source, so that its thread runs on also when a
     // sync drops the stop; each thread of a source holds the watch while it runs.
     let first = sources.file.clone().expect("the runtime keeps the source");
     sources.sync(&file);
-    assert!(sources.file.is_some(), "the runtime keeps the source that stays");
-    assert_eq!(Arc::strong_count(&watch), 3, "no second source: the test, the sources and one thread of a source hold the watch");
+    assert!(
+        sources.file.is_some(),
+        "the runtime keeps the source that stays"
+    );
+    assert_eq!(
+        Arc::strong_count(&watch),
+        3,
+        "no second source: the test, the sources and one thread of a source hold the watch"
+    );
     drop(first);
 
     sources.sync(&[]);
-    wait_until("the source that is gone stops", || watch.ended.load(Ordering::SeqCst));
+    wait_until("the source that is gone stops", || {
+        watch.ended.load(Ordering::SeqCst)
+    });
     sources.sync(&file);
-    wait_until("a subscription that is back starts its source again", || watch.starts.load(Ordering::SeqCst) == 2);
+    wait_until(
+        "a subscription that is back starts its source again",
+        || watch.starts.load(Ordering::SeqCst) == 2,
+    );
 }

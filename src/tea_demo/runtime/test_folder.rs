@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
-use std::sync::{Mutex, PoisonError};
 
 /// The deadline of a wait of a test for another thread: far above its time, also on a loaded
 /// machine.
@@ -39,7 +39,12 @@ pub fn folder(name: &str) -> PathBuf {
     if !LOCKS.with_borrow(|locks| locks.contains_key(&dir)) {
         let name = lock_of(&dir);
         fs::create_dir_all(name.parent().unwrap()).unwrap();
-        let lock = OpenOptions::new().create(true).truncate(false).write(true).open(&name).unwrap();
+        let lock = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&name)
+            .unwrap();
         if lock.try_lock().is_err() {
             wait_for(&lock, name);
         }
@@ -71,7 +76,10 @@ fn checkout() -> u64 {
 /// The lock file of the folder `dir`, in the folder of the locks of the checkout.
 fn lock_of(dir: &Path) -> PathBuf {
     let locks = env::temp_dir().join(format!("zendo-test-locks-{:016x}", checkout()));
-    locks.join(format!("{:016x}.lock", BuildHasherDefault::<DefaultHasher>::default().hash_one(dir)))
+    locks.join(format!(
+        "{:016x}.lock",
+        BuildHasherDefault::<DefaultHasher>::default().hash_one(dir)
+    ))
 }
 
 #[cfg(test)]

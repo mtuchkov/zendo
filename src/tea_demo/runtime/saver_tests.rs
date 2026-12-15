@@ -55,7 +55,10 @@ fn the_exit_tries_a_failed_write_once_more() {
     assert!(saver.start(now));
     saver.done();
     saver.note(Some(1), now);
-    assert!(saver.is_idle(), "the failed version does not go again on its own");
+    assert!(
+        saver.is_idle(),
+        "the failed version does not go again on its own"
+    );
     saver.hurry(now);
     assert!(saver.start(now), "the exit tries again");
     saver.done();

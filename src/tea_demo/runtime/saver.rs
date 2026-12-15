@@ -17,7 +17,13 @@ pub struct Saver {
 
 impl Saver {
     pub fn new(debounce: Duration) -> Self {
-        Self { debounce, seen: 0, unsaved: false, due: None, running: false }
+        Self {
+            debounce,
+            seen: 0,
+            unsaved: false,
+            due: None,
+            running: false,
+        }
     }
 
     /// A new version waits for the debounce; ten changes in a row give one write. A version
