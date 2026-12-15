@@ -1,7 +1,8 @@
-//! The names of pasted images as a component (COMP-1, COMP-4; docs/zendo/chat.md): the chip of an
-//! image says `Image #n` until the name model names the image, through the API of the agent or in
-//! a throwaway session; then it says `Image: <name>` (CLAUDE-37 to CLAUDE-39, NAMES-15). The
-//! question is in no thread. The parent sends the questions and labels the chip (COMP-7).
+//! The names of pasted images as a component (COMP-1, COMP-4; docs/zendo/chat-attachments.md): the
+//! chip of an image says `Image #n` until the name model names the image, through the API of the
+//! agent or in a throwaway session; then it says `Image: <name>` (CLAUDE-37 to CLAUDE-39,
+//! NAMES-15). The question is in no thread. The parent sends the questions and labels the chip
+//! (COMP-7).
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::iter;

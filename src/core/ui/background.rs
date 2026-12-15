@@ -1,6 +1,6 @@
 //! The background line above the chat input: the background processes draw it, with a `×` to stop
-//! each, and under `⏷` the list of all of them (VIEW-1; docs/zendo/background.md: BG-1, BG-3,
-//! BG-8, BG-11, BG-12).
+//! each, and under `⏷` the list of all of them (VIEW-1; docs/zendo/background.md: BG-1, BG-3;
+//! docs/zendo/background-line.md: BG-8, BG-11, BG-12).
 use super::{App, Cache, Frame, Rect, Style, Theme};
 use crate::core::app::side_info;
 

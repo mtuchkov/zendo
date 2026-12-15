@@ -7,7 +7,8 @@ sources:
   - "ADR 0018: CrowdStrike Falcon killed zendo and its zsh on 2026-11-18."
   - "ADR 0010 (the light model through the API) and ADR 0016 (the background processes from the process tree), which this record changes in part."
   - "../../zendo/session-names/session-names-api.md (NAMES-15, NAMES-16, NAMES-20, NAMES-22)"
-  - "../../zendo/background.md (BG-10, BG-13, BG-14)"
+  - "../../zendo/background.md (BG-10)"
+  - "../../zendo/background-tree.md (BG-13, BG-14)"
   - "../../zendo/cli/cli.md (CMD-4, CMD-20)"
 ---
 

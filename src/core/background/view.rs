@@ -1,6 +1,6 @@
 //! The view of the background processes (VIEW-1): the background line above the chat input, with
 //! a `×` to stop each process, and under `⏷` the list of all of them (docs/zendo/background.md:
-//! BG-1, BG-3, BG-8, BG-11, BG-12).
+//! BG-1, BG-3; docs/zendo/background-line.md: BG-8, BG-11, BG-12).
 use super::{Background, Bg, ran, since};
 use crate::procs;
 use ratatui::Frame;

@@ -2,12 +2,7 @@
 # count: a new gap fails the check, and a closed gap fails it until its number here goes down.
 
 # Documents of docs/zendo and docs/milestones with more than 1,000 words after the front matter.
-documents_over_limit = 16
+documents_over_limit = 0
 
 # Requirement rows whose text does not start with the word of their pattern.
-patterns_wrong = 2
-
-# Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
-[numbers]
-documents_over_limit = { reason = "documents that wait for a split by topic or by level of detail", issue = 238 }
-patterns_wrong = { reason = "requirement rows that wait for the word of their pattern", issue = 238 }
+patterns_wrong = 0

@@ -7,7 +7,7 @@ sources:
   - "The user, 2026-11-17: a name shall not change while its session runs; use the AI API directly in place of agent sessions, since only one word comes back; the API depends on the configured agent, Claude or Codex; fall back to a session without a key; consider the sign-in of the `ant` CLI; Anthropic encourages local development with the Agent SDK and `claude -p`."
   - "Claude Code docs, headless mode: `claude -p` on subscription plans draws from the Agent SDK credit of the plan (since 2026-06-15)."
   - "../../zendo/session-names/session-names-api.md (NAMES-15 to NAMES-21)"
-  - "../../zendo/chat.md (CLAUDE-37 to CLAUDE-39)"
+  - "../../zendo/chat-attachments.md (CLAUDE-37 to CLAUDE-39)"
   - "ADR 0001 (Claude through ACP)"
   - "Claude Platform docs, CLI authentication and scripting: scripts may call the API with the token of `ant auth print-credentials --access-token`."
   - "Claude Code docs, legal and compliance (2026-02): OAuth tokens of Claude Free, Pro and Max plans are not for third-party tools."
