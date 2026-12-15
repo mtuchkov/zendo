@@ -3,14 +3,14 @@
 
 use crate::common;
 use common::claude::{mock_claude, mock_claude_thinking};
-use common::waits::WITHIN;
 use common::rekey::{App, app_with, open_float, press, take_until};
+use common::waits::WITHIN;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::fs;
 use std::time::Instant;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::rekey;
 use zendo::keys::{KeySeq, Pane};
-use std::fs;
 
 /// The light model of the key hints at the mock: `haiku` with low effort (REKEY-6).
 fn key(s: &str) -> KeySeq {
@@ -23,17 +23,35 @@ fn key(s: &str) -> KeySeq {
 fn a_clash_asks_the_model_with_low_effort_and_the_keymap() {
     let (root, mut a) = app_with("hints-ask");
     let cli = mock_claude(&root.join(".claude-mock"), "alt-y\nalt-u");
-    a.send(Msg::ApiFound { names: None, hints: Some(cli.api("haiku")) });
+    a.send(Msg::ApiFound {
+        names: None,
+        hints: Some(cli.api("haiku")),
+    });
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     assert!(!a.rekey.float().unwrap().from_model(), "the rules first");
-    take_until(&mut a, "the model answers", |a| a.rekey.float().is_some_and(|f| f.from_model()));
-    assert_eq!(a.rekey.float().unwrap().suggestions(), &[key("alt-y"), key("alt-u")]);
+    take_until(&mut a, "the model answers", |a| {
+        a.rekey.float().is_some_and(|f| f.from_model())
+    });
+    assert_eq!(
+        a.rekey.float().unwrap().suggestions(),
+        &[key("alt-y"), key("alt-u")]
+    );
     let asked = cli.asked();
     assert_eq!(asked.len(), 1);
-    assert!(asked[0].args.contains("--model claude-haiku-5-5") && asked[0].args.contains("--effort low"), "{}", asked[0].args);
+    assert!(
+        asked[0].args.contains("--model claude-haiku-5-5")
+            && asked[0].args.contains("--effort low"),
+        "{}",
+        asked[0].args
+    );
     let prompt = asked[0].prompt();
-    assert!(prompt.contains("toggle_tree") && prompt.contains("[read]") && prompt.contains("next_pane = tab"), "{prompt}");
+    assert!(
+        prompt.contains("toggle_tree")
+            && prompt.contains("[read]")
+            && prompt.contains("next_pane = tab"),
+        "{prompt}"
+    );
 }
 
 /// REKEY-4: the user sets a key while the model thinks, without a wait. The model answers only
@@ -43,7 +61,10 @@ fn a_clash_asks_the_model_with_low_effort_and_the_keymap() {
 fn the_user_presses_keys_while_the_model_thinks() {
     let (root, mut a) = app_with("hints-wait");
     let cli = mock_claude_thinking(&root.join(".claude-mock"), "alt-y");
-    a.send(Msg::ApiFound { names: None, hints: Some(cli.api("haiku")) });
+    a.send(Msg::ApiFound {
+        names: None,
+        hints: Some(cli.api("haiku")),
+    });
     open_float(&mut a);
     let start = Instant::now();
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
@@ -58,14 +79,33 @@ fn the_user_presses_keys_while_the_model_thinks() {
 /// `tab` in the float asks the model; the test keeps the question and gives its answer itself:
 /// the generation of the question.
 fn tab_asks(a: &mut App) -> u64 {
-    let asked = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)), a.now());
-    asked.iter().find_map(|c| if let Cmd::Rekey { ask: rekey::Cmd::Ask { generation, .. }, .. } = c { Some(*generation) } else { None }).expect("a question to the model")
+    let asked = a.commands_of(
+        Msg::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)),
+        a.now(),
+    );
+    asked
+        .iter()
+        .find_map(|c| {
+            if let Cmd::Rekey {
+                ask: rekey::Cmd::Ask { generation, .. },
+                ..
+            } = c
+            {
+                Some(*generation)
+            } else {
+                None
+            }
+        })
+        .expect("a question to the model")
 }
 
 /// The answer of the model to the question of generation `g`, as the runtime gives it: no text
 /// after an error.
 fn answer(a: &mut App, g: u64, result: Result<&str, &str>) {
-    a.send(Msg::Rekey(rekey::Msg::Answer { generation: g, text: result.ok().map(str::to_string) }));
+    a.send(Msg::Rekey(rekey::Msg::Answer {
+        generation: g,
+        text: result.ok().map(str::to_string),
+    }));
 }
 
 /// REKEY-5: an answer that comes after the float closed changes nothing, also in the next float.
@@ -73,16 +113,25 @@ fn answer(a: &mut App, g: u64, result: Result<&str, &str>) {
 fn a_late_answer_does_not_change_the_float() {
     let (root, mut a) = app_with("hints-late");
     let cli = mock_claude(&root.join(".claude-mock"), "alt-y");
-    a.send(Msg::ApiFound { names: None, hints: Some(cli.api("haiku")) });
+    a.send(Msg::ApiFound {
+        names: None,
+        hints: Some(cli.api("haiku")),
+    });
     open_float(&mut a);
     let g = tab_asks(&mut a);
     // While the float is open, the answer of its question shows.
     answer(&mut a, g, Ok("alt-u"));
-    assert!(a.rekey.float().unwrap().from_model(), "the answer of the open float shows");
+    assert!(
+        a.rekey.float().unwrap().from_model(),
+        "the answer of the open float shows"
+    );
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     open_float(&mut a);
     answer(&mut a, g, Ok("alt-y"));
-    assert!(!a.rekey.float().unwrap().from_model(), "the old answer went");
+    assert!(
+        !a.rekey.float().unwrap().from_model(),
+        "the old answer went"
+    );
     assert!(a.rekey.float().unwrap().suggestions().is_empty());
 }
 
@@ -91,10 +140,15 @@ fn a_late_answer_does_not_change_the_float() {
 fn a_suggestion_that_clashes_is_not_shown() {
     let (root, mut a) = app_with("hints-check");
     let cli = mock_claude(&root.join(".claude-mock"), "x, tab, `alt-y`");
-    a.send(Msg::ApiFound { names: None, hints: Some(cli.api("haiku")) });
+    a.send(Msg::ApiFound {
+        names: None,
+        hints: Some(cli.api("haiku")),
+    });
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-    take_until(&mut a, "the model answers", |a| a.rekey.float().is_some_and(|f| f.from_model()));
+    take_until(&mut a, "the model answers", |a| {
+        a.rekey.float().is_some_and(|f| f.from_model())
+    });
     assert_eq!(a.rekey.float().unwrap().suggestions(), &[key("alt-y")]);
 }
 
@@ -103,7 +157,10 @@ fn a_suggestion_that_clashes_is_not_shown() {
 fn without_the_model_the_rules_stay() {
     let (root, mut a) = app_with("hints-down");
     let cli = mock_claude(&root.join(".claude-mock"), "alt-y");
-    a.send(Msg::ApiFound { names: None, hints: Some(cli.api("haiku")) });
+    a.send(Msg::ApiFound {
+        names: None,
+        hints: Some(cli.api("haiku")),
+    });
     open_float(&mut a);
     let g = tab_asks(&mut a);
     let rules = a.rekey.float().unwrap().suggestions().to_vec();
@@ -111,7 +168,13 @@ fn without_the_model_the_rules_stay() {
     answer(&mut a, g, Err("down"));
     assert_eq!(a.rekey.float().unwrap().suggestions(), rules.as_slice());
     assert!(a.status.view().said.is_none(), "{:?}", a.status.view().said);
-    a.send(Msg::ApiFound { names: None, hints: None });
+    a.send(Msg::ApiFound {
+        names: None,
+        hints: None,
+    });
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
-    assert!(!a.rekey.float().unwrap().suggestions().is_empty(), "the rules without an API");
+    assert!(
+        !a.rekey.float().unwrap().suggestions().is_empty(),
+        "the rules without an API"
+    );
 }

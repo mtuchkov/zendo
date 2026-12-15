@@ -4,23 +4,23 @@
 
 use crate::common;
 use common::claude::{mock_claude, mock_claude_with};
-use common::{app, ctrl, draw, key, repo, typ, until};
 use common::waits::{looked_again, over, tick_until, within_three_runs_async};
+use common::{app, ctrl, draw, key, repo, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
-use std::time::{Duration, Instant};
-use zendo::core::app::{Focus, Item, LinkMsg, info, session_key};
-use zendo::runtime::Driver as App;
-use zendo::session::Command;
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::{agent, app as core_app};
-use zendo::core::app::work::names;
-use zendo::core::names::STEP_TIME;
+use std::time::{Duration, Instant};
 #[cfg(unix)]
 use zendo::core::app::chat;
+use zendo::core::app::work::names;
+use zendo::core::app::{Focus, Item, LinkMsg, info, session_key};
+use zendo::core::names::STEP_TIME;
+use zendo::core::{agent, app as core_app};
+use zendo::runtime::Driver as App;
+use zendo::session::Command;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {
@@ -31,13 +31,21 @@ async fn ask(a: &mut App, n: usize, q: &str) {
     typ(a, q);
     key(a, KeyCode::Enter);
     let key = session_key(n);
-    until(a, "the end of the turn with an answer", |a| a.agent.threads().get(&key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(a, "the end of the turn with an answer", |a| {
+        a.agent.threads().get(&key).is_some_and(|t| {
+            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+        })
+    })
+    .await;
 }
 
 /// One question in agent session `n`, and the name that comes after its answer.
 async fn named(a: &mut App, n: usize) -> String {
     ask(a, n, "first question").await;
-    until(a, "the name of the session", |a| names::session_name(a, n).is_some()).await;
+    until(a, "the name of the session", |a| {
+        names::session_name(a, n).is_some()
+    })
+    .await;
     names::session_name(a, n).unwrap()
 }
 
@@ -45,9 +53,18 @@ async fn named(a: &mut App, n: usize) -> String {
 /// of the chat.
 fn buttons(a: &mut App, w: u16) -> String {
     let screen = draw(a, w, 30);
-    let first = screen.iter().position(|r| r.contains(" F6")).unwrap_or_else(|| panic!("no buttons: {screen:#?}"));
-    let header = screen.iter().position(|r| r.contains("CLAUDE") || r.contains("AGENT")).unwrap_or_else(|| panic!("no header: {screen:#?}"));
-    assert!(first < header, "the buttons are above the header: {screen:#?}");
+    let first = screen
+        .iter()
+        .position(|r| r.contains(" F6"))
+        .unwrap_or_else(|| panic!("no buttons: {screen:#?}"));
+    let header = screen
+        .iter()
+        .position(|r| r.contains("CLAUDE") || r.contains("AGENT"))
+        .unwrap_or_else(|| panic!("no header: {screen:#?}"));
+    assert!(
+        first < header,
+        "the buttons are above the header: {screen:#?}"
+    );
     screen[first..header].join("\n")
 }
 
@@ -69,18 +86,45 @@ async fn the_first_agent_message_names_the_session() {
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
     typ(&mut a, "a slow question");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the name of the session", |a| names::session_name(a, 0).is_some()).await;
+    until(&mut a, "the name of the session", |a| {
+        names::session_name(a, 0).is_some()
+    })
+    .await;
     assert_eq!(names::session_name(&a, 0).as_deref(), Some("mock"));
     let t = &a.agent.threads()[&session_key(0)];
     assert!(t.busy.is_some(), "the turn still runs");
-    assert!(t.items.iter().any(|i| matches!(i, Item::Agent(_))), "after the first agent message");
+    assert!(
+        t.items.iter().any(|i| matches!(i, Item::Agent(_))),
+        "after the first agent message"
+    );
     let screen = draw(&mut a, 220, 30);
-    let row = screen.iter().position(|r| r.contains("F6 mock")).unwrap_or_else(|| panic!("{screen:#?}"));
-    assert!(screen[row].contains("F7") && screen[row].contains("F10"), "one row: {}", screen[row]);
-    assert!(screen[row + 1].contains("CLAUDE") || screen[row + 1].contains("AGENT"), "above the header: {screen:#?}");
-    assert!(screen.iter().any(|r| r.trim_end().ends_with("F5")), "the F5 button has no name: {screen:#?}");
-    let users: Vec<&Item> = a.agent.threads()[&session_key(0)].items.iter().filter(|i| matches!(i, Item::User(_))).collect();
-    assert_eq!(users.len(), 1, "the question for the name is not in the thread: {users:?}");
+    let row = screen
+        .iter()
+        .position(|r| r.contains("F6 mock"))
+        .unwrap_or_else(|| panic!("{screen:#?}"));
+    assert!(
+        screen[row].contains("F7") && screen[row].contains("F10"),
+        "one row: {}",
+        screen[row]
+    );
+    assert!(
+        screen[row + 1].contains("CLAUDE") || screen[row + 1].contains("AGENT"),
+        "above the header: {screen:#?}"
+    );
+    assert!(
+        screen.iter().any(|r| r.trim_end().ends_with("F5")),
+        "the F5 button has no name: {screen:#?}"
+    );
+    let users: Vec<&Item> = a.agent.threads()[&session_key(0)]
+        .items
+        .iter()
+        .filter(|i| matches!(i, Item::User(_)))
+        .collect();
+    assert_eq!(
+        users.len(),
+        1,
+        "the question for the name is not in the thread: {users:?}"
+    );
     done(&root, &mut a);
 }
 
@@ -99,7 +143,11 @@ async fn a_named_session_keeps_its_name() {
     // a turn.
     a.tick();
     a.pass(STEP_TIME);
-    assert_eq!(a.agent.names().asked(&id).map(|c| c.size), first, "no more questions for a name");
+    assert_eq!(
+        a.agent.names().asked(&id).map(|c| c.size),
+        first,
+        "no more questions for a name"
+    );
     assert_eq!(names::session_name(&a, 0).as_deref(), Some("mock"));
     assert!(buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
@@ -145,17 +193,33 @@ async fn a_new_thread_clears_the_name() {
 }
 
 fn mock_cli() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
+    Command {
+        program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(),
+        args: vec!["--resume".into()],
+        claude: true,
+        codex: None,
+    }
 }
 
 /// Agent session 1 with a name, and its Claude Code session running on the full screen.
 async fn named_in_claude_code(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = App::new(core_app::Config { programs: core_app::Programs { handoff: Some(mock_cli()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(core_app::Config {
+        programs: core_app::Programs {
+            handoff: Some(mock_cli()),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
     named(&mut a, 0).await;
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    tick_until(&mut a, "the first tick of Claude Code", |a| a.terminal_printed(0).lines().any(|line| line.trim_end() == "tick 1"));
+    tick_until(&mut a, "the first tick of Claude Code", |a| {
+        a.terminal_printed(0)
+            .lines()
+            .any(|line| line.trim_end() == "tick 1")
+    });
     (root, a)
 }
 
@@ -178,7 +242,9 @@ async fn clears_the_name(run: usize) -> Result<(), String> {
     // ctrl-l: the mock command line reports the start of a session after `/clear`.
     let from = Instant::now();
     a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
-    tick_until(&mut a, "the name goes away", |a| names::session_name(a, 0).is_none());
+    tick_until(&mut a, "the name goes away", |a| {
+        names::session_name(a, 0).is_none()
+    });
     let took = from.elapsed();
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
@@ -202,7 +268,11 @@ async fn the_bottom_line_shows_the_name() {
 /// True when the buttons of the agent sessions stand on the right edge, one under the other, with
 /// their keys alone, as the terminal buttons.
 fn on_the_side(screen: &[String]) -> bool {
-    let row = |k: &str| screen.iter().position(|r| r.trim_end().ends_with(&format!(" {k}")));
+    let row = |k: &str| {
+        screen
+            .iter()
+            .position(|r| r.trim_end().ends_with(&format!(" {k}")))
+    };
     matches!((row("F6"), row("F10")), (Some(a), Some(b)) if b == a + 8)
 }
 
@@ -229,15 +299,26 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
     };
     let mut a = with_chat(100);
     let wide = buttons(&mut a, 220);
-    assert!(!wide.contains('\n') && wide.contains("F6 abcdefghijk0") && wide.contains("F10 abcdefghijk4"), "one row: {wide}");
+    assert!(
+        !wide.contains('\n')
+            && wide.contains("F6 abcdefghijk0")
+            && wide.contains("F10 abcdefghijk4"),
+        "one row: {wide}"
+    );
     a.stop_all();
     let mut a = with_chat(60);
     let narrow = buttons(&mut a, 160);
-    assert!(narrow.contains("F6 abc") && !narrow.contains("abcdefghijk0") && narrow.contains("F10 abc"), "shorter: {narrow}");
+    assert!(
+        narrow.contains("F6 abc") && !narrow.contains("abcdefghijk0") && narrow.contains("F10 abc"),
+        "shorter: {narrow}"
+    );
     a.stop_all();
     let mut a = with_chat(40);
     let screen = draw(&mut a, 160, 30);
-    assert!(on_the_side(&screen) && !screen.join("\n").contains("F6 abc"), "on the side: {screen:#?}");
+    assert!(
+        on_the_side(&screen) && !screen.join("\n").contains("F6 abc"),
+        "on the side: {screen:#?}"
+    );
     done(&root, &mut a);
 }
 
@@ -247,18 +328,39 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     let root = repo("names-terminal", &[("README.txt", "no notes\n")]);
-    let mut a = App::new(core_app::Config { programs: core_app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(core_app::Config {
+        programs: core_app::Programs {
+            shell: Some("/bin/sh".into()),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
     a.open_panel();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
-    assert!(a.agent.cli().pane().is_some(), "the terminal is in the chat pane");
+    assert!(
+        a.agent.cli().pane().is_some(),
+        "the terminal is in the chat pane"
+    );
     let screen = draw(&mut a, 160, 30);
     assert!(!on_the_side(&screen), "not on the side: {screen:#?}");
-    let row = screen.iter().position(|r| r.contains(" F6 ") && r.contains(" F10 "));
+    let row = screen
+        .iter()
+        .position(|r| r.contains(" F6 ") && r.contains(" F10 "));
     let head = screen.iter().position(|r| r.contains("full screen"));
-    assert!(matches!((row, head), (Some(r), Some(h)) if r < h), "one row above the terminal: {screen:#?}");
-    let f5 = screen.iter().position(|r| r.trim_end().ends_with(" F5")).unwrap();
-    assert!(!screen[..f5].iter().any(|r| r.trim_end().ends_with("────")), "no line above the terminal buttons: {screen:#?}");
+    assert!(
+        matches!((row, head), (Some(r), Some(h)) if r < h),
+        "one row above the terminal: {screen:#?}"
+    );
+    let f5 = screen
+        .iter()
+        .position(|r| r.trim_end().ends_with(" F5"))
+        .unwrap();
+    assert!(
+        !screen[..f5].iter().any(|r| r.trim_end().ends_with("────")),
+        "no line above the terminal buttons: {screen:#?}"
+    );
     done(&root, &mut a);
 }
 
@@ -269,8 +371,11 @@ fn button_bg(a: &mut App, key: &str) -> Color {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer();
     let at = (0..30u16).rev().find_map(|y| {
-        let row: String = (0..160u16).map(|x| buf[(x, y)].symbol().to_string()).collect();
-        row.rfind(&format!(" {key}")).map(|i| (row[..i].chars().count() as u16, y))
+        let row: String = (0..160u16)
+            .map(|x| buf[(x, y)].symbol().to_string())
+            .collect();
+        row.rfind(&format!(" {key}"))
+            .map(|i| (row[..i].chars().count() as u16, y))
     });
     let (x, y) = at.unwrap_or_else(|| panic!("no button {key}"));
     buf[(x, y)].bg
@@ -282,22 +387,47 @@ fn button_bg(a: &mut App, key: &str) -> Color {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     let root = repo("names-active-terminal", &[("README.txt", "no notes\n")]);
-    let mut a = App::new(core_app::Config { programs: core_app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(core_app::Config {
+        programs: core_app::Programs {
+            shell: Some("/bin/sh".into()),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
     a.open_panel();
     a.focus_on(Focus::Note);
     let t = *info::theme(&a);
-    assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active: still the third accent");
+    assert_eq!(
+        button_bg(&mut a, "F6"),
+        t.acc3,
+        "session 0 is active: still the third accent"
+    );
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
-    assert!(a.agent.cli().pane().is_some(), "the terminal is in the chat pane");
+    assert!(
+        a.agent.cli().pane().is_some(),
+        "the terminal is in the chat pane"
+    );
     assert_eq!(button_bg(&mut a, "F5"), t.acc, "the terminal is active");
-    assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 has the third accent");
+    assert_eq!(
+        button_bg(&mut a, "F6"),
+        t.acc3,
+        "session 0 has the third accent"
+    );
     for k in ["F7", "F8", "F9", "F10"] {
         assert_eq!(button_bg(&mut a, k), t.acc2, "{k} is not active");
     }
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
-    assert!(a.agent.cli().pane().is_none(), "the terminal left the chat pane");
-    assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active again: still the third accent");
+    assert!(
+        a.agent.cli().pane().is_none(),
+        "the terminal left the chat pane"
+    );
+    assert_eq!(
+        button_bg(&mut a, "F6"),
+        t.acc3,
+        "session 0 is active again: still the third accent"
+    );
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     done(&root, &mut a);
 }
@@ -310,7 +440,9 @@ async fn a_light_model_names_the_session() {
     let mut a = app(&root);
     a.agent_msg(agent::Msg::Link(LinkMsg::NameModel(Some("light".into()))));
     assert_eq!(named(&mut a, 0).await, "light");
-    a.agent_msg(agent::Msg::Link(LinkMsg::NameModel(Some("no-such-model".into()))));
+    a.agent_msg(agent::Msg::Link(LinkMsg::NameModel(Some(
+        "no-such-model".into(),
+    ))));
     assert_eq!(named(&mut a, 1).await, "mock");
     done(&root, &mut a);
 }
@@ -328,9 +460,16 @@ async fn claude_p_names_a_claude_session() {
     assert_eq!(named(&mut a, 0).await, "hooks");
     let asked = cli.asked();
     assert_eq!(asked.len(), 1, "{asked:#?}");
-    assert!(asked[0].args.contains("--model claude-haiku-5-5"), "{}", asked[0].args);
+    assert!(
+        asked[0].args.contains("--model claude-haiku-5-5"),
+        "{}",
+        asked[0].args
+    );
     let prompt = asked[0].prompt();
-    assert!(prompt.starts_with("Name this conversation") && prompt.contains("first question"), "{prompt}");
+    assert!(
+        prompt.starts_with("Name this conversation") && prompt.contains("first question"),
+        "{prompt}"
+    );
     assert!(buttons(&mut a, 220).contains("F6 hooks"));
     done(&root, &mut a);
 }
@@ -349,11 +488,17 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let png = root.join("paste.png");
     fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
     a.step(|app, cmds| chat::attach_pasted_image(app, cmds, png));
-    until(&mut a, "the text in the chat input", |a| info::composer(a).input().text().contains("login form")).await;
+    until(&mut a, "the text in the chat input", |a| {
+        info::composer(a).input().text().contains("login form")
+    })
+    .await;
     assert_eq!(info::composer(&a).input().text(), "⟦Image: login form⟧ ");
     let asked = cli.asked();
     let source = &asked[0].message["message"]["content"][0]["source"];
-    assert_eq!((source["media_type"].as_str(), source["data"].as_str()), (Some("image/png"), Some("iVBORw==")));
+    assert_eq!(
+        (source["media_type"].as_str(), source["data"].as_str()),
+        (Some("image/png"), Some("iVBORw=="))
+    );
     assert!(a.agent.link().image_names().idle(), "no throwaway session");
     done(&root, &mut a);
 }
@@ -368,14 +513,30 @@ async fn an_error_of_the_light_model_shows_once() {
     let mut a = app(&root);
     a.agent_msg(agent::Msg::Link(LinkMsg::Api(Some(cli.api("haiku")))));
     ask(&mut a, 0, "first question").await;
-    until(&mut a, "the error of the light model", |a| a.status.view().said.is_some_and(|f| f.contains("claude: Not logged in"))).await;
+    until(&mut a, "the error of the light model", |a| {
+        a.status
+            .view()
+            .said
+            .is_some_and(|f| f.contains("claude: Not logged in"))
+    })
+    .await;
     assert_eq!(names::session_name(&a, 0), None);
     // An hour passes: the message of the status bar is over.
     a.pass(Duration::from_secs(3600));
-    assert!(a.status.view().said.is_none(), "the flash is over, and no other waits");
+    assert!(
+        a.status.view().said.is_none(),
+        "the flash is over, and no other waits"
+    );
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     // The second question got its answer, an error again.
-    until(&mut a, "the answer of the second question", |a| cli.asked().len() >= 2 && a.agent.link().api_asks().is_empty()).await;
-    assert!(a.status.view().said.is_none(), "the error shows once: {:?}", a.status.view().said);
+    until(&mut a, "the answer of the second question", |a| {
+        cli.asked().len() >= 2 && a.agent.link().api_asks().is_empty()
+    })
+    .await;
+    assert!(
+        a.status.view().said.is_none(),
+        "the error shows once: {:?}",
+        a.status.view().said
+    );
     done(&root, &mut a);
 }
