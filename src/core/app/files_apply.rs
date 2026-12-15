@@ -215,6 +215,12 @@ pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refus
     let why = match refusal {
         Refusal::Exists => return undo_move(app, cmds, &op, "a file with that name exists".to_string()),
         Refusal::Failed(error) => error,
+        // The core asks the backups to look at the two files, so that the question shows
+        // (WRITE-26, WRITE-23).
+        Refusal::Waits { path, why } => {
+            super::conflict::look(app, cmds, path);
+            why
+        }
     };
     let text = match &op {
         FileOp::Delete { .. } => format!("delete failed: {why}"),

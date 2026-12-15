@@ -34,4 +34,10 @@ pub enum Refusal {
     /// A file with the name of the target is there.
     Exists,
     Failed(String),
+    /// The backup of `path`, the file or the name that a move takes, waits for the choice of the
+    /// user: neither file changes, and `why` names the backup and the step (WRITE-26, S73-1).
+    Waits {
+        path: PathBuf,
+        why: String,
+    },
 }

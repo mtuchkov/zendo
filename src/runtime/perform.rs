@@ -115,8 +115,8 @@ fn note_followed(context: &Context, asked: &Path) -> Vec<Msg> {
 /// A change of a file of the user: a move, a copy, a delete, after a backup that waits.
 fn file(context: &Context, op: FileOp) -> Vec<Msg> {
     let real = files::in_place(context, op.clone());
-    if let Some(answers) = super::perform_backup::file_op_waits(context, &op, &real) {
-        return answers;
+    if let Some(refused) = super::perform_backup::file_op_waits(&op, &real) {
+        return vec![refused];
     }
     let result = files::file_op(&context.locks, &real);
     // The commands that wait in the queue still name the file as it was: they go to the

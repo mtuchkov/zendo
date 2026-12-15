@@ -173,9 +173,9 @@ fn file_op(context: &Context, op: app::FileOp) -> Vec<Msg> {
     perform(Cmd::File(op), context)
 }
 
-// WRITE-26, WRITE-23, FAIL-7 (S73-1): a move or a delete of a file whose backup waits changes
-// neither file: the refusal names the backup and the step, and the core gets the two versions, so
-// that the question of the backup shows.
+// WRITE-26, WRITE-23, FAIL-7 (S73-1), COMP-6: a move or a delete of a file whose backup waits
+// changes neither file: the one answer is the refusal, which names the backup, the step and the
+// path whose backup waits; the core asks for the look itself.
 #[test]
 fn a_move_or_a_delete_waits_for_the_backup() {
     use crate::core::app::{FileOp, Refusal};
@@ -192,7 +192,7 @@ fn a_move_or_a_delete_waits_for_the_backup() {
     ] {
         let answers = file_op(&context, op);
         assert!(
-            matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Conflicts(conflicts::News::Found { found: Found::Both(_), .. }))] if why.contains("a.md~~") && why.contains("open a.md")),
+            matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Waits { path: p, why }), .. }] if why.contains("a.md~~") && why.contains("open a.md") && *p == path),
             "{answers:?}"
         );
         assert_eq!(
@@ -206,8 +206,9 @@ fn a_move_or_a_delete_waits_for_the_backup() {
     }
 }
 
-// WRITE-23 (S73-1): a new file with the name of a backup that waits with no file is not made: the
-// core gets the backup as a version, and the question of the recovery shows.
+// WRITE-23 (S73-1), COMP-6: a new file with the name of a backup that waits with no file is not
+// made: the refusal names the path, and the look of the core gets the backup as a version, so the
+// question of the recovery shows.
 #[test]
 fn a_new_file_over_an_orphan_backup_asks_for_it() {
     use crate::core::app::{FileOp, Refusal};
@@ -222,15 +223,19 @@ fn a_new_file_over_an_orphan_backup_asks_for_it() {
             template: None,
         },
     );
+    assert!(
+        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Waits { path: p, .. }), .. }] if *p == path),
+        "{answers:?}"
+    );
+    assert!(!path.exists());
     let both = Found::Both(Versions {
         file: Version::Missing,
         backup: text("before\n"),
     });
-    assert!(
-        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(_)), .. }, Msg::Docs(docs::News::Conflicts(conflicts::News::Found { found, .. }))] if *found == both),
-        "{answers:?}"
+    assert_eq!(
+        found(&context, BackupCmd::Look { path: path.clone() }),
+        both
     );
-    assert!(!path.exists());
 }
 
 // WRITE-19, WRITE-30 (S74-13, m15): a keep over a backup that is there writes nothing and tells
@@ -256,8 +261,9 @@ fn a_keep_over_a_backup_tells_it() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "older\n");
 }
 
-// WRITE-23, WRITE-26 (S73-9): a move onto the name of a file whose backup waits with no file is
-// refused as a new file of that name is: the moved note stays, and the question shows.
+// WRITE-23, WRITE-26 (S73-9), COMP-6: a move onto the name of a file whose backup waits with no
+// file is refused as a new file of that name is: the moved note stays, and the refusal names the
+// target, whose look shows the question.
 #[test]
 fn a_move_onto_an_orphan_backup_waits_for_it() {
     use crate::core::app::{FileOp, Refusal};
@@ -272,12 +278,8 @@ fn a_move_onto_an_orphan_backup_waits_for_it() {
             done: Some("renamed"),
         },
     );
-    let both = Found::Both(Versions {
-        file: Version::Missing,
-        backup: text("before\n"),
-    });
     assert!(
-        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Conflicts(conflicts::News::Found { path: p, found }))] if why.contains("b.md~~") && *p == target && *found == both),
+        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Waits { path: p, why }), .. }] if why.contains("b.md~~") && *p == target),
         "{answers:?}"
     );
     assert!(path.exists() && !target.exists());

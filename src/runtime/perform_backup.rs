@@ -124,13 +124,9 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
 }
 
 /// A move, a delete or a new file of a file whose backup waits changes neither file: the refusal
-/// names the backup and the step, and the core gets the two files, so that the question shows
-/// (WRITE-26, WRITE-23, S73-1). None when no backup waits.
-pub(super) fn file_op_waits(
-    context: &Context,
-    op: &app::FileOp,
-    real: &app::FileOp,
-) -> Option<Vec<Msg>> {
+/// names the backup, the step and the path, whose look the core asks for (WRITE-26, WRITE-23,
+/// S73-1, COMP-6). None when no backup waits.
+pub(super) fn file_op_waits(op: &app::FileOp, real: &app::FileOp) -> Option<Msg> {
     use crate::core::app::{FileOp, Refusal};
     let paths = match real {
         FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
@@ -141,12 +137,11 @@ pub(super) fn file_op_waits(
     let (path, why) = paths
         .into_iter()
         .find_map(|path| atomic::backup_waits(&path).map(|why| (path, why)))?;
-    let mut answers = vec![Msg::FileDone {
+    let why = why.to_string();
+    Some(Msg::FileDone {
         op: op.clone(),
-        result: Err(Refusal::Failed(why.to_string())),
-    }];
-    answers.extend(reconcile(context, Cmd::Look { path }));
-    Some(answers)
+        result: Err(Refusal::Waits { path, why }),
+    })
 }
 
 /// The answer to a write of `path` over a backup that waits, which the writes get: the backups

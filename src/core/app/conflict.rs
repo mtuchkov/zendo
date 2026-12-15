@@ -160,6 +160,12 @@ pub(crate) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     conflicts_msg(app, cmds, ConflictsMsg::Show(path));
 }
 
+/// A file operation met the backup of `path` that waits: the backups look at the two files, and
+/// the writes of the file wait (WRITE-26, WRITE-23, S73-1).
+pub(crate) fn look(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+    conflicts_msg(app, cmds, ConflictsMsg::Look(path));
+}
+
 /// A move, a rename or a delete of a file whose backup waits does not go: the status bar says
 /// why, and the question shows again (WRITE-26, S74-7).
 pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {

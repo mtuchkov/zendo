@@ -983,3 +983,34 @@ fn a_long_path_before_chinese_text_starts_on_the_row_of_the_name() {
         "{rows:#?}"
     );
 }
+
+// COMP-6, WRITE-26, WRITE-23 (S73-1, S73-9): the runtime refuses a delete of a file whose backup
+// waits with the path of the backup; the core asks the backups to look at the two files, and the
+// status bar says why.
+#[test]
+fn a_refusal_for_a_backup_that_waits_asks_for_its_look() {
+    use crate::core::app::{FileOp, Refusal};
+    let mut app = tests::app();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let why = "a.md~~ waits: open a.md to choose".to_string();
+    let refused = Msg::FileDone {
+        op: FileOp::Delete { path: path.clone() },
+        result: Err(Refusal::Waits {
+            path: path.clone(),
+            why,
+        }),
+    };
+    let commands = step::update(&mut app, refused, testing::now());
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Look { path: p })) if *p == path
+        )),
+        "{commands:?}"
+    );
+    let said = app.status.view().said.unwrap_or_default();
+    assert!(
+        said.contains("delete failed") && said.contains("a.md~~"),
+        "{said}"
+    );
+}
