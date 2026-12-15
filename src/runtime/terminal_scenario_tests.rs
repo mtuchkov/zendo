@@ -489,10 +489,13 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 /// subscription to the look that a `LookAtDisk` asked for, as the first full step of the start
 /// asks, tells its fact once, whichever of the two looks first.
 ///
-/// The count assumes that two looks with different texts give different facts. It fails where
-/// two looks differ only in a part that the fact does not show: the same number with other
-/// `sessions`, other `exist` paths that are all there, or another `root`. The record then has
-/// fewer facts than looks, and the check names it.
+/// The count assumes that two looks with different texts have different numbers: the fake `look`
+/// of these scenarios answers with a fact that holds only the number of its look. It fails where
+/// two looks have the same number and differ in their text, such as a `LookAtDisk` that names only
+/// the unknown branches and a subscription of the same number that names all of them. The record
+/// then has fewer facts than looks: the assert of the events fails with the updates, and
+/// `start_answered` never holds, so the wait of the start ends with "the start settles" and the
+/// record.
 fn looks_of(did: &[Did]) -> usize {
     let subs = did.iter().filter_map(|did| {
         if let Did::Subs(subs) = did {
