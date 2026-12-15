@@ -96,6 +96,25 @@ fn button(keys: &mut dyn Write, (x, y): (usize, usize), ctrl: bool, down: bool) 
 
 /// The bytes of keys. The program takes the keys in their order: a test waits only for what a
 /// key shows.
+/// The chat on, the input, a question with the open document, and the answer of the mock agent.
+fn ask_with_the_open_document(keys: &mut dyn Write, screen: &Mutex<vt100::Parser>) {
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    write(keys, b"c");
+    until("the input of the chat has the keys", screen, || shows("CHAT"));
+    write(keys, b"\t");
+    until("the transcript has the keys", screen, || shows("TRANSCRIPT"));
+    write(keys, b"i");
+    until("the input has the keys", screen, || shows("CHAT") && !shows("TRANSCRIPT"));
+    // The open document goes with the question: `down` to the chat tools, `space` selects it, and
+    // `k` goes back to the input (TOOLS-4, TOOLS-6, TOOLS-8).
+    write(keys, b"\x1b[B");
+    write(keys, b" ");
+    until("the tool is selected", screen, || shows("[x] open document"));
+    write(keys, b"k");
+    write(keys, b"hello there\r");
+    until("the turn ends", screen, || shows("the faq") && shows("Done."));
+}
+
 fn write(keys: &mut dyn Write, bytes: &[u8]) {
     keys.write_all(bytes).unwrap();
     keys.flush().unwrap();
@@ -112,21 +131,7 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     let (mut child, mut keys, screen) = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the note of the start shows", &screen, || shows("first line"));
-    // The chat on, the input, a question, and the answer of the mock agent.
-    write(&mut keys, b"c");
-    until("the input of the chat has the keys", &screen, || shows("CHAT"));
-    write(&mut keys, b"\t");
-    until("the transcript has the keys", &screen, || shows("TRANSCRIPT"));
-    write(&mut keys, b"i");
-    until("the input has the keys", &screen, || shows("CHAT") && !shows("TRANSCRIPT"));
-    // The open document goes with the question: `down` to the chat tools, `space` selects it, and
-    // `k` goes back to the input (TOOLS-4, TOOLS-6, TOOLS-8).
-    write(&mut keys, b"\x1b[B");
-    write(&mut keys, b" ");
-    until("the tool is selected", &screen, || shows("[x] open document"));
-    write(&mut keys, b"k");
-    write(&mut keys, b"hello there\r");
-    until("the turn ends", &screen, || shows("the faq") && shows("Done."));
+    ask_with_the_open_document(&mut keys, &screen);
     let opened = || fs::read_to_string(dir.join("opened")).unwrap_or_default();
     let (docs, faq) = (cell(&screen, "the docs", 2), cell(&screen, "the faq", 2));
     // Each press comes while the input has the keys (badge `CHAT`): the badge of the transcript
