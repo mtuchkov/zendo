@@ -588,16 +588,6 @@ src/setup/sync/mod_tests.rs
 src/setup/sync/pull.rs
 src/setup/sync/stage.rs
 src/setup/sync/syncer.rs
-src/tea_demo/core/status_bar/mod.rs
-src/tea_demo/core/status_bar/mod_tests.rs
-src/tea_demo/core/status_bar/view.rs
-src/tea_demo/core/store/mod.rs
-src/tea_demo/core/store/mod_tests.rs
-src/tea_demo/core/store/update.rs
-src/tea_demo/core/ui.rs
-src/tea_demo/core/ui_tests.rs
-src/tea_demo/runtime/budget.rs
-src/tea_demo/runtime/executor.rs
 src/tea_demo/runtime/frames.rs
 src/tea_demo/runtime/frames_tests.rs
 src/tea_demo/runtime/hit_map.rs

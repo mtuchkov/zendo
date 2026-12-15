@@ -24,22 +24,38 @@ pub struct Ui<M> {
 
 impl<M: 'static> Ui<M> {
     pub fn new(area: Rect) -> Self {
-        Self { buffer: Buffer::empty(area), hits: Vec::new() }
+        Self {
+            buffer: Buffer::empty(area),
+            hits: Vec::new(),
+        }
     }
 
     pub fn on_click(&mut self, area: Rect, click: impl Fn(Position) -> M + 'static) {
-        self.hits.push(Hit { area, click: Box::new(click) });
+        self.hits.push(Hit {
+            area,
+            click: Box::new(click),
+        });
     }
 
     /// A child draws into the same frame, after what is drawn already, and names its own
     /// messages. `wrap` makes a message of this level from each of them.
-    pub fn child<C: 'static>(&mut self, wrap: impl Fn(C) -> M + Clone + 'static, draw: impl FnOnce(&mut Ui<C>)) {
-        let mut child = Ui { buffer: take(&mut self.buffer), hits: Vec::new() };
+    pub fn child<C: 'static>(
+        &mut self,
+        wrap: impl Fn(C) -> M + Clone + 'static,
+        draw: impl FnOnce(&mut Ui<C>),
+    ) {
+        let mut child = Ui {
+            buffer: take(&mut self.buffer),
+            hits: Vec::new(),
+        };
         draw(&mut child);
         self.buffer = child.buffer;
         self.hits.extend(child.hits.into_iter().map(|hit| {
             let wrap = wrap.clone();
-            Hit { area: hit.area, click: Box::new(move |at| wrap((hit.click)(at))) }
+            Hit {
+                area: hit.area,
+                click: Box::new(move |at| wrap((hit.click)(at))),
+            }
         }));
     }
 }

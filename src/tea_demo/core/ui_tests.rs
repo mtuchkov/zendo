@@ -23,8 +23,17 @@ fn a_child_draws_with_its_own_messages() {
             child.on_click(Rect::new(2, 1, 4, 1), |at| (7, at));
         },
     );
-    assert_eq!(ui.buffer[(2, 1)].symbol(), "t", "the child drew into the frame of its parent");
-    let [below, top] = &ui.hits[..] else { panic!("two hits") };
+    assert_eq!(
+        ui.buffer[(2, 1)].symbol(),
+        "t",
+        "the child drew into the frame of its parent"
+    );
+    let [below, top] = &ui.hits[..] else {
+        panic!("two hits")
+    };
     assert_eq!((below.click)(Position::ORIGIN), Parent::Own);
-    assert_eq!((top.area, (top.click)(Position::new(1, 0))), (Rect::new(2, 1, 4, 1), Parent::Child(7, Position::new(1, 0))));
+    assert_eq!(
+        (top.area, (top.click)(Position::new(1, 0))),
+        (Rect::new(2, 1, 4, 1), Parent::Child(7, Position::new(1, 0)))
+    );
 }

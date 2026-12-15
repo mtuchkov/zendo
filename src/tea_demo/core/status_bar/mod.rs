@@ -66,7 +66,11 @@ impl StatusBar {
 
     /// One wait for each notice, from the moment it comes to the front.
     fn wait_if(&self, at_the_front: bool) -> Vec<Cmd> {
-        if at_the_front { vec![Cmd::Wait(NOTICE_TIME)] } else { Vec::new() }
+        if at_the_front {
+            vec![Cmd::Wait(NOTICE_TIME)]
+        } else {
+            Vec::new()
+        }
     }
 }
 

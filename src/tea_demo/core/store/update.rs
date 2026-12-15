@@ -17,7 +17,13 @@ fn fact<T>(out: Out<T>) -> Effects<T> {
 impl Store {
     /// The store and its first read of the file (CORE-7).
     pub fn init() -> (Self, Vec<Cmd>) {
-        let mut store = Self { version: 0, written: 0, base: None, disk: Latest::new(None), state: State::Loading };
+        let mut store = Self {
+            version: 0,
+            written: 0,
+            base: None,
+            disk: Latest::new(None),
+            state: State::Loading,
+        };
         let first = store.read();
         (store, vec![first])
     }
@@ -28,7 +34,11 @@ impl Store {
 
     /// The file is watched once the first read told what it holds (SUB-1).
     pub fn subscriptions(&self) -> Vec<Sub> {
-        if self.state == State::Loading { Vec::new() } else { vec![Sub::File] }
+        if self.state == State::Loading {
+            Vec::new()
+        } else {
+            vec![Sub::File]
+        }
     }
 
     /// The version to write and the base of the write, or `None` when nothing may be written now
@@ -86,7 +96,13 @@ impl Store {
                     return (reread, self.block().1);
                 }
                 self.state = State::Conflict { mine };
-                (reread, vec![Out::Conflict { mine_valid, disk_valid: Some(disk_valid) }])
+                (
+                    reread,
+                    vec![Out::Conflict {
+                        mine_valid,
+                        disk_valid: Some(disk_valid),
+                    }],
+                )
             }
             Msg::Changed if self.state == State::Loading => nothing(),
             Msg::Changed => (vec![self.read()], Vec::new()),
@@ -102,8 +118,14 @@ impl Store {
                 }
                 nothing()
             }
-            Msg::KeepMine => self.choose(|mine, disk| Resolution::KeepMine { text: mine.to_owned(), base: disk }),
-            Msg::TakeDisk => self.choose(|mine, disk| Resolution::TakeDisk { mine: mine.to_owned(), base: disk }),
+            Msg::KeepMine => self.choose(|mine, disk| Resolution::KeepMine {
+                text: mine.to_owned(),
+                base: disk,
+            }),
+            Msg::TakeDisk => self.choose(|mine, disk| Resolution::TakeDisk {
+                mine: mine.to_owned(),
+                base: disk,
+            }),
         }
     }
 
@@ -112,7 +134,10 @@ impl Store {
     /// knows, and the disk does nothing to a different one (WRITE-10, WRITE-19).
     fn choose<T>(&self, resolution: impl Fn(&str, Option<Hash>) -> Resolution) -> Effects<T> {
         match &self.state {
-            State::Conflict { mine } => (vec![Cmd::Resolve(resolution(mine, *self.disk.value()))], Vec::new()),
+            State::Conflict { mine } => (
+                vec![Cmd::Resolve(resolution(mine, *self.disk.value()))],
+                Vec::new(),
+            ),
             _ => nothing(),
         }
     }
@@ -139,9 +164,16 @@ impl Store {
 
     /// The answer to the latest read tells what the disk holds; a read that failed tells nothing
     /// new. What that means for the model depends on the state.
-    fn answer_read<T>(&mut self, ticket: Ticket, result: Result<Stored, String>, parse: Parse<T>) -> Effects<T> {
+    fn answer_read<T>(
+        &mut self,
+        ticket: Ticket,
+        result: Result<Stored, String>,
+        parse: Parse<T>,
+    ) -> Effects<T> {
         let known = *self.disk.value();
-        let found = result.as_ref().map_or(known, |stored| stored.file.as_ref().map(|f| f.hash));
+        let found = result
+            .as_ref()
+            .map_or(known, |stored| stored.file.as_ref().map(|f| f.hash));
         if !self.disk.resolve(ticket, found) {
             return nothing();
         }
@@ -163,21 +195,44 @@ impl Store {
                 self.state = State::Unread;
                 fact(Out::ReadFailed(error))
             }
-            Ok(Stored { file, backup: Some(mine) }) => {
+            Ok(Stored {
+                file,
+                backup: Some(mine),
+            }) => {
                 self.base = file.as_ref().map(|f| f.hash);
                 let disk = file.map(|f| parse(&f.text));
                 let ours = parse(&mine);
-                let conflict = Out::Conflict { mine_valid: ours.is_ok(), disk_valid: disk.as_ref().map(Result::is_ok) };
-                let Some(shown) = disk.and_then(Result::ok).or(ours.ok()) else { return self.block() };
+                let conflict = Out::Conflict {
+                    mine_valid: ours.is_ok(),
+                    disk_valid: disk.as_ref().map(Result::is_ok),
+                };
+                let Some(shown) = disk.and_then(Result::ok).or(ours.ok()) else {
+                    return self.block();
+                };
                 self.state = State::Conflict { mine };
-                (Vec::new(), vec![Out::Loaded { state: shown, outside: false }, conflict])
+                (
+                    Vec::new(),
+                    vec![
+                        Out::Loaded {
+                            state: shown,
+                            outside: false,
+                        },
+                        conflict,
+                    ],
+                )
             }
-            Ok(Stored { file: None, backup: None }) => {
+            Ok(Stored {
+                file: None,
+                backup: None,
+            }) => {
                 self.base = None;
                 self.state = State::Ready;
                 fact(Out::Missing)
             }
-            Ok(Stored { file: Some(file), backup: None }) => self.read_file(file, parse),
+            Ok(Stored {
+                file: Some(file),
+                backup: None,
+            }) => self.read_file(file, parse),
         }
     }
 
@@ -194,7 +249,10 @@ impl Store {
     fn read_blocked<T>(&mut self, result: Result<Stored, String>, parse: Parse<T>) -> Effects<T> {
         match result {
             Err(_) => nothing(),
-            Ok(Stored { file: Some(file), backup: None }) => self.take(file, true, parse),
+            Ok(Stored {
+                file: Some(file),
+                backup: None,
+            }) => self.take(file, true, parse),
             found => self.first_read(found, parse),
         }
     }
@@ -203,7 +261,9 @@ impl Store {
     /// to a different demo; a file that is gone or cannot be read leaves the board as it is.
     fn read_again<T>(&mut self, result: Result<Stored, String>, parse: Parse<T>) -> Effects<T> {
         match result {
-            Ok(Stored { file: Some(file), .. }) => self.read_file(file, parse),
+            Ok(Stored {
+                file: Some(file), ..
+            }) => self.read_file(file, parse),
             Ok(Stored { file: None, .. }) | Err(_) => nothing(),
         }
     }
@@ -214,7 +274,11 @@ impl Store {
     ///
     /// When that leaves no version that the user can choose, this conflict ends, and the two
     /// files are handled as the first read handles them: the backup can be gone too by now.
-    fn read_in_conflict<T>(&mut self, result: Result<Stored, String>, parse: Parse<T>) -> Effects<T> {
+    fn read_in_conflict<T>(
+        &mut self,
+        result: Result<Stored, String>,
+        parse: Parse<T>,
+    ) -> Effects<T> {
         let Ok(stored) = result else { return nothing() };
         let disk_valid = stored.file.as_ref().map(|f| parse(&f.text).is_ok());
         let mine_valid = matches!(&self.state, State::Conflict { mine } if parse(mine).is_ok());
