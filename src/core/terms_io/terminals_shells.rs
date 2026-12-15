@@ -99,7 +99,7 @@ impl Terminals {
         }
     }
 
-    /// The quit decided: the next one asks for the facts again.
+    /// The quit decided, or no quit is asked for any more: the next one asks for the facts again.
     pub(in crate::core::terms_io) fn quit_decided(&mut self) {
         self.told = None;
     }

@@ -191,6 +191,15 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     false
 }
 
+/// After each step: a quit that is not asked for now (none came, it decided, or a step called it
+/// off) waits for no answer of the terminals, so the next quit asks them again (TERM-18,
+/// TICKET-1).
+pub(crate) fn quit_off(app: &mut App, cmds: &mut Commands) {
+    if !app.quit {
+        events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitDecided));
+    }
+}
+
 /// The slot of the terminal of the thread that the chat shows: of the fork that shows, else of the
 /// agent session (FORK-20). A fork without a terminal has no slot that runs.
 pub(crate) fn active(app: &App) -> usize {

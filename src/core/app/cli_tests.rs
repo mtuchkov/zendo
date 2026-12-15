@@ -1,7 +1,8 @@
-//! The messages of Claude Code and the ends of its sessions, in the order of one tick.
-use super::{App, Cmd, Item, agent, session_key};
+//! The messages of Claude Code and the ends of its sessions, in the order of one tick, and the
+//! quit with a terminal.
+use super::{App, Cmd, Item, agent, session_key, settle_quit};
 use crate::core::app::new::tests;
-use crate::core::app::{Commands, ViewMsg, events};
+use crate::core::app::{Commands, Msg, ViewMsg, events, step};
 use crate::core::{agent as core_agent, link, terms_io, transcript};
 use crate::session;
 use crate::session::Message;
@@ -126,4 +127,46 @@ fn an_ended_session_goes_at_the_agent() {
         .into_iter()
         .any(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Forget { key }))) if key == session_key(0)));
     assert!(forgot, "the agent forgets the session");
+}
+
+/// The ticket of the ask of the quit for the facts of the terminals in `cmds`, if one went.
+fn told_ticket(cmds: &[Cmd]) -> Option<u64> {
+    cmds.iter().find_map(|cmd| match cmd {
+        Cmd::Agent(core_agent::Cmd::Term(terms_io::TermCmd::Tell { ticket })) => Some(*ticket),
+        _ => None,
+    })
+}
+
+// TERM-18, TICKET-1, COMP-6 (issue #233): a quit asks the terminals for the facts of this moment,
+// and a step calls the quit off before the answer comes, as a write that fails during the exit or
+// the drop of a large file does. The answer that comes later is for no quit: the next quit asks
+// again and does not decide on the older facts.
+#[test]
+fn a_quit_that_is_called_off_leaves_its_answer_to_no_quit() {
+    let mut app = tests::app();
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    step::run(&mut app, |app, cmds| {
+        events::agent_msg(app, cmds, core_agent::Msg::TermIo(open))
+    });
+    app.quit = true;
+    let (quits, cmds) = step::run(&mut app, settle_quit);
+    let first = told_ticket(&cmds).expect("the quit asks the terminals");
+    assert!(!quits, "the quit waits for the answer");
+    step::run(&mut app, |app, _| app.quit = false);
+    let answer = terms_io::News::Told {
+        ticket: first,
+        news: Box::default(),
+    };
+    let at = app.now;
+    step::update(&mut app, Msg::agent(answer), at);
+    app.quit = true;
+    let (quits, cmds) = step::run(&mut app, settle_quit);
+    assert!(!quits, "the next quit does not decide on the older answer");
+    assert!(
+        told_ticket(&cmds).is_some_and(|ticket| ticket != first),
+        "the next quit asks again"
+    );
 }

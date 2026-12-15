@@ -158,7 +158,10 @@ impl Teller {
         (read.then(|| super::hooks::read(&hooks.state)).flatten(), messages)
     }
 
-    /// A shell runs a command: the foreground process group of the terminal is not the shell.
+    /// A shell runs a command: the foreground process group of the terminal is not the shell. A
+    /// look that reads no group counts the shell as free: a terminal without a foreground group
+    /// has a shell that did not start yet or is gone. The look of the quit keeps the fact of this
+    /// thread there instead (`Cli::busy_now`).
     fn busy(&self, file: &OwnedFd) -> bool {
         let group = || tcgetpgrp(file).ok().map(|group| i64::from(group.as_raw_nonzero().get()));
         self.shell && runs_a_command(group(), self.pid).unwrap_or(false)

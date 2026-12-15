@@ -281,12 +281,9 @@ impl Sessions {
         News { facts: self.told.clone(), ..news }
     }
 
-    /// The facts of slot `n`, with whether its shell runs a command now; where the look tells
-    /// nothing, what the thread of the terminal saw last.
+    /// The facts of slot `n`, with whether its shell runs a command now.
     fn fresh(&self, n: usize) -> Option<Fact> {
-        let fact = self.fact(n)?;
-        let Some(busy) = self.cli(n)?.busy_now() else { return Some(fact) };
-        Some(Fact { state: if busy { State::Works } else { State::Idle }, busy, ..fact })
+        Some(with_look(self.fact(n)?, self.cli(n)?.busy_now()))
     }
 
     fn fact(&self, n: usize) -> Option<Fact> {
@@ -299,6 +296,16 @@ impl Sessions {
     #[cfg(test)]
     pub(crate) fn looks_gate(&self, n: usize) -> Option<Gate> {
         self.cli(n).map(Cli::gate)
+    }
+}
+
+/// The fact `fact` of a shell after a look `busy` at its terminal: a shell that runs a command
+/// works, a free one is idle. Where the look tells nothing (`None`), the fact stays as the thread of
+/// the terminal saw it (TERM-18, FAIL-1).
+fn with_look(fact: Fact, busy: Option<bool>) -> Fact {
+    match busy {
+        Some(busy) => Fact { state: if busy { State::Works } else { State::Idle }, busy, ..fact },
+        None => fact,
     }
 }
 

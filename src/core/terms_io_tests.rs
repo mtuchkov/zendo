@@ -214,7 +214,8 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
         ],
         "the next quit asks again"
     );
-    // That quit decided without the answer (no slot ran); its answer comes during the quit after it.
+    // A step calls that quit off before its answer comes, and the root tells the terminals after
+    // the step (`cli::quit_off`); the answer comes during the quit after it.
     update(&mut t, Msg::QuitDecided, now);
     check(&mut t);
     update(&mut t, busy_shell_told(2), now);

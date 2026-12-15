@@ -1,5 +1,5 @@
 //! The terminals as a service: what wakes the loop.
-use super::{Change, Cli, Duration, News, Sessions, shell, stops};
+use super::{Change, Cli, Duration, Fact, News, Sessions, State, shell, stops, with_look};
 use crate::procs;
 use crate::runtime::test_folder;
 use crate::testing::waits;
@@ -350,4 +350,15 @@ fn the_end_kills_no_reaped_pid() {
     let _ = fs::remove_dir_all(&dir);
     assert!(job_gone, "the job in the foreground is killed");
     assert!(survived, "the end killed a pid that its waiter reaped");
+}
+
+// TERM-18, FAIL-1: the look of the quit at a shell gives the fact its busy state; a look that tells
+// nothing keeps what the thread of the terminal saw, so a command that the thread saw still counts.
+#[test]
+fn a_look_that_tells_nothing_keeps_the_fact_of_the_thread() {
+    let fact = |state, busy| Fact { state, pid: Some(7), busy, pending: None, result: None };
+    let works = fact(State::Works, true);
+    assert_eq!(with_look(works.clone(), None), works, "no look");
+    assert_eq!(with_look(works, Some(false)), fact(State::Idle, false), "the command ended");
+    assert_eq!(with_look(fact(State::Idle, false), Some(true)), fact(State::Works, true), "a command started");
 }

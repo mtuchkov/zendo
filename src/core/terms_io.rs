@@ -133,8 +133,8 @@ pub enum Msg {
     News(News),
     /// Each tick: the turns and the commands that ended (ATTN-1).
     Finished,
-    /// The quit: the runtime told the terminals as they are; the first quit asked, at the time of
-    /// the message; stop each session.
+    /// The quit: it decided, or no quit is asked for any more, so the next quit asks the runtime
+    /// again; the first quit asked, at the time of the message; stop each session.
     QuitDecided,
     QuitAsked,
     /// The quit asks whether the terminals are known as they are now: with no session, or once
