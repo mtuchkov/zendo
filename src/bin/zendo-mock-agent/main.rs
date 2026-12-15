@@ -125,6 +125,29 @@ fn initialized(init: InitializeRequest) -> InitializeResponse {
     InitializeResponse::new(init.protocol_version).agent_capabilities(caps).agent_info(Implementation::new("zendo-mock-agent", env!("CARGO_PKG_VERSION")))
 }
 
+/// A new session, which the mock agent remembers with its folder.
+fn new_session(req: &NewSessionRequest) -> NewSessionResponse {
+    // For the tests of SESSIONS-21: the MCP servers that zendo gave the session.
+    let _ = fs::write(req.cwd.join(".zendo/mock-mcp.json"), serde_json::to_string(&req.mcp_servers).unwrap_or_default());
+    let id = format!("mock-{}", process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
+    forks::remember(&id, &req.cwd);
+    NewSessionResponse::new(id.clone()).modes(forks::modes()).config_options(settings(&id))
+}
+
+/// A loaded session: the mock agent remembers it with its folder and replays its thread and its
+/// slash commands.
+fn load_session(cx: &Cx, req: &LoadSessionRequest) -> Result<LoadSessionResponse> {
+    let sid = &req.session_id;
+    forks::remember(&sid.0, &req.cwd);
+    cx.send_notification(SessionNotification::new(
+        sid.clone(),
+        SessionUpdate::UserMessageChunk(ContentChunk::new(ContentBlock::Text(TextContent::new("(earlier question)")))),
+    ))?;
+    say(cx, sid, "(earlier answer, replayed by the mock agent)")?;
+    commands(cx, sid)?;
+    Ok(LoadSessionResponse::new().modes(forks::modes()).config_options(settings(&sid.0)))
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     Agent
@@ -136,12 +159,10 @@ async fn main() -> Result<()> {
         )
         .on_receive_request(
             async move |req: NewSessionRequest, responder, cx: Cx| {
-                // For the tests of SESSIONS-21: the MCP servers that zendo gave the session.
-                let _ = fs::write(req.cwd.join(".zendo/mock-mcp.json"), serde_json::to_string(&req.mcp_servers).unwrap_or_default());
-                let id = format!("mock-{}", process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
-                forks::remember(&id, &req.cwd);
-                responder.respond(NewSessionResponse::new(id.clone()).modes(forks::modes()).config_options(settings(&id)))?;
-                commands(&cx, &id.into())
+                let session = new_session(&req);
+                let sid = session.session_id.clone();
+                responder.respond(session)?;
+                commands(&cx, &sid)
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -151,15 +172,8 @@ async fn main() -> Result<()> {
         )
         .on_receive_request(
             async move |req: LoadSessionRequest, responder, cx: Cx| {
-                let sid = req.session_id.clone();
-                forks::remember(&sid.0, &req.cwd);
-                cx.send_notification(SessionNotification::new(
-                    sid.clone(),
-                    SessionUpdate::UserMessageChunk(ContentChunk::new(ContentBlock::Text(TextContent::new("(earlier question)")))),
-                ))?;
-                say(&cx, &sid, "(earlier answer, replayed by the mock agent)")?;
-                commands(&cx, &sid)?;
-                responder.respond(LoadSessionResponse::new().modes(forks::modes()).config_options(settings(&sid.0)))
+                let session = load_session(&cx, &req)?;
+                responder.respond(session)
             },
             agent_client_protocol::on_receive_request!(),
         )
