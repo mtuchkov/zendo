@@ -6,7 +6,10 @@ use zendo::keys::{DEFAULT_KEYMAP, KeyConfig};
 
 #[test]
 fn zendo_keymap_prints_the_default_keymap() {
-    let out = process::Command::new(env!("CARGO_BIN_EXE_zendo")).arg("keymap").output().unwrap();
+    let out = process::Command::new(env!("CARGO_BIN_EXE_zendo"))
+        .arg("keymap")
+        .output()
+        .unwrap();
     assert!(out.status.success());
     let text = String::from_utf8(out.stdout).unwrap();
     assert_eq!(text, DEFAULT_KEYMAP);

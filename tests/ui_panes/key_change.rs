@@ -5,11 +5,11 @@
 use crate::common;
 use common::rekey::{app_with, click, find, frame, mods, open_float, press, screen, status_row};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::keys::{KeySeq, Pane};
 use std::fs;
 use std::time::Duration;
-use zendo::core::picker;
 use zendo::core::app::modes;
+use zendo::core::picker;
+use zendo::keys::{KeySeq, Pane};
 
 fn key(s: &str) -> KeySeq {
     KeySeq::parse(s).unwrap()
@@ -28,15 +28,27 @@ fn a_click_makes_a_button_and_a_second_click_opens_the_float() {
     assert!(a.rekey.float().is_none());
     press(&mut a, KeyCode::F(1), KeyModifiers::NONE);
     frame(&mut a);
-    assert!(a.rekey.button().is_none(), "the help moved the focus: the button is text again");
+    assert!(
+        a.rekey.button().is_none(),
+        "the help moved the focus: the button is text again"
+    );
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     let buf = open_float(&mut a);
     let f = a.rekey.float().expect("the float");
-    assert_eq!((f.target().pane, f.target().action, f.target().key), (Pane::Global, "toggle_tree", key("alt-b")));
+    assert_eq!(
+        (f.target().pane, f.target().action, f.target().key),
+        (Pane::Global, "toggle_tree", key("alt-b"))
+    );
     let s = screen(&buf);
-    assert!(s.contains("toggle_tree") && s.contains("ctrl-shift-b") || s.contains("^⇧b"), "{s}");
+    assert!(
+        s.contains("toggle_tree") && s.contains("ctrl-shift-b") || s.contains("^⇧b"),
+        "{s}"
+    );
     // REKEY-26: the float says which key the hints show.
-    assert!(s.contains("the hints and the help show the first key"), "{s}");
+    assert!(
+        s.contains("the hints and the help show the first key"),
+        "{s}"
+    );
 }
 
 /// REKEY-2, REKEY-16: a free key replaces the old one in the keymap file, and the hints show it.
@@ -47,12 +59,26 @@ fn a_free_key_goes_to_the_keymap_file_and_the_hints() {
     press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
     assert!(a.rekey.float().is_none(), "the float closes");
     let text = fs::read_to_string(root.join("keymap.toml")).unwrap();
-    assert!(text.contains("toggle_tree = [\"alt-t\", \"ctrl-shift-b\"]  # file tree"), "{text}");
+    assert!(
+        text.contains("toggle_tree = [\"alt-t\", \"ctrl-shift-b\"]  # file tree"),
+        "{text}"
+    );
     assert!(text.starts_with("# my keys\n"), "{text}");
     assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
     let buf = frame(&mut a);
-    assert!(find(&buf, "alt-t", Some(status_row(&buf))).is_some(), "{}", screen(&buf));
-    assert!(a.status.view().said.is_some_and(|m| m.contains("alt-b → alt-t")), "{:?}", a.status.view().said);
+    assert!(
+        find(&buf, "alt-t", Some(status_row(&buf))).is_some(),
+        "{}",
+        screen(&buf)
+    );
+    assert!(
+        a.status
+            .view()
+            .said
+            .is_some_and(|m| m.contains("alt-b → alt-t")),
+        "{:?}",
+        a.status.view().said
+    );
 }
 
 /// REKEY-3, REKEY-11: a key of another action changes nothing; the float says why and suggests
@@ -64,9 +90,16 @@ fn a_clash_keeps_the_old_key() {
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     let f = a.rekey.float().expect("the float stays");
-    assert!(f.message().is_some_and(|m| m.contains("next_pane")), "{:?}", f.message());
+    assert!(
+        f.message().is_some_and(|m| m.contains("next_pane")),
+        "{:?}",
+        f.message()
+    );
     assert!(!f.suggestions().is_empty(), "the rules suggest keys");
-    assert_eq!(fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
+    assert_eq!(
+        fs::read_to_string(root.join("keymap.toml")).unwrap(),
+        before
+    );
     let s = screen(&frame(&mut a));
     assert!(s.contains("next_pane"), "{s}");
 }
@@ -83,7 +116,6 @@ fn a_suggested_key_is_taken() {
     assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree")[0], k);
 }
 
-
 /// REKEY-14, REKEY-28: `esc` closes the float and changes nothing; `esc` is never a key to click.
 #[test]
 fn esc_does_not_change() {
@@ -92,10 +124,19 @@ fn esc_does_not_change() {
     open_float(&mut a);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert!(a.rekey.float().is_none());
-    assert_eq!(fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
+    assert_eq!(
+        fs::read_to_string(root.join("keymap.toml")).unwrap(),
+        before
+    );
     a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
     frame(&mut a);
-    assert!(a.screen().key_targets().iter().all(|(_, t)| t.key != key("esc")), "no target for esc");
+    assert!(
+        a.screen()
+            .key_targets()
+            .iter()
+            .all(|(_, t)| t.key != key("esc")),
+        "no target for esc"
+    );
 }
 
 /// REKEY-25: `[add]` puts the new key first and keeps the others.
@@ -106,7 +147,10 @@ fn add_puts_the_new_key_first() {
     let at = find(&buf, "[add]", None).expect("[add]");
     click(&mut a, at);
     press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
-    assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree"), vec![key("alt-t"), key("alt-b"), key("ctrl-shift-b")]);
+    assert_eq!(
+        a.keys.keys_of(Pane::Global, "toggle_tree"),
+        vec![key("alt-t"), key("alt-b"), key("ctrl-shift-b")]
+    );
 }
 
 /// REKEY-29, REKEY-31: `[remove]` removes the key; the last key of a frequent action stays.
@@ -115,19 +159,36 @@ fn remove_takes_the_key_away_but_not_the_last_of_a_frequent_action() {
     let (_root, mut a) = app_with("rekey-remove");
     let buf = open_float(&mut a);
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
-    assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree"), vec![key("ctrl-shift-b")]);
+    assert_eq!(
+        a.keys.keys_of(Pane::Global, "toggle_tree"),
+        vec![key("ctrl-shift-b")]
+    );
     // An hour passes: the message of the status bar is over.
     a.pass(Duration::from_secs(3600));
-    assert!(a.status.view().said.is_none(), "the flash is over, and no other waits");
+    assert!(
+        a.status.view().said.is_none(),
+        "the flash is over, and no other waits"
+    );
     let buf = frame(&mut a);
-    let at = find(&buf, "^⇧b", Some(status_row(&buf))).unwrap_or_else(|| panic!("{}", screen(&buf)));
+    let at =
+        find(&buf, "^⇧b", Some(status_row(&buf))).unwrap_or_else(|| panic!("{}", screen(&buf)));
     click(&mut a, at);
     frame(&mut a);
     click(&mut a, at);
     let buf = frame(&mut a);
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
-    assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree"), vec![key("ctrl-shift-b")], "the last key stays");
-    assert!(a.rekey.float().unwrap().message().is_some_and(|m| m.contains("last key")));
+    assert_eq!(
+        a.keys.keys_of(Pane::Global, "toggle_tree"),
+        vec![key("ctrl-shift-b")],
+        "the last key stays"
+    );
+    assert!(
+        a.rekey
+            .float()
+            .unwrap()
+            .message()
+            .is_some_and(|m| m.contains("last key"))
+    );
 }
 
 /// REKEY-1: a key in the help opens the float as well.
@@ -136,14 +197,19 @@ fn a_key_in_the_help_opens_the_float() {
     let (_root, mut a) = app_with("rekey-help");
     press(&mut a, KeyCode::F(1), KeyModifiers::NONE);
     let buf = frame(&mut a);
-    let row = find(&buf, "file tree", None).expect("the row of the tree in the help").1;
+    let row = find(&buf, "file tree", None)
+        .expect("the row of the tree in the help")
+        .1;
     let at = find(&buf, "alt-b", Some(row)).expect("alt-b in the help");
     click(&mut a, at);
     frame(&mut a);
     click(&mut a, at);
     frame(&mut a);
     let f = a.rekey.float().expect("the float");
-    assert_eq!((f.target().pane, f.target().action), (Pane::Global, "toggle_tree"));
+    assert_eq!(
+        (f.target().pane, f.target().action),
+        (Pane::Global, "toggle_tree")
+    );
 }
 
 /// NAV-19, REKEY-2, REKEY-16: the float takes a sequence of two keys: after the first key of a
@@ -159,10 +225,16 @@ fn the_float_takes_a_sequence_of_two_keys() {
     click(&mut a, at);
     frame(&mut a);
     let f = a.rekey.float().expect("the float");
-    assert_eq!((f.target().pane, f.target().action, f.target().key), (Pane::Read, "top", key("g g")));
+    assert_eq!(
+        (f.target().pane, f.target().action, f.target().key),
+        (Pane::Read, "top", key("g g"))
+    );
     press(&mut a, KeyCode::Char('g'), KeyModifiers::NONE);
     let s = screen(&frame(&mut a));
-    assert!(a.rekey.float().is_some() && s.contains("g … press the second key of the sequence"), "{s}");
+    assert!(
+        a.rekey.float().is_some() && s.contains("g … press the second key of the sequence"),
+        "{s}"
+    );
     press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
     assert!(a.rekey.float().is_none(), "the float closes");
     let text = fs::read_to_string(root.join("keymap.toml")).unwrap();
@@ -181,7 +253,15 @@ fn the_float_of_a_global_key_waits_for_no_second_key() {
     let s = screen(&frame(&mut a));
     let f = a.rekey.float().expect("the float stays");
     assert!(!s.contains("press the second key"), "{s}");
-    assert!(f.message().is_some_and(|m| m.contains("types text")), "{:?}", f.message());
+    assert!(
+        f.message().is_some_and(|m| m.contains("types text")),
+        "{:?}",
+        f.message()
+    );
     press(&mut a, KeyCode::Char('d'), KeyModifiers::NONE);
-    assert_eq!(fs::read_to_string(root.join("keymap.toml")).unwrap(), before, "no `g d` in the keymap file");
+    assert_eq!(
+        fs::read_to_string(root.join("keymap.toml")).unwrap(),
+        before,
+        "no `g d` in the keymap file"
+    );
 }
