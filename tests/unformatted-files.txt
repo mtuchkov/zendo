@@ -64,7 +64,6 @@ src/core/app/chat_view.rs
 src/core/app/chat_view_msg.rs
 src/core/app/chat_view_tests.rs
 src/core/app/cli.rs
-src/core/app/cli_forks.rs
 src/core/app/cmd_setting.rs
 src/core/app/code_hover_lay.rs
 src/core/app/code_hover_lay_tests.rs

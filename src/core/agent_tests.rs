@@ -403,3 +403,65 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         "{out:?}"
     );
 }
+
+// COMP-3, COMP-7, TERM-1, TERM-12, TERM-51: the choice of a terminal tells the root what to show
+// in the outs of the group, in their order: the terminal and then the command for it, the chat of
+// an agent session and then the full screen.
+#[test]
+fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
+    let mut g = Agent::default();
+    let put = choice::Msg::Put {
+        command: "ls".into(),
+        run: true,
+    };
+    let out = g.update(Msg::Terms(put), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::OpenTerminal(0), Out::ThenPut { i: 0, command, run: true }] if command == "ls"),
+        "{out:?}"
+    );
+    g.update(Msg::Terms(choice::Msg::View(Some(0))), Instant::now());
+    let step = choice::Msg::StepFull { forward: true };
+    let out = g.update(Msg::Terms(step), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::ShowSession(1), Out::ThenFull(1)]),
+        "{out:?}"
+    );
+}
+
+// COMP-3, COMMAND-2, FORK-20, CLIMSG-1, SESSIONS-12: what the terminals say goes up to the root in
+// its order: the messages of Claude Code and then the ends, a program that did not start, and the
+// slot of the terminal of a fork.
+#[test]
+fn what_the_terminals_say_goes_up_to_the_root() {
+    use crate::core::terms_io::Said;
+    use crate::session::{Message, News};
+    let mut g = Agent::default();
+    let news = News {
+        ended: vec![2],
+        messages: vec![(2, Message::Text("the parser".into()))],
+        ..News::default()
+    };
+    let out = g.update(
+        Msg::from(terms_io::News::Terms(Box::new(news))),
+        Instant::now(),
+    );
+    assert!(
+        matches!(&out[..], [Out::TermIo(Said::Message(2, Message::Text(text))), Out::TermIo(Said::Ended(2))] if text == "the parser"),
+        "{out:?}"
+    );
+    let failed = terms_io::News::Failed {
+        n: 3,
+        error: "no shell".into(),
+    };
+    let out = g.update(Msg::from(failed), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::TermIo(Said::Failed { n: 3, error })] if error == "no shell"),
+        "{out:?}"
+    );
+    let fork = terms_io::Msg::ForkSlot { zid: 7, held: None };
+    let out = g.update(Msg::TermIo(fork), Instant::now());
+    assert!(
+        matches!(&out[..], [Out::TermIo(Said::ForkSlot(Some(_)))]),
+        "{out:?}"
+    );
+}

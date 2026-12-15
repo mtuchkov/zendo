@@ -1,5 +1,7 @@
 //! The terminals and their programs as a component, without a process (COMP-4).
-use super::{Command, Instant, Message, Msg, News, Out, Snap, TermCmd, Terminals, session, update};
+use super::{
+    Command, Instant, Message, Msg, News, Out, Said, Snap, TermCmd, Terminals, session, update,
+};
 use std::num::NonZero;
 
 fn command() -> Command {
@@ -84,8 +86,8 @@ fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
     assert_eq!(
         outs,
         [
-            Out::Message(0, Message::Text("the parser".into())),
-            Out::Ended(0)
+            Out::Said(Said::Message(0, Message::Text("the parser".into()))),
+            Out::Said(Said::Ended(0))
         ]
     );
     assert!(update(&mut t, Msg::News(News::Terms(Box::default()))).is_empty());
@@ -131,5 +133,5 @@ fn a_program_that_did_not_start_goes_up_with_its_error() {
     let outs = update(&mut t, Msg::News(failed));
     assert!(!t.running(n), "no terminal in the slot");
     let error = "No such file or directory".to_string();
-    assert_eq!(outs, [Out::Failed { n, error }]);
+    assert_eq!(outs, [Out::Said(Said::Failed { n, error })]);
 }

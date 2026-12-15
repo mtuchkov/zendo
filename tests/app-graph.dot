@@ -1617,6 +1617,7 @@ digraph app {
     "core::terms_io::Msg" [label="Msg"];
     "core::terms_io::News" [label="News"];
     "core::terms_io::Out" [label="Out"];
+    "core::terms_io::Said" [label="Said"];
     "core::terms_io::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::terms_io::choice" {
@@ -4182,8 +4183,7 @@ digraph app {
   "core::agent::Out" -> "core::names::Out" [label="has"];
   "core::agent::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::agent::Out" -> "core::side_chats::Out" [label="has"];
-  "core::agent::Out" -> "core::terms_io::choice::Out" [label="has"];
-  "core::agent::Out" -> "core::terms_io::Out" [label="has"];
+  "core::agent::Out" -> "core::terms_io::Said" [label="has"];
   "core::agent::Out" -> "core::titles::Out" [label="has"];
   "core::agent::Out" -> "core::transcript::Out" [label="has"];
   "core::agent::fn" -> "core::agent::cmd::Cmd" [label="uses"];
@@ -4558,9 +4558,7 @@ digraph app {
   "core::app::cli::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::app::cli::forks::fn" [label="uses"];
-  "core::app::cli::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::cli::fn" -> "core::app::cli::codex_hooks::fn" [label="uses"];
-  "core::app::cli::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::cli::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::cli::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::events::fn" [label="uses"];
@@ -4583,7 +4581,7 @@ digraph app {
   "core::app::cli::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::app::cli::fn" -> "core::terms_io::choice::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::cli::fn" -> "core::terms_io::Out" [label="uses"];
+  "core::app::cli::fn" -> "core::terms_io::Said" [label="uses"];
   "core::app::cli::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::cli::fn" -> "keys::Keymap" [label="reads"];
   "core::app::cli::fn" -> "keys::pane::Pane" [label="uses"];
@@ -4610,7 +4608,7 @@ digraph app {
   "core::app::cli::forks::fn" -> "core::shared::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::cli::forks::fn" -> "core::terms_io::Out" [label="uses"];
+  "core::app::cli::forks::fn" -> "core::terms_io::Said" [label="uses"];
   "core::app::cli::forks::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::cli::forks::fn" -> "setup::state::State" [label="reads"];
@@ -6637,8 +6635,6 @@ digraph app {
   "core::app::terminal::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::terminal::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
-  "core::app::terminal::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "core::app::terminal::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::terminal::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::terminal::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::events::fn" [label="uses"];
@@ -6660,7 +6656,6 @@ digraph app {
   "core::app::terminal::fn" -> "core::shared::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::terminal::fn" -> "core::terms_io::choice::Msg" [label="uses"];
-  "core::app::terminal::fn" -> "core::terms_io::choice::Out" [label="uses"];
   "core::app::terminal::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::app::terminal::fn" -> "keys::Keymap" [label="reads"];
@@ -8690,13 +8685,15 @@ digraph app {
   "core::terms_io::News" -> "session::facts::News" [label="has"];
   "core::terms_io::News" -> "session::facts::Snap" [label="has"];
   "core::terms_io::Out" -> "core::terms_io::TermCmd" [label="has"];
-  "core::terms_io::Out" -> "session::messages::Message" [label="has"];
+  "core::terms_io::Out" -> "core::terms_io::Said" [label="has"];
+  "core::terms_io::Said" -> "session::messages::Message" [label="has"];
   "core::terms_io::fn" -> "core::terms_io::terminals::Terminals" [label="reads"];
   "core::terms_io::fn" -> "core::terms_io::terminals::Terminals" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::TermCmd" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::News" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::Out" [label="uses"];
+  "core::terms_io::fn" -> "core::terms_io::Said" [label="uses"];
   "core::tips::Tips" -> "core::tips::fn" [label="uses"];
   "core::tips::Tips" -> "core::tips::Msg" [label="uses"];
   "core::tips::Tips" -> "core::tips::Cmd" [label="uses"];

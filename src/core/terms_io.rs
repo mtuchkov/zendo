@@ -152,17 +152,24 @@ pub enum News {
     Failed { n: usize, error: String },
 }
 
-/// What the terminals tell their parent.
+/// The outs of the terminals: what they tell their parent, and their commands for the service of
+/// the terminals, which the parent lifts (COMP-6).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
+    Said(Said),
+    /// A command for the service of the terminals.
+    Cmd(TermCmd),
+}
+
+/// What the terminals tell their parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
     /// The Claude Code session of agent session `n` ended (SESSIONS-12).
     Ended(usize),
     /// The turn or the command of slot `n` ended (ATTN-1).
     Finished(usize),
     /// A message of the Claude Code session of agent session `n` (CLIMSG-1).
     Message(usize, Message),
-    /// A command for the service of the terminals.
-    Cmd(TermCmd),
     /// The answer to `CheckQuit`: the quit can decide with the terminals as they are.
     QuitReady(bool),
     /// The answer to `ForkSlot`; none when all are taken.
@@ -175,12 +182,12 @@ pub enum Out {
 /// The terminals after the message: what they tell, and the commands for their service.
 pub fn update(t: &mut Terminals, msg: Msg) -> Vec<Out> {
     let mut asks = Vec::new();
-    let mut out = said(t, msg, &mut asks);
-    out.extend(asks.into_iter().map(Out::Cmd));
-    out
+    let told = said(t, msg, &mut asks);
+    let cmds = asks.into_iter().map(Out::Cmd);
+    told.into_iter().map(Out::Said).chain(cmds).collect()
 }
 
-fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
+fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Said> {
     match msg {
         Msg::Open {
             n,
@@ -190,7 +197,7 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
             root,
         } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
         Msg::OpenShell { i, root } => t.open_shell(i, &root, asks),
-        Msg::ForkSlot { zid, held } => return vec![Out::ForkSlot(t.fork_slot(zid, held))],
+        Msg::ForkSlot { zid, held } => return vec![Said::ForkSlot(t.fork_slot(zid, held))],
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
         Msg::Paste {
@@ -204,10 +211,10 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
         Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols, asks),
         Msg::Pressed(pressed) => t.pressed = pressed,
         Msg::News(news) => return told(t, news),
-        Msg::Finished => return t.finished().into_iter().map(Out::Finished).collect(),
+        Msg::Finished => return t.finished().into_iter().map(Said::Finished).collect(),
         Msg::QuitDecided => t.quit_decided(),
         Msg::QuitAsked(at) => t.quit_asked = Some(at),
-        Msg::CheckQuit => return vec![Out::QuitReady(t.fresh_for_quit(asks))],
+        Msg::CheckQuit => return vec![Said::QuitReady(t.fresh_for_quit(asks))],
         Msg::StopAll => t.stop_all(asks),
     }
     Vec::new()
@@ -216,13 +223,13 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
 /// What the runtime told: the news of the terminals, and then the messages of the Claude Code
 /// sessions and the sessions that ended, in the order of one tick (CLIMSG-1, SESSIONS-12); the
 /// screens that changed; a program that did not start (COMMAND-2).
-fn told(t: &mut Terminals, news: News) -> Vec<Out> {
+fn told(t: &mut Terminals, news: News) -> Vec<Said> {
     match news {
         News::Terms(news) => {
             t.news(*news);
-            let messages = t.messages().into_iter().map(|(n, m)| Out::Message(n, m));
+            let messages = t.messages().into_iter().map(|(n, m)| Said::Message(n, m));
             messages
-                .chain(t.tick().into_iter().map(Out::Ended))
+                .chain(t.tick().into_iter().map(Said::Ended))
                 .collect()
         }
         News::Screens(snaps) => {
@@ -231,7 +238,7 @@ fn told(t: &mut Terminals, news: News) -> Vec<Out> {
         }
         News::Failed { n, error } => {
             t.failed(n);
-            vec![Out::Failed { n, error }]
+            vec![Said::Failed { n, error }]
         }
     }
 }
