@@ -15,7 +15,7 @@ graph_cross_edges = 1259
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
 # of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
 # a method of the child that is a view.
-graph_core_cross_edges = 637
+graph_core_cross_edges = 635
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -49,14 +49,14 @@ tea_components_without_shape = 24
 # COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
 # of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
 # that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = 193
+tea_edges_past_the_parent = 192
 
 # Variants of the `Msg` and the `Cmd` of a parent that wrap no message of a child (COMP-5), without
 # the variants that [tea_flat_messages_kept] names. A variant wraps a child when one field carries,
 # also in a Box, an Rc or an Arc, an enum of the child whose name ends with `Msg` or `Cmd`, or an
 # enum that one of them carries directly (an answer), and no other field holds a type of a
 # component other than the parent (#243). #187 lowers it with each component.
-tea_flat_messages = 40
+tea_flat_messages = 39
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).

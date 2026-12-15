@@ -124,7 +124,7 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::
     for out in outs {
         match out {
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
             other => rest.push(other),
@@ -159,7 +159,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::AgentGroup(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::AgentGroup(cmd)),
             AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
         }

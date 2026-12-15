@@ -1,6 +1,6 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
-use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, TermCmd, Ticket, version};
+use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::agent::api;
 use crate::agent::api::Api;
 use crate::core::docs::large::LargeCmd;
@@ -85,8 +85,6 @@ pub enum Cmd {
         ask: rekey::Cmd,
         layers: Option<layers::Sources>,
     },
-    /// A command for the service of the terminals: the Claude Code sessions and the shells.
-    Term(TermCmd),
     /// Start the process of the agent `command` in `root`, with its log in the file `log`.
     StartAgent {
         command: String,

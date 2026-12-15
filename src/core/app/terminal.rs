@@ -185,6 +185,6 @@ pub(crate) fn terms_said(app: &mut App, cmds: &mut Commands, out: choice::Out) {
             agent::Msg::Terms(choice::Msg::PutInto { i, command, run }),
         ),
         Out::ThenFull(n) => events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Full(n))),
-        Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
+        Out::Cmd(cmd) => cmds.terms.push(Cmd::agent(cmd)),
     }
 }

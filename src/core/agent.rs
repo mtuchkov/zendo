@@ -113,8 +113,9 @@ pub enum Out {
     DraftsDue,
     /// A command of the link for the runtime: it goes after the asks of the library.
     LinkAsk(app::Cmd),
-    /// A command of the terminals for the runtime: it goes after those of the link.
-    TermsAsk(app::Cmd),
+    /// A command of the terminals for the runtime, which the root wraps (COMP-6): it goes after
+    /// those of the link.
+    TermsAsk(Cmd),
     /// A command of a child of the group for the runtime, which the root wraps (COMP-6).
     Ask(Cmd),
 }
@@ -122,7 +123,7 @@ pub enum Out {
 /// What the choice of a terminal tells: a command goes on to the root.
 fn terms_said(o: choice::Out) -> Out {
     match o {
-        choice::Out::Cmd(cmd) => Out::TermsAsk(app::Cmd::Term(cmd)),
+        choice::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
         o => Out::Terms(o),
     }
 }
@@ -144,7 +145,7 @@ fn chat_said(o: ChatOut) -> Out {
 /// What the terminals tell: a command goes on to the root.
 fn term_io_said(o: terms_io::Out) -> Out {
     match o {
-        terms_io::Out::Cmd(cmd) => Out::TermsAsk(app::Cmd::Term(cmd)),
+        terms_io::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
         o => Out::TermIo(o),
     }
 }

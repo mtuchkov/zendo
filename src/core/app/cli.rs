@@ -229,7 +229,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: terms_io::Out) {
         Out::Ended(n) => cli_ended(app, cmds, n),
         Out::Finished(n) => attention::turn_ended(app, cmds, n),
         Out::Failed { n, error } => term_failed(app, n, &error),
-        Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
+        Out::Cmd(cmd) => cmds.terms.push(Cmd::agent(cmd)),
         // The quit and the open of the terminal of a fork read them where they ask.
         Out::QuitReady(_) | Out::ForkSlot(_) => {}
     }

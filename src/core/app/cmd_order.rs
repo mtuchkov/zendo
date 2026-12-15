@@ -38,7 +38,7 @@ impl Cmd {
             // The journal worker of the board does its asks in their order (ADR 0021).
             Cmd::FindApi { .. }
             | Cmd::Lsp(_)
-            | Cmd::Term(_)
+            | Cmd::AgentGroup(agent::Cmd::Term(_))
             | Cmd::Attention(_)
             | Cmd::Tips { .. }
             | Cmd::Record(_)

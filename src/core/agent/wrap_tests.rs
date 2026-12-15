@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use crate::core::agent::{Cmd, Msg};
 use crate::core::board_link::BoardAsk;
 use crate::core::chat_input::{Msg as ChatMsg, News};
+use crate::core::terms_io::TermCmd;
 use crate::core::{board_link, chat_input, side_chats, terms_io};
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
@@ -64,4 +65,5 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
         Cmd::from(files),
         Cmd::ChatInput(chat_input::Cmd::ListFiles { session: 2 })
     ));
+    assert!(matches!(Cmd::from(TermCmd::Tell), Cmd::Term(TermCmd::Tell)));
 }

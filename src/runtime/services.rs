@@ -10,9 +10,10 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
 use crate::agent::{AgentHandle, Event};
-use crate::core::app::{Cmd, Msg, TermCmd};
+use crate::core::app::{Cmd, Msg};
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
+use crate::core::terms_io::TermCmd;
 use crate::core::{agent as core_agent, app, docs, find, music as core_music, terms_io};
 use crate::session::{Resume, Sessions};
 use crate::{agent as crate_agent, music as crate_music, session, telemetry};
@@ -238,7 +239,7 @@ impl Services {
     /// Gives a command to its service; the command back when no service takes it.
     pub fn take(&mut self, command: Cmd) -> Option<Cmd> {
         let command = match self.agent(command)? {
-            Cmd::Term(term) => {
+            Cmd::AgentGroup(core_agent::Cmd::Term(term)) => {
                 self.term(term);
                 return None;
             }

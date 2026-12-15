@@ -3,6 +3,7 @@ use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
 use crate::core::app::{Task, Visible};
 use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
+use crate::core::terms_io::TermCmd;
 use crate::core::{
     agent, app, attention, docs, fonts, library, pointer, status, tabs, tips, tree, work, writes,
 };
@@ -485,6 +486,13 @@ fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
             "{name}: {answer:?}"
         );
     }
+}
+
+// FAIL-1, COMP-6: a command of the terminals keeps the name `Term` in a failure, as before it went
+// through the agent group.
+#[test]
+fn a_command_of_the_terminals_keeps_its_name() {
+    assert_eq!(name_of(&Cmd::agent(TermCmd::StopAll)), "Term");
 }
 
 // FAIL-1, COMP-6, TICKET-1: a question about the checkouts of the forks that panics shows its

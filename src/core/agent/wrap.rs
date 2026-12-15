@@ -4,6 +4,7 @@
 //! the app sees an `impl` as an item, not one that a macro writes.
 use super::{Cmd, Msg};
 use crate::core::chat_input::Msg as ChatMsg;
+use crate::core::terms_io::TermCmd;
 use crate::core::{board_link, chat_input, side_chats, terms_io};
 
 impl From<board_link::Msg> for Msg {
@@ -45,6 +46,12 @@ impl From<side_chats::Cmd> for Cmd {
 impl From<chat_input::Cmd> for Cmd {
     fn from(cmd: chat_input::Cmd) -> Self {
         Cmd::ChatInput(cmd)
+    }
+}
+
+impl From<TermCmd> for Cmd {
+    fn from(cmd: TermCmd) -> Self {
+        Cmd::Term(cmd)
     }
 }
 

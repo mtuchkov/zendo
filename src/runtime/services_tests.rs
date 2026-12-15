@@ -152,7 +152,7 @@ async fn a_program_that_does_not_start_says_so() {
         size: (24, 80),
     };
     assert!(
-        services.take(Cmd::Term(open)).is_none(),
+        services.take(Cmd::agent(open)).is_none(),
         "the terminals take the command"
     );
     let told = inbox.try_recv().ok();
@@ -175,7 +175,7 @@ async fn a_program_that_does_not_start_says_so() {
         size: (24, 80),
     };
     assert!(
-        services.take(Cmd::Term(open)).is_none(),
+        services.take(Cmd::agent(open)).is_none(),
         "the terminals take the command"
     );
     let session = inbox.try_recv().ok();

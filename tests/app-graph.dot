@@ -4086,6 +4086,8 @@ digraph app {
   "core::agent::cmd::Cmd" -> "core::chat_input::cmd::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::side_chats::forks::Cmd" [label="has"];
   "core::agent::cmd::Cmd" -> "core::side_chats::forks::Cmd" [label="uses"];
+  "core::agent::cmd::Cmd" -> "core::terms_io::TermCmd" [label="has"];
+  "core::agent::cmd::Cmd" -> "core::terms_io::TermCmd" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::ChatView" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Out" [label="uses"];
@@ -4186,7 +4188,6 @@ digraph app {
   "core::agent::Out" -> "core::transcript::Out" [label="has"];
   "core::agent::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::agent::fn" -> "core::agent::Out" [label="uses"];
-  "core::agent::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::agent::fn" -> "core::chat_input::pane::Out" [label="uses"];
   "core::agent::fn" -> "core::shared::fn" [label="uses"];
   "core::agent::fn" -> "core::terms_io::choice::Out" [label="uses"];
@@ -4648,7 +4649,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
-  "core::app::cmd::Cmd" -> "core::terms_io::TermCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Source" [label="has"];
   "core::app::cmd::Cmd" -> "setup::config::profile::Kind" [label="has"];

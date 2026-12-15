@@ -1,10 +1,11 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::{Agent, Msg, Out};
+use super::{Agent, Cmd, Msg, Out};
 use crate::agent::Attachment;
 use crate::core::app::{ChatMsg, ComposerMsg, LinkMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
-use crate::core::{app, hold, images, jobs, transcript};
+use crate::core::terms_io::{TermCmd, choice};
+use crate::core::{app, hold, images, jobs, terms_io, transcript};
 use crate::{agent, testing};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -362,6 +363,43 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     );
     assert!(
         matches!(&out[..], [Out::ChipFlash(text)] if text.contains("opens in the program of the system")),
+        "{out:?}"
+    );
+}
+
+// COMP-6, TERM-12, TERM-37: a command of the terminals goes up as the command of the group for the
+// terminals, which the root puts in the part of the terminals; a command of the choice of a
+// terminal goes up the same way.
+#[test]
+fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
+    let mut g = Agent::default();
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: PathBuf::from("/repo"),
+    };
+    let out = g.update(Msg::TermIo(open), Instant::now());
+    assert!(
+        matches!(
+            &out[..],
+            [Out::TermsAsk(Cmd::Term(TermCmd::OpenShell { i: 0, .. }))]
+        ),
+        "{out:?}"
+    );
+    let put = choice::Msg::PutInto {
+        i: 0,
+        command: "ls".into(),
+        run: true,
+    };
+    let out = g.update(Msg::Terms(put), Instant::now());
+    assert!(
+        matches!(
+            &out[..],
+            [Out::TermsAsk(Cmd::Term(TermCmd::Put {
+                i: 0,
+                run: true,
+                ..
+            }))]
+        ),
         "{out:?}"
     );
 }
