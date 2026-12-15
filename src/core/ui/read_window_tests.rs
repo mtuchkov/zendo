@@ -127,15 +127,21 @@ fn check((before, lines, limit, scroll, height, width, head, word_limit, confusi
     if kept.stale().is_some() {
         return Ok(());
     }
+    check_marks((&w, &all, &kept), (&lines, head.len()), (word_limit, scroll, height), (confusing, say))
+}
+
+/// The words, the row of the word after the limit, the confusing rows on the screen and the row of
+/// the say mark of the window `w`, as read mode of the whole note `all` has them.
+fn check_marks((w, all, kept): (&ReadShown, &ReadRows, &Kept), (lines, head): (&[String], usize), (word_limit, scroll, height): (usize, usize, usize), (confusing, say): (Vec<prop::sample::Index>, (prop::sample::Index, usize))) -> Result<(), TestCaseError> {
     let (words, over) = (all.words.iter().sum::<usize>(), over_limit(&all.words, word_limit));
     prop_assert_eq!((w.words, w.over_limit), (words, over), "the words and the row of the word after the limit");
     let marked: Vec<usize> = confusing.iter().map(|i| i.index(lines.len())).collect();
     let near = confusing_in(marked.iter().copied(), (w.line0, &w.line_rows), w.end);
     let far = confusing_in(marked.iter().copied(), (0, &all.rows), all.lines.len());
-    prop_assert_eq!(on_screen(near, &w, scroll, height), on_screen(far, &w, scroll, height), "the confusing rows on the screen");
+    prop_assert_eq!(on_screen(near, w, scroll, height), on_screen(far, w, scroll, height), "the confusing rows on the screen");
     let say = (say.0.index(lines.len() + 2), say.1);
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    prop_assert_eq!(say_row(&kept, head.len(), say), source_to_shown_in(&all.text, &all.rows, (&all.code, &[]), &refs, say).0, "the row of the say mark");
+    prop_assert_eq!(say_row(kept, head, say), source_to_shown_in(&all.text, &all.rows, (&all.code, &[]), &refs, say).0, "the row of the say mark");
     Ok(())
 }
 

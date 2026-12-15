@@ -57,7 +57,7 @@ fn tab_style(t: &Theme, active: bool, whose: Whose) -> Style {
 pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     let pass = fr.pass;
     fr.tab_buttons.clear();
-    let Some(note) = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r) else { return };
+    let Some(note) = note_rect(fr) else { return };
     // The right end is the one of the language server: the tabs fit in the rest (NAV-4).
     let server = draw_server(f, app, fr.now().instant, t, Rect { x: note.x, width: note.width, ..row });
     let (paths, active) = note_tabs::tab_paths(app, pass);
@@ -67,10 +67,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
     let area = Rect { x: note.x, width: note.width.saturating_sub(server), ..row };
     // A single tab has no `×`: the last tab does not close.
     let cross = if paths.len() > 1 { CROSS } else { "" };
-    // A name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
-    let most = (area.width as usize).saturating_sub(2 * MARK as usize + 3 + cross.width()).max(1);
-    let names: Vec<String> = paths.iter().map(|p| format!(" {}{cross} ", cut(name(p), most))).collect();
-    let widths: Vec<u16> = names.iter().map(|s| s.width() as u16 + 1).collect();
+    let (names, widths) = tab_names(&paths, cross, area.width);
     let (from, to) = window(&widths, active, area.width);
     let mut spans = vec![Span::styled(if from > 0 { "‹ " } else { "" }, Style::new().fg(t.acc))];
     let button = |x: u16, w: u16| Rect { x, y: area.y, width: w, height: 1 }.intersection(area);
@@ -93,6 +90,20 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
         fr.tab_buttons.push((button(x, MARK), to, false));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), area);
+}
+
+/// The area of the note pane on the screen, when it shows.
+fn note_rect(fr: &Cache) -> Option<Rect> {
+    fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r)
+}
+
+/// The texts of the tabs in a row `width` wide, and the width of each with the space after it. A
+/// name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
+fn tab_names(paths: &[String], cross: &str, width: u16) -> (Vec<String>, Vec<u16>) {
+    let most = (width as usize).saturating_sub(2 * MARK as usize + 3 + cross.width()).max(1);
+    let names: Vec<String> = paths.iter().map(|p| format!(" {}{cross} ", cut(name(p), most))).collect();
+    let widths = names.iter().map(|s| s.width() as u16 + 1).collect();
+    (names, widths)
 }
 
 /// The right end of the tab row in `area`: the language server of the active checkout while it
