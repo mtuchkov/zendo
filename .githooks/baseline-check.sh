@@ -17,8 +17,8 @@
 # checkout holds fails, also with its file: a key leaves at 0, so a new name or a deleted file is
 # no way around its number. A name that the base held in its table is no new exception, nor in a
 # new table when the base held it in a table that the checkout has no more (a renamed table); a
-# table that holds a name of the base goes on from the base. A table of the base that held a name leaves
-# empty: the checkout keeps its header or one of its names.
+# table that holds a name of the base goes on from the base. A table of the base that held a name
+# leaves empty: the checkout keeps its header or one of its names.
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
 # or `by_design = "<date>"`), passes only when the body of the pull request has the line, or the
@@ -340,13 +340,20 @@ end_of() {
 }
 
 # The end of the exception $1 at the base: of the same table and name, else of the same name in
-# the table that its table takes the place of.
+# the table that its table takes the place of: a table of the base that has no header in the
+# checkout, as `held` takes it. Another table that the checkout still has replaces nothing.
 base_end() {
 	awk -F "$tab" -v n="$1" '
+		FILENAME == ARGV[1] { header[$0] = 1; next }
 		$1 == n { print $2; found = 1; exit }
-		substr($1, index($1, ".") + 1) == substr(n, index(n, ".") + 1) && !seen { any = $2; seen = 1 }
+		{
+			table = $1
+			sub(/\..*/, "", table)
+			name = substr($1, length(table) + 2)
+		}
+		name == substr(n, index(n, ".") + 1) && !(table in header) && !seen { any = $2; seen = 1 }
 		END { if (!found && seen) print any }
-	' "$work/base-ends"
+	' "$work/head-headers" "$work/base-ends"
 }
 
 # True when the date $1, `YYYY-MM-DD`, is a day of the calendar.

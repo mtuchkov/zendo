@@ -824,6 +824,34 @@ fn a_new_exception_with_the_name_of_another_table_replaces_no_date() {
 }
 
 #[test]
+fn a_renamed_table_keeps_the_end_of_its_own_name_only() {
+    // Issues #227 and #293: the end that a renamed table replaces is the end of the name in the
+    // table that it takes the place of, not in another table of the base that the head still has.
+    let base = format!(
+        "{}\n[old_t]\n\"x::Msg::Paste\" = {{ reason = \"r\", issue = 187 }}\n",
+        graph_with_paste("by_design = \"2026-01-10\"")
+    );
+    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let dir = repo_on("renamed-own-end", &extra, Some("2026-01-01T12:00:00Z"));
+    let first = git(&dir, &["rev-parse", "HEAD"]);
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &base.replace("[old_t]", "[new_t]"),
+    );
+    commit_on(&dir, "renamed", "2026-01-10T13:00:00Z");
+    passes(&check_body_against(&dir, &first, ""));
+    let dated = base.replace("[old_t]", "[new_t]").replace(
+        "reason = \"r\", issue = 187",
+        "reason = \"r\", by_design = \"2026-01-05\"",
+    );
+    write(&dir, "tests/graph-baseline.toml", &dated);
+    commit_on(&dir, "dated", "2026-01-10T14:00:00Z");
+    let body = "Exception approved: new_t.x::Msg::Paste";
+    passes(&check_body_against(&dir, &first, body));
+}
+
+#[test]
 fn a_date_that_is_no_day_of_the_calendar_fails() {
     // Issue #293: a date of approval is a day of the calendar.
     let dir = repo_on("calendar", &[], Some("2026-01-01T12:00:00Z"));
