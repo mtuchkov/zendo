@@ -48,6 +48,11 @@ order: see [Tickets and cancellations](tickets-and-cancellations.md).
 
 ## Who owns the result
 
+Retired: COMMAND-10 (the failure of the guard for a safe command that panics), because a panic stops
+zendo: FAIL-9 of the [failure default](../failures.md) and
+[ADR 0044](../../architecture/decisions/0044-a-panic-stops-zendo-and-the-unsaved-text-goes-to-a-backup.md)
+(User, 2026-12-15). Retired identifiers are never reused.
+
 The answer of a command depends on who owns the result of its work
 ([ADR 0042](../../architecture/decisions/0042-a-command-answers-its-failure-and-a-safe-command-cannot-fail.md)):
 
@@ -106,4 +111,3 @@ COMMAND-8)
 | COMMAND-5 | Unwanted | If a command fails, then only `update` shall decide what the user sees: the code that asked for the command shall have no other path for the error. | User, 2026-11-20 |
 | COMMAND-6 | Ubiquitous | `update` shall return its commands and shall not wait for the result of one. | User, 2026-11-20 |
 | COMMAND-7 | Event | When one action of the user saves a note and sends a question to the agent, the runtime shall send the question only after the write of the note ended. | User, 2026-12-01 |
-| COMMAND-10 | Unwanted | If the work of a command of COMMAND-9 panics, then the runtime shall send the failure that the guard reports to the core. | User, 2026-12-15 |
