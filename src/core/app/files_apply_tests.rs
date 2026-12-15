@@ -1,5 +1,6 @@
 //! A move of a file and the answers that are on their way.
 use super::{App, Cmd, Commands, FileOp, Path, PathBuf, Refusal, docs_msg};
+use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
@@ -147,7 +148,7 @@ fn the_runtime_forgets_a_move_when_the_model_follows_it() {
         assert!(
             commands
                 .iter()
-                .any(|c| matches!(c, Cmd::NoteFollowed { asked } if *asked == old)),
+                .any(|c| matches!(c, Cmd::Safe(SafeCmd::NoteFollowed { asked }) if *asked == old)),
             "{done:?}: {commands:?}"
         );
     }
@@ -171,7 +172,7 @@ fn a_placed_note_is_news_of_the_writes_that_the_root_follows() {
     assert!(
         commands
             .iter()
-            .any(|c| matches!(c, Cmd::NoteFollowed { asked: a } if *a == asked)),
+            .any(|c| matches!(c, Cmd::Safe(SafeCmd::NoteFollowed { asked: a }) if *a == asked)),
         "{commands:?}"
     );
     let said = app.status.view().said.unwrap_or_default();
@@ -1340,7 +1341,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
     );
     assert!(
         said.iter()
-            .any(|cmd| matches!(cmd, Cmd::NoteFollowed { asked } if *asked == at("g/a.md"))),
+            .any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::NoteFollowed { asked }) if *asked == at("g/a.md"))),
         "{said:?}"
     );
     assert!(!app.docs.moves_wait(), "the title move ended");

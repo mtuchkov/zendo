@@ -27,11 +27,6 @@ pub(super) fn fonts(ask: FontsCmd, locks: &Path) -> Vec<Msg> {
                 result,
             }
         }
-        // The loop writes it to its terminal before `perform`: here it is a defect, whose failure
-        // the guard gives to the core (COMMAND-2).
-        FontsCmd::Escape(_) => {
-            unreachable!("handled before perform: the loop writes it to the terminal")
-        }
     };
     vec![Msg::Fonts(answer)]
 }

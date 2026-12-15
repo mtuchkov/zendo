@@ -8,7 +8,7 @@ use crate::agent;
 use crate::board::ids;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
-use crate::core::app::{chat, cli, events, side_chat, step as app_step, wake};
+use crate::core::app::{SafeCmd, chat, cli, events, side_chat, step as app_step, wake};
 use crate::core::side_chats::Msg as SidesMsg;
 use crate::core::{agent as core_agent, attention, side_chats};
 use std::time::Duration;
@@ -28,7 +28,7 @@ fn the_root_gives_the_bell_of_the_attention_to_the_runtime() {
     let cmds = app_step::update(&mut app, Msg::Attention(ended), at);
     let rings = cmds
         .iter()
-        .filter(|c| matches!(c, Cmd::Attention(attention::Cmd::Ring)))
+        .filter(|c| matches!(c, Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))))
         .count();
     assert_eq!((rings, app.attention.bells()), (1, 1), "one bell: {cmds:?}");
     assert!(app.attention.since(1).is_some(), "the slot blinks");

@@ -1,7 +1,7 @@
 //! The events of the actions: what the dispatch of a key or of the mouse tells the telemetry log
 //! (docs/zendo/usage.md, docs/zendo/telemetry.md) and the measurements (docs/zendo/responsiveness.md,
 //! RESP-2).
-use super::{App, Cmd, Commands, Mode, Region, SESSIONS};
+use super::{App, Cmd, Commands, Mode, Region, SESSIONS, SafeCmd};
 use crate::keys::{GlobalAct, Pane};
 use crate::responsiveness;
 use crate::responsiveness::Work;
@@ -117,7 +117,11 @@ fn stamp(app: &App) -> responsiveness::Stamp {
 
 /// The events of the actions that ended go to the log, which the runtime writes (TELEM-1).
 fn record(app: &mut App, cmds: &mut Commands) {
-    let events = app.responsiveness.take().into_iter().map(Cmd::Record);
+    let events = app
+        .responsiveness
+        .take()
+        .into_iter()
+        .map(|event| Cmd::Safe(SafeCmd::Record(event)));
     cmds.root.extend(events);
 }
 

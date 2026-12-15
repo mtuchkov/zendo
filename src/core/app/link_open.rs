@@ -3,7 +3,7 @@
 //! its commands to the runtime, and opens what it tells: a file in a tab of the note pane, a key
 //! that does what it did before (COMP-3, COMP-6).
 use super::note_tabs::TabChange;
-use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, ViewMsg, cursor_map};
+use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, SafeCmd, ViewMsg, cursor_map};
 use crate::core::app::code_nav::comments;
 use crate::core::app::{
     Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
@@ -87,7 +87,9 @@ pub(crate) fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: LinkOpenMsg
     let mut asked = false;
     for out in app.link_open.update(msg, here(app)) {
         match out {
-            LinkOpenOut::Cancel(replaced) => cmds.push(Cmd::Cancel(Task::Link, replaced)),
+            LinkOpenOut::Cancel(replaced) => {
+                cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Link, replaced)))
+            }
             // The link is the latest wish of the user: a step file that waits opens no more (A5R-11).
             LinkOpenOut::Asked => {
                 asked = true;

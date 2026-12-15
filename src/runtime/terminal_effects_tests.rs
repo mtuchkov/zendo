@@ -2,7 +2,7 @@
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::run_to;
-use crate::core::app::{Cmd, Msg, Own};
+use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
 use crate::core::{attention, fonts};
@@ -28,7 +28,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(names, Context::default(), results);
     let mut terminal: Vec<u8> = Vec::new();
-    run_to(&executor, vec![Cmd::Fonts(fonts::Cmd::Escape("\x1b[1m".into())), Cmd::Copy("hello world".into()), Cmd::Attention(attention::Cmd::Ring)], &mut terminal, silent);
+    run_to(&executor, vec![Cmd::Safe(SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into()))), Cmd::Copy("hello world".into()), Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, silent);
     assert_eq!(String::from_utf8_lossy(&terminal), "\x1b[1m\x1b]52;c;aGVsbG8gd29ybGQ=\x07\x07", "written before `run_to` returns");
     let answer = time::timeout(waits::WITHIN, answers.recv()).await;
     assert!(matches!(&answer, Ok(Some(Msg::Wrote { failure: Some(command), .. })) if command == "Copy(\"hello world\")"), "the tool of the system gets the copy: {answer:?}");
@@ -38,7 +38,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, _answers) = unbounded_channel();
     let executor = Executor::start_with(names, Context::default(), results);
     let mut terminal: Vec<u8> = Vec::new();
-    run_to(&executor, vec![Cmd::Attention(attention::Cmd::Ring)], &mut terminal, || true);
+    run_to(&executor, vec![Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, || true);
     assert!(terminal.is_empty());
 }
 

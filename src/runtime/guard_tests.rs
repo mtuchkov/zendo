@@ -1,6 +1,6 @@
 //! The failure of a command that panics, for each kind of answer.
 use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
-use crate::core::app::{Task, Visible};
+use crate::core::app::{SafeCmd, Task, Visible};
 use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
 use crate::core::terms_io::TermCmd;
@@ -92,7 +92,10 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
         matches!(&tips[..], [Msg::Status(status::Msg::CommandFailed { command, .. })] if command == "Tips"),
         "{tips:?}"
     );
-    assert_eq!(name_of(&Cmd::Attention(attention::Cmd::Ring)), "Attention");
+    assert_eq!(
+        name_of(&Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))),
+        "Attention"
+    );
 }
 
 // A6b draft (read off the loop), FAIL-1, COMP-6: a scan or a read of a large document that panics
@@ -149,7 +152,7 @@ fn a_command_that_ends_gives_its_messages() {
     assert!(matches!(
         &guarded(
             tells,
-            Cmd::Attention(attention::Cmd::Ring),
+            Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)),
             &Context::default()
         )[..],
         [Msg::Tick]
@@ -296,7 +299,11 @@ fn a_look_and_a_scan_that_panic_send_their_failure() {
         failure,
         Ok(Msg::Status(status::Msg::CommandFailed { .. }))
     ));
-    caught(&sink, &Cmd::Attention(attention::Cmd::Ring), || {});
+    caught(
+        &sink,
+        &Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)),
+        || {},
+    );
     assert!(
         answers.try_recv().is_err(),
         "a work that ends sends nothing"
@@ -551,20 +558,21 @@ fn a_read_of_the_delta_base_that_panics_says_why() {
     );
 }
 
-// COMMAND-2, FAIL-1 (issue #186): the loop writes the escapes, the bell and the read of the screen
-// to its terminal, and the executor aborts the task of a cancel, before `perform`. `perform`
-// refuses such a command with a panic, and in the program the guard gives its failure to the core
-// as a message, so a command that reaches `perform` by a defect shows.
+// COMMAND-2, COMMAND-10, FAIL-1 (issue #186): the loop writes the escapes, the bell and the read
+// of the screen to its terminal, and the executor aborts the task of a cancel, before `perform`.
+// `perform` refuses such a command with a panic, and in the program the guard gives its failure to
+// the core as a message, so a command that reaches `perform` by a defect shows: the read of the
+// screen by COMMAND-2, and the safe commands by COMMAND-10.
 #[test]
 fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
     use crate::text::select::{Region, Selection};
     let ticket = app::Latest::<()>::default().start().0;
     let selection = Selection::start(Region::Note, Rect::default(), 0, 0);
     let before = [
-        Cmd::Fonts(fonts::Cmd::Escape("\x1b[1m".into())),
-        Cmd::Attention(attention::Cmd::Ring),
+        Cmd::Safe(SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into()))),
+        Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)),
         Cmd::Pointer(pointer::Cmd::ReadScreen(selection)),
-        Cmd::Cancel(Task::Preview, ticket),
+        Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket)),
     ];
     for command in before {
         let name = name_of(&command);

@@ -220,8 +220,8 @@ fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<app::Cmd>
 /// when there is time; the other commands have no executor to go to. The paths of the writes
 /// that did not go.
 fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiver<Msg>, mut late: Vec<app::Cmd>, end: std_time::Instant) -> Vec<PathBuf> {
-    use crate::core::app::{Cmd, FileOp};
-    let of_files = |cmd: &Cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } | Cmd::File(FileOp::Move { .. }));
+    use crate::core::app::{Cmd, FileOp, SafeCmd};
+    let of_files = |cmd: &Cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Writes(_)) | Cmd::Safe(SafeCmd::NoteFollowed { .. }) | Cmd::File(FileOp::Move { .. }));
     // Each round does what the answers of the round before released; a chain has a round for each
     // of its moves and one for the saves.
     for _ in 0..16 {

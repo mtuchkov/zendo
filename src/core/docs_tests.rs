@@ -1,4 +1,5 @@
 //! The docs group without the root (COMP-4, COMP-7).
+use crate::core::app::SafeCmd;
 use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
 use crate::core::app::{Cmd, Mode};
 use crate::core::library::{Msg as FilesMsg, Out as Effect};
@@ -301,7 +302,7 @@ fn a_new_load_cancels_the_load_that_waits() {
     let mut d = Docs::default();
     let first = load(&mut d);
     let outs = d.update(Msg::Library(FilesMsg::Reload), testing::now());
-    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cmd(Cmd::Cancel(app::Task::Notes, t)) = o { Some(*t) } else { None }).collect();
+    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cmd(Cmd::Safe(SafeCmd::Cancel(app::Task::Notes, t))) = o { Some(*t) } else { None }).collect();
     assert_eq!(cancelled, [first], "{outs:?}");
     assert!(outs.iter().any(|o| matches!(o, Out::Do(super::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the new load goes");
 }

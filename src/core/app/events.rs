@@ -1,6 +1,6 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
-use super::{App, CONTINUE, Cmd, Commands, Event, Item, SESSIONS, agent};
+use super::{App, CONTINUE, Cmd, Commands, Event, Item, SESSIONS, SafeCmd, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
 use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, link, side_chats};
@@ -46,7 +46,7 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::
             AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
-            AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
+            AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Chip(session), ticket))),
             other => rest.push(other),
         }
     }
@@ -85,7 +85,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
-            AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::Chip(session), ticket)),
+            AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Chip(session), ticket))),
             // The light model of the key hints goes to the change of a key (REKEY-6); the answers
             // of the light model for a name and a title go where the answers of a throwaway session
             // go (NAMES-10, FLOAT-19).

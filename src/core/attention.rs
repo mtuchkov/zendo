@@ -142,9 +142,10 @@ pub enum Msg {
     ToggleSound,
 }
 
-/// A command of the attention for the runtime (COMP-6).
+/// A command of the attention that gets no answer: the writer of the frames, or the player of
+/// the sound, owns its work (COMMAND-9, ADR 0042).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cmd {
+pub enum SafeCmd {
     /// Ring the bell of the terminal (ATTN-1, ATTN-12).
     Ring,
 }
@@ -152,8 +153,8 @@ pub enum Cmd {
 /// What the attention tells its parent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
-    /// Give the command to the runtime (COMP-6).
-    Do(Cmd),
+    /// Give the safe command to the runtime (COMP-6, COMMAND-9).
+    Safe(SafeCmd),
     /// Call the user: a chime in the music, else the bell (LOFI-13).
     Call,
     /// Save the setting `sound` in the config file (ATTN-8).
@@ -172,7 +173,7 @@ impl Attention {
             }
             Msg::Ring => {
                 self.bells += 1;
-                return vec![Out::Do(Cmd::Ring)];
+                return vec![Out::Safe(SafeCmd::Ring)];
             }
             Msg::Blink { slot, at } => self.start(slot, at),
             Msg::Seen(slots) => slots.into_iter().for_each(|n| self.stop(n)),

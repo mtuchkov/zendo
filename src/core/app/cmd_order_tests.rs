@@ -1,4 +1,4 @@
-use super::Cmd;
+use super::{Cmd, SafeCmd};
 use crate::agent::api::Api;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::Latest;
@@ -74,7 +74,7 @@ fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not(
 // the look at the fonts reads beside it, and the loop writes an escape sequence itself.
 #[test]
 fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
-    use crate::core::fonts::Cmd as FontsCmd;
+    use crate::core::fonts::{Cmd as FontsCmd, SafeCmd as FontsSafe};
     let set = FontsCmd::Set {
         recipes: "recipes.toml".into(),
         terminal: "kitty".into(),
@@ -88,8 +88,9 @@ fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
         terminal: "kitty".into(),
     };
     assert!(!Cmd::Fonts(look).in_order(), "a look at the fonts");
+    let escape = FontsSafe::Escape("\x1b[1m".into());
     assert!(
-        !Cmd::Fonts(FontsCmd::Escape("\x1b[1m".into())).in_order(),
+        !Cmd::Safe(SafeCmd::Fonts(escape)).in_order(),
         "an escape sequence"
     );
 }

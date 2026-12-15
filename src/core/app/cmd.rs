@@ -18,14 +18,11 @@ use crate::text::decor::Highlight;
 pub enum Cmd {
     /// Write the text of a file of zendo itself in `.zendo`.
     Write { file: Own, text: own_text::OwnText },
-    /// The core follows the file that a new note got: the commands from here on name it
-    /// (NOTE-35).
-    NoteFollowed { asked: PathBuf },
+    /// A command that gets no answer (COMMAND-9): it keeps its place in the order of a step.
+    Safe(SafeCmd),
     /// A command of a child of the docs group: a command of a backup `name~~` that waits goes in
     /// the queue of the path of its file (WRITE-23).
     Docs(docs::Cmd),
-    /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6, TICKET-7).
-    Cancel(Task, Ticket),
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: disk::Source },
     /// A command of the search of a link for the runtime (COMP-6): find the first candidate of a
@@ -45,18 +42,12 @@ pub enum Cmd {
     /// read of the input of a recap of the jobs (WORK-12).
     Agent(core_agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
-    /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
-    /// of the recipe, which the loop writes to the terminal between two frames.
+    /// the terminal (FONT-34), or set a font by the recipe (FONT-35).
     Fonts(fonts::Cmd),
     /// A command of the music for the player of the lofi music (COMP-6).
     Music(music::Cmd),
-    /// One event of an action of the user for the telemetry log (TELEM-1).
-    Record(telemetry::Event),
     /// Put the text on the clipboard of the system.
     Copy(String),
-    /// A command of the attention for the loop of the program (COMP-6): the bell of the terminal
-    /// (ATTN-1).
-    Attention(attention::Cmd),
     /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).
@@ -110,6 +101,27 @@ pub enum Cmd {
     },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
     Lsp(LspCmd),
+}
+
+/// A command that gets no answer: it only changes the memory of the runtime, or hands its work
+/// over to a worker that owns the result (COMMAND-9, ADR 0042). A panic in its work sends the
+/// failure of the guard (COMMAND-10).
+#[derive(Clone, Debug, PartialEq)]
+pub enum SafeCmd {
+    /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6,
+    /// TICKET-7). The executor aborts the task (TICKET-8).
+    Cancel(Task, Ticket),
+    /// The core follows the file that a new note got: the commands from here on name it
+    /// (NOTE-35).
+    NoteFollowed { asked: PathBuf },
+    /// One event of an action of the user for the telemetry log (TELEM-1); its writer owns the
+    /// write (TELEM-5, TELEM-11).
+    Record(telemetry::Event),
+    /// A safe command of the attention: the bell of the terminal (ATTN-1, ATTN-12).
+    Attention(attention::SafeCmd),
+    /// A safe command of the font list: the escape sequence of the recipe, which the loop writes
+    /// to the terminal between two frames (FONT-35).
+    Fonts(fonts::SafeCmd),
 }
 
 /// Where the paste key puts the clipboard.

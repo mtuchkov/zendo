@@ -1,7 +1,7 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
-use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Setting};
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, SafeCmd, Setting};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::{logs, state};
 use super::perform_files as files;
@@ -65,7 +65,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The commands that change a file: of zendo itself, a document, the config.
         Cmd::Write { file, text } => vec![Msg::Wrote { file, failure: write_own(&context.root, file, &text.made()).err().map(|error| error.to_string()) }],
         Cmd::Docs(command) => docs_group(command, context),
-        Cmd::NoteFollowed { asked } => note_followed(context, &asked),
+        Cmd::Safe(command) => {
+            safe(command, context);
+            Vec::new()
+        }
         Cmd::File(op) => file(context, op),
         Cmd::SetConfig { config, layers, setting } => vec![set_config(context, &config, &layers, setting)],
         Cmd::Rekey { ask, layers } => rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context),
@@ -82,12 +85,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
-        Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
-        // The runtime takes these before `perform`: the loop writes the first two to its
-        // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
-        // defect, whose failure the guard gives to the core (COMMAND-2).
-        Cmd::Attention(_) | Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
-        Cmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
+        Cmd::Music(_) => Vec::new(),
+        // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
+        // failure the guard gives to the core (COMMAND-2).
+        Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         // The loop wrote the sequence of the copy to the terminal; the tool of the system is left.
         Cmd::Copy(text) => {
             select::copy_outside(&text);
@@ -105,11 +106,19 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
     }
 }
 
-/// A new note that the core follows now under the name of its file: the name of the core leaves
-/// the names that the queue still uses (NOTE-35).
-fn note_followed(context: &Context, asked: &Path) -> Vec<Msg> {
-    context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(asked);
-    Vec::new()
+/// A safe command that reaches `perform`: it gets no answer (COMMAND-9). A new note that the core
+/// follows now under the name of its file: the name of the core leaves the names that the queue
+/// still uses (NOTE-35). The services take an event of the telemetry before. The loop writes the
+/// bell and an escape sequence to its terminal, and the executor aborts the task of a cancel
+/// (TICKET-8), before `perform`: here each is a defect, whose failure the guard gives to the core
+/// (COMMAND-10).
+fn safe(command: SafeCmd, context: &Context) {
+    match command {
+        SafeCmd::NoteFollowed { asked } => context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked),
+        SafeCmd::Record(_) => {}
+        SafeCmd::Attention(_) | SafeCmd::Fonts(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        SafeCmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
+    }
 }
 
 /// A change of a file of the user: a move, a copy, a delete, after a backup that waits.

@@ -337,6 +337,7 @@ digraph app {
   subgraph "cluster_core::app::cmd" {
     label="core::app::cmd";
     "core::app::cmd::Cmd" [label="Cmd"];
+    "core::app::cmd::SafeCmd" [label="SafeCmd"];
     "core::app::cmd::PasteInto" [label="PasteInto"];
     "core::app::cmd::Why" [label="Why"];
     "core::app::cmd::Own" [label="Own"];
@@ -767,7 +768,7 @@ digraph app {
     label="core::attention";
     "core::attention::Attention" [label="Attention"];
     "core::attention::Msg" [label="Msg"];
-    "core::attention::Cmd" [label="Cmd"];
+    "core::attention::SafeCmd" [label="SafeCmd"];
     "core::attention::Out" [label="Out"];
   }
   subgraph "cluster_core::background" {
@@ -1181,6 +1182,7 @@ digraph app {
     "core::fonts::Key" [label="Key"];
     "core::fonts::Msg" [label="Msg"];
     "core::fonts::Cmd" [label="Cmd"];
+    "core::fonts::SafeCmd" [label="SafeCmd"];
     "core::fonts::Out" [label="Out"];
     "core::fonts::Shown" [label="Shown"];
     "core::fonts::Item" [label="Item"];
@@ -2637,6 +2639,7 @@ digraph app {
     label="runtime::guard";
     "runtime::guard::fn" [label="fn", shape=note];
     "runtime::guard::Asked" [label="Asked"];
+    "runtime::guard::Word" [label="Word"];
   }
   subgraph "cluster_runtime::lane" {
     label="runtime::lane";
@@ -4353,6 +4356,7 @@ digraph app {
   "core::app::attention::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::attention::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::attention::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::attention::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "core::app::attention::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::attention::fn" -> "core::app::events::fn" [label="uses"];
@@ -4734,15 +4738,15 @@ digraph app {
   "core::app::cli::forks::fn" -> "setup::state::State" [label="reads"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::app::cmd::SafeCmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::PasteInto" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Own" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::setting::Setting" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::own_text::OwnText" [label="has"];
-  "core::app::cmd::Cmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
-  "core::app::cmd::Cmd" -> "core::attention::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::background::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::chat_input::cmd::Cmd" [label="uses"];
@@ -4761,14 +4765,17 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::shared::file_op::FileOp" [label="has"];
-  "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Source" [label="has"];
   "core::app::cmd::Cmd" -> "setup::config::repo_file::Sources" [label="has"];
-  "core::app::cmd::Cmd" -> "telemetry::Event" [label="has"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
+  "core::app::cmd::SafeCmd" -> "core::app::task::Task" [label="has"];
+  "core::app::cmd::SafeCmd" -> "core::attention::SafeCmd" [label="has"];
+  "core::app::cmd::SafeCmd" -> "core::fonts::SafeCmd" [label="has"];
+  "core::app::cmd::SafeCmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::app::cmd::SafeCmd" -> "telemetry::Event" [label="has"];
   "core::app::cmd::Why" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Why" -> "core::shared::other::Other" [label="has"];
   "core::app::cmd::Why" -> "core::shared::place::StepOutput" [label="has"];
@@ -4988,7 +4995,7 @@ digraph app {
   "core::app::conflict::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::conflicts::explain::Light" [label="uses"];
   "core::app::conflict::fn" -> "core::conflicts::Side" [label="uses"];
-  "core::app::conflict::fn" -> "core::conflicts::Found" [label="uses"];
+  "core::app::conflict::fn" -> "core::conflicts::Versions" [label="uses"];
   "core::app::conflict::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::Msg" [label="uses"];
@@ -5002,6 +5009,7 @@ digraph app {
   "core::app::conflict::fn" -> "keys::Keymap" [label="reads"];
   "core::app::count::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::count::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::count::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::count::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::count::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::count::fn" -> "core::app::App" [label="reads"];
@@ -5097,6 +5105,7 @@ digraph app {
   "core::app::events::fn" -> "core::app::chat_keys::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::events::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::events::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::events::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -5240,6 +5249,7 @@ digraph app {
   "core::app::files_apply::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::files_apply::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::files_apply::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::cmd::Own" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::commands::Commands" [label="reads"];
@@ -5321,6 +5331,7 @@ digraph app {
   "core::app::find::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::find::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::find::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::find::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::code_nav::search::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -5493,6 +5504,7 @@ digraph app {
   "core::app::float::fn" -> "keys::Keymap" [label="reads"];
   "core::app::float::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::fonts::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::fonts::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::fonts::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::fonts::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::fonts::fn" -> "core::app::App" [label="reads"];
@@ -5778,6 +5790,7 @@ digraph app {
   "core::app::library::fn" -> "text::shared::Shared" [label="uses"];
   "core::app::library_said::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::library_said::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::library_said::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::library_said::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::library_said::fn" -> "core::app::files::fn" [label="uses"];
   "core::app::library_said::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -5795,6 +5808,7 @@ digraph app {
   "core::app::link_open::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::link_open::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::link_open::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::link_open::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::link_open::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6649,6 +6663,7 @@ digraph app {
   "core::app::tab::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::note_tabs::colors::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::note_tabs::colors::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -6974,6 +6989,7 @@ digraph app {
   "core::app::work::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::work::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::work::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::work::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::work::fn" -> "core::app::events::fn" [label="uses"];
@@ -7179,6 +7195,7 @@ digraph app {
   "core::app::write::fn" -> "text::code::fn" [label="uses"];
   "core::app::write_large::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::write_large::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::write_large::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::write_large::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::write_large::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::write_large::fn" -> "core::app::conflict::fn" [label="uses"];
@@ -7221,9 +7238,9 @@ digraph app {
   "core::app::write_rows::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::write_rows::fn" -> "core::editor::Msg" [label="uses"];
   "core::attention::Attention" -> "core::attention::Msg" [label="uses"];
-  "core::attention::Attention" -> "core::attention::Cmd" [label="uses"];
+  "core::attention::Attention" -> "core::attention::SafeCmd" [label="uses"];
   "core::attention::Attention" -> "core::attention::Out" [label="uses"];
-  "core::attention::Out" -> "core::attention::Cmd" [label="has"];
+  "core::attention::Out" -> "core::attention::SafeCmd" [label="has"];
   "core::background::Background" -> "core::background::view::fn" [label="uses"];
   "core::background::Background" -> "core::background::Bg" [label="has"];
   "core::background::Background" -> "core::background::Bg" [label="uses"];
@@ -7485,14 +7502,13 @@ digraph app {
   "core::conflicts::Conflicts" -> "docs::disk::Stamp" [label="uses"];
   "core::conflicts::Msg" -> "core::conflicts::explain::Light" [label="has"];
   "core::conflicts::Msg" -> "core::conflicts::Side" [label="has"];
-  "core::conflicts::Msg" -> "core::conflicts::Found" [label="has"];
+  "core::conflicts::Msg" -> "core::conflicts::Versions" [label="has"];
   "core::conflicts::Msg" -> "core::conflicts::News" [label="has"];
   "core::conflicts::Msg" -> "docs::disk::Stamp" [label="has"];
   "core::conflicts::News" -> "core::conflicts::Found" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Side" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Versions" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Cmd" [label="has"];
-  "core::docs::backups::fn" -> "core::conflicts::Found" [label="uses"];
   "core::docs::backups::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::conflicts::News" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
@@ -7535,7 +7551,6 @@ digraph app {
   "core::docs::large::draft::Written" -> "text::windows::index::LineIndex" [label="reads"];
   "core::docs::large::draft::Waiting" -> "core::conflicts::Version" [label="uses"];
   "core::docs::large::draft::Waiting" -> "core::conflicts::Versions" [label="uses"];
-  "core::docs::large::draft::Waiting" -> "core::conflicts::Found" [label="uses"];
   "core::docs::large::draft::Waiting" -> "core::docs::large::draft::Sized" [label="has"];
   "core::docs::large::draft::Waiting" -> "core::docs::large::draft::Sized" [label="uses"];
   "core::docs::large::draft::Sized" -> "core::shared::base_hash::BaseHash" [label="has"];
@@ -7903,7 +7918,6 @@ digraph app {
   "core::editor::read::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::editor::read::fn" -> "core::editor::reader::Reader" [label="uses"];
   "core::editor::read::fn" -> "core::editor::writer::Writer" [label="uses"];
-  "core::editor::read::fn" -> "core::editor::Cmd" [label="uses"];
   "core::editor::read::fn" -> "core::editor::Out" [label="uses"];
   "core::editor::reader::fn" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
   "core::editor::reader::Reader" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
@@ -8099,12 +8113,14 @@ digraph app {
   "core::fonts::FontTip" -> "core::fonts::Key" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Msg" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Cmd" [label="uses"];
+  "core::fonts::FontTip" -> "core::fonts::SafeCmd" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Out" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Shown" [label="uses"];
   "core::fonts::FontTip" -> "core::fonts::Item" [label="uses"];
   "core::fonts::Msg" -> "core::fonts::Font" [label="has"];
   "core::fonts::Msg" -> "core::fonts::Key" [label="has"];
   "core::fonts::Out" -> "core::fonts::Cmd" [label="has"];
+  "core::fonts::Out" -> "core::fonts::SafeCmd" [label="has"];
   "core::fonts::Shown" -> "core::fonts::Item" [label="has"];
   "core::help::KeyHelp" -> "core::help::Msg" [label="uses"];
   "core::help::KeyHelp" -> "keys::pane::Pane" [label="has"];
@@ -10559,6 +10575,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::cli::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::driver::Driver" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::driver::Driver" -> "core::app::commands::Commands" [label="uses"];
   "runtime::driver::Driver" -> "core::app::count::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::files_apply::fn" [label="uses"];
@@ -10640,8 +10657,8 @@ digraph app {
   "runtime::driver_screen::Screen" -> "runtime::pointer::Mouse" [label="reads"];
   "runtime::driver_screen::Screen" -> "text::select::Region" [label="uses"];
   "runtime::driver::steps::Terminal" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::driver::steps::Terminal" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::driver::steps::Terminal" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::driver::steps::Terminal" -> "core::fonts::Cmd" [label="uses"];
   "runtime::driver::steps::Terminal" -> "runtime::pointer::Mouse" [label="has"];
   "runtime::driver::steps::Terminal" -> "runtime::pointer::fn" [label="uses"];
   "runtime::executor::fn" -> "core::app::msg::Msg" [label="uses"];
@@ -10649,6 +10666,7 @@ digraph app {
   "runtime::executor::Executor" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::executor::Executor" -> "core::agent::Msg" [label="uses"];
   "runtime::executor::Executor" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::executor::Executor" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::executor::Executor" -> "core::app::msg::Msg" [label="has"];
   "runtime::executor::Executor" -> "core::app::msg::Msg" [label="uses"];
   "runtime::executor::Executor" -> "core::app::sub::Sub" [label="uses"];
@@ -10689,6 +10707,7 @@ digraph app {
   "runtime::executor::Executor" -> "text::decor::run::Highlight" [label="uses"];
   "runtime::exit::fn" -> "core::app::cli::fn" [label="uses"];
   "runtime::exit::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::exit::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::exit::fn" -> "core::app::info::fn" [label="uses"];
   "runtime::exit::fn" -> "core::app::input::fn" [label="uses"];
   "runtime::exit::fn" -> "core::app::App" [label="reads"];
@@ -10839,6 +10858,7 @@ digraph app {
   "runtime::frames::Drew" -> "runtime::frames::Written" [label="has"];
   "runtime::guard::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::guard::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::guard::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::guard::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::guard::fn" -> "core::conflicts::Cmd" [label="uses"];
   "runtime::guard::fn" -> "core::docs::cmd::Cmd" [label="uses"];
@@ -10847,6 +10867,7 @@ digraph app {
   "runtime::guard::fn" -> "core::recaps::Cmd" [label="uses"];
   "runtime::guard::fn" -> "core::status::Msg" [label="uses"];
   "runtime::guard::fn" -> "runtime::guard::Asked" [label="uses"];
+  "runtime::guard::fn" -> "runtime::guard::Word" [label="uses"];
   "runtime::guard::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::guard::Asked" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::app::cmd::Cmd" [label="uses"];
@@ -10904,6 +10925,7 @@ digraph app {
   "runtime::guard::Asked" -> "setup::state::State" [label="uses"];
   "runtime::lane::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::lane::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Own" [label="uses"];
   "runtime::lane::fn" -> "core::chat_input::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::docs::cmd::Cmd" [label="uses"];
@@ -10986,6 +11008,7 @@ digraph app {
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
   "runtime::perform::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::PasteInto" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Own" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
@@ -11199,6 +11222,7 @@ digraph app {
   "runtime::services::Services" -> "agent::AgentHandle" [label="uses"];
   "runtime::services::Services" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::services::Services" -> "core::app::msg::Msg" [label="has"];
   "runtime::services::Services" -> "core::app::msg::Msg" [label="uses"];
   "runtime::services::Services" -> "core::app::sub::Sub" [label="uses"];
@@ -11219,6 +11243,7 @@ digraph app {
   "runtime::services::Services" -> "runtime::find::worker::Settings" [label="uses"];
   "runtime::services::Services" -> "runtime::find::worker::Worker" [label="has"];
   "runtime::services::Services" -> "runtime::find::worker::Worker" [label="uses"];
+  "runtime::services::Services" -> "runtime::guard::fn" [label="uses"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="has"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="reads"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="uses"];
@@ -11336,8 +11361,9 @@ digraph app {
   "runtime::terminal::caret::fn" -> "core::ui::caret::Caret" [label="reads"];
   "runtime::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::terminal::effects::fn" -> "core::attention::Cmd" [label="uses"];
-  "runtime::terminal::effects::fn" -> "core::fonts::Cmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::attention::SafeCmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::fonts::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::frames::Bytes" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::pointer::fn" [label="uses"];

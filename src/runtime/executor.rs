@@ -13,7 +13,7 @@ use super::services::Services;
 use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
-use crate::core::app::{Cmd, Msg};
+use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::{agent as core_agent, app, docs, library, link, tree, writes};
 #[cfg(test)]
 use crate::docs::disk;
@@ -121,9 +121,12 @@ impl Executor {
 
     /// Starts one command and returns at once (COMMAND-6).
     pub fn run(&self, command: Cmd) {
-        // A cancel sets the abort handle of the task of its request (TICKET-8).
-        if let Cmd::Cancel(task, ticket) = command {
-            return self.aborts.abort(task, ticket);
+        // A cancel sets the abort handle of the task of its request (TICKET-8), under the guard
+        // (COMMAND-10).
+        if let Cmd::Safe(SafeCmd::Cancel(task, ticket)) = command {
+            return self.safely(SafeCmd::Cancel(task, ticket), |_| {
+                self.aborts.abort(task, ticket)
+            });
         }
         self.aborts.keep(&command);
         let Some(command) = self.gated(command) else {
@@ -177,6 +180,12 @@ impl Executor {
                 }),
             )
         });
+    }
+
+    /// `work` of the safe command `command` on the thread of the loop, before `perform`: a panic
+    /// in it sends the failure of the guard to the core (COMMAND-10).
+    pub fn safely(&self, command: SafeCmd, work: impl FnOnce(SafeCmd)) {
+        super::guard::safe(&self.results, command, work);
     }
 
     /// A write of a document gets its number; a command for the agent goes, or waits for the

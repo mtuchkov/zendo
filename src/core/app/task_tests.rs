@@ -1,4 +1,5 @@
 //! The tasks of the requests with a ticket.
+use crate::core::app::SafeCmd;
 use super::{Cmd, Task, Ticket, Why};
 use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::{agent, app, attention, docs, find as core_find, library as core_library, tabs, work as core_work};
@@ -14,7 +15,7 @@ fn a_cancel_names_the_field_and_the_ticket() {
     let ticket = app::Latest::<()>::default().start().0;
     let preview = Cmd::docs(core_find::Cmd::Preview { ticket, path: "a.md".into(), line: 0, width: 80, height: 20 });
     assert_eq!(preview.task(), Some((Task::Preview, ticket)));
-    assert!(matches!(Cmd::cancel(Task::Preview, Some(ticket)), Some(Cmd::Cancel(Task::Preview, t)) if t == ticket));
+    assert!(matches!(Cmd::cancel(Task::Preview, Some(ticket)), Some(Cmd::Safe(SafeCmd::Cancel(Task::Preview, t))) if t == ticket));
     // The read of the file of a step click (A5R-2).
     let step = Cmd::Read { why: Why::Step { place: "a.md".into(), line: None, output: None, ticket }, source: disk::Source::File("a.md".into()) };
     assert_eq!(step.task(), Some((Task::Step, ticket)));
@@ -22,12 +23,12 @@ fn a_cancel_names_the_field_and_the_ticket() {
     let tabs = Cmd::docs(docs::Cmd::Tabs { session: 2, ask: tabs::Cmd::Whose { ticket, files: Default::default() } });
     assert_eq!(tabs.task(), Some((Task::TabsWhose(2), ticket)));
     assert!(Cmd::cancel(Task::Peek, None).is_none());
-    assert_eq!(Cmd::Attention(attention::Cmd::Ring).task(), None);
+    assert_eq!(Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)).task(), None);
 }
 
 /// The cancels among `cmds`, with their field and ticket.
 fn cancels(cmds: app::Commands) -> Vec<(Task, Ticket)> {
-    cmds.into_vec().into_iter().filter_map(|c| if let Cmd::Cancel(task, ticket) = c { Some((task, ticket)) } else { None }).collect()
+    cmds.into_vec().into_iter().filter_map(|c| if let Cmd::Safe(SafeCmd::Cancel(task, ticket)) = c { Some((task, ticket)) } else { None }).collect()
 }
 
 // TICKET-6, TICKET-7 (B4A-10): the root gives the cancel of each component with the field of the

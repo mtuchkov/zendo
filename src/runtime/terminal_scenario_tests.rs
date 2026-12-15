@@ -314,7 +314,7 @@ async fn each_event_becomes_one_message() {
             ];
             // The fake disk answers none of the other commands of the start: the cancel of an old load
             // of the notes, the tips, the play of the music, the highlights of an empty frame.
-            let silent = ["Cancel(", "Tips {", "Music(Play(", "Highlight("];
+            let silent = ["Safe(Cancel(", "Tips {", "Music(Play(", "Highlight("];
             wait_until_telling(
                 "the start settles",
                 || start_settled(began, (&answered, &silent)),

@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
 use crate::agent::{AgentHandle, Event};
-use crate::core::app::{Cmd, Msg};
+use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::terms_io::TermCmd;
@@ -248,8 +248,15 @@ impl Services {
                 self.term(term);
                 return None;
             }
-            Cmd::Record(event) => {
-                self.telemetry.record(event);
+            // The writer of the telemetry owns the write of the event (TELEM-5, TELEM-11); the
+            // take of it runs under the guard (COMMAND-10).
+            Cmd::Safe(record @ SafeCmd::Record(_)) => {
+                let telemetry = &mut self.telemetry;
+                super::guard::safe(&self.sink, record, |record| {
+                    if let SafeCmd::Record(event) = record {
+                        telemetry.record(event);
+                    }
+                });
                 return None;
             }
             Cmd::Music(ask) => {

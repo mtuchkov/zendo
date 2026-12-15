@@ -2,7 +2,7 @@
 //! panel, a component of the docs group (`core::find`): its keys, its open and close, and what it
 //! tells, and the library that its lists are made of; the worker searches off the UI thread
 //! (ADR 0017).
-use super::{ALL_KEY, App, Cmd, Commands, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf, Place, overlays};
+use super::{ALL_KEY, App, Cmd, Commands, SafeCmd, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf, Place, overlays};
 use crate::core::find::{FromCode, Msg as FindMsg, Out as FindOut};
 use crate::keys;
 use crate::core::{agent, docs, editor, hold, lsp as core_lsp, picker, shared, ui};
@@ -201,7 +201,7 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
         // sends it.
         FindOut::Do(cmd) => cmds.push(Cmd::docs(cmd)),
         FindOut::List => make_find_list(app, cmds),
-        FindOut::Cancel(ticket) => cmds.push(Cmd::Cancel(Task::Preview, ticket)),
+        FindOut::Cancel(ticket) => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))),
         FindOut::Back => {
             // The symbols of the project that the Symbols tab waits for are not wanted any more.
             app_lsp::cancel(app, cmds, core_lsp::Want::Symbols);

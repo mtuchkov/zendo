@@ -1,5 +1,6 @@
 //! Read mode of a large document with the answers of a fake runtime: the scan and the reads of a
 //! text in memory, in blocks of 1 KiB.
+use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::read::large as read_large;
 use crate::core::app::{
@@ -41,7 +42,7 @@ fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
 /// The scans and the reads among `cmds`, without the ones that a cancel among them ends.
 fn asks(cmds: &[Cmd]) -> Vec<large::LargeCmd> {
     let cancelled = |ask: &large::LargeCmd| {
-        cmds.iter().any(|cmd| matches!(cmd, Cmd::Cancel(task, ticket) if Cmd::Large(ask.clone()).task() == Some((*task, *ticket))))
+        cmds.iter().any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(task, ticket)) if Cmd::Large(ask.clone()).task() == Some((*task, *ticket))))
     };
     cmds.iter()
         .filter_map(|cmd| {

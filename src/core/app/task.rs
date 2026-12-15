@@ -2,7 +2,7 @@
 //! TICKET-7, TICKET-8): each field of the type `Latest` that a command fills gives the ticket of
 //! its request, and the ticket of the request that a new one replaces or that ends with no answer.
 //! The kind of the field and the ticket name the task: the tickets of two fields can be equal.
-use super::{Cmd, Ticket, Why};
+use super::{Cmd, SafeCmd, Ticket, Why};
 use crate::core::docs::large;
 use crate::core::{agent, chat_input, link_open};
 
@@ -64,7 +64,7 @@ impl Cmd {
     /// The command that cancels the task of the request `ticket` of `task`, when there is one: a
     /// field gives it with a new request or with the end of the one that waits.
     pub fn cancel(task: Task, ticket: Option<Ticket>) -> Option<Cmd> {
-        ticket.map(|ticket| Cmd::Cancel(task, ticket))
+        ticket.map(|ticket| Cmd::Safe(SafeCmd::Cancel(task, ticket)))
     }
 }
 

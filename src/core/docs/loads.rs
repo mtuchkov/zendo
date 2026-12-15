@@ -142,6 +142,7 @@ pub(super) fn task_of(asked: library::Asked) -> app::Task {
 pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
     use crate::core::app::{Cmd, Task};
     use crate::core::library::{Cmd as LibraryCmd, Out};
+    let cancel = |task, ticket| Cmd::cancel(task, ticket).map(super::Out::Cmd);
     match out {
         Out::Load {
             ticket,
@@ -165,11 +166,11 @@ pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
                 extra,
                 open,
             };
-            let cancel = Cmd::cancel(Task::Notes, replaces).map(super::Out::Cmd);
+            let replaced = cancel(Task::Notes, replaces);
             let load = super::Out::Do(super::Cmd::Library(load));
-            cancel.into_iter().chain([load]).collect()
+            replaced.into_iter().chain([load]).collect()
         }
-        Out::Cancel(asked, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task_of(asked), ticket))],
+        Out::Cancel(asked, ticket) => cancel(task_of(asked), Some(ticket)).into_iter().collect(),
         Out::Do(cmd) => vec![super::Out::Do(super::Cmd::Library(cmd))],
         Out::Typed(typed) => vec![super::Out::Typed(typed)],
         out @ (Out::Flash(_)

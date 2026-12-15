@@ -2,6 +2,7 @@ use super::{
     Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, large, perform, read_range, scan,
     stamp,
 };
+use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Commands, Focus, Latest, Msg, files, step};
 use crate::core::docs::News as Docs;
@@ -371,7 +372,7 @@ async fn a_cancel_stops_a_read_that_runs() {
         .0;
     executor.run(Cmd::Large(command));
     READ_RUNS.wait("the read runs");
-    executor.run(Cmd::Cancel(task, ticket));
+    executor.run(Cmd::Safe(SafeCmd::Cancel(task, ticket)));
     // The read ends, and each answer of it is in the results.
     let mut answered = Vec::new();
     executor

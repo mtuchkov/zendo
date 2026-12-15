@@ -1,4 +1,5 @@
 //! The commands on real files, each test in a folder of its own.
+use crate::core::app::SafeCmd;
 use std::path::{Path, PathBuf};
 
 use super::{Context, keys_now, perform};
@@ -95,9 +96,9 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     // The core follows the file: the first name is the file of the other program again.
     assert!(
         perform(
-            Cmd::NoteFollowed {
+            Cmd::Safe(SafeCmd::NoteFollowed {
                 asked: asked.clone()
-            },
+            }),
             &context
         )
         .is_empty()
@@ -768,9 +769,9 @@ fn a_move_after_the_move_of_its_folder_goes_inside_the_new_folder() {
     );
     drop(placed);
     super::perform(
-        Cmd::NoteFollowed {
+        Cmd::Safe(SafeCmd::NoteFollowed {
             asked: at("f/a.md"),
-        },
+        }),
         &context,
     );
     let after = context.real(at("g/a.md"));

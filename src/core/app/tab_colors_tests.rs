@@ -1,4 +1,5 @@
 //! The colors of the tabs without the runtime.
+use crate::core::app::SafeCmd;
 use super::{App, Cmd, Commands, PathBuf, follow_whose};
 use crate::core::app::app_config::Config;
 use std::path::Path;
@@ -39,7 +40,7 @@ fn replaced_tabs_cancel_their_question() {
     let ticket = outs.into_iter().find_map(|o| if let docs::Out::Do(docs::Cmd::Tabs { ask: tabs::Cmd::Whose { ticket, .. }, .. }) = o { Some(ticket) } else { None }).expect("a question");
     let mut cmds = Commands::default();
     new::state_loaded(&mut app, &mut cmds, app::Saved { state: Box::default(), logs: Box::default() });
-    let cancelled = cmds.into_vec().into_iter().any(|c| matches!(c, Cmd::Cancel(Task::TabsWhose(0), t) if t == ticket));
+    let cancelled = cmds.into_vec().into_iter().any(|c| matches!(c, Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(0), t)) if t == ticket));
     assert!(cancelled, "the question of the tabs that went is cancelled");
 }
 
@@ -65,7 +66,7 @@ fn a_new_question_of_the_colors_cancels_the_old_one_first() {
     follow_whose(&mut app, &mut cmds);
     let second = asked(&cmds.root).expect("the second question, with the commands of the root");
     let at = |want: &dyn Fn(&Cmd) -> bool| cmds.root.iter().position(want);
-    let cancel = at(&|c| matches!(c, Cmd::Cancel(Task::TabsWhose(s), t) if *s == session && *t == first));
+    let cancel = at(&|c| matches!(c, Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(s), t)) if *s == session && *t == first));
     let question = at(&|c| matches!(c, Cmd::Docs(docs::Cmd::Tabs { session: s, .. }) if *s == session));
     assert!(second != first && cancel.is_some() && cancel < question, "{:?}", cmds.root);
     assert!(!cmds.files.iter().any(|c| matches!(c, Cmd::Docs(_))), "no question waits for the commands of the root");

@@ -1,5 +1,6 @@
 //! The save of a large document on real files, each test in a folder of its own, with its lock
 //! files in a folder of their own beside it.
+use crate::core::app::SafeCmd;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -302,7 +303,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
     let mut queue: VecDeque<Cmd> = cmds.into();
     while let Some(cmd) = queue.pop_front() {
         match cmd {
-            Cmd::Cancel(task, ticket) => queue
+            Cmd::Safe(SafeCmd::Cancel(task, ticket)) => queue
                 .retain(|cmd| !matches!(cmd, Cmd::Large(_)) || cmd.task() != Some((task, ticket))),
             cmd @ (Cmd::Large(_)
             | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {

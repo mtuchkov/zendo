@@ -8,8 +8,8 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
-use zendo::core::app::{Focus, Mode, files};
-use zendo::core::{app as core_app, docs, fonts, library, writes};
+use zendo::core::app::{Focus, Mode, SafeCmd, files};
+use zendo::core::{app as core_app, docs, library, writes};
 use zendo::runtime::{Driver as App, perform as runtime_perform};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -242,9 +242,7 @@ fn performed(
     let before = |c: &Cmd| {
         matches!(
             c,
-            Cmd::Cancel(..)
-                | Cmd::Fonts(fonts::Cmd::Escape(_))
-                | Cmd::Attention(_)
+            Cmd::Safe(SafeCmd::Cancel(..) | SafeCmd::Fonts(_) | SafeCmd::Attention(_))
                 | Cmd::Pointer(_)
         )
     };

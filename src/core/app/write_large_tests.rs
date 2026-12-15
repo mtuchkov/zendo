@@ -1,5 +1,6 @@
 //! Write mode of a large document with the answers of a fake runtime: the scan, the reads and the
 //! save of a text in memory, in blocks of 1 KiB, each block with the sum of its bytes.
+use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::read::large as read_large;
 use crate::core::app::{
@@ -48,7 +49,7 @@ fn typed(app: &mut App, words: &str) -> Vec<Cmd> {
 /// The commands of large documents among `cmds`, without the ones that a cancel among them ends.
 fn asks(cmds: &[Cmd]) -> Vec<large::LargeCmd> {
     let cancelled = |ask: &large::LargeCmd| {
-        cmds.iter().any(|cmd| matches!(cmd, Cmd::Cancel(task, ticket) if Cmd::Large(ask.clone()).task() == Some((*task, *ticket))))
+        cmds.iter().any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(task, ticket)) if Cmd::Large(ask.clone()).task() == Some((*task, *ticket))))
     };
     cmds.iter()
         .filter_map(|cmd| {
@@ -985,7 +986,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     key(&mut app, KeyCode::Char('i'));
     assert!(flash(&app).contains("still loading"), "{}", flash(&app));
     let cmds = open_other(&mut app);
-    let cancel = |cmd: &Cmd| matches!(cmd, Cmd::Cancel(Task::Large(of, large::Part::Index), t) if *of == doc && *t == scanning);
+    let cancel = |cmd: &Cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(Task::Large(of, large::Part::Index), t)) if *of == doc && *t == scanning);
     assert!(
         cmds.iter().any(cancel),
         "the scan of the document that the note pane left is cancelled: {cmds:?}"

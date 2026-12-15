@@ -1,6 +1,7 @@
 //! A command that panics: its failure comes to the core as a message, as the failure of each
 //! other command does (COMMAND-2, FAIL-1), and the thread that did it goes on: the lane of the
-//! commands in order does the next write.
+//! commands in order does the next write. A safe command that panics sends the failure of the
+//! guard too (COMMAND-10).
 use std::any::Any;
 use std::fmt::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -8,7 +9,7 @@ use std::path::PathBuf;
 
 use super::executor::Perform;
 use super::perform::Context;
-use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting, Ticket, Why};
 use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, jobs, library, link, recaps, rekey, side_chats, status, tree as core_tree, work, writes};
 use crate::core::chat_input::News;
 use crate::core::docs::large::LargeCmd;
@@ -35,6 +36,16 @@ pub(super) fn caught(sink: &UnboundedSender<Msg>, command: &Cmd, work: impl FnOn
     let (name, asked) = (name_of(command), Asked::of(command));
     if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
         asked.failed(name, reason(panic.as_ref())).into_iter().for_each(|msg| drop(sink.send(msg)));
+    }
+}
+
+/// `work` of the safe command `command` (COMMAND-9) where the runtime takes it before `perform`,
+/// such as the abort of a cancel on the thread of the loop: a panic in it sends the failure of the
+/// guard to `sink` (COMMAND-10). A safe command has no answer, so the failure is all that comes.
+pub(super) fn safe(sink: &UnboundedSender<Msg>, command: SafeCmd, work: impl FnOnce(SafeCmd)) {
+    let name = word(&command);
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(|| work(command))) {
+        drop(sink.send(Msg::Status(status::Msg::CommandFailed { command: name, error: reason(panic.as_ref()) })));
     }
 }
 
@@ -210,17 +221,11 @@ pub(super) fn failure(command: &Cmd, panic: &(dyn Any + Send)) -> Msg {
 /// A command of the agent group is named by the command of its child (`Board`), which tells the
 /// user more than the wrapper.
 fn name_of(command: &Cmd) -> String {
-    /// Takes the first word of a text and stops the writer of the rest.
-    struct Word(String);
-    impl Write for Word {
-        fn write_str(&mut self, text: &str) -> fmt::Result {
-            let word: String = text.chars().take_while(|c| c.is_alphanumeric()).collect();
-            self.0.push_str(&word);
-            if word.len() == text.len() { Ok(()) } else { Err(fmt::Error) }
-        }
-    }
     let mut name = Word(String::new());
     let _ = match command {
+        // A safe command is named by its own kind: `Cancel`, `NoteFollowed`, `Record`,
+        // `Attention` and `Fonts`.
+        Cmd::Safe(inner) => write!(name, "{inner:?}"),
         // The commands of the chat inputs keep the names that they had before the agent group:
         // `ListFiles`, `OpenChip` and `DroppedFiles`.
         Cmd::Agent(agent::Cmd::ChatInput(inner)) => write!(name, "{inner:?}"),
@@ -262,6 +267,24 @@ fn name_of(command: &Cmd) -> String {
         }),
         command => write!(name, "{command:?}"),
     };
+    name.0
+}
+
+/// Takes the first word of a text and stops the writer of the rest.
+struct Word(String);
+
+impl Write for Word {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        let word: String = text.chars().take_while(|c| c.is_alphanumeric()).collect();
+        self.0.push_str(&word);
+        if word.len() == text.len() { Ok(()) } else { Err(fmt::Error) }
+    }
+}
+
+/// The first word of the debug text of `value`: the name of its kind, with none of its data.
+fn word(value: &impl fmt::Debug) -> String {
+    let mut name = Word(String::new());
+    let _ = write!(name, "{value:?}");
     name.0
 }
 

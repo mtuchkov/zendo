@@ -592,7 +592,7 @@ fn step_read_of(cmds: &[core_app::Cmd]) -> (core_app::Why, (Task, core_app::Tick
 fn cancels_of(cmds: &[core_app::Cmd]) -> Vec<(Task, core_app::Ticket)> {
     cmds.iter()
         .filter_map(|c| {
-            if let core_app::Cmd::Cancel(task, ticket) = c {
+            if let core_app::Cmd::Safe(core_app::SafeCmd::Cancel(task, ticket)) = c {
                 Some((*task, *ticket))
             } else {
                 None

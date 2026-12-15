@@ -3,6 +3,7 @@
 //! touch, a change from outside, the open of the other document, and quits. The fake runtime
 //! keeps two files in memory and answers as the real one: a save writes only over the bytes of
 //! its base, a read only from the file of its scan.
+use crate::core::app::SafeCmd;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -122,7 +123,7 @@ impl World {
     fn take(&mut self, cmds: Vec<Cmd>) {
         for cmd in cmds {
             match cmd {
-                Cmd::Cancel(task, ticket) => self.pending.retain(|ask| Cmd::Large(ask.clone()).task() != Some((task, ticket))),
+                Cmd::Safe(SafeCmd::Cancel(task, ticket)) => self.pending.retain(|ask| Cmd::Large(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Large(ask) => self.pending.push(ask),
                 Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, path, .. })) => self.msg(Msg::docs(library::News::LargeOpened { ticket, path, budget: BUDGET })),
                 _ => {}

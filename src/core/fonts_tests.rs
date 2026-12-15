@@ -1,5 +1,5 @@
 //! The font list of the theme picker alone (COMP-4; docs/zendo/fonts-tip.md).
-use super::{Cmd, Font, FontTip, Key, Msg, Out};
+use super::{Cmd, Font, FontTip, Key, Msg, Out, SafeCmd};
 
 /// A recommended font with its family name and the name of the list.
 fn font(family: &str, name: &str) -> Font {
@@ -178,9 +178,9 @@ fn the_end_of_a_set_shows_the_font_or_the_failure() {
     let flash = "The font recipe failed: no recipe. Run `zendo doctor --fix --agent`.";
     assert_eq!(failed, [Out::Flash(flash.into())]);
     assert_eq!(tip.view().button.as_deref(), Some("Font  [ choose ▾ ]"));
-    let escape = Cmd::Escape("\x1b]50;Iosevka\x07".into());
+    let escape = SafeCmd::Escape("\x1b]50;Iosevka\x07".into());
     let set = tip.update(done(Ok(Some("\x1b]50;Iosevka\x07".into()))));
-    assert_eq!(set, [Out::Flash("Font: Iosevka".into()), Out::Do(escape)]);
+    assert_eq!(set, [Out::Flash("Font: Iosevka".into()), Out::Safe(escape)]);
     assert_eq!(
         tip.view().button.as_deref(),
         Some("Font  [ Iosevka Term ▾ ]")

@@ -133,7 +133,7 @@ pub use background::{Background, Bg, ran};
 pub use chat_view::frozen::{Refreeze, Rows};
 pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
-pub use cmd::{Cmd, Own, PasteInto, Setting, Why};
+pub use cmd::{Cmd, Own, PasteInto, SafeCmd, Setting, Why};
 pub use commands::Commands;
 pub use composer::Composer;
 pub use composer::chip_view::{ChipMove, ChipView, context_lines};
