@@ -2,11 +2,17 @@
 //! in place under the lock of its writer (ADR 0029, WRITE-17, FAIL-2), so that no git writes a
 //! note that a write of zendo changes. A note that changed here since the last commit is a
 //! conflict: it keeps the text of this machine, and the sync stops (NOTESREP-3).
-use super::*;
+use super::{Duration, OsStr, Path, fed, run};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::PermissionsExt;
+use crate::atomic;
+use crate::atomic::Locked;
+use std::{fs as std_fs, io, iter, process};
+use std::fs::Permissions;
+use std::io::ErrorKind;
+use std::os::unix::fs as unix_fs;
 
 const LIMIT: Duration = Duration::from_secs(30);
 
@@ -23,7 +29,7 @@ pub(super) struct Change {
 impl Change {
     /// A repository inside, or a backup `name~~` of zendo: the sync does not change it (WRITE-26).
     fn kept(&self) -> bool {
-        self.old_mode == "160000" || self.new_mode == "160000" || crate::atomic::is_backup(Path::new(&self.path))
+        self.old_mode == "160000" || self.new_mode == "160000" || atomic::is_backup(Path::new(&self.path))
     }
 }
 
@@ -85,10 +91,10 @@ pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, written: &Hash
 
 /// The note of `change` with the contents of its blobs. A blob that git does not give is a
 /// failure, never an empty note.
-fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>, write: (bool, bool)) -> std::io::Result<Landed> {
+fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>, write: (bool, bool)) -> io::Result<Landed> {
     let side = |mode: &str, id: &str| match absent(id) {
         true => Ok(None),
-        false => blobs.get(id).map(|b| Some(Entry::of(mode, b))).ok_or_else(|| std::io::Error::other(format!("git has no object {id}"))),
+        false => blobs.get(id).map(|b| Some(Entry::of(mode, b))).ok_or_else(|| io::Error::other(format!("git has no object {id}"))),
     };
     settle(repo, locks, change, (side(&change.old_mode, &change.old)?, side(&change.new_mode, &change.new)?), write)
 }
@@ -102,7 +108,7 @@ fn absent(id: &str) -> bool {
 /// a zero byte.
 pub(super) fn changes(raw: &[u8]) -> Vec<Change> {
     let mut parts = raw.split(|b| *b == 0);
-    std::iter::from_fn(|| {
+    iter::from_fn(|| {
         let head = String::from_utf8_lossy(parts.next()?).into_owned();
         let path = OsStr::from_bytes(parts.next()?).to_owned();
         Some((head, path))
@@ -125,7 +131,7 @@ fn blobs(repo: &Path, ids: &[&str]) -> Result<HashMap<String, Vec<u8>>, String> 
 /// newline; `id missing` for an object that git does not have.
 pub(super) fn batch(out: &[u8]) -> HashMap<String, Vec<u8>> {
     let mut rest = out;
-    std::iter::from_fn(|| {
+    iter::from_fn(|| {
         let end = rest.iter().position(|b| *b == b'\n')?;
         let head = String::from_utf8_lossy(&rest[..end]).into_owned();
         rest = &rest[end + 1..];
@@ -157,14 +163,14 @@ impl Entry {
 /// writer; with `write` false it is only checked. A note that changed here is a conflict. A note
 /// that this pull wrote before (`wrote`)
 /// keeps its text, whatever it is now, as a change of this machine.
-fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), (write, wrote): (bool, bool)) -> std::io::Result<Landed> {
+fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), (write, wrote): (bool, bool)) -> io::Result<Landed> {
     let path = repo.join(&change.path);
     // The folder before the lock: the lock file is named by the real path of the note.
     if let (true, Some(_), Some(folder)) = (write, &new, path.parent()) {
-        std::fs::create_dir_all(folder)?;
+        std_fs::create_dir_all(folder)?;
     }
-    let locked = match crate::atomic::lock(locks, &path) {
-        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(Landed::Busy),
+    let locked = match atomic::lock(locks, &path) {
+        Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(Landed::Busy),
         locked => locked?,
     };
     let now = now(&path, &locked)?;
@@ -178,8 +184,8 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
         return Ok(Landed::Ready);
     }
     match (now, new) {
-        (_, None) => std::fs::remove_file(&path).map(|()| drop_empty(repo, &path)),
-        (Some(Entry::Link(_)), Some(Entry::File(bytes))) => crate::atomic::replace(&path, &bytes).and_then(|()| mode(&path, &change.new_mode)),
+        (_, None) => std_fs::remove_file(&path).map(|()| drop_empty(repo, &path)),
+        (Some(Entry::Link(_)), Some(Entry::File(bytes))) => atomic::replace(&path, &bytes).and_then(|()| mode(&path, &change.new_mode)),
         (now, Some(Entry::File(bytes))) => {
             let old = match now { Some(Entry::File(old)) => Some(old), _ => None };
             locked.write(old.as_deref(), &bytes).and_then(|()| mode(&path, &change.new_mode))
@@ -191,41 +197,41 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
 
 /// The note becomes a link to `target`: a new link beside it takes its name, so that a failure
 /// leaves the note as it was.
-fn link_over(path: &Path, target: &[u8]) -> std::io::Result<()> {
+fn link_over(path: &Path, target: &[u8]) -> io::Result<()> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let beside = path.with_file_name(format!(".{name}.zendo-{}.link", std::process::id()));
-    let _ = std::fs::remove_file(&beside);
-    std::os::unix::fs::symlink(OsStr::from_bytes(target), &beside)?;
-    std::fs::rename(&beside, path).inspect_err(|_| drop(std::fs::remove_file(&beside)))
+    let beside = path.with_file_name(format!(".{name}.zendo-{}.link", process::id()));
+    let _ = std_fs::remove_file(&beside);
+    unix_fs::symlink(OsStr::from_bytes(target), &beside)?;
+    std_fs::rename(&beside, path).inspect_err(|_| drop(std_fs::remove_file(&beside)))
 }
 
 /// The note can run when git says so (`100755`), and not when git does not.
-fn mode(path: &Path, git_mode: &str) -> std::io::Result<()> {
-    let mode = std::fs::metadata(path)?.permissions().mode();
+fn mode(path: &Path, git_mode: &str) -> io::Result<()> {
+    let mode = std_fs::metadata(path)?.permissions().mode();
     let want = if git_mode == "100755" { mode | ((mode & 0o444) >> 2) } else { mode & !0o111 };
-    if want == mode { Ok(()) } else { std::fs::set_permissions(path, std::fs::Permissions::from_mode(want)) }
+    if want == mode { Ok(()) } else { std_fs::set_permissions(path, Permissions::from_mode(want)) }
 }
 
 /// The folders of a deleted note that are empty now go, as git does, up to the notes repo.
 fn drop_empty(repo: &Path, path: &Path) {
-    let _ = path.ancestors().skip(1).take_while(|folder| *folder != repo && folder.starts_with(repo)).try_for_each(std::fs::remove_dir);
+    let _ = path.ancestors().skip(1).take_while(|folder| *folder != repo && folder.starts_with(repo)).try_for_each(std_fs::remove_dir);
 }
 
 /// The note `path` as it is, under its lock `locked`: a link with its target, or a file with its
 /// bytes, or none. A backup that waits is a failure that names it: the user chooses a version
 /// first (WRITE-23).
-fn now(path: &Path, locked: &crate::atomic::Locked) -> std::io::Result<Option<Entry>> {
-    match std::fs::symlink_metadata(path) {
-        Ok(m) if m.file_type().is_symlink() => Ok(Some(Entry::Link(std::fs::read_link(path)?.into_os_string().into_vec()))),
+fn now(path: &Path, locked: &Locked) -> io::Result<Option<Entry>> {
+    match std_fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => Ok(Some(Entry::Link(std_fs::read_link(path)?.into_os_string().into_vec()))),
         _ => Ok(locked.read()?.map(Entry::File)),
     }
 }
 
 /// The note `path` of `repo` as it is, read under the lock of the writer: its git mode and its
 /// bytes (the target of a link); none when it is not there.
-pub(super) fn here(repo: &Path, locks: &Path, path: &OsString) -> std::io::Result<Option<(&'static str, Vec<u8>)>> {
+pub(super) fn here(repo: &Path, locks: &Path, path: &OsString) -> io::Result<Option<(&'static str, Vec<u8>)>> {
     let path = repo.join(path);
-    let locked = crate::atomic::lock(locks, &path)?;
+    let locked = atomic::lock(locks, &path)?;
     Ok(now(&path, &locked)?.map(|entry| match entry {
         Entry::Link(target) => ("120000", target),
         Entry::File(bytes) => ("100644", bytes),

@@ -1,5 +1,7 @@
-use super::*;
-use proptest::prelude::*;
+use super::{Offsets, add};
+use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
+use std::env;
+use proptest::test_runner::RngSeed;
 
 /// One change of the sums: a splice, a cut, sums at the end, a shift from an entry, rows added.
 #[derive(Clone, Debug)]
@@ -59,7 +61,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 512,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 

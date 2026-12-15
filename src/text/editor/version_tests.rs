@@ -1,7 +1,10 @@
 //! The version of the text: each change of the lines makes it greater (DOC-1), so that a cache of
 //! the view keyed by the editor and its version never holds the rows of another text.
-use super::*;
-use proptest::prelude::*;
+use super::{DateFormat, DateKey, Editor, SPARE_FROM, Since};
+use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
+use crate::text::{edit, ot, shared};
+use std::env;
+use proptest::test_runner::RngSeed;
 
 /// One action of a user or of the app on the editor: its kind and a number that picks its detail.
 type Action = (u8, usize);
@@ -34,7 +37,7 @@ fn apply(e: &mut Editor, (kind, n): Action) {
         5 => drop(e.hard_wrap(4 + n % 12)),
         6 => drop(e.slashes_to_date(today, DateFormat::default())),
         7 => drop(e.date_key(keys[n % keys.len()])),
-        8 => drop(crate::text::edit::rich_edit(e, acts[n % acts.len()])),
+        8 => drop(edit::rich_edit(e, acts[n % acts.len()])),
         9 => e.commit(),
         10 => e.flush(e.text().into(), true),
         11 => drop(e.external(&format!("{}\nfrom another writer {n}", e.text()))),
@@ -44,7 +47,7 @@ fn apply(e: &mut Editor, (kind, n): Action) {
         15 => (e.row, e.col) = place(e, n),
         16 => e.quote_lines(),
         17 => e.wrap_code(),
-        18 => drop(crate::text::edit::selected(e, true)),
+        18 => drop(edit::selected(e, true)),
         19 => {
             e.set_line(n % e.lines.len(), format!("a line set from outside {n}"));
         }
@@ -69,7 +72,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -99,7 +102,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -159,7 +162,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -201,7 +204,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -229,7 +232,7 @@ proptest! {
             e.flush(body.start(body.len() - 1), whole);
             let (log, logged) = e.history();
             prop_assert_eq!(&*logged, want.trim_end_matches('\n'));
-            let diff = crate::text::ot::Op::diff(&old, &logged);
+            let diff = ot::Op::diff(&old, &logged);
             prop_assert_eq!(log.last(), if diff.is_noop() { before.last() } else { Some(&diff) }, "the save of {:?} over {:?}", logged, old);
         }
     }
@@ -272,7 +275,7 @@ fn a_large_document_takes_room_for_its_first_save() {
     e.as_own_document();
     let bytes = e.spare_wanted().expect("a large document wants room");
     assert!(bytes > e.text().len(), "room for {bytes} bytes");
-    let room = crate::text::shared::spare(bytes);
+    let room = shared::spare(bytes);
     let place = room.as_ptr() as usize;
     e.take_spare(room);
     assert_eq!(e.spare_wanted(), None, "the editor keeps room");

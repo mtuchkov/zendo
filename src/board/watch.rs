@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::io::Write;
 use std::time::{Duration, Instant};
+use std::{io, thread};
+#[cfg(test)]
+use crate::testing::waits;
 
 pub struct Watch {
     pub journal: Journal,
@@ -41,7 +44,7 @@ struct Seen {
 
 impl Watch {
     /// Print until the end, and the exit code: 0 after a response to `--for`, 1 otherwise.
-    pub fn run(&self, out: &mut impl Write) -> std::io::Result<i32> {
+    pub fn run(&self, out: &mut impl Write) -> io::Result<i32> {
         let start = Instant::now();
         let mut seen = Seen::default();
         let first = self.journal.state();
@@ -71,15 +74,15 @@ impl Watch {
     fn pause(&self) {
         #[cfg(test)]
         {
-            if crate::testing::waits::paused_by_test() {
+            if waits::paused_by_test() {
                 return;
             }
         }
-        std::thread::sleep(self.poll);
+        thread::sleep(self.poll);
     }
 
     /// The messages that wait for the session, the new posts and the closed channels.
-    fn messages(&self, st: &State, seen: &mut Seen, out: &mut impl Write) -> std::io::Result<()> {
+    fn messages(&self, st: &State, seen: &mut Seen, out: &mut impl Write) -> io::Result<()> {
         let me = self.session;
         let mut claimed = false;
         for m in st.pending(&self.repo, me, &|n| n == me) {
@@ -109,7 +112,7 @@ impl Watch {
     }
 
     /// The responses to `id`; the exit code after the first answer or the last status.
-    fn responses(&self, st: &State, id: &str, seen: &mut Seen, out: &mut impl Write) -> std::io::Result<Option<i32>> {
+    fn responses(&self, st: &State, id: &str, seen: &mut Seen, out: &mut impl Write) -> io::Result<Option<i32>> {
         let Some(m) = st.msg(id).filter(|m| m.repo == self.repo) else { return end(out, "not found", 1).map(Some) };
         for r in st.responses(m).filter(|r| seen.msgs.insert(r.id.clone())) {
             self.journal.claim(&r.id, self.session, How::Watched);
@@ -128,13 +131,13 @@ fn message(m: &Msg) -> Value {
     v
 }
 
-fn print(out: &mut impl Write, v: &Value) -> std::io::Result<()> {
+fn print(out: &mut impl Write, v: &Value) -> io::Result<()> {
     writeln!(out, "{v}")?;
     out.flush()
 }
 
 /// The last line, with the reason of the end (BOARD-22).
-fn end(out: &mut impl Write, reason: &str, code: i32) -> std::io::Result<i32> {
+fn end(out: &mut impl Write, reason: &str, code: i32) -> io::Result<i32> {
     print(out, &json!({ "event": "end", "reason": reason }))?;
     Ok(code)
 }

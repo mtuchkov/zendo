@@ -7,16 +7,24 @@
 //! the telemetry folder, and removes that folder at its end: the folder of the given file and the
 //! file stay as they are (A6W-181).
 use super::start::begin_with;
-use super::*;
+use super::{App, Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
-use ratatui::backend::{ClearType, TestBackend, WindowSize};
+use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Size};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
+use crate::{atomic, runtime, telemetry, test_folder};
+use crate::core::app;
+use crate::core::app::{Focus, files, new, step};
+use crate::runtime::syntax_load;
+use crate::runtime::budget::Budget;
+use crate::setup::config::layers;
+use std::{env, fs, io, process, thread};
+use tokio::{task, time};
 
 const WIDTH: u16 = 120;
 const HEIGHT: u16 = 40;
@@ -28,8 +36,8 @@ type Frames = Arc<Mutex<VecDeque<(Instant, String)>>>;
 /// A test terminal that keeps the text of its last frames.
 struct Watched(TestBackend, Frames);
 
-impl ratatui::backend::Backend for Watched {
-    type Error = <TestBackend as ratatui::backend::Backend>::Error;
+impl Backend for Watched {
+    type Error = <TestBackend as Backend>::Error;
 
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
         self.0.draw(content)
@@ -78,14 +86,14 @@ fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
 
 fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_with(app, start, results, services);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(DATA.get().unwrap(), std::process::id()));
-    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor.set_telemetry(telemetry::Telemetry::start(DATA.get().unwrap(), process::id()));
+    executor.set_budget(Budget::each_cycle());
     executor
 }
 
 /// A field of `/proc/self/status`, in KiB.
 fn status_kib(field: &str) -> u64 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
     status.lines().find(|line| line.starts_with(field)).and_then(|line| line.split_whitespace().nth(1)).and_then(|n| n.parse().ok()).unwrap_or(0)
 }
 
@@ -99,7 +107,7 @@ fn hwm_mb() -> f64 {
 
 /// The peak of the RSS starts again from now.
 fn reset_hwm() {
-    let _ = std::fs::write("/proc/self/clear_refs", "5");
+    let _ = fs::write("/proc/self/clear_refs", "5");
 }
 
 fn send_key(keys: &mpsc::UnboundedSender<Input>, code: KeyCode, modifiers: KeyModifiers) -> Instant {
@@ -115,7 +123,7 @@ fn until(frames: &Frames, since: Instant, wait: Duration, seen: impl Fn(&str) ->
         if let Some((at, _)) = frames.lock().unwrap().iter().find(|(at, text)| *at >= since && seen(text)) {
             return Some(*at);
         }
-        std::thread::sleep(Duration::from_millis(1));
+        thread::sleep(Duration::from_millis(1));
     }
     let last = frames.lock().unwrap().back().map(|(_, text)| text.clone()).unwrap_or_default();
     eprintln!("not seen within {wait:?}; the last frame:\n{last}");
@@ -130,7 +138,7 @@ fn quiet(frames: &Frames, calm: Duration) {
         if last.is_none_or(|at| at.elapsed() >= calm) {
             return;
         }
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -171,7 +179,7 @@ fn script(keys: &mpsc::UnboundedSender<Input>, frames: &Frames, file: &Path, t0:
     let mut last = start;
     while start.elapsed() < Duration::from_secs(2) {
         last = send_key(keys, KeyCode::PageDown, KeyModifiers::NONE);
-        std::thread::sleep(Duration::from_millis(33));
+        thread::sleep(Duration::from_millis(33));
     }
     let settled = until(frames, last, Duration::from_secs(30), not_loading);
     seen.put("pgdn_keys", ((last - start).as_millis() / 33 + 1) as u64);
@@ -197,7 +205,7 @@ fn script(keys: &mpsc::UnboundedSender<Input>, frames: &Frames, file: &Path, t0:
     seen.put("home_ms", ms(sent, shown));
     quiet(frames, Duration::from_millis(300));
     seen.phases.push(("home".into(), home_utc, now()));
-    std::thread::sleep(Duration::from_secs(1));
+    thread::sleep(Duration::from_secs(1));
     seen.put("held_rss_mb", rss_mb());
     seen.put("browse_hwm_mb", hwm_mb());
     write_and_save(&mut seen, keys, frames, file);
@@ -211,33 +219,33 @@ fn write_and_save(seen: &mut Seen, keys: &mpsc::UnboundedSender<Input>, frames: 
     reset_hwm();
     let write_utc = now();
     let sent = send_key(keys, KeyCode::Char('i'), KeyModifiers::NONE);
-    std::thread::sleep(Duration::from_millis(200));
+    thread::sleep(Duration::from_millis(200));
     quiet(frames, Duration::from_millis(200));
     seen.put("write_on_frame", frames.lock().unwrap().iter().any(|(at, _)| *at >= sent));
     seen.phases.push(("write_on".into(), write_utc, now()));
-    let len = std::fs::metadata(file).map(|m| m.len()).unwrap_or(0);
+    let len = fs::metadata(file).map(|m| m.len()).unwrap_or(0);
     let edit_utc = now();
     // The first word of the file, with the key in front of it: an earlier run typed there too.
-    let head = std::fs::read(file).map(|bytes| bytes[..64.min(bytes.len())].to_vec()).unwrap_or_default();
+    let head = fs::read(file).map(|bytes| bytes[..64.min(bytes.len())].to_vec()).unwrap_or_default();
     let typed = format!("X{}", String::from_utf8_lossy(&head).split_whitespace().next().unwrap_or("ZFIRST"));
     let sent = send_key(keys, KeyCode::Char('X'), KeyModifiers::NONE);
     let shown = until(frames, sent, Duration::from_secs(10), |text| text.contains(&typed));
     seen.put("edit_key_ms", ms(sent, shown));
-    std::thread::sleep(Duration::from_millis(50));
+    thread::sleep(Duration::from_millis(50));
     seen.phases.push(("edit_key".into(), edit_utc, now()));
     let save_utc = now();
     let sent = send_key(keys, KeyCode::Esc, KeyModifiers::NONE);
-    let backup = crate::atomic::backup_for(file);
+    let backup = atomic::backup_for(file);
     let mut saved = None;
     while sent.elapsed() < Duration::from_secs(180) {
-        if std::fs::metadata(file).is_ok_and(|m| m.len() == len + 1) && !backup.exists() {
+        if fs::metadata(file).is_ok_and(|m| m.len() == len + 1) && !backup.exists() {
             saved = Some(Instant::now());
             break;
         }
-        std::thread::sleep(Duration::from_millis(2));
+        thread::sleep(Duration::from_millis(2));
     }
     seen.put("save_ms", ms(sent, saved));
-    std::thread::sleep(Duration::from_millis(300));
+    thread::sleep(Duration::from_millis(300));
     quiet(frames, Duration::from_millis(1000));
     seen.phases.push(("save".into(), save_utc, now()));
     seen.put("save_hwm_mb", hwm_mb());
@@ -287,61 +295,61 @@ struct Measured {
 
 impl Drop for Measured {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
+        let _ = fs::remove_dir_all(&self.root);
     }
 }
 
 /// A folder of its own for the measurement of `file`, which an earlier run left nothing in: a copy
 /// of the file, `.git` and the config of the app. Nothing goes into the folder of `file`.
 fn measured_root(file: &Path) -> Measured {
-    let root = crate::test_folder::temp("zendo-measure-root");
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join(".git/objects")).unwrap();
-    std::fs::create_dir_all(root.join(".git/refs")).unwrap();
-    std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    std::fs::write(root.join("zendo-config.toml"), "music = false\ntips = false\n").unwrap();
+    let root = test_folder::temp("zendo-measure-root");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join(".git/objects")).unwrap();
+    fs::create_dir_all(root.join(".git/refs")).unwrap();
+    fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(root.join("zendo-config.toml"), "music = false\ntips = false\n").unwrap();
     let copy = root.join(file.file_name().expect("a file name"));
-    std::fs::copy(file, &copy).unwrap();
+    fs::copy(file, &copy).unwrap();
     Measured { root, file: copy }
 }
 
 #[tokio::test]
 #[ignore = "a measurement, run by hand with ZENDO_MEASURE_FILE"]
 async fn measure_large_document() {
-    let own = measured_root(Path::new(&std::env::var("ZENDO_MEASURE_FILE").expect("ZENDO_MEASURE_FILE names the file")));
+    let own = measured_root(Path::new(&env::var("ZENDO_MEASURE_FILE").expect("ZENDO_MEASURE_FILE names the file")));
     let (root, file) = (own.root.clone(), own.file.clone());
     let data = root.join("telemetry-data");
     DATA.set(data.clone()).unwrap();
     let user_config = root.join("zendo-config.toml");
-    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
     let locks = Context::new(root.clone()).locks;
-    let user = crate::setup::config::layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
-    crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
-    let (mut app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks, ..crate::runtime::machine() }, clock::now(), crate::runtime::app_identity(), false);
-    let sized = crate::core::app::step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
+    let user = layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
+    syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
+    let (mut app, first) = new::init(config, &user, app::Machine { locks, ..runtime::machine() }, clock::now(), runtime::app_identity(), false);
+    let sized = step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
     let rss_before = rss_mb();
     let (t0, t0_utc) = (Instant::now(), chrono::Utc::now());
     let path = file.clone();
-    let ((), opened) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::files::open_file(app, cmds, path);
-        app.focus = crate::core::app::Focus::Note;
+    let ((), opened) = step::run(&mut app, |app, cmds| {
+        files::open_file(app, cmds, path);
+        app.focus = Focus::Note;
     });
     let mut start = Start { first: first.into_iter().chain(sized).chain(opened).collect(), ..Start::default() };
     let frames = Frames::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     let (watched, script_file) = (frames.clone(), file.clone());
-    let user_thread = std::thread::spawn(move || script(&keys_tx, &watched, &script_file, t0, t0_utc));
+    let user_thread = thread::spawn(move || script(&keys_tx, &watched, &script_file, t0, t0_utc));
     let terminal = ratatui::Terminal::new(Watched(TestBackend::new(WIDTH, HEIGHT), frames)).unwrap();
-    let run = run_on((terminal, std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
-    let ended = tokio::time::timeout(Duration::from_secs(600), run).await.expect("the loop ends");
+    let run = run_on((terminal, io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
+    let ended = time::timeout(Duration::from_secs(600), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
-    let mut seen = tokio::task::spawn_blocking(move || user_thread.join().unwrap()).await.unwrap();
-    seen.put("file_bytes", std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0));
+    let mut seen = task::spawn_blocking(move || user_thread.join().unwrap()).await.unwrap();
+    seen.put("file_bytes", fs::metadata(&file).map(|m| m.len()).unwrap_or(0));
     seen.put("rss_before_open_mb", rss_before);
     // The last write of the log may end after the limit of the exit (TELEM-9): it holds the records
     // from the end of the last phase on, of the quit; their times are whole milliseconds.
     let last = seen.phases.last().map(|(_, _, to)| *to - chrono::Duration::milliseconds(1));
-    let records = crate::telemetry::read_when(&data, Duration::from_secs(30), |records| records.iter().any(|record| at_of(record).is_some_and(|at| last.is_none_or(|last| at >= last))));
+    let records = telemetry::read_when(&data, Duration::from_secs(30), |records| records.iter().any(|record| at_of(record).is_some_and(|at| last.is_none_or(|last| at >= last))));
     let phases = phases(&seen, &records);
     seen.put("phases", phases);
     println!("MEASURE {}", serde_json::Value::Object(seen.report));
@@ -352,18 +360,18 @@ async fn measure_large_document() {
 // the given file keeps what it has, and the copy that the measurement edits is in that folder.
 #[test]
 fn the_measurement_keeps_the_folder_of_its_file() {
-    let given = crate::test_folder::temp("zendo-measure-given");
-    let _ = std::fs::remove_dir_all(&given);
-    std::fs::create_dir_all(&given).unwrap();
+    let given = test_folder::temp("zendo-measure-given");
+    let _ = fs::remove_dir_all(&given);
+    fs::create_dir_all(&given).unwrap();
     let file = given.join("big.log");
-    std::fs::write(&file, "line 0\nline 1\n").unwrap();
+    fs::write(&file, "line 0\nline 1\n").unwrap();
     let own = measured_root(&file);
-    let names: Vec<_> = std::fs::read_dir(&given).unwrap().flatten().map(|entry| entry.file_name()).collect();
+    let names: Vec<_> = fs::read_dir(&given).unwrap().flatten().map(|entry| entry.file_name()).collect();
     assert_eq!(names, ["big.log"], "the folder of the file keeps what it has");
-    assert!(!own.root.starts_with(&given) && std::fs::read(&own.file).unwrap() == b"line 0\nline 1\n");
+    assert!(!own.root.starts_with(&given) && fs::read(&own.file).unwrap() == b"line 0\nline 1\n");
     assert!(own.root.join(".git/HEAD").exists() && own.root.join("zendo-config.toml").exists());
     let root = own.root.clone();
     drop(own);
     assert!(!root.exists(), "the folder of the measurement goes");
-    let _ = std::fs::remove_dir_all(&given);
+    let _ = fs::remove_dir_all(&given);
 }

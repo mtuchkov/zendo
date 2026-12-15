@@ -1,5 +1,8 @@
-use super::*;
+use super::{ContentBlock, Event, ToolCall, ToolCallContent, ToolCallLocation, ToolCallStatus, ToolCallUpdate, ToolInfo, ToolState, call, update};
+use agent_client_protocol::v1::schema::TextContent;
+use agent_client_protocol::v1::schema::ToolKind;
 use agent_client_protocol::v1::schema::{Content, Diff, ToolCallUpdateFields};
+use std::iter;
 
 fn text(s: &str) -> ToolCallContent {
     ToolCallContent::Content(Content::new(ContentBlock::Text(TextContent::new(s))))
@@ -95,7 +98,7 @@ fn an_output_of_500_lines_is_kept_whole() {
 fn whole_lines_of_exactly_1_mb_keep_no_part_of_the_line_before() {
     const MB: usize = 1 << 20;
     // A first kept line of 1,024 bytes and 1,023 lines of 1,023 bytes: 1 MB with the line breaks.
-    let whole: Vec<String> = std::iter::once("b".repeat(1024)).chain((0..1023).map(|n| format!("{:03}{}", n % 1000, "c".repeat(1020)))).collect();
+    let whole: Vec<String> = iter::once("b".repeat(1024)).chain((0..1023).map(|n| format!("{:03}{}", n % 1000, "c".repeat(1020)))).collect();
     assert_eq!(whole.join("\n").len(), MB);
     let body = format!("a line before them\n{}", whole.join("\n"));
     for out in outputs(&body) {

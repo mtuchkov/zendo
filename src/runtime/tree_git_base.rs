@@ -6,6 +6,7 @@ use crate::core::base_pick::{Answer, Cmd, Found};
 use crate::setup::sync::git;
 use std::path::Path;
 use std::time::Duration;
+use crate::core::base_pick;
 
 /// Git that reads gets this long.
 pub(crate) const LIMIT: Duration = Duration::from_secs(5);
@@ -22,7 +23,7 @@ pub fn perform(cmd: Cmd) -> Msg {
         // `origin` from the folder that it names.
         Cmd::Fetch { root, dir, name } => Answer::Fetched { result: fetch(&root, &name), dir, name },
     };
-    Msg::Base(crate::core::base_pick::Msg::Answer(answer))
+    Msg::Base(base_pick::Msg::Answer(answer))
 }
 
 /// The local branches of the repository of `dir`, in the order of their names (FILES-91).

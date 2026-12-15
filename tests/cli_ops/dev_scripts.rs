@@ -2,6 +2,7 @@
 //! installs it as `zendo-dev`, and `run-dev.sh` starts that build with the usual config and data.
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::{env, fs, process};
 
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -9,9 +10,9 @@ fn root() -> &'static Path {
 
 /// A folder of this test only, emptied first: an interrupted run leaves nothing behind for the next.
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("zendo-dev-scripts-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = env::temp_dir().join(format!("zendo-dev-scripts-{name}-{}", process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     dir
 }
 
@@ -19,7 +20,7 @@ fn folder(name: &str) -> PathBuf {
 fn the_dev_scripts_are_posix_sh() {
     for script in ["install-dev.sh", "run-dev.sh"] {
         let path = root().join(script);
-        let text = std::fs::read_to_string(&path).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
         assert!(text.starts_with("#!/bin/sh\n"), "{script} is a POSIX sh script");
         let check = Command::new("sh").arg("-n").arg(&path).status().unwrap();
         assert!(check.success(), "{script} parses with sh -n");
@@ -31,8 +32,8 @@ fn run_dev_starts_the_dev_build_with_its_arguments_and_no_upgrade_offer() {
     let dir = folder("run");
     let fake = dir.join("zendo-dev");
     let out = dir.join("out");
-    std::fs::write(&fake, format!("#!/bin/sh\necho \"$ZENDO_NO_UPDATE_CHECK|$*\" > {}\n", out.display())).unwrap();
-    std::process::Command::new("chmod").arg("755").arg(&fake).status().unwrap();
+    fs::write(&fake, format!("#!/bin/sh\necho \"$ZENDO_NO_UPDATE_CHECK|$*\" > {}\n", out.display())).unwrap();
+    Command::new("chmod").arg("755").arg(&fake).status().unwrap();
     let status = Command::new("sh")
         .arg(root().join("run-dev.sh"))
         .args(["doctor", "--x"])
@@ -42,8 +43,8 @@ fn run_dev_starts_the_dev_build_with_its_arguments_and_no_upgrade_offer() {
         .status()
         .unwrap();
     assert!(status.success());
-    assert_eq!(std::fs::read_to_string(&out).unwrap(), "1|doctor --x\n");
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(fs::read_to_string(&out).unwrap(), "1|doctor --x\n");
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -58,7 +59,7 @@ fn run_dev_without_a_dev_build_says_to_install_it() {
         .unwrap();
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("install-dev.sh"));
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // CMD-29: install-dev.sh builds with the mark of a development build (ZENDO_DEV_BUILD=1) and
@@ -67,14 +68,14 @@ fn run_dev_without_a_dev_build_says_to_install_it() {
 fn install_dev_marks_the_build_as_a_dev_build() {
     let dir = folder("install");
     let bin = dir.join("bin");
-    std::fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(&bin).unwrap();
     let seen = dir.join("seen");
     let cargo = bin.join("cargo");
     let fake = format!(
         "#!/bin/sh\necho \"${{ZENDO_DEV_BUILD-unset}}|$1\" > {}\nmkdir -p \"$CARGO_TARGET_DIR/release\"\n: > \"$CARGO_TARGET_DIR/release/zendo\"\nchmod 755 \"$CARGO_TARGET_DIR/release/zendo\"\n",
         seen.display()
     );
-    std::fs::write(&cargo, fake).unwrap();
+    fs::write(&cargo, fake).unwrap();
     Command::new("chmod").arg("755").arg(&cargo).status().unwrap();
     let installed = dir.join("installed/zendo-dev");
     let path = format!("{}:/usr/bin:/bin", bin.display());
@@ -88,7 +89,7 @@ fn install_dev_marks_the_build_as_a_dev_build() {
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(std::fs::read_to_string(&seen).unwrap(), "1|build\n");
+    assert_eq!(fs::read_to_string(&seen).unwrap(), "1|build\n");
     assert!(installed.is_file());
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }

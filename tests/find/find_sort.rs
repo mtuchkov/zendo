@@ -2,14 +2,18 @@
 //! and its limits. The search in the text runs on a worker: `settle_find` waits for it.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use std::path::Path;
-use zendo::core::app::Focus;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::{env, fs};
+use zendo::core::app as core_app;
+use zendo::core::app::{Focus, overlays};
 use zendo::core::find::FindMode;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, test_folder};
+use zendo::setup::config::NotesRepo;
 
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
@@ -60,7 +64,7 @@ async fn a_recent_file_is_not_cut_before_the_sort() {
         Some(&rest[..]),
         "then by path, and the limit of the matches by path cuts the rest"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-61: in Code mode a file that is not text takes no place of the limit, also when its path
@@ -85,7 +89,7 @@ async fn a_file_that_is_not_text_takes_no_place_of_the_limit() {
         want,
         "the binary file is no row and takes no place"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-61: only the files within the limit ask the runtime for their title, so a query that
@@ -104,24 +108,23 @@ async fn only_the_files_within_the_limit_ask_for_their_title() {
     typ(&mut a, "src");
     a.settle_find();
     assert_eq!(listed(&a, &root).len(), 50);
-    let asked: std::collections::BTreeSet<String> = a
+    let asked: BTreeSet<String> = a
         .titles_read()
         .iter()
         .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
         .collect();
-    let want: std::collections::BTreeSet<String> =
-        (0..50).map(|i| format!("src/c{i:03}.rs")).collect();
+    let want: BTreeSet<String> = (0..50).map(|i| format!("src/c{i:03}.rs")).collect();
     assert_eq!(
         asked, want,
         "the files within the limit ask, and no file after it"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The repository with `files`, and `settings` in the config of the test app.
-fn with_settings(name: &str, files: &[(&str, &str)], settings: &str) -> (std::path::PathBuf, App) {
+fn with_settings(name: &str, files: &[(&str, &str)], settings: &str) -> (PathBuf, App) {
     let root = repo(name, files);
-    std::fs::write(root.join("zendo-config.toml"), settings).unwrap();
+    fs::write(root.join("zendo-config.toml"), settings).unwrap();
     let a = app(&root);
     (root, a)
 }
@@ -216,13 +219,13 @@ async fn the_order_button_switches_and_selects_the_first_row() {
     alt(&mut a, '/');
     a.settle_find();
     assert_eq!(button(&mut a), "dir", "the next open takes the settings");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The repository of the limits of rank: three files by path, `zebra-z.md` recent and `zebra-b.md`
 /// with the most hits in its text, and two files by text only, `x.md` with more hits than `y.md`;
 /// `limits` in `[find]`.
-fn limited_by(name: &str, limits: &str) -> (std::path::PathBuf, App) {
+fn limited_by(name: &str, limits: &str) -> (PathBuf, App) {
     let five = "# B\n\nzebra\n\nzebra\n\nzebra\n\nzebra\n\nzebra\n";
     let files = [
         ("zebra-a.md", "# A\n"),
@@ -239,7 +242,7 @@ fn limited_by(name: &str, limits: &str) -> (std::path::PathBuf, App) {
     (root, a)
 }
 
-fn limited(name: &str) -> (std::path::PathBuf, App) {
+fn limited(name: &str) -> (PathBuf, App) {
     limited_by(name, "rank_by_path = 2\nrank_by_text = 1\n")
 }
 
@@ -283,7 +286,7 @@ async fn rank_cuts_after_the_sort() {
             .any(|l| l.contains("to search more in directory order")),
         "dir has no limit of rank"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-61, FIND-63: the limit of the matches by path alone shows `+` and the row that searches more.
@@ -300,7 +303,7 @@ async fn a_cut_by_path_alone_shows_more() {
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 4+") && row.contains("All 4+"), "{row}");
     assert!(a.docs.find_view().more.is_some());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-63: a file past the limit that is neither markdown, nor code, nor included, and whose kind
@@ -325,7 +328,7 @@ async fn a_file_of_no_known_text_past_the_limit_is_no_cut() {
         row.contains("Code 1 ") && a.docs.find_view().more.is_none(),
         "{row}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-62, FIND-75: dir lists the files up to a page of the mode in view, and asks for the titles of
@@ -351,7 +354,7 @@ async fn dir_lists_one_page_of_the_mode_in_view() {
         vec!["a/b.md", "a-c.md"],
         "a page of Docs"
     );
-    let asked: std::collections::BTreeSet<String> = a
+    let asked: BTreeSet<String> = a
         .titles_read()
         .iter()
         .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
@@ -374,7 +377,7 @@ async fn dir_lists_one_page_of_the_mode_in_view() {
         vec!["a/b.md", "a-c.md", "d.md", "e-zebra.txt"],
         "All shows every file up to the stop"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// Files with their text.
@@ -385,25 +388,24 @@ fn with_notes_repo(
     name: &str,
     (files, notes): (Files, Files),
     settings: &str,
-) -> (std::path::PathBuf, std::path::PathBuf, App) {
+) -> (PathBuf, PathBuf, App) {
     let root = repo(name, files);
-    std::fs::write(root.join("zendo-config.toml"), settings).unwrap();
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-ui-{name}-repo-{}",
-        zendo::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    fs::write(root.join("zendo-config.toml"), settings).unwrap();
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-ui-{name}-repo-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     for (rel, text) in notes {
-        std::fs::write(dir.join(rel), text).unwrap();
+        fs::write(dir.join(rel), text).unwrap();
     }
-    let a = App::new(zendo::core::app::Config {
+    let a = App::new(core_app::Config {
         root: root.clone(),
         notes_dir: dir.clone(),
         agent: env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
         agent_env: Default::default(),
         offline: false,
-        notes_repo: Some(zendo::setup::config::NotesRepo {
+        notes_repo: Some(NotesRepo {
             path: dir.clone(),
             machine: "m".into(),
             sync_seconds: 15,
@@ -432,7 +434,7 @@ async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
     to_mode(&mut a, FindMode::All);
     typ(&mut a, "zebra");
     a.settle_find();
-    let got: Vec<std::path::PathBuf> = a
+    let got: Vec<PathBuf> = a
         .docs
         .find_view()
         .rows
@@ -444,8 +446,8 @@ async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
         got.contains(&root.join("notes/x-zebra.md")) && got.contains(&notes.join("x-zebra.md")),
         "{got:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(&notes);
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&notes);
 }
 
 // FIND-61, FIND-4: in rank a recent note of the notes repo outside the repository comes first among
@@ -477,7 +479,7 @@ async fn a_recent_note_of_the_notes_repo_comes_first() {
     to_mode(&mut a, FindMode::Notes);
     typ(&mut a, "zebra");
     a.settle_find();
-    let got: Vec<std::path::PathBuf> = a
+    let got: Vec<PathBuf> = a
         .docs
         .find_view()
         .rows
@@ -489,8 +491,8 @@ async fn a_recent_note_of_the_notes_repo_comes_first() {
         [notes.join("b-zebra.md"), notes.join("a-zebra.md")],
         "the recent note first"
     );
-    let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(&notes);
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&notes);
 }
 
 // FIND-70: the row that searches more has no preview and opens no file.
@@ -508,7 +510,7 @@ async fn a_more_row_opens_no_file() {
     key(&mut a, KeyCode::Enter);
     a.settle_find();
     assert!(
-        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        a.overlays.has(overlays::Overlay::Find),
         "the panel stays open"
     );
     assert_eq!(
@@ -516,7 +518,7 @@ async fn a_more_row_opens_no_file() {
         Some(&root.join("zebra-z.md")),
         "no file opens"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-71: the filter of the file tree has `[.*]` and no order button, and `list.sort` does nothing
@@ -550,7 +552,7 @@ async fn the_tree_filter_has_no_order_button() {
     alt(&mut a, 's');
     assert!(a.docs.tree_view().filter.is_some(), "the filter stays");
     assert_eq!(rows(&a), before, "list.sort does nothing");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-72, FIND-54: a file of two modes shows in All one time, as its first row in rank: by path,
@@ -588,7 +590,7 @@ async fn all_shows_the_first_row_of_a_file() {
         a.docs.find_view().rows[0].snippets.is_empty(),
         "the row by path shows no text"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-68: while the order is dir, a row marks the match in its path and shows up to two lines of
@@ -622,7 +624,7 @@ async fn a_dir_row_marks_the_path_and_shows_the_text() {
             && !screen.iter().any(|l| l.contains("zebra 3")),
         "{screen:#?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-13, FIND-59: on a narrow panel the buttons stay inside the query line after the prompt and
@@ -664,5 +666,5 @@ async fn the_buttons_fit_a_narrow_panel() {
         only_regex,
         "a width with room for [.*] only shows [.*] without the order button"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

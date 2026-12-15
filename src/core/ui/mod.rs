@@ -28,6 +28,8 @@ mod memo;
 pub use ink::rows_colored;
 pub use memo::{asked, bytes_hashed, lines_hashed, made};
 pub(crate) use memo::{Fast, stamp, stamp_lines, stamp_text, text_stamp};
+use crate::core::app;
+use crate::text::decor::Decor;
 mod overlays;
 mod paint;
 mod read;
@@ -52,52 +54,57 @@ mod tree;
 mod tree_strip;
 mod write;
 
-use chat::*;
-pub use chat_plan::*;
+use chat::{BUTTON_W, agent_row, draw_panel};
+pub use chat_plan::{ChatPlaces, ChatRows, chat_places, transcript_holds};
 pub use chip_view::CHIP_DIM;
 pub(crate) use chip_view::chip_view_cells;
 pub(crate) use conflict::conflict_list_room;
-use chip_view::*;
+use chip_view::{chip_rects, draw_chip_view, draw_doc_line, transcript_chip_rects};
 pub(crate) use cli::blink;
-use cli::*;
-use code_pane::*;
+use cli::{agent_bg, agent_label, button_label, draw_cli, draw_hold, draw_pane_terminal, pulse_bg, titled};
+use code_pane::draw_gutter;
 pub(crate) use code_pane::code_column;
-pub use delta_pane::*;
-use find::*;
+pub use delta_pane::{DeltaPlan, delta_plan};
+pub(crate) use delta_pane::draw_delta;
+use find::draw_find;
 pub(crate) use find::{find_list_rows, find_preview_size};
 pub use float::float_rect;
-use float::*;
+use float::{draw_float, float_date, float_date_label, float_text_area};
 use frame::Frame as Cache;
 pub use layers::Layer;
-pub use layout::*;
-use overlays::*;
-pub use paint::*;
-pub(crate) use read::*;
-pub use read_plan::*;
+pub use layout::{MUSIC, NOTE_MIN, SOUND, UPGRADE, panes, shown_sides, side_widths};
+pub(crate) use layout::{column, date_label, draw_left, draw_top};
+use overlays::draw_themes;
+pub use paint::{cursor_line, occurrence_bg, paint, selection_bg};
+pub(crate) use paint::{Mark, chars_of_cells, draw_over_limit, paint_marks, tint, tint_keep};
+pub(crate) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, say_arrow, shows_code, spec_button_on, title_rows};
+pub use read_plan::{ReadPlan, doc_lines, held_editor, read_area, read_body, read_geometry, read_key, read_plan};
+pub(crate) use read_plan::read_plan_lit;
 pub use read_window::ReadShown;
-use read_window::*;
+use read_window::{ReadOf, model_text, say_row, window};
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
-use review::*;
-use status::*;
+use review::{confusing, confusing_rows, review_lines};
+use status::draw_bottom;
 #[cfg(test)]
-pub(crate) use thread::*;
+pub(crate) use thread::user_lines;
 pub(crate) use write::live_at;
 pub use write::{WritePlan, WriteRows, write_columns, write_plan};
 pub(crate) use write::write_key;
-pub use tree::*;
-use write::*;
+pub use tree::{TreePlan, tree_plan};
+pub(crate) use tree::draw_tree;
+use write::draw_write;
 
-use crate::core::app::{ALL_KEY, App, Focus, Mode};
+use crate::core::app::{ALL_KEY, App, DEFAULT_WORDS, Focus, Mode, cli as app_cli, info, overlays as app_overlays, selection as app_selection, wake};
 pub use crate::core::editor::Pass;
 use crate::docs::delta;
-use crate::text::select::Region;
+use crate::text::select::{Region, Selection};
 use crate::text::code;
 use crate::text::markdown;
 use crate::docs::notes::Note;
 use crate::core::ui::theme::{THEMES, Theme};
 use chrono::Local;
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
@@ -109,8 +116,8 @@ pub const COLUMN: u16 = 76;
 /// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model and the cache of the
 /// view `decor`, changes nothing, and builds the whole frame. The result names the elements of
 /// the frame for the mouse.
-pub fn draw<'d>(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass, decor: &'d crate::text::decor::Decor) -> Cache<'d> {
-    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::core::app::DEFAULT_WORDS, now);
+pub fn draw<'d>(f: &mut Frame, app: &App, now: app::At, pass: Pass, decor: &'d Decor) -> Cache<'d> {
+    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, DEFAULT_WORDS, now);
     (fr.pass, fr.decor) = (pass, Some(decor));
     draw_into(f, app, &mut fr);
     draw_saving(f, app);
@@ -124,10 +131,10 @@ fn draw_saving(f: &mut Frame, app: &App) {
     let area = f.area();
     // A write that runs or waits shows once it has run a moment, or while the quit waits for it
     // (WRITE-4, S76-50); a move that waits holds the exit too (S76-38).
-    if crate::core::app::cli::writes_done(app) || !crate::core::app::wake::saving_shows(app) || area.height == 0 {
+    if app_cli::writes_done(app) || !wake::saving_shows(app) || area.height == 0 {
         return;
     }
-    let t = crate::core::app::info::theme(app);
+    let t = info::theme(app);
     let text = " saving… ";
     let width = (text.chars().count() as u16).min(area.width);
     let at = Rect { x: area.right() - width, y: area.bottom() - 1, width, height: 1 };
@@ -136,8 +143,8 @@ fn draw_saving(f: &mut Frame, app: &App) {
 
 /// The selection of the mouse that the pass shows: the one of the float is not on the screen
 /// behind it.
-pub(crate) fn selection(app: &App, pass: Pass) -> Option<crate::text::select::Selection> {
-    app.pointer.view(crate::core::app::selection::pointer_context(app)).sel.filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
+pub(crate) fn selection(app: &App, pass: Pass) -> Option<Selection> {
+    app.pointer.view(app_selection::pointer_context(app)).sel.filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
 }
 
 /// The float with a new note, over the screen behind it that `draw` drew. The overlays of the
@@ -153,7 +160,7 @@ pub fn draw_over<'d>(f: &mut Frame, app: &App, behind: Cache<'d>) -> Cache<'d> {
 
 fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     let pass = fr.pass;
-    let t = *crate::core::app::info::theme(app);
+    let t = *info::theme(app);
     // The geometry is the one that `update` corrected the model with (LAYOUT-2).
     let lay = layout(app, pass);
     let area = lay.area;
@@ -181,7 +188,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     match &rows.body {
         // The find panel covers the main area: the panes keep their places under it, and are not
         // drawn (LAYOUT-6).
-        _ if lay.layer(crate::core::app::overlays::Overlay::Find).is_some() => {}
+        _ if lay.layer(app_overlays::Overlay::Find).is_some() => {}
         Body::Panes(panes) => {
             draw_panes(f, app, fr, &t, panes);
             tab_row::draw_tabs(f, app, fr, &t, rows.tabs);
@@ -190,7 +197,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         }
     }
     // The theme picker is a side panel at the right of the note (SIDE-1).
-    if let Some(themes) = rows.themes.filter(|_| lay.layer(crate::core::app::overlays::Overlay::Find).is_none()) {
+    if let Some(themes) = rows.themes.filter(|_| lay.layer(app_overlays::Overlay::Find).is_none()) {
         draw_themes(f, app, fr, &t, themes);
     }
     // After the panes: the top line shows the blinking sessions whose buttons are not on the screen.
@@ -204,10 +211,10 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
 /// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
 /// the transcript paints it (PANES-50).
 pub(super) fn draw_selection(f: &mut Frame, app: &App, fr: &Cache, t: &Theme) {
-    let Some(sel) = selection(app, fr.pass).filter(|_| !app.pointer.view(crate::core::app::selection::pointer_context(app)).rows) else { return };
+    let Some(sel) = selection(app, fr.pass).filter(|_| !app.pointer.view(app_selection::pointer_context(app)).rows) else { return };
     // The model has the selection in the cells of its region; the frame knows where the region is.
     if let Some((_, area)) = fr.regions.iter().find(|(region, _)| *region == sel.region) {
-        sel.at(ratatui::layout::Position::new(area.x, area.y)).paint(f.buffer_mut(), t.acc2, t.bg);
+        sel.at(Position::new(area.x, area.y)).paint(f.buffer_mut(), t.acc2, t.bg);
     }
 }
 
@@ -224,7 +231,7 @@ fn draw_panes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, panes: &[(Foc
         }
         // The edge between panes: drag it to resize.
         if i > 0 {
-            let dragging = app.pointer.view(crate::core::app::selection::pointer_context(app)).grabbed.is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
+            let dragging = app.pointer.view(app_selection::pointer_context(app)).grabbed.is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
             let style = Style::new().fg(if dragging { t.acc2 } else { t.line }).bg(t.bg);
             let rule: Vec<Line> = (0..a.height).map(|_| Line::styled("│", style)).collect();
             f.render_widget(Paragraph::new(rule), Rect { width: 1, ..*a });

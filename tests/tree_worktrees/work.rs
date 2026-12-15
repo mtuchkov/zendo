@@ -3,21 +3,27 @@
 use crate::common;
 
 use common::until;
-use zendo::core::app::{Config, Mode};
+use zendo::core::app::{Config, Mode, chat, delta as app_delta, work};
 use zendo::core::work::ENGAGED;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, test_folder};
 use zendo::docs::delta;
 use std::time::{Duration, Instant};
+use ratatui::backend::TestBackend;
+use ratatui::crossterm::event;
+use std::{env, fs, process};
+use std::path::{Path, PathBuf};
+use zendo::core::{agent, editor, jobs, recaps};
+use zendo::core::app::work::recap;
 
-fn repo(name: &str) -> std::path::PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-work-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join("docs/notes")).unwrap();
-    std::fs::write(d.join("docs/notes/2026-11-11-log.md"), "# Event log\n\n- a\n").unwrap();
+fn repo(name: &str) -> PathBuf {
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-work-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(d.join("docs/notes")).unwrap();
+    fs::write(d.join("docs/notes/2026-11-11-log.md"), "# Event log\n\n- a\n").unwrap();
     d
 }
 
-fn app(root: &std::path::Path) -> App {
+fn app(root: &Path) -> App {
     App::new(Config {
         root: root.to_path_buf(),
         notes_dir: root.join("docs/notes"),
@@ -39,36 +45,36 @@ async fn brief_open_does_not_count_but_work_does() {
     let root = repo("visit");
     let mut a = app(&root);
     a.sync_visit();
-    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, 3));
+    a.step(|app, cmds| work::interact(app, cmds, 3));
     a.open_find();
     a.sync_visit();
     assert!(!a.state.files.contains_key(REL), "a brief open must not count");
 
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Esc, ratatui::crossterm::event::KeyModifiers::NONE));
-    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
+    a.on_key(event::KeyEvent::new(event::KeyCode::Esc, event::KeyModifiers::NONE));
+    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
     a.open_find();
     a.sync_visit();
     let f = &a.state.files[REL];
     assert_eq!(f.visits, 1);
     assert!(f.seen.as_ref().unwrap().text.contains("- a"));
     // The database is on disk.
-    assert!(std::fs::read_to_string(root.join(".zendo/db.json")).unwrap().contains(REL));
+    assert!(fs::read_to_string(root.join(".zendo/db.json")).unwrap().contains(REL));
 
     // A change after the visit shows in the delta since the last visit.
-    std::fs::write(root.join(REL), "# Event log\n\n- a\n- b\n").unwrap();
+    fs::write(root.join(REL), "# Event log\n\n- a\n- b\n").unwrap();
     a.reload();
-    a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
+    a.editor(editor::Msg::Mode(Mode::Read));
     // WORK-6: the last visit is the base after the base of the worktree.
-    a.step(zendo::core::app::delta::switch_base);
-    let (label, old) = zendo::core::app::work::delta_base(&a, zendo::core::editor::Pass::Front);
+    a.step(app_delta::switch_base);
+    let (label, old) = work::delta_base(&a, editor::Pass::Front);
     assert!(label.starts_with("since your last visit"), "{label}");
-    let d = delta::compute(&old, &zendo::core::app::work::note_text(&a, zendo::core::editor::Pass::Front).unwrap(), 2);
+    let d = delta::compute(&old, &work::note_text(&a, editor::Pass::Front).unwrap(), 2);
     assert_eq!((d.added, d.removed), (1, 0));
 }
 
 /// Run git in the repository, as a test user.
-fn git(root: &std::path::Path, args: &[&str]) {
-    let ok = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(root).output().unwrap().status.success();
+fn git(root: &Path, args: &[&str]) {
+    let ok = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(root).output().unwrap().status.success();
     assert!(ok, "git {args:?}");
 }
 
@@ -81,11 +87,11 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["add", "."]);
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
-    a.step(zendo::core::app::chat::ensure_agent);
+    a.step(chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
 
     // On request.
-    a.step(zendo::core::app::work::recap::recap_now);
+    a.step(recap::recap_now);
     until(&mut a, "the recap of the note", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(!r.auto);
@@ -96,10 +102,10 @@ async fn recaps_on_request_and_when_idle() {
     assert!(a.agent.threads().values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
-    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
-    std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
+    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
+    fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
-    a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
     until(&mut a, "the automatic recap", |a| a.state.files[REL].recap.as_ref().is_some_and(|r| r.auto)).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(r.text.contains("Changes against git HEAD"), "{}", r.text);
@@ -118,10 +124,10 @@ async fn recaps_on_request_and_when_idle() {
 async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
-    a.step(zendo::core::app::chat::ensure_agent);
+    a.step(chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
-    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
-    a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
+    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(Instant::now()))));
     // A recap starts in the step of a tick: the test counts the steps.
     for _ in 0..10 {
         a.tick();
@@ -134,14 +140,14 @@ async fn no_auto_recap_while_the_user_is_active() {
 #[tokio::test]
 async fn auto_recap_off_keeps_the_recap_on_request() {
     let root = repo("auto-off");
-    std::fs::write(root.join("zendo-config.toml"), "music = false\nauto_recap = false\n").unwrap();
+    fs::write(root.join("zendo-config.toml"), "music = false\nauto_recap = false\n").unwrap();
     let mut a = app(&root);
-    a.step(zendo::core::app::chat::ensure_agent);
+    a.step(chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
-    a.step(|app, cmds| zendo::core::app::work::interact(app, cmds, ENGAGED));
-    std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
+    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
+    fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
-    a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
     // A recap starts in the step of a tick, and the commands of each step are done at once: the
     // test counts the steps.
     for _ in 0..10 {
@@ -150,7 +156,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     assert!(a.agent.jobs().free());
     assert!(a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_none(), "no recap while idle");
 
-    a.step(zendo::core::app::work::recap::recap_now);
+    a.step(recap::recap_now);
     until(&mut a, "the recap on request", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     assert!(!a.state.files[REL].recap.as_ref().unwrap().auto, "the recap on request");
 }
@@ -161,11 +167,11 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
 async fn ctrl_r_twice_marks_the_confusing_lines() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let root = repo("review");
-    std::fs::write(root.join(REL), "# Event log\n\n- a\n- The log goes away soon.\n").unwrap();
+    fs::write(root.join(REL), "# Event log\n\n- a\n- The log goes away soon.\n").unwrap();
     let mut a = app(&root);
     a.reload();
     a.open_file(root.join(REL));
-    a.step(zendo::core::app::chat::ensure_agent);
+    a.step(chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);
@@ -174,7 +180,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     until(&mut a, "the review", |a| a.agent.jobs().reviews().shown().as_ref().is_some()).await;
     let r = a.agent.jobs().reviews().shown().as_ref().cloned().unwrap();
     assert_eq!(r.lines, vec![(3, "\"soon\" says no time.".to_string())]);
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let rows: Vec<String> = (0..30).map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
@@ -184,7 +190,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     let x = rows[y as usize].find("The log").unwrap() as u16;
     assert_ne!(buf[(x, y)].bg, buf[(x, y - 1)].bg, "the confusing line is marked");
     let other = root.join("docs/notes/2026-11-12-other.md");
-    std::fs::write(&other, "# Other\n").unwrap();
+    fs::write(&other, "# Other\n").unwrap();
     a.open_file(other);
     term.draw(|f| a.draw(f)).unwrap();
     assert!(a.agent.jobs().reviews().shown().as_ref().is_none(), "the review goes when another file opens");

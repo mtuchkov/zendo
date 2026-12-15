@@ -1,7 +1,11 @@
 //! The comments of documentation in the blocks of a code file (FILES-119, FILES-120, FILES-121,
 //! FILES-23).
-use super::*;
-use proptest::prelude::*;
+use super::{Kept, Mark, Range};
+use crate::text::ink::Row;
+use crate::text::markdown::kept::view::BlockState;
+use proptest::prelude::{ProptestConfig, Strategy};
+use proptest::{collection, option, sample};
+use std::{iter, ops};
 
 const STORE: [&str; 10] = [
     "/// The store of the notes.",
@@ -17,8 +21,8 @@ const STORE: [&str; 10] = [
 ];
 
 /// The places of one comment of documentation, its lines `lines`.
-fn one(lines: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
-    std::iter::once(lines).collect()
+fn one(lines: ops::Range<usize>) -> Vec<ops::Range<usize>> {
+    iter::once(lines).collect()
 }
 
 fn src(lines: &[&str]) -> Vec<(String, Mark)> {
@@ -224,7 +228,7 @@ fn inked_rows(k: &Kept, lines: Range<usize>) -> Vec<Row> {
 #[test]
 fn a_window_inside_a_skimmed_example_renders_as_the_whole_file() {
     let mut comment = vec!["/// Before.", "/// ```", "/// let s = \"a"];
-    comment.extend(std::iter::repeat_n("/// b", 20));
+    comment.extend(iter::repeat_n("/// b", 20));
     comment.extend(["/// \";", "/// let t = 1;", "/// ```", "/// After."]);
     let lines = long_file(100, &comment);
     let mut k = opened(&lines, 550);
@@ -308,16 +312,16 @@ fn runs(lines: &[String]) -> Vec<Range<usize>> {
 
 fn doc_line() -> impl Strategy<Value = String> {
     let pieces = ["/// The store of", "/// the notes, each a **file**.", "///", "/// ```", "/// let x = 1;", "/// - an item", "///     let y = 2;", "/// | a | b |", "/// |---|---|", "    /// Indented.", "//! The module.", "///     ```", "fn a() {}", "let x = 1;", ""];
-    proptest::sample::select(pieces.to_vec()).prop_map(str::to_string)
+    sample::select(pieces.to_vec()).prop_map(str::to_string)
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
 
     // DOC-7, DOC-16, FILES-119, FILES-125: an edit of a code file with comments, and the places
     // that the server gives after it, render as the whole new text with the same places.
     #[test]
-    fn any_edit_of_comments_renders_as_the_whole(old in proptest::collection::vec(doc_line(), 0..14), new in proptest::collection::vec(doc_line(), 0..6), at in 0usize..14, cut in 0usize..4, width in 10usize..50, limit in proptest::option::of(0usize..6)) {
+    fn any_edit_of_comments_renders_as_the_whole(old in collection::vec(doc_line(), 0..14), new in collection::vec(doc_line(), 0..6), at in 0usize..14, cut in 0usize..4, width in 10usize..50, limit in option::of(0usize..6)) {
         let at = at.min(old.len());
         let mut text = old.clone();
         text.splice(at..(at + cut).min(old.len()), new);

@@ -2,13 +2,18 @@
 //! and the terminal of a Claude Code session that zendo starts with it.
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, key, repo, typ, until};
+use common::waits::wait_for;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command as Process, Stdio};
 use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
+use std::fs;
+use std::path::Path;
+use zendo::mcp;
+use zendo::core::{app as core_app, transcript};
 
 /// The answers of the server that `program args` starts, to an initialize and a call of `session`.
 fn ask(program: &str, args: &[String]) -> Vec<Value> {
@@ -46,8 +51,8 @@ fn zendo_mcp_answers_with_its_session() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_claude_code_session_gets_the_server_of_its_session() {
     let root = repo("mcp-cli", &[("docs/notes/2026-11-13-a.md", "# A\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
+    let mut a = App::new(core_app::Config { programs: core_app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    a.transcript(transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
     a.open_panel();
     a.switch_session(1);
     a.focus_on(Focus::Claude);
@@ -57,13 +62,13 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
     let file = after.next().unwrap_or_else(|| panic!("no --mcp-config: {args}"));
     // `--mcp-config` takes several files: an option must end the list, not a prompt.
     assert!(after.next().is_some_and(|w| w.starts_with("--")), "an option follows the config: {args}");
-    let cfg: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let cfg: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let server = &cfg["mcpServers"]["zendo"];
     let server_args: Vec<String> = serde_json::from_value(server["args"].clone()).unwrap();
     assert_eq!(session_id(&ask(env!("CARGO_BIN_EXE_zendo"), &server_args)), 1);
-    assert!(std::path::Path::new(server["command"].as_str().unwrap()).is_absolute());
+    assert!(Path::new(server["command"].as_str().unwrap()).is_absolute());
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The arguments that the mock command line of session `n` printed, at most `WITHIN`.
@@ -82,11 +87,11 @@ fn wait_args(a: &mut App, n: usize) -> String {
 // an agent session gets none.
 #[test]
 fn the_chat_gets_the_server_of_its_session() {
-    let servers = zendo::mcp::acp_servers(&session_key(2));
+    let servers = mcp::acp_servers(&session_key(2));
     let v = serde_json::to_value(&servers).unwrap();
     assert_eq!(v[0]["name"], "zendo");
     assert_eq!(v[0]["args"], json!(["mcp", "--session", "2"]));
-    assert!(zendo::mcp::acp_servers("docs/notes/2026-11-13-a.md").is_empty());
+    assert!(mcp::acp_servers("docs/notes/2026-11-13-a.md").is_empty());
 }
 
 // SESSIONS-21: the chat of agent session 1 opens its ACP session with the server of zendo session 1;
@@ -101,8 +106,8 @@ async fn the_chat_opens_its_session_with_the_server() {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the session of the thread", |a| a.agent.threads().get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
-    let got: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".zendo/mock-mcp.json")).unwrap()).unwrap();
+    let got: Value = serde_json::from_str(&fs::read_to_string(root.join(".zendo/mock-mcp.json")).unwrap()).unwrap();
     assert_eq!(got[0]["name"], "zendo");
     assert_eq!(got[0]["args"], json!(["mcp", "--session", "1"]));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

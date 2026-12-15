@@ -2,6 +2,7 @@
 //! code that draws the UI or says something to the user names Claude itself.
 
 use std::path::{Path, PathBuf};
+use std::fs;
 
 /// The folders and files whose texts the user sees.
 const UI: [&str; 3] = ["src/core", "src/keys/actions.rs", "src/keys/actions_later.rs"];
@@ -11,7 +12,7 @@ fn sources(p: &Path) -> Vec<PathBuf> {
     if p.is_file() {
         return vec![p.to_path_buf()];
     }
-    let entries = std::fs::read_dir(p).unwrap().flatten().map(|e| e.path());
+    let entries = fs::read_dir(p).unwrap().flatten().map(|e| e.path());
     entries.flat_map(|e| if e.is_dir() { sources(&e) } else { vec![e] }).filter(|f| f.extension().is_some_and(|x| x == "rs") && !f.to_string_lossy().ends_with("_tests.rs")).collect()
 }
 
@@ -33,7 +34,7 @@ fn no_text_of_the_ui_names_claude_itself() {
         .iter()
         .flat_map(|d| sources(&root.join(d)))
         .flat_map(|f| {
-            let text = std::fs::read_to_string(&f).unwrap();
+            let text = fs::read_to_string(&f).unwrap();
             let rel = f.strip_prefix(root).unwrap().display().to_string();
             text.lines().enumerate().filter(|(_, l)| texts(l).iter().any(|t| t.contains("Claude"))).map(|(n, l)| format!("{rel}:{}: {}", n + 1, l.trim())).collect::<Vec<_>>()
         })

@@ -8,6 +8,7 @@ use std::fmt::Write;
 
 use super::nodes::Kind;
 use super::{Graph, Item, component, group, top};
+use std::cmp::Reverse;
 
 const START: &str = "<!-- summary -->";
 const END: &str = "<!-- end of summary -->";
@@ -72,7 +73,7 @@ fn fan_out(graph: &Graph) -> String {
     let mut types: Vec<usize> = (0..graph.nodes.len())
         .filter(|&n| graph.nodes[n].kind != Kind::Free)
         .collect();
-    types.sort_by_key(|&n| (std::cmp::Reverse(fans[n].1), graph.nodes[n].id()));
+    types.sort_by_key(|&n| (Reverse(fans[n].1), graph.nodes[n].id()));
     let row = |&n: &usize| {
         let (fan_in, fan_out) = fans[n];
         let instability = fan_out as f64 / (fan_in + fan_out).max(1) as f64;

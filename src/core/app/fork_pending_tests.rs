@@ -1,4 +1,4 @@
-use super::*;
+use super::{Then, WaitMsg, WaitOut, Waiting, Waits};
 
 /// An action that waits for the look at the checkout of the fork `0-1`.
 fn close() -> Waiting {

@@ -1,9 +1,11 @@
 //! The rows that the model keeps for each block, written out: their text and the inks of their
 //! pieces, with no theme (MODEL-7, DOC-1, VIEW-4). A step that must change no screen keeps this
 //! text; the property tests of the windows compare the rows with the old path, not with a hue.
-use super::*;
+use super::Kept;
+use crate::text::markdown::plain;
 use crate::core::transcript::lay::look_tests::{assert_look, looks};
 use crate::text::ink::Row;
+use crate::text::decor;
 
 /// The rows of all blocks of the model, in order.
 /// The rows of the blocks of `kept` as the views draw them: with the highlight of code that the
@@ -12,7 +14,7 @@ fn model_rows(kept: &Kept) -> Vec<Row> {
     let rows: Vec<Row> = (0..kept.block_count()).filter_map(|i| kept.view(i)).flat_map(|v| v.text.iter().cloned()).collect();
     let code: Vec<bool> = kept.code_rows();
     assert!(rows.iter().zip(&code).all(|(row, code)| !code || row.kinds.is_empty()), "the model keeps no kind of code");
-    crate::text::decor::painted(kept, &crate::text::decor::filled(kept))
+    decor::painted(kept, &decor::filled(kept))
 }
 
 const NOTE: &str = "---\ntitle: A note\ntags: [one, two]\n---\n# One\n## Two\nA *walk* and **run** with `code`, a [link](http://a.b/c), #tag and 漢字の文字.\n\n- an item that wraps at the narrow width\n  - [x] a done task\n> a quote with ~~crossed~~ words\n\n| a | b |\n| - | -: |\n| a cell that wraps in the table | 22 |\n\n```rust\nlet x = \"s\"; // one\n```\n```\nno language\n```\n---\n";

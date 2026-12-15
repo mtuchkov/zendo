@@ -1,8 +1,10 @@
 //! The link without an app and without an agent process (ADR 0008).
-use super::*;
+use super::{AgentLink, Api, Cmd, Instant, Msg, Out, Question};
+use crate::core::app;
+use std::time::Duration;
 
 /// The commands for the runtime among the outs of the link.
-fn asks(outs: Vec<Out>) -> Vec<crate::core::app::Cmd> {
+fn asks(outs: Vec<Out>) -> Vec<app::Cmd> {
     outs.into_iter().filter_map(|o| if let Out::Cmd(c) = o { Some(c) } else { None }).collect()
 }
 
@@ -17,7 +19,7 @@ fn a_link_without_an_agent_sends_nothing() {
     let asked = Instant::now();
     let mut sent = asks(l.update(Msg::Start { command: "agent".into(), env: Default::default(), root: "/repo".into(), log: "/repo/.zendo/agent.log".into(), now: asked }));
     // ZENDO-2: an agent that has not told its name after the limit does not answer.
-    let limit = std::time::Duration::from_secs(60);
+    let limit = Duration::from_secs(60);
     assert!(!l.late(asked + limit, limit) && l.late(asked + limit * 2, limit));
     sent.extend(asks(l.update(Msg::Send(Cmd::Cancel { key: "k".into() }))));
     assert!(l.running());

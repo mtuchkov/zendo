@@ -2,12 +2,15 @@
 //! panel that stands over the screen closes it, as `esc` does (PANES-47).
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use zendo::core::app::{Focus, Mode};
+use std::fs;
+use std::path::PathBuf;
+use zendo::core::agent;
+use zendo::core::app::{Focus, Mode, ViewMsg, input, overlays};
 use zendo::keys::Pane;
 use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
@@ -45,7 +48,7 @@ fn region(a: &App, want: Region) -> Rect {
 }
 
 /// The note, the chat and the tree on the screen, with the focus on the note.
-fn three_panes(name: &str) -> (std::path::PathBuf, App) {
+fn three_panes(name: &str) -> (PathBuf, App) {
     let root = repo(
         name,
         &[
@@ -56,9 +59,7 @@ fn three_panes(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.open_file(root.join("docs/notes/n.md"));
     a.toggle_tree();
-    a.agent_msg(zendo::core::agent::Msg::View(
-        zendo::core::app::ViewMsg::Show,
-    ));
+    a.agent_msg(agent::Msg::View(ViewMsg::Show));
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 30);
     (root, a)
@@ -71,8 +72,8 @@ fn a_click_in_the_transcript_gives_it_the_keys() {
     let body = region(&a, Region::Panel);
     click(&mut a, body.x + 2, body.y + 1);
     assert_eq!(a.focus, Focus::Claude);
-    assert_eq!(zendo::core::app::input::key_pane(&a), Pane::Transcript);
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(input::key_pane(&a), Pane::Transcript);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-46: a click in the chat input gives it the keys, also when the transcript had them.
@@ -81,13 +82,13 @@ fn a_click_in_the_chat_input_takes_the_keys_from_the_transcript() {
     let (root, mut a) = three_panes("pane-click-input");
     let body = region(&a, Region::Panel);
     click(&mut a, body.x + 2, body.y + 1);
-    assert_eq!(zendo::core::app::input::key_pane(&a), Pane::Transcript);
+    assert_eq!(input::key_pane(&a), Pane::Transcript);
     let chat = pane(&a, Focus::Claude);
     // The input box is under the transcript, above the bottom of the pane.
     click(&mut a, body.x + 4, chat.bottom() - 2);
     assert_eq!(a.focus, Focus::Claude);
-    assert_eq!(zendo::core::app::input::key_pane(&a), Pane::Chat);
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(input::key_pane(&a), Pane::Chat);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-46: a click in the tree, below its rows, gives the tree the keys.
@@ -97,8 +98,8 @@ fn a_click_in_the_tree_below_its_rows_gives_it_the_keys() {
     let tree = pane(&a, Focus::Tree);
     click(&mut a, tree.x + 2, tree.bottom() - 1);
     assert_eq!(a.focus, Focus::Tree);
-    assert_eq!(zendo::core::app::input::key_pane(&a), Pane::Tree);
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(input::key_pane(&a), Pane::Tree);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-46: a click in the note gives the keys back to the note, from the transcript.
@@ -110,13 +111,13 @@ fn a_click_in_the_note_takes_the_keys_from_the_chat() {
     let note = region(&a, Region::Note);
     click(&mut a, note.x + 1, note.y);
     assert_eq!(a.focus, Focus::Note);
-    assert_eq!(zendo::core::app::input::key_pane(&a), Pane::Read);
+    assert_eq!(input::key_pane(&a), Pane::Read);
     // `tab` from the note comes into the chat at the input, as after a key.
     key(&mut a, KeyCode::Tab);
     draw(&mut a, 160, 30);
     assert_eq!(a.focus, Focus::Claude);
-    assert_eq!(zendo::core::app::input::key_pane(&a), Pane::Chat);
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(input::key_pane(&a), Pane::Chat);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-47: a click off the float closes it as `esc` does; a click in it does not.
@@ -141,19 +142,19 @@ async fn a_click_off_the_float_closes_it() {
         (Mode::Read, Focus::Note),
         "the screen as it was before the float"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-47: a click off the help closes it.
 #[test]
 fn a_click_off_the_help_closes_it() {
     let (root, mut a) = three_panes("pane-click-help");
-    a.step(|app, _| zendo::core::app::input::open_help(app, Pane::Read));
+    a.step(|app, _| input::open_help(app, Pane::Read));
     draw(&mut a, 160, 30);
     // The status bar is under the help.
     click(&mut a, 0, 29);
     assert_eq!(a.docs.writer().mode(), Mode::Read);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-47: a click off the find panel closes it, and the screen is as it was under it.
@@ -164,12 +165,12 @@ fn a_click_off_the_find_panel_closes_it() {
     draw(&mut a, 160, 30);
     click(&mut a, 40, 10);
     assert!(
-        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        a.overlays.has(overlays::Overlay::Find),
         "a click in the panel keeps it"
     );
     click(&mut a, 0, 10);
     assert_eq!((a.docs.writer().mode(), a.focus), (Mode::Read, Focus::Note));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// What a click must not change while an overlay covers the screen.
@@ -195,7 +196,7 @@ fn cells(area: Rect) -> impl Iterator<Item = (u16, u16)> {
 }
 
 /// Notes, the tree and the chat open, at 100 × 30 or 120 × 30.
-fn covered_screen(name: &str, width: u16) -> (std::path::PathBuf, App) {
+fn covered_screen(name: &str, width: u16) -> (PathBuf, App) {
     use zendo::core::app::Msg;
     let files = [
         ("docs/notes/2026-11-20-a.md", "# A\n\nfirst\n"),
@@ -234,7 +235,7 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
         assert_eq!(behind(&a), before, "a click at ({x}, {y}) in the float");
         draw(&mut a, 100, 30);
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // MOUSE-1, MOUSE-4, PANES-47: a click on the help gives only what the help shows there: the
@@ -242,7 +243,7 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
 #[tokio::test]
 async fn a_click_in_the_help_does_not_reach_the_screen_behind() {
     let (root, mut a) = covered_screen("click-help", 120);
-    a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read));
+    a.step(|app, _| input::open_help(app, Pane::Read));
     draw(&mut a, 120, 30);
     let before = behind(&a);
     for (x, y) in cells(Rect::new(0, 1, 120, 26)) {
@@ -250,5 +251,5 @@ async fn a_click_in_the_help_does_not_reach_the_screen_behind() {
         assert_eq!(behind(&a), before, "a click at ({x}, {y}) on the help");
         draw(&mut a, 120, 30);
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

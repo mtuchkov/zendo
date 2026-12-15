@@ -3,10 +3,12 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use std::{env, fs, thread};
+use std::sync::{Mutex, PoisonError};
 
 /// The deadline of a wait of a test for another thread: far above its time, also on a loaded
 /// machine.
@@ -17,7 +19,7 @@ pub fn wait_until(what: &str, done: impl Fn() -> bool) {
     let end = Instant::now() + WITHIN;
     while !done() {
         assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -33,28 +35,28 @@ thread_local! {
 /// test, in another process, wait for the first before it cleans the folder. The locks of a
 /// checkout are files in one folder of their own (D27-8).
 pub fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("zendo-tea-demo-{name}-{:016x}", checkout()));
+    let dir = env::temp_dir().join(format!("zendo-tea-demo-{name}-{:016x}", checkout()));
     if !LOCKS.with_borrow(|locks| locks.contains_key(&dir)) {
         let name = lock_of(&dir);
-        std::fs::create_dir_all(name.parent().unwrap()).unwrap();
-        let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&name).unwrap();
+        fs::create_dir_all(name.parent().unwrap()).unwrap();
+        let lock = OpenOptions::new().create(true).truncate(false).write(true).open(&name).unwrap();
         if lock.try_lock().is_err() {
             wait_for(&lock, name);
         }
         LOCKS.with_borrow_mut(|locks| locks.insert(dir.clone(), lock));
     }
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 /// The lock files that a thread of this process found held by another run and waits for.
-static WAITING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+static WAITING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// Takes the lock `lock` at `name`, which another run holds, when that run lets it go; while the
 /// thread waits, the test sees it in `WAITING`.
 fn wait_for(lock: &File, name: PathBuf) {
-    let waiting = || WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
     waiting().push(name.clone());
     let locked = lock.lock();
     waiting().retain(|w| *w != name);
@@ -68,7 +70,7 @@ fn checkout() -> u64 {
 
 /// The lock file of the folder `dir`, in the folder of the locks of the checkout.
 fn lock_of(dir: &Path) -> PathBuf {
-    let locks = std::env::temp_dir().join(format!("zendo-test-locks-{:016x}", checkout()));
+    let locks = env::temp_dir().join(format!("zendo-test-locks-{:016x}", checkout()));
     locks.join(format!("{:016x}.lock", BuildHasherDefault::<DefaultHasher>::default().hash_one(dir)))
 }
 

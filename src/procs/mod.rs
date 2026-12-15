@@ -2,7 +2,13 @@
 //! (docs/zendo/background.md, ADR 0016, ADR 0023). The tree of zendo comes from `/proc` on Linux and
 //! from libproc on macOS. zendo starts no program for it, lists no other process of the computer,
 //! and sends a signal only to stop a group.
-use rustix::process::{Pid, Signal};
+use rustix::process::{Pid, Signal, getpgrp, kill_process_group};
+use std::iter;
+use std::cmp::Reverse;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use std::process as std_process;
+#[cfg(target_os = "linux")]
+use std::path::Path;
 
 mod linux;
 #[cfg(target_os = "macos")]
@@ -33,13 +39,13 @@ pub struct Group {
 /// gives none.
 #[cfg(target_os = "linux")]
 pub fn list() -> Vec<Proc> {
-    linux::tree(std::path::Path::new("/proc"), std::process::id()).unwrap_or_default()
+    linux::tree(Path::new("/proc"), std_process::id()).unwrap_or_default()
 }
 
 /// The processes of zendo now, from libproc (ADR 0023).
 #[cfg(target_os = "macos")]
 pub fn list() -> Vec<Proc> {
-    macos::tree(std::process::id())
+    macos::tree(std_process::id())
 }
 
 /// No process tree on other systems: no background processes.
@@ -77,7 +83,7 @@ pub fn groups(procs: &[Proc], root: u32, skip: &[u32]) -> Vec<Group> {
 
 /// The process `pid` and its parents, up to `top`.
 fn above(procs: &[Proc], pid: u32, top: u32) -> impl Iterator<Item = u32> + '_ {
-    std::iter::successors(Some(pid), move |at| procs.iter().find(|p| p.pid == *at).map(|p| p.ppid).filter(|_| *at != top)).take(64)
+    iter::successors(Some(pid), move |at| procs.iter().find(|p| p.pid == *at).map(|p| p.ppid).filter(|_| *at != top)).take(64)
 }
 
 /// What a group runs: the command of the first child of a shell, the `eval` or `-c` of a shell
@@ -87,7 +93,7 @@ pub fn label(leader: &Proc, procs: &[Proc]) -> String {
     if !is_shell(&leader.args) && !host {
         return leader.args.clone();
     }
-    if let Some(c) = procs.iter().filter(|c| c.ppid == leader.pid).min_by_key(|c| std::cmp::Reverse(c.secs)) {
+    if let Some(c) = procs.iter().filter(|c| c.ppid == leader.pid).min_by_key(|c| Reverse(c.secs)) {
         return c.args.clone();
     }
     let a = &leader.args;
@@ -125,14 +131,14 @@ pub fn alive(procs: &[Proc], pgid: u32) -> bool {
 
 /// The group of zendo itself.
 fn own_group() -> Option<u32> {
-    u32::try_from(Pid::as_raw(Some(rustix::process::getpgrp()))).ok()
+    u32::try_from(Pid::as_raw(Some(getpgrp()))).ok()
 }
 
 /// True while the process `pid` runs: it is there, and not a zombie. zendo reads it from
 /// `/proc/<pid>` or libproc, and sends no signal.
 #[cfg(target_os = "linux")]
 pub fn runs(pid: u32) -> bool {
-    linux::leader_runs(std::path::Path::new("/proc"), pid)
+    linux::leader_runs(Path::new("/proc"), pid)
 }
 
 #[cfg(target_os = "macos")]
@@ -150,7 +156,7 @@ pub fn runs(_pid: u32) -> bool {
 /// the Unix epoch of libproc on macOS. None where zendo cannot read it.
 #[cfg(target_os = "linux")]
 pub fn start(pid: u32) -> Option<u64> {
-    linux::start(std::path::Path::new("/proc"), pid)
+    linux::start(Path::new("/proc"), pid)
 }
 
 #[cfg(target_os = "macos")]
@@ -193,7 +199,7 @@ pub fn stop(pgid: u32, force: bool) -> bool {
         return false;
     }
     let Some(pid) = i32::try_from(pgid).ok().and_then(Pid::from_raw) else { return false };
-    let _ = rustix::process::kill_process_group(pid, if force { Signal::KILL } else { Signal::TERM });
+    let _ = kill_process_group(pid, if force { Signal::KILL } else { Signal::TERM });
     true
 }
 

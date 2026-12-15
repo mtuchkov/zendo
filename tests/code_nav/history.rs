@@ -2,13 +2,16 @@
 //! navigation and opens are moves; `read.jump_back` and `read.jump_forward` walk them through
 //! documents, notes and code, and each agent session has its own history.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{Mock, click_on, ctrl_click, current, location, mock, read_cursor, rust, shows};
+use common::{after_a_pause, config, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::json;
-use std::path::Path;
-use zendo::core::app::Focus;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use zendo::core::app::{Focus, note_tabs};
 use zendo::core::lsp::State;
+use zendo::core::{app, tree};
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "# A\n\nfirst words\n\nsee docs/b.md here\n";
@@ -18,8 +21,8 @@ const DOC: &str = "# B\n\nsome words\n\nmore words\n\nthe code is in src/main.rs
 /// `docs/b.md`, which has a link to `src/main.rs`.
 fn documents(root: &Path) {
     for (p, text) in [("notes/a.md", NOTE), ("docs/b.md", DOC)] {
-        std::fs::create_dir_all(root.join(p).parent().unwrap()).unwrap();
-        std::fs::write(root.join(p), text).unwrap();
+        fs::create_dir_all(root.join(p).parent().unwrap()).unwrap();
+        fs::write(root.join(p), text).unwrap();
     }
 }
 
@@ -30,7 +33,7 @@ async fn ready_with_notes(p: &Mock) -> App {
         p.command(),
         json!(p.root)
     );
-    let cfg = zendo::core::app::Config {
+    let cfg = app::Config {
         notes_dir: p.root.join("notes"),
         ..p.config_with(&lsp)
     };
@@ -126,14 +129,14 @@ fn follow(a: &mut App, text: &str) -> (usize, usize) {
 
 /// The key of agent session `n`, `F6` to `F10`, after a pause, and the screen that follows it.
 fn session_key(a: &mut App, n: u8) {
-    after_a_pause(a, std::time::Duration::from_millis(300));
+    after_a_pause(a, Duration::from_millis(300));
     key(a, KeyCode::F(6 + n));
     a.look();
     a.tick();
 }
 
 /// A repository of this test with the documents of the history, the notes in `notes`.
-fn repository(name: &str) -> (std::path::PathBuf, App) {
+fn repository(name: &str) -> (PathBuf, App) {
     let root = repo(
         &format!("history-{name}"),
         &[
@@ -142,7 +145,7 @@ fn repository(name: &str) -> (std::path::PathBuf, App) {
             ("src/main.rs", "fn main() {}\n"),
         ],
     );
-    let a = App::new(zendo::core::app::Config {
+    let a = App::new(app::Config {
         notes_dir: root.join("notes"),
         ..config(&root)
     })
@@ -180,7 +183,7 @@ async fn each_session_has_its_own_history() {
         ("notes/a.md".to_string(), link),
         "back to the link in session 1"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // HIST-6: the history stays after zendo quits, in the state of the repository: back after a start
@@ -196,7 +199,7 @@ async fn the_history_stays_after_a_restart() {
     shows(&mut a, &root, "docs/b.md").await;
     a.tick();
     drop(a);
-    let mut a = App::new(zendo::core::app::Config {
+    let mut a = App::new(app::Config {
         notes_dir: root.join("notes"),
         ..config(&root)
     })
@@ -208,7 +211,7 @@ async fn the_history_stays_after_a_restart() {
         place(&mut a, &root, "notes/a.md").await,
         ("notes/a.md".to_string(), link)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // HIST-2: an open from the file tree and from find is a move; a change of the tab and a move of
@@ -225,9 +228,7 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
-        "docs/b.md",
-    )));
+    a.tree(tree::Msg::Reveal(PathBuf::from("docs/b.md")));
     key(&mut a, KeyCode::Enter);
     shows(&mut a, &root, "docs/b.md").await;
     for _ in 0..3 {
@@ -251,7 +252,7 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
         ("docs/b.md".to_string(), b),
         "forward, where the user left it"
     );
-    let (places, at) = zendo::core::app::note_tabs::tabs(&a)
+    let (places, at) = note_tabs::tabs(&a)
         .map(|t| (t.history().places().0.len(), t.history().places().1))
         .unwrap();
     assert_eq!(
@@ -259,12 +260,12 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
         (2, 1),
         "the change of the tab and the cursor moves added nothing"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// 1 when the flash line says now that a document is gone, and did not say it at `seen`, the flash
 /// line of the last look, with the end of its time; else 0. `seen` becomes the flash line of now.
-fn gone_said(a: &App, seen: &mut Option<(String, std::time::Instant)>) -> usize {
+fn gone_said(a: &App, seen: &mut Option<(String, Instant)>) -> usize {
     let now = a.status.view().said.zip(a.status.ends_at());
     let new = now != *seen
         && now
@@ -287,7 +288,7 @@ async fn a_gone_document_is_skipped() {
     shows(&mut a, &root, "docs/b.md").await;
     follow(&mut a, "src/main.rs");
     shows(&mut a, &root, "src/main.rs").await;
-    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
     a.look();
     a.tick();
     let (mut seen, mut said) = (a.status.view().said.zip(a.status.ends_at()), 0);
@@ -314,7 +315,7 @@ async fn a_gone_document_is_skipped() {
     shows(&mut a, &root, "notes/a.md").await;
     said += gone_said(&a, &mut seen);
     assert_eq!(said, 1, "said once: {seen:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // HIST-2: an open from find is a move: back goes to the place that the user left.
@@ -344,7 +345,7 @@ async fn an_open_from_find_is_a_move() {
         "docs/b.md",
         "forward to the document of find"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // HIST-2: an open from the notes list, the notes view of the tree, is a move.
@@ -359,9 +360,7 @@ async fn an_open_from_the_notes_list_is_a_move() {
     let left = read_cursor(&mut a);
     key(&mut a, KeyCode::Char('o'));
     draw(&mut a, 120, 30);
-    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(
-        "notes/a.md",
-    )));
+    a.tree(tree::Msg::Reveal(PathBuf::from("notes/a.md")));
     key(&mut a, KeyCode::Enter);
     shows(&mut a, &root, "notes/a.md").await;
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
@@ -370,5 +369,5 @@ async fn an_open_from_the_notes_list_is_a_move() {
         ("docs/b.md".to_string(), left),
         "back from the open of the notes list"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

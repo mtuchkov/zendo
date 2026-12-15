@@ -1,5 +1,5 @@
 //! The terminals and their programs as a component, without a process (COMP-4).
-use super::*;
+use super::{Command, Instant, Msg, Out, Terminals, update};
 use crate::core::app::TermCmd;
 
 fn command() -> Command {

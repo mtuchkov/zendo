@@ -4,13 +4,16 @@
 use super::ChipView;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthChar;
+use ratatui::buffer::CellWidth;
+use std::iter;
+use std::collections::VecDeque;
 
 /// The row starts of the last lines that the moves up wrapped, each at its width, which they use
 /// again (W2R-13, W2R-15): the line of the scroll and the line above it. A copy of the state, not a
 /// part of it: two windows are equal without it.
 #[derive(Clone, Debug, Default)]
 pub struct RowStarts {
-    kept: std::collections::VecDeque<(usize, usize, Vec<usize>)>,
+    kept: VecDeque<(usize, usize, Vec<usize>)>,
     /// The lines that the window wrapped for its moves up: a test sees that a move up does not
     /// wrap its line again.
     made: usize,
@@ -45,7 +48,7 @@ fn marks(line: &str, from: usize) -> impl Iterator<Item = (usize, usize, usize, 
 /// The cells of a cluster as ratatui draws it (`cell_width`, also for a halfwidth sound mark,
 /// W2R-16); none for a cluster with a control char: the screen draws none.
 fn cells(mark: &str) -> usize {
-    if mark.contains(char::is_control) { 0 } else { usize::from(ratatui::buffer::CellWidth::cell_width(mark)) }
+    if mark.contains(char::is_control) { 0 } else { usize::from(CellWidth::cell_width(mark)) }
 }
 
 /// The end of the row of `line` that starts at the byte `from`, in `width` cells: the row breaks
@@ -136,7 +139,7 @@ fn ascii_row_end(bytes: &[u8], from: usize, width: usize) -> Option<usize> {
 /// one empty row.
 fn rows_of(line: &str, from: usize, width: usize) -> impl Iterator<Item = (usize, usize)> + '_ {
     let first = (from < line.len() || line.is_empty()).then(|| (from, row_end(line, from, width)));
-    std::iter::successors(first, move |&(_, end)| (end < line.len()).then(|| (end, row_end(line, end, width))))
+    iter::successors(first, move |&(_, end)| (end < line.len()).then(|| (end, row_end(line, end, width))))
 }
 
 impl ChipView {

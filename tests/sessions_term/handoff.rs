@@ -2,15 +2,19 @@
 //! the start of Claude Code, with the mock agent and the mock command line `zendo-mock-cli`.
 
 use crate::common;
-use common::*;
+use common::{ctrl, draw, key, repo, typ, until};
+use common::waits::{tick_until, wait_until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::Duration;
-use zendo::core::app::Msg;
+use zendo::core::app::{Msg, info};
 use zendo::core::hold::HOLD_AGAIN;
 use zendo::runtime::clock;
 use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
+use std::fs;
+use std::path::{Path, PathBuf};
+use zendo::core::app;
 
 fn mock() -> Command {
     Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
@@ -18,9 +22,9 @@ fn mock() -> Command {
 
 /// The chat on agent session 1, with a question that the mock agent answers. The agent events do
 /// not go to the app until a test calls `until`: the turn runs until then.
-async fn asking(name: &str) -> (std::path::PathBuf, App) {
+async fn asking(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(app::Config { programs: app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
@@ -50,9 +54,9 @@ fn screen(a: &mut App) -> String {
     draw(a, 160, 30).join("\n")
 }
 
-fn done(root: &std::path::Path, a: &mut App) {
+fn done(root: &Path, a: &mut App) {
     a.stop_all();
-    let _ = std::fs::remove_dir_all(root);
+    let _ = fs::remove_dir_all(root);
 }
 
 // HANDOFF-1, HANDOFF-2, HANDOFF-3, HANDOFF-7: ctrl-o while the chat answers shows the session view
@@ -133,7 +137,7 @@ async fn keys_in_the_waiting_view() {
     ctrl(&mut a, 'o');
     typ(&mut a, "xyz");
     a.on_paste("pasted".into());
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "", "no key and no paste goes to the chat input");
+    assert_eq!(info::composer(&a).input().text(), "", "no key and no paste goes to the chat input");
     assert!(a.agent.hold().is_some());
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(a.agent.hold().is_none(), "alt-q leaves the waiting view");
@@ -155,6 +159,6 @@ async fn queued_questions_go_to_the_input() {
     until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
     assert!(a.agent.threads()[&session_key(0)].queue.is_empty());
     assert!(!answering(&a), "the queued question did not go to the agent");
-    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "second", "the queued question is in the chat input");
+    assert_eq!(info::composer(&a).input().text(), "second", "the queued question is in the chat input");
     done(&root, &mut a);
 }

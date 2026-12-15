@@ -1,5 +1,9 @@
-use super::*;
+use super::Cmd;
+use crate::agent::api::Api;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
+use crate::core::shared::Latest;
+use crate::keys;
+use crate::keys::Pane;
 
 /// A command of the change of a key, with no layers.
 fn rekey(ask: RekeyCmd) -> Cmd {
@@ -14,9 +18,9 @@ fn rekey(ask: RekeyCmd) -> Cmd {
 // no write.
 #[test]
 fn a_write_of_the_keys_is_in_order_and_a_question_is_not() {
-    let key = crate::keys::KeySeq::parse("alt-t").expect("a key");
+    let key = keys::KeySeq::parse("alt-t").expect("a key");
     let target = KeyTarget {
-        pane: crate::keys::Pane::Global,
+        pane: Pane::Global,
         action: "toggle_tree",
         key,
     };
@@ -27,7 +31,7 @@ fn a_write_of_the_keys_is_in_order_and_a_question_is_not() {
         word: "w".into(),
     };
     assert!(rekey(write).in_order(), "a write of the keys");
-    let api = crate::agent::api::Api {
+    let api = Api {
         path: "claude".into(),
         model: "haiku".into(),
         effort: None,

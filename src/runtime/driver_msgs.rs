@@ -2,83 +2,79 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::app::{App, ComposerMsg, ComposerOut};
+use crate::core::app::{App, ComposerMsg, ComposerOut, chat, files_apply, fit, step};
 use crate::core::docs::Msg as DocsMsg;
+use crate::core::editor::read;
+use crate::core::{agent, app, attention, background, editor, library, music, transcript, tree};
+use crate::text::decor::Decor;
+use ratatui::layout::Rect;
+use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
 
 impl Driver {
     /// A message of the docs group, with each command that it asks for.
     pub fn docs_msg(&mut self, msg: DocsMsg) {
-        self.step(|app, cmds| crate::core::app::files_apply::docs_msg(app, cmds, msg));
+        self.step(|app, cmds| files_apply::docs_msg(app, cmds, msg));
     }
 
     /// A message of the read view of the note pane.
-    pub fn reader(&mut self, msg: crate::core::editor::read::Msg) {
+    pub fn reader(&mut self, msg: read::Msg) {
         self.docs_msg(DocsMsg::Reader(msg));
     }
 
     /// A message of the editor of the note pane and the float.
-    pub fn editor(&mut self, msg: crate::core::editor::Msg) {
+    pub fn editor(&mut self, msg: editor::Msg) {
         self.docs_msg(DocsMsg::Editor(msg));
     }
 
     /// A message of the tree, at the time of the step.
-    pub fn tree(&mut self, msg: crate::core::tree::Msg) {
-        self.step(|app, cmds| {
-            crate::core::app::files_apply::docs_msg(app, cmds, DocsMsg::Tree(msg))
-        });
+    pub fn tree(&mut self, msg: tree::Msg) {
+        self.step(|app, cmds| files_apply::docs_msg(app, cmds, DocsMsg::Tree(msg)));
     }
 
     /// A message of the library.
-    pub fn files(&mut self, msg: crate::core::library::Msg) {
+    pub fn files(&mut self, msg: library::Msg) {
         self.docs_msg(DocsMsg::Library(msg));
     }
 
     /// A message of the chat input of the active agent session; its outs come back.
     pub fn composer(&mut self, msg: ComposerMsg) -> Vec<ComposerOut> {
-        self.step(|app, cmds| crate::core::app::chat::input(app, cmds, msg))
+        self.step(|app, cmds| chat::input(app, cmds, msg))
     }
 
     /// A message of the music, which the root gives to the music as the player of the runtime
     /// sends it (COMP-5): the driver names no function of the core for it.
-    pub fn music_msg(&mut self, msg: crate::core::music::Msg) {
-        self.send(crate::core::app::Msg::Music(msg));
+    pub fn music_msg(&mut self, msg: music::Msg) {
+        self.send(app::Msg::Music(msg));
     }
 
     /// A message of the background processes, which the root gives to them as the runtime tells
     /// it (COMP-5): the driver names no function of the core for it.
-    pub fn bg_msg(&mut self, msg: crate::core::background::Msg) {
-        self.send(crate::core::app::Msg::Background(msg));
+    pub fn bg_msg(&mut self, msg: background::Msg) {
+        self.send(app::Msg::Background(msg));
     }
 
     /// A message of the attention, which the root gives to the attention as the parts of the core
     /// tell it (COMP-5): the driver names no function of the core for it.
-    pub fn attention_msg(&mut self, msg: crate::core::attention::Msg) {
-        self.send(crate::core::app::Msg::Attention(msg));
+    pub fn attention_msg(&mut self, msg: attention::Msg) {
+        self.send(app::Msg::Attention(msg));
     }
 
     /// A message of the transcripts.
-    pub fn transcript(&mut self, msg: crate::core::transcript::Msg) {
-        self.agent_msg(crate::core::agent::Msg::Transcript(msg));
+    pub fn transcript(&mut self, msg: transcript::Msg) {
+        self.agent_msg(agent::Msg::Transcript(msg));
     }
 
     /// The commands of one message, which the driver does not do: a test of what `update` asks.
-    pub fn commands_of(
-        &mut self,
-        msg: crate::core::app::Msg,
-        at: crate::core::app::At,
-    ) -> Vec<crate::core::app::Cmd> {
+    pub fn commands_of(&mut self, msg: app::Msg, at: app::At) -> Vec<app::Cmd> {
         self.went_to(at);
-        self.arrange(|app| crate::core::app::step::update(app, msg, at))
+        self.arrange(|app| step::update(app, msg, at))
     }
 
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
     /// elements of the frame go to the caller.
-    pub fn draw_alone(
-        &self,
-        frame: &mut ratatui::Frame,
-        at: crate::core::app::At,
-    ) -> Vec<(ratatui::layout::Rect, crate::core::app::Target)> {
-        crate::core::app::fit::draw(
+    pub fn draw_alone(&self, frame: &mut ratatui::Frame, at: app::At) -> Vec<(Rect, app::Target)> {
+        fit::draw(
             self,
             frame,
             at,
@@ -86,23 +82,23 @@ impl Driver {
                 .context
                 .decor
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
+                .unwrap_or_else(PoisonError::into_inner),
         )
     }
 
     /// The cache of the view that the highlight commands of the driver fill (DOC-3).
-    pub fn decor(&self) -> &std::sync::Mutex<crate::text::decor::Decor> {
+    pub fn decor(&self) -> &Mutex<Decor> {
         &self.context.decor
     }
 
     /// The commands that the end of a step with no change asks for, which the driver does not do.
-    pub fn asks_now(&mut self) -> Vec<crate::core::app::Cmd> {
-        self.arrange(|app| crate::core::app::step::finish(app, Default::default()))
+    pub fn asks_now(&mut self) -> Vec<app::Cmd> {
+        self.arrange(|app| step::finish(app, Default::default()))
     }
 
     /// The files whose title the find panel asked the runtime for so far, in the order of the
     /// asks (FIND-61).
-    pub fn titles_read(&self) -> &[std::path::PathBuf] {
+    pub fn titles_read(&self) -> &[PathBuf] {
         &self.titles
     }
 

@@ -1,7 +1,18 @@
 //! The blocks of a document render as the whole document (DOC-7, DOC-15, DOC-16).
-use super::*;
+use super::{Mark, Parse, Rendered, blocks, count_rows, render_from, render_live_blocks};
+use crate::text::markdown::plain;
+use crate::text::markdown::themed::render_block;
+use crate::text::markdown::themed::render_blocks;
+use crate::text::markdown::themed::render_text;
 use crate::core::ui::theme::THEMES;
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
+use crate::core::ui;
+use crate::text::{highlight, markdown};
+use ratatui::style::Modifier;
+use std::{env, iter, mem};
+use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
+use proptest::test_runner::RngSeed;
 
 fn text(r: &Rendered) -> Vec<String> {
     r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect()
@@ -25,7 +36,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 2000,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -54,7 +65,7 @@ proptest! {
         let t = &THEMES[0];
         let raw = Some(raw.index(src.len()));
         let whole = render_text(&src, width, t, true, raw, true);
-        let parts = render_live_blocks(&src, raw, |part, at, raw| std::rc::Rc::new(render_block(part, width, t, at, raw)));
+        let parts = render_live_blocks(&src, raw, |part, at, raw| Rc::new(render_block(part, width, t, at, raw)));
         prop_assert_eq!(text(&parts), text(&whole));
         prop_assert_eq!(&parts.rows, &whole.rows);
         prop_assert_eq!(&parts.starts, &whole.starts);
@@ -117,9 +128,9 @@ fn an_open_fence_is_a_run_of_blocks_that_render_as_the_whole() {
     assert_eq!(pieces.code, whole.code);
     let still = &whole.lines[whole.rows[5]];
     let comment = still.spans.iter().find(|s| s.content.contains("still")).expect("the line shows");
-    assert!(comment.style.add_modifier.contains(ratatui::style::Modifier::ITALIC), "the comment goes on after the blank line");
+    assert!(comment.style.add_modifier.contains(Modifier::ITALIC), "the comment goes on after the blank line");
     let live = render_text(&src, 40, t, true, Some(500), true);
-    let live_pieces = render_live_blocks(&src, Some(500), |part, at, raw| std::rc::Rc::new(render_block(part, 40, t, at, raw)));
+    let live_pieces = render_live_blocks(&src, Some(500), |part, at, raw| Rc::new(render_block(part, 40, t, at, raw)));
     assert_eq!(live_pieces.lines, live.lines);
     assert_eq!(live_pieces.starts, live.starts);
 }
@@ -129,13 +140,13 @@ fn an_open_fence_is_a_run_of_blocks_that_render_as_the_whole() {
 #[test]
 fn a_long_fence_is_a_block_each_32_lines() {
     let body = (0..100).map(|k| format!("line {k}"));
-    let src: Vec<(String, Mark)> = std::iter::once("```".to_string()).chain(body).chain(["```".into(), "after".into()]).map(|l| (l, Mark::None)).collect();
+    let src: Vec<(String, Mark)> = iter::once("```".to_string()).chain(body).chain(["```".into(), "after".into()]).map(|l| (l, Mark::None)).collect();
     assert_eq!(blocks(&src), [0..33, 33..65, 65..97, 97..103]);
     let rows = ["| a | b |", "|---|---|", "| 1 | 2 |", "| 3 | 4 |"].map(str::to_string);
-    let table: Vec<(String, Mark)> = std::iter::once("```".to_string()).chain((0..30).map(|k| format!("line {k}"))).chain(rows).map(|l| (l, Mark::None)).collect();
+    let table: Vec<(String, Mark)> = iter::once("```".to_string()).chain((0..30).map(|k| format!("line {k}"))).chain(rows).map(|l| (l, Mark::None)).collect();
     assert_eq!(blocks(&table), vec![0..35], "the rows of a table are not cut");
     let header = ["| a | b |", "| c | d |", "|---|---|", "| 1 | 2 |"].map(str::to_string);
-    let late: Vec<(String, Mark)> = std::iter::once("```".to_string()).chain((0..31).map(|k| format!("line {k}"))).chain(header).map(|l| (l, Mark::None)).collect();
+    let late: Vec<(String, Mark)> = iter::once("```".to_string()).chain((0..31).map(|k| format!("line {k}"))).chain(header).map(|l| (l, Mark::None)).collect();
     assert_eq!(blocks(&late), vec![0..33, 33..36], "a table starts at the row over its separator");
     let t = &THEMES[0];
     for src in [&src, &table, &late] {
@@ -147,7 +158,7 @@ fn a_long_fence_is_a_block_each_32_lines() {
 // each 32 lines like other code, and the pieces render as the whole note.
 #[test]
 fn bar_lines_that_are_no_table_are_cut_in_a_fence() {
-    let src: Vec<(String, Mark)> = std::iter::once("```sh".to_string()).chain((0..2000).map(|k| format!("| grep x{k}"))).map(|l| (l, Mark::None)).collect();
+    let src: Vec<(String, Mark)> = iter::once("```sh".to_string()).chain((0..2000).map(|k| format!("| grep x{k}"))).map(|l| (l, Mark::None)).collect();
     let parts = blocks(&src);
     assert!(parts.iter().all(|r| r.len() <= 33), "no block holds more than 32 lines of the fence");
     assert_eq!(parts.len(), 63, "a block each 32 lines: {}", parts.len());
@@ -162,17 +173,17 @@ fn bar_lines_that_are_no_table_are_cut_in_a_fence() {
 #[test]
 fn the_pieces_of_a_fence_come_from_a_cache() {
     // Lines of this test only: the cache is shared by the tests of the process.
-    let salt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let salt = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let src: Vec<(String, Mark)> = open_fence().into_iter().map(|(l, m)| (l.replace("let x", &format!("let s{salt}x")), m)).chain([("```".to_string(), Mark::None)]).collect();
     let t = &THEMES[0];
     let parts = render_blocks(&src, 40, t, true);
-    let before = crate::text::highlight::parsed();
+    let before = highlight::parsed();
     assert!(before > 1000, "the blocks highlight the lines of the fence once");
     let whole = render_text(&src, 40, t, true, None, false);
-    assert_eq!(crate::text::highlight::parsed() - before, 0, "the whole note highlights no line again");
+    assert_eq!(highlight::parsed() - before, 0, "the whole note highlights no line again");
     assert_eq!(whole.lines, parts.lines);
     render_blocks(&src, 40, t, true);
-    assert_eq!(crate::text::highlight::parsed() - before, 0, "the blocks again highlight no line");
+    assert_eq!(highlight::parsed() - before, 0, "the blocks again highlight no line");
 }
 
 /// The state of the parse at the start of each block.
@@ -182,7 +193,7 @@ fn states(src: &[(String, Mark)]) -> Vec<Parse> {
         .into_iter()
         .map(|r| {
             let end = render_from(&src[r], 40, at.clone(), None, false).1;
-            std::mem::replace(&mut at, end)
+            mem::replace(&mut at, end)
         })
         .collect()
 }
@@ -208,7 +219,7 @@ fn a_piece_of_a_fence_carries_the_fence_above_it() {
     assert_eq!(before[3], after[3], "the block after the fence");
     let same = plain("```rust\nlet ab = 1;\n\nlet b = 2;\n\nlet c = 3;\n```\n\nafter\n");
     assert_eq!(states(&same), before, "the same state of the highlight after the change");
-    let hash = |p: &Parse| crate::core::ui::stamp(p);
+    let hash = |p: &Parse| ui::stamp(p);
     assert_eq!(states(&same).iter().map(hash).collect::<Vec<_>>(), before.iter().map(hash).collect::<Vec<_>>(), "the same hash");
     assert_ne!(hash(&before[2]), hash(&after[2]), "another state, another hash");
 }
@@ -238,7 +249,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 300,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -257,7 +268,7 @@ proptest! {
             prop_assert_eq!(&parts.code, &whole.code);
             let raw = Some(raw.index(src.len()));
             let live = render_text(&src, width, t, true, raw, true);
-            let stored = render_live_blocks(&src, raw, |part, at, raw| std::rc::Rc::new(render_block(part, width, t, at, raw)));
+            let stored = render_live_blocks(&src, raw, |part, at, raw| Rc::new(render_block(part, width, t, at, raw)));
             prop_assert_eq!(&stored.lines, &live.lines);
             prop_assert_eq!(&stored.rows, &live.rows);
             prop_assert_eq!(&stored.words, &live.words);
@@ -282,7 +293,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -292,8 +303,8 @@ proptest! {
     #[test]
     fn the_count_of_the_rows_is_the_count_of_the_render(lines in prop::collection::vec(chat_line(), 0..60), width in 4usize..120, theme in 0usize..2) {
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), super::render_chat(&src, width, &THEMES[theme]).lines.len());
-        prop_assert_eq!(count_rows(&src, width), super::inked_light(&src, width).lines.len(), "the rows that the chat lays");
+        prop_assert_eq!(count_rows(&src, width), markdown::render_chat(&src, width, &THEMES[theme]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), markdown::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }
 
@@ -312,7 +323,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 1000,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -326,7 +337,7 @@ proptest! {
             lines.extend(["---".to_string(), "Text after.".to_string()]);
         }
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), super::render_chat(&src, width, &THEMES[0]).lines.len());
-        prop_assert_eq!(count_rows(&src, width), super::inked_light(&src, width).lines.len(), "the rows that the chat lays");
+        prop_assert_eq!(count_rows(&src, width), markdown::render_chat(&src, width, &THEMES[0]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), markdown::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }

@@ -1,10 +1,11 @@
 //! Tables with solid borders that fit the width, the body rows striped (NOTE-2, NOTE-34): each form
 //! of table, read into one model (`table_find.rs`), is drawn here the same way (NOTE-46).
 use super::table_find::{Model, Part, find};
-use super::*;
+use super::{HashMap, Logical, Mark, Row, count_words, join, raw_inked, split};
 use std::ops::Range;
 
 pub(super) use super::table_find::is_separator;
+use crate::text::editor;
 
 /// How far the stripe of a table row goes from the page color to the text color (NOTE-34).
 pub const TABLE_STRIPE: f32 = 0.05;
@@ -120,7 +121,7 @@ impl Table {
     /// The source line `text`, the line `k` of the table, as it is: wrapped as the editor wraps it.
     fn raw(&mut self, text: &str, k: usize, width: usize) {
         self.rows[k] = self.lines.len();
-        let starts = crate::text::editor::wrap_line(text, width).into_iter().map(|(a, _)| Some((k, a)));
+        let starts = editor::wrap_line(text, width).into_iter().map(|(a, _)| Some((k, a)));
         self.lines.extend(raw_inked(text, width));
         self.starts.extend(starts);
     }

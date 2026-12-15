@@ -6,6 +6,8 @@
 use super::UserConfig;
 use crate::keys::{KeySeq, KeySpec, Pane};
 use std::path::{Path, PathBuf};
+use std::str;
+use std::fmt::Display;
 
 /// Write `keys` as the keys of `action` of `pane`; an empty list is no key. Only the line of the
 /// action changes. `over`: the overrides file that REPO-3 names; `profile`: the profile file of the
@@ -49,7 +51,7 @@ pub fn write_keys(locks: &Path, cfg: &Path, (over, profile): (Option<&Path>, Opt
 /// (ADR 0029, WRITE-17).
 fn edit_file(locks: &Path, file: &Path, pane: Pane, action: &str, specs: &[String]) -> Result<(), String> {
     super::change_file(locks, file, |bytes| {
-        let text = std::str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
+        let text = str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
         with_keys(text, pane, action, specs).map(|t| Some(t.into_bytes())).map_err(|e| format!("{}: {e}", file.display()))
     })
 }
@@ -70,7 +72,7 @@ fn with_keys(text: &str, pane: Pane, action: &str, specs: &[String]) -> Result<S
     Ok(doc.to_string())
 }
 
-fn first_line(e: &impl std::fmt::Display) -> String {
+fn first_line(e: &impl Display) -> String {
     e.to_string().lines().next().unwrap_or_default().to_string()
 }
 

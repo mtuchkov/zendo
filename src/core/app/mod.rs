@@ -25,7 +25,22 @@ pub(crate) mod terminal;
 mod terminal_mouse;
 mod unhandled;
 pub mod wake;
+use crate::core::agent::Agent;
+use crate::core::base_pick::BasePick;
 pub(crate) use crate::core::chat_input::composer;
+use crate::core::fonts::FontTip;
+use crate::core::link_open::LinkOpen;
+use crate::core::lsp::Lsp;
+use crate::core::picker::ThemePicker;
+use crate::core::rekey::Rekey;
+use crate::core::side::SidePanels;
+use crate::core::syntax_ask::SyntaxAsk;
+use crate::core::watch_limit::WatchLimit;
+use crate::core::{docs, key_seq, status};
+use crate::keys;
+use crate::music::Music;
+use crate::responsiveness::Responsiveness;
+use std::collections::HashSet;
 pub(crate) mod chip_keys;
 mod date_keys;
 pub(crate) mod decor_ask;
@@ -127,7 +142,7 @@ pub use composer::chip_view::{ChipMove, ChipView, context_lines};
 pub use composer::chips;
 pub use composer::{Composer, Question};
 pub(crate) use composer::{at, slash};
-pub use jobs::*;
+pub use jobs::{AUTO_PER_HOUR, AUTO_REST, IDLE, RecapJob};
 pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};
 pub use msg::Msg;
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
@@ -151,7 +166,7 @@ use crate::text::select::{Region, Selection};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::Rect;
+use ratatui::layout::{Rect, Size};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -163,16 +178,16 @@ pub struct App {
     pub cfg: Config,
     pub machine: Facts,
     /// The size of the terminal, as its last message told (LAYOUT-4).
-    pub screen: ratatui::layout::Size,
+    pub screen: Size,
     /// A message told the size of the terminal: before it, `screen` is a size to start with,
     /// and `update` corrects no scroll for it.
     sized: bool,
     /// Events of the agent came since the last correction of the model for its screen (`fit`).
     unfit: bool,
     /// The open side panels in the order of their opening (SIDE-6).
-    side: crate::core::side::SidePanels,
+    side: SidePanels,
     /// The theme picker and the theme that shows (PANES-15).
-    pub picker: crate::core::picker::ThemePicker,
+    pub picker: ThemePicker,
     pub state: State,
     /// The check for a newer zendo, and the upgrade at the quit.
     pub update: Update,
@@ -181,40 +196,40 @@ pub struct App {
 
     pub focus: Focus,
     /// The docs group: the documents, the editors, the writes, the undo history, the delta (COMP-8).
-    pub docs: crate::core::docs::Docs,
+    pub docs: docs::Docs,
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
-    pub agent: crate::core::agent::Agent,
+    pub agent: Agent,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
-    pub keys: crate::keys::Keymap,
+    pub keys: keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).
     pub tab_run: TabRun,
     /// The first key of a sequence of two keys, while it waits for the second (NAV-19).
-    key_seq: crate::core::key_seq::KeySeq,
+    key_seq: key_seq::KeySeq,
     /// The width of the text column from the config, when the repository sets none.
     width_default: u16,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
-    pub status: crate::core::status::Status,
+    pub status: status::Status,
     /// The messages that show in red: the strict settings with an error (PROFILE-19).
-    pub red: std::collections::HashSet<String>,
+    pub red: HashSet<String>,
     /// The time of each action of the user; off until the start turns it on (RESP-1).
-    pub responsiveness: crate::responsiveness::Responsiveness,
+    pub responsiveness: Responsiveness,
     pub quit: bool,
     /// The bell and the blinking buttons when a turn ends, and the sound button (ATTN-1 to ATTN-11).
     pub attention: Attention,
     /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).
     pub bg: Background,
     /// The lofi music, its button, and the question at the first start (LOFI-8 to LOFI-15).
-    pub music: crate::music::Music,
+    pub music: Music,
     /// The font list of the theme picker (FONT-34 to FONT-38).
-    pub font_tip: crate::core::fonts::FontTip,
+    pub font_tip: FontTip,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
-    watch_limit: crate::core::watch_limit::WatchLimit,
+    watch_limit: WatchLimit,
     /// The question about the extensions that no syntax covers (SYNTAX-2).
-    syntaxes: crate::core::syntax_ask::SyntaxAsk,
+    syntaxes: SyntaxAsk,
     /// The key button and the key float: the change of a key in place (REKEY-1).
-    pub rekey: crate::core::rekey::Rekey<rekey::Active>,
+    pub rekey: Rekey<rekey::Active>,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).
-    base_pick: crate::core::base_pick::BasePick,
+    base_pick: BasePick,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).
     pub tips: tips::Tips,
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).
@@ -232,13 +247,13 @@ pub struct App {
     /// The input that waits for an answer of the runtime.
     held: held::Held,
     /// The search of a link that waits for its answer (LINK-8, TICKET-1).
-    link_open: crate::core::link_open::LinkOpen,
+    link_open: LinkOpen,
     /// The read of the file of the latest click on a step, and its view (INTER-9, TICKET-1, S81-74, A5R-40).
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
     /// The language servers of the checkouts (ADR 0037).
-    lsp: crate::core::lsp::Lsp,
+    lsp: Lsp,
     /// Code navigation: its request, its hover and its occurrences (NAV-7, NAV-11, NAV-28).
     nav: code_nav::Nav,
     /// The actions that wait for an answer about the checkouts of the forks (TICKET-1).

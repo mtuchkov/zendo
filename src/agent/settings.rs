@@ -2,8 +2,10 @@
 //! them: `/model` and `/effort` (AGENTSET-1, ADR 0030), and `/models`, the IDs and names of the
 //! models (AGENTSET-6). The Codex adapter offers them only as session
 //! config options; Claude Code lists `/model` of its own, which wins (AGENTSET-2).
-use super::*;
+use super::{Agent, Arc, Command, Event, SessionConfigOption, SessionId, SetSessionConfigOptionRequest, Shared};
 use agent_client_protocol::v1::schema::{SessionConfigKind, SessionConfigOptionCategory};
+use agent_client_protocol::v1::ConnectionTo;
+use std::iter;
 
 /// The commands of zendo for the settings, and the name of each setting in the text of the thread.
 const OWN: [(&str, &str); 2] = [("model", "model"), ("effort", "reasoning effort")];
@@ -60,7 +62,7 @@ pub(super) fn commands(agent: &[Command], settings: &[Setting]) -> Vec<Command> 
             hint: Some(s.values.iter().map(|(v, _)| v.as_str()).collect::<Vec<_>>().join(" | ")),
         };
         let list = (s.command == "model").then(|| Command { name: LIST.into(), description: "the IDs and names of the models of the agent".into(), hint: None });
-        std::iter::once(set).chain(list)
+        iter::once(set).chain(list)
     });
     let own: Vec<_> = own.filter(|c| !agent.iter().any(|a| a.name == c.name)).collect();
     agent.iter().cloned().chain(own).collect()
@@ -162,7 +164,7 @@ impl Shared {
 
 /// Do the action of zendo as a turn of the agent: set the option, show the result as the text of
 /// the agent, and end the turn (AGENTSET-1, AGENTSET-4).
-pub(super) fn run(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Arc<Shared>, key: String, id: SessionId, action: Action) -> Result<(), agent_client_protocol::Error> {
+pub(super) fn run(cx: &ConnectionTo<Agent>, shared: &Arc<Shared>, key: String, id: SessionId, action: Action) -> Result<(), agent_client_protocol::Error> {
     let (cx2, s) = (cx.clone(), shared.clone());
     cx.spawn(async move {
         let text = match action {

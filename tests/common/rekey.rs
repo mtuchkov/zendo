@@ -1,20 +1,24 @@
 //! The key float in a test: an app with its config and keymap file in the repository, frames,
 //! clicks and keys (docs/zendo/panes/key-change.md).
-use super::*;
+use super::{PathBuf, Terminal, TestBackend, repo};
+use crate::common::waits::wait_until;
 pub use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 pub use zendo::runtime::Driver as App;
+use std::fs;
+use zendo::keys;
+use zendo::core::app;
 
 /// An app with its config in the repository, a keymap file with a comment, and the music question
 /// answered.
 pub fn app_with(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
     let keymap = root.join("keymap.toml");
-    std::fs::write(&keymap, "# my keys\n[global]\ntoggle_tree = [\"alt-b\", \"ctrl-shift-b\"]  # file tree\n").unwrap();
+    fs::write(&keymap, "# my keys\n[global]\ntoggle_tree = [\"alt-b\", \"ctrl-shift-b\"]  # file tree\n").unwrap();
     let config = root.join("config.toml");
-    std::fs::write(&config, format!("music = false\ntips = false\nkeymap = \"{}\"\n", keymap.display())).unwrap();
+    fs::write(&config, format!("music = false\ntips = false\nkeymap = \"{}\"\n", keymap.display())).unwrap();
     // The start reads the config, as zendo does: the keymap, the music answered, no tips.
-    let a = App::new(zendo::core::app::Config { user_config: config, ..super::config(&root) }).unwrap();
+    let a = App::new(app::Config { user_config: config, ..super::config(&root) }).unwrap();
     (root, a)
 }
 
@@ -63,7 +67,7 @@ pub fn open_float(a: &mut App) -> Buffer {
 
 
 /// The keys of the event of `k`.
-pub fn mods(k: zendo::keys::Key) -> KeyModifiers {
+pub fn mods(k: keys::Key) -> KeyModifiers {
     let mut m = KeyModifiers::NONE;
     m.set(KeyModifiers::CONTROL, k.ctrl);
     m.set(KeyModifiers::ALT, k.alt);

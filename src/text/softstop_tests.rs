@@ -1,4 +1,4 @@
-use super::*;
+use super::{Dir, SoftStop};
 use std::time::{Duration, Instant};
 
 const TABLE: [&str; 9] = [

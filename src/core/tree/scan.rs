@@ -1,13 +1,14 @@
 //! The scans of the file tree, its views, its rows on the screen and the row of the open document
 //! (FILES-4, FILES-58, FILES-90, ADR 0009).
 use super::{Cmd, FileTree, Note, Open};
+use crate::docs::disk::StructureNow;
 use crate::docs::tree::Scanned;
 use crate::docs::tree::{Kind, Row, View};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// How long the hint of the view strip shows after `v` (FILES-74).
-const VIEW_HINT: std::time::Duration = std::time::Duration::from_millis(2500);
+const VIEW_HINT: Duration = Duration::from_millis(2500);
 
 impl FileTree {
     /// The moves that zendo made before this run, from the state (FILES-87).
@@ -103,7 +104,7 @@ impl FileTree {
 
     /// `project-structure.toml` as the runtime read it: the tree keeps a structure that parses,
     /// and the one that it has while it does not parse.
-    pub(super) fn structure_loaded(&mut self, read: &crate::docs::disk::StructureNow) {
+    pub(super) fn structure_loaded(&mut self, read: &StructureNow) {
         match &read.structure {
             Some(Ok(structure)) => self.tree.structure = Some(structure.clone()),
             Some(Err(_)) => {}

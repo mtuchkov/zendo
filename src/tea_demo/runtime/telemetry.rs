@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 
 use serde_json::Value;
+use std::thread;
 
 #[derive(Clone)]
 pub struct Telemetry {
@@ -16,7 +17,7 @@ pub struct Telemetry {
 impl Telemetry {
     pub fn open(path: PathBuf) -> Self {
         let (records, inbox) = mpsc::channel::<Value>();
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             for record in inbox {
                 // The telemetry is not data of the user: a failed line is lost, and the demo runs on.
                 let line = format!("{record}\n");

@@ -1,5 +1,5 @@
 //! The shared text.
-use super::*;
+use super::Shared;
 
 // BUDGET-1 (A6R-23): a clone and a view of the start share the bytes of the text; equal texts in
 // two places are equal, and the view of a text with no new lines at its end is the same text.

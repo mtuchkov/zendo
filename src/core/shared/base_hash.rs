@@ -1,6 +1,9 @@
 //! The base of a write (WRITE-13), which the writes, the backups and the large documents name:
 //! the hash of the bytes of a file, or the text that the model shares.
+use crate::docs::notes;
 use crate::text::shared::Shared;
+use std::fmt;
+use std::fmt::{Debug, Formatter};
 
 /// The base of a write (WRITE-13): the file as the model knows it, with the new lines at its end.
 /// The base of a write of a document is the text of the file, which the model shares, and the
@@ -14,7 +17,7 @@ pub enum BaseHash {
 }
 
 fn digest(bytes: &[u8]) -> [u8; 32] {
-    crate::docs::notes::digest(bytes)
+    notes::digest(bytes)
 }
 
 impl BaseHash {
@@ -60,8 +63,8 @@ impl PartialEq for BaseHash {
 
 impl Eq for BaseHash {}
 
-impl std::fmt::Debug for BaseHash {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for BaseHash {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Hash(hash) => write!(f, "BaseHash({:02x?})", &hash[..4]),
             Self::Text(text) => write!(f, "BaseHash(a text of {} bytes)", text.len()),

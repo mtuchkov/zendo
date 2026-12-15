@@ -1,5 +1,5 @@
 //! The wrap of styled text: a word longer than a row breaks between grapheme clusters.
-use super::*;
+use super::{wrap_filled, wrap_with};
 
 /// The rows of `text` wrapped to `width` cells, as text.
 fn rows(text: &str, width: usize) -> Vec<String> {

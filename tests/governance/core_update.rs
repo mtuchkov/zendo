@@ -9,6 +9,10 @@ use std::path::{Path, PathBuf};
 
 use syn::ext::IdentExt;
 use syn::visit::Visit;
+use crate::core_source::paths;
+use std::fs;
+use std::collections::BTreeMap;
+use syn::visit;
 
 #[path = "core_update/cells.rs"]
 pub(crate) mod cells;
@@ -27,7 +31,7 @@ const INNER_MODELS: [&str; 2] = ["Laid", "Memory"];
 const NOT_COMPONENTS: [&str; 5] = ["mod", "agent", "docs", "jobs", "shared"];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+    for entry in fs::read_dir(dir).unwrap().flatten() {
         let path = entry.path();
         if path.is_dir() {
             sources(&path, out);
@@ -40,7 +44,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 /// Each component of the core with its files: `src/core/<name>.rs` and the files of its folder.
 fn components() -> Vec<(String, Vec<PathBuf>)> {
     let core = Path::new("src/core");
-    let mut names: Vec<String> = std::fs::read_dir(core)
+    let mut names: Vec<String> = fs::read_dir(core)
         .unwrap()
         .flatten()
         .map(|entry| entry.path())
@@ -51,14 +55,14 @@ fn components() -> Vec<(String, Vec<PathBuf>)> {
     names.sort();
     // A file that a component includes with `#[path]` (`transcript_ask.rs` of `transcript`) is a
     // part of it, not a component of its own.
-    let included = |name: &String| names.iter().any(|other| other != name && std::fs::read_to_string(core.join(format!("{other}.rs"))).unwrap().contains(&format!("#[path = \"{name}.rs\"]")));
+    let included = |name: &String| names.iter().any(|other| other != name && fs::read_to_string(core.join(format!("{other}.rs"))).unwrap().contains(&format!("#[path = \"{name}.rs\"]")));
     let parts: Vec<String> = names.iter().filter(|name| included(name)).cloned().collect();
     names
         .iter()
         .filter(|name| !parts.contains(name))
         .map(|name| {
             let mut files = vec![core.join(format!("{name}.rs"))];
-            files.extend(parts.iter().filter(|part| std::fs::read_to_string(core.join(format!("{name}.rs"))).unwrap().contains(&format!("#[path = \"{part}.rs\"]"))).map(|part| core.join(format!("{part}.rs"))));
+            files.extend(parts.iter().filter(|part| fs::read_to_string(core.join(format!("{name}.rs"))).unwrap().contains(&format!("#[path = \"{part}.rs\"]"))).map(|part| core.join(format!("{part}.rs"))));
             if core.join(name).is_dir() {
                 sources(&core.join(name), &mut files);
             }
@@ -74,7 +78,7 @@ pub(crate) fn of_tests(attrs: &[syn::Attribute]) -> bool {
 }
 
 pub(crate) fn parse(file: &Path) -> syn::File {
-    syn::parse_file(&std::fs::read_to_string(file).unwrap()).unwrap()
+    syn::parse_file(&fs::read_to_string(file).unwrap()).unwrap()
 }
 
 pub(crate) fn type_name(ty: &syn::Type) -> Option<String> {
@@ -143,7 +147,7 @@ impl<'ast> Visit<'ast> for ToAModel<'_> {
     fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
         let mutable = usize::from(reference.mutability.is_some());
         self.behind_mut += mutable;
-        syn::visit::visit_type_reference(self, reference);
+        visit::visit_type_reference(self, reference);
         self.behind_mut -= mutable;
     }
 
@@ -151,7 +155,7 @@ impl<'ast> Visit<'ast> for ToAModel<'_> {
         let name = path.segments.last().map(|segment| segment.ident.unraw().to_string()).unwrap_or_default();
         let is_a_model = self.models.contains(&name) || (name == "Self" && self.self_is_a_model);
         self.found |= self.behind_mut > 0 && is_a_model;
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 }
 
@@ -225,14 +229,14 @@ impl<'ast> Visit<'ast> for Changers<'_> {
         let of_a_model = type_name(&item.self_ty).is_some_and(|name| self.models.contains(&name));
         let outer = (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl);
         (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl) = (item.trait_.is_some(), item.trait_.is_none() && of_a_model, of_a_model, true);
-        syn::visit::visit_item_impl(self, item);
+        visit::visit_item_impl(self, item);
         (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl) = outer;
     }
 
     fn visit_item_trait(&mut self, item: &'ast syn::ItemTrait) {
         let outer = (self.in_a_trait, self.self_is_a_model);
         (self.in_a_trait, self.self_is_a_model) = (true, true);
-        syn::visit::visit_item_trait(self, item);
+        visit::visit_item_trait(self, item);
         (self.in_a_trait, self.self_is_a_model) = outer;
     }
 
@@ -274,7 +278,7 @@ fn only_update_changes_the_model() {
     // A file that a module includes is inside it, and `pub(super)` or `pub(in <home>)` there stays
     // in the module: but not when the module holds root functions, which are the code outside
     // (S13B-3).
-    let inside = |files: &[PathBuf]| !files.iter().any(|file| !root::root_functions(&std::fs::read_to_string(file).unwrap()).is_empty());
+    let inside = |files: &[PathBuf]| !files.iter().any(|file| !root::root_functions(&fs::read_to_string(file).unwrap()).is_empty());
     for (component, files) in components() {
         let mut models = Models::default();
         files.iter().for_each(|file| models.visit_file(&parse(file)));
@@ -293,7 +297,7 @@ fn only_update_changes_the_model() {
     });
     found.extend(of_the_root.map(|(home, in_folder, file)| (file.display().to_string(), changers_of(&file, &models, home, in_folder))));
     found.retain(|(_, what)| !what.is_empty());
-    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["model_changers"].as_integer().unwrap()).unwrap();
     let total: usize = found.iter().map(|(_, what)| what.len()).sum();
@@ -311,7 +315,7 @@ fn the_parents_open_no_door_into_their_children() {
     // Each file of the core is read for each parent: an `impl` of a parent can be in any file of
     // its module tree (S13C-1).
     let found: Vec<String> = ["App", "Agent", "Docs", "Jobs", "ChatPane"].into_iter().flat_map(|parent| doors::of_the_files(Path::new("src/core"), parent)).collect();
-    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["parent_doors"].as_integer().unwrap()).unwrap();
     assert_eq!(found.len(), baseline, "`parent_doors` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
@@ -373,7 +377,7 @@ fn the_models_of_the_core_hold_no_cell() {
     // counter of `&mut` sees it. The ones of the core outside the view are the baseline
     // `model_cells` of tests/core-baseline.toml; it only goes down.
     let found = cells::of_the_core();
-    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["model_cells"].as_integer().unwrap()).unwrap();
     assert_eq!(found.len(), baseline, "`model_cells` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
@@ -434,7 +438,7 @@ fn answers_of_the_runtime() -> Vec<String> {
     let named = |text: &str| -> Vec<String> {
         text.match_indices("Msg::").filter(|(at, _)| !text[..*at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')).filter_map(|(at, _)| text[at + 5..].split(|c: char| !c.is_ascii_alphanumeric()).next().map(str::to_string)).collect()
     };
-    let mut names: Vec<String> = files.iter().flat_map(|file| named(&std::fs::read_to_string(file).unwrap())).filter(|name| variants.contains(name)).collect();
+    let mut names: Vec<String> = files.iter().flat_map(|file| named(&fs::read_to_string(file).unwrap())).filter(|name| variants.contains(name)).collect();
     names.sort();
     names.dedup();
     names
@@ -450,7 +454,7 @@ impl<'ast> Visit<'ast> for TicketIn {
             return;
         }
         self.0 |= segment.ident == "Ticket";
-        syn::visit::visit_path_segment(self, segment);
+        visit::visit_path_segment(self, segment);
     }
 }
 
@@ -464,23 +468,58 @@ fn names_a_ticket(ty: &syn::Type) -> bool {
 /// The names of the types of the core that the type `ty` names: a name alone, which `msg.rs`
 /// takes from the core, or the path of a type of `crate::core` without `crate`; `Box<Why>` names
 /// `Box` and `Why`, `crate::core::music::Msg` names `core::music::Msg`, and
-/// `crate::docs::grep::Out` names none.
-fn type_names(ty: &syn::Type) -> Vec<String> {
-    struct Names(Vec<String>);
-    impl<'ast> Visit<'ast> for Names {
+/// `crate::docs::grep::Out` names none. A path that starts with a name of a `use` item of the
+/// file, `uses`, starts with the path of that item: `link_open::News` with
+/// `use crate::core::link_open;` names `core::link_open::News` (issue #304).
+fn type_names(ty: &syn::Type, uses: &BTreeMap<String, Vec<String>>) -> Vec<String> {
+    struct Names<'a>(Vec<String>, &'a BTreeMap<String, Vec<String>>);
+    impl<'ast> Visit<'ast> for Names<'_> {
         fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
-            let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            let mut segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            if let Some(used) = self.1.get(&segments[0]).filter(|_| segments.len() > 1) {
+                segments = used.iter().chain(&segments[1..]).cloned().collect();
+            }
             match segments.split_first() {
                 Some((_, [])) => self.0.extend(segments.last().cloned()),
                 Some((first, rest)) if first == "crate" && rest.first().is_some_and(|s| s == "core") => self.0.push(rest.join("::")),
                 _ => {}
             }
-            syn::visit::visit_type_path(self, path);
+            visit::visit_type_path(self, path);
         }
     }
-    let mut names = Names(Vec::new());
+    let mut names = Names(Vec::new(), uses);
     names.visit_type(ty);
     names.0
+}
+
+/// The path of each name that a `use` item at the top of `file` brings.
+fn uses_of(file: &syn::File) -> BTreeMap<String, Vec<String>> {
+    fn walk(prefix: &mut Vec<String>, tree: &syn::UseTree, out: &mut BTreeMap<String, Vec<String>>) {
+        let path = |prefix: &[String], name: &syn::Ident| prefix.iter().cloned().chain((name != "self").then(|| name.to_string())).collect::<Vec<_>>();
+        match tree {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                walk(prefix, &p.tree, out);
+                prefix.pop();
+            }
+            syn::UseTree::Name(n) => {
+                let full = path(prefix, &n.ident);
+                out.insert(full.last().cloned().unwrap_or_default(), full);
+            }
+            syn::UseTree::Rename(r) => {
+                out.insert(r.rename.to_string(), path(prefix, &r.ident));
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|item| walk(prefix, item, out)),
+            syn::UseTree::Glob(_) => {}
+        }
+    }
+    let mut out = BTreeMap::new();
+    for item in &file.items {
+        if let syn::Item::Use(used) = item {
+            walk(&mut Vec::new(), &used.tree, &mut out);
+        }
+    }
+    out
 }
 
 /// A struct or an enum of the core: its module (`core::app::cmd`), its name, and, when it holds a
@@ -497,7 +536,7 @@ struct Defined {
 /// `#[path]` is the module that the sibling declares (`src/core/app/fork_io.rs` is
 /// `core::app::forks::io`).
 fn module_of(file: &Path) -> String {
-    let module = crate::core_source::paths::module_of(file);
+    let module = paths::module_of(file);
     module.iter().skip(1).cloned().collect::<Vec<_>>().join("::")
 }
 
@@ -549,15 +588,16 @@ fn ticket_parts<'a>(types: &'a [Defined], name: &str) -> Option<(&'a str, &'a Ve
 /// a variant with a ticket in a field, also inside the type of a field, as `Why::Peek` in
 /// `WasRead`; `Variant(Type::Part)` for each part with no ticket of a field whose enum has other
 /// parts with one; the variant alone for a variant with no ticket (TICKET-1, TICKET-2).
-fn parts_without_a_ticket() -> std::collections::BTreeMap<String, Vec<String>> {
+fn parts_without_a_ticket() -> BTreeMap<String, Vec<String>> {
     let types = types_of_the_core();
     let file = parse(Path::new("src/core/app/msg.rs"));
+    let uses = uses_of(&file);
     let variants = file.items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter());
     variants
         .map(|v| {
             let name = v.ident.to_string();
             let direct = v.fields.iter().any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket") || names_a_ticket(&f.ty));
-            let inner: Vec<(&str, &Vec<(String, bool)>)> = v.fields.iter().flat_map(|f| type_names(&f.ty)).filter_map(|t| ticket_parts(&types, &t)).collect();
+            let inner: Vec<(&str, &Vec<(String, bool)>)> = v.fields.iter().flat_map(|f| type_names(&f.ty, &uses)).filter_map(|t| ticket_parts(&types, &t)).collect();
             let parts = match () {
                 () if direct || inner.iter().any(|(_, parts)| parts.is_empty()) => Vec::new(),
                 () if inner.is_empty() => vec![name.clone()],
@@ -575,11 +615,13 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
     // not a `Msg` of another component that holds a ticket. A path names a type of its module or
     // of a module under it, as `crate::core::app::Why` names the `Why` of `core::app::cmd`.
     let types = types_of_the_core();
-    let parts = |ty: syn::Type| type_names(&ty).iter().filter_map(|name| ticket_parts(&types, name)).count();
+    let parts = |ty: syn::Type| type_names(&ty, &BTreeMap::new()).iter().filter_map(|name| ticket_parts(&types, name)).count();
     assert_eq!(parts(syn::parse_quote!(crate::core::music::Msg)), 0, "the music has no message with a ticket");
     assert_eq!(parts(syn::parse_quote!(crate::core::tabs::whose::Msg)), 1, "the message of the colors of the tabs, which `tabs` mounts with `#[path]`, holds a ticket");
     assert_eq!(parts(syn::parse_quote!(crate::core::app::Why)), 1, "`Why` is in a module under `core::app`");
     assert_eq!(parts(syn::parse_quote!(Box<Why>)), 1, "a name alone, which `msg.rs` takes from the core");
+    let uses = BTreeMap::from([("link_open".to_string(), ["crate", "core", "link_open"].map(String::from).to_vec())]);
+    assert_eq!(type_names(&syn::parse_quote!(link_open::News), &uses), ["core::link_open::News"], "a path from the name of a `use` (issue #304)");
     assert!(types.iter().any(|t| t.module == "core::app::forks::io" && t.name == "Then"), "a file that a sibling mounts with `#[path]` is the module that the sibling declares");
 }
 

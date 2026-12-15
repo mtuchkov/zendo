@@ -1,4 +1,4 @@
-use super::*;
+use super::{Duration, Focused, Here, Hover, Instant, Laid, Msg, Name, Out, PAUSE, Row, Spot};
 use std::path::PathBuf;
 
 fn here(doc: &str) -> Here {

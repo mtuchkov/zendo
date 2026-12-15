@@ -5,6 +5,7 @@
 
 use super::messages::{Message, new_lines};
 use std::path::{Path, PathBuf};
+use std::fs;
 
 /// The transcript of a conversation, and how far zendo read it.
 #[derive(Debug)]
@@ -18,7 +19,7 @@ impl Tail {
     /// The transcript at `path`: from its start for a new conversation, else from its end, so that
     /// the history of a resumed session does not show again.
     pub fn new(path: PathBuf, from_start: bool) -> Self {
-        let read = if from_start { 0 } else { std::fs::metadata(&path).map_or(0, |m| m.len()) };
+        let read = if from_start { 0 } else { fs::metadata(&path).map_or(0, |m| m.len()) };
         Tail { path, stamp: Default::default(), read }
     }
 

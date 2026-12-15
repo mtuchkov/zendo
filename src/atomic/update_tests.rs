@@ -1,11 +1,13 @@
-use super::*;
+use super::{io, meet_halfway, update};
 use std::path::PathBuf;
+use crate::runtime::test_folder;
+use std::fs;
 
 /// A clean folder of the test `name`, with its lock folder: what an interrupted run left goes first.
 fn fresh(name: &str) -> (PathBuf, PathBuf) {
-    let dir = crate::runtime::test_folder::temp(&format!("zendo-update-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::temp(&format!("zendo-update-{name}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     (dir.join("locks"), dir.join("config.toml"))
 }
 
@@ -19,11 +21,11 @@ fn add(line: &'static str) -> impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8
 #[test]
 fn an_update_waits_for_a_write_halfway() {
     let (locks, path) = fresh("halfway");
-    std::fs::write(&path, "# mine\nwidth = 80\nsound = true\n").unwrap();
+    fs::write(&path, "# mine\nwidth = 80\nsound = true\n").unwrap();
     let theirs = b"# mine\nwidth = 80\nsound = false\n";
     let result = meet_halfway(&locks, &path, Some(b"# mine\n"), theirs, || update(&locks, &path, add("music = false\n")));
     assert!(matches!(result, Ok(Ok(()))), "{result:?}");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "# mine\nwidth = 80\nsound = false\nmusic = false\n");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "# mine\nwidth = 80\nsound = false\nmusic = false\n");
     assert!(!super::super::backup_of(&path).exists(), "no backup stays");
 }
 
@@ -33,7 +35,7 @@ fn an_update_waits_for_a_write_halfway() {
 #[test]
 fn the_second_zendo_lets_go_when_the_writer_waits() {
     let (locks, path) = fresh("lets-go");
-    std::fs::write(&path, "sound = true\n").unwrap();
+    fs::write(&path, "sound = true\n").unwrap();
     let (read, held) = meet_halfway(&locks, &path, Some(b"sou"), b"sound = false\n", || super::super::read_within(&locks, &path, 2));
     assert_eq!(read.map_err(|e| e.to_string()), Ok(b"sound = false\n".to_vec()));
     assert!(!held, "the lock was free at the second try");
@@ -43,10 +45,10 @@ fn the_second_zendo_lets_go_when_the_writer_waits() {
 #[test]
 fn two_updates_at_one_time_keep_both_changes() {
     let (locks, path) = fresh("both");
-    std::fs::write(&path, "sound = true\n").unwrap();
+    fs::write(&path, "sound = true\n").unwrap();
     let result = meet_halfway(&locks, &path, None, b"sound = false\n", || update(&locks, &path, add("music = false\n")));
     assert!(matches!(result, Ok(Ok(()))), "{result:?}");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "sound = false\nmusic = false\n");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "sound = false\nmusic = false\n");
 }
 
 // WRITE-17: an edit that fails, or that gives no new text, does not write; a file that is not
@@ -60,18 +62,18 @@ fn an_update_writes_only_a_new_text() {
     });
     assert!(matches!(refused, Ok(Err("no"))), "{refused:?}");
     assert!(!path.exists(), "a refused edit makes no file");
-    std::fs::write(&path, "a = 1\n").unwrap();
+    fs::write(&path, "a = 1\n").unwrap();
     assert!(matches!(update(&locks, &path, |_| Ok::<_, ()>(None)), Ok(Ok(()))));
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "a = 1\n");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "a = 1\n");
 }
 
 // WRITE-26: a backup that waits stops the change before the edit runs.
 #[test]
 fn an_update_does_not_edit_while_a_backup_waits() {
     let (locks, path) = fresh("waits");
-    std::fs::write(&path, "a = 1\n").unwrap();
-    std::fs::write(super::super::backup_of(&path), "a = 0\n").unwrap();
+    fs::write(&path, "a = 1\n").unwrap();
+    fs::write(super::super::backup_of(&path), "a = 0\n").unwrap();
     let result = update(&locks, &path, |_| -> Result<Option<Vec<u8>>, ()> { panic!("no edit while a backup waits") });
     assert_eq!(result.map(drop).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "a = 1\n");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "a = 1\n");
 }

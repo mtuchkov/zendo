@@ -1,12 +1,15 @@
 //! The copy of the notes into the stage, each test with its folders in a folder of its own.
-use super::*;
+use super::{Duration, Path, PathBuf, SystemTime, fs, mirror};
 use std::os::unix::fs::{PermissionsExt, symlink};
+use crate::atomic;
+use crate::runtime::test_folder;
+use std::fs as std_fs;
 
 /// The folder of the notes, the stage and the lock files of the test `name`; an earlier run
 /// leaves nothing.
 fn folders(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
-    let base = crate::runtime::test_folder::temp(&format!("zendo-sync-mirror-{name}"));
-    let _ = std::fs::remove_dir_all(&base);
+    let base = test_folder::temp(&format!("zendo-sync-mirror-{name}"));
+    let _ = std_fs::remove_dir_all(&base);
     let (real, stage, locks) = (base.join("notes"), base.join("stage"), base.join("locks"));
     fs::create_dir_all(&real).unwrap();
     fs::create_dir_all(&stage).unwrap();
@@ -83,7 +86,7 @@ fn a_held_note_waits_for_the_next_copy() {
     fs::write(&note, "one").unwrap();
     mirror(&real, &stage, &locks).unwrap();
     fs::write(&note, "two").unwrap();
-    let held = crate::atomic::lock(&locks, &note).unwrap();
+    let held = atomic::lock(&locks, &note).unwrap();
     mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "one");
     drop(held);

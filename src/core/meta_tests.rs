@@ -1,4 +1,4 @@
-use super::*;
+use super::{Meta, Metadata, Msg, Out, needs, parse_meta, with_meta};
 
 // NOTE-22, NOTE-23: the title and the front matter go in only where the file lacks them.
 #[test]

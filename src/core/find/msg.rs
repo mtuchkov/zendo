@@ -3,19 +3,20 @@
 use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode};
 use crate::core::shared::Ticket;
+use crate::docs::find_rules::FindRules;
 use crate::docs::grep;
 use crate::docs::notes::Note;
+use crate::lsp::client::Symbol;
+use crate::setup::config::layers;
+use crate::text::field::Typed;
+use crate::text::markdown;
+use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
 
 /// What code found, for the Symbols tab: the title and the places, or with no title the symbols of
 /// the project for the query, from the document and the agent session where code opened the panel
 /// (NAV-29).
-pub type FromCode = (
-    Option<String>,
-    Vec<crate::lsp::client::Symbol>,
-    PathBuf,
-    usize,
-);
+pub type FromCode = (Option<String>, Vec<Symbol>, PathBuf, usize);
 
 /// A message of the find panel.
 #[derive(Debug)]
@@ -31,7 +32,7 @@ pub enum Msg {
         patterns: Vec<regex::Regex>,
         roots: (Vec<PathBuf>, Vec<PathBuf>),
         plugins: PathBuf,
-        settings: (PathBuf, crate::setup::config::layers::Sources),
+        settings: (PathBuf, layers::Sources),
         code: Option<Box<FromCode>>,
     },
     /// `esc`: the panel closes.
@@ -53,7 +54,7 @@ pub enum Msg {
         rows: usize,
     },
     /// The symbols of the project that the server gave for the latest query (NAV-29).
-    Symbols(Vec<crate::lsp::client::Symbol>),
+    Symbols(Vec<Symbol>),
     /// `[deps]`: the symbols of the dependencies on or off (NAV-37).
     Deps,
     /// `[.*]`: the regular expression on or off (FIND-44).
@@ -79,7 +80,7 @@ pub enum Msg {
     Seen(PathBuf),
     Started(Option<PathBuf>),
     /// The rules of `[find]` of the start, until a walk reads them again (FIND-52, FIND-57).
-    Rules(Box<crate::docs::find_rules::FindRules>),
+    Rules(Box<FindRules>),
     /// What the runtime tells the panel (COMP-6).
     News(News),
     /// Make the lists of the query again, from the recent files, each with when the user opened it
@@ -111,7 +112,7 @@ pub enum Msg {
     /// A key in the query, with its action of `[textbox]`, or none for typing (TEXT-1).
     Key {
         act: Option<&'static str>,
-        key: ratatui::crossterm::event::KeyEvent,
+        key: KeyEvent,
     },
     /// A paste into the query (TEXT-3).
     Paste(String),
@@ -128,7 +129,7 @@ pub enum News {
     Preview {
         ticket: Ticket,
         note: Option<Box<Note>>,
-        kept: Option<Box<crate::text::markdown::Kept>>,
+        kept: Option<Box<markdown::Kept>>,
     },
 }
 
@@ -148,7 +149,7 @@ pub enum Out {
     /// `path` is the most recent file (FIND-4).
     Recent(PathBuf),
     /// What a key did in the query.
-    Typed(crate::text::field::Typed),
+    Typed(Typed),
     /// Ask the server of `from` for the symbols of the project for `query`, with the dependencies
     /// where `deps`; an empty query asks nothing (NAV-29, NAV-37).
     Symbols {
@@ -161,7 +162,7 @@ pub enum Out {
     /// Open the file `path` in the note pane, at the line of its match (FIND-11).
     Open { path: PathBuf, line: Option<usize> },
     /// Open the place of the symbol (NAV-29, NAV-36).
-    OpenSymbol(crate::lsp::client::Symbol),
+    OpenSymbol(Symbol),
     /// The query line took the key: it names what code found and takes no text (NAV-29).
     Took,
     /// Code opened the panel in another agent session than the active one (NAV-7).

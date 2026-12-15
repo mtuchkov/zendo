@@ -1,24 +1,30 @@
 //! Fixes by the agent: the project structure file.
-use super::*;
+use super::{Cmd, Duration, Event, Instant, Out, Path, Paths, UserConfig, agent, agent_vars, config};
+use crate::atomic;
+use crate::docs::{delta, structure};
+use crate::docs::structure::{FIX_PROMPT, FORMAT, Issue, Structure};
+use std::fs;
+use std::collections::BTreeSet;
+use tokio::time;
 
 pub enum Problem {
     /// No structure file, but project-structure.md is there.
     Missing,
     Parse(String),
-    Issues(Vec<crate::docs::structure::Issue>),
+    Issues(Vec<Issue>),
 }
 
-pub(super) fn counts(st: &crate::docs::structure::Structure) -> String {
+pub(super) fn counts(st: &Structure) -> String {
     let n = |k: usize, one: &str, many: &str| format!("{k} {}", if k == 1 { one } else { many });
     format!("{}, {}", n(st.entries.len(), "entry", "entries"), n(st.main().count(), "main material", "main materials"))
 }
 
 pub fn structure_problem(root: &Path) -> Option<Problem> {
-    let path = root.join(crate::docs::structure::FILE);
-    let Ok(text) = std::fs::read_to_string(&path) else {
+    let path = root.join(structure::FILE);
+    let Ok(text) = fs::read_to_string(&path) else {
         return root.join("project-structure.md").exists().then_some(Problem::Missing);
     };
-    let r = crate::docs::structure::check(&text, root);
+    let r = structure::check(&text, root);
     match r.parsed {
         Err(e) => Some(Problem::Parse(e)),
         Ok(_) if !r.issues.is_empty() => Some(Problem::Issues(r.issues)),
@@ -46,22 +52,22 @@ pub(super) fn same_file(a: &Path, b: &Path) -> bool {
 /// Fix the structure file: by zendo when no judgement is needed, else by Claude when `claude` is
 /// set (STRUCT-2). Claude may edit only the structure file; zendo refuses everything else.
 pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, problem: Problem, claude: bool, o: &mut Out) -> bool {
-    let target = paths.root.join(crate::docs::structure::FILE);
-    let before = std::fs::read_to_string(&target).ok();
-    let quick = before.as_deref().and_then(crate::docs::structure::quick_fix);
+    let target = paths.root.join(structure::FILE);
+    let before = fs::read_to_string(&target).ok();
+    let quick = before.as_deref().and_then(structure::quick_fix);
     // Nothing that zendo can repair by itself, and no agent: no copy and no change.
     if quick.is_none() && !claude {
         return false;
     }
-    o.head(&format!("fix {}", crate::docs::structure::FILE));
+    o.head(&format!("fix {}", structure::FILE));
 
     // A copy first, outside the repo.
     if let Some(text) = &before {
         let dir = config::data_dir().join("backups");
-        let _ = std::fs::create_dir_all(&dir);
+        let _ = fs::create_dir_all(&dir);
         let name = paths.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "repo".into());
-        let copy = dir.join(format!("{name}-{}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S"), crate::docs::structure::FILE));
-        if crate::atomic::write(&copy, text).is_ok() {
+        let copy = dir.join(format!("{name}-{}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S"), structure::FILE));
+        if atomic::write(&copy, text).is_ok() {
             o.ok("copy", copy.display().to_string());
         }
     }
@@ -90,15 +96,15 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
     } else {
         "The file exists. Fix it so that it parses and follows the format. Change only what is needed.".to_string()
     };
-    let prompt = crate::docs::structure::FIX_PROMPT
+    let prompt = FIX_PROMPT
         .replace("{{FILE}}", &target.display().to_string())
         .replace("{{MODE}}", &mode)
         .replace("{{PROBLEMS}}", &problem_text(&problem))
-        .replace("{{TREE}}", &crate::docs::structure::folder_list(&paths.root))
-        .replace("{{FORMAT}}", crate::docs::structure::FORMAT);
+        .replace("{{TREE}}", &structure::folder_list(&paths.root))
+        .replace("{{FORMAT}}", FORMAT);
 
     let only = |p: &Path| same_file(p, &target);
-    let rule = format!("only {} may change", crate::docs::structure::FILE);
+    let rule = format!("only {} may change", structure::FILE);
     let Some(answer) = claude_task(paths, agent_flag, "doctor-fix", prompt, &only, (&rule, "is fixing the file…"), o).await else {
         return false;
     };
@@ -110,7 +116,7 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
 /// stays, and the message gives the step (FAIL-6, A3R-11).
 fn write_quick_fix(locks: &Path, target: &Path, read: Option<&str>, (fixed, changed): (String, Vec<String>), o: &mut Out) {
     let read = read.map(str::as_bytes);
-    match crate::atomic::update(locks, target, |now| if now == read { Ok(Some(fixed.into_bytes())) } else { Err(()) }) {
+    match atomic::update(locks, target, |now| if now == read { Ok(Some(fixed.into_bytes())) } else { Err(()) }) {
         Ok(Ok(())) => {
             o.ok("zendo fixed", format!("{} thing{}", changed.len(), if changed.len() == 1 { "" } else { "s" }));
             o.more(changed.join("\n"));
@@ -137,7 +143,7 @@ pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: 
     let (cmd, _) = config::resolve_agent(agent_flag, &cfg);
     let root = &paths.root;
     let (h, mut rx) = agent::spawn(cmd, agent_vars(&cfg, paths), root.to_path_buf(), Some(config::data_dir().join("doctor.log")));
-    match tokio::time::timeout(Duration::from_secs(60), rx.recv()).await {
+    match time::timeout(Duration::from_secs(60), rx.recv()).await {
         Ok(Some(Event::Ready { agent, .. })) => o.ok("claude", format!("{agent} {doing}")),
         _ => {
             o.fail("claude", "the agent did not start");
@@ -147,11 +153,11 @@ pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: 
     }
     h.send(Cmd::Prompt { key: key.into(), known: None, text: prompt, attach: vec![], reads: vec![] });
     let mut answer = String::new();
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     let end = Instant::now() + Duration::from_secs(600);
     loop {
         let left = end.saturating_duration_since(Instant::now());
-        match tokio::time::timeout(left, rx.recv()).await {
+        match time::timeout(left, rx.recv()).await {
             Ok(Some(Event::Text { text, .. })) => answer.push_str(&text),
             Ok(Some(Event::Tool { id, title, .. })) => {
                 if !title.is_empty() && seen.insert(id) {
@@ -189,14 +195,14 @@ pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: 
 
 /// Show what changed, what Claude said, and check the file again.
 pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&str>, o: &mut Out) -> bool {
-    let after = std::fs::read_to_string(paths.root.join(crate::docs::structure::FILE)).ok();
+    let after = fs::read_to_string(paths.root.join(structure::FILE)).ok();
     if let Some(a) = answer.filter(|a| !a.is_empty()) {
         o.line("›", "36", "claude", a.lines().next().unwrap_or(""));
         o.more(a.lines().skip(1).take(6).collect::<Vec<_>>().join("\n"));
     }
     match (&after, before) {
         (Some(a), Some(b)) if a != b => {
-            let d = crate::docs::delta::unified(b, a, crate::docs::structure::FILE);
+            let d = delta::unified(b, a, structure::FILE);
             let lines: Vec<&str> = d.lines().skip(2).collect();
             o.ok("changed", format!("{} lines in the diff", lines.len()));
             o.more(lines.iter().take(30).copied().collect::<Vec<_>>().join("\n"));
@@ -204,7 +210,7 @@ pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&st
                 o.more(format!("… and {} more lines", lines.len() - 30));
             }
         }
-        (Some(a), None) => o.ok("created", format!("{} · {} lines", crate::docs::structure::FILE, a.lines().count())),
+        (Some(a), None) => o.ok("created", format!("{} · {} lines", structure::FILE, a.lines().count())),
         (None, _) => {
             o.fail("structure", "the file is not there");
             return false;
@@ -213,7 +219,7 @@ pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&st
     }
     match structure_problem(&paths.root) {
         None => {
-            if let Some(Ok(st)) = crate::docs::structure::Structure::load(&paths.root) {
+            if let Some(Ok(st)) = Structure::load(&paths.root) {
                 o.ok("structure", format!("zendo understands it now · {}", counts(&st)));
             }
             true

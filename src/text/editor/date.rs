@@ -1,6 +1,6 @@
 //! The date selector of the rich editors: `//` puts the date of today; up and down change the
 //! selected part, left and right go to the next part (TEXT-15, TEXT-16, TEXT-17).
-use super::*;
+use super::Editor;
 use chrono::{Datelike, Months, NaiveDate};
 
 /// A part of a date.
@@ -29,7 +29,7 @@ impl Default for DateFormat {
 impl DateFormat {
     /// The format of a locale name such as `ru_RU.UTF-8`; ISO 8601 for `C` and the unknown ones.
     pub fn from_locale(locale: &str) -> Self {
-        use Part::*;
+        use Part::{Day, Month, Year};
         let name = locale.split(['.', '@']).next().unwrap_or("");
         let lang = name.split('_').next().unwrap_or("");
         let f = |order, sep| Self { order, sep };

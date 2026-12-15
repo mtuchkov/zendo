@@ -2,13 +2,15 @@
 //! name, or `K`, shows the type and the documentation that the mock language server gives, over the
 //! code; a move off the name, a key or the wheel over the code hides it.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{MAIN, Mock, click_on, mock, read_cursor, ready, rust};
+use common::{draw, key, until, until_mut};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use std::{fs, process};
+use zendo::core::app;
 use zendo::core::app::code_nav::hover;
-use zendo::core::app::{Cmd, Msg};
+use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
 use zendo::core::lsp::{LspCmd, News, Run, State};
 use zendo::lsp::client::{self, Answer, Event};
 use zendo::runtime::Driver as App;
@@ -27,12 +29,12 @@ fn hover_mock(name: &str, value: &str, extra: Value) -> Mock {
     let value = value.to_string();
     let p = mock(name, move |_| vec![("textDocument/hover", answer(&value))]);
     let path = p.dir.join("script.json");
-    let mut script: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut script: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     script
         .as_object_mut()
         .unwrap()
         .extend(extra.as_object().cloned().unwrap_or_default());
-    std::fs::write(&path, script.to_string()).unwrap();
+    fs::write(&path, script.to_string()).unwrap();
     p
 }
 
@@ -88,8 +90,8 @@ async fn frozen(p: &Mock) -> App {
 }
 
 /// The time of the wake of the pause of the pointer.
-fn hover_timer(a: &App) -> Option<std::time::Instant> {
-    zendo::core::app::wake::timers(a)
+fn hover_timer(a: &App) -> Option<Instant> {
+    wake::timers(a)
         .into_iter()
         .find(|(name, _)| *name == "hover")
         .and_then(|(_, at)| at)
@@ -97,8 +99,8 @@ fn hover_timer(a: &App) -> Option<std::time::Instant> {
 
 /// The request of a hover that the timer message at `at` sends, which the driver does not send:
 /// its server and its ticket.
-fn asked(a: &mut App, at: std::time::Instant) -> Option<(Run, u64)> {
-    let at = zendo::core::app::At {
+fn asked(a: &mut App, at: Instant) -> Option<(Run, u64)> {
+    let at = app::At {
         instant: at,
         local: a.now().local,
     };
@@ -229,7 +231,7 @@ async fn k_shows_the_hover_of_the_cursor_and_the_wheel_scrolls_it() {
         .screen()
         .pane_rects()
         .into_iter()
-        .find(|(p, _)| *p == zendo::core::app::Focus::Note)
+        .find(|(p, _)| *p == Focus::Note)
         .map(|(_, r)| r)
         .unwrap();
     assert!(area.height + 2 <= pane.height / 2, "{area:?} in {pane:?}");
@@ -253,7 +255,7 @@ async fn k_shows_the_hover_of_the_cursor_and_the_wheel_scrolls_it() {
     );
     key(&mut a, KeyCode::Esc);
     assert!(hover::shown(&a).is_none());
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Read);
+    assert_eq!(a.docs.writer().mode(), Mode::Read);
 }
 
 // NAV-15: while the server reads the code, a pause of the pointer asks nothing, and nothing shows.
@@ -264,13 +266,13 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
         HOVER,
         json!({"progress": [{"title": "Indexing", "percents": [42], "end": false}]}),
     );
-    std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
+    fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
     let mut a = App::new(p.config("on")).unwrap();
     // The clock moves only by the test, from before the handshake: a stall of the machine between
     // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
     a.freeze();
     a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| {
         matches!(
             rust(a, &a.cfg.root),
@@ -337,16 +339,12 @@ async fn a_pause_asks_nothing_while_another_pane_has_the_focus() {
     let p = hover_mock("focus", HOVER, json!({}));
     let mut a = frozen(&p).await;
     if a.state.tree {
-        a.focus_on(zendo::core::app::Focus::Tree);
+        a.focus_on(Focus::Tree);
     } else {
         a.toggle_tree();
     }
     let (x, y) = cell_of(&mut a, "Store::new", 2);
-    assert_eq!(
-        a.focus,
-        zendo::core::app::Focus::Tree,
-        "the tree shows and has the focus"
-    );
+    assert_eq!(a.focus, Focus::Tree, "the tree shows and has the focus");
     point_at(&mut a, (x, y));
     let pause = a.now().instant + Duration::from_millis(500);
     assert!(asked(&mut a, pause).is_none());
@@ -362,7 +360,7 @@ async fn a_reload_of_the_file_closes_the_hover_and_ends_the_pause() {
     point_at(&mut a, (x, y));
     a.pass(Duration::from_millis(500));
     until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
-    std::fs::write(
+    fs::write(
         p.root.join("src/main.rs"),
         format!("// a new first line\n{MAIN}"),
     )
@@ -374,7 +372,7 @@ async fn a_reload_of_the_file_closes_the_hover_and_ends_the_pause() {
     // A pause that starts on the old text ends with the reload.
     let (x, y) = cell_of(&mut a, "Store::new", 2);
     point_at(&mut a, (x, y));
-    std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
+    fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
     reloaded(&mut a, "the reload of the old text", |a| {
         draw(a, 120, 30)
             .iter()
@@ -394,8 +392,8 @@ async fn a_reload_of_the_file_closes_the_hover_and_ends_the_pause() {
 async fn a_pause_asks_nothing_while_another_version_shows() {
     let p = hover_mock("peek", HOVER, json!({}));
     // Main has `src/main.rs` with another name on the line of `Store`.
-    std::fs::remove_dir_all(p.root.join(".git")).unwrap();
-    std::fs::write(
+    fs::remove_dir_all(p.root.join(".git")).unwrap();
+    fs::write(
         p.root.join("src/main.rs"),
         MAIN.replace("Store::new", "Other::new"),
     )
@@ -405,7 +403,7 @@ async fn a_pause_asks_nothing_while_another_version_shows() {
         &["add", "-A"],
         &["commit", "-q", "-m", "main"],
     ] {
-        let out = std::process::Command::new("git")
+        let out = process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .current_dir(&p.root)
@@ -417,7 +415,7 @@ async fn a_pause_asks_nothing_while_another_version_shows() {
             String::from_utf8_lossy(&out.stderr)
         );
     }
-    std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
+    fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
     let mut a = frozen(&p).await;
     key(&mut a, KeyCode::Char('m'));
     until(&mut a, "the peek of the note", |a| {

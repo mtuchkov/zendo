@@ -1,4 +1,8 @@
-use super::*;
+use super::{LOOK, ToSource, align, first_at_or_after, to_shown, to_source};
+use proptest::{collection, option};
+use proptest::prelude::ProptestConfig;
+use proptest::test_runner::RngSeed;
+use std::env;
 
 fn chars(s: &str) -> Vec<char> {
     s.chars().collect()
@@ -71,7 +75,7 @@ fn scan_align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
 
     // BUDGET-1, NOTE-28: the far look with its index gives the answer of a scan of the source.
     #[test]
@@ -82,12 +86,12 @@ proptest::proptest! {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
 
     // BUDGET-1: the source of shown chars at growing places, with pointers that move forward, is
     // `to_source` of each.
     #[test]
-    fn to_source_forward_is_to_source(map in proptest::collection::vec(proptest::option::of(0usize..50), 0..40), len in 0usize..60, places in proptest::collection::vec(0usize..45, 0..20)) {
+    fn to_source_forward_is_to_source(map in collection::vec(option::of(0usize..50), 0..40), len in 0usize..60, places in collection::vec(0usize..45, 0..20)) {
         let mut places = places;
         places.sort_unstable();
         let mut forward = ToSource::new(&map, len);

@@ -2,24 +2,27 @@
 //! (docs/zendo/panes/side-panels.md).
 
 use crate::common;
-use common::*;
+use common::{app, draw, repo, saved};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use zendo::core::app::{Focus, Msg};
+use zendo::core::app::{Focus, Msg, chat as app_chat, modes, work};
 use zendo::runtime::Driver as App;
 use zendo::core::ui::{Base, Body, layout};
+use std::fs;
+use std::path::PathBuf;
+use zendo::core::{editor, picker};
 
 const A: &str = "docs/notes/2026-11-30-a.md";
 
 /// The panes of the screen left to right, and the area of the theme picker.
 fn screen(a: &mut App) -> (Vec<Focus>, Option<Rect>) {
-    let Base::Rows(rows) = layout(a, zendo::core::editor::Pass::Front).base else { panic!("not the rows") };
+    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else { panic!("not the rows") };
     let Body::Panes(panes) = rows.body;
     (panes.into_iter().map(|(pane, _)| pane).collect(), rows.themes)
 }
 
 /// A repository with a note open, in a terminal window `width` columns wide.
-fn opened(name: &str, width: u16) -> (std::path::PathBuf, App) {
+fn opened(name: &str, width: u16) -> (PathBuf, App) {
     let root = repo(name, &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.send(Msg::Resize { width, height: 40 });
@@ -28,7 +31,7 @@ fn opened(name: &str, width: u16) -> (std::path::PathBuf, App) {
 }
 
 fn delta(a: &mut App) {
-    a.step(zendo::core::app::work::toggle_delta);
+    a.step(work::toggle_delta);
     a.settle();
 }
 
@@ -43,7 +46,7 @@ async fn a_standard_screen_shows_one_side_panel_on_each_side() {
     assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Delta]);
     assert!(a.agent.view().shown(), "the chat stays open");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SIDE-2, SIDE-5, SIDE-6: a narrow screen shows the side panel that opened last, on either side;
@@ -58,7 +61,7 @@ async fn a_narrow_screen_shows_the_side_panel_that_opened_last() {
     a.toggle_tree();
     assert_eq!(screen(&mut a).0, [Focus::Note, Focus::Claude], "the chat again");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SIDE-1, SIDE-3, LAYOUT-6: the theme picker is a side panel on the right of the note, in the
@@ -67,14 +70,14 @@ async fn a_narrow_screen_shows_the_side_panel_that_opened_last() {
 async fn the_theme_picker_is_a_side_panel() {
     let (root, mut a) = opened("side-theme", 150);
     a.open_panel();
-    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
     a.settle();
     let (panes, themes) = screen(&mut a);
     assert_eq!(panes, [Focus::Note], "the chat gives its place");
-    let (note, themes) = (layout(&a, zendo::core::editor::Pass::Front).note_area().expect("the note"), themes.expect("the picker"));
+    let (note, themes) = (layout(&a, editor::Pass::Front).note_area().expect("the note"), themes.expect("the picker"));
     assert!(themes.x >= note.x + note.width, "the picker on the right of the note");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SIDE-4, SIDE-5, SIDE-7: an ultrawide screen shows the open side panels together, the tree and
@@ -91,7 +94,7 @@ async fn an_ultrawide_screen_shows_the_side_panels_together() {
     a.send(Msg::Resize { width: 200, height: 40 });
     assert_eq!(screen(&mut a).0.len(), 4, "wider again: all show again");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SIDE-10, SIDE-11: the widths that the user gave the side panels can only lower their number:
@@ -119,7 +122,7 @@ async fn the_widths_of_the_user_only_lower_the_number_of_side_panels() {
     assert_eq!(panes((40, 55), 150), [Focus::Tree, Focus::Note, Focus::Claude], "they fit: 40 + 55 + 50");
     assert_eq!(panes((40, 80), 150), [Focus::Note, Focus::Claude], "the tree, opened first, hides");
     assert_eq!(panes((20, 20), 100).len(), 2, "a narrow screen shows one side panel, whatever the widths");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SIDE-3, SIDE-10 (review R2A-11): the file tree and the delta at their default widths both show in
@@ -148,13 +151,13 @@ async fn side_panels_with_no_width_of_the_user_all_show() {
         assert_eq!(screen(&mut a).0.contains(&Focus::Tree), fits, "{width} columns, the tree {tree} wide: the tree, opened first, hides when the note has less than 50");
         assert!(width == 133 || !fits, "{width} columns: the tree hides");
         a.stop_all();
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root);
     }
 }
 
 /// The panes of the screen with their widths, left to right.
 fn widths(a: &mut App) -> Vec<(Focus, u16)> {
-    let Base::Rows(rows) = layout(a, zendo::core::editor::Pass::Front).base else { panic!("not the rows") };
+    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else { panic!("not the rows") };
     let Body::Panes(panes) = rows.body;
     panes.into_iter().map(|(pane, area)| (pane, area.width)).collect()
 }
@@ -168,17 +171,17 @@ async fn a_side_panel_shows_in_a_window_too_narrow_for_it_and_the_note() {
     assert_eq!(widths(&mut a), [(Focus::Note, 40), (Focus::Claude, 40)], "the chat in 80 columns");
     assert_eq!(a.focus, Focus::Claude, "the focus stays in the chat that opened");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     let (root, mut a) = opened("side-narrow-delta", 100);
     delta(&mut a);
     assert_eq!(widths(&mut a), [(Focus::Note, 44), (Focus::Delta, 56)], "the delta in 100 columns");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     let (root, mut a) = opened("side-narrow-tree", 70);
     a.toggle_tree();
     assert_eq!(widths(&mut a), [(Focus::Tree, 28), (Focus::Note, 42)], "the file tree in 70 columns");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // SIDE-2, SIDE-10: the widths of the user hide the side panels that opened first, never the one
@@ -202,9 +205,9 @@ async fn the_side_panel_that_opened_last_shows_with_each_width_of_the_user() {
     a.send(Msg::Resize { width: 100, height: 40 });
     assert_eq!(widths(&mut a), [(Focus::Claude, 100)], "the note gives its place");
     assert_eq!(a.focus, Focus::Claude);
-    a.step(zendo::core::app::chat::toggle_chat);
+    a.step(app_chat::toggle_chat);
     a.settle();
     assert_eq!(screen(&mut a).0, [Focus::Note], "the chat closed: the note is back");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

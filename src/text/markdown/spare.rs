@@ -3,6 +3,7 @@
 //! blocks, such as the same line of code in the same state in many places, each keep their place.
 use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
+use std::collections::hash_map::DefaultHasher;
 
 /// The rows that the store keeps at least, whatever the size of the document.
 const MIN_ROWS: usize = 1024;
@@ -32,7 +33,7 @@ impl<B> Default for Spare<B> {
 
 /// The hash of the identity of a block.
 pub(super) fn hash_of<K: Hash>(key: &K) -> u64 {
-    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut h = DefaultHasher::new();
     key.hash(&mut h);
     h.finish()
 }

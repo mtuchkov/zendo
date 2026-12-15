@@ -4,9 +4,10 @@
 //! lock once, so that the start does not wait (A3R-20). A read that the lock stops gives the last
 //! whole text of the file in this run, else its error, and the start names the file (A3R-23).
 use std::collections::BTreeMap;
-use std::io;
+use std::{io, mem};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use crate::{atomic, keys};
 
 /// The tries of the lock of the first read of a file, a pause of 20 ms between two: about 0.3 s.
 const BRIEF: u32 = 15;
@@ -26,7 +27,7 @@ struct Seen {
 /// What the run knows of each file, by the folder of its locks and its path.
 static RUN: Mutex<BTreeMap<(PathBuf, PathBuf), Seen>> = Mutex::new(BTreeMap::new());
 
-fn run() -> std::sync::MutexGuard<'static, BTreeMap<(PathBuf, PathBuf), Seen>> {
+fn run() -> MutexGuard<'static, BTreeMap<(PathBuf, PathBuf), Seen>> {
     RUN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -40,7 +41,7 @@ pub(crate) fn read_settings(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
 pub(crate) fn read_settings_up_to(locks: &Path, path: &Path, most: u64) -> io::Result<Vec<u8>> {
     let key = (locks.to_path_buf(), path.to_path_buf());
     let tries = if run().get(&key).is_some_and(|s| s.held) { 1 } else { BRIEF };
-    let (read, held) = crate::atomic::read_within_up_to(locks, path, tries, most);
+    let (read, held) = atomic::read_within_up_to(locks, path, tries, most);
     let mut run = run();
     let seen = run.entry(key).or_default();
     seen.held = held;
@@ -98,7 +99,7 @@ pub fn untold_notices() -> Vec<String> {
 /// lock that the change meets is no refusal: the change waits for it, within the wait of the lock,
 /// and edits the whole text that it reads under the lock (A3R-75).
 pub(crate) fn refuse_blind(locks: &Path, path: &Path) -> Result<(), String> {
-    match run().get_mut(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| std::mem::take(&mut s.blind)) {
+    match run().get_mut(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| mem::take(&mut s.blind)) {
         true => Err(format!("cannot write {}: a second zendo holds its lock or held it while zendo chose the file, so zendo could not read it: try again", path.display())),
         false => Ok(()),
     }
@@ -113,12 +114,12 @@ pub(crate) fn chosen(locks: &Path, path: &Path, blind: bool) {
 
 impl super::UserConfig {
     /// As `keymap`, with the keymap file read under its lock in `locks` (WRITE-17, A3R-72).
-    pub fn keymap_in(&self, locks: &Path) -> (crate::keys::Keymap, Vec<String>) {
+    pub fn keymap_in(&self, locks: &Path) -> (keys::Keymap, Vec<String>) {
         let (file, read_problem) = match self.keymap_file_in(locks) {
             Ok(f) => (f, None),
             Err(e) => (None, Some(e)),
         };
-        let (map, mut problems) = crate::keys::Keymap::new(file.as_ref(), &self.keys);
+        let (map, mut problems) = keys::Keymap::new(file.as_ref(), &self.keys);
         problems.extend(read_problem);
         (map, problems)
     }

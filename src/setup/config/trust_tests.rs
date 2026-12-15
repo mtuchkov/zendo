@@ -1,24 +1,31 @@
-use super::*;
+use super::{AgentEnv, Command, Owner, Path, PathBuf, Terminal, Trust, UserConfig, run_env, untrusted};
+use crate::atomic;
+use crate::repo::tests;
+use crate::runtime::test_folder;
+use std::{env, fs as std_fs};
+use std::os::unix::fs as unix_fs;
+#[cfg(not(target_os = "macos"))]
+use std::ffi::OsStr;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-trust-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::canonicalize(&dir).unwrap()
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-trust-{name}-{}", test_folder::tag())));
+    let _ = std_fs::remove_dir_all(&dir);
+    std_fs::create_dir_all(&dir).unwrap();
+    std_fs::canonicalize(&dir).unwrap()
 }
 
 /// A repository at `<t>/main` with a `.envrc`, and a worktree of it at `<t>/wt`, outside the main
 /// checkout: the files of git, without the program.
 fn repository(t: &Path) -> (PathBuf, PathBuf) {
     let (main, wt) = (t.join("main"), t.join("wt"));
-    crate::repo::tests::make_repo(&main);
-    std::fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
-    std::fs::create_dir_all(&wt).unwrap();
-    std::fs::write(main.join(".git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
-    std::fs::write(main.join(".git/worktrees/wt/commondir"), "../..\n").unwrap();
-    std::fs::write(wt.join(".git"), format!("gitdir: {}\n", main.join(".git/worktrees/wt").display())).unwrap();
-    std::fs::write(main.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
+    tests::make_repo(&main);
+    std_fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
+    std_fs::create_dir_all(&wt).unwrap();
+    std_fs::write(main.join(".git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
+    std_fs::write(main.join(".git/worktrees/wt/commondir"), "../..\n").unwrap();
+    std_fs::write(wt.join(".git"), format!("gitdir: {}\n", main.join(".git/worktrees/wt").display())).unwrap();
+    std_fs::write(main.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
     (main, wt)
 }
 
@@ -65,24 +72,24 @@ fn zendo_asks_before_it_trusts() {
     let (main, wt) = repository(&t);
     let path = t.join("config.toml");
     let before = "# mine\nsound = false\n\n[profile_dirs]\n";
-    std::fs::write(&path, before).unwrap();
+    std_fs::write(&path, before).unwrap();
 
     let (no, asked) = run(&path, &wt, false, Some("n\n"));
     assert!(no.as_ref().is_err_and(|e| e.contains(&main.display().to_string())), "zendo stops");
     assert!(asked.contains(&main.display().to_string()) && asked.contains(&wt.display().to_string()) && asked.contains("[y/N]"), "{asked}");
     assert!(asked.contains("Trust these folders") && no.is_err_and(|e| e.contains("are not trusted")), "two folders: {asked}");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "the config file is as before");
+    assert_eq!(std_fs::read_to_string(&path).unwrap(), before, "the config file is as before");
     assert!(run(&path, &wt, false, Some("\n")).0.is_err(), "an empty answer is a no");
 
     // CMD-14: `zendo doctor` without `--fix` writes no file, so its `y` counts for the run.
     let (once, said) = run_of(&path, &wt, Command { checks: true, saves: false }, Some("y\n"));
-    assert_eq!((once.as_ref().ok().and_then(from_envrc), std::fs::read_to_string(&path).unwrap().as_str()), (Some("1"), before));
+    assert_eq!((once.as_ref().ok().and_then(from_envrc), std_fs::read_to_string(&path).unwrap().as_str()), (Some("1"), before));
     assert!(said.contains("this run"), "{said}");
 
     let (yes, _) = run(&path, &wt, false, Some("y\n"));
     let env = yes.unwrap();
     assert_eq!((from_envrc(&env), env.untrusted.is_none()), (Some("1"), true));
-    let after = std::fs::read_to_string(&path).unwrap();
+    let after = std_fs::read_to_string(&path).unwrap();
     assert!(after.contains("# mine\nsound = false\n") && after.contains("[profile_dirs]"), "the other content stays: {after}");
     assert_eq!(dirs(&path), [main.display().to_string(), wt.display().to_string()]);
 
@@ -125,9 +132,9 @@ fn outside_a_repository_zendo_asks_about_its_folder() {
     let t = fresh("outside");
     let path = t.join("config.toml");
     let (at, below) = (t.join("at"), t.join("at/below"));
-    std::fs::create_dir_all(&below).unwrap();
-    std::fs::write(at.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
-    std::fs::write(below.join(".envrc"), "FROM_ENVRC=2\n").unwrap();
+    std_fs::create_dir_all(&below).unwrap();
+    std_fs::write(at.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
+    std_fs::write(below.join(".envrc"), "FROM_ENVRC=2\n").unwrap();
     let (no, asked) = run(&path, &at, false, Some("n\n"));
     assert!(no.is_err() && asked.contains(&at.display().to_string()), "{asked}");
     let (yes, _) = run(&path, &at, false, Some("y\n"));
@@ -144,7 +151,7 @@ fn a_check_goes_on_without_an_unknown_profile() {
     let t = fresh("profile");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    std::fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"gone\"\n", record(&t), t.display())).unwrap();
+    std_fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"gone\"\n", record(&t), t.display())).unwrap();
     let (env, _) = run(&path, &main, true, None);
     let env = env.unwrap();
     assert_eq!((env.profile.as_deref(), from_envrc(&env)), (None, Some("1")));
@@ -158,7 +165,7 @@ fn a_check_goes_on_without_an_unknown_profile() {
 fn an_answer_that_zendo_cannot_save_counts_for_the_run() {
     let t = fresh("nosave");
     let (main, _) = repository(&t);
-    std::fs::write(t.join("file"), "").unwrap();
+    std_fs::write(t.join("file"), "").unwrap();
     let (env, said) = run(&t.join("file/config.toml"), &main, false, Some("y\n"));
     assert_eq!(env.as_ref().ok().and_then(from_envrc), Some("1"));
     assert!(said.contains("this run"), "{said}");
@@ -171,10 +178,10 @@ fn an_answer_that_zendo_cannot_save_counts_for_the_run() {
 fn the_trust_of_the_home_folder_is_not_saved() {
     let t = fresh("home");
     // The home folder is a link, as on some systems.
-    std::fs::create_dir_all(t.join("real/dl/new")).unwrap();
-    std::os::unix::fs::symlink(t.join("real"), t.join("u")).unwrap();
+    std_fs::create_dir_all(t.join("real/dl/new")).unwrap();
+    unix_fs::symlink(t.join("real"), t.join("u")).unwrap();
     let home = t.join("u");
-    std::fs::write(home.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
+    std_fs::write(home.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
     let path = t.join("config.toml");
     let at = |dir: &Path, answer: Option<&str>| {
         run_as(Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(&home), user: Some("u") }, dir, Command { checks: false, saves: true }, answer)
@@ -189,20 +196,20 @@ fn the_trust_of_the_home_folder_is_not_saved() {
     let (env, said) = run_as(ghost, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
     assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
     // So is a home folder that is a link to nothing.
-    std::os::unix::fs::symlink(t.join("real/nope"), t.join("dangle")).unwrap();
+    unix_fs::symlink(t.join("real/nope"), t.join("dangle")).unwrap();
     let dangle = Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(&t.join("dangle")), user: Some("u") };
     let (env, said) = run_as(dangle, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
     assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
     // Without a home folder, the config file is not the file of a user: no record counts, and
     // zendo saves none.
-    std::fs::write(&path, record(&t)).unwrap();
+    std_fs::write(&path, record(&t)).unwrap();
     let nobody = Owner { config: &path, locks: &path.with_file_name("locks"), home: None, user: Some("u") };
     assert!(run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, None).0.is_err(), "a record without a home folder");
     let (free, said) = run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, Some("y\n"));
     assert!(free.is_ok() && said.contains("this run") && dirs(&path) == [t.display().to_string()], "{said}");
-    std::fs::remove_file(&path).unwrap();
+    std_fs::remove_file(&path).unwrap();
     assert!(at(&home.join("dl/new"), None).0.is_err(), "a folder in the home folder still needs the trust");
-    std::fs::write(&path, record(&home)).unwrap();
+    std_fs::write(&path, record(&home)).unwrap();
     assert!(at(&home.join("dl/new"), None).0.is_ok(), "the user wrote the home folder by hand");
 }
 
@@ -212,7 +219,7 @@ fn an_entry_that_is_no_full_path_trusts_nothing() {
     let t = fresh("odd");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    std::fs::write(&path, "trusted_dirs = [{ dir = \"\", user = \"u\" }, { dir = \".\", user = \"u\" }, { dir = \"src\", user = \"u\" }]\n").unwrap();
+    std_fs::write(&path, "trusted_dirs = [{ dir = \"\", user = \"u\" }, { dir = \".\", user = \"u\" }, { dir = \"src\", user = \"u\" }]\n").unwrap();
     let (env, _) = run(&path, &main, true, None);
     let env = env.unwrap();
     assert!(env.untrusted.is_some(), "the repository is not trusted");
@@ -250,11 +257,11 @@ fn the_trust_belongs_to_the_user() {
 
     // Without the name of the user, zendo cannot write whose trust it is: the answer counts for
     // the run.
-    let before = std::fs::read_to_string(&path).unwrap();
+    let before = std_fs::read_to_string(&path).unwrap();
     assert!(as_user(None, None).0.is_err(), "no record belongs to a user without a name");
     let (nobody, said) = as_user(None, Some("y\n"));
     assert!(nobody.is_ok() && said.contains("this run"), "{said}");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    assert_eq!(std_fs::read_to_string(&path).unwrap(), before);
 }
 
 // TRUST-9: a record without a user, as a plain folder, belongs to nobody: it trusts nothing, and
@@ -264,11 +271,11 @@ fn a_record_without_a_user_trusts_nothing() {
     let t = fresh("nobody");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    std::fs::write(&path, format!("trusted_dirs = [\"{}\"]\n", t.display())).unwrap();
+    std_fs::write(&path, format!("trusted_dirs = [\"{}\"]\n", t.display())).unwrap();
     let env = run(&path, &main, true, None).0.unwrap();
     assert!(env.untrusted.is_some(), "the repository is not trusted");
     assert!(env.problems.iter().any(|p| p.contains("trusted_dirs") && p.contains("no user")), "{:?}", env.problems);
-    std::fs::write(&path, format!("[[trusted_dirs]]\ndir = \"{}\"\nuser = \"u\"\n", t.display())).unwrap();
+    std_fs::write(&path, format!("[[trusted_dirs]]\ndir = \"{}\"\nuser = \"u\"\n", t.display())).unwrap();
     let env = run(&path, &main, true, None).0.unwrap();
     assert!(env.untrusted.is_none() && env.problems.is_empty(), "{:?}", env.problems);
     assert!(env.trusted[0].contains(&format!("the record of {}", t.display())) && env.trusted[0].contains("by u"), "{:?}", env.trusted);
@@ -288,22 +295,22 @@ fn a_new_record_keeps_the_list() {
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
     let say_yes = || run(&path, &main, false, Some("y\n")).0.is_ok();
-    std::fs::write(&path, "sound = false\n\n[[trusted_dirs]]\ndir = \"/x/y\"\nuser = \"bob\"\n\n[[trusted_dirs]]\ndir = \"/z\"\nuser = \"u\"\nnote = \"keep\"\n").unwrap();
+    std_fs::write(&path, "sound = false\n\n[[trusted_dirs]]\ndir = \"/x/y\"\nuser = \"bob\"\n\n[[trusted_dirs]]\ndir = \"/z\"\nuser = \"u\"\nnote = \"keep\"\n").unwrap();
     let (cfg, problems) = UserConfig::read_from(&path);
     assert_eq!((cfg.trusted_dirs.len(), problems.len()), (2, 0), "{problems:?}");
     assert!(say_yes());
     assert_eq!(dirs(&path), ["/x/y".to_string(), "/z".to_string(), main.display().to_string()]);
-    let after = std::fs::read_to_string(&path).unwrap();
+    let after = std_fs::read_to_string(&path).unwrap();
     assert!(after.contains("keep") && after.contains("bob") && after.contains("sound = false"), "{after}");
 
-    std::fs::write(&path, format!("trusted_dirs = [42, {{ dir = \"{}\", user = \"u\" }}]\n", main.display())).unwrap();
+    std_fs::write(&path, format!("trusted_dirs = [42, {{ dir = \"{}\", user = \"u\" }}]\n", main.display())).unwrap();
     let (env, asked) = run(&path, &main, true, None);
     let env = env.unwrap();
     assert!(env.untrusted.is_none() && asked.is_empty(), "the record beside the entry counts");
     assert!(env.problems.iter().any(|p| p.contains("`42`") && p.contains("no record")), "{:?}", env.problems);
     let other = fresh("keeps-other");
     assert!(run(&path, &other, false, Some("y\n")).0.is_ok());
-    assert!(std::fs::read_to_string(&path).unwrap().contains("42"), "the entry stays");
+    assert!(std_fs::read_to_string(&path).unwrap().contains("42"), "the entry stays");
     assert_eq!(dirs(&path), [String::new(), main.display().to_string(), other.display().to_string()]);
 }
 
@@ -326,10 +333,10 @@ fn a_list_that_zendo_did_not_read_whole_stays() {
         "\u{feff}\u{feff}trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\nmusic = false\n",
     ];
     for file in files {
-        std::fs::write(&path, file).unwrap();
+        std_fs::write(&path, file).unwrap();
         let (env, said) = run(&path, &main, false, Some("y\n"));
         assert!(env.is_ok() && said.contains("this run"), "{file}: {said}");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), file, "the file stays");
+        assert_eq!(std_fs::read_to_string(&path).unwrap(), file, "the file stays");
     }
 }
 
@@ -342,10 +349,10 @@ fn a_new_record_changes_nothing_that_was_there() {
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
     let saved = |before: &str| {
-        std::fs::write(&path, before).unwrap();
+        std_fs::write(&path, before).unwrap();
         assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
         assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "the new record is the last one");
-        std::fs::read_to_string(&path).unwrap()
+        std_fs::read_to_string(&path).unwrap()
     };
     let list = "# mine\ntrusted_dirs = [\n  # the work of bob\n  { dir = \"/x\", user = \"bob\" }, # since spring\n  { dir = \"/y\", user = \"u\" },\n]\nsound = false # quiet\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
     let after = saved(list);
@@ -368,18 +375,18 @@ fn a_new_record_changes_nothing_that_was_there() {
     let after = saved(crlf);
     assert!(after.starts_with("sound = false\r\ntrusted_dirs = [{") && after.ends_with(&crlf["sound = false\r\n".len()..]) && !after.replace("\r\n", "").contains('\n'), "{after:?}");
 
-    std::fs::remove_file(&path).unwrap();
+    std_fs::remove_file(&path).unwrap();
     assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
-    let new = std::fs::read_to_string(&path).unwrap();
+    let new = std_fs::read_to_string(&path).unwrap();
     assert!(new.starts_with("# zendo config") && new.trim_end().ends_with('}') || new.trim_end().ends_with(']'), "{new}");
     assert!(new.find("# zendo config") < new.find("trusted_dirs"), "the head comment stands first: {new}");
 }
 
 /// The config file `before` after the user `u` trusts `main` with `y`.
 fn after_yes(path: &Path, main: &Path, before: &[u8]) -> Vec<u8> {
-    std::fs::write(path, before).unwrap();
+    std_fs::write(path, before).unwrap();
     assert!(run(path, main, false, Some("y\n")).0.is_ok());
-    std::fs::read(path).unwrap()
+    std_fs::read(path).unwrap()
 }
 
 /// `after` is `before` with text put in at two places at most, and no byte gone or moved: after
@@ -456,10 +463,10 @@ fn a_record_does_not_change_the_reading_of_the_file() {
     for name in ["'''", "\"\"\"", "a'''b\"\"\"c"] {
         let (main, _) = repository(&t.join(name));
         for file in [notes, "trusted_dirs = []\ns = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n"] {
-            std::fs::write(&path, file).unwrap();
+            std_fs::write(&path, file).unwrap();
             let before = UserConfig::read_from(&path);
             assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
-            let text = std::fs::read_to_string(&path).unwrap();
+            let text = std_fs::read_to_string(&path).unwrap();
             let record = &text[file.len() - file.trim_start_matches("trusted_dirs = [").len()..text.find(']').unwrap()];
             assert!(!record.contains("'''") && !record.contains("\"\"\""), "{name}: {record}");
             assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
@@ -470,10 +477,10 @@ fn a_record_does_not_change_the_reading_of_the_file() {
         }
         // A later edit reads as it reads beside an ordinary record.
         for edit in later {
-            std::fs::write(&path, notes).unwrap();
+            std_fs::write(&path, notes).unwrap();
             assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
-            let saved = std::fs::read_to_string(&path).unwrap();
-            std::fs::write(&path, format!("{saved}{edit}")).unwrap();
+            let saved = std_fs::read_to_string(&path).unwrap();
+            std_fs::write(&path, format!("{saved}{edit}")).unwrap();
             let (cfg, problems) = UserConfig::read_from(&path);
             let path_of = cfg.notes_repo().map(|n| n.path.display().to_string());
             assert_eq!(path_of.as_deref(), Some("/n"), "{name}, then {edit:?}: {problems:?}");
@@ -485,11 +492,11 @@ fn a_record_does_not_change_the_reading_of_the_file() {
     for name in ["a\"b", "x\"#", "x\"[", "q\"]\"\"z"] {
         let (main, _) = repository(&t.join(name));
         for (file, what) in headers {
-            std::fs::write(&path, file).unwrap();
+            std_fs::write(&path, file).unwrap();
             assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
             assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
-            let saved = std::fs::read_to_string(&path).unwrap();
-            std::fs::write(&path, format!("{saved}[highlight]\noops\n")).unwrap();
+            let saved = std_fs::read_to_string(&path).unwrap();
+            std_fs::write(&path, format!("{saved}[highlight]\noops\n")).unwrap();
             let (cfg, problems) = UserConfig::read_from(&path);
             let kept = match what {
                 "notes" => cfg.notes_repo().is_some_and(|n| n.path == Path::new("/n")),
@@ -508,7 +515,7 @@ fn a_folder_whose_path_is_no_text_gets_no_record() {
     use std::os::unix::ffi::OsStrExt;
     let t = fresh("no-text");
     let path = t.join("config.toml");
-    let odd = t.join(std::ffi::OsStr::from_bytes(b"a\xff"));
+    let odd = t.join(OsStr::from_bytes(b"a\xff"));
     let (main, _) = repository(&odd);
     let (env, said) = run(&path, &main, false, Some("y\n"));
     assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
@@ -529,7 +536,7 @@ fn a_nan_in_the_config_does_not_stop_a_record() {
         "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\nw = { a = [nan] }\n",
     ];
     for file in files {
-        std::fs::write(&path, file).unwrap();
+        std_fs::write(&path, file).unwrap();
         let (env, said) = run(&path, &main, false, Some("y\n"));
         assert!(env.is_ok() && !said.contains("this run"), "{file}: {said}");
         assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "{file}");
@@ -552,7 +559,7 @@ fn a_date_in_the_list_does_not_stop_a_record() {
         "trusted_dirs = [{ dir = \"/x\", user = \"bob\", t = 07:32:00, n = nan }]\n",
     ];
     for file in files {
-        std::fs::write(&path, file).unwrap();
+        std_fs::write(&path, file).unwrap();
         let (env, said) = run(&path, &main, false, Some("y\n"));
         assert!(env.is_ok() && !said.contains("this run"), "{file}: {said}");
         assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "{file}");
@@ -569,12 +576,12 @@ fn the_agents_get_the_env_of_the_profile_file() {
     let t = fresh("profile-env");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    std::fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"work\"\n", record(&t), t.display())).unwrap();
-    std::fs::create_dir_all(t.join("profiles")).unwrap();
-    std::fs::write(t.join("profiles/work.toml"), "[env]\nFROM_PROFILE = \"1\"\n").unwrap();
+    std_fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"work\"\n", record(&t), t.display())).unwrap();
+    std_fs::create_dir_all(t.join("profiles")).unwrap();
+    std_fs::write(t.join("profiles/work.toml"), "[env]\nFROM_PROFILE = \"1\"\n").unwrap();
     let env = run(&path, &main, true, None).0.unwrap();
     assert_eq!((env.profile.as_deref(), env.vars.get("FROM_PROFILE").map(String::as_str), env.off.len()), (Some("work"), Some("1"), 0));
-    std::fs::write(t.join("profiles/work.toml"), "[env]\nFROM_PROFILE = \"1\"\nBAD = { x = 1 }\n").unwrap();
+    std_fs::write(t.join("profiles/work.toml"), "[env]\nFROM_PROFILE = \"1\"\nBAD = { x = 1 }\n").unwrap();
     let env = run(&path, &main, true, None).0.unwrap();
     assert!(!env.vars.contains_key("FROM_PROFILE"), "{:?}", env.vars);
     let said = env.off.get("env").cloned().unwrap_or_default();
@@ -588,7 +595,7 @@ fn a_torn_older_profile_turns_its_run_off() {
     let t = fresh("profile-torn-old");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    std::fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"home\"\n[profiles.home]\nA = \"1\nB = \"2\"\n", record(&t), t.display())).unwrap();
+    std_fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"home\"\n[profiles.home]\nA = \"1\nB = \"2\"\n", record(&t), t.display())).unwrap();
     let env = run(&path, &main, true, None).0.unwrap();
     assert_eq!(env.profile.as_deref(), Some("home"), "{:?}", env.problems);
     assert!(env.agents_error().is_some_and(|(k, m)| k == "env" && m.contains("does not read")), "{:?}", env.off);
@@ -602,16 +609,16 @@ fn a_torn_older_profile_turns_its_run_off() {
 fn a_record_goes_in_place_under_the_lock() {
     let t = fresh("in-place");
     let (path, link, locks) = (t.join("config.toml"), t.join("second.toml"), t.join("locks"));
-    std::fs::write(&path, "sound = true\n").unwrap();
-    std::fs::hard_link(&path, &link).unwrap();
+    std_fs::write(&path, "sound = true\n").unwrap();
+    std_fs::hard_link(&path, &link).unwrap();
     super::super::trust_save::save(&locks, &path, &[t.join("a")], "u").unwrap();
-    assert!(std::fs::read_to_string(&link).unwrap().contains(&t.join("a").display().to_string()), "the second link sees the record");
-    let before = std::fs::read_to_string(&path).unwrap();
-    let held = crate::atomic::lock(&locks, &path).unwrap();
+    assert!(std_fs::read_to_string(&link).unwrap().contains(&t.join("a").display().to_string()), "the second link sees the record");
+    let before = std_fs::read_to_string(&path).unwrap();
+    let held = atomic::lock(&locks, &path).unwrap();
     let err = super::super::trust_save::save(&locks, &path, &[t.join("b")], "u").expect_err("a second zendo holds the lock");
     assert!(err.contains("config.toml"), "{err}");
     drop(held);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "the config stays");
+    assert_eq!(std_fs::read_to_string(&path).unwrap(), before, "the config stays");
 }
 
 // TRUST-5, WRITE-17, A3R-1: a record of the trust while a second zendo writes the config halfway:
@@ -621,11 +628,11 @@ fn a_record_goes_in_place_under_the_lock() {
 fn a_record_keeps_the_settings_of_a_config_written_halfway() {
     let t = fresh("halfway");
     let (path, locks) = (t.join("config.toml"), t.join("locks"));
-    std::fs::write(&path, "# mine\nwidth = 80\nsound = true\n").unwrap();
+    std_fs::write(&path, "# mine\nwidth = 80\nsound = true\n").unwrap();
     let theirs = b"# mine\nwidth = 80\nsound = false\n";
-    crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\n"), theirs, || super::super::trust_save::save(&locks, &path, &[t.join("a")], "u")).unwrap();
+    atomic::meet_halfway(&locks, &path, Some(b"# mine\n"), theirs, || super::super::trust_save::save(&locks, &path, &[t.join("a")], "u")).unwrap();
     let cfg = UserConfig::load_from(&path);
-    assert_eq!((cfg.width, cfg.sound, cfg.trusted_dirs.len()), (Some(80), Some(false), 1), "{}", std::fs::read_to_string(&path).unwrap());
+    assert_eq!((cfg.width, cfg.sound, cfg.trusted_dirs.len()), (Some(80), Some(false), 1), "{}", std_fs::read_to_string(&path).unwrap());
 }
 
 // TRUST-5, FAIL-1, FAIL-6, A3R-32: a second zendo holds the config, which holds the trust records,
@@ -637,19 +644,19 @@ fn a_held_config_keeps_the_answer_for_this_run_with_no_wait() {
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
     let locks = path.with_file_name("locks");
-    std::fs::write(&path, "").unwrap();
-    let held = crate::atomic::lock(&locks, &path).unwrap();
-    std::fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
-    std::fs::write(&path, "sou").unwrap();
+    std_fs::write(&path, "").unwrap();
+    let held = atomic::lock(&locks, &path).unwrap();
+    std_fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
+    std_fs::write(&path, "sou").unwrap();
     let _ = UserConfig::read_in(&locks, &path);
-    let before = crate::atomic::pauses();
+    let before = atomic::pauses();
     let (yes, said) = run(&path, &main, false, Some("y\n"));
-    let paused = crate::atomic::pauses() - before;
+    let paused = atomic::pauses() - before;
     drop(held);
     assert!(yes.is_ok_and(|env| env.untrusted.is_none()), "the answer counts for this run");
     assert!(said.contains("a second zendo holds its lock") && said.contains("this run only"), "{said}");
     assert_eq!(paused, 0, "no wait for the lock: the run paused for another try");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "sou", "the config stays");
+    assert_eq!(std_fs::read_to_string(&path).unwrap(), "sou", "the config stays");
 }
 
 // TRUST-2, FAIL-6, A3R-32: a second zendo holds the config, which holds the trust records, and
@@ -661,10 +668,10 @@ fn the_held_config_is_named_before_the_trust_question() {
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
     let locks = path.with_file_name("locks");
-    std::fs::write(&path, "").unwrap();
-    let held = crate::atomic::lock(&locks, &path).unwrap();
-    std::fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
-    std::fs::write(&path, "sou").unwrap();
+    std_fs::write(&path, "").unwrap();
+    let held = atomic::lock(&locks, &path).unwrap();
+    std_fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
+    std_fs::write(&path, "sou").unwrap();
     let _ = UserConfig::read_in(&locks, &path);
     let (_, said) = run(&path, &main, false, Some("n\n"));
     drop(held);
@@ -683,10 +690,10 @@ fn with_no_terminal_the_error_names_the_held_config() {
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
     let locks = path.with_file_name("locks");
-    std::fs::write(&path, "").unwrap();
-    let held = crate::atomic::lock(&locks, &path).unwrap();
-    std::fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
-    std::fs::write(&path, "sou").unwrap();
+    std_fs::write(&path, "").unwrap();
+    let held = atomic::lock(&locks, &path).unwrap();
+    std_fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
+    std_fs::write(&path, "sou").unwrap();
     let _ = UserConfig::read_in(&locks, &path);
     let (stopped, _) = run(&path, &main, false, None);
     let (checked, _) = run(&path, &main, true, None);

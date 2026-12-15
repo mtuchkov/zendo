@@ -1,6 +1,7 @@
 //! Folding: one folder or main material, all of them, and the folders above a file. Every folder
 //! and main material starts closed (FILES-56).
-use super::*;
+use super::{BTreeSet, Path, PathBuf, Tree, section_id};
+use std::ops::Deref;
 
 impl Tree {
     /// Open every folder on the way to `rel` and select it.
@@ -52,7 +53,7 @@ pub struct Opened {
     rev: u64,
 }
 
-impl std::ops::Deref for Opened {
+impl Deref for Opened {
     type Target = BTreeSet<PathBuf>;
 
     fn deref(&self) -> &BTreeSet<PathBuf> {

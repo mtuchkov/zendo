@@ -5,6 +5,9 @@ use super::envrc::{read_envrc, stopped_problem};
 use super::UserConfig;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use crate::repo;
+use std::fs;
+use std::io::ErrorKind;
 
 /// The option of Node.js that makes it use the CA certificates of the system.
 pub const SYSTEM_CA: &str = "--use-system-ca";
@@ -88,14 +91,14 @@ pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, set: Optio
 
 /// The variables of the file `.envrc` at `path`, and what zendo says about the file (ENV-7).
 fn envrc(path: &Path, env: &dyn Fn(&str) -> Option<String>) -> (BTreeMap<String, String>, Vec<String>) {
-    match std::fs::read_to_string(path) {
+    match fs::read_to_string(path) {
         Ok(text) => {
             // `$PWD` is the folder of the file, as when a shell runs the file there (ENV-8).
             let folder = path.parent().map(|p| p.display().to_string());
             let (vars, stopped) = read_envrc(&text, &|k| if k == "PWD" { folder.clone() } else { env(k) });
             (vars, stopped_problem(path, stopped).into_iter().collect())
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Default::default(),
+        Err(e) if e.kind() == ErrorKind::NotFound => Default::default(),
         Err(e) => (BTreeMap::new(), vec![format!("cannot read {}: {e}", path.display())]),
     }
 }
@@ -122,13 +125,13 @@ pub fn main_checkout(dir: &Path) -> Option<PathBuf> {
 
 /// The root of the checkout that holds `dir`, and the root of its main checkout.
 pub(super) fn checkout(dir: &Path) -> Option<(PathBuf, PathBuf)> {
-    checkout_within(dir, &crate::repo::Limits::from_env())
+    checkout_within(dir, &repo::Limits::from_env())
 }
 
 /// `checkout` within the limits of the search for a repository (ZENDO-9).
-pub(super) fn checkout_within(dir: &Path, limits: &crate::repo::Limits) -> Option<(PathBuf, PathBuf)> {
-    let root = crate::repo::root_within(dir, limits)?;
-    let root = std::fs::canonicalize(&root).unwrap_or(root);
+pub(super) fn checkout_within(dir: &Path, limits: &repo::Limits) -> Option<(PathBuf, PathBuf)> {
+    let root = repo::root_within(dir, limits)?;
+    let root = fs::canonicalize(&root).unwrap_or(root);
     let main = common_dir(&root).filter(|c| c.file_name().is_some_and(|n| n == ".git")).and_then(|c| c.parent().map(Path::to_path_buf));
     let main = main.unwrap_or_else(|| root.clone());
     Some((root, main))
@@ -137,10 +140,10 @@ pub(super) fn checkout_within(dir: &Path, limits: &crate::repo::Limits) -> Optio
 /// The folder of git that the worktree at `root` shares with the main checkout: its `.git` file
 /// names the folder of the worktree, and the file `commondir` there names the common folder.
 fn common_dir(root: &Path) -> Option<PathBuf> {
-    let text = std::fs::read_to_string(root.join(".git")).ok()?;
+    let text = fs::read_to_string(root.join(".git")).ok()?;
     let own = root.join(text.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim());
-    let common = std::fs::read_to_string(own.join("commondir")).ok()?;
-    std::fs::canonicalize(own.join(common.trim())).ok()
+    let common = fs::read_to_string(own.join("commondir")).ok()?;
+    fs::canonicalize(own.join(common.trim())).ok()
 }
 
 /// The profile of the agents: the one of `--profile`, else the one that `[profile_dirs]` maps to
@@ -165,7 +168,7 @@ pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Pa
 /// as in `trust::run_env` (PROFILE-2, PROFILE-3). It needs no trust: it reads no file of the
 /// folder.
 pub fn profile_of(cfg: &UserConfig, flag: Option<&str>, dir: &Path, home: &Path, config: &Path) -> Result<Option<String>, String> {
-    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let dir = real(dir);
     let at = checkout(&dir).map_or(dir, |(_, main)| main);
     select_profile(cfg, flag, &at, &real(home), config)
@@ -187,7 +190,7 @@ pub fn init_env(cfg: &UserConfig, flag: Option<&str>, dir: &Path, home: &Path, c
 fn nearest(dirs: &BTreeMap<String, String>, at: &Path, home: &Path) -> Option<String> {
     let holds = |(dir, p): (&String, &String)| {
         let dir = expand(dir, home);
-        let dir = std::fs::canonicalize(&dir).unwrap_or(dir);
+        let dir = fs::canonicalize(&dir).unwrap_or(dir);
         at.starts_with(&dir).then(|| (dir.components().count(), p.clone()))
     };
     dirs.iter().filter_map(holds).max_by_key(|(depth, _)| *depth).map(|(_, p)| p)

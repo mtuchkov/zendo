@@ -1,16 +1,17 @@
-use super::*;
+use super::{LineIndex, SCAN_BUFFER, index_file};
 use crate::test_folder;
+use std::fs;
 
 // A6b draft (windows): one streaming scan of a file gives the index of its text, also when a
 // line crosses the buffer of the scan.
 #[test]
 fn the_scan_indexes_the_file() {
     let folder = test_folder::temp("zendo-line-scan");
-    std::fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).unwrap();
     let path = folder.join("note.md");
     let line = format!("{}\r\n", "x".repeat(SCAN_BUFFER / 3));
     let text = line.repeat(10) + "end";
-    std::fs::write(&path, &text).unwrap();
+    fs::write(&path, &text).unwrap();
     let index = index_file(&path).unwrap();
     let mut expected = LineIndex::default();
     expected.push(text.as_bytes());

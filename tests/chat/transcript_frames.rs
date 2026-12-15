@@ -2,17 +2,23 @@
 //! reads of the transcript, so a click after a frame takes the row that the frame showed
 //! (PANES-46), also while the counts of the rows of a long thread are guesses.
 use crate::common;
-use common::*;
+use common::{app, draw, rekey, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::agent::Event;
-use zendo::core::app::{At, Item, Msg, ViewMsg};
+use zendo::core::app::{At, Focus, Item, Msg, ViewMsg, info};
 use zendo::keys::Pane;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, clock};
 use zendo::text::select::Region;
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use std::fs;
+use std::path::PathBuf;
+use std::time::Instant;
+use zendo::core::{agent, transcript};
 
-fn rows(buf: &ratatui::buffer::Buffer, w: u16, h: u16) -> Vec<String> {
+fn rows(buf: &Buffer, w: u16, h: u16) -> Vec<String> {
     (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
 }
 
@@ -29,21 +35,21 @@ fn long_text(i: usize) -> String {
 
 /// An app with the chat open and a thread of `n` items. The folder of an interrupted earlier run
 /// goes first (`repo`).
-fn chat(name: &str, n: usize) -> (std::path::PathBuf, App) {
+fn chat(name: &str, n: usize) -> (PathBuf, App) {
     let doc: String = (0..400).map(|i| format!("line {i} of the note {}\n\n", "text ".repeat(i % 30))).collect();
     let root = repo(name, &[("docs/notes/2026-11-18-n.md", &format!("# N\n\n{doc}"))]);
     let mut a = app(&root);
-    a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Show));
-    let k = zendo::core::app::info::key(&a);
-    (0..n).for_each(|i| a.transcript(zendo::core::transcript::Msg::Item { key: k.clone(), item: if i % 2 == 0 { Item::User(format!("question {i}")) } else { Item::Agent(long_text(i)) }, now: std::time::Instant::now() }));
+    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    let k = info::key(&a);
+    (0..n).for_each(|i| a.transcript(transcript::Msg::Item { key: k.clone(), item: if i % 2 == 0 { Item::User(format!("question {i}")) } else { Item::Agent(long_text(i)) }, now: Instant::now() }));
     (root, a)
 }
 
-fn body_of(a: &App) -> ratatui::layout::Rect {
+fn body_of(a: &App) -> Rect {
     a.screen().regions().iter().find(|(r, _)| *r == Region::Panel).map(|(_, r)| *r).expect("the transcript is on the screen")
 }
 
-fn body_rows(screen: &[String], b: ratatui::layout::Rect) -> Vec<String> {
+fn body_rows(screen: &[String], b: Rect) -> Vec<String> {
     screen[b.y as usize..b.bottom() as usize].iter().map(|r| r.chars().skip(b.x as usize).take(b.width as usize).collect::<String>().trim_end().to_string()).collect()
 }
 
@@ -57,11 +63,11 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
     let (root, mut a) = chat("r2b-click", 2);
     let _ = draw(&mut a, 140, 40);
     // A thread that comes back from the agent: its items come in a burst, with no fit between.
-    let key = zendo::core::app::info::key(&a);
-    let at = zendo::runtime::clock::now();
+    let key = info::key(&a);
+    let at = clock::now();
     (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
     let _ = draw(&mut a, 140, 40);
-    a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
+    a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
     let mut wrong = Vec::new();
     for round in 0..12 {
         let screen = draw(&mut a, 140, 40);
@@ -72,7 +78,7 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
         {
             // The loop draws again with no message (VIEW-10): a frame of an animation.
             let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
-            let at = zendo::runtime::clock::now();
+            let at = clock::now();
             term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
         }
         a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
@@ -88,7 +94,7 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
         let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
         a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     assert!(wrong.is_empty(), "{} of 12 clicks:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -102,7 +108,7 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
     let _ = draw(&mut a, 140, 40);
     // The user makes the terminal wider: the chat pane has a new width.
     let _ = draw(&mut a, W2, 40);
-    a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
+    a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
     let mut wrong = Vec::new();
     for round in 0..12 {
         let screen = draw(&mut a, W2, 40);
@@ -113,7 +119,7 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
         {
             // The loop draws again with no message (VIEW-10): a frame of an animation.
             let mut term = Terminal::new(TestBackend::new(W2, 40)).unwrap();
-            let at = zendo::runtime::clock::now();
+            let at = clock::now();
             term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
         }
         a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
@@ -129,7 +135,7 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
         let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
         a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     assert!(wrong.is_empty(), "{} of 12 clicks:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -139,14 +145,14 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
 fn a_frame_leaves_the_rows_of_the_transcript_of_the_model() {
     let (root, mut a) = chat("r2b-frame", 2);
     let _ = draw(&mut a, 140, 40);
-    let key = zendo::core::app::info::key(&a);
-    let at = zendo::runtime::clock::now();
+    let key = info::key(&a);
+    let at = clock::now();
     (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
     a.send_at(Msg::Tick, at);
     let before = a.agent.view().rows(a.agent.threads()).len();
     let _ = loop_draw(&mut a, at, 140, 40);
     let after_one = a.agent.view().rows(a.agent.threads()).len();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     assert_eq!(before, after_one, "the rows of the transcript in the model before and after one frame");
 }
 
@@ -159,12 +165,12 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
     let (root, mut a) = chat("frames-drag", 600);
     let _ = draw(&mut a, 140, 40);
     let _ = draw(&mut a, W2, 40);
-    a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Scroll { up: true, n: 3000 }));
-    let key = zendo::core::app::info::key(&a);
+    a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 3000 }));
+    let key = info::key(&a);
     let mut wrong = Vec::new();
     for round in 0..6 {
         let _ = draw(&mut a, W2, 40);
-        let at = zendo::runtime::clock::now();
+        let at = clock::now();
         (0..3).for_each(|i| a.send_at(Msg::Agent(Event::Text { key: key.clone(), text: format!("\n\nstreamed {round} {i} {}", "more ".repeat(30)) }), at));
         let b = body_of(&a);
         let rows = body_rows(&loop_draw(&mut a, at, W2, 40), b);
@@ -183,7 +189,7 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
         let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
         a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     assert!(wrong.is_empty(), "{} of 6 drags:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -199,15 +205,15 @@ fn act(a: &mut App, pane: Pane, name: &str) {
 async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     let root = repo("transcript-frames-tree-key", &[("docs/notes/2026-11-18-n.md", "# N\n\ntext\n")]);
     let mut a = app(&root);
-    a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Show));
-    a.focus_on(zendo::core::app::Focus::Claude);
+    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.focus_on(Focus::Claude);
     draw(&mut a, 160, 40);
-    let key = zendo::core::app::info::key(&a);
-    let at = zendo::runtime::clock::now();
+    let key = info::key(&a);
+    let at = clock::now();
     let text = |i: usize| (0..3 + i % 7).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n");
     (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { text(i) } }), at));
     draw(&mut a, 160, 40);
-    a.on_key(KeyEvent::new(ratatui::crossterm::event::KeyCode::Tab, KeyModifiers::NONE));
+    a.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     (0..8).for_each(|_| act(&mut a, Pane::Transcript, "page_up"));
     act(&mut a, Pane::Transcript, "select");
     (0..3).for_each(|_| act(&mut a, Pane::Transcript, "up"));
@@ -218,7 +224,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     let before = cursor(&a);
     let len = a.agent.view().rows(a.agent.threads()).len();
     act(&mut a, Pane::Global, "toggle_tree");
-    assert!(a.agent.view().transcript().on() && a.focus == zendo::core::app::Focus::Tree);
+    assert!(a.agent.view().transcript().on() && a.focus == Focus::Tree);
     let mut moved = Vec::new();
     for cycle in 0..60 {
         a.send(Msg::Tick);
@@ -231,7 +237,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
         }
     }
     let now = a.agent.view().rows(a.agent.threads()).len();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     assert!(len != now, "the counts arrived: {len} rows, then {now}");
     assert!(moved.is_empty(), "the cursor was on {before:?}\n{}", moved.iter().take(3).cloned().collect::<Vec<_>>().join("\n"));
 }

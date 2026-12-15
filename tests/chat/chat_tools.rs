@@ -1,13 +1,17 @@
 //! The chat tools under the chat input (docs/zendo/chat-tools.md).
 
 use crate::common;
-use common::*;
+use common::{app, key, repo, select_open_document, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use std::fs;
 use std::path::Path;
-use zendo::core::app::{CHAT_KEY, Focus, Item};
+use zendo::core::app::{CHAT_KEY, Focus, Item, files as app_files, info};
+use zendo::core::library;
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
@@ -94,7 +98,7 @@ async fn ask(a: &mut App, q: &str) -> String {
 }
 
 fn input(a: &App) -> String {
-    zendo::core::app::info::composer(a).input().text()
+    info::composer(a).input().text()
 }
 
 // TOOLS-1 to TOOLS-5: the tool `open document` is under the chat input and off; the question goes
@@ -124,7 +128,7 @@ async fn the_open_document_is_off_until_the_user_selects_it() {
     assert!(tool_line(&mut a).contains("[x] open document"));
     let answer = ask(&mut a, "and now").await;
     assert!(answer.contains("file link"), "{answer}");
-    std::fs::write(root.join(A), "# A\n\na longer text now\n").unwrap();
+    fs::write(root.join(A), "# A\n\na longer text now\n").unwrap();
     // The next look at the disk brings the new text; zendo looks once a second.
     a.look();
     assert!(
@@ -148,7 +152,7 @@ async fn the_open_document_is_off_until_the_user_selects_it() {
         !tool_line(&mut a).contains("open document"),
         "no tools for a slash command"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-4, TOOLS-6 to TOOLS-8, TOOLS-10: `down` on the last row goes to the tools, after the
@@ -209,7 +213,7 @@ async fn the_keys_move_between_the_input_and_the_tools() {
         1,
         "nothing was sent"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-4, PANES-46: a click on the tool turns it on and keeps the cursor on the tools; a click in
@@ -240,7 +244,7 @@ async fn a_click_in_the_input_takes_the_cursor_off_the_tools() {
         "the keys type in the input again: {}",
         input(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-15: the chat tools belong to the chat input of their agent session: the choice of the open
@@ -270,7 +274,7 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
         "the keys type in the input of the other session"
     );
     key(&mut a, KeyCode::Enter);
-    let k = zendo::core::app::info::key(&a);
+    let k = info::key(&a);
     until(&mut a, "the end of the turn with an answer", |a| {
         a.agent.threads().get(&k).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
@@ -305,7 +309,7 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
         tool_line(&mut a).contains("[ ] open document"),
         "and its cursor on the tools"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-5, TOOLS-16: the tool is about the document of the note pane, what the user sees when the
@@ -316,10 +320,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     let root = repo("tools-follow", &files());
     let mut a = chat(&root);
     select_open_document(&mut a);
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(
-        KeyCode::Char('n'),
-        KeyModifiers::ALT,
-    ));
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     typ(&mut a, "A new note.");
     assert!(
         tool_line(&mut a).contains("[x] open document"),
@@ -332,7 +333,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
         tool_line(&mut a).contains("[x] open document"),
         "back from the float: the choice is there"
     );
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some(A.into()),
         what: 'r',
         works: false,
@@ -358,7 +359,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
         answer.contains("file link") && answer.contains("c.md"),
         "the document goes under its new name: {answer}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-5: a rename of the folder of the selected document keeps the choice.
@@ -370,7 +371,7 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     select_open_document(&mut a);
-    a.files(zendo::core::library::Msg::FileAct {
+    a.files(library::Msg::FileAct {
         rel: Some("docs/f".into()),
         what: 'r',
         works: false,
@@ -391,7 +392,7 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
         tool_line(&mut a).contains("[x] open document"),
         "the folder rename keeps the choice"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TOOLS-5: a new note of the note pane keeps its choice when its first save gives it a file.
@@ -400,7 +401,7 @@ async fn a_new_note_keeps_its_choice_after_its_first_save() {
     let root = repo("tools-new-note", &files());
     let mut a = chat(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| app_files::start_write(app, cmds, true));
     typ(&mut a, "A new idea");
     select_open_document(&mut a);
     a.save();
@@ -411,5 +412,5 @@ async fn a_new_note_keeps_its_choice_after_its_first_save() {
         tool_line(&mut a).contains("[x] open document"),
         "the first save keeps the choice"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

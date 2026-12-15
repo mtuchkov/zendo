@@ -1,10 +1,16 @@
-use super::*;
+use super::{AgentMsg, App, Question, Then, close_fork, ids, io, open_tab, session_key, sides_msg};
+use crate::core::app::cmd::Cmd;
+use crate::core::app::msg::Msg;
+use crate::core::app::new::tests;
+use crate::core::app::{ALL_KEY, ComposerMsg, chat, step};
 use crate::core::side_chats::{Cmd as ForkCmd, Msg as SidesMsg, Told};
+use crate::core::{agent, side_chats};
+use crate::testing;
 
 /// The ticket of the question for the number of a fork of agent session 0 among `cmds`.
 fn number_asked(cmds: &[Cmd]) -> Option<u64> {
     cmds.iter().find_map(|c| match c {
-        Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Number {
+        Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Number {
             parent: 0,
             start: 0,
             ticket,
@@ -27,24 +33,23 @@ fn number_told(n: usize, ticket: u64) -> Msg {
 // that waits opens it once.
 #[test]
 fn a_fork_opens_only_at_the_answer_that_waits() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let q = Question {
         shown: "/fork go on".into(),
         text: "/fork go on".into(),
         ..Question::default()
     };
-    let (_, cmds) =
-        crate::core::app::step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let (_, cmds) = step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
     let ticket = number_asked(&cmds).unwrap_or_else(|| {
         panic!("the number of the fork is asked through the agent group: {cmds:?}")
     });
-    let at = crate::testing::now();
-    crate::core::app::step::update(&mut app, number_told(3, ticket + 1), at);
+    let at = testing::now();
+    step::update(&mut app, number_told(3, ticket + 1), at);
     assert!(
         app.agent.sides().of(0).is_empty(),
         "an answer that no fork waits for opens none"
     );
-    crate::core::app::step::update(&mut app, number_told(3, ticket), at);
+    step::update(&mut app, number_told(3, ticket), at);
     let forks: Vec<String> = app
         .agent
         .sides()
@@ -54,17 +59,17 @@ fn a_fork_opens_only_at_the_answer_that_waits() {
         .collect();
     assert_eq!(
         forks,
-        [crate::core::side_chats::fork_key(ids::fork(0, 3))],
+        [side_chats::fork_key(ids::fork(0, 3))],
         "the fork that waited opens with its number"
     );
-    crate::core::app::step::update(&mut app, number_told(4, ticket), at);
+    step::update(&mut app, number_told(4, ticket), at);
     assert_eq!(app.agent.sides().of(0).len(), 1, "the answer goes on once");
 }
 
 /// The fork `0-1` of agent session 0 as a tab that shows; its key.
 fn fork_tab(app: &mut App) -> String {
     let id = ids::fork(0, 1);
-    crate::core::app::step::run(app, |app, cmds| {
+    step::run(app, |app, cmds| {
         sides_msg(
             app,
             cmds,
@@ -75,25 +80,23 @@ fn fork_tab(app: &mut App) -> String {
             },
         )
     });
-    crate::core::side_chats::fork_key(id)
+    side_chats::fork_key(id)
 }
 
 /// The ticket of the look at the checkouts among `cmds`.
 fn dirty_asked(cmds: &[Cmd]) -> Option<u64> {
     cmds.iter().find_map(|c| match c {
-        Cmd::AgentGroup(crate::core::agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) => {
-            Some(*ticket)
-        }
+        Cmd::AgentGroup(agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) => Some(*ticket),
         _ => None,
     })
 }
 
 /// The answer `told` of the runtime about the checkouts, as the runtime gives it (COMP-6).
 fn told(app: &mut App, told: Told) {
-    crate::core::app::step::update(
+    step::update(
         app,
         Msg::AgentGroup(AgentMsg::Sides(SidesMsg::Told(told))),
-        crate::testing::now(),
+        testing::now(),
     );
 }
 
@@ -101,10 +104,10 @@ fn told(app: &mut App, told: Told) {
 // another ticket, a failed look, and a late answer after the action went on close no fork.
 #[test]
 fn a_fork_closes_only_at_the_look_that_waits() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let key = fork_tab(&mut app);
     let open = |app: &App| app.agent.sides().of(0).len();
-    let (_, cmds) = crate::core::app::step::run(&mut app, |app, cmds| close_fork(app, cmds, &key));
+    let (_, cmds) = step::run(&mut app, |app, cmds| close_fork(app, cmds, &key));
     let ticket = dirty_asked(&cmds)
         .unwrap_or_else(|| panic!("the close looks at the checkout first: {cmds:?}"));
     told(
@@ -140,7 +143,7 @@ fn a_fork_closes_only_at_the_look_that_waits() {
         1,
         "a second answer to the same look closes nothing"
     );
-    let (_, cmds) = crate::core::app::step::run(&mut app, |app, cmds| close_fork(app, cmds, &key));
+    let (_, cmds) = step::run(&mut app, |app, cmds| close_fork(app, cmds, &key));
     let ticket = dirty_asked(&cmds).expect("the second close looks at the checkout");
     told(&mut app, Told::Failed { ticket });
     told(
@@ -163,14 +166,13 @@ fn typed(app: &App) -> String {
 // that waited for the look at the checkout.
 #[test]
 fn a_failed_question_gives_the_typed_text_back() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let q = Question {
         shown: "/fork go on".into(),
         text: "/fork go on".into(),
         ..Question::default()
     };
-    let (_, cmds) =
-        crate::core::app::step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let (_, cmds) = step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
     let ticket = number_asked(&cmds).expect("the number of the fork is asked");
     told(&mut app, Told::Failed { ticket });
     assert_eq!(
@@ -178,8 +180,8 @@ fn a_failed_question_gives_the_typed_text_back() {
         "/fork go on",
         "the fork goes back into the input"
     );
-    let (_, _) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeText)
+    let (_, _) = step::run(&mut app, |app, cmds| {
+        chat::input(app, cmds, ComposerMsg::TakeText)
     });
     let q = Question {
         shown: "/new x".into(),
@@ -192,8 +194,7 @@ fn a_failed_question_gives_the_typed_text_back() {
         q,
         scope: ALL_KEY.into(),
     };
-    let (_, cmds) =
-        crate::core::app::step::run(&mut app, |app, cmds| io::confirm_dirty(app, cmds, then));
+    let (_, cmds) = step::run(&mut app, |app, cmds| io::confirm_dirty(app, cmds, then));
     let ticket = dirty_asked(&cmds)
         .unwrap_or_else(|| panic!("the new thread looks at the checkout: {cmds:?}"));
     told(&mut app, Told::Failed { ticket });

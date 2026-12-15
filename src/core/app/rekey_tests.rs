@@ -1,6 +1,14 @@
 //! The change of a key in the root: what the root adds to the commands of the component.
-use super::*;
+use super::{App, Cmd, KeyEvent, RekeyMsg};
+use crate::agent::api::Api;
+use crate::core::app::msg::Msg;
+use crate::core::app::new::tests;
+use crate::core::app::{fit, step};
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
+use crate::keys::Pane;
+use crate::{keys, testing};
+use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::KeyModifiers;
 
 fn key(code: KeyCode, mods: KeyModifiers) -> Msg {
     Msg::Key(KeyEvent::new(code, mods))
@@ -10,32 +18,28 @@ fn key(code: KeyCode, mods: KeyModifiers) -> Msg {
 // reads; a question to the light model carries none.
 #[test]
 fn only_a_write_of_the_keys_carries_the_layers() {
-    let at = crate::testing::now();
+    let at = testing::now();
     let mut app = App {
-        keys: crate::keys::Keymap::defaults(),
-        ..crate::core::app::new::tests::app()
+        keys: keys::Keymap::defaults(),
+        ..tests::app()
     };
-    let api = crate::agent::api::Api {
+    let api = Api {
         path: "claude".into(),
         model: "haiku".into(),
         effort: None,
         env: Default::default(),
     };
-    crate::core::app::step::update(&mut app, Msg::Rekey(RekeyMsg::Api(Some(api))), at);
+    step::update(&mut app, Msg::Rekey(RekeyMsg::Api(Some(api))), at);
     let target = KeyTarget {
-        pane: crate::keys::Pane::Global,
+        pane: Pane::Global,
         action: "toggle_tree",
-        key: crate::keys::KeySeq::parse("alt-b").expect("a key"),
+        key: keys::KeySeq::parse("alt-b").expect("a key"),
     };
-    let active = crate::core::app::fit::active(&app);
+    let active = fit::active(&app);
     for _ in 0..2 {
-        crate::core::app::step::update(
-            &mut app,
-            Msg::Rekey(RekeyMsg::Click { target, active }),
-            at,
-        );
+        step::update(&mut app, Msg::Rekey(RekeyMsg::Click { target, active }), at);
     }
-    let cmds = crate::core::app::step::update(&mut app, key(KeyCode::Tab, KeyModifiers::NONE), at);
+    let cmds = step::update(&mut app, key(KeyCode::Tab, KeyModifiers::NONE), at);
     let asks: Vec<&Option<_>> = cmds
         .iter()
         .filter_map(|c| {
@@ -51,8 +55,7 @@ fn only_a_write_of_the_keys_carries_the_layers() {
         })
         .collect();
     assert_eq!(asks, [&None], "{cmds:?}");
-    let cmds =
-        crate::core::app::step::update(&mut app, key(KeyCode::Char('t'), KeyModifiers::ALT), at);
+    let cmds = step::update(&mut app, key(KeyCode::Char('t'), KeyModifiers::ALT), at);
     let writes: Vec<&Option<_>> = cmds
         .iter()
         .filter_map(|c| {

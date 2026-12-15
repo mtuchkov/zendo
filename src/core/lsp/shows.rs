@@ -1,7 +1,7 @@
 //! What the servers show and when they need the time: the right end of the tab row (NAV-4,
 //! LSP-16), the server in its first indexing that the list of the Symbols tab names (NAV-35), and
 //! the time of the next timed change.
-use super::*;
+use super::{Duration, IDLE, Instant, Key, Language, Lsp, MEASURE_EVERY, Path, State};
 
 /// What the screen draws of the servers (VIEW-1).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

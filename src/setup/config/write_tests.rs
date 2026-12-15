@@ -1,5 +1,6 @@
-use super::*;
+use super::{UserConfig, changes, copy, edit_bytes, same};
 use crate::setup::config::read::read_text;
+use crate::lsp;
 
 /// The file `text` after `change` of its settings.
 fn save(text: &str, change: impl FnOnce(&mut UserConfig)) -> String {
@@ -267,7 +268,7 @@ fn settings_with_no_toml_form_are_an_error() {
     let old = UserConfig::default();
     let mut new = UserConfig::default();
     let options = serde_json::json!({"x": null}).as_object().cloned();
-    new.lsp.insert("rust".into(), crate::lsp::Entry { options, ..Default::default() });
+    new.lsp.insert("rust".into(), lsp::Entry { options, ..Default::default() });
     let err = edit_bytes(b"sound = true\n", &old, &new).expect_err("no TOML form");
     assert!(err.starts_with("the settings have no TOML form"), "{err}");
 }

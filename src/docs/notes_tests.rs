@@ -1,8 +1,10 @@
-use super::*;
+use super::{Note, Path, PathBuf, Store, bytes_read, fs, hash_text, slug, strip_date, tags_in, title_of};
+use crate::runtime::test_folder;
+use std::env;
 
 #[test]
 fn a_missing_notes_folder_is_not_created_on_load() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-notes-missing-{}", crate::runtime::test_folder::tag())));
+    let root = test_folder::own(env::temp_dir().join(format!("zendo-notes-missing-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     let store = Store::new(root.clone(), root.join("docs/notes"));

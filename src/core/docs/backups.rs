@@ -9,10 +9,12 @@ use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
 use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
 use crate::core::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
 use std::path::PathBuf;
+use crate::core::{editor, shared as core_shared};
+use crate::text::{merge3, shared as text_shared};
 
 /// A message of the backups; what they tell goes on in the docs group. The parent calls these
 /// functions of its own module; no code outside it reaches the children this way (COMP-11).
-pub(super) fn conflicts_msg(docs: &mut Docs, msg: ConflictsMsg, at: crate::core::shared::At) -> Vec<Out> {
+pub(super) fn conflicts_msg(docs: &mut Docs, msg: ConflictsMsg, at: core_shared::At) -> Vec<Out> {
     docs.conflicts_msg(msg, at)
 }
 
@@ -28,12 +30,12 @@ pub(super) fn keep_both(docs: &mut Docs, path: PathBuf, own: String) -> Vec<Out>
 
 impl Docs {
     /// A message of the backups; what they tell goes on here.
-    fn conflicts_msg(&mut self, msg: ConflictsMsg, at: crate::core::shared::At) -> Vec<Out> {
+    fn conflicts_msg(&mut self, msg: ConflictsMsg, at: core_shared::At) -> Vec<Out> {
         let outs = self.conflicts.update(msg);
         outs.into_iter().flat_map(|out| self.conflict_said(out, at)).collect()
     }
 
-    fn conflict_said(&mut self, out: ConflictsOut, at: crate::core::shared::At) -> Vec<Out> {
+    fn conflict_said(&mut self, out: ConflictsOut, at: core_shared::At) -> Vec<Out> {
         match out {
             ConflictsOut::Ask(r) => vec![Out::Do(Cmd::Conflicts(r))],
             ConflictsOut::Explain { ticket, prompt } => vec![Out::Explain { ticket, prompt }],
@@ -41,13 +43,13 @@ impl Docs {
                 self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: None });
                 // A text of zendo that waits and that no file holds is not saved (WRITE-3, S74-20).
                 if self.writes.text_of(&path).is_some_and(|(_, latest)| self.conflicts.text_of_zendo(&path) != Some(latest)) {
-                    crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
+                    editor::update(&mut self.writer, editor::Msg::NotWritten(path));
                 }
                 Vec::new()
             }
             ConflictsOut::Flash(text) => vec![Out::Library(LibraryOut::Flash(text))],
             ConflictsOut::Unsaved(path) => {
-                crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
+                editor::update(&mut self.writer, editor::Msg::NotWritten(path));
                 Vec::new()
             }
             ConflictsOut::Done { path, side, versions, apart: true, .. } => {
@@ -66,7 +68,7 @@ impl Docs {
     /// The choice of a backup that was there is on the disk (`chosen`: what the file holds); the
     /// text of zendo, which waited apart, goes into a new backup now, with its question, unless
     /// the file holds it (S74-14).
-    fn apart(&mut self, path: PathBuf, chosen: Option<String>, at: crate::core::shared::At) -> Vec<Out> {
+    fn apart(&mut self, path: PathBuf, chosen: Option<String>, at: core_shared::At) -> Vec<Out> {
         if let Some(chosen) = &chosen {
             self.library.update(LibraryMsg::HasText { path: path.clone(), body: chosen.as_str().into() }, at);
         }
@@ -86,7 +88,7 @@ impl Docs {
     /// The backup of `path` went with no choice of this zendo: no choice of the text of zendo. The
     /// text that waits goes on no known base, so the runtime answers with the file, and a change
     /// that meets it is a new conflict (S74-2); with no text that waits, the file is read again.
-    fn went(&mut self, path: PathBuf, at: crate::core::shared::At) -> Vec<Out> {
+    fn went(&mut self, path: PathBuf, at: core_shared::At) -> Vec<Out> {
         let outs = self.writes_update(WritesMsg::Unknown(path.clone()));
         match outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None }) {
             Some((body, base)) => vec![super::loads::write(self, path, body, (base, false, false))],
@@ -98,7 +100,7 @@ impl Docs {
     /// text that waits stays (S74-3): it goes on that file when it was made on it, or with its
     /// edits moved onto it; edits that meet the chosen version are a new conflict. `zendo`: the
     /// text of zendo in the backup, which the text that waits was made on; else the file.
-    fn chosen(&mut self, path: PathBuf, chosen: Option<String>, zendo: Option<String>, at: crate::core::shared::At) -> Vec<Out> {
+    fn chosen(&mut self, path: PathBuf, chosen: Option<String>, zendo: Option<String>, at: core_shared::At) -> Vec<Out> {
         let waits = self.writes.text_of(&path).map(|(disk, latest)| (disk.map(str::to_string), latest.to_string()));
         // The words that the editor has and the autosave did not ask to write yet wait too (S74-17).
         let body = |text: &str| format!("{}\n", text.trim_end());
@@ -119,7 +121,7 @@ impl Docs {
             return self.write_on(path, latest, chosen, at);
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match base.and_then(|base| crate::text::merge3::merge3(&base, &latest, &chosen)) {
+        match base.and_then(|base| merge3::merge3(&base, &latest, &chosen)) {
             Some(merged) => {
                 let mut said = self.take(path.clone(), merged.clone(), at);
                 said.extend(self.write_on(path, merged, chosen, at));
@@ -136,28 +138,28 @@ impl Docs {
     }
 
     /// The editors and the library take `text` as the text of the document.
-    fn take(&mut self, path: PathBuf, text: String, at: crate::core::shared::At) -> Vec<Out> {
+    fn take(&mut self, path: PathBuf, text: String, at: core_shared::At) -> Vec<Out> {
         let own = text.trim_end_matches('\n').to_string();
-        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Take { path: path.clone(), text: own });
+        editor::update(&mut self.writer, editor::Msg::Take { path: path.clone(), text: own });
         self.library.update(LibraryMsg::HasText { path, body: text.into() }, at);
         Vec::new()
     }
 
     /// Write `body` on the file that holds `base`.
-    fn write_on(&mut self, path: PathBuf, body: String, base: String, at: crate::core::shared::At) -> Vec<Out> {
+    fn write_on(&mut self, path: PathBuf, body: String, base: String, at: core_shared::At) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: Some(base.clone()), write: true, text: Some(body.clone()) });
-        let body = crate::text::shared::Shared::from(body);
+        let body = text_shared::Shared::from(body);
         self.library.update(LibraryMsg::HasText { path: path.clone(), body: body.clone() }, at);
         vec![super::loads::write(self, path, body, (Some(base.into()), false, false))]
     }
 
     /// The user kept a file with no text: the text that waits stays in the editor, not saved.
-    fn no_text_chosen(&mut self, path: PathBuf, waited: bool, at: crate::core::shared::At) -> Vec<Out> {
+    fn no_text_chosen(&mut self, path: PathBuf, waited: bool, at: core_shared::At) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
         let mut told: Vec<Out> = self.library.update(LibraryMsg::Reload, at).into_iter().flat_map(|effect| said(self, effect)).collect();
         if waited {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
+            editor::update(&mut self.writer, editor::Msg::NotWritten(path));
             told.push(Out::Library(LibraryOut::Flash(format!("{name}: the version that stays has no text: the text of zendo is only in the editor, not saved"))));
         }
         told
@@ -171,10 +173,10 @@ impl Docs {
         let changes: Vec<_> = docs.filter_map(|path| self.library.text_of(&path).map(|text| (path, text))).collect();
         let mut said = Vec::new();
         for (path, text) in changes {
-            let meets = self.writer.unsaved_of(&path).filter(|(saved, own)| crate::text::merge3::meet(saved, own, &text));
+            let meets = self.writer.unsaved_of(&path).filter(|(saved, own)| merge3::meet(saved, own, &text));
             match meets {
                 Some((_, own)) => said.extend(self.keep_both(path, format!("{}\n", own.trim_end()), false)),
-                None => drop(crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path, text })),
+                None => drop(editor::update(&mut self.writer, editor::Msg::External { path, text })),
             }
         }
         said

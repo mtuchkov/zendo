@@ -1,9 +1,13 @@
 //! The look for the languages of a checkout (LSP-2, LSP-3, LSP-8).
-use super::*;
+use super::{Looked, Path, PathBuf, look};
+use crate::{lsp, test_folder};
+use crate::lsp::Language;
+use std::fs as std_fs;
+use std::os::unix::fs as unix_fs;
 
-fn rust(on: &[&Path], off: &[&Path]) -> crate::lsp::Language {
+fn rust(on: &[&Path], off: &[&Path]) -> Language {
     let list = |l: &[&Path]| l.iter().map(|p| p.display().to_string()).collect();
-    crate::lsp::Language {
+    Language {
         name: "rust".into(),
         command: vec!["rust-analyzer".into()],
         extensions: vec!["rs".into()],
@@ -19,19 +23,19 @@ fn rust(on: &[&Path], off: &[&Path]) -> crate::lsp::Language {
 // and the languages that the checkout has; nothing outside a repository. It makes no choice.
 #[test]
 fn the_look_gives_the_facts_of_the_choice() {
-    let dir = crate::test_folder::temp("zendo-lsp-look");
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = test_folder::temp("zendo-lsp-look");
+    let _ = std_fs::remove_dir_all(&dir);
     let repo = dir.join("repo");
     for d in [".git/objects", ".git/refs"] {
-        std::fs::create_dir_all(repo.join(d)).unwrap();
+        std_fs::create_dir_all(repo.join(d)).unwrap();
     }
-    std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    std::os::unix::fs::symlink(&repo, dir.join("link")).unwrap();
-    let real = std::fs::canonicalize(&repo).unwrap();
-    let listed = |on: Vec<PathBuf>, off: Vec<PathBuf>| vec![("rust".to_string(), crate::lsp::Listed { on, off })];
+    std_fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    unix_fs::symlink(&repo, dir.join("link")).unwrap();
+    let real = std_fs::canonicalize(&repo).unwrap();
+    let listed = |on: Vec<PathBuf>, off: Vec<PathBuf>| vec![("rust".to_string(), lsp::Listed { on, off })];
     let none = look(&repo, &[rust(&[&dir.join("link")], &[&repo])]);
     assert_eq!(none, Looked { main: Some(real.clone()), listed: listed(vec![real.clone()], vec![real.clone()]), has: Vec::new() }, "no Cargo.toml; both lists as they are");
-    std::fs::write(repo.join("Cargo.toml"), "[package]\n").unwrap();
+    std_fs::write(repo.join("Cargo.toml"), "[package]\n").unwrap();
     assert_eq!(look(&repo, &[rust(&[], &[])]), Looked { main: Some(real.clone()), listed: listed(Vec::new(), Vec::new()), has: vec!["rust".into()] }, "found, not asked");
     assert_eq!(look(&dir, &[rust(&[&dir], &[])]), Looked::default(), "no repository");
 }

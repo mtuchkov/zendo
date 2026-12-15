@@ -1,12 +1,16 @@
 //! The texts of the documents as the model knows them: what a write of zendo gave, and what a
 //! job or the screen reads without the disk.
 use super::Library;
+use crate::core::shared as core_shared;
+use crate::docs::notes;
 use crate::docs::notes::Note;
+use crate::text::shared as text_shared;
+use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 
 impl Library {
     /// The ticket of the load of the documents that waits for its answer.
-    pub fn waiting_load(&self) -> Option<crate::core::shared::Ticket> {
+    pub fn waiting_load(&self) -> Option<core_shared::Ticket> {
         self.notes.waiting()
     }
 
@@ -15,7 +19,7 @@ impl Library {
     pub(super) fn has_text(
         &mut self,
         path: PathBuf,
-        body: &crate::text::shared::Shared,
+        body: &text_shared::Shared,
         at: chrono::DateTime<chrono::Local>,
     ) {
         if !self.loads_read(&path) && !self.extra.contains(&path) {
@@ -24,9 +28,7 @@ impl Library {
         // The note of a save that the library has already, as after the write of the same save,
         // stays: its text is shared, and its hash is made once (BUDGET-1).
         if self.notes().iter().any(|n| {
-            n.path == path
-                && n.modified == at
-                && crate::text::shared::Shared::same(n.shared_body(), body)
+            n.path == path && n.modified == at && text_shared::Shared::same(n.shared_body(), body)
         }) {
             return;
         }
@@ -36,8 +38,8 @@ impl Library {
 
     /// The texts of the library that wait for a hash that nobody asked for: they count as asked
     /// now. A text that several notes share is asked once.
-    pub(super) fn hash_asks(&mut self) -> Vec<crate::text::shared::Shared> {
-        let mut asks: Vec<crate::text::shared::Shared> = Vec::new();
+    pub(super) fn hash_asks(&mut self) -> Vec<text_shared::Shared> {
+        let mut asks: Vec<text_shared::Shared> = Vec::new();
         for note in self
             .notes
             .edit()
@@ -47,7 +49,7 @@ impl Library {
             if note.ask_hash()
                 && !asks
                     .iter()
-                    .any(|a| crate::text::shared::Shared::same(a, note.shared_body()))
+                    .any(|a| text_shared::Shared::same(a, note.shared_body()))
             {
                 asks.push(note.shared_body().clone());
             }
@@ -56,7 +58,7 @@ impl Library {
     }
 
     /// The runtime made the hash `hash` of the text `body`: each note that holds that text takes it.
-    pub(super) fn hashed(&mut self, body: &crate::text::shared::Shared, hash: &str) {
+    pub(super) fn hashed(&mut self, body: &text_shared::Shared, hash: &str) {
         self.notes
             .edit()
             .iter_mut()
@@ -70,7 +72,7 @@ impl Library {
             Some(known) => *known = note,
             None => notes.push(note),
         }
-        notes.sort_by_key(|n| std::cmp::Reverse(n.modified));
+        notes.sort_by_key(|n| Reverse(n.modified));
         self.notes_changed();
     }
 
@@ -78,7 +80,7 @@ impl Library {
     pub(super) fn saved(
         &mut self,
         path: PathBuf,
-        body: &crate::text::shared::Shared,
+        body: &text_shared::Shared,
         at: chrono::DateTime<chrono::Local>,
     ) {
         self.has_text(path.clone(), body, at);
@@ -118,7 +120,7 @@ impl Library {
     }
 
     /// The whole text of the document `path`, as `body_of`, shared with no copy (BUDGET-1).
-    pub fn shared_body_of(&self, path: &Path) -> Option<&crate::text::shared::Shared> {
+    pub fn shared_body_of(&self, path: &Path) -> Option<&text_shared::Shared> {
         self.notes()
             .iter()
             .find(|n| n.path == path)
@@ -129,13 +131,13 @@ impl Library {
     /// `at`, while the key of `other` is held; its title is the one of its text, else its path.
     pub(super) fn other_version(
         &self,
-        other: crate::core::shared::Other,
+        other: core_shared::Other,
         read: Option<(String, String)>,
         at: chrono::DateTime<chrono::Local>,
-    ) -> Option<crate::docs::notes::Note> {
+    ) -> Option<Note> {
         let (doc, body) = read.filter(|_| self.peek.on() == Some(other))?;
-        let title = crate::docs::notes::title_of(&body).unwrap_or_else(|| doc.clone());
+        let title = notes::title_of(&body).unwrap_or_else(|| doc.clone());
         let path = self.store.root.join(&doc);
-        Some(crate::docs::notes::Note::new(path, title, None, at, body))
+        Some(Note::new(path, title, None, at, body))
     }
 }

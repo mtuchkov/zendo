@@ -7,7 +7,8 @@ use crate::core::shared::Latest;
 use crate::keys::{ListAct, QuestionAct};
 use crate::text::field::Typed;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 #[path = "base_pick_git.rs"]
 mod git;
@@ -35,7 +36,7 @@ pub struct BasePick {
     /// meanwhile; an older one only fetches (FILES-94).
     fetching: Vec<(PathBuf, String, u64)>,
     /// The last choice of the user for each checkout: a base, or a fetch (FILES-93, FILES-94).
-    choices: std::collections::BTreeMap<PathBuf, u64>,
+    choices: BTreeMap<PathBuf, u64>,
     /// The ask for the branches that the open window waits for. Each open takes a new ticket, and
     /// the window takes only the list of its own ticket: the list of an older open of the same
     /// checkout, or a second answer, is old (TICKET-1, TICKET-4).
@@ -220,7 +221,7 @@ impl BasePick {
     }
 
     /// A new choice of the user for the checkout `dir`: its number.
-    fn choose(&mut self, dir: &std::path::Path) -> u64 {
+    fn choose(&mut self, dir: &Path) -> u64 {
         let n = self.choices.entry(dir.to_path_buf()).or_default();
         *n += 1;
         *n

@@ -1,5 +1,5 @@
 //! The messages, the command and the out-messages of the pointer (ADR 0008, COMP-3, COMP-6).
-use super::*;
+use super::{Focus, Grab, Instant, KeyModifiers, Selection};
 
 /// What the parent knows of a release that the pointer does not see.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

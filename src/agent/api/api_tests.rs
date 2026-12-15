@@ -1,5 +1,6 @@
-use super::*;
-use std::path::PathBuf;
+use super::{Api, Image, Kind, Question, api_model, ask, content, media_type};
+use std::path::{Path, PathBuf};
+use std::cell::RefCell;
 
 /// `find` with the programs `progs` on the `PATH`, by name.
 fn find_with(kind: Kind, progs: &[(&str, &str)]) -> Option<Api> {
@@ -24,7 +25,7 @@ fn the_light_model_is_claude_on_the_path() {
 // when `ant` is on the `PATH`.
 #[test]
 fn zendo_reads_no_credential_of_another_program() {
-    let asked = std::cell::RefCell::new(Vec::new());
+    let asked = RefCell::new(Vec::new());
     let which = |name: &str| {
         asked.borrow_mut().push(name.to_string());
         Some(PathBuf::from(format!("/bin/{name}")))
@@ -57,12 +58,12 @@ fn the_content_has_the_image_and_the_prompt() {
 // CLAUDE-37: the media type of an image from its extension.
 #[test]
 fn the_media_type_comes_from_the_extension() {
-    assert_eq!(media_type(std::path::Path::new("a.PNG")), "image/png");
-    assert_eq!(media_type(std::path::Path::new("a.jpg")), "image/jpeg");
-    assert_eq!(media_type(std::path::Path::new("a.jpeg")), "image/jpeg");
-    assert_eq!(media_type(std::path::Path::new("a.gif")), "image/gif");
-    assert_eq!(media_type(std::path::Path::new("a.webp")), "image/webp");
-    assert_eq!(media_type(std::path::Path::new("a")), "image/png");
+    assert_eq!(media_type(Path::new("a.PNG")), "image/png");
+    assert_eq!(media_type(Path::new("a.jpg")), "image/jpeg");
+    assert_eq!(media_type(Path::new("a.jpeg")), "image/jpeg");
+    assert_eq!(media_type(Path::new("a.gif")), "image/gif");
+    assert_eq!(media_type(Path::new("a.webp")), "image/webp");
+    assert_eq!(media_type(Path::new("a")), "image/png");
 }
 
 // NAMES-21: a question to a `claude` that is not there gives its error, not a panic.

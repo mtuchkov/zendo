@@ -1,7 +1,8 @@
 //! The chip window on the screen: the work of a frame follows the size of the window, not the size
 //! of its text (BUDGET-1, CLAUDE-49, CLAUDE-50).
-use super::*;
-use crate::core::app::ChipView;
+use super::{fit_label, wrapped_rows};
+use unicode_width::UnicodeWidthStr;
+use crate::core::app::{ChipMove, ChipView};
 
 fn view(lines: Vec<String>) -> ChipView {
     ChipView::new("label".into(), lines.into_iter().map(|l| (l, false)).collect(), 1)
@@ -13,7 +14,7 @@ fn view(lines: Vec<String>) -> ChipView {
 #[test]
 fn a_frame_takes_the_rows_that_fill_the_window() {
     let mut v = view((0..90_000).map(|i| format!("line {i}")).collect());
-    v.scroll_rows(crate::core::app::ChipMove::Rows(70_000), 40);
+    v.scroll_rows(ChipMove::Rows(70_000), 40);
     let shown: Vec<&str> = v.shown(40, 10).map(|(l, _)| l).collect();
     assert_eq!((shown.len(), shown[0]), (10, "line 70000"));
     assert_eq!(wrapped_rows(&v, 40, 12), 12, "the rows count up to the room");

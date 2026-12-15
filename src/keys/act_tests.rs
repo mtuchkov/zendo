@@ -1,6 +1,9 @@
 //! The typed actions and the way of a key to the input of a panel.
 use super::super::{ACTIONS, KeyConfig, Keymap, Pane};
-use super::*;
+use crate::keys::act::GlobalAct;
+use crate::keys::act::WriteAct;
+use crate::keys::act::Act;
+use super::Input;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn key(code: KeyCode, mods: KeyModifiers) -> KeyEvent {

@@ -4,8 +4,8 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -23,6 +23,8 @@ use crate::tea_demo::runtime::telemetry::Telemetry;
 use crate::tea_demo::runtime::watch::{Tell, Watch};
 use crate::tea_demo::runtime::test_folder::{WITHIN, wait_until};
 use crate::tea_demo::runtime::{Event, Input, keys, test_folder};
+use std::sync::mpsc::Receiver;
+use tokio::time;
 
 const BIG: Size = Size::new(200, 100);
 /// A run that does not end fails the test after this; a step of the script that waits in vain
@@ -85,10 +87,10 @@ impl Recorder {
     /// Waits until the screen is as `wait` asks, at most `WITHIN`: a step that waits in vain
     /// fails with what it waited for.
     async fn wait_for(&self, step: usize, wait: &Wait, before: Option<&Buffer>) {
-        let end = std::time::Instant::now() + WITHIN;
+        let end = Instant::now() + WITHIN;
         while !self.ready(wait, before) {
-            assert!(std::time::Instant::now() < end, "not within {WITHIN:?}: the step {step} of the script waits for {wait:?}");
-            tokio::time::sleep(Duration::from_millis(10)).await;
+            assert!(Instant::now() < end, "not within {WITHIN:?}: the step {step} of the script waits for {wait:?}");
+            time::sleep(Duration::from_millis(10)).await;
         }
     }
 }
@@ -179,12 +181,12 @@ async fn run_with(disk: Arc<dyn Disk>, watch: Option<Arc<dyn Watch>>, script: Ve
     let services = Services { disk, seed_delay: Duration::ZERO, telemetry: Telemetry::off(), watch };
     let (model, cmds) = core::init(Config { size: BIG, keymap: keys::keymap(), backup: "state.toml~".to_owned() });
     let run = run_loop(model, cmds, &mut events, sender, services, &mut screen);
-    let model = tokio::time::timeout(RUN_LIMIT, run).await.expect("the run did not end");
+    let model = time::timeout(RUN_LIMIT, run).await.expect("the run did not end");
     screen.ended.store(true, Ordering::SeqCst);
-    let end = std::time::Instant::now() + WITHIN;
+    let end = Instant::now() + WITHIN;
     while in_use.strong_count() > 0 {
-        assert!(std::time::Instant::now() < end, "not within {WITHIN:?}: a task of the run still holds the disk");
-        tokio::time::sleep(Duration::from_millis(5)).await;
+        assert!(Instant::now() < end, "not within {WITHIN:?}: a task of the run still holds the disk");
+        time::sleep(Duration::from_millis(5)).await;
     }
     model
 }
@@ -315,7 +317,7 @@ async fn the_exit_tries_a_failed_write_again() {
 
 /// A watch whose start waits for the system: here until the test ends it.
 struct SlowWatch {
-    go: Mutex<std::sync::mpsc::Receiver<()>>,
+    go: Mutex<Receiver<()>>,
     started: Arc<AtomicBool>,
 }
 
@@ -347,7 +349,7 @@ impl Screen for BeforeTheWatch {
 async fn a_slow_watch_does_not_stop_the_screen() {
     // ASYNC-1, ASYNC-3, SUB-2: the start of the watch waits for the system, and a resize is drawn
     // while it still waits.
-    let (go, gate) = std::sync::mpsc::channel();
+    let (go, gate) = mpsc::channel();
     let started = Arc::new(AtomicBool::new(false));
     let watch = Arc::new(SlowWatch { go: Mutex::new(gate), started: Arc::clone(&started) });
     let mut screen = BeforeTheWatch { started, sizes: Vec::new(), all: Recorder::default() };
@@ -357,7 +359,7 @@ async fn a_slow_watch_does_not_stop_the_screen() {
     let disk = quick_disk();
     let services = Services { disk, seed_delay: Duration::ZERO, telemetry: Telemetry::off(), watch: Some(watch) };
     let (model, cmds) = core::init(Config { size: BIG, keymap: keys::keymap(), backup: "state.toml~".to_owned() });
-    let run = tokio::time::timeout(RUN_LIMIT, run_loop(model, cmds, &mut events, sender, services, &mut screen)).await;
+    let run = time::timeout(RUN_LIMIT, run_loop(model, cmds, &mut events, sender, services, &mut screen)).await;
     drop(go);
     run.expect("the run did not end");
     assert!(screen.sizes.contains(&small), "the loop waited for the start of the watch");
@@ -425,10 +427,10 @@ async fn the_watch_ends_with_the_loop() {
     let (started, ended) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
     let watch = Arc::new(EndingWatch { started: Arc::clone(&started), ended: Arc::clone(&ended) });
     run_with(quick_disk(), Some(watch), vec![(Wait::Set(started), quit())], Recorder::default()).await;
-    let end = std::time::Instant::now() + WITHIN;
+    let end = Instant::now() + WITHIN;
     while !ended.load(Ordering::SeqCst) {
-        assert!(std::time::Instant::now() < end, "not within {WITHIN:?}: the watch still runs after the loop");
-        tokio::time::sleep(Duration::from_millis(10)).await;
+        assert!(Instant::now() < end, "not within {WITHIN:?}: the watch still runs after the loop");
+        time::sleep(Duration::from_millis(10)).await;
     }
 }
 

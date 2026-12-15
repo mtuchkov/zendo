@@ -1,5 +1,5 @@
 //! Source lines joined into logical lines, and the kind of each block line.
-use super::*;
+use super::Mark;
 
 /// One logical line: source lines that markdown reads as one paragraph or list item.
 pub(super) struct Logical {

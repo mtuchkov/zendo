@@ -1,7 +1,9 @@
 //! The tabs of the side chats: a new one, its show, the step between the tabs and the close
 //! (ASIDE-8, ASIDE-11, ASIDE-19, ASIDE-22, FORK-1, FORK-5, FORK-8).
 use super::{MOST, Out, Side, SideChats, fork_key, side_key};
+use crate::board::ids;
 use crate::core::shared::SESSIONS;
+use std::iter;
 
 impl SideChats {
     /// A new tab of agent session `s`; none when the session has `MOST` of its kind.
@@ -43,7 +45,7 @@ impl SideChats {
     }
 
     pub(super) fn open_fork(&mut self, s: usize, id: usize, show: bool) -> Option<Out> {
-        let n = crate::board::ids::fork_of(id).map_or(0, |(_, n)| n);
+        let n = ids::fork_of(id).map_or(0, |(_, n)| n);
         self.add(
             s,
             Side {
@@ -65,7 +67,7 @@ impl SideChats {
     /// The thread is the first tab (ASIDE-11).
     pub(super) fn step(&mut self, s: usize, back: bool) -> Option<Out> {
         let s = s.min(SESSIONS - 1);
-        let keys: Vec<Option<String>> = std::iter::once(None)
+        let keys: Vec<Option<String>> = iter::once(None)
             .chain(self.of[s].iter().map(|x| Some(x.key.clone())))
             .collect();
         let at = keys

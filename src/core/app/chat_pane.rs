@@ -1,10 +1,14 @@
 //! The chat pane as a container: one chat input for each agent session, and the slash commands of
 //! the agent, which are the same for all sessions (ADR 0011). The chat pane does not see the app.
 use super::{Chip, Composer, ComposerMsg, SESSIONS};
-use crate::agent::Command;
+use crate::agent::{Attachment, Command};
 use crate::setup::state::InputDraft;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
+use crate::core::chat_input;
+use crate::core::app::ComposerOut;
+use crate::core::chat_input::window;
+use std::path::{Path, PathBuf};
 
 /// How long the input stays unchanged before its draft goes to the state.
 pub const DRAFT_PAUSE: Duration = Duration::from_secs(2);
@@ -42,10 +46,10 @@ pub enum Msg {
     /// A message of the chat input of agent session `session`: its changes, its edits, its chip
     /// window.
     Input { session: usize, msg: ComposerMsg },
-    Edit { session: usize, msg: crate::core::chat_input::Msg },
-    Window { session: usize, msg: crate::core::chat_input::window::Msg },
+    Edit { session: usize, msg: chat_input::Msg },
+    Window { session: usize, msg: window::Msg },
     /// The name of the image at `path` labels its chip (CLAUDE-38, CLAUDE-47).
-    LabelImage { path: std::path::PathBuf, name: String },
+    LabelImage { path: PathBuf, name: String },
     /// The inputs from the drafts of the state, at the start.
     Load(BTreeMap<usize, InputDraft>),
     /// The time is this: the pane looks whether its drafts changed, and whether they are due.
@@ -59,9 +63,9 @@ pub enum Msg {
 /// What the chat pane tells its parent.
 #[derive(Debug)]
 pub enum Out {
-    Input(crate::core::app::ComposerOut),
-    Edit(crate::core::chat_input::Out),
-    Window(crate::core::chat_input::window::Out),
+    Input(ComposerOut),
+    Edit(chat_input::Out),
+    Window(window::Out),
     /// The drafts changed and then stayed for `DRAFT_PAUSE`: time to save them.
     Due,
 }
@@ -71,8 +75,8 @@ impl ChatPane {
         match msg {
             Msg::Commands(list) => self.set_commands(list),
             Msg::Input { session, msg } => return self.composer_mut(session).update(msg).into_iter().map(Out::Input).collect(),
-            Msg::Edit { session, msg } => return crate::core::chat_input::update(self.composer_mut(session), msg).into_iter().map(Out::Edit).collect(),
-            Msg::Window { session, msg } => return crate::core::chat_input::window::update(self.composer_mut(session), msg).into_iter().map(Out::Window).collect(),
+            Msg::Edit { session, msg } => return chat_input::update(self.composer_mut(session), msg).into_iter().map(Out::Edit).collect(),
+            Msg::Window { session, msg } => return window::update(self.composer_mut(session), msg).into_iter().map(Out::Window).collect(),
             Msg::LabelImage { path, name } => self.label_image(&path, &name),
             Msg::Load(drafts) => self.load(&drafts),
             Msg::Tick(now) => return self.due(now).then_some(Out::Due).into_iter().collect(),
@@ -119,8 +123,8 @@ impl ChatPane {
 
     /// The name of the image at `path` labels its chip, in the input of the session where the
     /// user pasted it, while the chip is there (CLAUDE-38, CLAUDE-47).
-    fn label_image(&mut self, path: &std::path::Path, name: &str) {
-        let has = |c: &Chip| matches!(&c.attach, Some(crate::agent::Attachment::Image(p)) if p == path);
+    fn label_image(&mut self, path: &Path, name: &str) {
+        let has = |c: &Chip| matches!(&c.attach, Some(Attachment::Image(p)) if p == path);
         let Some(n) = self.session_with(has) else { return };
         let c = self.composer_mut(n);
         if let Some(old) = c.chips().iter().find(|c| has(c)).map(|c| c.label.clone()) {

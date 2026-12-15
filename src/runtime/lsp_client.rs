@@ -4,6 +4,7 @@
 //! `crate::lsp::client`; this module names tokio, so only the runtime names it (CORE-1).
 
 use crate::lsp::client::{Cmd, Event, Start};
+use crate::lsp::session;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 /// The handle of a server; when it goes, the server stops.
@@ -21,7 +22,7 @@ impl Server {
 /// with no end of its runtime, whose drop would end them, as the start of a new version in its
 /// place.
 pub fn end_all() {
-    crate::lsp::session::end_all();
+    session::end_all();
 }
 
 /// Starts the server of `start` on a task of tokio: its events come on the receiver. Needs a
@@ -29,6 +30,6 @@ pub fn end_all() {
 pub fn start(start: Start) -> (Server, UnboundedReceiver<Event>) {
     let (tx, rx) = unbounded_channel();
     let (events, out) = unbounded_channel();
-    tokio::spawn(crate::lsp::session::run(start, rx, events));
+    tokio::spawn(session::run(start, rx, events));
     (Server { tx }, out)
 }

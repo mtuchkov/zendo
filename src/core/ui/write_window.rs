@@ -7,11 +7,13 @@
 //! rows that it gains or loses. A block that is not current shows its rows of the model as plain
 //! text. The words come from the sums of the blocks. In a code file a block is a line (DOC-8), and
 //! a wrapped row starts with no indent.
-use crate::text::decor::Lit;
+use crate::text::decor::{Decor, Lit};
 use std::borrow::Cow;
 use crate::text::ink::{Hue, Ink, Row, piece};
 use crate::text::markdown::{BlockState, BlockView, Kept, Live};
 use std::ops::Range;
+use crate::text::decor;
+use std::mem;
 
 /// What a window of write mode is made of.
 pub(crate) struct WindowOf<'a> {
@@ -25,7 +27,7 @@ pub(crate) struct WindowOf<'a> {
     pub height: usize,
     pub word_limit: usize,
     /// The cache of the view with the highlight of code (DOC-3).
-    pub decor: &'a crate::text::decor::Decor,
+    pub decor: &'a Decor,
 }
 
 /// The rows of a window of write mode.
@@ -103,7 +105,7 @@ pub(crate) fn window(w: &WindowOf) -> Option<Window> {
     let lit = (!w.decor.is_empty()).then(|| Lit::of(kept, w.decor, rows_of(kept, &blocks)));
     for (i, v) in blocks.filter_map(|i| Some((i, kept.view(i)?))) {
         for part in parts(&v, i == bc, live, &model) {
-            if !std::mem::replace(&mut started, true) {
+            if !mem::replace(&mut started, true) {
                 (out.first, out.line0) = part.start(&v, live, w.head);
             }
             match part {
@@ -141,7 +143,7 @@ fn indent_of(row: &Row, code: bool) -> usize {
 
 /// The rows of a block of `kept` from the source line `line`, with the kinds of the cache;
 /// borrowed with no cache (D25-7).
-fn painted<'r>(lit: Option<&Lit>, kept: &Kept, (rows, starts, code): crate::text::decor::BlockRows<'r>, line: usize) -> Cow<'r, [Row]> {
+fn painted<'r>(lit: Option<&Lit>, kept: &Kept, (rows, starts, code): decor::BlockRows<'r>, line: usize) -> Cow<'r, [Row]> {
     match lit {
         Some(lit) => Cow::Owned(lit.rows((rows, starts, code), 0..rows.len(), (line, &kept.source()[line..]))),
         None => Cow::Borrowed(rows),

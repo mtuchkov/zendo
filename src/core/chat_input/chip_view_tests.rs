@@ -1,4 +1,4 @@
-use super::*;
+use super::{Composer, context_lines};
 use std::time::{Duration, Instant};
 
 // CLAUDE-48: two clicks on one chip within DOUBLE_CLICK are a double-click; a click on another

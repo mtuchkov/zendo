@@ -1,5 +1,13 @@
 //! The three-way merge by lines, alone.
-use super::*;
+use super::{meet, merge3, merge3_edits};
+use crate::testing;
+use crate::runtime::test_folder;
+use crate::text::ot;
+use std::{fs, process, thread};
+use std::path::Path;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 const BASE: &str = "l0\nl1\nl2\nl3\nl4\n";
 
@@ -82,11 +90,11 @@ fn merge_of(base: &str, mine: &str, theirs: &str, editor: bool) -> Option<String
 
 /// The merge of `git merge-file` of `mine` and `theirs` from `base`, in `dir`, with no config of
 /// the user; none when git asks.
-fn git(dir: &std::path::Path, base: &str, mine: &str, theirs: &str) -> Option<String> {
+fn git(dir: &Path, base: &str, mine: &str, theirs: &str) -> Option<String> {
     for (name, body) in [("base", base), ("mine", mine), ("theirs", theirs)] {
-        std::fs::write(dir.join(name), body).unwrap();
+        fs::write(dir.join(name), body).unwrap();
     }
-    let mut git = std::process::Command::new("git");
+    let mut git = process::Command::new("git");
     let out = git.args(["merge-file", "-p", "mine", "base", "theirs"]).env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_NOSYSTEM", "1").env("HOME", dir).current_dir(dir).output().unwrap();
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
@@ -134,18 +142,18 @@ fn triples(seed: u64, n: usize) -> Vec<(String, String, String, bool)> {
 #[test]
 fn a_merge_is_one_that_git_makes() {
     let all: Vec<_> = [7, 12345, 31337].into_iter().flat_map(|seed| triples(seed, 3000)).collect();
-    let wrong = std::sync::Mutex::new(Vec::new());
-    let merged = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|scope| {
+    let wrong = Mutex::new(Vec::new());
+    let merged = AtomicUsize::new(0);
+    thread::scope(|scope| {
         for (k, part) in all.chunks(all.len() / 8 + 1).enumerate() {
             let (wrong, merged) = (&wrong, &merged);
             scope.spawn(move || {
-                let dir = crate::runtime::test_folder::temp(&format!("zendo-merge3-git-{k}"));
-                let _ = std::fs::remove_dir_all(&dir);
-                std::fs::create_dir_all(&dir).unwrap();
+                let dir = test_folder::temp(&format!("zendo-merge3-git-{k}"));
+                let _ = fs::remove_dir_all(&dir);
+                fs::create_dir_all(&dir).unwrap();
                 for (base, mine, theirs, editor) in part {
                     let Some(ours) = merge_of(base, mine, theirs, *editor) else { continue };
-                    merged.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    merged.fetch_add(1, Ordering::Relaxed);
                     // git gets the texts of the editor as files, with a new line at the end.
                     let file = |text: &str| if *editor { format!("{text}\n") } else { text.to_string() };
                     let theirs_git = git(&dir, &file(base), &file(mine), &file(theirs));
@@ -153,7 +161,7 @@ fn a_merge_is_one_that_git_makes() {
                         wrong.lock().unwrap().push(format!("{base:?} {mine:?} {theirs:?}: zendo {ours:?}, git {theirs_git:?}"));
                     }
                 }
-                let _ = std::fs::remove_dir_all(&dir);
+                let _ = fs::remove_dir_all(&dir);
             });
         }
     });
@@ -219,7 +227,7 @@ fn the_changes_for_mine_make_the_merge() {
             for t in &theirs {
                 let (b, m, t) = (cut(BASE), cut(m), cut(t));
                 let Some((merged, changes)) = merge3_edits(&b, &m, &t) else { continue };
-                assert_eq!(crate::text::ot::Op::of_line_edits(&m, &changes).apply(&m).as_deref(), Some(merged.as_str()), "{m:?} {t:?}");
+                assert_eq!(ot::Op::of_line_edits(&m, &changes).apply(&m).as_deref(), Some(merged.as_str()), "{m:?} {t:?}");
                 checked += 1;
             }
         }
@@ -384,13 +392,13 @@ fn a_long_run_of_equal_lines_asks_at_once() {
     let (note, ours, others) = (note.join("\n"), change(5, "m"), change(55, "t"));
     // Bounds on the time of a run: the first of at most three runs within them counts (AGENTS.md,
     // Tests).
-    crate::testing::within_three_runs_now(|| {
-        let start = std::time::Instant::now();
+    testing::within_three_runs_now(|| {
+        let start = Instant::now();
         assert_eq!(merge3_edits(&base, &mine, &theirs), None);
-        crate::testing::over("the run of equal lines", start.elapsed(), std::time::Duration::from_secs(2))?;
-        let start = std::time::Instant::now();
+        testing::over("the run of equal lines", start.elapsed(), Duration::from_secs(2))?;
+        let start = Instant::now();
         assert!(merge3_edits(&note, &ours, &others).is_some());
-        crate::testing::over("the note with 50 changes a side", start.elapsed(), std::time::Duration::from_secs(5))
+        testing::over("the note with 50 changes a side", start.elapsed(), Duration::from_secs(5))
     });
 }
 
@@ -405,10 +413,10 @@ fn a_large_text_with_many_changes_asks_in_bounded_time() {
     let (base, ours, theirs) = (base.join("\n"), side(0), side(1));
     let mut runs = Vec::new();
     for _ in 0..3 {
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         assert_eq!(merge3_edits(&base, &ours, &theirs), None);
         runs.push(start.elapsed());
-        if runs.last().is_some_and(|t| *t < std::time::Duration::from_secs(3)) {
+        if runs.last().is_some_and(|t| *t < Duration::from_secs(3)) {
             return;
         }
     }
@@ -447,28 +455,28 @@ fn file_of(lines: &[String]) -> String {
 /// The merges of `triples` against `git merge-file`: how many git merges, where zendo asks among
 /// them, and the triples where zendo merges where git asks or gives another text.
 fn against_git(name: &str, triples: &[(String, String, String, bool)]) -> usize {
-    let (wrong, git_merges, asks) = (std::sync::Mutex::new(0), std::sync::atomic::AtomicUsize::new(0), std::sync::atomic::AtomicUsize::new(0));
-    std::thread::scope(|scope| {
+    let (wrong, git_merges, asks) = (Mutex::new(0), AtomicUsize::new(0), AtomicUsize::new(0));
+    thread::scope(|scope| {
         for (k, part) in triples.chunks(triples.len() / 16 + 1).enumerate() {
             let (wrong, git_merges, asks) = (&wrong, &git_merges, &asks);
             scope.spawn(move || {
-                let dir = crate::runtime::test_folder::temp(&format!("zendo-merge3-sets-{name}-{k}"));
-                let _ = std::fs::remove_dir_all(&dir);
-                std::fs::create_dir_all(&dir).unwrap();
+                let dir = test_folder::temp(&format!("zendo-merge3-sets-{name}-{k}"));
+                let _ = fs::remove_dir_all(&dir);
+                fs::create_dir_all(&dir).unwrap();
                 for (base, mine, theirs, editor) in part {
                     let file = |text: &str| if *editor { format!("{text}\n") } else { text.to_string() };
                     let (ours, theirs_git) = (merge_of(base, mine, theirs, *editor), git(&dir, &file(base), &file(mine), &file(theirs)));
                     if theirs_git.is_some() {
-                        git_merges.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        git_merges.fetch_add(1, Ordering::Relaxed);
                     }
                     match (ours, theirs_git) {
                         (Some(ours), Some(git)) if git == file(&ours) => {}
                         (Some(_), _) => *wrong.lock().unwrap() += 1,
-                        (None, Some(_)) => drop(asks.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
+                        (None, Some(_)) => drop(asks.fetch_add(1, Ordering::Relaxed)),
                         (None, None) => {}
                     }
                 }
-                let _ = std::fs::remove_dir_all(&dir);
+                let _ = fs::remove_dir_all(&dir);
             });
         }
     });

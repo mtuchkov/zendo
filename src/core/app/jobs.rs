@@ -1,6 +1,8 @@
 //! The jobs of the agent in the background: recaps, titles, reviews.
 
+use crate::core::meta::Meta;
 pub use crate::core::recaps::{AUTO_PER_HOUR, AUTO_REST, IDLE};
+use crate::core::titles::TitleJob;
 
 #[derive(Clone, Debug, Default)]
 pub struct RecapJob {
@@ -11,11 +13,11 @@ pub struct RecapJob {
     pub auto: bool,
     pub failed: Option<String>,
     /// Not a recap: a title and front matter for the file.
-    pub meta: Option<crate::core::meta::Meta>,
+    pub meta: Option<Meta>,
     /// Not a recap: the confusing lines of the file.
     pub review: bool,
     /// Not a recap: the name of an agent session and its session ID (NAMES-1).
     pub name: Option<(usize, String)>,
     /// Not a recap: the title of the note of a float (FLOAT-18, FLOAT-19).
-    pub title: Option<crate::core::titles::TitleJob>,
+    pub title: Option<TitleJob>,
 }

@@ -4,9 +4,11 @@
 //! each change of the query or of `[deps]` asks again, and the request that waits is cancelled,
 //! so a late answer shows nothing (TICKET-6, NAV-37). `enter` opens a place as a move of the
 //! history (NAV-36), and the place of a call keeps its function for the next level (NAV-33).
-use super::*;
+use super::{App, Commands, Focus, Overlay};
+use crate::core::app::{code_nav, find, info, lsp};
 use crate::core::lsp::{Other, Want};
 use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
+use std::path::PathBuf;
 
 /// The places of an answer of the kind `kind` about the name `name` show in the Symbols tab of the
 /// find panel (NAV-6, NAV-29).
@@ -14,7 +16,7 @@ pub(crate) fn show(app: &mut App, cmds: &mut Commands, kind: Kind, name: &str, r
     let Some(from) = app.docs.library_view().current.cloned() else {
         return;
     };
-    crate::core::app::find::open_find_with(
+    find::open_find_with(
         app,
         cmds,
         Some((Some(title(kind, name)), rows, from, app.state.session)),
@@ -52,11 +54,7 @@ pub(crate) fn open_query(app: &mut App, cmds: &mut Commands) {
     let Some(from) = app.docs.library_view().current.cloned() else {
         return;
     };
-    crate::core::app::find::open_find_with(
-        app,
-        cmds,
-        Some((None, Vec::new(), from, app.state.session)),
-    );
+    find::open_find_with(app, cmds, Some((None, Vec::new(), from, app.state.session)));
 }
 
 /// The tab asks for the symbols of the project for `query`, with the dependencies where `deps`,
@@ -65,15 +63,15 @@ pub(crate) fn open_query(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn ask(
     app: &mut App,
     cmds: &mut Commands,
-    (query, deps, from): (String, bool, std::path::PathBuf),
+    (query, deps, from): (String, bool, PathBuf),
 ) {
     let other = Other::Symbols {
         query: query.clone(),
         deps,
     };
-    if query.is_empty() || crate::core::app::lsp::other(app, cmds, from, other).is_none() {
-        crate::core::app::lsp::cancel(app, cmds, Want::Symbols);
-        crate::core::app::find::symbols_came(app, cmds, Vec::new());
+    if query.is_empty() || lsp::other(app, cmds, from, other).is_none() {
+        lsp::cancel(app, cmds, Want::Symbols);
+        find::symbols_came(app, cmds, Vec::new());
     }
 }
 
@@ -83,31 +81,28 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
     let rows = match answer {
         Answer::Symbols(rows) => rows,
         Answer::Failed(why) => {
-            crate::core::app::info::flash(
-                app,
-                format!("the language server could not answer: {why}"),
-            );
+            info::flash(app, format!("the language server could not answer: {why}"));
             Vec::new()
         }
         _ => Vec::new(),
     };
     if app.overlays.has(Overlay::Find) {
-        crate::core::app::find::symbols_came(app, cmds, rows);
+        find::symbols_came(app, cmds, rows);
     }
 }
 
 /// `enter` on a row of the tab: the panel closes, and the place opens as a move of the history
 /// (NAV-29, NAV-36).
 pub(crate) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
-    crate::core::app::find::close_find(app, cmds);
+    find::close_find(app, cmds);
     app.focus = Focus::Note;
-    crate::core::app::code_nav::open_symbol(app, cmds, row);
+    code_nav::open_symbol(app, cmds, row);
 }
 
 /// Each step: the find panel that code opened closes when the user went to another agent session:
 /// its places are of the checkout of the session that it came from (NAV-7).
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::find::follow_session(app, cmds);
+    find::follow_session(app, cmds);
 }
 
 /// While the server of the file that opened the Symbols tab is in its first indexing, its name:
@@ -115,7 +110,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// Without a tab, the server of the active checkout.
 pub fn indexing(app: &App) -> Option<String> {
     let view = app.docs.find_view();
-    crate::core::app::lsp::indexing(app, view.tab.map(|tab| tab.from))
+    lsp::indexing(app, view.tab.map(|tab| tab.from))
 }
 
 #[cfg(test)]

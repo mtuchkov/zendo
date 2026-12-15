@@ -5,6 +5,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::{env, fs};
+use zendo::runtime::test_folder;
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/release-check.sh");
 
@@ -17,15 +19,15 @@ fn git(dir: &Path, args: &[&str]) -> String {
 /// A `Cargo.toml` of the version `version`, with a dependency of another version after it.
 fn manifest(dir: &Path, version: &str) {
     let text = format!("[package]\nname = \"zendo\"\nversion = \"{version}\"\nedition = \"2024\"\n\n[dependencies]\nserde = {{ version = \"1.0.0\" }}\n\n[workspace.package]\nversion = \"9.9.9\"\n");
-    std::fs::write(dir.join("Cargo.toml"), text).unwrap();
+    fs::write(dir.join("Cargo.toml"), text).unwrap();
 }
 
 /// A repository of its own: `main` at the version 0.2.0 after a commit at 0.1.0, `origin/main` at
 /// the head of `main`, and the branch `work` at 0.3.0 that `main` does not hold.
 fn repo(name: &str) -> PathBuf {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-release-{name}-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-release-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
     for version in ["0.1.0", "0.2.0"] {
         manifest(&dir, version);

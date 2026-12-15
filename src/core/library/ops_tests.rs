@@ -1,4 +1,4 @@
-use super::*;
+use super::{Path, PathBuf, rename_target};
 
 // FILES-13: F2 renames a file in its folder; a name without an extension keeps the old one.
 #[test]

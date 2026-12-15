@@ -2,6 +2,7 @@
 use super::laid::Laid;
 use crate::core::shared::{Ask, Item, Items, Outgoing};
 use std::time::Instant;
+use std::ops::Range;
 
 /// The key of the first chat thread.
 pub const CHAT_KEY: &str = "(chat)";
@@ -102,7 +103,7 @@ impl Thread {
     }
 
     /// The items with a row in `rows` are laid, and the sums follow.
-    pub(super) fn settle(&mut self, rows: std::ops::Range<usize>) {
+    pub(super) fn settle(&mut self, rows: Range<usize>) {
         self.laid.settle(rows, &self.items);
     }
 

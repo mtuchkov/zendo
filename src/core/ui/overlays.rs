@@ -1,6 +1,11 @@
 //! The theme picker and the keys help.
-use super::*;
+use super::{App, Block, Cache, Clear, Constraint, Frame, Layout, Line, Modifier, Paragraph, Rect, ScreenLayout, Span, Style, THEMES, Theme, UnicodeWidthStr, draw_chip_view, draw_find, markdown};
 use crate::core::help::KeyHelp;
+use crate::core::app;
+use crate::core::app::{code_nav, info, worktree};
+use crate::core::rekey::KeyTarget;
+use crate::keys::{ACTIONS, Pane};
+use std::collections::BTreeSet;
 
 pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
@@ -94,7 +99,7 @@ fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
 /// each pane that the help shows, after a free row.
 fn help_columns(app: &App, t: &Theme, height: u16) -> Vec<Vec<Row>> {
     // While the pane `code` applies, its keys come above the keys of the mode (NAV-21).
-    let sections = app.key_help.view(crate::core::app::code_nav::applies(app));
+    let sections = app.key_help.view(code_nav::applies(app));
     let mut groups = Vec::new();
     for each in sections {
         let mut section = help_section(t, each);
@@ -109,18 +114,18 @@ fn help_columns(app: &App, t: &Theme, height: u16) -> Vec<Vec<Row>> {
 /// A row of the help: a heading, or the keys and the help of an action.
 enum Row {
     Text(Line<'static>),
-    Action(crate::keys::Pane, &'static str),
+    Action(Pane, &'static str),
 }
 
 impl Row {
     /// The line at column `x`, row `y`; each key of an action is a target of a click (REKEY-1).
-    fn line(self, app: &App, t: &Theme, x: u16, y: u16, targets: &mut Vec<(Rect, crate::core::rekey::KeyTarget)>) -> Line<'static> {
+    fn line(self, app: &App, t: &Theme, x: u16, y: u16, targets: &mut Vec<(Rect, KeyTarget)>) -> Line<'static> {
         let (pane, name) = match self {
             Row::Text(l) => return l,
             Row::Action(p, n) => (p, n),
         };
-        let help = crate::core::app::info::names(app).fill(crate::keys::ACTIONS.iter().find(|a| a.pane == pane && a.name == name).map_or("", |a| a.help));
-        let help = if crate::core::app::info::agent_can(app, name) { help } else { format!("{help} (not with {})", crate::core::app::info::agent_label(app)) };
+        let help = info::names(app).fill(ACTIONS.iter().find(|a| a.pane == pane && a.name == name).map_or("", |a| a.help));
+        let help = if info::agent_can(app, name) { help } else { format!("{help} (not with {})", info::agent_label(app)) };
         let mut spans = vec![Span::raw("  ")];
         spans.extend(super::rekey::help_keys(app, t, pane, name, x + 2, y, targets));
         let width: usize = spans.iter().map(|s| s.content.width()).sum();
@@ -132,12 +137,12 @@ impl Row {
 
 /// The keys of one pane, a list of rows for each group: the name of the pane, then each group
 /// with its heading and its actions.
-fn help_section(t: &Theme, pane: crate::keys::Pane) -> Vec<Vec<Row>> {
+fn help_section(t: &Theme, pane: Pane) -> Vec<Vec<Row>> {
     let mut groups = vec![vec![Row::Text(Line::styled(format!("  {}", pane.name().to_uppercase()), Style::new().fg(t.acc).add_modifier(Modifier::BOLD)))]];
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     let mut group = None;
     // Two actions with one help (the edges): one row.
-    for a in crate::keys::ACTIONS.iter().filter(|a| a.pane == pane && seen.insert(a.help)) {
+    for a in ACTIONS.iter().filter(|a| a.pane == pane && seen.insert(a.help)) {
         if group != Some(a.group) {
             if group.is_some() {
                 groups.push(Vec::new());
@@ -165,7 +170,7 @@ fn columns<T>(groups: Vec<Vec<T>>, height: usize) -> Vec<Vec<T>> {
 
 /// The lines of the popup before a file action in a worktree, `width` wide.
 fn confirm_lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
-    let text = crate::core::app::worktree::confirm_text(app).unwrap_or_default();
+    let text = worktree::confirm_text(app).unwrap_or_default();
     markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ")
 }
 
@@ -190,7 +195,7 @@ fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
 /// the find panel cover what is under them for the mouse (MOUSE-4).
 pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &ScreenLayout, pass: super::Pass) {
     use crate::core::app::overlays::Overlay;
-    let theme = *crate::core::app::info::theme(app);
+    let theme = *info::theme(app);
     let on_float = |yes: bool| if yes { theme.on_float() } else { theme };
     for &super::Layer { overlay, area: r } in &lay.layers {
         let over_float = app.overlays.over(Overlay::Help, Overlay::Float);
@@ -227,7 +232,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             // The question about the text of the float has the colors of the float.
             Overlay::ExternalQuestion => {
                 let t = on_float(app.docs.writer().seen(pass).float().is_some());
-                fr.external_answers = question(f, &t, r, " external change ", &crate::core::app::external_question(app), answers(app, "undo it", "keep it"));
+                fr.external_answers = question(f, &t, r, " external change ", &app::external_question(app), answers(app, "undo it", "keep it"));
             }
         }
         fr.layers.push((overlay, r));
@@ -238,13 +243,13 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
 /// at each start, or turn it off (LOFI-12). Its two answers take a click.
 /// It names the key of the music from the keymap (KEYMAP-11).
 pub(super) fn music_question(app: &App) -> String {
-    let stops = app.keys.key(crate::keys::Pane::Global, "music").map_or("The [music] button stops and starts".to_string(), |key| format!("The [music] button and {key} stop and start"));
+    let stops = app.keys.key(Pane::Global, "music").map_or("The [music] button stops and starts".to_string(), |key| format!("The [music] button and {key} stop and start"));
     format!("zendo plays calm lofi music that it makes itself. Keep it on at each start? {stops} it any time.")
 }
 
 /// The two answers of a question, each with its key of the keymap (KEYMAP-11).
 pub(super) fn answers(app: &App, yes: &str, no: &str) -> (String, String) {
-    let answer = |text: &str, action| format!("[ {text}{} ]", app.keys.key(crate::keys::Pane::Question, action).map(|key| format!(" · {key}")).unwrap_or_default());
+    let answer = |text: &str, action| format!("[ {text}{} ]", app.keys.key(Pane::Question, action).map(|key| format!(" · {key}")).unwrap_or_default());
     (answer(yes, "yes"), answer(no, "no"))
 }
 

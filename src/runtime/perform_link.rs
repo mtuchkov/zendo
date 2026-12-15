@@ -3,6 +3,8 @@
 //! and the web address for the program of the system.
 use crate::core::app::Msg;
 use crate::core::link_open::{Cmd as LinkOpenCmd, LinkAsk, News, Opening};
+use crate::docs::link_find::Bases;
+use std::env;
 use std::path::{Path, PathBuf};
 
 /// A command of the search of a link: the opener of the context gives a web address to the program
@@ -37,8 +39,8 @@ pub(super) fn link_open(ask: LinkOpenCmd, context: &super::perform::Context) -> 
 /// The first candidate of the link whose target is there, in the texts in their order (LINK-3).
 /// The home folder is the one of the user of the process.
 fn find_link(ask: &LinkAsk) -> Option<Opening> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let bases = crate::docs::link_find::Bases {
+    let home = env::var_os("HOME").map(PathBuf::from);
+    let bases = Bases {
         dirs: &ask.dirs,
         notes: &ask.notes,
         home: home.as_deref(),

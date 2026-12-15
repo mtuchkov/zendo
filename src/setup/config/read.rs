@@ -5,6 +5,9 @@
 use super::UserConfig;
 use super::merge::{Lists, Path, header_keys, merge, row_of};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::{iter, mem};
+use std::fmt::Display;
+use std::ops::Range;
 
 /// A line of the config with an error (CMD-18).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,7 +29,7 @@ pub(super) struct Block {
 
 impl Block {
     /// The lines of the settings: without the header.
-    pub fn body(&self) -> std::ops::Range<usize> {
+    pub fn body(&self) -> Range<usize> {
         self.start + usize::from(self.name.is_some())..self.end
     }
 
@@ -47,8 +50,8 @@ fn header_name(line: &str) -> String {
 
 /// The blocks of `lines`, whose table headers are `is`.
 pub(super) fn blocks_of(lines: &[&str], is: &[bool]) -> Vec<Block> {
-    let starts: Vec<usize> = std::iter::once(0).chain((1..lines.len()).filter(|&i| is[i])).collect();
-    let ends = starts.iter().skip(1).copied().chain(std::iter::once(lines.len()));
+    let starts: Vec<usize> = iter::once(0).chain((1..lines.len()).filter(|&i| is[i])).collect();
+    let ends = starts.iter().skip(1).copied().chain(iter::once(lines.len()));
     let name = |s: usize| is.get(s).copied().unwrap_or(false).then(|| header_name(lines[s]));
     starts.iter().zip(ends).map(|(&start, end)| Block { start, end, name: name(start) }).collect()
 }
@@ -87,7 +90,7 @@ fn keys_until(name: &str, end: char) -> Option<Vec<String>> {
                 keys.push(key);
                 return Some(keys.into_iter().filter(|k| !k.is_empty()).collect());
             }
-            (None, '.') => keys.push(std::mem::take(&mut key)),
+            (None, '.') => keys.push(mem::take(&mut key)),
             (None, ' ' | '\t') => {}
             _ => key.push(c),
         }
@@ -131,7 +134,7 @@ fn row_header(line: &str) -> bool {
 }
 
 impl Reader {
-    fn problem(&mut self, line: usize, error: impl std::fmt::Display) {
+    fn problem(&mut self, line: usize, error: impl Display) {
         let error = error.to_string();
         self.problems.push(Problem { line: Some(line), error: error.lines().next().unwrap_or("").trim().to_string() });
     }
@@ -151,7 +154,7 @@ impl Reader {
 
     /// A line of the setting `key` that does not read: a problem, and an error of the setting
     /// (PROFILE-14).
-    fn torn(&mut self, line: usize, key: Option<String>, error: impl std::fmt::Display) {
+    fn torn(&mut self, line: usize, key: Option<String>, error: impl Display) {
         self.problem(line, error);
         if let (Some(k), Some(p)) = (key, self.problems.last().cloned()) {
             self.torn.entry(k).or_insert(Problem { error: format!("line {line} does not read: {}", p.error), ..p });
@@ -214,7 +217,7 @@ impl Reader {
         let mut twice = Vec::new();
         if let (Some(row), Some(new)) = (row_of(all), row_of(t)) {
             let path = Path { name: name.to_string(), keys: Vec::new() };
-            merge(row, std::mem::take(new), &path, &mut twice, &Lists { rows: &HashSet::new(), header: None });
+            merge(row, mem::take(new), &path, &mut twice, &Lists { rows: &HashSet::new(), header: None });
         }
         if !twice.is_empty() {
             self.problem(line, format!("{} set twice; zendo uses the last", twice.join(", ")));

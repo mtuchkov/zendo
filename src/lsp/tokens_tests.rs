@@ -1,8 +1,9 @@
 //! The semantic tokens of a server, decoded with its legend, and the lines of the comments of
 //! documentation (part of FILES-119, FILES-120: the server says where they are).
 
-use super::*;
+use super::{Encoding, Legend, Token, comment_lines, decode};
 use serde_json::json;
+use std::iter;
 
 fn legend() -> Legend {
     Legend::of(&json!({"semanticTokensProvider": {"legend": {
@@ -58,7 +59,7 @@ fn a_token_with_a_type_out_of_the_legend_is_skipped() {
 #[test]
 fn the_documentation_comments_are_ranges_of_lines() {
     let tokens = decode(&DATA, &legend(), Encoding::Utf8, &line);
-    assert_eq!(comment_lines(&tokens, &line), std::iter::once(0..2).collect::<Vec<_>>());
+    assert_eq!(comment_lines(&tokens, &line), iter::once(0..2).collect::<Vec<_>>());
     let text = ["/// a", "    /// b", "fn f() {}", "// c", "x(); /// d", "/** e */ fn g() {}", "/// let y = 1;", " * f", " */"];
     let at = |k: usize| text.get(k).map(|s| s.to_string());
     let doc = ["documentation"];

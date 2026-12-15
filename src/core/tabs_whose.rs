@@ -5,6 +5,7 @@
 //! answer to their latest question, and the tab row only reads it (CORE-1, CORE-3, TICKET-2).
 use crate::core::shared::{Latest, Ticket};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 /// Whose file a tab shows: the color of the tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -80,12 +81,12 @@ pub struct Files {
     /// The tabs whose file the last look did not find.
     pub missing: Vec<String>,
     /// When the head of git moved last: a checkout of another branch, a pull.
-    pub head: Option<std::time::SystemTime>,
+    pub head: Option<SystemTime>,
     /// The number of the walks of the tree that came: one follows each change of the rules of git.
     pub walks: u64,
     /// The stamps of the files of the rules of git that the last answer listed, as a look found
     /// them: an edit of one asks again, also with the tree hidden.
-    pub stamps: Vec<(PathBuf, Option<(std::time::SystemTime, u64)>)>,
+    pub stamps: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
 }
 
 /// What the tabs know of whose files they show.

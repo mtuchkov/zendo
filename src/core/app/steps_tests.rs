@@ -1,5 +1,9 @@
 //! The view of a click on the file of a step.
-use super::*;
+use super::{App, Commands, Mode, view_of};
+use crate::core::app::events;
+use crate::core::app::new::tests;
+use crate::core::terms_io::choice;
+use crate::core::{agent, docs, editor, library};
 
 /// A change of one part of the model.
 type Part = fn(&mut App, &mut Commands);
@@ -16,31 +20,23 @@ fn each_part_of_the_view_of_a_click_counts() {
             docs_msg(
                 app,
                 cmds,
-                crate::core::docs::Msg::Library(crate::core::library::Msg::Open {
+                docs::Msg::Library(library::Msg::Open {
                     path: "/elsewhere/b.md".into(),
                 }),
             )
         }),
         ("mode", |app, cmds| {
-            docs_msg(
-                app,
-                cmds,
-                crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Write)),
-            )
+            docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Write)))
         }),
         ("tree view", |app, _| app.state.tree_view = "text".into()),
         ("session view", |app, cmds| {
-            crate::core::app::events::agent_msg(
-                app,
-                cmds,
-                crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(0))),
-            )
+            events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::View(Some(0))))
         }),
     ];
     let unseen: Vec<&str> = parts
         .into_iter()
         .filter(|(_, change)| {
-            let mut app = crate::core::app::new::tests::app();
+            let mut app = tests::app();
             let before = view_of(&app);
             change(&mut app, &mut Commands::default());
             view_of(&app) == before

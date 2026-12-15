@@ -1,9 +1,30 @@
 //! A move of a file and the answers that are on their way.
-use super::*;
+use super::{App, Cmd, Commands, FileOp, Path, PathBuf, Refusal, docs_msg};
+use crate::core::app::msg::Msg;
+use crate::core::app::new::tests;
+use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
+use crate::core::find::WorkerCmd;
+use crate::core::shared::Ticket;
+use crate::core::{
+    app, conflicts, docs, editor, find, library, shared as core_shared, transcript, ui, work,
+    writes,
+};
+use crate::docs::notes::Note;
+use crate::docs::tree;
+use crate::keys::Pane;
+use crate::setup::state;
+use crate::text::decor::Decor;
+use crate::text::editor::SPARE_FROM;
+use crate::text::shared as text_shared;
+use crate::{keys, testing};
+use ratatui::backend::TestBackend;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+use std::{mem, path};
 
 /// The runtime tells the writes `news`: the root gives it to the docs group, as `step` does.
-fn told(app: &mut App, cmds: &mut Commands, news: crate::core::writes::News) {
-    crate::core::app::files::writes_news(app, cmds, crate::core::docs::News::Writes(news));
+fn told(app: &mut App, cmds: &mut Commands, news: writes::News) {
+    files::writes_news(app, cmds, docs::News::Writes(news));
 }
 
 /// The runtime wrote the document `path`, or could not.
@@ -11,22 +32,15 @@ fn note_written(
     app: &mut App,
     cmds: &mut Commands,
     path: PathBuf,
-    result: Result<crate::text::shared::Shared, String>,
+    result: Result<text_shared::Shared, String>,
 ) {
-    told(
-        app,
-        cmds,
-        crate::core::writes::News::Written { path, result },
-    );
+    told(app, cmds, writes::News::Written { path, result });
 }
 
 /// The ticket of the load of the notes among `commands`.
 fn load_in(commands: &[Cmd]) -> Option<Ticket> {
     commands.iter().find_map(|command| match command {
-        Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes {
-            ticket,
-            ..
-        })) => Some(*ticket),
+        Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) => Some(*ticket),
         _ => None,
     })
 }
@@ -36,20 +50,16 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     // TICKET-1: the model has the new name at once. A load of the notes that ran before the
     // move has the file under its old name: its answer is old, and one more load follows the
     // move.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let (old, new) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-b.md"),
     );
     let note = |path: &Path| Note::of(path, "# A\n".to_string(), app_time());
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let first = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    files::reload(&mut app, &mut cmds);
+    let first = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         first,
@@ -57,14 +67,10 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
         &[],
         Vec::new(),
     );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let flying = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load that runs");
+    files::reload(&mut app, &mut cmds);
+    let flying = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load that runs");
     super::move_file(&mut app, &mut cmds, &old, &new);
-    let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
     let moved = commands
         .iter()
         .position(|command| matches!(command, Cmd::File(FileOp::Move { .. })))
@@ -74,14 +80,12 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
         .position(|command| {
             matches!(
                 command,
-                Cmd::Docs(crate::core::docs::Cmd::Library(
-                    crate::core::library::Cmd::LoadNotes { .. }
-                ))
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
             )
         })
         .expect("a load after the move");
     assert!(moved < load, "the load runs after the move");
-    crate::core::app::files::notes_loaded(
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         flying,
@@ -107,16 +111,16 @@ fn app_time() -> chrono::DateTime<chrono::Local> {
 fn a_name_with_a_thread_of_the_profile_is_known() {
     // NOTE-35, PROFILE-4: the thread of a note is kept under the agent with its profile; a new
     // note does not take the name of a note that has a thread in this profile.
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     app.cfg.agent = "agent".into();
     app.cfg.agent_env.profile = Some("work".into());
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    assert!(!crate::core::app::version::name_known(&app, &path));
+    assert!(!version::name_known(&app, &path));
     let threads = app.cfg.threads_key();
-    let rel = crate::core::app::info::rel(&app, &path);
+    let rel = info::rel(&app, &path);
     app.state.set_session(&threads, &rel, "id-1".into());
     assert!(
-        crate::core::app::version::name_known(&app, &path),
+        version::name_known(&app, &path),
         "the thread of the profile `work`"
     );
 }
@@ -131,15 +135,15 @@ fn the_runtime_forgets_a_move_when_the_model_follows_it() {
         PathBuf::from("/r/docs/notes/2026-11-20-b.md"),
     );
     for done in [None, Some("renamed")] {
-        let mut app = crate::core::app::new::tests::app();
-        let mut cmds = crate::core::app::Commands::default();
+        let mut app = tests::app();
+        let mut cmds = app::Commands::default();
         let op = FileOp::Move {
             old: old.clone(),
             target: new.clone(),
             done,
         };
         super::file_done(&mut app, &mut cmds, op, Ok(None));
-        let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+        let commands = step::finish(&mut app, mem::take(&mut cmds));
         assert!(
             commands
                 .iter()
@@ -153,16 +157,16 @@ fn the_runtime_forgets_a_move_when_the_model_follows_it() {
 // agent group the message to drop the thread of the file, and the chat has no thread of it.
 #[test]
 fn the_parent_routes_an_out_message() {
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     app.cfg.root = PathBuf::from("/r");
     let path = PathBuf::from("/r/notes/a.md");
-    let key = crate::core::app::info::rel(&app, &path);
-    crate::core::transcript::update(
+    let key = info::rel(&app, &path);
+    transcript::update(
         app.agent.threads_mut(),
-        crate::core::transcript::Msg::Item {
+        transcript::Msg::Item {
             key: key.clone(),
-            item: crate::core::app::Item::Info("a line".into()),
+            item: app::Item::Info("a line".into()),
             now: app.now.instant,
         },
     );
@@ -178,20 +182,16 @@ fn the_parent_routes_an_out_message() {
 // tells why.
 #[test]
 fn a_refused_move_goes_back() {
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     app.cfg.root = PathBuf::from("/r");
     let (old, new) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-b.md"),
     );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -202,9 +202,9 @@ fn a_refused_move_goes_back() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Work(crate::core::work::Msg::StartVisit(Some(old.clone()))),
+        docs::Msg::Work(work::Msg::StartVisit(Some(old.clone()))),
     );
-    crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
+    files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert!(
         app.docs.files().notes().iter().any(|n| n.path == new),
@@ -241,8 +241,8 @@ fn a_refused_move_goes_back() {
 // old name; a refused move onto a file that is there leaves the writes of that file as they are.
 #[test]
 fn a_refused_move_leaves_the_writes_of_the_target() {
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     app.cfg.root = PathBuf::from("/r");
     let (old, new) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
@@ -251,13 +251,13 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn {
+        docs::Msg::Editor(editor::Msg::StartOn {
             text: "a".into(),
             path: old.clone(),
         }),
     );
-    crate::core::app::files::write_doc(&mut app, &mut cmds, new.clone(), "# B\n".into());
-    crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n".into());
+    files::write_doc(&mut app, &mut cmds, new.clone(), "# B\n".into());
+    files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert_eq!(
         app.docs.writer().path(),
@@ -289,32 +289,29 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
 fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     // WRITE-26 (S74-7, S74-18 m13, m14): the rename of a move and the delete of the file prompt of
     // a file whose backup waits ask the runtime for nothing.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    let keep = crate::core::conflicts::Msg::Keep {
+    let keep = conflicts::Msg::Keep {
         path: path.clone(),
         text: "# A\n".into(),
         chosen: false,
     };
     app.now.local = app_time();
-    docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Conflicts(keep));
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    docs_msg(&mut app, &mut cmds, docs::Msg::Conflicts(keep));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     super::move_file(
         &mut app,
         &mut cmds,
         &path,
         Path::new("/r/docs/notes/2026-11-20-b.md"),
     );
-    crate::core::app::library_said::library_said(
+    library_said::library_said(
         &mut app,
         &mut cmds,
-        crate::core::library::Out::File(FileOp::Delete { path: path.clone() }),
+        library::Out::File(FileOp::Delete { path: path.clone() }),
     );
-    let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         !commands.iter().any(|c| matches!(c, Cmd::File(_))),
         "{commands:?}"
@@ -325,15 +322,15 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
 fn a_load_asked_after_a_write_is_not_read_again() {
     // WRITE-31 (S75-4): the ordered lane reads a load that the core asked after a write once the
     // write ended: the end of the write asks for no second load.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    files::reload(&mut app, &mut cmds);
+    let asked = step::finish(&mut app, mem::take(&mut cmds));
     assert!(load_in(&asked).is_some(), "a load waits");
     note_written(&mut app, &mut cmds, path, Ok("# A\n".into()));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(load_in(&after).is_none(), "{after:?}");
 }
 
@@ -342,22 +339,22 @@ fn the_ticket_of_a_load_is_kept_for_each_write() {
     // WRITE-31 (S75-9): writes W1, then a load L, then W2 of one file. The end of W1 asks for no
     // load: L runs after W1 in the ordered lane. The end of W2, while L waits, asks for one: L can
     // have read the file before W2.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\nmore\n".into());
-    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    files::reload(&mut app, &mut cmds);
+    files::write_doc(&mut app, &mut cmds, path.clone(), "# A\nmore\n".into());
+    let asked = step::finish(&mut app, mem::take(&mut cmds));
     assert!(load_in(&asked).is_some(), "a load waits");
     note_written(&mut app, &mut cmds, path.clone(), Ok("# A\n".into()));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         load_in(&after).is_none(),
         "the first write asks no load: {after:?}"
     );
     note_written(&mut app, &mut cmds, path, Ok("# A\nmore\n".into()));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         load_in(&after).is_some(),
         "the second write asks a load: {after:?}"
@@ -368,28 +365,16 @@ fn the_ticket_of_a_load_is_kept_for_each_write() {
 fn a_load_that_starts_after_a_look_takes_its_change() {
     // WRITE-16 (S75-9): a look sees a change while a load L1 waits; a load L2 that starts after
     // the look reads that change: its answer asks no third load.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let first = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("L1");
-    let files = |msg| crate::core::docs::Msg::Library(msg);
-    crate::core::app::files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        files(crate::core::library::Msg::ReloadSoon),
-    );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let second = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("L2");
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    files::reload(&mut app, &mut cmds);
+    let first = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L1");
+    let files = |msg| docs::Msg::Library(msg);
+    files_apply::docs_msg(&mut app, &mut cmds, files(library::Msg::ReloadSoon));
+    files::reload(&mut app, &mut cmds);
+    let second = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L2");
     let loaded = |ticket| {
-        files(crate::core::library::Msg::Loaded {
+        files(library::Msg::Loaded {
             ticket,
             notes: Vec::new(),
             gone: Vec::new(),
@@ -397,9 +382,9 @@ fn a_load_that_starts_after_a_look_takes_its_change() {
             busy: Vec::new(),
         })
     };
-    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, loaded(first));
-    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, loaded(second));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    files_apply::docs_msg(&mut app, &mut cmds, loaded(first));
+    files_apply::docs_msg(&mut app, &mut cmds, loaded(second));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(load_in(&after).is_none(), "no third load: {after:?}");
 }
 
@@ -407,42 +392,26 @@ fn a_load_that_starts_after_a_look_takes_its_change() {
 fn a_failed_load_takes_the_next_one_that_a_look_asked() {
     // WRITE-16, FAIL-1 (S75-10, X6): a look sees a change while a load waits; the load fails, and
     // the next load goes at once.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let first = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("L1");
-    let files = |msg| crate::core::docs::Msg::Library(msg);
-    crate::core::app::files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        files(crate::core::library::Msg::ReloadSoon),
-    );
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    files::reload(&mut app, &mut cmds);
+    let first = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L1");
+    let files = |msg| docs::Msg::Library(msg);
+    files_apply::docs_msg(&mut app, &mut cmds, files(library::Msg::ReloadSoon));
     assert!(
-        load_in(&crate::core::app::step::finish(
-            &mut app,
-            std::mem::take(&mut cmds)
-        ))
-        .is_none(),
+        load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_none(),
         "the look waits for the load"
     );
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        files(crate::core::library::Msg::LoadFailed {
+        files(library::Msg::LoadFailed {
             ticket: first,
             error: "no disk".into(),
         }),
     );
     assert!(
-        load_in(&crate::core::app::step::finish(
-            &mut app,
-            std::mem::take(&mut cmds)
-        ))
-        .is_some(),
+        load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_some(),
         "the next load goes"
     );
 }
@@ -451,17 +420,17 @@ fn a_failed_load_takes_the_next_one_that_a_look_asked() {
 fn an_answered_write_keeps_no_load() {
     // WRITE-31 (S75-9): a write that ended has its load no more: a later write of the same text,
     // asked while a load waits, asks for a load at its end.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
     note_written(&mut app, &mut cmds, path.clone(), Ok("# A\n".into()));
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
-    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    files::reload(&mut app, &mut cmds);
+    files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    let asked = step::finish(&mut app, mem::take(&mut cmds));
     assert!(load_in(&asked).is_some(), "a load waits");
     note_written(&mut app, &mut cmds, path, Ok("# A\n".into()));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         load_in(&after).is_some(),
         "the load can have read the file before the write: {after:?}"
@@ -472,26 +441,22 @@ fn an_answered_write_keeps_no_load() {
 fn a_failure_leaves_no_write_that_hides_a_load() {
     // WRITE-31 (S75-12, the probe of the critic): writes of A, X and Y; the end of A; a failure,
     // which answers X and Y; a load L; Y written again while L waits: its end asks for a load.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
     for text in ["A\n", "X\n", "Y\n"] {
-        crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), text.into());
+        files::write_doc(&mut app, &mut cmds, path.clone(), text.into());
     }
     note_written(&mut app, &mut cmds, path.clone(), Ok("A\n".into()));
     note_written(&mut app, &mut cmds, path.clone(), Err("no room".into()));
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
+    files::reload(&mut app, &mut cmds);
+    files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
     assert!(
-        load_in(&crate::core::app::step::finish(
-            &mut app,
-            std::mem::take(&mut cmds)
-        ))
-        .is_some(),
+        load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_some(),
         "L waits"
     );
     note_written(&mut app, &mut cmds, path, Ok("Y\n".into()));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         load_in(&after).is_some(),
         "L can have read the file before the write: {after:?}"
@@ -502,25 +467,21 @@ fn a_failure_leaves_no_write_that_hides_a_load() {
 fn a_write_that_moved_keeps_its_load() {
     // WRITE-31 (S75-12, X18): a new note got another file name: the write that waits goes with
     // it, and its end asks for the load that waited when it was asked.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let (asked, at) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-a-1.md"),
     );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    crate::core::app::files::write_doc(&mut app, &mut cmds, asked.clone(), "A\n".into());
-    crate::core::app::files_apply::note_placed(&mut app, &mut cmds, &asked, &at);
+    files::reload(&mut app, &mut cmds);
+    files::write_doc(&mut app, &mut cmds, asked.clone(), "A\n".into());
+    files_apply::note_placed(&mut app, &mut cmds, &asked, &at);
     assert!(
-        load_in(&crate::core::app::step::finish(
-            &mut app,
-            std::mem::take(&mut cmds)
-        ))
-        .is_some(),
+        load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_some(),
         "a load waits"
     );
     note_written(&mut app, &mut cmds, at, Ok("A\n".into()));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         load_in(&after).is_some(),
         "the moved write asks for the load: {after:?}"
@@ -531,38 +492,34 @@ fn a_write_that_moved_keeps_its_load() {
 fn the_write_of_a_merge_keeps_its_load() {
     // WRITE-31, WRITE-12 (S75-12, X26): a change from outside merges into the write that waits;
     // the write of the merge, asked while a load waits, asks for that load at its end.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "a\nb\nc\n".into());
+    files::write_doc(&mut app, &mut cmds, path.clone(), "a\nb\nc\n".into());
     note_written(&mut app, &mut cmds, path.clone(), Ok("a\nb\nc\n".into()));
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "a mine\nb\nc\n".into());
-    crate::core::app::files::reload(&mut app, &mut cmds);
+    files::write_doc(&mut app, &mut cmds, path.clone(), "a mine\nb\nc\n".into());
+    files::reload(&mut app, &mut cmds);
     assert!(
-        load_in(&crate::core::app::step::finish(
-            &mut app,
-            std::mem::take(&mut cmds)
-        ))
-        .is_some(),
+        load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_some(),
         "a load waits"
     );
     told(
         &mut app,
         &mut cmds,
-        crate::core::writes::News::Outside {
+        writes::News::Outside {
             path: path.clone(),
             disk: "a\nb\nc theirs\n".into(),
         },
     );
-    let merged = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
-    assert!(merged.iter().any(|c| matches!(c, Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write { body, .. })) if body == "a mine\nb\nc theirs\n")), "{merged:?}");
+    let merged = step::finish(&mut app, mem::take(&mut cmds));
+    assert!(merged.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { body, .. })) if body == "a mine\nb\nc theirs\n")), "{merged:?}");
     note_written(
         &mut app,
         &mut cmds,
         path,
         Ok("a mine\nb\nc theirs\n".into()),
     );
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(load_in(&after).is_some(), "{after:?}");
 }
 
@@ -570,23 +527,19 @@ fn the_write_of_a_merge_keeps_its_load() {
 fn the_last_write_of_a_text_keeps_its_load() {
     // WRITE-31, WRITE-2 (S75-12): writes of Y, Z, then Y again while a load waits; the runtime does
     // only the last one: its end asks for the load, also with an earlier write of the same text.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Z\n".into());
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
+    files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
+    files::write_doc(&mut app, &mut cmds, path.clone(), "Z\n".into());
+    files::reload(&mut app, &mut cmds);
+    files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
     assert!(
-        load_in(&crate::core::app::step::finish(
-            &mut app,
-            std::mem::take(&mut cmds)
-        ))
-        .is_some(),
+        load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_some(),
         "a load waits"
     );
     note_written(&mut app, &mut cmds, path, Ok("Y\n".into()));
-    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let after = step::finish(&mut app, mem::take(&mut cmds));
     assert!(load_in(&after).is_some(), "{after:?}");
 }
 
@@ -595,19 +548,15 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     // WRITE-7, FILES-13, FLOAT-20 (S76-26): the title goes into the note, the note moves to its
     // name by the title, and the write of the title fails: when the move is done, the text that
     // waits goes with the file, so the quit writes the renamed note, not the old name.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let (old, new) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-title.md"),
     );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -615,26 +564,19 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
         &[],
         Vec::new(),
     );
-    crate::core::app::files::change_doc(&mut app, &mut cmds, old.clone(), "# Title\n".to_string());
+    files::change_doc(&mut app, &mut cmds, old.clone(), "# Title\n".to_string());
     super::move_file(&mut app, &mut cmds, &old, &new);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
-    let at = crate::testing::now();
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    let at = testing::now();
     let answers = [
-        Msg::Docs(crate::core::docs::News::Writes(
-            crate::core::writes::News::Written {
-                path: old.clone(),
-                result: Err("2026-11-20-a.md: no room".into()),
-            },
-        )),
-        Msg::Docs(crate::core::docs::News::Writes(
-            crate::core::writes::News::Ended {
-                path: old.clone(),
-                done: 1,
-            },
-        )),
+        Msg::docs(writes::News::Written {
+            path: old.clone(),
+            result: Err("2026-11-20-a.md: no room".into()),
+        }),
+        Msg::docs(writes::News::Ended {
+            path: old.clone(),
+            done: 1,
+        }),
         Msg::FileDone {
             op: FileOp::Move {
                 old: old.clone(),
@@ -646,7 +588,7 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     ];
     answers
         .into_iter()
-        .for_each(|msg| drop(crate::core::app::step::update(&mut app, msg, at)));
+        .for_each(|msg| drop(step::update(&mut app, msg, at)));
     let unsaved: Vec<(PathBuf, String)> = app
         .docs
         .writes()
@@ -666,19 +608,15 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
     // editor saves before the answer, with no write out: the save has the text of the note as
     // its base, which the library holds under the new name, so it lands once in the moved file;
     // the library does not list the old name again.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let (old, new) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-title.md"),
     );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -687,20 +625,13 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
         Vec::new(),
     );
     super::move_file(&mut app, &mut cmds, &old, &new);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
-    crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A mine\n".to_string());
-    let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    files::write_doc(&mut app, &mut cmds, old.clone(), "# A mine\n".to_string());
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
-                base,
-                ..
-            })) = command
-            {
+            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -709,7 +640,7 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
         .expect("the save");
     assert_eq!(
         base,
-        Some(crate::core::app::BaseHash::of("# A\n")),
+        Some(BaseHash::of("# A\n")),
         "the base is the note that moved"
     );
     let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
@@ -724,19 +655,15 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
 fn a_save_after_a_refused_move_has_the_base_of_the_note() {
     // WRITE-10 (S76-27): a move that the core asked for is refused, and the model goes back to
     // the old name: a save then takes its base under that name again.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let (old, new) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-title.md"),
     );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -745,10 +672,7 @@ fn a_save_after_a_refused_move_has_the_base_of_the_note() {
         Vec::new(),
     );
     super::move_file(&mut app, &mut cmds, &old, &new);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     let refused = Msg::FileDone {
         op: FileOp::Move {
             old: old.clone(),
@@ -757,51 +681,39 @@ fn a_save_after_a_refused_move_has_the_base_of_the_note() {
         },
         result: Err(Refusal::Exists),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        refused,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, refused, testing::now()));
     assert!(
         !app.docs.moves_from(&old) && !app.docs.moves_from(&new),
         "no move waits: both names are free again (S76-30)"
     );
-    crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A mine\n".to_string());
-    let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    files::write_doc(&mut app, &mut cmds, old.clone(), "# A mine\n".to_string());
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
-                base,
-                ..
-            })) = command
-            {
+            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
             }
         })
         .expect("the save");
-    assert_eq!(base, Some(crate::core::app::BaseHash::of("# A\n")));
+    assert_eq!(base, Some(BaseHash::of("# A\n")));
 }
 
 #[test]
 fn the_editor_follows_a_move_that_the_core_asks_for() {
     // FLOAT-20, FILES-13 (S76-29): an editor of the note holds the old name while the move waits,
     // and the new name when it is done, so its next save does not make the old file again.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let (old, new) = (
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-title.md"),
     );
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -809,13 +721,10 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
         &[],
         Vec::new(),
     );
-    crate::core::app::files::open_file(&mut app, &mut cmds, old.clone());
-    crate::core::app::files::start_write(&mut app, &mut cmds, false);
+    files::open_file(&mut app, &mut cmds, old.clone());
+    files::start_write(&mut app, &mut cmds, false);
     super::move_file(&mut app, &mut cmds, &old, &new);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     assert_eq!(
         app.docs.writer().path(),
         Some(&old),
@@ -829,27 +738,19 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
         },
         result: Ok(None),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        done,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, done, testing::now()));
     assert_eq!(
         app.docs.writer().path(),
         Some(&new),
         "the editor holds the new name"
     );
     // The move is over: a new file of the old name has no base from the moved note (S76-27).
-    crate::core::app::files::write_doc(&mut app, &mut cmds, old, "# New\n".to_string());
-    let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    files::write_doc(&mut app, &mut cmds, old, "# New\n".to_string());
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
-                base,
-                ..
-            })) = command
-            {
+            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -860,16 +761,12 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
 }
 
 /// An app whose library has the note `old` with "# A\n", after a load.
-fn one_note(old: &Path) -> (App, crate::core::app::Commands) {
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+fn one_note(old: &Path) -> (App, app::Commands) {
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -881,21 +778,13 @@ fn one_note(old: &Path) -> (App, crate::core::app::Commands) {
 }
 
 /// The base of the save of `body` to `path` of the moved note.
-fn base_of_save(
-    app: &mut App,
-    cmds: &mut crate::core::app::Commands,
-    path: &Path,
-) -> Option<crate::core::app::BaseHash> {
-    crate::core::app::files::write_doc(app, cmds, path.to_path_buf(), "# A mine\n".to_string());
-    let commands = crate::core::app::step::finish(app, std::mem::take(cmds));
+fn base_of_save(app: &mut App, cmds: &mut app::Commands, path: &Path) -> Option<BaseHash> {
+    files::write_doc(app, cmds, path.to_path_buf(), "# A mine\n".to_string());
+    let commands = step::finish(app, mem::take(cmds));
     commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Writes(crate::core::writes::Cmd::Write {
-                base,
-                ..
-            })) = command
-            {
+            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -917,14 +806,12 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
     let (mut app, mut cmds) = one_note(&a);
     super::move_file(&mut app, &mut cmds, &a, &b);
     super::move_file(&mut app, &mut cmds, &b, &c);
-    crate::core::app::files::write_doc(&mut app, &mut cmds, a.clone(), "# A mine\n".to_string());
-    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    files::write_doc(&mut app, &mut cmds, a.clone(), "# A mine\n".to_string());
+    let asked = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         !asked.iter().any(|command| matches!(
             command,
-            Cmd::Docs(crate::core::docs::Cmd::Writes(
-                crate::core::writes::Cmd::Write { .. }
-            ))
+            Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
         )),
         "the save waits for the held move"
     );
@@ -936,26 +823,19 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
         },
         result: Ok(None),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        done(&a, &b),
-        crate::testing::now(),
-    ));
-    let went = crate::core::app::step::update(&mut app, done(&b, &c), crate::testing::now());
-    let base =
-        went.iter()
-            .find_map(|command| {
-                if let Cmd::Docs(crate::core::docs::Cmd::Writes(
-                    crate::core::writes::Cmd::Write { path, base, .. },
-                )) = command
-                {
-                    Some((path.clone(), base.clone()))
-                } else {
-                    None
-                }
-            })
-            .expect("the save");
-    assert_eq!(base, (c, Some(crate::core::app::BaseHash::of("# A\n"))));
+    drop(step::update(&mut app, done(&a, &b), testing::now()));
+    let went = step::update(&mut app, done(&b, &c), testing::now());
+    let base = went
+        .iter()
+        .find_map(|command| {
+            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, base, .. })) = command {
+                Some((path.clone(), base.clone()))
+            } else {
+                None
+            }
+        })
+        .expect("the save");
+    assert_eq!(base, (c, Some(BaseHash::of("# A\n"))));
 }
 
 #[test]
@@ -971,10 +851,7 @@ fn two_refused_moves_leave_no_move_waiting() {
     let (mut app, mut cmds) = one_note(&a);
     super::move_file(&mut app, &mut cmds, &a, &b);
     super::move_file(&mut app, &mut cmds, &b, &c);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     // The second move waits for the first, so the refusal of the first takes both back.
     let refused = Msg::FileDone {
         op: FileOp::Move {
@@ -984,23 +861,15 @@ fn two_refused_moves_leave_no_move_waiting() {
         },
         result: Err(Refusal::Failed("no room".into())),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        refused,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, refused, testing::now()));
     assert!(
         [&a, &b, &c].iter().all(|path| !app.docs.moves_from(path)),
         "no move waits"
     );
     // The next load has the note under its name, where the file stayed.
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -1010,7 +879,7 @@ fn two_refused_moves_leave_no_move_waiting() {
     );
     assert_eq!(
         base_of_save(&mut app, &mut cmds, &a),
-        Some(crate::core::app::BaseHash::of("# A\n")),
+        Some(BaseHash::of("# A\n")),
         "the save has its base"
     );
 }
@@ -1019,17 +888,13 @@ fn two_refused_moves_leave_no_move_waiting() {
 fn a_new_note_does_not_take_the_name_of_a_waiting_move() {
     // NOTE-35 (S76-30): while the move of a note waits for its answer, its old name is taken: a
     // new note with the same title gets the next name.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
     let dir = app.docs.library_view().notes_dir.to_path_buf();
-    let old = crate::core::app::version::new_note_path(&app, "Plan");
-    crate::core::app::files::reload(&mut app, &mut cmds);
-    let ticket = load_in(&crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ))
-    .expect("a load");
-    crate::core::app::files::notes_loaded(
+    let old = version::new_note_path(&app, "Plan");
+    files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("a load");
+    files::notes_loaded(
         &mut app,
         &mut cmds,
         ticket,
@@ -1038,7 +903,7 @@ fn a_new_note_does_not_take_the_name_of_a_waiting_move() {
         Vec::new(),
     );
     super::move_file(&mut app, &mut cmds, &old, &dir.join("moved.md"));
-    let new = crate::core::app::version::new_note_path(&app, "Plan");
+    let new = version::new_note_path(&app, "Plan");
     assert_ne!(new, old, "the old name waits for the answer of the move");
 }
 
@@ -1067,17 +932,14 @@ fn a_second_move_waits_for_the_answer_of_the_first() {
         PathBuf::from("/r/docs/notes/c.md"),
     );
     let (mut app, mut cmds) = one_note(&a);
-    app.state.recent = vec![crate::setup::state::Opened {
-        path: crate::core::app::info::rel(&app, &a),
+    app.state.recent = vec![state::Opened {
+        path: info::rel(&app, &a),
         at: app_time(),
     }];
     super::move_file(&mut app, &mut cmds, &a, &b);
     super::move_file(&mut app, &mut cmds, &b, &c);
     assert_eq!(
-        moves_in(&crate::core::app::step::finish(
-            &mut app,
-            std::mem::take(&mut cmds)
-        )),
+        moves_in(&step::finish(&mut app, mem::take(&mut cmds))),
         [(a.clone(), b.clone())],
         "the second move waits"
     );
@@ -1089,7 +951,7 @@ fn a_second_move_waits_for_the_answer_of_the_first() {
         },
         result: Err(Refusal::Exists),
     };
-    let after = crate::core::app::step::update(&mut app, refused, crate::testing::now());
+    let after = step::update(&mut app, refused, testing::now());
     assert!(
         moves_in(&after).is_empty(),
         "the second move never goes: {after:?}"
@@ -1100,7 +962,7 @@ fn a_second_move_waits_for_the_answer_of_the_first() {
             .iter()
             .map(|opened| opened.path.clone())
             .collect::<Vec<_>>(),
-        [crate::core::app::info::rel(&app, &a)],
+        [info::rel(&app, &a)],
         "the keys of the note are under its name"
     );
     assert!([&a, &b, &c].iter().all(|path| !app.docs.moves_from(path)));
@@ -1118,10 +980,7 @@ fn a_second_move_goes_when_the_first_is_done() {
     let (mut app, mut cmds) = one_note(&a);
     super::move_file(&mut app, &mut cmds, &a, &b);
     super::move_file(&mut app, &mut cmds, &b, &c);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     let done = Msg::FileDone {
         op: FileOp::Move {
             old: a.clone(),
@@ -1130,7 +989,7 @@ fn a_second_move_goes_when_the_first_is_done() {
         },
         result: Ok(None),
     };
-    let after = crate::core::app::step::update(&mut app, done, crate::testing::now());
+    let after = step::update(&mut app, done, testing::now());
     assert_eq!(moves_in(&after), [(b.clone(), c.clone())]);
     assert!(app.docs.moves_from(&b) && !app.docs.moves_from(&a));
 }
@@ -1148,18 +1007,15 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
     let (mut app, mut cmds) = one_note(&a);
     super::move_file(&mut app, &mut cmds, &a, &b);
     super::move_file(&mut app, &mut cmds, &b, &c);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     let deleted = |app: &mut App| {
-        let mut cmds = crate::core::app::Commands::default();
-        crate::core::app::library_said::library_said(
+        let mut cmds = app::Commands::default();
+        library_said::library_said(
             app,
             &mut cmds,
-            crate::core::library::Out::File(FileOp::Delete { path: c.clone() }),
+            library::Out::File(FileOp::Delete { path: c.clone() }),
         );
-        crate::core::app::step::finish(app, cmds)
+        step::finish(app, cmds)
             .iter()
             .any(|cmd| matches!(cmd, Cmd::File(FileOp::Delete { .. })))
     };
@@ -1180,11 +1036,7 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
             },
             result: Ok(None),
         };
-        drop(crate::core::app::step::update(
-            &mut app,
-            done,
-            crate::testing::now(),
-        ));
+        drop(step::update(&mut app, done, testing::now()));
     }
     assert!(deleted(&mut app), "the delete goes once the moves are done");
 }
@@ -1194,22 +1046,15 @@ fn moving_twice(a: &Path, b: &Path, c: &Path) -> App {
     let (mut app, mut cmds) = one_note(a);
     super::move_file(&mut app, &mut cmds, a, b);
     super::move_file(&mut app, &mut cmds, b, c);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     app
 }
 
 /// The tree asks for `op`: whether it goes to the runtime.
 fn goes(app: &mut App, op: FileOp) -> bool {
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::library_said::library_said(
-        app,
-        &mut cmds,
-        crate::core::library::Out::File(op),
-    );
-    crate::core::app::step::finish(app, cmds)
+    let mut cmds = app::Commands::default();
+    library_said::library_said(app, &mut cmds, library::Out::File(op));
+    step::finish(app, cmds)
         .iter()
         .any(|cmd| matches!(cmd, Cmd::File(_)))
 }
@@ -1428,13 +1273,10 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
     // step from `g/a.md`.
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, mut cmds) = one_note(&at("f/a.md"));
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
-    crate::core::app::files::start_write(&mut app, &mut cmds, false);
+    files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    files::start_write(&mut app, &mut cmds, false);
     super::move_file(&mut app, &mut cmds, &at("f/a.md"), &at("f/b.md"));
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     let done = |old: &str, target: &str, done| Msg::FileDone {
         op: FileOp::Move {
             old: at(old),
@@ -1443,10 +1285,10 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
         },
         result: Ok(None),
     };
-    drop(crate::core::app::step::update(
+    drop(step::update(
         &mut app,
         done("f", "g", Some("renamed")),
-        crate::testing::now(),
+        testing::now(),
     ));
     assert_eq!(
         app.docs.writer().path(),
@@ -1465,11 +1307,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
         [at("g/b.md")],
         "the library has the note in the new folder"
     );
-    let said = crate::core::app::step::update(
-        &mut app,
-        done("f/a.md", "f/b.md", None),
-        crate::testing::now(),
-    );
+    let said = step::update(&mut app, done("f/a.md", "f/b.md", None), testing::now());
     assert_eq!(
         app.docs.writer().path(),
         Some(&at("g/b.md")),
@@ -1490,12 +1328,9 @@ fn the_open_document_follows_a_renamed_folder() {
     // document as `g/a.md`.
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, mut cmds) = one_note(&at("f/a.md"));
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
-    crate::core::app::files::start_write(&mut app, &mut cmds, false);
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    files::start_write(&mut app, &mut cmds, false);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     assert_eq!(app.docs.library_view().current, Some(&at("f/a.md")));
     let done = Msg::FileDone {
         op: FileOp::Move {
@@ -1505,11 +1340,7 @@ fn the_open_document_follows_a_renamed_folder() {
         },
         result: Ok(None),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        done,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, done, testing::now()));
     assert_eq!(
         app.docs.writer().path(),
         Some(&at("g/a.md")),
@@ -1553,11 +1384,7 @@ fn a_rename_of_a_folder_that_holds_a_waiting_tree_move_waits() {
         op: rename("p/f", "p/g"),
         result: Ok(None),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        done,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, done, testing::now()));
     assert!(goes(&mut app, rename("p", "q")), "after the answer it goes");
 }
 
@@ -1581,8 +1408,8 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
         ),
         "the rename goes"
     );
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::worktree::new_file(&mut app, &mut cmds, false);
+    let mut cmds = app::Commands::default();
+    worktree::new_file(&mut app, &mut cmds, false);
     let typed = "docs/notes/f/n".to_string();
     let text = |app: &App| {
         app.docs
@@ -1599,7 +1426,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
         super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c)))
     });
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
-    let said = crate::core::app::step::finish(&mut app, cmds);
+    let said = step::finish(&mut app, cmds);
     assert!(
         !said.iter().any(|cmd| matches!(cmd, Cmd::File(_))),
         "{said:?}"
@@ -1626,7 +1453,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
         );
     }
     // B4B-285: a key that changes nothing in the question ends the words.
-    let mut cmds = crate::core::app::Commands::default();
+    let mut cmds = app::Commands::default();
     let before = app.docs.library_view().prompt.cloned();
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Up));
     assert_eq!(
@@ -1654,8 +1481,8 @@ fn a_new_file_that_waits_for_a_rename() -> (App, FileOp) {
         done: Some("renamed"),
     };
     assert!(goes(&mut app, rename.clone()), "the rename goes");
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::worktree::new_file(&mut app, &mut cmds, false);
+    let mut cmds = app::Commands::default();
+    worktree::new_file(&mut app, &mut cmds, false);
     let suggested = app
         .docs
         .library_view()
@@ -1670,7 +1497,7 @@ fn a_new_file_that_waits_for_a_rename() -> (App, FileOp) {
         super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c)))
     });
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
-    drop(crate::core::app::step::finish(&mut app, cmds));
+    drop(step::finish(&mut app, cmds));
     assert!(
         last_row(&mut app, 160).contains("waits"),
         "the question waits"
@@ -1686,13 +1513,13 @@ fn a_question_that_waits_follows_the_rename_that_it_waits_for() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent};
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, rename) = a_new_file_that_waits_for_a_rename();
-    drop(crate::core::app::step::update(
+    drop(step::update(
         &mut app,
         Msg::FileDone {
             op: rename,
             result: Ok(None),
         },
-        crate::testing::now(),
+        testing::now(),
     ));
     let text = app
         .docs
@@ -1707,9 +1534,9 @@ fn a_question_that_waits_follows_the_rename_that_it_waits_for() {
     );
     let last = last_row(&mut app, 160);
     assert!(!last.contains("waits"), "{last}");
-    let mut cmds = crate::core::app::Commands::default();
+    let mut cmds = app::Commands::default();
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
-    let said = crate::core::app::step::finish(&mut app, cmds);
+    let said = step::finish(&mut app, cmds);
     assert!(
         said.iter().any(
             |cmd| matches!(cmd, Cmd::File(FileOp::Make { path, .. }) if *path == at("g/n.md"))
@@ -1725,13 +1552,9 @@ fn a_question_that_waits_says_nothing_of_a_refused_rename() {
     let (mut app, rename) = a_new_file_that_waits_for_a_rename();
     let refused = Msg::FileDone {
         op: rename,
-        result: Err(crate::core::app::Refusal::Failed("busy".into())),
+        result: Err(app::Refusal::Failed("busy".into())),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        refused,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, refused, testing::now()));
     let text = app
         .docs
         .library_view()
@@ -1749,20 +1572,11 @@ fn a_question_that_waits_says_nothing_of_a_refused_rename() {
 
 /// The last row of the screen of `app`, drawn `width` columns wide and 30 rows high.
 fn last_row(app: &mut App, width: u16) -> String {
-    let at = crate::testing::now();
-    crate::core::app::step::update(app, Msg::Resize { width, height: 30 }, at);
-    let mut terminal =
-        ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 30)).expect("a terminal");
+    let at = testing::now();
+    step::update(app, Msg::Resize { width, height: 30 }, at);
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(width, 30)).expect("a terminal");
     terminal
-        .draw(|f| {
-            drop(crate::core::ui::draw(
-                f,
-                app,
-                at,
-                crate::core::editor::Pass::Screen,
-                crate::text::decor::Decor::none(),
-            ))
-        })
+        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
         .expect("a draw");
     let buffer = terminal.backend().buffer().clone();
     (0..width)
@@ -1777,11 +1591,8 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
     // `g/b.md`, and its read goes to the runtime.
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, mut cmds) = one_note(&at("f/a.md"));
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     for (old, target, now) in [("f", "g", "g/b.md"), ("g/b.md", "g/c.md", "g/c.md")] {
         let said = open_then_move(&mut app, (&at("f/b.md"), &at(old), &at(target)));
         assert_eq!(
@@ -1789,11 +1600,11 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
             Some(&at(now)),
             "the open follows the move of {old}"
         );
-        assert!(said.iter().any(|cmd| matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::OpenDocument { path, .. })) if *path == at(now))), "{said:?}");
+        assert!(said.iter().any(|cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { path, .. })) if *path == at(now))), "{said:?}");
         // B4B-283, B4B-285: the open keeps its place, its write mode and its start.
         assert_eq!(
             app.docs.library_view().place,
-            Some(&crate::core::shared::Place::Line(7)),
+            Some(&core_shared::Place::Line(7)),
             "the place of the open"
         );
         assert!(
@@ -1809,20 +1620,20 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
 }
 
 /// The start of the opens of `open_then_move`.
-fn app_start() -> std::time::Instant {
-    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    *START.get_or_init(|| std::time::Instant::now() - std::time::Duration::from_secs(60))
+fn app_start() -> Instant {
+    static START: OnceLock<Instant> = OnceLock::new();
+    *START.get_or_init(|| Instant::now() - Duration::from_secs(60))
 }
 
 /// The user opens `open` at line 7, in write mode, from `app_start`, unless it opens already;
 /// then the tree moves `old` to `target`, and the answer comes first: the commands of the answer.
 fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> Vec<Cmd> {
-    let mut cmds = crate::core::app::Commands::default();
+    let mut cmds = app::Commands::default();
     if app.docs.library_view().opening.is_none() {
-        let open = crate::core::docs::Msg::Library(crate::core::library::Msg::Open {
+        let open = docs::Msg::Library(library::Msg::Open {
             path: open.to_path_buf(),
         });
-        let at = crate::core::shared::At {
+        let at = core_shared::At {
             instant: app_start(),
             ..app.now
         };
@@ -1833,16 +1644,14 @@ fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> 
         super::docs_msg(
             app,
             &mut cmds,
-            crate::core::docs::Msg::Library(crate::core::library::Msg::WhenOpen(
-                crate::core::shared::Place::Line(7),
-            )),
+            docs::Msg::Library(library::Msg::WhenOpen(core_shared::Place::Line(7))),
         );
         super::docs_msg(
             app,
             &mut cmds,
-            crate::core::docs::Msg::Library(crate::core::library::Msg::WriteWhenOpen),
+            docs::Msg::Library(library::Msg::WriteWhenOpen),
         );
-        drop(crate::core::app::step::finish(app, cmds));
+        drop(step::finish(app, cmds));
     }
     assert!(app.docs.library_view().opening.is_some(), "the open waits");
     let done = Msg::FileDone {
@@ -1853,7 +1662,7 @@ fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> 
         },
         result: Ok(None),
     };
-    crate::core::app::step::update(app, done, crate::testing::now())
+    step::update(app, done, testing::now())
 }
 
 #[test]
@@ -1863,19 +1672,13 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
     // waits, and the screen says nothing of it.
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, mut cmds) = one_note(&at("f/a.md"));
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/b.md"));
-    let first = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))
+    files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    files::open_file(&mut app, &mut cmds, at("f/b.md"));
+    let first = step::finish(&mut app, mem::take(&mut cmds))
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { ticket, .. },
-            )) = cmd
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -1891,17 +1694,13 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
             },
             result: Ok(None),
         };
-        drop(crate::core::app::step::update(
-            &mut app,
-            done,
-            crate::testing::now(),
-        ));
+        drop(step::update(&mut app, done, testing::now()));
     }
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::files::library_news(
+    let mut cmds = app::Commands::default();
+    files::library_news(
         &mut app,
         &mut cmds,
-        crate::core::library::News::Opened {
+        library::News::Opened {
             ticket: first,
             path: at("f/b.md"),
             read: None,
@@ -1933,7 +1732,7 @@ fn the_note_of_a_spec_task_follows_a_renamed_folder() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Library(crate::core::library::Msg::KeepAsIs(at("f/a.md"))),
+        docs::Msg::Library(library::Msg::KeepAsIs(at("f/a.md"))),
     );
     let done = Msg::FileDone {
         op: FileOp::Move {
@@ -1943,11 +1742,7 @@ fn the_note_of_a_spec_task_follows_a_renamed_folder() {
         },
         result: Ok(None),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        done,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, done, testing::now()));
     assert!(
         app.docs.as_is(&at("g/a.md")),
         "the note shows as it is under its new name"
@@ -1961,21 +1756,15 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
     // as it is under its new name.
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, mut cmds) = one_note(&at("f/a.md"));
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     super::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Library(crate::core::library::Msg::KeepAsIs(at("f/b.md"))),
+        docs::Msg::Library(library::Msg::KeepAsIs(at("f/b.md"))),
     );
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/b.md"));
-    drop(crate::core::app::step::finish(
-        &mut app,
-        std::mem::take(&mut cmds),
-    ));
+    files::open_file(&mut app, &mut cmds, at("f/b.md"));
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
     assert!(
         app.docs.as_is(&at("f/b.md")) && app.docs.library_view().opening == Some(&at("f/b.md"))
     );
@@ -1987,11 +1776,7 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
         },
         result: Ok(None),
     };
-    drop(crate::core::app::step::update(
-        &mut app,
-        done,
-        crate::testing::now(),
-    ));
+    drop(step::update(&mut app, done, testing::now()));
     assert_eq!(
         app.docs.library_view().opening,
         Some(&at("f/c.md")),
@@ -2006,7 +1791,7 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
 /// The question that the tree act `act` opens, with the field set to `typed` and the cursor
 /// `left` chars before its end; then the tree moves `old` to `new`, from the root `/r`.
 fn question_then_move(
-    act: crate::core::library::TreeAct,
+    act: library::TreeAct,
     (typed, left): (Option<&str>, usize),
     (old, new): (&str, &str),
 ) -> App {
@@ -2015,19 +1800,19 @@ fn question_then_move(
     app.cfg.root = PathBuf::from("/r");
     let at = String::new();
     let msg = match act {
-        crate::core::library::TreeAct::New { folder } => crate::core::library::Msg::NewFile {
+        library::TreeAct::New { folder } => library::Msg::NewFile {
             folder,
             works: false,
             at,
         },
-        crate::core::library::TreeAct::File(rel, what) => crate::core::library::Msg::FileAct {
+        library::TreeAct::File(rel, what) => library::Msg::FileAct {
             rel,
             what,
             works: false,
             at,
         },
     };
-    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Library(msg));
+    super::docs_msg(&mut app, &mut cmds, docs::Msg::Library(msg));
     if let Some(typed) = typed {
         let now = app
             .docs
@@ -2048,12 +1833,12 @@ fn question_then_move(
     super::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Library(crate::core::library::Msg::PromptMoved {
+        docs::Msg::Library(library::Msg::PromptMoved {
             old: old.into(),
             new: new.into(),
         }),
     );
-    drop(crate::core::app::step::finish(&mut app, cmds));
+    drop(step::finish(&mut app, cmds));
     app
 }
 
@@ -2114,12 +1899,12 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
     // after the folder when the tree renames it to `gg`; a key then goes there.
     use ratatui::crossterm::event::{KeyCode, KeyEvent};
     let mut app = question_then_move(
-        crate::core::library::TreeAct::New { folder: false },
+        library::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 2),
         ("docs/notes/f", "docs/notes/gg"),
     );
     assert_eq!(field_of(&app), Some(("docs/notes/gg/n".to_string(), 13)));
-    let mut cmds = crate::core::app::Commands::default();
+    let mut cmds = app::Commands::default();
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char('x')));
     assert_eq!(
         field_of(&app).map(|(text, _)| text).as_deref(),
@@ -2127,7 +1912,7 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
     );
     // B4B-323: a cursor inside the moved part stays at its column, at most the end of the new part.
     let app = question_then_move(
-        crate::core::library::TreeAct::New { folder: false },
+        library::TreeAct::New { folder: false },
         (Some("docs/notes/folder/n"), 4),
         ("docs/notes/folder", "docs/notes/f"),
     );
@@ -2140,14 +1925,14 @@ fn the_follow_of_a_typed_path_is_one_undo_step() {
     // takes it back first, then the typing.
     use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
     let mut app = question_then_move(
-        crate::core::library::TreeAct::New { folder: false },
+        library::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 0),
         ("docs/notes/f", "docs/notes/g"),
     );
-    app.keys = crate::keys::Keymap::defaults();
+    app.keys = keys::Keymap::defaults();
     let key = app
         .keys
-        .keys_of(crate::keys::Pane::Field, "undo")
+        .keys_of(Pane::Field, "undo")
         .first()
         .cloned()
         .expect("the undo key");
@@ -2156,7 +1941,7 @@ fn the_follow_of_a_typed_path_is_one_undo_step() {
     } else {
         KeyModifiers::NONE
     };
-    let mut cmds = crate::core::app::Commands::default();
+    let mut cmds = app::Commands::default();
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::new(key.first.code, mods));
     assert_eq!(
         field_of(&app).map(|(text, _)| text).as_deref(),
@@ -2178,7 +1963,7 @@ fn the_file_of_a_question_follows_a_move() {
     );
     let prompt = rename.docs.library_view().prompt.cloned();
     assert!(
-        matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == std::path::Path::new("docs/notes/f/b.md") && name.text() == "b.md"),
+        matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == path::Path::new("docs/notes/f/b.md") && name.text() == "b.md"),
         "{prompt:?}"
     );
     let moved = question_then_move(
@@ -2188,7 +1973,7 @@ fn the_file_of_a_question_follows_a_move() {
     );
     let prompt = moved.docs.library_view().prompt.cloned();
     assert!(
-        matches!(&prompt, Some(FilePrompt::Move(rel, folder)) if rel.as_path() == std::path::Path::new("docs/n2/f/a.md") && folder.text() == "docs/n2/f"),
+        matches!(&prompt, Some(FilePrompt::Move(rel, folder)) if rel.as_path() == path::Path::new("docs/n2/f/a.md") && folder.text() == "docs/n2/f"),
         "{prompt:?}"
     );
     // B4B-321: the name keeps the column of its cursor.
@@ -2216,7 +2001,7 @@ fn the_file_of_a_question_follows_a_move() {
     );
     let prompt = above.docs.library_view().prompt.cloned();
     assert!(
-        matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == std::path::Path::new("docs/n2/f/a.md") && name.text() == "a.md"),
+        matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == path::Path::new("docs/n2/f/a.md") && name.text() == "a.md"),
         "{prompt:?}"
     );
     // B4B-323: the folder that a file goes to follows its own rename as a whole.
@@ -2236,35 +2021,32 @@ fn the_file_of_a_question_follows_a_move() {
 // goes after them, in the part of the library.
 #[test]
 fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    let text = "a line of the note\n".repeat(crate::text::editor::SPARE_FROM / 19 + 1);
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    let text = "a line of the note\n".repeat(SPARE_FROM / 19 + 1);
     let outs = app.docs.update(
-        crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn {
+        docs::Msg::Editor(editor::Msg::StartOn {
             text,
             path: "/r/a.md".into(),
         }),
         app.now,
     );
-    let read = crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read {
+    let read = docs::Cmd::Work(work::Cmd::Read {
         rel: "a.md".into(),
-        ticket: crate::core::app::Latest::<()>::default().start().0,
+        ticket: app::Latest::<()>::default().start().0,
         root: "/r".into(),
         rev: None,
     });
     outs.into_iter()
-        .chain([crate::core::docs::Out::Do(read.clone())])
+        .chain([docs::Out::Do(read.clone())])
         .for_each(|out| super::docs_said(&mut app, &mut cmds, out));
     assert!(
-        matches!(
-            &cmds.root[..],
-            [Cmd::Docs(crate::core::docs::Cmd::Editor(_))]
-        ),
+        matches!(&cmds.root[..], [Cmd::Docs(docs::Cmd::Editor(_))]),
         "the room of the first save: {:?}",
         cmds.root
     );
     assert!(
-        matches!(&cmds.files[..], [Cmd::Docs(crate::core::docs::Cmd::Work(crate::core::work::Cmd::Read { rel, .. }))] if rel == "a.md"),
+        matches!(&cmds.files[..], [Cmd::Docs(docs::Cmd::Work(work::Cmd::Read { rel, .. }))] if rel == "a.md"),
         "{:?}",
         cmds.files
     );
@@ -2274,16 +2056,16 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
 // editor, goes the way of a lifted one: no arm of the router drops it.
 #[test]
 fn a_command_in_the_out_of_the_editor_is_not_dropped() {
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    let spare = crate::core::editor::Cmd::Spare { bytes: 64 };
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    let spare = editor::Cmd::Spare { bytes: 64 };
     super::docs_said(
         &mut app,
         &mut cmds,
-        crate::core::docs::Out::Editor(crate::core::editor::Out::Do(spare.clone())),
+        docs::Out::Editor(editor::Out::Do(spare.clone())),
     );
     assert!(
-        matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Editor(c))] if *c == spare),
+        matches!(&cmds.root[..], [Cmd::Docs(docs::Cmd::Editor(c))] if *c == spare),
         "{:?}",
         cmds.root
     );
@@ -2294,17 +2076,12 @@ fn a_command_in_the_out_of_the_editor_is_not_dropped() {
 // command of the step.
 #[test]
 fn a_command_of_the_find_panel_goes_in_the_order_of_the_root() {
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    let stop = crate::core::find::Cmd::Worker(crate::core::find::WorkerCmd::Stop { seq: 1 });
-    super::docs_said(
-        &mut app,
-        &mut cmds,
-        crate::core::docs::Out::Do(crate::core::docs::Cmd::Find(stop)),
-    );
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    let stop = find::Cmd::Worker(WorkerCmd::Stop { seq: 1 });
+    super::docs_said(&mut app, &mut cmds, docs::Out::Do(docs::Cmd::Find(stop)));
     assert!(
-        matches!(&cmds.root[..], [Cmd::Docs(crate::core::docs::Cmd::Find(_))])
-            && cmds.files.is_empty(),
+        matches!(&cmds.root[..], [Cmd::Docs(docs::Cmd::Find(_))]) && cmds.files.is_empty(),
         "root {:?}, files {:?}",
         cmds.root,
         cmds.files
@@ -2350,5 +2127,5 @@ fn the_tree_follows_the_moves_and_the_folders_of_the_library() {
         },
         Ok(None),
     );
-    assert_eq!(app.docs.tree_view().view, crate::docs::tree::View::Text);
+    assert_eq!(app.docs.tree_view().view, tree::View::Text);
 }

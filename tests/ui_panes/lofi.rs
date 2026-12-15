@@ -2,26 +2,29 @@
 //! first start, the pause without focus, and the chime of a turn. A test output plays nothing.
 
 use crate::common;
-use common::*;
+use common::{on_branch, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::agent::Event;
-use zendo::core::app::session_key;
+use zendo::core::app::{info, session_key};
 use zendo::runtime::Driver as App;
 use zendo::core::music::Output;
 use zendo::music::State;
 use zendo::setup::config::UserConfig;
+use std::fs;
+use std::path::{Path, PathBuf};
+use zendo::core::{app, music};
 
 /// An app with its config file in the repository, not in the home folder, and the music of that
 /// config on `output`.
-fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::PathBuf, App) {
+fn app_with(name: &str, music: Option<bool>, output: Output) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-14-a.md", "# A\n\n- one\n")]);
     let config = root.join("config.toml");
     UserConfig { music, ..Default::default() }.save_to(&root.join(".zendo/locks"), &config).unwrap();
-    let mut a = App::new(zendo::core::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
-    a.music_msg(zendo::core::music::Msg::Start(output));
+    let mut a = App::new(app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
+    a.music_msg(music::Msg::Start(output));
     on_branch(&mut a, "main");
     (root, a)
 }
@@ -49,8 +52,8 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
 }
 
-fn saved(root: &std::path::Path) -> String {
-    std::fs::read_to_string(root.join("config.toml")).unwrap()
+fn saved(root: &Path) -> String {
+    fs::read_to_string(root.join("config.toml")).unwrap()
 }
 
 // LOFI-8, LOFI-10: the music button between the branch and the sound button stops and starts the
@@ -58,7 +61,7 @@ fn saved(root: &std::path::Path) -> String {
 #[test]
 fn lofi_toggles() {
     let (root, mut a) = app_with("lofi-toggles", Some(true), Output::Test);
-    let (blue, gray) = (zendo::core::app::info::theme(&a).ext.doc, zendo::core::app::info::theme(&a).dim);
+    let (blue, gray) = (info::theme(&a).ext.doc, info::theme(&a).dim);
     let buf = frame(&mut a);
     let at = find(&buf, "[music]").expect("the music button");
     let sound = find(&buf, "[sound]").expect("the sound button");
@@ -73,7 +76,7 @@ fn lofi_toggles() {
     }
     assert_eq!(seen, [(State::Stopped, gray), (State::Plays, blue), (State::Stopped, gray)]);
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-8: the music key, `alt-m` by default, does what the button does.
@@ -85,7 +88,7 @@ fn alt_m_stops_and_starts_the_music() {
     a.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::ALT));
     assert_eq!(a.music.state(), State::Plays);
     assert!(saved(&root).contains("music = true"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-3: without an audio output zendo opens as usual; the button is gray and says why.
@@ -94,12 +97,12 @@ fn lofi_without_audio() {
     let (root, mut a) = app_with("lofi-no-audio", Some(true), Output::Missing);
     let buf = frame(&mut a);
     let at = find(&buf, "[music]").expect("the music button");
-    assert_eq!(buf[at].fg, zendo::core::app::info::theme(&a).dim);
+    assert_eq!(buf[at].fg, info::theme(&a).dim);
     click(&mut a, at);
     assert_eq!(a.music.state(), State::Unavailable);
     let text = screen(&frame(&mut a));
     assert!(text.contains("no audio output"), "{text}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-11, LOFI-12: at the first start the music plays and a float asks; the answer goes into the
@@ -114,10 +117,10 @@ fn lofi_asks_at_the_first_start() {
     assert!(!a.music.sounds() && !a.music.asking);
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
     // The next start reads the config again.
-    let mut a = App::new(zendo::core::app::Config { user_config: root.join("config.toml"), ..common::config(&root) }).unwrap();
-    a.music_msg(zendo::core::music::Msg::Start(Output::Test));
+    let mut a = App::new(app::Config { user_config: root.join("config.toml"), ..common::config(&root) }).unwrap();
+    a.music_msg(music::Msg::Start(Output::Test));
     assert!(!a.music.asking && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-12: a click on the answer to keep the music saves `music = true`.
@@ -129,7 +132,7 @@ fn a_click_keeps_the_music_on() {
     click(&mut a, keep);
     assert!(a.music.sounds() && !a.music.asking);
     assert!(saved(&root).contains("music = true"), "{}", saved(&root));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-15: the music pauses while the terminal has no focus, and plays again with it.
@@ -141,7 +144,7 @@ fn lofi_pauses_without_focus() {
     assert_eq!(a.music.state(), State::Plays, "the button stays blue: the music is on");
     a.on_focus(true);
     assert!(a.music.sounds());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-13, ATTN-1: while the music plays, the end of a turn is a chime in the music, not the
@@ -151,10 +154,10 @@ fn lofi_chime_in_place_of_the_bell() {
     let (root, mut a) = app_with("lofi-chime", Some(true), Output::Test);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
     assert_eq!((a.attention.bells(), a.music.chimes()), (0, 1));
-    a.music_msg(zendo::core::music::Msg::Toggle);
+    a.music_msg(music::Msg::Toggle);
     a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
     assert_eq!((a.attention.bells(), a.music.chimes()), (1, 1));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-3, ATTN-1, LOFI-13: when the audio output dies, as a sound server that restarts, the button
@@ -163,11 +166,11 @@ fn lofi_chime_in_place_of_the_bell() {
 fn a_dead_output_rings_the_bell_again() {
     let (root, mut a) = app_with("lofi-dead", Some(true), Output::Test);
     // The player tells that its output died: the root gives it to the music (COMP-5).
-    a.send(zendo::core::app::Msg::Music(zendo::core::music::Msg::Output(false)));
+    a.send(app::Msg::Music(music::Msg::Output(false)));
     assert_eq!(a.music.state(), State::Unavailable);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
     assert_eq!((a.attention.bells(), a.music.chimes()), (1, 0));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LOFI-8, CMD-17, CMD-19: a config with a line with an error: zendo asks as at each first start,
@@ -176,12 +179,12 @@ fn a_dead_output_rings_the_bell_again() {
 fn a_line_with_an_error_stays_when_the_music_is_saved() {
     let (root, a) = app_with("lofi-broken", Some(true), Output::Test);
     let config = root.join("config.toml");
-    std::fs::write(&config, "width = \"wide\"\nsound = true\n").unwrap();
+    fs::write(&config, "width = \"wide\"\nsound = true\n").unwrap();
     drop(a);
-    let mut a = App::new(zendo::core::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
-    a.music_msg(zendo::core::music::Msg::Start(Output::Test));
+    let mut a = App::new(app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
+    a.music_msg(music::Msg::Start(Output::Test));
     assert!(a.music.asking, "no setting `music`: the first start");
-    a.music_msg(zendo::core::music::Msg::Answer(false));
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), "width = \"wide\"\nsound = true\nmusic = false\n");
-    let _ = std::fs::remove_dir_all(&root);
+    a.music_msg(music::Msg::Answer(false));
+    assert_eq!(fs::read_to_string(&config).unwrap(), "width = \"wide\"\nsound = true\nmusic = false\n");
+    let _ = fs::remove_dir_all(&root);
 }

@@ -1,5 +1,5 @@
 //! Marks typed on a selection: `*` bold, `_` italic, `` ` `` code, `>` quote (TEXT-13).
-use super::*;
+use super::Editor;
 
 impl Editor {
     /// Type a char. On a selection, `*`, `_`, `` ` `` and `>` mark it bold, italic, code or quote,

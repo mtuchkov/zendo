@@ -1,4 +1,5 @@
-use super::*;
+use super::{DEFAULT_TIMEOUT, TIMEOUT, args, entries, hash_of, hooks};
+use crate::session::hooks::MESSAGE_HOOK;
 
 // CODEXCLI-6: zendo computes the hash of a hook as Codex 0.176 does. The pairs are from the tests of
 // Codex: codex-rs/core/tests/suite/hooks.rs at rust-v0.176.0, lines 5189-5192 and 5241-5258; a
@@ -40,7 +41,7 @@ fn each_hook_goes_with_dash_c() {
     let handler = &value["v"][0]["hooks"][0];
     assert_eq!(handler["type"].as_str(), Some("command"));
     assert_eq!(handler["timeout"].as_integer(), Some(i64::from(TIMEOUT)));
-    assert_eq!(handler["command"].as_str(), Some(crate::session::hooks::MESSAGE_HOOK));
+    assert_eq!(handler["command"].as_str(), Some(MESSAGE_HOOK));
 }
 
 // CODEXCLI-6: the keys of the trust of hooks of `-c`, one for each hook.

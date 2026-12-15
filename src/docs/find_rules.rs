@@ -2,10 +2,12 @@
 //! `include` and `exclude` for each of Notes, Docs and Code, each a list of extensions and of globs.
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Deserializer, Serialize};
+use serde::de::DeserializeOwned;
+use std::iter;
 
 /// A part of `[find]` with an error costs only itself: it reads as empty, and the other rules stay
 /// (CMD-17).
-fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned + Default>(d: D) -> Result<T, D::Error> {
+fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(d: D) -> Result<T, D::Error> {
     Ok(toml::Value::deserialize(d).ok().and_then(|v| v.try_into().ok()).unwrap_or_default())
 }
 
@@ -121,7 +123,7 @@ impl Matcher {
     /// do; a glob the whole path (FIND-56).
     fn matches(&self, file: &File) -> bool {
         let ends = file.name.match_indices('.').map(|(i, _)| &file.name[i + 1..]);
-        let by_ext = !self.ext.is_empty() && std::iter::once(file.name.as_str()).chain(ends).any(|end| self.ext.iter().any(|e| e == end));
+        let by_ext = !self.ext.is_empty() && iter::once(file.name.as_str()).chain(ends).any(|end| self.ext.iter().any(|e| e == end));
         by_ext || self.globs.is_match(file.shown)
     }
 }

@@ -1,8 +1,10 @@
 //! The layers of the overlays: the area of each open overlay, from the model alone, in the order
 //! of the stack (LAYOUT-5). A layer changes no geometry under it (LAYOUT-6): the panels keep their
 //! areas, and the view draws the layers over them.
-use super::*;
+use super::{App, Body, Focus, Pass, Rect, Rows};
 use crate::core::app::overlays::Overlay;
+use crate::core::app;
+use crate::core::app::{info, syntax_question as app_syntax_question};
 
 /// One overlay and its area on the screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,7 +19,7 @@ pub(super) fn layers(app: &App, pass: Pass, screen: Rect, rows: Option<&Rows>) -
 }
 
 fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Rect {
-    let t = *crate::core::app::info::theme(app);
+    let t = *info::theme(app);
     match overlay {
         // The find panel stands in the main area, between the top line and the rule.
         Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),
@@ -30,7 +32,7 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::KeyFloat => super::rekey::key_float_rect(app, screen),
         Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlays::music_question(app)),
         Overlay::WatchLimit => super::watch_limit::watch_limit_rect(app, &t, screen),
-        Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &crate::core::app::external_question(app)),
+        Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &app::external_question(app)),
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
         Overlay::CodexTrust => super::codex_trust::rect(&t, screen),
         Overlay::RecipeQuestion => super::overlays::question_rect(&t, screen, &recipe_question(app)),
@@ -61,7 +63,7 @@ pub(super) fn recipe_question(_app: &App) -> String {
 
 /// The question at start about the extensions that no syntax covers (SYNTAX-2).
 pub(super) fn syntax_question(app: &App) -> String {
-    crate::core::app::syntax_question::shown_question(app).unwrap_or_default()
+    app_syntax_question::shown_question(app).unwrap_or_default()
 }
 
 /// An area of `width` × `height` at the center of `area`, cut to fit in it.

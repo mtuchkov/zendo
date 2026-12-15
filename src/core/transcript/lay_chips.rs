@@ -3,19 +3,20 @@
 use super::MessageChips;
 use crate::text::ink::{Hue, Ink, Piece, Row, piece};
 use unicode_width::UnicodeWidthStr;
+use crate::core::shared::{CHAT_MARK, chip_text};
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
 /// its words together, so that the wrap does not cut a chip between words.
 pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piece>, Vec<String>) {
     let chars: Vec<char> = text.chars().collect();
     let (mut out, mut contents, mut at) = (Vec::new(), Vec::new(), 0);
-    for (a, b) in crate::core::shared::chip_text::chip_ranges(text) {
+    for (a, b) in chip_text::chip_ranges(text) {
         if a > at {
             out.push(piece(chars[at..a].iter().collect::<String>(), base));
         }
         let content: String = chars[a + 1..b - 1].iter().collect();
-        let label = crate::core::shared::chip_text::label_of(&content);
-        let ink = if label.starts_with(crate::core::shared::CHAT_MARK) { chip[1] } else { chip[0] };
+        let label = chip_text::label_of(&content);
+        let ink = if label.starts_with(CHAT_MARK) { chip[1] } else { chip[0] };
         out.push(piece(format!(" {} ", label.replace(' ', "\u{a0}")), ink.chip(contents.len() as u32)));
         contents.push(content);
         at = b;

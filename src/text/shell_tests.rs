@@ -1,4 +1,4 @@
-use super::*;
+use super::{blocks, for_shell};
 
 fn cmds(src: &str) -> Vec<String> {
     blocks(src).into_iter().map(|b| b.command).collect()

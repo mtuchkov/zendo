@@ -3,6 +3,7 @@
 //! each of them, so that the work of a key follows the window, not the length of the document.
 use super::sums::Sums;
 use std::ops::Range;
+use std::cell;
 
 /// The sums before each block and after the last one.
 #[derive(Clone, Debug)]
@@ -27,7 +28,7 @@ const ZERO: Sums = (0, 0, 0);
 thread_local! {
     /// The blocks and the sums that the updates and the renders of windows of this thread looked
     /// at: a test counts the work of a key (BUDGET-1).
-    static WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static WORK: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// `n` more blocks or sums looked at.

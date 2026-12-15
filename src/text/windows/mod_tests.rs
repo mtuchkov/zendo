@@ -1,4 +1,8 @@
-use super::*;
+use super::{Kind, Line, LineIndex, Range, Read, Refused, Shape, Windows};
+use proptest::collection;
+use proptest::prelude::ProptestConfig;
+use proptest::test_runner::RngSeed;
+use std::env;
 
 /// The windows of `text` with index blocks of `block` bytes, none held yet.
 fn windows_of(text: &str, budget: u64, margin: usize, block: u64) -> Windows {
@@ -194,7 +198,7 @@ fn a_read_that_does_not_fit_keeps_nothing() {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 400, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 400, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
 
     // DOC-27, DOC-28 (A6b windows), A6W-1, A6W-4, A6W-7, A6W-90: while the user scrolls, the held
     // text is the text of the file, a walk over lines in a row finds what each look finds, the
@@ -205,12 +209,12 @@ proptest::proptest! {
     // it.
     #[test]
     fn the_windows_hold_the_file(
-        lines in proptest::collection::vec("([a-zé\r]{0,30}|[a-zé]{0,300})(\r\n|\n)", 1..120),
+        lines in collection::vec("([a-zé\r]{0,30}|[a-zé]{0,300})(\r\n|\n)", 1..120),
         last in "[a-zé]{0,5}",
         budget in 16u64..600,
         margin in 0usize..6,
         block in 1u64..40,
-        views in proptest::collection::vec((0usize..130, 1usize..12), 1..12),
+        views in collection::vec((0usize..130, 1usize..12), 1..12),
     ) {
         let text = lines.concat() + &last;
         let mut windows = windows_of(&text, budget, margin, block);

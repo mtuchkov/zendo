@@ -2,6 +2,7 @@
 //! `use` tree with its groups, renames and globs, and each path of the code with its first name
 //! resolved by the `use` items of its file and of the module of the view.
 use syn::visit::Visit;
+use syn::visit;
 
 /// A function that renders: markdown, code, its highlight, a diff.
 fn renders(path: &[String]) -> bool {
@@ -92,7 +93,7 @@ impl<'ast> Visit<'ast> for Paths {
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
         self.0.push(path.segments.iter().map(|segment| segment.ident.to_string()).collect());
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
@@ -109,7 +110,7 @@ impl<'ast> Visit<'ast> for Paths {
             self.0.push(path);
             i += 1;
         }
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
     }
 }
 

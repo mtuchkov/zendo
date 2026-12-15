@@ -1,6 +1,9 @@
 //! The documents of the servers and their requests in the core (LSP-17, TICKET-1, TICKET-6).
-use super::super::tests::*;
-use super::*;
+use super::super::tests::{active, at, checkout, event, failed, found, key, lsp, reading, ready, seen, sent};
+use crate::core::lsp::msgs::Msg;
+use crate::core::lsp::msgs::Seen;
+use crate::lsp::client::Kind;
+use super::{Answer, Held, Lsp, LspCmd, Other, Out, PathBuf, Want, client};
 
 fn main_rs() -> PathBuf {
     checkout(0).join("src/main.rs")

@@ -1,8 +1,11 @@
 //! The document of the read view in the model (DOC-2, DOC-7).
-use super::*;
+use super::{Change, Document};
+use crate::core::ui::theme;
+use crate::text::markdown;
+use std::rc::Rc;
 
 fn change(path: &str, text: &str, width: usize) -> Change {
-    Change { key: 0, path: path.into(), src: crate::text::markdown::plain(text), body: None, width, head: vec!["A".into(), String::new()], limit: None, live: None }
+    Change { key: 0, path: path.into(), src: markdown::plain(text), body: None, width, head: vec!["A".into(), String::new()], limit: None, live: None }
 }
 
 const DOC: &str = "# A\n\nThe first paragraph.\n\nThe second paragraph.\n\nThe last paragraph.\n";
@@ -19,7 +22,7 @@ fn the_document_keeps_its_blocks_across_changes() {
     assert!(edited.geometry().text.iter().any(|row| row.contains("other paragraph")));
     assert_eq!(&edited.geometry().text.to_vec()[..2], ["A", ""], "the head rows come first");
     let other = Document::update(Some(edited), change("/r/docs/notes/2026-11-20-b.md", DOC, 40));
-    assert_eq!(other.renders(), crate::text::markdown::blocks(&crate::text::markdown::plain(DOC)).len(), "another document renders each block");
+    assert_eq!(other.renders(), markdown::blocks(&markdown::plain(DOC)).len(), "another document renders each block");
 }
 
 // DOC-2, DOC-7: a change of read mode keeps the blocks and the key, and makes the geometry, which
@@ -31,8 +34,8 @@ fn the_geometry_is_made_by_a_change() {
     assert_eq!((first.key(), first.geometries()), (7, 1), "the key and the geometry");
     let edited = Document::update(Some(first), Change { key: 8, ..change(path, &DOC.replace("second", "other"), 40) });
     assert_eq!((edited.key(), edited.geometries()), (8, 2), "a second change makes one more");
-    let g = std::rc::Rc::clone(edited.geometry());
-    assert!(std::rc::Rc::ptr_eq(&g, edited.geometry()), "each reader takes the same");
+    let g = Rc::clone(edited.geometry());
+    assert!(Rc::ptr_eq(&g, edited.geometry()), "each reader takes the same");
     let kept = edited.kept();
     let text: Vec<String> = ["A".to_string(), String::new()].into_iter().chain(kept.text()).collect();
     let rows: Vec<usize> = kept.rows().iter().map(|r| r + 2).collect();
@@ -49,7 +52,7 @@ fn the_head_rows_come_with_no_geometry() {
     let doc = Document::update(None, Change { head: three, ..change(path, DOC, 40) });
     assert_eq!(doc.head_rows(), 3, "the head");
     assert_eq!(doc.geometry().head, doc.head_rows());
-    let opened = Document::of(path.into(), crate::text::markdown::Kept::new(true));
+    let opened = Document::of(path.into(), markdown::Kept::new(true));
     assert_eq!(opened.head_rows(), opened.geometry().head, "the document of an open");
 }
 
@@ -61,7 +64,7 @@ fn the_blocks_have_the_start_of_each_row() {
     let doc = Document::update(None, change("/r/docs/notes/2026-11-20-a.md", text, 20));
     let starts = doc.kept().starts();
     assert_eq!(starts.len() + doc.head_rows(), doc.geometry().text.len());
-    let live = crate::text::markdown::render_live(&crate::text::markdown::plain(text), 20, &crate::core::ui::theme::THEMES[0], None);
+    let live = markdown::render_live(&markdown::plain(text), 20, &theme::THEMES[0], None);
     assert_eq!(starts, live.starts);
 }
 

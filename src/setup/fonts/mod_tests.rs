@@ -1,9 +1,11 @@
-use super::*;
+use super::{FONTS, Origin, PathBuf, note, tip};
+use crate::runtime::test_folder;
+use std::{env, fs};
 
 fn folder(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-fonts-mod-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-fonts-mod-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -37,13 +39,13 @@ fn the_catalog_has_the_eight_fonts_and_their_styles() {
 #[test]
 fn a_font_is_missing_without_its_regular_style() {
     let d = folder("missing");
-    std::fs::create_dir_all(d.join("a/b")).unwrap();
-    std::fs::write(d.join("a/b/JetBrainsMono-Regular.ttf"), b"x").unwrap();
-    std::fs::write(d.join("FiraCode-Bold.ttf"), b"x").unwrap();
-    std::fs::write(d.join("cascadiacode-regular.otf"), b"x").unwrap();
+    fs::create_dir_all(d.join("a/b")).unwrap();
+    fs::write(d.join("a/b/JetBrainsMono-Regular.ttf"), b"x").unwrap();
+    fs::write(d.join("FiraCode-Bold.ttf"), b"x").unwrap();
+    fs::write(d.join("cascadiacode-regular.otf"), b"x").unwrap();
     let missing: Vec<&str> = super::missing(FONTS, &[d.clone(), d.join("no such folder")]).iter().map(|f| f.name).collect();
     assert_eq!(missing, ["Atkinson Hyperlegible Mono", "IBM Plex Mono", "Iosevka", "Iosevka Term", "Fira Code", "iA Writer Mono"]);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }
 
 // FONT-39: the tip names the key of the theme picker from the keymap, and its font list.
@@ -65,5 +67,5 @@ fn setup_names_the_fonts_when_the_list_changed() {
     assert_eq!(note(&FONTS[..6], &named, Some("t")), None, "the same list");
     assert!(note(FONTS, &named, Some("t")).is_some(), "one more font");
     assert_eq!(note(FONTS, &named, Some("t")), None);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = fs::remove_dir_all(&d);
 }

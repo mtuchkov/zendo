@@ -1,6 +1,10 @@
-use super::*;
+use super::{Asker, Out, Path, PathBuf, Place, ask, check_lsp, fix_lsp, found, init_lsp};
+use crate::setup::config::{UserConfig, layers, repo_file};
 use crate::lsp::Server;
 use std::cell::RefCell;
+use crate::{lsp, test_folder};
+use crate::repo::tests;
+use std::fs;
 
 /// The programs of a test: what the check of the server finds, the install ends well or not, and
 /// the commands that ran.
@@ -23,7 +27,7 @@ impl Fake {
     }
 }
 
-impl crate::lsp::Programs for Fake {
+impl lsp::Programs for Fake {
     fn check(&self, command: &[String]) -> Server {
         self.checked.borrow_mut().push(command.to_vec());
         self.server.clone()
@@ -37,23 +41,23 @@ impl crate::lsp::Programs for Fake {
 /// A repository of the test `name` with the files `files`, and a config with `config`, where
 /// `{main}` is the main checkout (none: no config file).
 fn place(name: &str, files: &[&str], config: Option<&str>) -> (Place, PathBuf) {
-    let dir = crate::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/doctor-lsp-{name}-{}", crate::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/doctor-lsp-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
     let root = dir.join("repo");
-    std::fs::create_dir_all(&root).unwrap();
-    crate::repo::tests::make_repo(&root);
-    files.iter().for_each(|f| std::fs::write(root.join(f), "").unwrap());
-    let main = std::fs::canonicalize(&root).unwrap();
-    std::fs::create_dir_all(dir.join("zendo")).unwrap();
+    fs::create_dir_all(&root).unwrap();
+    tests::make_repo(&root);
+    files.iter().for_each(|f| fs::write(root.join(f), "").unwrap());
+    let main = fs::canonicalize(&root).unwrap();
+    fs::create_dir_all(dir.join("zendo")).unwrap();
     if let Some(text) = config {
-        std::fs::write(dir.join("zendo/config.toml"), text.replace("{main}", &main.display().to_string())).unwrap();
+        fs::write(dir.join("zendo/config.toml"), text.replace("{main}", &main.display().to_string())).unwrap();
     }
     let place = Place::new(root, dir.join("zendo/config.toml"), Default::default(), dir.join("locks"), PathBuf::from("/home/nobody-of-the-test"));
     (place, main)
 }
 
 fn config_text(p: &Place) -> Option<String> {
-    std::fs::read_to_string(&p.config).ok()
+    fs::read_to_string(&p.config).ok()
 }
 
 const INSTALL: [&str; 4] = ["rustup", "component", "add", "rust-analyzer"];
@@ -173,7 +177,7 @@ fn a_failed_install_keeps_the_choice() {
 #[test]
 fn a_failed_write_leaves_the_choice_not_asked() {
     let (mut p, _) = place("write-fails", &["Cargo.toml"], None);
-    std::fs::write(p.config.with_file_name("file"), "x\n").unwrap();
+    fs::write(p.config.with_file_name("file"), "x\n").unwrap();
     p.config = p.config.with_file_name("file").join("config.toml");
     let (fake, mut o) = (Fake::default(), Out::new());
     init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(true)), &fake, &mut o);
@@ -215,11 +219,11 @@ fn no_answer_records_nothing() {
 fn init_writes_into_the_profile_file_that_sets_the_entry() {
     let (mut p, main) = place("init-profile", &["Cargo.toml"], Some("width = 80\n"));
     let profile = p.config.with_file_name("profiles").join("work.toml");
-    std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
-    std::fs::write(&profile, "[lsp.rust]\ncommand = [\"rust-analyzer\"]\n").unwrap();
+    fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    fs::write(&profile, "[lsp.rust]\ncommand = [\"rust-analyzer\"]\n").unwrap();
     p.sources.profile = Some("work".into());
     init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(false)), &Fake::default(), &mut Out::new());
-    assert_eq!(std::fs::read_to_string(&profile).unwrap(), format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\noff = [\"{}\"]\n", main.display()));
+    assert_eq!(fs::read_to_string(&profile).unwrap(), format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\noff = [\"{}\"]\n", main.display()));
     assert_eq!(config_text(&p).unwrap(), "width = 80\n");
     let mut o = Out::new();
     check_lsp(&p, &Fake::default(), &mut o);
@@ -232,13 +236,13 @@ fn init_writes_into_the_profile_file_that_sets_the_entry() {
 fn a_worktree_has_the_choice_of_its_main_checkout() {
     let (p, main) = place("worktree", &[], None);
     let git = main.join(".git/worktrees/wt");
-    std::fs::create_dir_all(&git).unwrap();
-    std::fs::write(git.join("HEAD"), "ref: refs/heads/wt\n").unwrap();
-    std::fs::write(git.join("commondir"), "../..\n").unwrap();
+    fs::create_dir_all(&git).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/wt\n").unwrap();
+    fs::write(git.join("commondir"), "../..\n").unwrap();
     let wt = p.config.parent().unwrap().with_file_name("wt");
-    std::fs::create_dir_all(&wt).unwrap();
-    std::fs::write(wt.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
-    std::fs::write(wt.join("Cargo.toml"), "").unwrap();
+    fs::create_dir_all(&wt).unwrap();
+    fs::write(wt.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+    fs::write(wt.join("Cargo.toml"), "").unwrap();
     let p = Place::new(wt, p.config.clone(), p.sources.clone(), p.locks.clone(), p.home.clone());
     init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(true)), &Fake::runs(), &mut Out::new());
     assert_eq!(UserConfig::load_from(&p.config).lsp["rust"].on, Some(vec![main.display().to_string()]));
@@ -265,7 +269,7 @@ fn a_server_that_rejects_the_version_is_not_installed_again() {
 fn the_languages_are_found_once_in_a_run() {
     let (p, _) = place("once", &["Cargo.toml"], None);
     assert_eq!(found(&p).unwrap().unwrap().langs.len(), 1);
-    std::fs::remove_file(p.root.join("Cargo.toml")).unwrap();
+    fs::remove_file(p.root.join("Cargo.toml")).unwrap();
     assert_eq!(found(&p).unwrap().unwrap().langs.len(), 1);
 }
 
@@ -324,7 +328,7 @@ fn an_untrusted_location_checks_and_installs_no_server() {
 
 /// The overrides file of the user beside the config of `p` (REPO-1).
 fn overrides(p: &Place) -> PathBuf {
-    crate::setup::config::repo_file::overrides_file(&p.config)
+    repo_file::overrides_file(&p.config)
 }
 
 // LSP-9, REPO-1: a choice that an overrides file holds lies over the config, and doctor names the
@@ -332,7 +336,7 @@ fn overrides(p: &Place) -> PathBuf {
 #[test]
 fn doctor_names_the_overrides_file_of_an_off_choice() {
     let (p, main) = place("over-off", &["Cargo.toml"], Some("width = 80\n"));
-    std::fs::write(overrides(&p), format!("[lsp.rust]\noff = [\"{}\"]\n", main.display())).unwrap();
+    fs::write(overrides(&p), format!("[lsp.rust]\noff = [\"{}\"]\n", main.display())).unwrap();
     let mut o = Out::new();
     check_lsp(&p, &Fake::default(), &mut o);
     assert!(o.text().contains(&format!("off in this repository ([lsp.rust] off in {})", overrides(&p).display())), "{}", o.text());
@@ -343,21 +347,21 @@ fn doctor_names_the_overrides_file_of_an_off_choice() {
 #[test]
 fn the_hint_of_a_choice_names_the_file_that_init_writes() {
     let (p, main) = place("over-hint", &["Cargo.toml"], Some("width = 80\n"));
-    std::fs::write(overrides(&p), "[lsp.rust]\ncommand = [\"rust-analyzer\"]\n").unwrap();
+    fs::write(overrides(&p), "[lsp.rust]\ncommand = [\"rust-analyzer\"]\n").unwrap();
     let mut o = Out::new();
     check_lsp(&p, &Fake::default(), &mut o);
     assert!(o.text().contains(&format!("add the folder to {}:", overrides(&p).display())), "{}", o.text());
     init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(false)), &Fake::default(), &mut Out::new());
-    assert_eq!(std::fs::read_to_string(overrides(&p)).unwrap(), format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\noff = [\"{}\"]\n", main.display()));
+    assert_eq!(fs::read_to_string(overrides(&p)).unwrap(), format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\noff = [\"{}\"]\n", main.display()));
     assert_eq!(config_text(&p).unwrap(), "width = 80\n");
 }
 
 /// `p` with the repository file `text` of its main checkout `main`, which the user allowed (REPO-6).
 fn with_team(p: Place, main: &Path, text: &str) -> Place {
     use crate::setup::config::repo_file::{RepoFile, hash};
-    std::fs::write(main.join("zendo.toml"), text).unwrap();
+    fs::write(main.join("zendo.toml"), text).unwrap();
     let repo = RepoFile { root: main.to_path_buf(), home: p.home.clone(), user: Some("u".into()), allowed: vec![hash(text.as_bytes())] };
-    Place { sources: crate::setup::config::layers::Sources { profile: None, repo: Some(repo) }, ..p }
+    Place { sources: layers::Sources { profile: None, repo: Some(repo) }, ..p }
 }
 
 // LSP-2, LSP-6, REPO-1, REPO-3: a language that the repository file adds is a language of doctor
@@ -374,9 +378,9 @@ fn a_language_of_the_repository_file_is_asked_and_written_over_it() {
     assert!(o.text().contains(&format!("add the folder to {}:", overrides(&p).display())), "{}", o.text());
     init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(false)), &Fake::default(), &mut Out::new());
     // A new overrides file starts with a head of its own (REPO-3).
-    let over = std::fs::read_to_string(overrides(&p)).unwrap_or_default();
+    let over = fs::read_to_string(overrides(&p)).unwrap_or_default();
     assert!(over.starts_with("# zendo overrides") && over.ends_with(&format!("\n[lsp.toy]\noff = [\"{}\"]\n", main.display())), "{over}");
-    assert_eq!((config_text(&p).unwrap(), std::fs::read_to_string(main.join("zendo.toml")).unwrap()), ("width = 80\n".to_string(), team.to_string()));
+    assert_eq!((config_text(&p).unwrap(), fs::read_to_string(main.join("zendo.toml")).unwrap()), ("width = 80\n".to_string(), team.to_string()));
     let mut o = Out::new();
     check_lsp(&p, &Fake::default(), &mut o);
     assert!(o.text().contains(&format!("off in this repository ([lsp.toy] off in {})", overrides(&p).display())), "{}", o.text());

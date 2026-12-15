@@ -1,5 +1,8 @@
 //! The recap of a worktree (FILES-28, FILES-100).
-use super::*;
+use super::{App, Commands, Instant, recap_prompt, worktree_diff};
+use crate::core::app::new::tests;
+use crate::core::app::{files_apply, tree as app_tree};
+use crate::core::{docs, library, tree as core_tree};
 
 // FILES-100, FILES-97: the prompt of the recap names the base that the changes count from.
 #[test]
@@ -13,10 +16,10 @@ fn recap_check(app: &App) -> Option<Instant> {
 }
 
 fn checked(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         app,
         cmds,
-        crate::core::docs::Msg::Library(crate::core::library::Msg::Recap {
+        docs::Msg::Library(library::Msg::Recap {
             wt: ".worktrees/1".into(),
             base: None,
             name: "main".into(),
@@ -28,23 +31,23 @@ fn checked(app: &mut App, cmds: &mut Commands) {
 // answer that comes while the agent is busy asks for the check again.
 #[test]
 fn an_old_or_busy_recap_diff_starts_no_recap() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let mut cmds = Commands::default();
     let root = app.cfg.root.clone();
-    crate::core::app::tree::tree(
+    app_tree::tree(
         &mut app,
         &mut cmds,
-        crate::core::tree::Msg::Scan {
+        core_tree::Msg::Scan {
             root,
             notes: None,
             worktree: Some(".worktrees/1".into()),
             main: false,
         },
     );
-    crate::core::app::tree::tree(
+    app_tree::tree(
         &mut app,
         &mut cmds,
-        crate::core::tree::Msg::SetBase {
+        core_tree::Msg::SetBase {
             dir: ".worktrees/1".into(),
             name: "refs/heads/topic".into(),
         },

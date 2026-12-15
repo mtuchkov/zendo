@@ -1,5 +1,7 @@
 //! The wrap and the visible part of a document that a command opens (DOC-8, DOC-9).
 
+use crate::text::code;
+
 /// The wrap of a document that opens: the column of prose, or the code pane `columns` wide with
 /// the code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +39,7 @@ impl Wrap {
 /// width `width`: the column of the code and its gutter, as wide as the code and the gutter and
 /// at most the pane but 4, at least 10, without the gutter, at most a quarter of the column.
 fn code_width(columns: u16, width: u16, lines: usize) -> usize {
-    let gutter = crate::text::code::gutter(lines);
+    let gutter = code::gutter(lines);
     let column = width
         .saturating_add(gutter)
         .min(columns.saturating_sub(4))

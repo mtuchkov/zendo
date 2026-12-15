@@ -6,6 +6,7 @@
 //! of the lines. The index says in which blocks the bytes of lines are; where a line starts and
 //! ends inside a block, only the text of the block says (`look`).
 use std::ops::Range;
+use std::mem;
 
 /// The bytes of a block of the index by default.
 pub const BLOCK: u64 = 64 << 10;
@@ -98,7 +99,7 @@ impl LineIndex {
 
     /// The bytes that the index holds in memory: eight for each block.
     pub fn held(&self) -> usize {
-        self.before.capacity() * std::mem::size_of::<u64>()
+        self.before.capacity() * mem::size_of::<u64>()
     }
 }
 

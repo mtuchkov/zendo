@@ -6,7 +6,8 @@
 //! of `run:`, one line or a block. Not read: a `defaults:` block at the top of the workflow, and
 //! `set +e` inside a block of commands.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::fs;
 
 /// The commands that the macOS job runs, each a part of a `run:` value.
 const MACOS_COMMANDS: [&str; 3] = ["cargo clippy --all-targets -- -D warnings", "cargo nextest run", "cargo test --doc"];
@@ -249,7 +250,7 @@ fn rust_yml() -> String {
 /// The text of the file `rel` of the checkout.
 fn read(rel: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(rel);
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
 /// The files of the check of the version of each commit, which ADR 0041 removes (issue #205):
@@ -261,8 +262,8 @@ const VERSION_CHECKS: [&str; 4] = [".github/workflows/version.yml", ".github/wor
 fn callers_of_version_checks() -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let names: Vec<&str> = VERSION_CHECKS.iter().filter_map(|f| f.rsplit('/').next()).collect();
-    let files = [".github/workflows", ".githooks"].into_iter().flat_map(|dir| std::fs::read_dir(root.join(dir)).unwrap().flatten().map(|e| e.path()));
-    let calls = |path: &std::path::PathBuf| std::fs::read_to_string(path).is_ok_and(|text| names.iter().any(|n| text.contains(n)));
+    let files = [".github/workflows", ".githooks"].into_iter().flat_map(|dir| fs::read_dir(root.join(dir)).unwrap().flatten().map(|e| e.path()));
+    let calls = |path: &PathBuf| fs::read_to_string(path).is_ok_and(|text| names.iter().any(|n| text.contains(n)));
     let mut found: Vec<String> = files.filter(calls).filter_map(|p| Some(p.strip_prefix(root).ok()?.display().to_string())).collect();
     found.sort();
     found

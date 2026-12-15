@@ -2,8 +2,9 @@
 //! files. The search in the text runs on a worker: `settle_find` waits for it.
 
 use crate::common;
-use common::*;
+use common::{app, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::fs;
 use std::path::Path;
 use zendo::core::app::Focus;
 use zendo::core::find::FindMode;
@@ -92,7 +93,7 @@ async fn code_mode_finds_the_text_of_a_plugin_syntax() {
         ],
         "an ID in every text file of Code"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-20, FIND-53: a query with `⏎` finds the lines one after another in a code file too.
@@ -121,7 +122,7 @@ async fn a_query_across_lines_finds_code() {
         Some(0),
         "the first line, counted from 0"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-20: a query across lines is text also when it starts with `?`: rank lists the files with the
@@ -143,7 +144,7 @@ async fn a_query_across_lines_that_starts_with_a_question_mark_is_text() {
         ["docs/q.md"],
         "the lines one after another, not a question to the agent"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-57: the panel reads the syntax plugins again at each open, so a new plugin counts at the
@@ -159,8 +160,8 @@ async fn a_new_plugin_counts_at_the_next_open() {
     query(&mut a, "zebra");
     assert!(listed(&a, &root).is_empty(), "no syntax knows proto yet");
     key(&mut a, KeyCode::Esc);
-    std::fs::create_dir_all(root.join("syntaxes")).unwrap();
-    std::fs::write(root.join("syntaxes/proto.sublime-syntax"), PROTO_SYNTAX).unwrap();
+    fs::create_dir_all(root.join("syntaxes")).unwrap();
+    fs::write(root.join("syntaxes/proto.sublime-syntax"), PROTO_SYNTAX).unwrap();
     alt(&mut a, '/');
     while a.docs.find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
@@ -171,7 +172,7 @@ async fn a_new_plugin_counts_at_the_next_open() {
         ["src/a.proto"],
         "the plugin counts at the next open"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-49: a line of code shows as it is, also a first line that starts with `# `, and a file of
@@ -215,7 +216,7 @@ async fn a_line_of_code_shows_as_it_is() {
             ("src/b.rs".into(), vec!["#[derive(Zebra)]".into()])
         ]
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-20: a query across lines finds a line of code that aligns with more white space than the
@@ -245,5 +246,5 @@ async fn a_query_across_lines_finds_aligned_code() {
         ["src/a.rs"],
         "the number of a list item is no word of the line"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

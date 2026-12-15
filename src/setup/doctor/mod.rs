@@ -5,6 +5,14 @@ mod agent_checks;
 mod checks;
 mod codex_hooks;
 pub use codex_hooks::Fix;
+use crate::setup::answers::Answers;
+use std::{env, io, process};
+use std::env::VarError;
+use std::ffi::OsString;
+use std::process::Stdio;
+use tokio::time;
+#[cfg(test)]
+use std::cell::RefCell;
 mod fix;
 mod fonts;
 mod lsp;
@@ -17,14 +25,20 @@ pub use release::{Build, INSTALL_LINE};
 mod setup;
 mod upgrade;
 
-use agent_checks::*;
-pub use checks::*;
-pub use fix::*;
+use agent_checks::{check_adapter, check_claude, check_node, handoff_key, handshake, live_prompt};
+pub use checks::{DoctorFlags, doctor};
+use checks::{checks, explain_log};
+pub use fix::{Problem, structure_problem};
+use fix::{claude_task, counts, fix_structure, same_file};
 pub use fonts::setup_fonts;
-pub use notes::*;
-pub use project::*;
-pub use setup::*;
-pub use upgrade::*;
+pub use notes::notes;
+use notes::move_notes;
+pub use project::{AGENTS_SECTION, Change, IGNORE_MARKS, SECTION_MARKS, TEMPLATE, USER_SECTION, init, project_changes, structure_from_template, user_changes, with_section};
+use project::{apply, user_files};
+pub use setup::setup;
+use setup::{fix_adapter, notes_repo_check};
+pub use upgrade::{help_version, installed_commit, is_zendo_repo, local_clone, update_available, upgrade, version_line};
+use upgrade::AFTER_UPGRADE;
 
 use crate::agent::{self, Cmd, Event};
 use crate::setup::config::{self, SYSTEM_CA, Source, UserConfig};
@@ -52,19 +66,19 @@ pub struct Paths {
     /// the folder of the runtime too.
     pub locks: PathBuf,
     /// The answers of the user to the questions of doctor, with their states (CMD-32).
-    pub answers: crate::setup::answers::Answers,
+    pub answers: Answers,
 }
 
 /// `c` with no input: the program that it runs finds no terminal and asks nothing, as
 /// `zendo doctor --fix` after the upgrade of the top bar (CODEXCLI-11, CMD-31).
-pub(super) fn without_input(c: &mut std::process::Command) -> &mut std::process::Command {
-    c.stdin(std::process::Stdio::null())
+pub(super) fn without_input(c: &mut process::Command) -> &mut process::Command {
+    c.stdin(Stdio::null())
 }
 
 /// `zendo doctor --fix` of the new program `exe`: with the terminal of the upgrade, `terminal`, or
 /// with no input (CMD-30, CMD-31).
-pub(super) fn after_upgrade(exe: &Path, terminal: bool) -> std::process::Command {
-    let mut c = std::process::Command::new(exe);
+pub(super) fn after_upgrade(exe: &Path, terminal: bool) -> process::Command {
+    let mut c = process::Command::new(exe);
     c.args(AFTER_UPGRADE);
     if !terminal {
         without_input(&mut c);
@@ -73,8 +87,8 @@ pub(super) fn after_upgrade(exe: &Path, terminal: bool) -> std::process::Command
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).
-pub(super) fn agent_var(env: &BTreeMap<String, String>, name: &str) -> Option<std::ffi::OsString> {
-    env.get(name).map(Into::into).or_else(|| std::env::var_os(name)).filter(|v| !v.is_empty())
+pub(super) fn agent_var(env: &BTreeMap<String, String>, name: &str) -> Option<OsString> {
+    env.get(name).map(Into::into).or_else(|| env::var_os(name)).filter(|v| !v.is_empty())
 }
 
 struct Out {
@@ -84,12 +98,12 @@ struct Out {
     failures: Vec<String>,
     /// The lines that doctor wrote, without colors, for a test.
     #[cfg(test)]
-    written: std::cell::RefCell<Vec<String>>,
+    written: RefCell<Vec<String>>,
 }
 
 impl Out {
     fn new() -> Self {
-        Self { color: std::io::stdout().is_terminal(), failed: false, failures: Vec::new(), #[cfg(test)] written: Default::default() }
+        Self { color: io::stdout().is_terminal(), failed: false, failures: Vec::new(), #[cfg(test)] written: Default::default() }
     }
     /// Write a line of doctor.
     fn print(&self, line: String, _plain: &str) {
@@ -135,8 +149,8 @@ impl Out {
 /// Run a program; `None` when it is not installed.
 async fn run(cmd: &str, args: &[&str], env: &BTreeMap<String, String>, secs: u64) -> Option<(bool, String)> {
     let mut c = Command::new(cmd);
-    c.args(args).envs(env).stdin(std::process::Stdio::null()).kill_on_drop(true);
-    match tokio::time::timeout(Duration::from_secs(secs), c.output()).await {
+    c.args(args).envs(env).stdin(Stdio::null()).kill_on_drop(true);
+    match time::timeout(Duration::from_secs(secs), c.output()).await {
         Err(_) => Some((false, format!("timed out after {secs} s"))),
         Ok(Err(_)) => None,
         Ok(Ok(o)) => {
@@ -167,7 +181,7 @@ pub fn codex_logged_in(env: &BTreeMap<String, String>) -> bool {
     if agent_var(env, "OPENAI_API_KEY").is_some() || agent_var(env, "CODEX_API_KEY").is_some() {
         return true;
     }
-    let home = agent_var(env, "CODEX_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".codex"));
+    let home = agent_var(env, "CODEX_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(env::var("HOME").unwrap_or_default()).join(".codex"));
     home.join("auth.json").exists()
 }
 
@@ -208,8 +222,8 @@ pub(super) fn has_api_key(env: &BTreeMap<String, String>) -> bool {
 fn with_system_ca(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut e = env.clone();
     // Options of zendo itself that are no text stay as they are (ENV-5).
-    if !matches!(std::env::var("NODE_OPTIONS"), Err(std::env::VarError::NotUnicode(_))) || e.contains_key("NODE_OPTIONS") {
-        config::add_system_ca(&mut e, std::env::var("NODE_OPTIONS").ok());
+    if !matches!(env::var("NODE_OPTIONS"), Err(VarError::NotUnicode(_))) || e.contains_key("NODE_OPTIONS") {
+        config::add_system_ca(&mut e, env::var("NODE_OPTIONS").ok());
     }
     e
 }

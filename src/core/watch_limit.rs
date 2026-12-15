@@ -4,6 +4,7 @@
 //! in the F5 terminal and does not run it: the user runs it and types the password there.
 
 use std::time::{Duration, Instant};
+use std::{iter, str};
 
 /// For this long after the question opens, its keys answer nothing: a key that the user typed for
 /// the text under it does not answer, nor type a command in a terminal.
@@ -156,12 +157,12 @@ fn command(answer: Answer, new: u64) -> Option<String> {
 fn grouped(n: u64) -> String {
     let digits = n.to_string();
     let first = digits.len() % 3;
-    let groups = std::iter::once(&digits[..first])
+    let groups = iter::once(&digits[..first])
         .filter(|g| !g.is_empty())
         .chain(
             digits.as_bytes()[first..]
                 .chunks(3)
-                .map(|c| std::str::from_utf8(c).unwrap_or_default()),
+                .map(|c| str::from_utf8(c).unwrap_or_default()),
         );
     groups.collect::<Vec<_>>().join(",")
 }

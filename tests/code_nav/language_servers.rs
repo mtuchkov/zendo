@@ -4,17 +4,24 @@
 //! `rust-analyzer` by a link, in a repository of their own; the config names the mock and its
 //! script in `[lsp.rust]`.
 use crate::common;
-use common::lsp::*;
-use common::*;
+use common::lsp::{Mock, checkout_files, ctrl_click, current, location, read_cursor, rust, server, tab_row, uri};
+use common::{draw, key, typ, until};
+use common::waits::{over, wait_for_async, within_three_runs_async};
 use ratatui::crossterm::event::KeyCode;
 use serde_json::json;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use zendo::core::lsp::State;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, clock};
+use std::fs;
+use tokio::sync::mpsc;
+use zendo::procs;
+use zendo::core::{app, lsp as core_lsp};
+use zendo::core::app::{CHAT_KEY, Focus, jumps, lsp as app_lsp, note_tabs, overlays, wake};
+use zendo::runtime::lsp_servers::Servers;
 
 /// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {
-    zendo::procs::runs(pid)
+    procs::runs(pid)
 }
 
 // LSP-20: the server of the checkout of the active agent session starts when zendo starts, with
@@ -29,7 +36,7 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     until(&mut a, "the server is ready", |a| rust(a, &a.cfg.root) == State::Ready).await;
     let main = p.root.join("src/main.rs");
     a.open_file(main.clone());
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     a.tick();
     let open = p.logged("the open of the document", |m| m["method"] == "textDocument/didOpen").await;
     assert_eq!(
@@ -38,7 +45,7 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     );
     // A document that the note pane holds no more closes: its file on disk counts again.
     let other = p.root.join("src/other.rs");
-    std::fs::write(&other, "fn other() {}\n").unwrap();
+    fs::write(&other, "fn other() {}\n").unwrap();
     a.open_file(other.clone());
     a.tick();
     p.logged("the close of src/main.rs", |m| m["method"] == "textDocument/didClose" && m["params"]["textDocument"]["uri"] == uri(&main)).await;
@@ -53,7 +60,7 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
         .logged("the change with the typed text", |m| m["method"] == "textDocument/didChange" && m["params"]["contentChanges"][0]["text"].as_str().is_some_and(|t| t.contains("// ")))
         .await;
     assert_eq!(change["params"]["textDocument"]["uri"], uri(&main));
-    assert!(!std::fs::read_to_string(&main).unwrap().contains("// "), "the server got the text before a save");
+    assert!(!fs::read_to_string(&main).unwrap().contains("// "), "the server got the text before a save");
 }
 
 // LSP-3: while the choice of the repository is not on, no server starts, and a ctrl-click on a
@@ -63,17 +70,17 @@ async fn a_repository_with_the_choice_off_starts_no_server() {
     let p = Mock::new("off", json!({}));
     let mut a = App::new(p.config("off")).unwrap();
     a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     a.tick();
     ctrl_click(&mut a, "fn main", 4);
     a.tick();
     // The runtime starts only the servers that the subscriptions of the model name: none holds
     // the start back.
-    assert_eq!(zendo::core::app::lsp::subs(&a).count(), 0, "no server is wanted");
+    assert_eq!(app_lsp::subs(&a).count(), 0, "no server is wanted");
     assert_eq!(p.starts(), 0, "the mock did not start");
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
-    assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
-    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "no Symbols tab");
+    assert_eq!(note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
+    assert!(!a.overlays.has(overlays::Overlay::Find), "no Symbols tab");
 }
 
 // LSP-1, LSP-2: a language that the config adds runs its server in a repository that has it, and a
@@ -81,20 +88,20 @@ async fn a_repository_with_the_choice_off_starts_no_server() {
 #[tokio::test]
 async fn a_new_language_comes_from_the_config() {
     let p = Mock::new("toy", json!({}));
-    std::fs::write(p.root.join("toy.json"), "{}\n").unwrap();
-    std::fs::write(p.root.join("a.toy"), "let one = 1\n\nshow one\n").unwrap();
+    fs::write(p.root.join("toy.json"), "{}\n").unwrap();
+    fs::write(p.root.join("a.toy"), "let one = 1\n\nshow one\n").unwrap();
     let answers = json!([{"method": "textDocument/definition", "file": "a.toy", "line": 2, "character": 6, "result": location(&p.root, "a.toy", 0, 4)}]);
-    let mut script: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
+    let mut script: serde_json::Value = serde_json::from_str(&fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
     script["answers"] = answers;
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
     let toy = format!("[lsp.toy]\ncommand = {}\nextensions = [\"toy\"]\ndetect = [\"toy.json\"]\non = [{}]\n", p.command(), json!(p.root));
     let mut a = App::new(p.config_with(&toy)).unwrap();
     until(&mut a, "the toy server is ready", |a| server(a, &a.cfg.root, "toy") == State::Ready).await;
     a.open_file(p.root.join("a.toy"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     a.tick();
     ctrl_click(&mut a, "show one", 6);
-    until(&mut a, "the landing of the jump", |a| zendo::core::app::jumps::landing(a).is_some()).await;
+    until(&mut a, "the landing of the jump", |a| jumps::landing(a).is_some()).await;
     assert_eq!(read_cursor(&mut a), (0, 4), "the cursor is on the name that the server gave");
     assert_eq!(rust(&a, &p.root), State::Off, "rust is off: the repository has no choice of it");
 }
@@ -112,18 +119,18 @@ async fn a_failed_server_turns_off_only_navigation() {
     let said = first.clone().map(|(text, _)| text).unwrap_or_default();
     assert!(said.starts_with("no-such-server is missing, so code navigation of rust is off"), "{said}");
     a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     a.tick();
     ctrl_click(&mut a, "fn main", 4);
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
-    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "no Symbols tab");
+    assert!(!a.overlays.has(overlays::Overlay::Find), "no Symbols tab");
     a.open_panel();
-    a.focus_on(zendo::core::app::Focus::Claude);
+    a.focus_on(Focus::Claude);
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
-    let key = zendo::core::app::CHAT_KEY;
-    until(&mut a, "the answer of the agent", |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(_))))).await;
-    let user = a.agent.threads()[key].items.iter().any(|i| matches!(i, zendo::core::app::Item::User(q) if q.contains("what is in it")));
+    let key = CHAT_KEY;
+    until(&mut a, "the answer of the agent", |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(_))))).await;
+    let user = a.agent.threads()[key].items.iter().any(|i| matches!(i, app::Item::User(q) if q.contains("what is in it")));
     assert!(user, "the agent got the question: {:?}", a.agent.threads()[key].items.iter().collect::<Vec<_>>());
     // A second word would be a new flash with a later time.
     let now = a.status.view().said.zip(a.status.ends_at());
@@ -141,7 +148,7 @@ async fn no_server_starts_in_a_folder_that_is_not_trusted() {
     a.tick();
     // The runtime starts only the servers that the subscriptions of the model name: none holds
     // the start back.
-    assert_eq!(zendo::core::app::lsp::subs(&a).count(), 0, "no server is wanted");
+    assert_eq!(app_lsp::subs(&a).count(), 0, "no server is wanted");
     assert_eq!(p.starts(), 0, "the mock did not start");
 }
 
@@ -160,7 +167,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     // VIEW-11: the model wakes at each second that the tab row shows, then at the new start; the
     // frames draw with the time of the model.
     let State::Failed { next: second, .. } = rust(&a, &a.cfg.root) else { panic!() };
-    let timer = |a: &App| zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "language server").and_then(|(_, at)| at);
+    let timer = |a: &App| wake::timers(a).into_iter().find(|(name, _)| *name == "language server").and_then(|(_, at)| at);
     let now = a.now;
     assert!(tab_row(&mut a, now).trim_end().ends_with("rust-analyzer: starts again in 60 s"));
     let mut wakes = 0;
@@ -168,7 +175,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
         assert!(wakes < 60, "more wakes than the seconds of the wait and the start");
         let left = second - at;
         assert_eq!(left.subsec_nanos(), 0, "a wake at a whole second before the start");
-        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at));
+        a.send_at(app::Msg::Tick, clock::at(at));
         wakes += 1;
         if at < second {
             let now = a.now;
@@ -190,16 +197,16 @@ async fn choosing_a_session_starts_the_server_of_its_checkout() {
     let p = Mock::new("session", json!({}));
     let wt = p.root.join(".worktrees/1");
     checkout_files(&wt);
-    std::fs::create_dir_all(p.root.join(".git/worktrees/1")).unwrap();
-    std::fs::write(p.root.join(".git/worktrees/1/HEAD"), "ref: refs/heads/agent\n").unwrap();
-    std::fs::write(p.root.join(".git/worktrees/1/commondir"), "../..\n").unwrap();
-    std::fs::write(wt.join(".git"), format!("gitdir: {}\n", p.root.join(".git/worktrees/1").display())).unwrap();
+    fs::create_dir_all(p.root.join(".git/worktrees/1")).unwrap();
+    fs::write(p.root.join(".git/worktrees/1/HEAD"), "ref: refs/heads/agent\n").unwrap();
+    fs::write(p.root.join(".git/worktrees/1/commondir"), "../..\n").unwrap();
+    fs::write(wt.join(".git"), format!("gitdir: {}\n", p.root.join(".git/worktrees/1").display())).unwrap();
     let mut a = p.app();
     p.logged("the initialize of the root", |m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&p.root)).await;
     a.switch_session(1);
     a.tick();
     p.logged("the initialize of the checkout of the session", |m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&wt)).await;
-    assert_eq!(zendo::core::app::lsp::subs(&a).count(), 2);
+    assert_eq!(app_lsp::subs(&a).count(), 2);
 }
 
 // LSP-24: the end of zendo stops each server: no process of the mock is left.
@@ -235,14 +242,14 @@ async fn a_hung_server_takes_no_time_of_the_quit() {
 /// over 500 ms. The server ends by itself after its stop.
 async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
     let p = Mock::new(&format!("finish-{run}"), json!({"deaf": true}));
-    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
-    let mut servers = zendo::runtime::lsp_servers::Servers::new(sink);
-    let key = zendo::core::lsp::Key { checkout: p.root.clone(), language: "rust".into() };
+    let (sink, _inbox) = mpsc::unbounded_channel();
+    let mut servers = Servers::new(sink);
+    let key = core_lsp::Key { checkout: p.root.clone(), language: "rust".into() };
     let command = vec![p.dir.join("bin/rust-analyzer").display().to_string(), p.dir.join("script.json").display().to_string()];
-    servers.sync(&[zendo::core::app::Sub::Lsp(zendo::core::lsp::Wanted { run: zendo::core::lsp::Run { key, start: 1 }, command, options: None, limits: zendo::core::lsp::LIMITS })]);
+    servers.sync(&[app::Sub::Lsp(core_lsp::Wanted { run: core_lsp::Run { key, start: 1 }, command, options: None, limits: core_lsp::LIMITS })]);
     p.logged("its deaf start", |m| m["deaf"] == json!(true)).await;
     let pid = p.log().iter().find_map(|m| m["pid"].as_u64()).expect("the pid of the mock") as u32;
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     servers.finish();
     let took = started.elapsed();
     ended(pid).await;

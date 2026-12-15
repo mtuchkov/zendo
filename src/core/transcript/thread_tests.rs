@@ -1,4 +1,4 @@
-use super::*;
+use super::{Instant, Item, Outgoing, Thread};
 use std::time::Duration;
 
 fn tools(started: Instant) -> Item {

@@ -1,6 +1,6 @@
 //! The laid rows of a thread in its model (MODEL-7, VIEW-4, VIEW-6, BUDGET-1): the counts in parts,
 //! the windows, the places and the limit of memory, as functions over plain data.
-use super::*;
+use super::{COUNT_BYTES, DROP_ROWS, Laid, Work};
 use crate::core::shared::{Item, Items};
 use crate::core::transcript::lay::item_inked;
 

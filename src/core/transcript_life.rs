@@ -1,6 +1,8 @@
 //! The life of a thread of the transcript: it goes, starts again, opens, ends a late turn; its
 //! queue; and the first question of a tab that leaves its thread.
-use super::*;
+use super::{Item, Msg, Out, Threads, ask};
+use crate::core::shared::Items;
+use std::iter;
 
 /// The life of a thread: it goes, starts again, opens, ends a late turn; its queue.
 pub(super) fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
@@ -56,9 +58,9 @@ pub(super) fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
 /// question goes back with the queue.
 pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Vec<Out> {
     let Some(mut t) = threads.remove(&key) else { return Vec::new() };
-    let parts = std::iter::once(question.clone()).chain(t.queue.drain(..).map(|o| o.question)).collect();
+    let parts = iter::once(question.clone()).chain(t.queue.drain(..).map(|o| o.question)).collect();
     let kept: Vec<Item> = t.items.iter().filter(|i| !matches!(i, Item::User(q) if *q == question)).cloned().collect();
-    let mut items = crate::core::shared::Items::new(threads.entry(&key).items.number());
+    let mut items = Items::new(threads.entry(&key).items.number());
     kept.into_iter().for_each(|i| items.push(i));
     (t.items, t.busy, t.turn, t.news) = (items, None, None, None);
     *threads.entry(&key) = t;

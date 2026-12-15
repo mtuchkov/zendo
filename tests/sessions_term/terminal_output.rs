@@ -2,21 +2,25 @@
 //! of a chat, the OSC 133 marks that the shell of the user sends, and a shell without marks.
 
 use crate::common;
-use common::*;
+use common::{key, repo};
+use common::waits::tick_until_told;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use zendo::core::app::{Focus, Item, session_key};
+use zendo::core::app::{Focus, Item, ViewMsg, info, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
+use std::{fs, process};
+use zendo::core::{agent, app};
+use zendo::core::terms_io::choice;
 
 /// An app with `program` for the terminals, a home directory with `bashrc`, and the chat open.
 fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let home = root.join(".home");
-    std::fs::create_dir_all(&home).unwrap();
-    std::fs::write(home.join(".bashrc"), bashrc).unwrap();
-    let programs = zendo::core::app::Programs { shell: Some(program.into()), home: Some(home), ..Default::default() };
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs, ..common::config(&root) }).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join(".bashrc"), bashrc).unwrap();
+    let programs = app::Programs { shell: Some(program.into()), home: Some(home), ..Default::default() };
+    let mut a = App::new(app::Config { programs, ..common::config(&root) }).unwrap();
     a.open_panel();
     (root, a)
 }
@@ -40,16 +44,16 @@ fn run(a: &mut App, i: usize, command: &str) {
 fn to_input(a: &mut App) {
     alt(a, 'q');
     a.focus_on(Focus::Claude);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(false)));
+    a.agent_msg(agent::Msg::View(ViewMsg::Focus(false)));
 }
 
 fn input(a: &App) -> String {
-    zendo::core::app::info::composer(a).input().lines.join("\n")
+    info::composer(a).input().lines.join("\n")
 }
 
 fn done(root: &Path, a: &mut App) {
     a.stop_all();
-    let _ = std::fs::remove_dir_all(root);
+    let _ = fs::remove_dir_all(root);
 }
 
 /// A `.bashrc` that sends the OSC 133 marks itself, as a shell integration of the user does.
@@ -100,10 +104,10 @@ fn two_results(name: &str) -> (PathBuf, App) {
     let go = root.join("go");
     a.term_put(0, "sh -c 'until [ -e go ]; do sleep 0.01; done'; echo first", true);
     wait(&mut a, "the F5 terminal runs its command", |a| a.agent.cli().busy(0));
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "echo second".into(), run: true }));
+    a.agent_msg(agent::Msg::Terms(choice::Msg::Put { command: "echo second".into(), run: true }));
     assert_eq!(a.agent.cli().pane(), Some(shell(1)), "the [>] terminal");
     wait(&mut a, "the result of the [>] terminal", |a| a.agent.cli().result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
-    std::fs::write(&go, "").unwrap();
+    fs::write(&go, "").unwrap();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal");
@@ -181,13 +185,13 @@ async fn a_long_output_keeps_the_last_500_lines() {
 /// shows the prompt of the user, and gets no startup file, no `ZDOTDIR` and no `ENV` from zendo.
 /// zendo writes no file of a shell, and the file of the user stays the same.
 fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
-    if std::process::Command::new(program).arg("-c").arg("true").status().is_err() {
+    if process::Command::new(program).arg("-c").arg("true").status().is_err() {
         return eprintln!("{program} is not installed: skipped");
     }
     let (root, mut a) = app_with(name, program, "");
     let path = root.join(".home").join(file);
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, rc).unwrap();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, rc).unwrap();
     key(&mut a, KeyCode::F(5));
     run(&mut a, 0, "echo \"rc=$ZENDO_RC z=$ZDOTDIR e=$ENV\"");
     let o = a.agent.cli().result(shell(0)).unwrap();
@@ -195,7 +199,7 @@ fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
     let screen = a.terminal_text(shell(0));
     assert!(screen.contains("PROMPT>"), "{program}: the prompt of the user:\n{screen}");
     assert!(!root.join(".zendo/shell").exists(), "{program}: zendo wrote no file of a shell");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), rc);
+    assert_eq!(fs::read_to_string(&path).unwrap(), rc);
     done(&root, &mut a);
 }
 

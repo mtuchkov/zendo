@@ -1,6 +1,8 @@
 //! The two passes of a reader of the writer.
-use super::*;
+use super::{Mode, Pass, PathBuf, Writer};
 use crate::core::editor::{Msg, update};
+use crate::core::editor::writer::NEW_NOTE;
+use std::ptr;
 
 // FLOAT-8, VIEW-1: with a float open, the screen sees the note pane as its editor, with its
 // mode, its view and its file, and no float; in front, the float is the editor. Reading a pass
@@ -16,7 +18,7 @@ fn the_screen_sees_the_note_pane_and_the_front_sees_the_float() {
     assert!(screen.float().is_none() && screen.float_number().is_none() && front.float().is_some());
     assert_eq!((screen.mode(), front.mode()), (Mode::Read, Mode::Write));
     assert_eq!((screen.path(), front.path()), (Some(&PathBuf::from("/r/a.md")), None));
-    assert_eq!((screen.editor().text().as_str(), front.editor().text().as_str()), ("# A\n\ntext", crate::core::editor::writer::NEW_NOTE));
-    assert!(!std::ptr::eq(screen.view(), front.view()), "each editor has its view");
+    assert_eq!((screen.editor().text().as_str(), front.editor().text().as_str()), ("# A\n\ntext", NEW_NOTE));
+    assert!(!ptr::eq(screen.view(), front.view()), "each editor has its view");
     assert_eq!((w.mode(), w.path()), (front.mode(), front.path()), "the writer itself is the front");
 }

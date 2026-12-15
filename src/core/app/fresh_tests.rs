@@ -1,5 +1,5 @@
 //! `/new` (docs/zendo/chat-history.md).
-use super::*;
+use super::strip_new;
 
 // HISTORY-8, HISTORY-9: `/new` is the command only as the first word.
 #[test]

@@ -7,6 +7,8 @@ use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, Loglets, SharedLog};
 use crate::text::shared::Shared;
 use std::collections::BTreeMap;
+use std::fmt;
+use std::fmt::{Debug, Formatter};
 
 /// The most documents that the history keeps; the documents that the user changed last stay.
 pub const MAX_DOCS: usize = 64;
@@ -17,8 +19,8 @@ pub struct Logs {
     docs: BTreeMap<String, SharedLog>,
 }
 
-impl std::fmt::Debug for Logs {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for Logs {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.docs.keys()).finish()
     }
 }

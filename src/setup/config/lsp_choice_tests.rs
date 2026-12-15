@@ -1,6 +1,9 @@
-use super::*;
+use super::{Choice, Entry, Language, Path, choice, config_lines, set_choice};
 use crate::lsp::entry::languages;
 use std::collections::BTreeMap;
+use crate::test_folder;
+use std::fs as std_fs;
+use std::os::unix::fs as unix_fs;
 
 fn rust(on: &[&str]) -> Language {
     let entry = Entry { on: Some(on.iter().map(|s| s.to_string()).collect()), ..Default::default() };
@@ -10,10 +13,10 @@ fn rust(on: &[&str]) -> Language {
 // LSP-8: a path of the config that is a link to the main checkout names it too.
 #[test]
 fn a_link_to_the_main_checkout_names_it() {
-    let dir = crate::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/lsp-choice-link-{}", crate::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("repo")).unwrap();
-    std::os::unix::fs::symlink(dir.join("repo"), dir.join("link")).unwrap();
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/lsp-choice-link-{}", test_folder::tag())));
+    let _ = std_fs::remove_dir_all(&dir);
+    std_fs::create_dir_all(dir.join("repo")).unwrap();
+    unix_fs::symlink(dir.join("repo"), dir.join("link")).unwrap();
     assert_eq!(choice(&rust(&[&dir.join("link").display().to_string()]), &dir.join("repo"), Path::new("/nowhere")), Choice::On);
     assert_eq!(choice(&rust(&[&dir.join("repo").display().to_string()]), &dir.join("link"), Path::new("/nowhere")), Choice::On, "a main checkout through a link");
 }

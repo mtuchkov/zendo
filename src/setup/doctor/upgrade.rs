@@ -1,5 +1,9 @@
 //! Versions and upgrades: from GitHub or from a local clone.
-use super::*;
+use super::{BTreeMap, Build, HTTPS_REPO, Out, Path, PathBuf, SSH_REPO, UPDATE_EVERY, after_upgrade, config, run};
+use crate::repo;
+use crate::setup::exe;
+use std::{env, fs, process};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The commit this binary was built from: put in by build.rs, else the one
 /// `cargo install --git` recorded.
@@ -16,8 +20,8 @@ pub(super) fn built_dirty() -> bool {
 
 /// A folder is the zendo repository: a git work tree with the zendo package and its mock agent.
 pub fn is_zendo_repo(dir: &Path) -> bool {
-    let cargo = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
-    crate::repo::is_repo(dir) && cargo.lines().any(|l| l.trim() == "name = \"zendo\"") && (dir.join("src/bin/zendo-mock-agent/main.rs").exists() || dir.join("src/bin/zendo-mock-agent.rs").exists())
+    let cargo = fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
+    repo::is_repo(dir) && cargo.lines().any(|l| l.trim() == "name = \"zendo\"") && (dir.join("src/bin/zendo-mock-agent/main.rs").exists() || dir.join("src/bin/zendo-mock-agent.rs").exists())
 }
 
 /// The clone this binary was built from, when it was built from your own copy
@@ -29,10 +33,10 @@ pub fn local_clone() -> Option<PathBuf> {
 }
 
 pub(super) fn recorded_commit() -> Option<String> {
-    let home = std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cargo")))?;
-    let roots = [std::env::var_os("CARGO_INSTALL_ROOT").map(PathBuf::from), Some(home)];
+    let home = env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".cargo")))?;
+    let roots = [env::var_os("CARGO_INSTALL_ROOT").map(PathBuf::from), Some(home)];
     for root in roots.into_iter().flatten() {
-        let Ok(text) = std::fs::read_to_string(root.join(".crates2.json")) else { continue };
+        let Ok(text) = fs::read_to_string(root.join(".crates2.json")) else { continue };
         let Ok(j) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
         for key in j["installs"].as_object().into_iter().flat_map(|m| m.keys()) {
             if let Some(src) = key.strip_prefix("zendo ")
@@ -47,9 +51,9 @@ pub(super) fn recorded_commit() -> Option<String> {
 /// A program of the upgrade starts in the data folder of zendo: git and cargo take settings from
 /// the folder where they start, and the folder of the user can be one that the user does not
 /// trust (CMD-22).
-pub(super) fn in_data_dir(mut c: std::process::Command) -> std::process::Command {
+pub(super) fn in_data_dir(mut c: process::Command) -> process::Command {
     let dir = config::data_dir();
-    let _ = std::fs::create_dir_all(&dir);
+    let _ = fs::create_dir_all(&dir);
     c.current_dir(dir);
     c
 }
@@ -57,7 +61,7 @@ pub(super) fn in_data_dir(mut c: std::process::Command) -> std::process::Command
 /// The arguments of git for the newest commit of `repo`, from the data folder of zendo (CMD-22).
 pub(super) fn ls_remote(repo: &str) -> Vec<String> {
     let dir = config::data_dir();
-    let _ = std::fs::create_dir_all(&dir);
+    let _ = fs::create_dir_all(&dir);
     ["-C", &dir.display().to_string(), "ls-remote", repo, "refs/heads/main"].map(str::to_string).to_vec()
 }
 
@@ -72,7 +76,7 @@ pub(super) fn same_commit(a: &str, b: &str) -> bool {
 }
 
 pub(super) fn repos() -> Vec<String> {
-    match std::env::var("ZENDO_REPO") {
+    match env::var("ZENDO_REPO") {
         Ok(r) => vec![r],
         Err(_) => vec![HTTPS_REPO.into(), SSH_REPO.into()],
     }
@@ -82,11 +86,11 @@ pub(super) fn repos() -> Vec<String> {
 pub(super) fn git_env() -> BTreeMap<String, String> {
     let mut env = BTreeMap::new();
     env.insert("CARGO_NET_GIT_FETCH_WITH_CLI".to_string(), "true".to_string());
-    if std::env::var("CARGO_TARGET_DIR").is_err() {
+    if env::var("CARGO_TARGET_DIR").is_err() {
         env.insert("CARGO_TARGET_DIR".into(), config::build_dir().display().to_string());
     }
     env.insert("GIT_TERMINAL_PROMPT".to_string(), "0".to_string());
-    if std::env::var("GIT_SSH_COMMAND").is_err() {
+    if env::var("GIT_SSH_COMMAND").is_err() {
         // No new host key without the user (ADR 0023): an unknown GitHub host fails, and HTTPS goes
         // first anyway.
         env.insert("GIT_SSH_COMMAND".into(), "ssh -o BatchMode=yes -o ConnectTimeout=5".into());
@@ -96,7 +100,7 @@ pub(super) fn git_env() -> BTreeMap<String, String> {
 
 /// `zendo --version`: the version, the commit, uncommitted changes, and the local copy it came from.
 pub fn version_line() -> String {
-    version_line_in(&std::env::var("HOME").unwrap_or_default())
+    version_line_in(&env::var("HOME").unwrap_or_default())
 }
 
 /// The version line for the home folder `home`, which shows as `~`.
@@ -120,7 +124,7 @@ pub(super) fn version_line_in(home: &str) -> String {
 /// The version for the help: only the version, and the details of `version_line` only for a build
 /// with uncommitted changes (PANES-31).
 pub fn help_version() -> String {
-    help_version_for(built_dirty(), &std::env::var("HOME").unwrap_or_default())
+    help_version_for(built_dirty(), &env::var("HOME").unwrap_or_default())
 }
 
 pub(super) fn help_version_for(dirty: bool, home: &str) -> String {
@@ -129,7 +133,7 @@ pub(super) fn help_version_for(dirty: bool, home: &str) -> String {
 
 /// For a build from your clone: the clone has `head` and it is in the history of the build.
 pub(super) fn clone_has(src: &Path, head: &str, built: &str) -> bool {
-    let ok = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(src).args(args).output().is_ok_and(|o| o.status.success());
+    let ok = |args: &[&str]| process::Command::new("git").arg("-C").arg(src).args(args).output().is_ok_and(|o| o.status.success());
     ok(&["cat-file", "-e", &format!("{head}^{{commit}}")]) && ok(&["merge-base", "--is-ancestor", head, built])
 }
 
@@ -155,13 +159,13 @@ async fn github_head() -> Option<String> {
 /// than 5 s; until the next day, the answer of that check holds, also when GitHub did not answer
 /// (CMD-4, CMD-20). `None` for builds not installed from git, and for a release build (CMD-34).
 pub async fn update_available() -> Option<String> {
-    if std::env::var("ZENDO_NO_UPDATE_CHECK").is_ok() || crate::setup::exe::release_build() {
+    if env::var("ZENDO_NO_UPDATE_CHECK").is_ok() || exe::release_build() {
         return None;
     }
     let mine = installed_commit()?;
     let cache = config::data_dir().join("update.json");
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-    let cached: Option<(u64, String)> = std::fs::read_to_string(&cache)
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
+    let cached: Option<(u64, String)> = fs::read_to_string(&cache)
         .ok()
         .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
         .and_then(|j| Some((j["checked"].as_u64()?, j["head"].as_str()?.to_string())));
@@ -169,8 +173,8 @@ pub async fn update_available() -> Option<String> {
         Some(head) => head?,
         None => {
             let fresh = github_head().await;
-            let _ = std::fs::create_dir_all(config::data_dir());
-            let _ = std::fs::write(&cache, serde_json::json!({ "checked": now, "head": fresh.clone().unwrap_or_default() }).to_string());
+            let _ = fs::create_dir_all(config::data_dir());
+            let _ = fs::write(&cache, serde_json::json!({ "checked": now, "head": fresh.clone().unwrap_or_default() }).to_string());
             fresh?
         }
     };
@@ -190,9 +194,9 @@ pub(super) const AFTER_UPGRADE: [&str; 2] = ["doctor", "--fix"];
 
 /// Built from your clone: pull it (fast-forward only) and build it again.
 pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &mut Out) -> bool {
-    let exe = crate::setup::exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
+    let exe = exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
     let env = git_env();
-    let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(src).args(args).envs(&env).output();
+    let git = |args: &[&str]| process::Command::new("git").arg("-C").arg(src).args(args).envs(&env).output();
     o.ok("clone", src.display().to_string());
     match git(&["pull", "--ff-only", "--quiet"]) {
         Ok(out) if out.status.success() => {}
@@ -215,7 +219,7 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &m
         return true;
     }
     println!("  building your clone… (a few minutes the first time, faster after that)\n");
-    let status = in_data_dir(std::process::Command::new("cargo"))
+    let status = in_data_dir(process::Command::new("cargo"))
         .args(["install", "--path"])
         .arg(src)
         .args(["--locked", "--force"])
@@ -226,8 +230,8 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &m
         o.fail("build", "cargo install failed; see the output above");
         return false;
     }
-    let _ = std::fs::remove_file(config::data_dir().join("update.json"));
-    let new = std::process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let _ = fs::remove_file(config::data_dir().join("update.json"));
+    let new = process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     o.ok("upgraded", new);
     after_upgrade(&exe, terminal).status().is_ok_and(|s| s.success())
 }
@@ -249,7 +253,7 @@ pub async fn upgrade(force: bool, build: Build, terminal: bool) -> bool {
     }
     let repos = repos();
     // Take the path now: after cargo replaces the file, Linux reports it as "… (deleted)".
-    let exe = crate::setup::exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
+    let exe = exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
     let env = git_env();
 
     // Find a repo URL that works, and the newest commit on main.
@@ -273,7 +277,7 @@ pub async fn upgrade(force: bool, build: Build, terminal: bool) -> bool {
     o.ok("main", format!("{} · {}", &head[..7.min(head.len())], repo));
 
     println!("  building… (a few minutes the first time, faster after that)\n");
-    let status = in_data_dir(std::process::Command::new("cargo"))
+    let status = in_data_dir(process::Command::new("cargo"))
         .args(["install", "--git", &repo, "--locked", "--force", "zendo"])
         .envs(&env)
         .status();
@@ -291,8 +295,8 @@ pub async fn upgrade(force: bool, build: Build, terminal: bool) -> bool {
         }
     }
     // The new binary has the same path; let it check the rest.
-    let new = std::process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    let _ = std::fs::remove_file(config::data_dir().join("update.json"));
+    let new = process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let _ = fs::remove_file(config::data_dir().join("update.json"));
     o.ok("upgraded", format!("zendo {} → {}", env!("CARGO_PKG_VERSION"), new.trim_start_matches("zendo ")));
     after_upgrade(&exe, terminal).status().is_ok_and(|s| s.success())
 }

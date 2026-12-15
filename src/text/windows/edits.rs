@@ -8,6 +8,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use super::{Line, Windows};
+use std::{iter, mem};
 
 /// A run of lines of the edited document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,7 +42,7 @@ impl Piece {
     fn memory(&self) -> usize {
         match self {
             Piece::File(_) => 0,
-            Piece::Added(lines) => lines.capacity() * std::mem::size_of::<String>() + lines.iter().map(String::capacity).sum::<usize>(),
+            Piece::Added(lines) => lines.capacity() * mem::size_of::<String>() + lines.iter().map(String::capacity).sum::<usize>(),
         }
     }
 }
@@ -101,7 +102,7 @@ impl Edits {
         if lines.start > lines.end || lines.end > self.lines() {
             return false;
         }
-        let (before, rest) = cut(std::mem::take(&mut self.pieces), lines.start);
+        let (before, rest) = cut(mem::take(&mut self.pieces), lines.start);
         let (_, after) = cut(rest, lines.end - lines.start);
         self.pieces = before.into_iter().chain([Piece::Added(with)]).chain(after).filter(|piece| piece.len() > 0).fold(Vec::new(), merge);
         self.ends = self.pieces.iter().scan(0, |end, piece| {
@@ -135,7 +136,7 @@ impl Edits {
     /// one walk of the windows.
     pub fn lines_of<'a>(&'a self, windows: &'a Windows, lines: Range<usize>) -> impl Iterator<Item = Line<'a>> + 'a {
         let past = lines.end.saturating_sub(self.lines().max(lines.start));
-        let starts = std::iter::once(0).chain(self.ends.iter().copied());
+        let starts = iter::once(0).chain(self.ends.iter().copied());
         let parts = self.pieces.iter().zip(starts).filter_map(move |(piece, start)| {
             let from = lines.start.max(start) - start;
             let to = lines.end.min(start + piece.len()).saturating_sub(start);
@@ -147,12 +148,12 @@ impl Edits {
                 Piece::Added(added) => Box::new(added[part].iter().map(|text| Line::Held(Cow::Borrowed(text.as_str())))),
             }
         })
-        .chain(std::iter::repeat_n(Line::Past, past))
+        .chain(iter::repeat_n(Line::Past, past))
     }
 
     /// The memory that the edits hold: the added lines, and the list of the pieces.
     pub fn memory(&self) -> usize {
-        let list = self.pieces.capacity() * std::mem::size_of::<Piece>() + self.ends.capacity() * std::mem::size_of::<usize>();
+        let list = self.pieces.capacity() * mem::size_of::<Piece>() + self.ends.capacity() * mem::size_of::<usize>();
         list + self.pieces.iter().map(Piece::memory).sum::<usize>()
     }
 

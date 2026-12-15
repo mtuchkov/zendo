@@ -1,9 +1,9 @@
 //! The actions of the panes that the help shows after the chat: the selection, the text fields,
 //! the transcript, the tree, the delta and the smaller panes, and code (`actions.rs`).
-use super::super::*;
+use super::super::{Action, Group, Pane};
 use super::a;
-use Group::*;
-use Pane::*;
+use Group::{App, Editing, Features, Navigation, Selection, View};
+use Pane::{Chip, Code, Date, Delta, Field, List, Question, Selected, Session, Theme, Tip, Tools, Transcript, Tree};
 
 /// The actions of the panes after the chat, by pane and group, in the order of the help.
 pub(super) const LATER: &[Action] = &[

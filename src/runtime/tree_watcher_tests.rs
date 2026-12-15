@@ -1,4 +1,4 @@
-use super::*;
+use super::drops;
 use notify::EventKind;
 use notify::event::{MetadataKind, ModifyKind, RemoveKind, RenameMode};
 

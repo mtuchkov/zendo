@@ -1,10 +1,12 @@
 //! The `claude` CLI as the way to Claude for a user who signed in with a subscription, as Anthropic
 //! allows for local use: `claude -p` with no tools, no settings, no MCP servers and a system prompt
 //! of its own, so a question costs little more than one request (NAMES-21, ADR 0010).
-use super::*;
+use super::{Api, Command, Image, Path, Value, content, json};
 use std::io::{Read, Write};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
+use std::{env, thread};
+use std::collections::BTreeMap;
 
 /// The longest time of one question; the CLI starts first.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -36,7 +38,7 @@ pub fn result(out: &str) -> Result<String, String> {
 }
 
 /// True when `claude auth status` at `path` reports a login (NAMES-21).
-pub fn logged_in(path: &Path, env: &std::collections::BTreeMap<String, String>) -> bool {
+pub fn logged_in(path: &Path, env: &BTreeMap<String, String>) -> bool {
     let out = Command::new(path).envs(env).args(["auth", "status"]).stdin(Stdio::null()).output();
     out.ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).is_some_and(|v| v["loggedIn"] == true)
 }
@@ -45,11 +47,11 @@ pub fn logged_in(path: &Path, env: &std::collections::BTreeMap<String, String>) 
 /// no `CLAUDE.md` of a project takes part.
 pub fn ask(api: &Api, system: &str, prompt: &str, image: Option<&Image>) -> Result<String, String> {
     let blocks = content(prompt, image);
-    let spawn = Command::new(&api.path).envs(&api.env).args(args(&api.model, api.effort.as_deref(), system)).current_dir(std::env::temp_dir()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
+    let spawn = Command::new(&api.path).envs(&api.env).args(args(&api.model, api.effort.as_deref(), system)).current_dir(env::temp_dir()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     let mut child = spawn.map_err(|e| format!("claude: {e}"))?;
     let sent = child.stdin.take().map(|mut i| i.write_all(input(&blocks).as_bytes()));
     let mut out = child.stdout.take().ok_or("claude: no output")?;
-    let reader = std::thread::spawn(move || {
+    let reader = thread::spawn(move || {
         let mut s = String::new();
         let _ = out.read_to_string(&mut s);
         s
@@ -60,7 +62,7 @@ pub fn ask(api: &Api, system: &str, prompt: &str, image: Option<&Image>) -> Resu
             let _ = child.kill();
             return Err("claude: no answer in 60 s".into());
         }
-        std::thread::sleep(Duration::from_millis(50));
+        thread::sleep(Duration::from_millis(50));
     }
     sent.transpose().map_err(|e| format!("claude: {e}"))?;
     result(&reader.join().unwrap_or_default())

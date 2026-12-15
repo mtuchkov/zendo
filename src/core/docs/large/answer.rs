@@ -7,6 +7,7 @@ use super::owner::{Scanned, slot};
 use super::{Failure, News, Out, Part, RETRIES, Scan};
 use crate::core::shared::Ticket;
 use crate::text::windows::{Kind, Read, Refused, Windows};
+use std::mem;
 
 impl super::Large {
     /// An answer of the runtime for this document; an answer for another one is dropped.
@@ -35,7 +36,7 @@ impl super::Large {
             *self.scanned.edit() = old;
             return Vec::new();
         }
-        let again = std::mem::take(&mut self.again);
+        let again = mem::take(&mut self.again);
         let scan = match answer {
             Ok(scan) => {
                 // The edits of write mode start over the scan, or keep their base (A6W-102).

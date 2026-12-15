@@ -1,6 +1,6 @@
 //! The render of one block from the state of the parse at its start, and the blocks of earlier texts
 //! that come back with no render (DOC-16, DOC-26).
-use super::*;
+use super::{Block, BlockTags, Kept, Lines, Mark, Parse, hash_of, render_from};
 
 impl Kept {
     /// The block `part` with the state `at` at its start: from the blocks of earlier texts, else

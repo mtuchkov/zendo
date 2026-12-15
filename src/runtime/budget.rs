@@ -6,6 +6,9 @@
 //! its own (FRAME-5).
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
+use std::mem;
+#[cfg(test)]
+use std::{cell, fs};
 
 /// The budget of one cycle (BUDGET-1).
 pub const BUDGET: Duration = Duration::from_millis(8);
@@ -80,9 +83,9 @@ fn stall_free(edge: Edge) -> Option<Instant> {
 
 #[cfg(test)]
 thread_local! {
-    static WITHOUT_STALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static WITHOUT_STALLS: cell::Cell<bool> = const { cell::Cell::new(false) };
     /// The latest time that the clock without stalls of this thread gave.
-    static LAST: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+    static LAST: cell::Cell<Option<Instant>> = const { cell::Cell::new(None) };
 }
 
 /// The measurements of this thread leave out the time that it waited for a CPU.
@@ -124,7 +127,7 @@ fn measured(edge: Edge, last: Option<Instant>, clock: &mut impl FnMut() -> Insta
 /// The time of the edge `edge` (`measured`); `last` keeps the latest time of the thread, which a
 /// start before it does not move back.
 #[cfg(test)]
-fn next(edge: Edge, last: &std::cell::Cell<Option<Instant>>, clock: &mut impl FnMut() -> Instant, wait: &mut impl FnMut() -> Duration) -> Instant {
+fn next(edge: Edge, last: &cell::Cell<Option<Instant>>, clock: &mut impl FnMut() -> Instant, wait: &mut impl FnMut() -> Duration) -> Instant {
     let time = measured(edge, last.get(), clock, wait);
     last.set(Some(last.get().map_or(time, |latest| latest.max(time))));
     time
@@ -140,7 +143,7 @@ fn without(now: Instant, stalled: Duration) -> Instant {
 /// the system does not tell it.
 #[cfg(test)]
 pub(crate) fn stalled() -> Duration {
-    wait_of(&std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default())
+    wait_of(&fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default())
 }
 
 /// The wait for a CPU in the schedule statistics of a thread: the second number, in
@@ -183,7 +186,7 @@ impl Budget {
     /// `update` times go into the next cycle (S81-17).
     pub fn waits(&mut self) {
         if self.start.take().is_some() {
-            self.before += std::mem::take(&mut self.since);
+            self.before += mem::take(&mut self.since);
         }
     }
 
@@ -193,9 +196,9 @@ impl Budget {
     /// BUDGET-5).
     pub fn viewed(&mut self, (from, to): (Instant, Instant)) -> (Duration, Option<serde_json::Value>) {
         let start = self.start.take().unwrap_or(from);
-        let cycle = to.saturating_duration_since(start) + std::mem::take(&mut self.before);
+        let cycle = to.saturating_duration_since(start) + mem::take(&mut self.before);
         self.since = Duration::ZERO;
-        let calls = std::mem::take(&mut self.calls);
+        let calls = mem::take(&mut self.calls);
         let messages: serde_json::Map<String, serde_json::Value> = calls.iter().map(|(kind, calls)| ((*kind).to_string(), serde_json::json!({ "count": calls.count, "micros": micros(calls.sum), "longest_micros": micros(calls.longest) }))).collect();
         let view = to.saturating_duration_since(from);
         let record = (cycle > self.limit).then(|| serde_json::json!({ "kind": "slow_cycle", "micros": micros(cycle), "view_micros": micros(view), "messages": messages }));
@@ -215,7 +218,7 @@ impl Budget {
         }
         self.records += 1;
         if self.dropped > 0 {
-            record["dropped"] = std::mem::take(&mut self.dropped).into();
+            record["dropped"] = mem::take(&mut self.dropped).into();
         }
         Some(record)
     }
@@ -223,7 +226,7 @@ impl Budget {
     /// The count of the records that the limit dropped and that no record after them counted, as
     /// one record: the end of the run writes it (BUDGET-7, S81-90).
     pub fn dropped(&mut self) -> Option<serde_json::Value> {
-        let dropped = std::mem::take(&mut self.dropped);
+        let dropped = mem::take(&mut self.dropped);
         (dropped > 0).then(|| serde_json::json!({ "kind": "slow_dropped", "dropped": dropped }))
     }
 }

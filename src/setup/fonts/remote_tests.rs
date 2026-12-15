@@ -1,4 +1,4 @@
-use super::*;
+use super::{Bytes, Zip, total};
 use crate::setup::fonts::test_zip::zip;
 
 // FONT-1: zendo reads the members that it needs from a release archive, stored or deflated, by ranges.

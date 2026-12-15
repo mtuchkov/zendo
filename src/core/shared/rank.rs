@@ -1,6 +1,7 @@
 //! The rank of the paths that match a typed name: by the start of the name, by a part, or with a
 //! typo or two (edit distance). The `@` suggestions of the chat input and the folders of a
 //! question about a file rank with it (CLAUDE-22).
+use std::iter;
 use std::path::{Path, PathBuf};
 
 /// The edit distance of two strings: inserts, deletes and changes of one char.
@@ -16,7 +17,7 @@ pub(crate) fn distance(a: &str, b: &str) -> usize {
             *left = here;
             Some(here)
         });
-        std::iter::once(start).chain(tail).collect()
+        iter::once(start).chain(tail).collect()
     });
     last[b.len()]
 }

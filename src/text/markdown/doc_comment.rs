@@ -7,9 +7,10 @@
 //! in, so a line that starts a row shows its number (FILES-121).
 use super::fence::{Fence, is_fence};
 use super::split::{Parse, render_logicals};
-use super::*;
+use super::{FILE_FENCE, Hue, Ink, Inked, Logical, Mark, Renderer, Row, code_pieces, join, piece};
 use md::{Md, markdown};
 use std::sync::Arc;
+use std::iter;
 
 #[path = "doc_markdown.rs"]
 mod md;
@@ -128,7 +129,7 @@ fn framed(r: Inked, n: usize, md: &[Md], indent: usize) -> Inked {
     let first = md.first().map_or(0, |l| l.line);
     let rows = (0..n).map(|i| r.rows.get(i.clamp(first, first + md.len().max(1) - 1) - first).copied().unwrap_or(0)).collect();
     let lead = piece(format!("{}{BAR}", " ".repeat(indent)), Ink::of(Hue::Dim).bg(Hue::Bg));
-    let framed = |row: Row| Row::of(std::iter::once(lead.clone()).chain(row.pieces()).collect()).filled(row.fill);
+    let framed = |row: Row| Row::of(iter::once(lead.clone()).chain(row.pieces()).collect()).filled(row.fill);
     let mut lines: Vec<Row> = r.lines.into_iter().map(framed).collect();
     let (starts, code) = if lines.is_empty() {
         lines.push(Row::of(vec![lead]));

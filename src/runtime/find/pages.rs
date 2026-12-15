@@ -7,6 +7,7 @@ use crate::docs::grep::{Ask, Hit, shown_of};
 use crate::docs::find_rules::FindRules;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use crate::docs::tree;
 
 /// The files that the search reads together. A page stops within them; the next page reads the
 /// files after the stop again.
@@ -136,6 +137,6 @@ impl Look<'_> {
         }
         let taken = find_member::modes_of(kinds.rules, &kinds.text.code, kinds.notes, p, shown);
         let modes = find_member::row_modes(taken, by_path, by_text, self.ask.text());
-        (!modes.is_empty() && (by_text || find_member::is_md(p) || crate::docs::tree::is_text(p))).then_some(modes)
+        (!modes.is_empty() && (by_text || find_member::is_md(p) || tree::is_text(p))).then_some(modes)
     }
 }

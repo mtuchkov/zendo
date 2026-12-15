@@ -1,4 +1,4 @@
-use super::*;
+use super::{SessionModeState, read_only_mode};
 use agent_client_protocol::v1::schema::SessionMode;
 
 fn modes(ids: &[&'static str]) -> SessionModeState {

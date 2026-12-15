@@ -2,14 +2,22 @@
 //! its file, add its result to the question; and the output of a command (docs/zendo/activity.md).
 
 use crate::common;
-use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use common::{app, ask_slow, draw, key, repo};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::core::app::{Focus, session_key};
-use zendo::runtime::Driver as App;
+use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, chat as app_chat, files, fit, float as app_float, info, input, modes, new, overlays, session_key, step, steps, tree as app_tree, work};
+use zendo::runtime::{Driver as App, clock};
+use std::fs;
+use std::path::PathBuf;
+use zendo::runtime;
+use zendo::core::{agent, app as core_app, editor, picker, transcript};
+use zendo::core::terms_io::choice;
+use zendo::docs::tree as docs_tree;
+use zendo::keys::Pane;
+use zendo::setup::config::UserConfig;
 
-fn chat(name: &str) -> (std::path::PathBuf, App) {
+fn chat(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n\none\n\ntwo\n\nthree\n")]);
     let mut a = app(&root);
     a.open_panel();
@@ -30,8 +38,8 @@ fn screen(a: &mut App) -> String {
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
     let row = a.agent.view().rows(a.agent.threads()).texts().iter().position(|r| r.contains(text)).expect("the row is on screen");
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(true)));
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Place { row, col: 0 }));
+    a.agent_msg(agent::Msg::View(ViewMsg::Focus(true)));
+    a.agent_msg(agent::Msg::View(ViewMsg::Place { row, col: 0 }));
     row
 }
 
@@ -50,7 +58,7 @@ async fn a_step_opens_and_closes() {
     key(&mut a, KeyCode::Char('o'));
     let s = screen(&mut a);
     assert!(!s.contains("line one") && !s.contains("▾ grep three"), "{s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ACT-6: a command shows no output until its step is open, then its last three lines, and its
@@ -59,8 +67,8 @@ async fn a_step_opens_and_closes() {
 #[tokio::test]
 async fn a_command_shows_its_output_and_exit_code() {
     let (root, mut a) = chat("act-command");
-    let input = ToolInfo { input: Some("make test".into()), ..Default::default() };
-    a.on_agent(tool("b1", "make test", "execute", ToolState::Running, input));
+    let run = ToolInfo { input: Some("make test".into()), ..Default::default() };
+    a.on_agent(tool("b1", "make test", "execute", ToolState::Running, run));
     assert!(!screen(&mut a).contains("│ $ make test"), "no output while closed");
     cursor_on(&mut a, "shell");
     key(&mut a, KeyCode::Char('o'));
@@ -73,7 +81,7 @@ async fn a_command_shows_its_output_and_exit_code() {
     let s = screen(&mut a);
     assert!(s.contains("▾ make test · exit 1"), "{s}");
     assert!(s.contains("│ out 3") && s.contains("│ out 5") && !s.contains("out 2"), "the last three lines: {s}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-9: a click on the file of a step opens the file at its line in the note pane.
@@ -84,8 +92,8 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Done, info));
     click_the_file(&mut a);
     assert_eq!(a.docs.library_view().current.map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
-    assert_eq!(a.docs.writer().view().row(), zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[4], "at the row of its line 5");
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(a.docs.writer().view().row(), fit::shown(&a, editor::Pass::Front).rows[4], "at the row of its line 5");
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// Open the step of `docs/a.md` and click its file.
@@ -101,20 +109,20 @@ fn click_the_file(a: &mut App) {
 }
 
 /// The chat with the done step `Read docs/a.md` at `line`, with `output`, after a click on its file.
-fn click_a_step_at(name: &str, line: u32, output: &[&str]) -> (std::path::PathBuf, App) {
+fn click_a_step_at(name: &str, line: u32, output: &[&str]) -> (PathBuf, App) {
     click_a_titled_step_at(name, "Read docs/a.md", line, output.iter().map(|l| l.to_string()).collect())
 }
 
 /// The chat with the done step `title` of `docs/a.md` at `line`, with `output`, after a click on
 /// its file.
-fn click_a_titled_step_at(name: &str, title: &str, line: u32, output: Vec<String>) -> (std::path::PathBuf, App) {
+fn click_a_titled_step_at(name: &str, title: &str, line: u32, output: Vec<String>) -> (PathBuf, App) {
     let info = ToolInfo { place: Some("docs/a.md".into()), line: Some(line), output, ..Default::default() };
-    let step = zendo::core::app::ToolUse { id: "r1".into(), title: title.into(), kind: "read".into(), state: ToolState::Done, info: info.clone(), ..Default::default() };
+    let used = ToolUse { id: "r1".into(), title: title.into(), kind: "read".into(), state: ToolState::Done, info: info.clone(), ..Default::default() };
     let (root, mut a) = chat(name);
     // No event of the agent makes a step with no title: the step comes as an item.
-    let item = zendo::core::app::Item::Tools { uses: vec![step], started: Instant::now(), took: None };
+    let item = core_app::Item::Tools { uses: vec![used], started: Instant::now(), took: None };
     match title {
-        "" => a.transcript(zendo::core::transcript::Msg::Item { key: session_key(0), item, now: Instant::now() }),
+        "" => a.transcript(transcript::Msg::Item { key: session_key(0), item, now: Instant::now() }),
         _ => a.on_agent(tool("r1", title, "read", ToolState::Done, info)),
     }
     click_the_file(&mut a);
@@ -124,12 +132,12 @@ fn click_a_titled_step_at(name: &str, title: &str, line: u32, output: Vec<String
 
 /// The label of the chip window, when it is open.
 fn window_label(a: &App) -> Option<String> {
-    zendo::core::app::info::composer(a).view().map(|v| v.label.clone())
+    info::composer(a).view().map(|v| v.label.clone())
 }
 
 /// The lines of the chip window, when it is open.
 fn window_lines(a: &App) -> Option<Vec<String>> {
-    zendo::core::app::info::composer(a).view().map(|v| v.lines.iter().map(|(l, _)| l.clone()).collect())
+    info::composer(a).view().map(|v| v.lines.iter().map(|(l, _)| l.clone()).collect())
 }
 
 // INTER-15, CLAUDE-49, CLAUDE-51: a click on a step past the end of its file opens the file at its
@@ -138,7 +146,7 @@ fn window_lines(a: &App) -> Option<Vec<String>> {
 #[tokio::test]
 async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     let (root, mut a) = click_a_step_at("inter-past-end", 40, &["kept one", "kept two"]);
-    let last = *zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows.last().expect("rows");
+    let last = *fit::shown(&a, editor::Pass::Front).rows.last().expect("rows");
     assert_eq!(a.docs.writer().view().row(), last, "at the row of the last line");
     let flash = a.status.view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
@@ -149,7 +157,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(window_lines(&a), None, "esc closes the window");
     assert_eq!(a.docs.library_view().current.map(|p| p.ends_with("docs/a.md")), Some(true), "the file stays");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-15 (W2R-5, W2R-7): the window of a step with no title is named by the file of the step,
@@ -158,10 +166,10 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
 async fn the_window_of_a_step_names_its_file_or_its_title() {
     let (root, a) = click_a_titled_step_at("inter-past-end-untitled", "", 40, vec!["kept one".into()]);
     assert_eq!(window_label(&a).as_deref(), Some("↩ docs/a.md · 1 line"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     let (root, a) = click_a_titled_step_at("inter-past-end-long-title", "Read docs/a.md and more", 40, vec!["kept one".into(), "kept two".into(), "kept three".into()]);
     assert_eq!(window_label(&a).as_deref(), Some("↩ Read docs/a.md and more · 3 lines"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CLAUDE-50, INTER-15 (W2R-2): `end` in the window of a step with more than 65,535 lines of output
@@ -173,7 +181,7 @@ async fn the_end_of_a_long_output_shows_in_the_window() {
     assert!(!screen(&mut a).contains("kept 69999"), "the window starts at the top");
     key(&mut a, KeyCode::End);
     assert!(screen(&mut a).contains("kept 69999"), "the last line shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CLAUDE-50, INTER-15 (W2R-9): the keys reach each row of an output of one long line: `end`
@@ -193,7 +201,7 @@ async fn the_keys_reach_each_row_of_a_long_line() {
     let last_before = words[first - 1].as_str();
     let next = words[first].as_str();
     assert!(s.contains(next) && !s.contains(last_before), "the page starts with the row after the last one that showed: {next}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-15, CLAUDE-49 (W2R-10): a long title is cut with `…` so that the count of the lines shows,
@@ -206,12 +214,12 @@ async fn a_long_title_keeps_the_count_of_lines_in_sight() {
     let top = s.lines().find(|r| r.contains("[ esc close ]")).expect("the top line of the window");
     assert!(top.contains("↩ Read docs/a.md very long") && top.contains("… · 1 line"), "{top}");
     assert!(top.contains("… · 1 line ─ [ esc close ]"), "a cell between the label and the close button (W2R-14): {top}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The place of the scroll of the chip window: the line and the byte of its top row.
 fn window_scroll(a: &App) -> (usize, usize) {
-    zendo::core::app::info::composer(a).view().map(|v| (v.scroll, v.at)).expect("the window")
+    info::composer(a).view().map(|v| (v.scroll, v.at)).expect("the window")
 }
 
 // CLAUDE-50 (W2R-14): the wheel over the chip window scrolls its text a row down and a row up,
@@ -231,16 +239,16 @@ async fn the_wheel_and_the_keys_move_by_the_rows_on_the_screen() {
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::PageDown);
     assert_eq!(window_scroll(&a), (0, height * width), "{width} x {height}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-9, INTER-15: a step at a line of its file opens no chip window, also with an output.
 #[tokio::test]
 async fn a_step_at_a_line_of_its_file_opens_no_window() {
     let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
-    assert_eq!(a.docs.writer().view().row(), zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[4], "at the row of its line 5");
+    assert_eq!(a.docs.writer().view().row(), fit::shown(&a, editor::Pass::Front).rows[4], "at the row of its line 5");
     assert_eq!(window_lines(&a), None);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-15: a step past the end of its file that kept no output opens no chip window, and says
@@ -251,7 +259,7 @@ async fn a_step_past_the_end_without_output_opens_no_window() {
     let flash = a.status.view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(window_lines(&a), None);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-10: `a` on a step adds its result to the question as a chip.
@@ -264,9 +272,9 @@ async fn a_step_goes_to_the_question() {
     key(&mut a, KeyCode::Char('o'));
     cursor_on(&mut a, "▾ cargo test");
     key(&mut a, KeyCode::Char('a'));
-    let ctx = zendo::core::app::info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
+    let ctx = info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
     assert!(ctx.contains("cargo test") && ctx.contains("Exit code: 0") && ctx.contains("> test result: ok"), "{ctx}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-10 (W2R-4): `a` on a step with a long output puts the last 200 lines of the output into
@@ -280,42 +288,42 @@ async fn a_step_with_a_long_output_gives_its_last_200_lines_to_the_question() {
     key(&mut a, KeyCode::Char('o'));
     cursor_on(&mut a, "▾ cargo test");
     key(&mut a, KeyCode::Char('a'));
-    let ctx = zendo::core::app::info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
+    let ctx = info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
     let outs: Vec<&str> = ctx.lines().filter(|l| l.starts_with("> ")).collect();
     assert_eq!((outs.len(), outs.first().copied(), outs.last().copied()), (200, Some("> out 100"), Some("> out 299")), "{ctx}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A core with the files `docs/a.md` and `docs/b.md` in a repository of its own.
-fn step_core(name: &str) -> (std::path::PathBuf, zendo::core::app::App) {
+fn step_core(name: &str) -> (PathBuf, core_app::App) {
     let root = repo(name, &[("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")]);
-    let (core, _) = zendo::core::app::new::init(common::config(&root), &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
+    let (core, _) = new::init(common::config(&root), &UserConfig::default(), core_app::Machine::default(), clock::now(), runtime::app_identity(), false);
     (root, core)
 }
 
 /// A click on the file `place` of a step: the commands of the click.
-fn click_step_file(core: &mut zendo::core::app::App, place: &str) -> Vec<zendo::core::app::Cmd> {
-    zendo::core::app::step::run(core, |app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), Some(1), None)).1
+fn click_step_file(core: &mut core_app::App, place: &str) -> Vec<core_app::Cmd> {
+    step::run(core, |app, cmds| steps::open_step_file(app, cmds, place.into(), Some(1), None)).1
 }
 
 /// The read of the file of a step among `cmds`, with the field and the ticket of its task.
-fn step_read_of(cmds: &[zendo::core::app::Cmd]) -> (zendo::core::app::Why, (zendo::core::app::Task, zendo::core::app::Ticket)) {
+fn step_read_of(cmds: &[core_app::Cmd]) -> (core_app::Why, (Task, core_app::Ticket)) {
     use zendo::core::app::{Cmd, Why};
     cmds.iter().find_map(|c| if let Cmd::Read { why: why @ Why::Step { .. }, .. } = c { Some((why.clone(), c.task().expect("a read with a ticket"))) } else { None }).expect("a read of the file")
 }
 
 /// The cancels among `cmds`, with their field and ticket.
-fn cancels_of(cmds: &[zendo::core::app::Cmd]) -> Vec<(zendo::core::app::Task, zendo::core::app::Ticket)> {
-    cmds.iter().filter_map(|c| if let zendo::core::app::Cmd::Cancel(task, ticket) = c { Some((*task, *ticket)) } else { None }).collect()
+fn cancels_of(cmds: &[core_app::Cmd]) -> Vec<(Task, core_app::Ticket)> {
+    cmds.iter().filter_map(|c| if let core_app::Cmd::Cancel(task, ticket) = c { Some((*task, *ticket)) } else { None }).collect()
 }
 
 /// The answer of the read `why` comes: the file is there.
-fn step_answer(core: &mut zendo::core::app::App, why: zendo::core::app::Why) -> Vec<zendo::core::app::Cmd> {
-    zendo::core::app::step::update(core, zendo::core::app::Msg::WasRead { why, text: Some("# text\n".into()) }, zendo::runtime::clock::now())
+fn step_answer(core: &mut core_app::App, why: core_app::Why) -> Vec<core_app::Cmd> {
+    step::update(core, core_app::Msg::WasRead { why, text: Some("# text\n".into()) }, clock::now())
 }
 
 /// The document on the screen, or the one that opens.
-fn shown_doc(core: &zendo::core::app::App) -> Option<std::path::PathBuf> {
+fn shown_doc(core: &core_app::App) -> Option<PathBuf> {
     core.docs.library_view().opening.or(core.docs.library_view().current).cloned()
 }
 
@@ -335,7 +343,7 @@ fn the_latest_click_on_the_file_of_a_step_wins() {
     }
     step_answer(&mut core, first_why);
     assert_eq!(shown_doc(&core), Some(root.join("docs/b.md")), "the file of the latest click");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-9, TICKET-1, TICKET-7 (A5R-3): the user opens another file before the file of a step
@@ -344,20 +352,20 @@ fn the_latest_click_on_the_file_of_a_step_wins() {
 fn an_open_of_another_file_drops_the_click_on_the_file_of_a_step() {
     let (root, mut core) = step_core("inter-click-then-open");
     let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
-    let open = zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("docs/b.md"))).1;
+    let open = step::run(&mut core, |app, cmds| files::open_file(app, cmds, root.join("docs/b.md"))).1;
     assert_eq!(cancels_of(&open), [task], "the open cancels the read of the click: {open:?}");
     step_answer(&mut core, why);
     assert_eq!(shown_doc(&core), Some(root.join("docs/b.md")), "the file that the user opened last");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The user leaves the chat of a step click with the step `leave`, which gives its commands.
-type Leave = fn(&mut zendo::core::app::App) -> Vec<zendo::core::app::Cmd>;
+type Leave = fn(&mut core_app::App) -> Vec<core_app::Cmd>;
 
 /// A key of the user to the core: the commands of its step.
-fn core_key(core: &mut zendo::core::app::App, code: KeyCode) -> Vec<zendo::core::app::Cmd> {
-    let key = ratatui::crossterm::event::KeyEvent::new(code, KeyModifiers::NONE);
-    zendo::core::app::step::update(core, zendo::core::app::Msg::Key(key), zendo::runtime::clock::now())
+fn core_key(core: &mut core_app::App, code: KeyCode) -> Vec<core_app::Cmd> {
+    let key = KeyEvent::new(code, KeyModifiers::NONE);
+    step::update(core, core_app::Msg::Key(key), clock::now())
 }
 
 // INTER-9, TICKET-1, TICKET-7 (A5R-3, A5R-10, A5R-20, A5R-30): the user switches the agent session,
@@ -366,8 +374,8 @@ fn core_key(core: &mut zendo::core::app::App, code: KeyCode) -> Vec<zendo::core:
 // its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
-    let switch: Leave = |core| zendo::core::app::step::run(core, |app, cmds| zendo::core::app::chat::switch_session(app, cmds, 1)).1;
-    let close: Leave = |core| zendo::core::app::step::run(core, zendo::core::app::chat::toggle_chat).1;
+    let switch: Leave = |core| step::run(core, |app, cmds| app_chat::switch_session(app, cmds, 1)).1;
+    let close: Leave = |core| step::run(core, app_chat::toggle_chat).1;
     let esc_in_chat: Leave = |core| core_key(core, KeyCode::Esc);
     // A typed question keeps the chat at `esc`, and the keys go to the note pane.
     let esc_in_note: Leave = |core| {
@@ -376,11 +384,11 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         assert!(core.agent.view().shown() && core.focus == Focus::Note, "the chat shows, the note pane has the keys");
         core_key(core, KeyCode::Esc)
     };
-    let write: Leave = |core| zendo::core::app::step::run(core, |app, cmds| zendo::core::app::files::start_write(app, cmds, true)).1;
-    let float: Leave = |core| zendo::core::app::step::run(core, zendo::core::app::float::open_float).1;
+    let write: Leave = |core| step::run(core, |app, cmds| files::start_write(app, cmds, true)).1;
+    let float: Leave = |core| step::run(core, app_float::open_float).1;
     for (name, leave) in [("switch", switch), ("close", close), ("esc-chat", esc_in_chat), ("esc-note", esc_in_note), ("write", write), ("float", float)] {
         let (root, mut core) = step_core(&format!("inter-click-then-{name}"));
-        zendo::core::app::step::run(&mut core, zendo::core::app::chat::open_panel);
+        step::run(&mut core, app_chat::open_panel);
         let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
         let left = leave(&mut core);
         assert_eq!(cancels_of(&left), [task], "{name}: the read of the click is cancelled: {left:?}");
@@ -388,7 +396,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         let (before, mode) = (shown_doc(&core), core.docs.writer().mode());
         step_answer(&mut core, why);
         assert_eq!((shown_doc(&core), core.docs.writer().mode()), (before, mode), "{name}: the late answer opens nothing");
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root);
     }
 }
 
@@ -397,21 +405,21 @@ type Change = fn(&mut App);
 
 /// The chat of a driver, and a click on the file `docs/a.md` of a step whose read waits until the
 /// next step of the driver; the document on the screen before the click.
-fn click_waits(name: &str) -> (std::path::PathBuf, App, Option<std::path::PathBuf>) {
+fn click_waits(name: &str) -> (PathBuf, App, Option<PathBuf>) {
     click_waits_after(name, |_| {})
 }
 
 /// As `click_waits`, with the change `before` of the view before the click.
-fn click_waits_after(name: &str, before: Change) -> (std::path::PathBuf, App, Option<std::path::PathBuf>) {
+fn click_waits_after(name: &str, before: Change) -> (PathBuf, App, Option<PathBuf>) {
     let (root, mut a) = chat(name);
     before(&mut a);
     let before = a.docs.library_view().opening.or(a.docs.library_view().current).cloned();
-    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, "docs/a.md".into(), Some(1), None));
+    a.alone(|app, cmds| steps::open_step_file(app, cmds, "docs/a.md".into(), Some(1), None));
     (root, a, before)
 }
 
 /// The document on the screen of a driver, or the one that opens.
-fn driver_doc(a: &App) -> Option<std::path::PathBuf> {
+fn driver_doc(a: &App) -> Option<PathBuf> {
     a.docs.library_view().opening.or(a.docs.library_view().current).cloned()
 }
 
@@ -420,10 +428,10 @@ fn driver_doc(a: &App) -> Option<std::path::PathBuf> {
 #[tokio::test]
 async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
     let (root, mut a, before) = click_waits("inter-click-then-picker");
-    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
     assert!(a.picker.open(), "the picker stays open");
     assert_eq!(driver_doc(&a), before, "the file of the step does not open");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // INTER-9, TICKET-1, FIND-12 (A5R-40): the user opens find after a click on the file of a step; the
@@ -432,14 +440,14 @@ async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
 async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
     let (root, mut a, before) = click_waits("inter-click-then-find");
     a.open_find();
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "find stays open");
+    assert!(a.overlays.has(overlays::Overlay::Find), "find stays open");
     assert_eq!(driver_doc(&a), before, "the file of the step does not open under find");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The tree opens, and the focus goes back to the chat.
 fn open_tree_in_chat(a: &mut App) {
-    a.step(zendo::core::app::modes::toggle_tree);
+    a.step(modes::toggle_tree);
     a.focus_on(Focus::Claude);
 }
 
@@ -449,19 +457,19 @@ fn open_tree_in_chat(a: &mut App) {
 #[tokio::test]
 async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_screen() {
     let changes: [(&str, Change, Change); 11] = [
-        ("help", |_| {}, |a| a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read))),
+        ("help", |_| {}, |a| a.step(|app, _| input::open_help(app, Pane::Read))),
         ("find", |_| {}, |a| a.open_find()),
-        ("picker", |_| {}, |a| a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open))),
-        ("notes", |_| {}, |a| a.step(zendo::core::app::modes::open_notes)),
-        ("tree", |_| {}, |a| a.step(zendo::core::app::modes::toggle_tree)),
-        ("delta", |_| {}, |a| a.step(zendo::core::app::work::toggle_delta)),
-        ("float", |_| {}, |a| a.step(zendo::core::app::float::open_float)),
+        ("picker", |_| {}, |a| a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open))),
+        ("notes", |_| {}, |a| a.step(modes::open_notes)),
+        ("tree", |_| {}, |a| a.step(modes::toggle_tree)),
+        ("delta", |_| {}, |a| a.step(work::toggle_delta)),
+        ("float", |_| {}, |a| a.step(app_float::open_float)),
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).
-        ("tree view", open_tree_in_chat, |a| a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Text))),
+        ("tree view", open_tree_in_chat, |a| a.step(|app, cmds| app_tree::show_tree_view(app, cmds, docs_tree::View::Text))),
         // Only the tree flag of the side panels changes: the focus stays in the chat (A5R-60).
-        ("tree close", open_tree_in_chat, |a| a.step(zendo::core::app::modes::toggle_tree)),
-        ("session view", |_| {}, |a| a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(Some(0))))),
+        ("tree close", open_tree_in_chat, |a| a.step(modes::toggle_tree)),
+        ("session view", |_| {}, |a| a.agent_msg(agent::Msg::Terms(choice::Msg::View(Some(0))))),
     ];
     let opened: Vec<&str> = changes
         .into_iter()
@@ -469,7 +477,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
             let (root, mut a, before) = click_waits_after(&format!("inter-click-view-{name}"), *setup);
             change(&mut a);
             let opened = driver_doc(&a) != before;
-            let _ = std::fs::remove_dir_all(&root);
+            let _ = fs::remove_dir_all(&root);
             opened
         })
         .map(|(name, _, _)| name)
@@ -478,5 +486,5 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
     let (root, mut a, _) = click_waits("inter-click-view-none");
     a.tick();
     assert_eq!(driver_doc(&a), Some(root.join("docs/a.md")), "no change: the file opens");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

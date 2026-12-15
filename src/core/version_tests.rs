@@ -1,5 +1,5 @@
 //! The update check without an app (ADR 0008).
-use super::*;
+use super::{DEV_BUILD, INSTALL_LINE, Msg, Out, RELEASE_BUILD, Update};
 
 // ADR 0008: a newer commit that the check found stays for the top line; a check that finds
 // nothing leaves what an earlier one found.

@@ -3,7 +3,8 @@ use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEven
 use ratatui::layout::Rect;
 
 use super::Mouse;
-use crate::core::app::{Focus, Msg, Pointed, Target};
+use crate::core::app::{Focus, Msg, Pointed, Target, overlays};
+use crate::text::select::Region;
 
 fn event(kind: MouseEventKind, column: u16, row: u16) -> MouseEvent {
     MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE }
@@ -25,14 +26,14 @@ fn a_click_becomes_the_message_of_the_element() {
     mouse.show(vec![
         (Rect::new(0, 0, 80, 24), Target::Pane(Focus::Note)),
         (Rect::new(60, 0, 9, 1), Target::Music),
-        (Rect::new(64, 0, 16, 10), Target::Layer(crate::core::app::overlays::Overlay::Tips)),
+        (Rect::new(64, 0, 16, 10), Target::Layer(overlays::Overlay::Tips)),
     ]);
     let down = MouseEventKind::Down(MouseButton::Left);
     let free = pointed(&mut mouse, down, 61, 0);
     assert_eq!(free.under.first().map(|under| &under.target), Some(&Target::Music));
-    assert!(free.on(&Target::Pane(Focus::Note)) && !free.on(&Target::Layer(crate::core::app::overlays::Overlay::Tips)));
+    assert!(free.on(&Target::Pane(Focus::Note)) && !free.on(&Target::Layer(overlays::Overlay::Tips)));
     let covered = pointed(&mut mouse, down, 66, 0);
-    assert_eq!(covered.under.first().map(|under| &under.target), Some(&Target::Layer(crate::core::app::overlays::Overlay::Tips)));
+    assert_eq!(covered.under.first().map(|under| &under.target), Some(&Target::Layer(overlays::Overlay::Tips)));
     // The runtime lists each element that the frame names; the view names no element under a
     // modal layer (`Frame::cover`, MOUSE-4), so this one is not a modal layer.
     assert!(covered.on(&Target::Music), "the button is under the overlay");
@@ -47,7 +48,7 @@ fn a_click_becomes_the_message_of_the_element() {
 #[test]
 fn a_drag_tells_the_way_from_the_press() {
     let mut mouse = Mouse::default();
-    mouse.show(vec![(Rect::new(10, 5, 20, 10), Target::Region(crate::text::select::Region::Note))]);
+    mouse.show(vec![(Rect::new(10, 5, 20, 10), Target::Region(Region::Note))]);
     let left = MouseButton::Left;
     assert_eq!(pointed(&mut mouse, MouseEventKind::Down(left), 12, 6).moved, (0, 0));
     assert_eq!(pointed(&mut mouse, MouseEventKind::Drag(left), 15, 9).moved, (3, 3));

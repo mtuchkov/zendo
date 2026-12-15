@@ -2,11 +2,23 @@
 //! deadline far above its normal time, a signal, the steps of a job that pauses, and a fifo where
 //! another thread or process waits. The tests of the core name none of them: the core
 //! has no thread and does no IO (`tests/governance/core_source.rs`).
-use std::time::Instant;
+use std::time::{Duration, Instant};
+use std::thread;
+use std::cell::RefCell;
+use std::path::Path;
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::thread::JoinHandle;
+#[cfg(not(target_os = "macos"))]
+use rustix::fs::{CWD, Mode, mkfifoat};
+#[cfg(target_os = "macos")]
+use std::io;
+#[cfg(target_os = "macos")]
+use std::ffi::CString;
 
 /// The deadline of a wait of a test for another thread or process: far above its time, also on a
 /// loaded machine.
-pub(crate) const WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
+pub(crate) const WITHIN: Duration = Duration::from_secs(30);
 
 /// Waits until `done` holds, trying again each 10 ms, at most `WITHIN`; the failure names `what`.
 pub(crate) fn wait_until(what: &str, done: impl FnMut() -> bool) {
@@ -21,21 +33,21 @@ pub(crate) fn wait_until_telling(what: &str, mut done: impl FnMut() -> bool, see
         if Instant::now() >= end {
             panic!("not within {WITHIN:?}: {what}\n{}", seen());
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
 }
 
 /// A fake service or disk of a test that never answers in the time of a test: it answers only
 /// after twice `WITHIN`.
 pub(crate) fn never_answers() {
-    std::thread::sleep(WITHIN * 2);
+    thread::sleep(WITHIN * 2);
 }
 
 /// A point that a thread of a test reaches or a gate that a test opens: it can be a `static`, so
 /// that a fake command (a function, not a closure) of one test finds it. Once set, it stays set.
 pub(crate) struct Signal {
-    set: std::sync::Mutex<bool>,
-    changed: std::sync::Condvar,
+    set: Mutex<bool>,
+    changed: Condvar,
 }
 
 impl Default for Signal {
@@ -46,11 +58,11 @@ impl Default for Signal {
 
 impl Signal {
     pub(crate) const fn new() -> Self {
-        Self { set: std::sync::Mutex::new(false), changed: std::sync::Condvar::new() }
+        Self { set: Mutex::new(false), changed: Condvar::new() }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, bool> {
-        self.set.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, bool> {
+        self.set.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn set(&self) {
@@ -65,14 +77,14 @@ impl Signal {
 
     /// Waits until the signal is set, at most `limit`: true when it is set. A held fake waits
     /// with twice `WITHIN`, so that a test that never opens its gate ends, and fails.
-    pub(crate) fn set_within(&self, limit: std::time::Duration) -> bool {
-        *self.changed.wait_timeout_while(self.lock(), limit, |set| !*set).unwrap_or_else(std::sync::PoisonError::into_inner).0
+    pub(crate) fn set_within(&self, limit: Duration) -> bool {
+        *self.changed.wait_timeout_while(self.lock(), limit, |set| !*set).unwrap_or_else(PoisonError::into_inner).0
     }
 }
 
 thread_local! {
     /// What each pause of this thread in a wait does in place of its time, while it returns true.
-    static PAUSE: std::cell::RefCell<Option<Box<dyn FnMut() -> bool>>> = const { std::cell::RefCell::new(None) };
+    static PAUSE: RefCell<Option<Box<dyn FnMut() -> bool>>> = const { RefCell::new(None) };
 }
 
 /// Each pause of this thread in a wait that asks `paused_by_test` (a poll, or a wait for a lock)
@@ -96,16 +108,16 @@ pub(crate) fn paused_by_test() -> bool {
 /// A job on a thread of a test that stops at each pause of its waits (`paused_by_test`) until
 /// the test lets it go one step on: the test acts while the job waits at a known point.
 pub(crate) struct Stepped<T> {
-    thread: std::thread::JoinHandle<T>,
-    met: std::sync::mpsc::Receiver<()>,
-    gate: std::sync::mpsc::Sender<()>,
+    thread: JoinHandle<T>,
+    met: Receiver<()>,
+    gate: Sender<()>,
 }
 
 /// Runs `job` on a thread that stops at each pause of its waits.
 pub(crate) fn stepped<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Stepped<T> {
-    let (tell, met) = std::sync::mpsc::channel();
-    let (gate, opened) = std::sync::mpsc::channel::<()>();
-    let thread = std::thread::spawn(move || {
+    let (tell, met) = mpsc::channel();
+    let (gate, opened) = mpsc::channel::<()>();
+    let thread = thread::spawn(move || {
         on_pause(move || tell.send(()).is_ok() && opened.recv().is_ok());
         job()
     });
@@ -118,8 +130,8 @@ impl<T> Stepped<T> {
     pub(crate) fn paused(&self, what: &str) {
         match self.met.recv_timeout(WITHIN) {
             Ok(()) => {}
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("it ended with no pause: {what}"),
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("not within {WITHIN:?}: {what}"),
+            Err(RecvTimeoutError::Disconnected) => panic!("it ended with no pause: {what}"),
+            Err(RecvTimeoutError::Timeout) => panic!("not within {WITHIN:?}: {what}"),
         }
     }
 
@@ -139,15 +151,15 @@ impl<T> Stepped<T> {
 /// A fifo at `path`, made with the mode `rw-------`: a gate where another thread or process
 /// waits until the test opens it. rustix makes no fifo on macOS (no `mkfifoat`), so macOS makes
 /// it with `mkfifo` of libc.
-pub(crate) fn fifo(path: &std::path::Path) {
+pub(crate) fn fifo(path: &Path) {
     #[cfg(not(target_os = "macos"))]
-    rustix::fs::mkfifoat(rustix::fs::CWD, path, rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR).expect("a fifo of the test");
+    mkfifoat(CWD, path, Mode::RUSR | Mode::WUSR).expect("a fifo of the test");
     #[cfg(target_os = "macos")]
     {
         use std::os::unix::ffi::OsStrExt;
-        let name = std::ffi::CString::new(path.as_os_str().as_bytes()).expect("a path with no 0 byte");
+        let name = CString::new(path.as_os_str().as_bytes()).expect("a path with no 0 byte");
         // SAFETY: `name` is a string that ends with a 0 and lives across the call.
         let made = unsafe { libc::mkfifo(name.as_ptr(), 0o600) };
-        assert_eq!(made, 0, "a fifo of the test: {}", std::io::Error::last_os_error());
+        assert_eq!(made, 0, "a fifo of the test: {}", io::Error::last_os_error());
     }
 }

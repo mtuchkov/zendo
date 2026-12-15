@@ -1,7 +1,8 @@
 //! Write mode: where each rendered row starts in the source, so that the row with the cursor can
 //! show the source of its own words and keep the wrap of read mode.
-use super::*;
+use super::{Mark, Renderer, raw_inked};
 use crate::text::align::{ToSource, align, joined_source, joined_view, split};
+use crate::text::editor;
 
 /// The starts of the rows `from..` of `out`: the render of the source lines `first..first + n`.
 /// A logical line that shows nothing (a line of tags) shows its source while the cursor is on it.
@@ -10,7 +11,7 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
     if r.out.len() == from && cursor {
         let line = &src[first].0;
         r.out.extend(raw_inked(line, r.width));
-        starts.extend(crate::text::editor::wrap_line(line, r.width).into_iter().map(|(a, _)| Some((first, a))));
+        starts.extend(editor::wrap_line(line, r.width).into_iter().map(|(a, _)| Some((first, a))));
         return;
     }
     let cut = cut_rows(r, from);

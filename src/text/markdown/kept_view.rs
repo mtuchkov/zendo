@@ -1,8 +1,9 @@
 //! The blocks of a document as a view reads them: the place of each block in the source, in the
 //! rows and in the words, and the blocks of a window of rows, found by binary search (DOC-10,
 //! DOC-17).
-use super::*;
+use super::{Annotation, Kept, Mark, Parse, Remade, Row};
 use std::ops::Range;
+use std::iter;
 
 /// Whether the rows of a block are the ones of a new parse (DOC-17).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,8 +194,8 @@ impl Kept {
         let above: usize = notes.iter().map(|n| n.rows.len()).sum();
         let raw = if b.raw { b.lines(&self.src, line) } else { &[] };
         let text = notes.iter().flat_map(|n| n.rows.iter()).chain(&b.text).map(|row| &row.text).chain(raw.iter().map(|(l, _)| l));
-        let code = std::iter::repeat_n(false, above).chain(b.code.iter().copied());
-        let note = std::iter::repeat_n(true, above).chain(std::iter::repeat_n(false, b.height()));
+        let code = iter::repeat_n(false, above).chain(b.code.iter().copied());
+        let note = iter::repeat_n(true, above).chain(iter::repeat_n(false, b.height()));
         (text, code, note, b.rows.iter().map(move |r| r + first + above))
     }
 
@@ -208,7 +209,7 @@ impl Kept {
         let mut first = 0;
         let mut out = Vec::new();
         for b in &self.blocks {
-            out.extend(std::iter::repeat_n(None, self.notes_of(first, b.src.len())));
+            out.extend(iter::repeat_n(None, self.notes_of(first, b.src.len())));
             out.extend(b.starts.iter().map(|s| s.map(|(line, ch)| (line + first, ch))));
             first += b.src.len();
         }
@@ -223,6 +224,6 @@ impl Kept {
     /// Whether each row of the blocks `blocks` is code (NOTE-28).
     pub fn code_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = bool> + '_ {
         let notes = self.offsets.range(blocks.clone()).zip(&self.blocks[blocks.clone()]).map(|((line, _, _), b)| self.notes_of(line, b.src.len()));
-        self.blocks[blocks].iter().zip(notes).flat_map(|(b, above)| std::iter::repeat_n(false, above).chain(b.code.iter().copied()))
+        self.blocks[blocks].iter().zip(notes).flat_map(|(b, above)| iter::repeat_n(false, above).chain(b.code.iter().copied()))
     }
 }

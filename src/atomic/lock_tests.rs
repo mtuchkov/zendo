@@ -1,13 +1,19 @@
 //! The lock of zendo on real files, each test with its files and its lock files in a folder of
 //! its own.
-use super::*;
+use super::{Duration, File, LOCK_TRIES, Path, PathBuf, ReadStep, fs, hold, io, lock, lock_file, open_lock, pauses, read, read_with, read_within, try_lock, up_to};
 use crate::atomic::in_place;
 use std::time::Instant;
+use crate::runtime::test_folder;
+use crate::testing::waits as testing_waits;
+use crate::testing::waits::Stepped;
+use rustix::{fs as rustix_fs, io as rustix_io};
+use std::thread;
+use std::os::unix::fs as unix_fs;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
 fn dirs(name: &str) -> (PathBuf, PathBuf) {
-    let top = crate::runtime::test_folder::temp(&format!("zendo-lock-{name}"));
+    let top = test_folder::temp(&format!("zendo-lock-{name}"));
     let _ = fs::remove_dir_all(&top);
     fs::create_dir_all(top.join("files")).unwrap();
     (top.join("files"), top.join("locks"))
@@ -26,8 +32,8 @@ fn text(path: &Path) -> String {
 
 /// Runs `job` on a thread, and checks that it waits for a lock: it stops at its first pause
 /// between two tries of a lock, until the test ends the steps. A job that ends with no pause fails.
-fn waits<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> crate::testing::waits::Stepped<T> {
-    let job = crate::testing::waits::stepped(job);
+fn waits<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Stepped<T> {
+    let job = testing_waits::stepped(job);
     job.paused("it did not wait for the lock");
     job
 }
@@ -92,7 +98,7 @@ fn a_link_and_its_target_have_one_lock() {
     let (d, locks) = dirs("link");
     let file = d.join("note.md");
     fs::write(&file, "one").unwrap();
-    std::os::unix::fs::symlink("note.md", d.join("link.md")).unwrap();
+    unix_fs::symlink("note.md", d.join("link.md")).unwrap();
     let held = lock(&locks, &file).unwrap();
     let (path, folder) = (d.join("link.md"), locks.clone());
     let writer = waits(move || in_place(&folder, &path, "two"));
@@ -143,7 +149,7 @@ fn a_link_and_its_target_have_one_backup() {
     let (d, locks) = dirs("link-backup");
     let file = d.join("note.md");
     fs::write(&file, "one").unwrap();
-    std::os::unix::fs::symlink("note.md", d.join("link.md")).unwrap();
+    unix_fs::symlink("note.md", d.join("link.md")).unwrap();
     in_place(&locks, &d.join("link.md"), "two").unwrap();
     assert_eq!(names(&d), ["link.md", "note.md"], "no backup stays");
     fs::write(d.join("note.md~~"), "one").unwrap();
@@ -201,7 +207,7 @@ fn a_linked_folder_and_its_target_have_one_lock() {
     // folders resolved, for a file that is there and for one that a write makes.
     let (d, locks) = dirs("linked-folder");
     fs::create_dir_all(d.join("real")).unwrap();
-    std::os::unix::fs::symlink("real", d.join("linked")).unwrap();
+    unix_fs::symlink("real", d.join("linked")).unwrap();
     fs::write(d.join("real/there.md"), "one").unwrap();
     for name in ["there.md", "new.md"] {
         let held = lock(&locks, &d.join("real").join(name)).unwrap();
@@ -252,7 +258,7 @@ fn a_backup_in_another_folder_is_named_with_its_folder() {
     fs::create_dir_all(d.join("real")).unwrap();
     fs::create_dir_all(d.join("other")).unwrap();
     fs::write(d.join("real/note.md"), "one").unwrap();
-    std::os::unix::fs::symlink(d.join("real/note.md"), d.join("other/link.md")).unwrap();
+    unix_fs::symlink(d.join("real/note.md"), d.join("other/link.md")).unwrap();
     fs::write(d.join("real/note.md~~"), "one").unwrap();
     let error = in_place(&locks, &d.join("other/link.md"), "two").unwrap_err();
     let backup = fs::canonicalize(d.join("real")).unwrap().join("note.md~~");
@@ -321,7 +327,7 @@ fn copy_of_open(name: &Path) -> File {
         // SAFETY: the number is only duplicated: a number that another thread closed meanwhile
         // gives an error, and the copy counts only when it is the lock file.
         let fd = unsafe { BorrowedFd::borrow_raw(raw) };
-        rustix::io::fcntl_dupfd_cloexec(fd, 0).ok().map(File::from).filter(same)
+        rustix_io::fcntl_dupfd_cloexec(fd, 0).ok().map(File::from).filter(same)
     };
     let start = Instant::now();
     loop {
@@ -329,8 +335,8 @@ fn copy_of_open(name: &Path) -> File {
         if let Some(found) = open.into_iter().find_map(copy) {
             return found;
         }
-        assert!(start.elapsed() < crate::testing::waits::WITHIN, "the read opened no lock file");
-        std::thread::sleep(Duration::from_millis(1));
+        assert!(start.elapsed() < testing_waits::WITHIN, "the read opened no lock file");
+        thread::sleep(Duration::from_millis(1));
     }
 }
 
@@ -342,19 +348,19 @@ fn read_lets_the_lock_go(name: &str, read: fn(&Path, &Path) -> io::Result<Vec<u8
     use std::io::Write;
     let (d, locks) = dirs(name);
     let file = d.join("note.md");
-    crate::testing::waits::fifo(&file);
+    testing_waits::fifo(&file);
     drop(open_lock(&locks, &lock_file(&locks, &file).0).unwrap());
     let (folder, pipe) = (locks.clone(), file.clone());
-    let reader = std::thread::spawn(move || read(&folder, &pipe));
+    let reader = thread::spawn(move || read(&folder, &pipe));
     let copy = copy_of_open(&lock_file(&locks, &file).0);
     // The pipe opens for writing only when the read opens it, after it took the lock.
     let start = Instant::now();
     let mut writer = loop {
-        match rustix::fs::open(&file, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
+        match rustix_fs::open(&file, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
             Ok(writer) => break File::from(writer),
-            Err(error) => assert!(start.elapsed() < crate::testing::waits::WITHIN, "the read did not open the file: {error}"),
+            Err(error) => assert!(start.elapsed() < testing_waits::WITHIN, "the read did not open the file: {error}"),
         }
-        std::thread::sleep(Duration::from_millis(1));
+        thread::sleep(Duration::from_millis(1));
     };
     assert!(try_lock(&locks, &file).unwrap().is_none(), "the read holds the lock");
     writer.write_all(b"one").unwrap();

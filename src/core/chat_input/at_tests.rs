@@ -1,4 +1,4 @@
-use super::*;
+use super::{PathBuf, template_files};
 
 // CLAUDE-25: templates are the files that project-structure.toml names, and those of `templates` folders.
 #[test]

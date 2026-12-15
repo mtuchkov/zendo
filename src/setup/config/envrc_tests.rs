@@ -1,4 +1,4 @@
-use super::*;
+use super::{Path, read_envrc, stopped_problem};
 
 /// The variables of `text`, with `HOME=/h` and `PATH=/bin` in the environment of zendo, and the
 /// number of the line where zendo stopped.

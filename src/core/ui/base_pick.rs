@@ -1,8 +1,9 @@
 //! The base window of the worktree changed view (FILES-91 to FILES-95, FILES-99): a field, the
 //! local branches that match it, and the question of a fetch or what went wrong, wrapped to the
 //! width of the window.
-use super::*;
+use super::{App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, markdown};
 use crate::core::base_pick::{Stage, Window};
+use crate::core::app::info;
 
 /// The rows of branches that the window shows at most.
 const ROWS: usize = 12;
@@ -43,13 +44,13 @@ pub(super) fn body(w: &Window) -> Vec<BodyLine> {
 
 /// The area of the window at the center of `area`: the field, a line, and its wrapped body.
 pub(super) fn base_pick_rect(app: &App, area: Rect) -> Rect {
-    let rows = crate::core::app::info::base_pick(app).window().map_or(1, |w| body(w).len().max(1));
+    let rows = info::base_pick(app).window().map_or(1, |w| body(w).len().max(1));
     super::layers::centered(area, WIDTH, rows as u16 + 4)
 }
 
 /// The window in its area `r`; the rows of branches take a click (FILES-92).
 pub(super) fn draw_base_pick(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
-    let Some(w) = crate::core::app::info::base_pick(app).window() else { return };
+    let Some(w) = info::base_pick(app).window() else { return };
     f.render_widget(Clear, r);
     let place = if w.dir().as_os_str().is_empty() { "main checkout".to_string() } else { w.dir().display().to_string() };
     let block = Block::bordered().title(format!(" base of worktree Δ · {place} ")).border_style(Style::new().fg(t.acc2)).style(Style::new().bg(t.panel));

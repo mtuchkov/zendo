@@ -1,10 +1,12 @@
-use super::*;
+use super::{Build, PathBuf, build, live};
+use crate::runtime::test_folder;
+use std::{env, fs};
 
 /// A folder of its own for a test; an earlier run of the test leaves nothing.
 fn dir(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-exe-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-exe-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -15,7 +17,7 @@ fn dir(name: &str) -> PathBuf {
 fn a_replaced_binary_resolves_to_the_new_file() {
     let d = dir("replaced");
     let new = d.join("zendo");
-    std::fs::write(&new, "").unwrap();
+    fs::write(&new, "").unwrap();
     assert_eq!(live(&d.join("zendo (deleted)")), new);
 }
 
@@ -24,7 +26,7 @@ fn a_replaced_binary_resolves_to_the_new_file() {
 fn a_path_that_exists_stays() {
     let d = dir("exists");
     let odd = d.join("zendo (deleted)");
-    std::fs::write(&odd, "").unwrap();
+    fs::write(&odd, "").unwrap();
     assert_eq!(live(&odd), odd);
     assert_eq!(live(&d), d);
 }

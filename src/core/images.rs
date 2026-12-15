@@ -4,6 +4,7 @@
 //! question is in no thread. The parent sends the questions and labels the chip (COMP-7).
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::iter;
 
 /// The key of a throwaway session that names an image starts with this.
 pub const IMAGE_PREFIX: &str = "(image) ";
@@ -65,7 +66,7 @@ impl ImageNames {
             Msg::Ended { key, ok } => {
                 let Some((path, answer)) = self.naming.remove(&key) else { return vec![] };
                 let named = image_name(&answer).filter(|_| ok).map(|name| Out::Named { path, name });
-                std::iter::once(Out::Forget(key)).chain(named).collect()
+                iter::once(Out::Forget(key)).chain(named).collect()
             }
             Msg::Answer { path, answer } => image_name(&answer).map(|name| Out::Named { path, name }).into_iter().collect(),
         }

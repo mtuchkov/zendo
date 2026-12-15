@@ -1,10 +1,14 @@
 //! The layout: which side panels show, their widths, the top bar.
-use super::*;
+use super::{ALL_KEY, App, Cache, Focus, Frame, Line, Mode, Modifier, Note, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled};
 use crate::core::side::Side;
+use crate::music;
+use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
+use crate::docs::notes;
+use crate::docs::tree::worktree;
 
 /// The width of a pane: the one you dragged, else a default.
 fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
-    let key = crate::core::app::mouse::pane_key(p).unwrap_or("note");
+    let key = mouse::pane_key(p).unwrap_or("note");
     if let Some(w) = app.state.widths.get(key) {
         return *w;
     }
@@ -84,8 +88,8 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let open = all.map(|side| (side, shows(side)));
     let least = all.map(|side| (side, side_min(side)));
     let given = all.map(|side| (side, user_width(app, side)));
-    let width = crate::core::app::info::sized(app).then_some(width);
-    crate::core::app::info::side(app).view(width, NOTE_MIN, open, least, given)
+    let width = info::sized(app).then_some(width);
+    info::side(app).view(width, NOTE_MIN, open, least, given)
 }
 
 /// The panes that show, left to right: the note and the side panels that are panes.
@@ -120,26 +124,26 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
     let pass = fr.pass;
     let left = match app.docs.writer().seen(pass).mode() {
         Mode::Write => match app.docs.writer().seen(pass).path() {
-            Some(p) => crate::core::app::info::rel(app, p),
+            Some(p) => info::rel(app, p),
             None => {
-                let title = crate::docs::notes::title_of(&app.docs.writer().seen(pass).editor().text()).unwrap_or_default();
-                let p = crate::core::app::version::new_note_path(app, if title.is_empty() { "note" } else { &title });
-                format!("new note → {}", crate::core::app::info::rel(app, &p))
+                let title = notes::title_of(&app.docs.writer().seen(pass).editor().text()).unwrap_or_default();
+                let p = version::new_note_path(app, if title.is_empty() { "note" } else { &title });
+                format!("new note → {}", info::rel(app, &p))
             }
         },
         _ => match app.agent.view().pinned() {
-            Some(ALL_KEY) => format!("{} · all notes", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
+            Some(ALL_KEY) => format!("{} · all notes", info::rel(app, &app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
             _ if app.docs.library_view().peek.is_some() => {
-                let doc = app.docs.library_view().current.and_then(|p| crate::core::app::version::doc_rel(app, p)).unwrap_or_default();
+                let doc = app.docs.library_view().current.and_then(|p| version::doc_rel(app, p)).unwrap_or_default();
                 format!("{} · {doc}", app.docs.library_view().peek.map_or("", |o| o.name()))
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
-            _ => crate::core::app::info::note(app).map(|n| crate::docs::tree::worktree::in_worktree(&crate::core::app::info::rel(app, &n.path))).unwrap_or_else(|| crate::core::app::info::rel(app, &app.cfg.notes_dir)),
+            _ => info::note(app).map(|n| worktree::in_worktree(&info::rel(app, &n.path))).unwrap_or_else(|| info::rel(app, &app.cfg.notes_dir)),
         },
     };
     // FILES-80: the branch of the context stands first, before the path.
-    let left = match crate::core::app::branch::top_branch(app, pass) {
+    let left = match branch::top_branch(app, pass) {
         Some(b) => format!("{b} · {left}"),
         None => left,
     };
@@ -183,10 +187,10 @@ fn switch(t: &Theme, on: bool) -> Style {
 /// The right of the top line: the sessions that blink while their buttons are not on the screen
 /// (ATTN-10), the music button (LOFI-10), and the sound button (ATTN-7). Returns its width.
 fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
-    let chips: Vec<usize> = if fr.session_buttons.is_empty() { crate::core::app::attention::blinks(app) } else { Vec::new() };
-    let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= crate::core::app::SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
+    let chips: Vec<usize> = if fr.session_buttons.is_empty() { attention::blinks(app) } else { Vec::new() };
+    let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
     let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();
-    pieces.push((MUSIC.into(), switch(t, app.music.state() == crate::music::State::Plays)));
+    pieces.push((MUSIC.into(), switch(t, app.music.state() == music::State::Plays)));
     pieces.push((SOUND.into(), switch(t, app.attention.sound())));
     let width = (pieces.iter().map(|(s, _)| s.width() + 2).sum::<usize>() - 2) as u16;
     let mut x = area.right().saturating_sub(width + 2);

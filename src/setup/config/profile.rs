@@ -1,5 +1,7 @@
 //! Agent profiles: Claude and Codex, and how to tell which one a command is.
-use super::*;
+use super::{PROFILES, PathBuf, Source, data_dir, quote};
+use crate::session;
+use std::fs;
 
 /// The kind of an agent. What zendo can do with it depends on the kind and on the ACP capabilities
 /// that the agent reports; a feature that an agent cannot do turns off only its keys.
@@ -93,7 +95,7 @@ impl Profile {
 
     pub fn installed_version(&self) -> Option<String> {
         let pkg = self.install_dir().join("node_modules").join(self.package).join("package.json");
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(pkg).ok()?).ok()?;
+        let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(pkg).ok()?).ok()?;
         v["version"].as_str().map(str::to_string)
     }
 
@@ -103,9 +105,9 @@ impl Profile {
 
     /// The command line of the hand-off (`ctrl-o`), from this profile: only Claude Code gets the
     /// options of Claude Code (CODEXCLI-1, CODEXCLI-2).
-    pub fn handoff_command(&self) -> Option<crate::session::Command> {
+    pub fn handoff_command(&self) -> Option<session::Command> {
         let args = self.handoff?.iter().map(|s| s.to_string()).collect();
-        Some(crate::session::Command { program: self.cli.into(), args, claude: self.kind == Kind::Claude, codex: (self.kind == Kind::Codex).then_some(false) })
+        Some(session::Command { program: self.cli.into(), args, claude: self.kind == Kind::Claude, codex: (self.kind == Kind::Codex).then_some(false) })
     }
 
     /// The names of this agent in the text of the UI (CODEXCLI-4).

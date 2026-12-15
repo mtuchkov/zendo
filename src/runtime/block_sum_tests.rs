@@ -1,4 +1,4 @@
-use super::*;
+use super::Sum;
 
 /// A text of `n` bytes with no period of a word.
 fn bytes(n: usize) -> Vec<u8> {

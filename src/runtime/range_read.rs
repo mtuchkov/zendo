@@ -6,13 +6,15 @@
 //! answers `Failure::Changed`, and the core scans the file again. A range past the end of the
 //! scan is a defect of the plan: `Failure::Past`, with no IO (A6W-23).
 use std::fs::{File, Metadata};
-use std::io::{Read as _, Seek, SeekFrom};
+use std::io::{ErrorKind, Read as _, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
 use super::block_sum::Sum;
 use super::range_scan::scan;
 use crate::core::docs::large::{self, Check, Failure, News, Stamp};
+use crate::core::app;
+use std::{fs, io};
 
 /// The most bytes that one read reads: far more than the ring of a document holds.
 pub const MAX_READ: u64 = 256 << 20;
@@ -34,8 +36,8 @@ pub fn perform(command: large::LargeCmd, locks: &Path) -> News {
 
 /// The message of the root that gives `news` to the large documents, through the docs group
 /// (COMP-6).
-pub fn told(news: News) -> crate::core::app::Msg {
-    crate::core::app::Msg::Docs(crate::core::docs::News::Large(news))
+pub fn told(news: News) -> app::Msg {
+    app::Msg::docs(news)
 }
 
 /// The stamp of a file: its size, its times and its device and inode (A6W-2, A6W-22).
@@ -50,7 +52,7 @@ pub fn stamp(metadata: &Metadata) -> Stamp {
     Stamp { len: metadata.len(), modified: metadata.modified().ok(), changed, file }
 }
 
-pub(super) fn failed(error: &std::io::Error) -> Failure {
+pub(super) fn failed(error: &io::Error) -> Failure {
     Failure::Failed(error.to_string())
 }
 
@@ -63,7 +65,7 @@ pub fn grew(old: &Stamp, now: &Stamp) -> bool {
 /// of them grew.
 fn same(file: &File, path: &Path, stamp: &Stamp) -> Result<Option<bool>, Failure> {
     let open = self::stamp(&file.metadata().map_err(|error| failed(&error))?);
-    let named = std::fs::metadata(path).map(|named| self::stamp(&named)).ok();
+    let named = fs::metadata(path).map(|named| self::stamp(&named)).ok();
     let fits = |now: &Stamp| *now == *stamp || grew(stamp, now);
     Ok((fits(&open) && named.as_ref().is_some_and(fits)).then(|| open != *stamp || named != Some(*stamp)))
 }
@@ -77,7 +79,7 @@ pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<(Vec<
     }
     let mut file = match File::open(path) {
         // A file that is gone is a change: the scan tells it (A6W-24).
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err(Failure::Changed),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Err(Failure::Changed),
         other => other.map_err(|error| failed(&error))?,
     };
     if same(&file, path, &check.stamp)?.is_none() {

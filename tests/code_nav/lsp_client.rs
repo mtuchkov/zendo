@@ -3,19 +3,26 @@
 //! cancel, the failures and the stop. Each test has a folder of its own with its script.
 
 use crate::common;
-use common::{wait_for_async, wait_until};
+use common::waits::{wait_for_async, wait_until};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo::lsp::client::{Answer, Cmd, End, Event, Kind, Limits, Place, Progress, Start};
+use zendo::lsp::client::{Access, Answer, Cmd, End, Event, Kind, Limits, Occurrence, Place, Progress, Start};
 use zendo::runtime::lsp_client::{self as client, Server};
 use zendo::lsp::position::Encoding;
+use rustix::process;
+use rustix::process::Pid;
+use std::{fs, iter};
+use tokio::time;
+use tokio::runtime::Runtime;
+use zendo::procs;
+use zendo::runtime::test_folder;
 
 fn folder(name: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::temp(&format!("zendo-lsp-{name}"));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join("src")).unwrap();
+    let d = test_folder::temp(&format!("zendo-lsp-{name}"));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(d.join("src")).unwrap();
     d
 }
 
@@ -25,7 +32,7 @@ fn start(dir: &Path, script: Value) -> (Server, UnboundedReceiver<Event>) {
 }
 
 async fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-    tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("an event in time").expect("the channel is open")
+    time::timeout(Duration::from_secs(20), rx.recv()).await.expect("an event in time").expect("the channel is open")
 }
 
 async fn ready(rx: &mut UnboundedReceiver<Event>) -> Encoding {
@@ -53,7 +60,7 @@ async fn ended(rx: &mut UnboundedReceiver<Event>) -> End {
 
 /// The messages that the mock server got, one JSON value for each line of its log.
 fn log(dir: &Path) -> Vec<Value> {
-    let text = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+    let text = fs::read_to_string(dir.join("log")).unwrap_or_default();
     text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
 }
 
@@ -69,7 +76,7 @@ async fn logged(dir: &Path, what: &str, found: impl Fn(&Value) -> bool) -> Value
 
 /// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {
-    zendo::procs::runs(pid)
+    procs::runs(pid)
 }
 
 /// Waits until the process `pid` ends, at most `WITHIN`.
@@ -88,7 +95,7 @@ async fn child_of(dir: &Path) -> u32 {
 fn with_limits(dir: &Path, mut script: Value, limits: Limits) -> (Server, UnboundedReceiver<Event>) {
     script["log"] = json!(dir.join("log"));
     let path = dir.join("script.json");
-    std::fs::write(&path, script.to_string()).unwrap();
+    fs::write(&path, script.to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), path.display().to_string()];
     client::start(Start { language: "rust".into(), command, root: dir.to_path_buf(), limits, options: None })
 }
@@ -130,7 +137,7 @@ async fn the_handshake_negotiates_the_encoding() {
 async fn the_options_of_the_entry_reach_the_server() {
     let dir = folder("options");
     let path = dir.join("script.json");
-    std::fs::write(&path, json!({"log": dir.join("log")}).to_string()).unwrap();
+    fs::write(&path, json!({"log": dir.join("log")}).to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), path.display().to_string()];
     let options = json!({"checkOnSave": false, "cargo": {"features": "all"}});
     let limits = Limits { initialize: Duration::from_secs(20), stop: Duration::from_secs(5) };
@@ -147,8 +154,8 @@ async fn a_definition_comes_as_a_place_with_char_columns() {
     for (encoding, asked, given) in [("utf-8", 17, 9), ("utf-16", 14, 7)] {
         let dir = folder(&format!("definition-{encoding}"));
         let main = dir.join("src/main.rs");
-        std::fs::write(&main, "fn main() {\n    let é😀 = Store;\n}\n").unwrap();
-        std::fs::write(dir.join("src/store.rs"), "// x\n\n/// 😀 Store\npub struct Store;\n").unwrap();
+        fs::write(&main, "fn main() {\n    let é😀 = Store;\n}\n").unwrap();
+        fs::write(dir.join("src/store.rs"), "// x\n\n/// 😀 Store\npub struct Store;\n").unwrap();
         let answers = [fixed("textDocument/definition", "src/main.rs", (1, asked), location(&dir, "src/store.rs", 2, given))];
         let (server, mut rx) = start(&dir, json!({"encoding": encoding, "answers": answers}));
         ready(&mut rx).await;
@@ -163,7 +170,7 @@ async fn a_definition_comes_as_a_place_with_char_columns() {
 async fn each_kind_of_request_asks_the_server_for_its_place() {
     let dir = folder("kinds");
     let main = dir.join("src/main.rs");
-    std::fs::write(&main, "struct Store;\n").unwrap();
+    fs::write(&main, "struct Store;\n").unwrap();
     let link = json!([{"targetUri": format!("file://{}", dir.join("src/c.rs").display()), "targetRange": location(&dir, "x", 0, 0)["range"], "targetSelectionRange": location(&dir, "x", 3, 1)["range"]}]);
     let answers = [
         fixed("textDocument/definition", "src/main.rs", (0, 7), location(&dir, "src/a.rs", 1, 0)),
@@ -195,14 +202,14 @@ async fn each_kind_of_request_asks_the_server_for_its_place() {
 async fn the_occurrences_of_a_name_come_with_their_access() {
     let dir = folder("highlights");
     let main = dir.join("src/main.rs");
-    std::fs::write(&main, "fn f() { let é = 1; é += 2; g(é); }\n").unwrap();
+    fs::write(&main, "fn f() { let é = 1; é += 2; g(é); }\n").unwrap();
     let range = |from: u32| json!({"start": {"line": 0, "character": from}, "end": {"line": 0, "character": from + 2}});
     let result = json!([{"range": range(13), "kind": 3}, {"range": range(21), "kind": 3}, {"range": range(32), "kind": 2}]);
     let (server, mut rx) = start(&dir, json!({"answers": [fixed("textDocument/documentHighlight", "src/main.rs", (0, 13), result)]}));
     ready(&mut rx).await;
     server.send(ask(4, Kind::Highlights, &main, 0, 13));
-    let occ = |from: usize, access| zendo::lsp::client::Occurrence { line: 0, from, to: from + 1, access };
-    let want = vec![occ(13, zendo::lsp::client::Access::Write), occ(20, zendo::lsp::client::Access::Write), occ(30, zendo::lsp::client::Access::Read)];
+    let occ = |from: usize, access| Occurrence { line: 0, from, to: from + 1, access };
+    let want = vec![occ(13, Access::Write), occ(20, Access::Write), occ(30, Access::Read)];
     assert_eq!(answer(&mut rx).await, (4, Answer::Occurrences(want)), "the bytes of `é` are one char");
 }
 
@@ -219,7 +226,7 @@ fn call_item(dir: &Path, name: &str, file: &str, line: u32) -> Value {
 async fn the_calls_of_a_function_come_through_its_item() {
     let dir = folder("calls");
     let main = dir.join("src/main.rs");
-    std::fs::write(&main, "fn open() {}\nfn a() { open(); }\nfn b() { open(); }\n").unwrap();
+    fs::write(&main, "fn open() {}\nfn a() { open(); }\nfn b() { open(); }\n").unwrap();
     let open = call_item(&dir, "open", "src/main.rs", 0);
     let incoming = json!([
         {"from": call_item(&dir, "a", "src/main.rs", 1), "fromRanges": [location(&dir, "x", 1, 9)["range"]]},
@@ -254,7 +261,7 @@ async fn the_calls_of_a_function_come_through_its_item() {
 #[tokio::test]
 async fn the_symbols_of_the_project_come_with_the_dependencies_on_demand() {
     let dir = folder("symbols");
-    std::fs::write(dir.join("src/store.rs"), "pub struct Store;\n").unwrap();
+    fs::write(dir.join("src/store.rs"), "pub struct Store;\n").unwrap();
     let store = json!({"name": "Store", "kind": 23, "containerName": "a::store", "location": location(&dir, "src/store.rs", 0, 11)});
     let string = json!({"name": "String", "kind": 23, "containerName": "std::string", "location": location(&dir, "std/string.rs", 3, 0)});
     let answers = [
@@ -280,7 +287,7 @@ async fn the_symbols_of_the_project_come_with_the_dependencies_on_demand() {
 async fn a_hover_comes_as_markdown() {
     let dir = folder("hover");
     let main = dir.join("src/main.rs");
-    std::fs::write(&main, "struct Store;\n").unwrap();
+    fs::write(&main, "struct Store;\n").unwrap();
     let (server, mut rx) = start(&dir, json!({"hover": "```rust\npub struct Store\n```\nThe store of the notes."}));
     ready(&mut rx).await;
     server.send(ask(3, Kind::Hover, &main, 0, 8));
@@ -340,7 +347,7 @@ async fn the_requests_of_the_server_get_answers() {
 async fn the_text_of_zendo_reaches_the_server() {
     let dir = folder("sync");
     let main = dir.join("src/main.rs");
-    std::fs::write(&main, "on disk\n").unwrap();
+    fs::write(&main, "on disk\n").unwrap();
     let (server, mut rx) = start(&dir, json!({}));
     ready(&mut rx).await;
     server.send(Cmd::Open { path: main.clone(), text: "fn a() {}\n".into() });
@@ -362,7 +369,7 @@ async fn the_text_of_zendo_reaches_the_server() {
 async fn a_cancelled_request_drops_its_late_answer() {
     let dir = folder("cancel");
     let main = dir.join("src/main.rs");
-    std::fs::write(&main, "struct Store;\n").unwrap();
+    fs::write(&main, "struct Store;\n").unwrap();
     let (server, mut rx) = start(&dir, json!({"hover": "late", "hold": ["textDocument/hover"]}));
     ready(&mut rx).await;
     server.send(ask(1, Kind::Hover, &main, 0, 8));
@@ -385,7 +392,7 @@ async fn a_server_that_cannot_start_ends() {
     let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits, options: None });
     assert!(matches!(ended(&mut rx).await, End::Missing(_)));
     let dir = folder("silent-initialize");
-    std::fs::write(dir.join("script.json"), json!({"silent": ["initialize"], "log": dir.join("log")}).to_string()).unwrap();
+    fs::write(dir.join("script.json"), json!({"silent": ["initialize"], "log": dir.join("log")}).to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), dir.join("script.json").display().to_string()];
     let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits, options: None });
     let End::Failed(reason) = ended(&mut rx).await else { panic!("not a failure") };
@@ -412,7 +419,7 @@ async fn a_stop_while_initialize_waits_ends_the_server() {
 async fn a_server_that_ends_while_a_request_waits_ends() {
     let dir = folder("exit-after");
     let main = dir.join("src/main.rs");
-    std::fs::write(&main, "struct Store;\n").unwrap();
+    fs::write(&main, "struct Store;\n").unwrap();
     let (server, mut rx) = start(&dir, json!({"exit_after": 1}));
     ready(&mut rx).await;
     server.send(ask(1, Kind::Definition, &main, 0, 0));
@@ -434,8 +441,8 @@ async fn a_stop_ends_the_server_and_its_process() {
     assert_eq!(ended(&mut rx).await, End::Stopped);
     let got = methods(&dir);
     assert_eq!(got[got.len() - 2..], ["shutdown", "exit"]);
-    let pid = rustix::process::Pid::from_raw(pid as i32).unwrap();
-    assert!(rustix::process::test_kill_process(pid).is_err(), "the process of the server is gone and reaped");
+    let pid = Pid::from_raw(pid as i32).unwrap();
+    assert!(process::test_kill_process(pid).is_err(), "the process of the server is gone and reaped");
 }
 
 // LSP-24, ADR 0037: a dropped handle stops its server, and the programs that the server started
@@ -469,7 +476,7 @@ async fn a_stop_ends_the_programs_of_the_server() {
 #[test]
 fn the_end_of_the_runtime_ends_the_programs_of_the_server() {
     let dir = folder("runtime-drop");
-    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let runtime = Runtime::new().unwrap();
     let (server, rx, child) = runtime.block_on(async {
         let (server, mut rx) = start(&dir, json!({"child": true}));
         ready(&mut rx).await;
@@ -520,12 +527,12 @@ async fn the_documentation_comments_come_from_the_semantic_tokens() {
     let dir = folder("tokens");
     let store = dir.join("src/store.rs");
     let text = "/// The store é.\n/// More.\n// a * b * c\npub struct Store;\n";
-    std::fs::write(&store, text).unwrap();
+    fs::write(&store, text).unwrap();
     let data = [0, 0, 17, 5, 2, 1, 0, 9, 5, 2, 1, 0, 12, 5, 0, 1, 0, 3, 6, 0];
     let (server, mut rx) = start(&dir, json!({"tokens": [{"file": "src/store.rs", "data": data}]}));
     ready(&mut rx).await;
     server.send(Cmd::Open { path: store.clone(), text: text.into() });
     server.send(Cmd::Tokens { ticket: 4, path: store.clone() });
     let answer = answer(&mut rx).await;
-    assert_eq!(answer, (4, Answer::Comments(std::iter::once(0..2).collect())), "only the lines of the comments");
+    assert_eq!(answer, (4, Answer::Comments(iter::once(0..2).collect())), "only the lines of the comments");
 }

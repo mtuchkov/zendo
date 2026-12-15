@@ -6,6 +6,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use super::{found, name};
+use std::os::unix::fs as unix_fs;
 
 /// A file of the user under the advisory lock of zendo (WRITE-17), for a write in place with a
 /// backup (ADR 0029).
@@ -181,7 +182,7 @@ pub(super) fn waits(name: &str) -> io::Error {
 pub(super) fn same_access(path: &Path, backup: &Path) -> io::Result<()> {
     let meta = fs::metadata(path)?;
     let mut mode = meta.permissions().mode();
-    if std::os::unix::fs::chown(backup, None, Some(meta.gid())).is_err() {
+    if unix_fs::chown(backup, None, Some(meta.gid())).is_err() {
         mode &= !0o070;
     }
     fs::set_permissions(backup, Permissions::from_mode(mode))

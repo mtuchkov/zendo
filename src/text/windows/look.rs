@@ -6,11 +6,12 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use super::{Kind, Windows};
+use std::cell;
 
 thread_local! {
     /// The lines and the bytes of the windows that the looks of this thread went over: a test
     /// counts the work of a key (BUDGET-1).
-    static LOOKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static LOOKED: cell::Cell<u64> = const { cell::Cell::new(0) };
 }
 
 /// The lines and the bytes of the windows that the looks of this thread went over so far.

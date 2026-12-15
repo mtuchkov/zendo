@@ -1,9 +1,13 @@
-use super::*;
+use super::{Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark};
+use crate::runtime::test_folder;
+use crate::testing::waits;
+use std::{env, fs, thread};
+use std::io::ErrorKind;
 
 fn dir(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-answers-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-answers-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -27,7 +31,7 @@ fn an_answer_counts_for_its_state_only() {
 #[test]
 fn no_file_no_answer() {
     let d = dir("none");
-    std::fs::write(d.join("answers.json"), "not json").unwrap();
+    fs::write(d.join("answers.json"), "not json").unwrap();
     assert_eq!(Answers::at(d.join("answers.json"), d.join("locks")).get(CODEX_TRUST, "x"), None);
     let none = Answers::none();
     none.remember(CODEX_TRUST, "x", true).unwrap();
@@ -81,13 +85,13 @@ fn two_writers_keep_both_changes() {
         // Under load the other writer can hold the lock past the tries of one change: the change
         // goes again, so the test counts lost changes, not the time of a lock (AGENTS.md, Tests).
         let remember = move |i: usize| {
-            crate::testing::waits::wait_until("a change of the answers takes the lock", || match answers.remember(&format!("{name}-{i}"), "s", false) {
+            waits::wait_until("a change of the answers takes the lock", || match answers.remember(&format!("{name}-{i}"), "s", false) {
                 Ok(()) => true,
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
+                Err(e) if e.kind() == ErrorKind::WouldBlock => false,
                 Err(e) => panic!("{name}-{i}: {e}"),
             })
         };
-        std::thread::spawn(move || (0..20).for_each(remember))
+        thread::spawn(move || (0..20).for_each(remember))
     };
     let (a, b) = (writer("a"), writer("b"));
     a.join().unwrap();

@@ -1,4 +1,4 @@
-use super::*;
+use super::{CHAT_MARK, CLOSE, ChipPart, OPEN, chip_parts};
 
 /// A chip of the label `label`, in its marks.
 fn chip(label: &str) -> String {

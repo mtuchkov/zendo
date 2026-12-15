@@ -1,4 +1,4 @@
-use super::*;
+use super::{fork, fork_of, known, parse, show};
 
 // FORK-1: a fork has the id `<parent id>-<n>`; the board keeps it as a number.
 #[test]

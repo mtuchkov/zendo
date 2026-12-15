@@ -1,10 +1,20 @@
 //! Write mode of a large document with the answers of a fake runtime: the scan, the reads and the
 //! save of a text in memory, in blocks of 1 KiB, each block with the sum of its bytes.
-use crate::core::app::{App, Cmd, Commands, Focus, Msg};
-use crate::core::docs::large::{self, Saved, Scan, Stamp, Step};
+use crate::core::app::new::tests;
+use crate::core::app::read::large as read_large;
+use crate::core::app::{
+    App, BaseHash, Cmd, Commands, Focus, Msg, Task, cli, conflict, files, step as app_step, wake,
+    write_large,
+};
+use crate::core::docs::large::{self, Failure, Saved, Scan, Stamp, Step};
+use crate::core::{docs, editor, library, ui};
+use crate::testing;
+use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
+use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
+use std::time::Duration;
 
 /// The budget of the windows in these tests: a head and a tail of 8 KiB, a ring of 48 KiB.
 const BUDGET: u64 = 64 << 10;
@@ -12,7 +22,7 @@ const BUDGET: u64 = 64 << 10;
 /// The message of the root that gives the answer `news` to the large documents, through the docs
 /// group (COMP-6).
 fn to_docs(news: large::News) -> Msg {
-    Msg::Docs(crate::core::docs::News::Large(news))
+    Msg::docs(news)
 }
 
 /// `lines` lines of 12 bytes, `line 000000` on.
@@ -21,7 +31,7 @@ fn text(lines: usize) -> String {
 }
 
 fn step(app: &mut App, msg: Msg) -> Vec<Cmd> {
-    crate::core::app::step::update(app, msg, crate::testing::now())
+    app_step::update(app, msg, testing::now())
 }
 
 fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
@@ -118,7 +128,7 @@ fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large::LargeCmd>) {
 /// The app on a screen of 100 by 30 with the large document `/r/big.log` of `text` open in write
 /// mode, its scan and its first reads answered.
 fn writing(text: &str) -> App {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     step(
         &mut app,
         Msg::Resize {
@@ -127,15 +137,12 @@ fn writing(text: &str) -> App {
         },
     );
     let mut cmds = Commands::default();
-    crate::core::app::files::open_file(&mut app, &mut cmds, PathBuf::from("/r/big.log"));
-    let out = crate::core::app::step::finish(&mut app, cmds);
+    files::open_file(&mut app, &mut cmds, PathBuf::from("/r/big.log"));
+    let out = app_step::finish(&mut app, cmds);
     let ticket = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { ticket, .. },
-            )) = cmd
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -145,38 +152,24 @@ fn writing(text: &str) -> App {
     app.focus = Focus::Note;
     let scan = asks(&step(
         &mut app,
-        Msg::Docs(crate::core::docs::News::Library(
-            crate::core::library::News::LargeOpened {
-                ticket,
-                path: PathBuf::from("/r/big.log"),
-                budget: BUDGET,
-            },
-        )),
+        Msg::docs(library::News::LargeOpened {
+            ticket,
+            path: PathBuf::from("/r/big.log"),
+            budget: BUDGET,
+        }),
     ));
     answer_all(&mut app, text, scan);
     key(&mut app, KeyCode::Char('i'));
-    assert!(
-        crate::core::app::write_large::writes(&app),
-        "write mode is on"
-    );
+    assert!(write_large::writes(&app), "write mode is on");
     app
 }
 
 /// The rows of the screen.
 fn screen(app: &mut App) -> Vec<String> {
-    let at = crate::testing::now();
-    let mut terminal =
-        ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).expect("a terminal");
+    let at = testing::now();
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).expect("a terminal");
     terminal
-        .draw(|f| {
-            drop(crate::core::ui::draw(
-                f,
-                app,
-                at,
-                crate::core::editor::Pass::Screen,
-                crate::text::decor::Decor::none(),
-            ))
-        })
+        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
         .expect("a draw");
     let buffer = terminal.backend().buffer().clone();
     (0..30)
@@ -221,7 +214,7 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, large::News) {
     )
     .unwrap();
     let scan = scan_of(&saved);
-    let written = crate::core::docs::large::Written {
+    let written = large::Written {
         len: scan.stamp.len,
         block: scan.index.block(),
         sums: scan.sums,
@@ -257,7 +250,7 @@ fn told(msg: large::News, saved: Saved) -> Msg {
 fn run(app: &mut App, f: impl FnOnce(&mut App, &mut Commands)) -> Vec<Cmd> {
     let mut cmds = Commands::default();
     f(app, &mut cmds);
-    crate::core::app::step::finish(app, cmds)
+    app_step::finish(app, cmds)
 }
 
 // DOC-32, DOC-27: `i` on a large document starts write mode over its windows; a typed word shows in
@@ -280,7 +273,7 @@ fn a_large_document_opens_in_write_mode() {
     );
     let (saved, _) = save_of(&key(&mut app, KeyCode::Esc), &text);
     assert_eq!(saved, format!("new {text}"));
-    assert!(!crate::core::app::write_large::writes(&app) && shows(&mut app, "new line 000000"));
+    assert!(!write_large::writes(&app) && shows(&mut app, "new line 000000"));
 }
 
 // DOC-31, DOC-28: a save that wrote the file scans it again; the view keeps the saved lines while
@@ -367,14 +360,9 @@ fn a_changed_file_makes_the_save_a_conflict_and_keeps_the_edits() {
         asks(&key(&mut app, KeyCode::Esc)).is_empty(),
         "no save over the change"
     );
-    assert!(
-        crate::core::app::write_large::writes(&app) && app.docs.large().writing().unwrap().warned()
-    );
+    assert!(write_large::writes(&app) && app.docs.large().writing().unwrap().warned());
     key(&mut app, KeyCode::Esc);
-    assert!(
-        !crate::core::app::write_large::writes(&app)
-            && !app.docs.large().writing().unwrap().unsaved()
-    );
+    assert!(!write_large::writes(&app) && !app.docs.large().writing().unwrap().unsaved());
 }
 
 // A6W-102: a new scan of other bytes while edits are not saved makes them a conflict, also with as
@@ -384,10 +372,10 @@ fn a_new_scan_with_unsaved_edits_is_a_conflict() {
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "mine ");
-    let scan = asks(&run(&mut app, crate::core::app::read::large::touched));
+    let scan = asks(&run(&mut app, read_large::touched));
     answer_all(&mut app, &text.replacen("000001", "999999", 1), scan);
     assert!(app.docs.large().writing().unwrap().conflict());
-    let scan = asks(&run(&mut app, crate::core::app::read::large::touched));
+    let scan = asks(&run(&mut app, read_large::touched));
     answer_all(&mut app, &text, scan);
     assert!(!app.docs.large().writing().unwrap().conflict() && shows(&mut app, "mine line 000000"));
 }
@@ -453,7 +441,7 @@ fn a_waiting_backup_asks_its_question_without_the_texts() {
     let sized = |len: u64| {
         Some(Sized {
             len,
-            hash: crate::core::app::BaseHash::of_bytes(&len.to_le_bytes()),
+            hash: BaseHash::of_bytes(&len.to_le_bytes()),
         })
     };
     let waiting = Waiting {
@@ -483,9 +471,9 @@ fn the_quit_saves_the_edits_and_waits_for_the_save() {
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "x");
-    let (_, written) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
+    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
     assert!(
-        app.quit && !crate::core::app::cli::writes_done(&app),
+        app.quit && !cli::writes_done(&app),
         "the exit waits for the save"
     );
     step(&mut app, told(written, Saved::Changed));
@@ -494,7 +482,7 @@ fn the_quit_saves_the_edits_and_waits_for_the_save() {
         "{}",
         flash(&app)
     );
-    run(&mut app, crate::core::app::conflict::quit);
+    run(&mut app, conflict::quit);
     assert!(app.quit, "the second quit leaves");
 }
 
@@ -522,16 +510,16 @@ fn the_autosave_saves_the_edits_after_a_pause() {
     typed(&mut app, "x");
     let edited = app.wakes.large_edited.expect("the time of the edit");
     assert!(
-        crate::core::app::wake::timers(&app)
+        wake::timers(&app)
             .iter()
             .any(|(name, at)| *name == "autosave" && at.is_some_and(|at| at > edited))
     );
-    let later = crate::testing::at(edited + std::time::Duration::from_secs(2));
-    let cmds = crate::core::app::step::update(&mut app, Msg::Tick, later);
+    let later = testing::at(edited + Duration::from_secs(2));
+    let cmds = app_step::update(&mut app, Msg::Tick, later);
     let (saved, _) = save_of(&cmds, &text);
     assert_eq!(saved, format!("x{text}"));
     assert!(
-        crate::core::app::step::update(&mut app, Msg::Tick, later)
+        app_step::update(&mut app, Msg::Tick, later)
             .iter()
             .all(|cmd| !matches!(cmd, Cmd::Large(large::LargeCmd::Save { .. })))
     );
@@ -540,15 +528,12 @@ fn the_autosave_saves_the_edits_after_a_pause() {
 /// The commands of the open of the large document `/r/other.log` in the note pane.
 fn open_other(app: &mut App) -> Vec<Cmd> {
     let mut cmds = run(app, |app, cmds| {
-        crate::core::app::files::open_file(app, cmds, PathBuf::from("/r/other.log"))
+        files::open_file(app, cmds, PathBuf::from("/r/other.log"))
     });
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { ticket, .. },
-            )) = cmd
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -557,13 +542,11 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
         .expect("the open");
     cmds.extend(step(
         app,
-        Msg::Docs(crate::core::docs::News::Library(
-            crate::core::library::News::LargeOpened {
-                ticket,
-                path: PathBuf::from("/r/other.log"),
-                budget: BUDGET,
-            },
-        )),
+        Msg::docs(library::News::LargeOpened {
+            ticket,
+            path: PathBuf::from("/r/other.log"),
+            budget: BUDGET,
+        }),
     ));
     cmds
 }
@@ -667,7 +650,7 @@ fn a_change_after_the_write_is_a_conflict_with_its_message() {
 fn fail_scans(
     app: &mut App,
     doc: u64,
-    failure: &crate::core::docs::large::Failure,
+    failure: &Failure,
     asks_now: Vec<large::LargeCmd>,
 ) -> Vec<Cmd> {
     let (mut queue, mut all) = (of(doc, asks_now), Vec::new());
@@ -702,12 +685,7 @@ fn a_left_document_whose_scan_fails_after_its_save_closes() {
     typed(&mut app, "a");
     let (_, written) = save_of(&open_other(&mut app), &text);
     let scan = asks(&step(&mut app, to_docs(written)));
-    fail_scans(
-        &mut app,
-        doc,
-        &crate::core::docs::large::Failure::Failed("no file".into()),
-        scan,
-    );
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
         app.docs.large().get(doc).is_none() && !app.docs.large().saving(),
         "it closes"
@@ -730,12 +708,7 @@ fn a_left_document_whose_file_keeps_changing_after_its_save_closes() {
     typed(&mut app, "b");
     open_other(&mut app);
     let scan = asks(&step(&mut app, to_docs(written)));
-    fail_scans(
-        &mut app,
-        doc,
-        &crate::core::docs::large::Failure::Changed,
-        scan,
-    );
+    fail_scans(&mut app, doc, &Failure::Changed, scan);
     assert!(
         app.docs.large().get(doc).is_none() && !app.docs.large().saving(),
         "it closes"
@@ -759,12 +732,7 @@ fn a_document_left_after_its_scan_failed_closes() {
     );
     let scan = asks(&step(&mut app, to_docs(written)));
     typed(&mut app, "b");
-    fail_scans(
-        &mut app,
-        doc,
-        &crate::core::docs::large::Failure::Failed("no file".into()),
-        scan,
-    );
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
         app.docs.large().writing().unwrap().waits_for_scan() && !app.docs.large().saving(),
         "the draft waits for a scan that does not run"
@@ -792,23 +760,18 @@ fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
     );
     let scan = asks(&step(&mut app, to_docs(written)));
     typed(&mut app, "b");
-    fail_scans(
-        &mut app,
-        doc,
-        &crate::core::docs::large::Failure::Failed("no file".into()),
-        scan,
-    );
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
-        !app.docs.large().saving() && crate::core::app::cli::writes_done(&app),
+        !app.docs.large().saving() && cli::writes_done(&app),
         "the exit waits for no scan"
     );
-    run(&mut app, crate::core::app::conflict::quit);
+    run(&mut app, conflict::quit);
     assert!(
         !app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"),
         "{}",
         flash(&app)
     );
-    run(&mut app, crate::core::app::conflict::quit);
+    run(&mut app, conflict::quit);
     assert!(app.quit, "the second quit leaves");
 }
 
@@ -825,14 +788,9 @@ fn a_quit_after_the_scan_of_a_save_failed_leaves_when_no_edit_is_lost() {
         &text,
     );
     let scan = asks(&step(&mut app, to_docs(written)));
-    fail_scans(
-        &mut app,
-        doc,
-        &crate::core::docs::large::Failure::Failed("no file".into()),
-        scan,
-    );
-    run(&mut app, crate::core::app::conflict::quit);
-    assert!(app.quit && crate::core::app::cli::writes_done(&app));
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
+    run(&mut app, conflict::quit);
+    assert!(app.quit && cli::writes_done(&app));
 }
 
 // A6W-190, WRITE-34: the user quits while a save runs and keys typed during it wait; the save
@@ -849,24 +807,19 @@ fn a_scan_that_fails_after_the_quit_keeps_zendo_open_once() {
         &text,
     );
     typed(&mut app, "b");
-    run(&mut app, crate::core::app::conflict::quit);
+    run(&mut app, conflict::quit);
     assert!(
-        app.quit && !crate::core::app::cli::writes_done(&app),
+        app.quit && !cli::writes_done(&app),
         "the exit waits for the save"
     );
     let scan = asks(&step(&mut app, to_docs(written)));
-    fail_scans(
-        &mut app,
-        doc,
-        &crate::core::docs::large::Failure::Failed("no file".into()),
-        scan,
-    );
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
         !app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"),
         "{}",
         flash(&app)
     );
-    run(&mut app, crate::core::app::conflict::quit);
+    run(&mut app, conflict::quit);
     assert!(app.quit, "the second quit leaves");
 }
 
@@ -884,25 +837,20 @@ fn a_warning_of_a_quit_ends_when_the_edits_are_safe_again() {
     );
     let scan = asks(&step(&mut app, to_docs(written)));
     typed(&mut app, "b");
-    fail_scans(
-        &mut app,
-        doc,
-        &crate::core::docs::large::Failure::Failed("no file".into()),
-        scan,
-    );
-    run(&mut app, crate::core::app::conflict::quit);
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
+    run(&mut app, conflict::quit);
     assert!(!app.quit, "the first quit stays");
-    let scan = asks(&run(&mut app, crate::core::app::read::large::touched));
+    let scan = asks(&run(&mut app, read_large::touched));
     answer_all(&mut app, &saved, scan);
     typed(&mut app, "c");
-    let (again, _) = save_of(&run(&mut app, crate::core::app::conflict::quit), &saved);
+    let (again, _) = save_of(&run(&mut app, conflict::quit), &saved);
     assert!(
         again.starts_with("acbline 000000") || again.starts_with("abcline 000000"),
         "{}",
         &again[..20]
     );
     assert!(
-        app.quit && !crate::core::app::cli::writes_done(&app),
+        app.quit && !cli::writes_done(&app),
         "the exit waits for the save"
     );
 }
@@ -931,7 +879,7 @@ fn a_key_after_a_warning_is_named_by_the_next_quit() {
         })
     };
     step(&mut app, fail(written));
-    let (_, again) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
+    let (_, again) = save_of(&run(&mut app, conflict::quit), &text);
     step(&mut app, fail(again));
     assert!(
         !app.quit && flash(&app).contains("quit again"),
@@ -940,7 +888,7 @@ fn a_key_after_a_warning_is_named_by_the_next_quit() {
     );
     key(&mut app, KeyCode::Char('i'));
     typed(&mut app, "b");
-    let (saved, again) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
+    let (saved, again) = save_of(&run(&mut app, conflict::quit), &text);
     assert!(
         app.quit && saved.starts_with("abline"),
         "the new key gets a try: {}",
@@ -952,7 +900,7 @@ fn a_key_after_a_warning_is_named_by_the_next_quit() {
         "the new key is named: {}",
         flash(&app)
     );
-    run(&mut app, crate::core::app::conflict::quit);
+    run(&mut app, conflict::quit);
     assert!(app.quit, "the second quit leaves");
 }
 
@@ -979,14 +927,12 @@ fn the_quit_tries_a_failed_save_once_more() {
             answer: Err("the disk is full".into()),
         }),
     );
-    let (saved, again) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
-    assert!(
-        app.quit && !crate::core::app::cli::writes_done(&app) && saved.starts_with("aline 000000")
-    );
+    let (saved, again) = save_of(&run(&mut app, conflict::quit), &text);
+    assert!(app.quit && !cli::writes_done(&app) && saved.starts_with("aline 000000"));
     let scan = asks(&step(&mut app, to_docs(again)));
     answer_all(&mut app, &saved, scan);
     assert!(
-        app.quit && crate::core::app::cli::writes_done(&app),
+        app.quit && cli::writes_done(&app),
         "the exit ends with the edits in the file"
     );
 }
@@ -996,7 +942,7 @@ fn the_quit_tries_a_failed_save_once_more() {
 // and the scan of a document that the note pane leaves is cancelled by the task of its document.
 #[test]
 fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     step(
         &mut app,
         Msg::Resize {
@@ -1005,15 +951,12 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
         },
     );
     let out = run(&mut app, |app, cmds| {
-        crate::core::app::files::open_file(app, cmds, PathBuf::from("/r/big.log"))
+        files::open_file(app, cmds, PathBuf::from("/r/big.log"))
     });
     let ticket = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { ticket, .. },
-            )) = cmd
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -1023,13 +966,11 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     app.focus = Focus::Note;
     let scan = asks(&step(
         &mut app,
-        Msg::Docs(crate::core::docs::News::Library(
-            crate::core::library::News::LargeOpened {
-                ticket,
-                path: PathBuf::from("/r/big.log"),
-                budget: BUDGET,
-            },
-        )),
+        Msg::docs(library::News::LargeOpened {
+            ticket,
+            path: PathBuf::from("/r/big.log"),
+            budget: BUDGET,
+        }),
     ));
     let [
         large::LargeCmd::Index {
@@ -1044,7 +985,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     key(&mut app, KeyCode::Char('i'));
     assert!(flash(&app).contains("still loading"), "{}", flash(&app));
     let cmds = open_other(&mut app);
-    let cancel = |cmd: &Cmd| matches!(cmd, Cmd::Cancel(crate::core::app::Task::Large(of, large::Part::Index), t) if *of == doc && *t == scanning);
+    let cancel = |cmd: &Cmd| matches!(cmd, Cmd::Cancel(Task::Large(of, large::Part::Index), t) if *of == doc && *t == scanning);
     assert!(
         cmds.iter().any(cancel),
         "the scan of the document that the note pane left is cancelled: {cmds:?}"

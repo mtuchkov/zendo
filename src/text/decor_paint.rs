@@ -2,9 +2,10 @@
 //! a row of code whose line the cache has gets the kinds of its chars. A line whose chunk changed
 //! keeps the last kinds of its place until the new ones come, on its chars as they are now
 //! (VIEW-7); a line that the cache never had stays plain. The rows keep their text and their wrap.
-use super::*;
+use super::{BTreeMap, CHUNK, Decor, Kept, Kind, Kinds, Mark, Range};
 use crate::text::editor::TAB_WIDTH;
 use crate::text::ink::Row;
+use std::iter;
 
 /// The rows of a block, the start of each in the block (its source line and char), and whether
 /// each is code.
@@ -58,7 +59,7 @@ impl<'a> Lit<'a> {
     /// its code; none when the cache has none for the line.
     pub fn paint(&self, row: &Row, (line, from, to): (usize, usize, usize), text: &str) -> Option<Row> {
         let (kinds, now) = self.lines.get(&line)?;
-        let mut each: Vec<Kind> = kinds.iter().flat_map(|(n, kind)| std::iter::repeat_n(*kind, *n)).collect();
+        let mut each: Vec<Kind> = kinds.iter().flat_map(|(n, kind)| iter::repeat_n(*kind, *n)).collect();
         let chars: Vec<char> = text.chars().collect();
         // A chunk has kinds only for the lines of its hash.
         debug_assert!(!now || each.len() == chars.len(), "the kinds of a chunk are of its lines");
@@ -72,7 +73,7 @@ impl<'a> Lit<'a> {
         };
         let wide = |c: &char| if self.code && *c == '\t' { TAB_WIDTH } else { 1 };
         let to = to.min(chars.len()).max(from);
-        let row_kinds: Vec<Kind> = std::iter::repeat_n(Kind::Plain, lead).chain(chars[from..to].iter().zip(&each[from..to]).flat_map(|(c, k)| std::iter::repeat_n(*k, wide(c)))).collect();
+        let row_kinds: Vec<Kind> = iter::repeat_n(Kind::Plain, lead).chain(chars[from..to].iter().zip(&each[from..to]).flat_map(|(c, k)| iter::repeat_n(*k, wide(c)))).collect();
         Some(row.clone().with_kinds(&row_kinds))
     }
 

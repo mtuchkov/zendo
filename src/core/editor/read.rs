@@ -6,6 +6,8 @@
 use super::{Out, Pos, Writer};
 use std::rc::Rc;
 use std::time::Instant;
+use std::fmt;
+use std::fmt::{Debug, Formatter};
 
 /// A message of the read view.
 #[derive(Clone)]
@@ -53,8 +55,8 @@ pub enum Msg {
     Click(usize),
 }
 
-impl std::fmt::Debug for Msg {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for Msg {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str("reader::Msg")
     }
 }

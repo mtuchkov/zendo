@@ -3,13 +3,15 @@
 use super::msg::Out;
 use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode, WorkerCmd};
+use crate::docs::find_rules;
 use crate::docs::grep::{self, Ask};
+use crate::docs::search::NEW_LINE;
 use std::path::PathBuf;
 
 impl Find {
     /// The user chose the order `order`: it stays until the panel closes, and the search runs
     /// again from the first row (FIND-59, FIND-60, FIND-64).
-    pub(super) fn sort(&mut self, order: crate::docs::find_rules::Order) -> Vec<Out> {
+    pub(super) fn sort(&mut self, order: find_rules::Order) -> Vec<Out> {
         (self.order, self.switched) = (order, true);
         self.again()
     }
@@ -156,7 +158,7 @@ impl Find {
     /// across lines is text, also when it starts with `#` or `?` (FIND-20).
     pub(crate) fn ask(&self) -> Option<Ask> {
         let q = self.query.trim();
-        if q.contains(crate::docs::search::NEW_LINE) {
+        if q.contains(NEW_LINE) {
             return Some(Ask::Lines(q.to_string()));
         }
         match q.chars().next()? {

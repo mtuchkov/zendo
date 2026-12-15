@@ -1,6 +1,6 @@
 //! The note pane for a code file: the column of the code, and the line numbers on its left. A
 //! wrapped line has its number on its first row only.
-use super::*;
+use super::{Frame, Line, Paragraph, Rect, Style, Theme, column};
 use crate::text::code::gutter;
 
 /// The line numbers and the text column, `width` chars wide, of a code file of `n` lines.

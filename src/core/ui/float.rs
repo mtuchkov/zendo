@@ -1,7 +1,12 @@
 //! The new note in a float: the screen behind in dim colors, without key hints, and the float over
 //! the note pane (FLOAT-2, FLOAT-6 to FLOAT-9).
-use super::*;
+use super::{App, Block, Cache, Clear, Focus, Frame, Line, Paragraph, Pass, Rect, ScreenLayout, Span, Style, Theme, UnicodeWidthStr, draw_selection, draw_write};
 use ratatui::layout::Margin;
+use crate::core::app::{branch, info};
+use crate::keys::Pane;
+use crate::text::editor;
+use ratatui::widgets;
+use std::iter;
 
 /// The margin of the float on each side of the text column (FLOAT-8).
 const MARGIN: u16 = 4;
@@ -10,7 +15,7 @@ const MARGIN: u16 = 4;
 pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     let pass = fr.pass;
     let Some(r) = app.docs.writer().seen(pass).float().map(|float| float.rect) else { return };
-    let t = *crate::core::app::info::theme(app);
+    let t = *info::theme(app);
     let area = f.area();
     dim(f, &t, area);
     fr.cover();
@@ -25,7 +30,7 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
     // PROFILE-16: with the notes off, the error in red in place of the note.
     if let Some(error) = app.docs.writer().seen(pass).float().and_then(|fl| fl.error.clone()) {
-        let shown = Paragraph::new(error).wrap(ratatui::widgets::Wrap { trim: false }).style(Style::new().fg(t.del));
+        let shown = Paragraph::new(error).wrap(widgets::Wrap { trim: false }).style(Style::new().fg(t.del));
         f.render_widget(shown, text);
         return;
     }
@@ -51,7 +56,7 @@ fn dim(f: &mut Frame, t: &Theme, area: Rect) {
 /// `behind` is the layout of the screen behind the float.
 pub fn float_rect(app: &App, behind: &ScreenLayout) -> Rect {
     let area = behind.area;
-    let w = (crate::core::app::info::column_width(app) + 2 * MARGIN + 2).min(area.width.saturating_sub(2));
+    let w = (info::column_width(app) + 2 * MARGIN + 2).min(area.width.saturating_sub(2));
     let over = behind.panes().iter().find(|(p, r)| *p == Focus::Note && r.width >= w).map_or(area, |(_, r)| *r);
     Rect { x: over.x + (over.width - w) / 2, y: area.y + 1, width: w, height: area.height.saturating_sub(2) }
 }
@@ -67,12 +72,12 @@ pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
 /// first save; the branch of the note (FILES-62) and the key that closes the float (FLOAT-6).
 fn draw_float_top(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let path = match app.docs.writer().seen(pass).path() {
-        Some(p) => crate::core::app::info::rel(app, p),
-        None => format!("{}/new note", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
+        Some(p) => info::rel(app, p),
+        None => format!("{}/new note", info::rel(app, &app.cfg.notes_dir)),
     };
-    let esc = app.keys.first(crate::keys::Pane::Write, "done");
+    let esc = app.keys.first(Pane::Write, "done");
     let mut right = vec![Span::styled("[ ", Style::new().fg(t.dim)), Span::styled(esc, Style::new().fg(t.bg).bg(t.fg)), Span::styled(" close ]", Style::new().fg(t.dim))];
-    if let Some(b) = crate::core::app::branch::doc_branch(app, pass) {
+    if let Some(b) = branch::doc_branch(app, pass) {
         right.insert(0, Span::styled(format!("{b}  "), Style::new().fg(t.dim)));
     }
     let rw: u16 = right.iter().map(|s| s.content.width() as u16).sum();
@@ -90,8 +95,8 @@ fn fit_head(text: &str, width: usize) -> String {
         return text.to_string();
     }
     let mut w = 1;
-    let tail: Vec<char> = text.chars().rev().take_while(|c| { w += crate::text::editor::char_width(*c); w <= width }).collect();
-    std::iter::once('…').chain(tail.into_iter().rev()).filter(|_| width > 0).collect()
+    let tail: Vec<char> = text.chars().rev().take_while(|c| { w += editor::char_width(*c); w <= width }).collect();
+    iter::once('…').chain(tail.into_iter().rev()).filter(|_| width > 0).collect()
 }
 
 /// The date and the time when the user opened the float, under the title (FLOAT-7).

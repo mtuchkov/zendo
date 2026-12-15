@@ -1,7 +1,10 @@
 //! The Symbols tab of the find panel (NAV-29, NAV-35, NAV-37): the query line that names what code
 //! asked or takes the query, the button `[deps]`, and the rows of the symbols: the letter of the
 //! kind, the name, the container or the calling function, and the place.
-use super::*;
+use super::{App, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr};
+use crate::core::app::code_nav::search;
+use crate::core::app::info;
+use crate::lsp::client::Symbol;
 
 /// The panel shows its Symbols tab.
 pub(super) fn shows(app: &App) -> bool {
@@ -69,7 +72,7 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -
 /// indexing, a line that says so (NAV-35).
 pub(super) fn lines(app: &App, t: &Theme, w: u16) -> Vec<(Line<'static>, Option<usize>)> {
     let find = app.docs.find_view();
-    let reading = crate::core::app::code_nav::search::indexing(app).map(|name| {
+    let reading = search::indexing(app).map(|name| {
         (
             Line::styled(
                 format!("    {name} reads the code: the list can miss symbols"),
@@ -95,18 +98,8 @@ pub(super) fn lines(app: &App, t: &Theme, w: u16) -> Vec<(Line<'static>, Option<
 
 /// A row: the letter of the kind, the name, the container or the calling function, and the place
 /// from 1, such as `S  Store  zendo::docs  src/docs/store.rs:12` (NAV-29).
-fn row_line(
-    app: &App,
-    t: &Theme,
-    row: &crate::lsp::client::Symbol,
-    sel: bool,
-    w: usize,
-) -> Line<'static> {
-    let place = format!(
-        "{}:{}",
-        crate::core::app::info::rel(app, &row.place.path),
-        row.place.line + 1
-    );
+fn row_line(app: &App, t: &Theme, row: &Symbol, sel: bool, w: usize) -> Line<'static> {
+    let place = format!("{}:{}", info::rel(app, &row.place.path), row.place.line + 1);
     let used = row.name.width() + row.container.width() + place.width() + 11;
     let container: String = if used > w {
         row.container

@@ -2,6 +2,9 @@
 //! in the colors of the language of the file (NAV-11, NAV-17). The view styles them.
 use crate::text::ink::Row;
 use unicode_width::UnicodeWidthStr;
+use crate::text::markdown;
+use crate::text::markdown::FILE_FENCE;
+use std::collections::HashSet;
 
 /// The markdown of a hover for the renderer: each fence that names no language gets the language
 /// of the file, `lang`, and every fence the colors of a whole file, where every language is on.
@@ -15,7 +18,7 @@ pub(crate) fn fenced(text: &str, lang: &str) -> String {
             None if ticks >= 3 => {
                 *open = Some(ticks);
                 let lang = info.split_whitespace().next().unwrap_or(lang);
-                return format!("{}{lang} {}", "`".repeat(ticks), crate::text::markdown::FILE_FENCE);
+                return format!("{}{lang} {}", "`".repeat(ticks), FILE_FENCE);
             }
             _ => {}
         }
@@ -27,9 +30,9 @@ pub(crate) fn fenced(text: &str, lang: &str) -> String {
 /// The rows of the markdown `text` at `width` cells. The rows of the fences, with the name of the
 /// language, do not show: the code shows alone.
 fn rows_at(text: &str, lang: &str, width: usize) -> Vec<Row> {
-    let src = crate::text::markdown::plain(&fenced(text, lang));
-    let r = crate::text::markdown::inked(&src, width.max(1), false);
-    let fences: std::collections::HashSet<usize> = src.iter().zip(&r.rows).filter(|((l, _), _)| l.trim_start().starts_with("```")).map(|(_, row)| *row).collect();
+    let src = markdown::plain(&fenced(text, lang));
+    let r = markdown::inked(&src, width.max(1), false);
+    let fences: HashSet<usize> = src.iter().zip(&r.rows).filter(|((l, _), _)| l.trim_start().starts_with("```")).map(|(_, row)| *row).collect();
     r.lines.into_iter().enumerate().filter(|(row, _)| !fences.contains(row)).map(|(_, row)| row).collect()
 }
 

@@ -1,4 +1,4 @@
-use super::*;
+use super::{BOTTOM, HORIZONTAL, MIDDLE, REACH, TOP, Table, VERTICAL, char_at, col_of, in_table, index_at, resolve, table_at};
 
 const TABLE: [&str; 9] = [
     "intro text",

@@ -4,10 +4,15 @@
 //! checks that each case gets its colors with no livelock, in at most two parses, and that no
 //! `begin` on the loop takes more than a bound with slack for a loaded machine; it prints the
 //! times. Run it in a release build: `cargo test --release --lib decor_probe -- --ignored --nocapture`.
-use super::*;
+use super::{Ask, Decor, Highlight, fill, run};
+use crate::text::decor::asks;
+use crate::text::markdown::Kept;
+use std::sync::{Arc, Mutex};
 use crate::text::decor::tests::rust;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
+use crate::testing;
+use std::{hint, thread};
 
 /// The longest `begin` on the loop that the probe allows: about twenty times the time that it
 /// takes on 99,840 lines, far below the time of a livelock (D26-12).
@@ -29,7 +34,7 @@ struct Probe {
 /// The windows of the rows `rows(i)` of the frame `i` of `k` in the loop of the UI with the gap
 /// `gap`, until each window of the frames after the scroll is in the cache, or 180 s.
 fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
-    let decor = Arc::new(std::sync::Mutex::new(Decor::default()));
+    let decor = Arc::new(Mutex::new(Decor::default()));
     let (tx, rx) = channel();
     let start = Instant::now();
     let mut p = Probe { colored: None, parses: 0, frames: 0, begin: Duration::ZERO, asks: Duration::ZERO };
@@ -45,10 +50,10 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
         for (id, ask) in runs {
             p.parses += 1;
             let (d, tx) = (Arc::clone(&decor), tx.clone());
-            std::thread::spawn(move || tx.send(run(&d, id, ask)));
+            thread::spawn(move || tx.send(run(&d, id, ask)));
         }
     };
-    let wait = |gap: Duration| if !gap.is_zero() { std::thread::sleep(gap) };
+    let wait = |gap: Duration| if !gap.is_zero() { thread::sleep(gap) };
     frame(&mut p);
     wait(gap);
     frame(&mut p);
@@ -79,19 +84,19 @@ fn decor_probe() {
         let mut k = Kept::code("rs");
         k.update(&rust(n), 80, None);
         let (end, mid) = (n - 60, n / 2);
-        let alone = timed(|| asks(&k, end - 100..end + 100).iter().map(|a| fill(&std::sync::Mutex::new(Decor::default()), a)).collect::<Vec<_>>());
+        let alone = timed(|| asks(&k, end - 100..end + 100).iter().map(|a| fill(&Mutex::new(Decor::default()), a)).collect::<Vec<_>>());
         println!("{n} lines: a fill alone to the end, with no frame, {alone:?}");
         let scroll = move |i: usize| vec![end.saturating_sub(50 * i.min(100))];
         let cases: [(&str, &Rows); 4] = [("end", &move |_| vec![end]), ("[end, mid]", &move |_| vec![end, mid]), ("[mid, end]", &move |_| vec![mid, end]), ("scroll", &scroll)];
         for (name, rows) in cases {
             for gap in [Duration::ZERO, Duration::from_micros(100), Duration::from_millis(1)] {
                 // The bound on `begin` is a bound on time: the first of three runs within it counts.
-                crate::testing::within_three_runs_now(|| {
+                testing::within_three_runs_now(|| {
                     let p = probe(&k, rows, gap);
                     println!("{n} lines, {name}, gap {gap:?}: colored {:?}, parses {}, frames {}, max begin {:?}, max asks {:?}", p.colored, p.parses, p.frames, p.begin, p.asks);
                     assert!(p.colored.is_some(), "{n} lines, {name}, gap {gap:?}: the windows get their colors");
                     assert!(p.parses <= 2, "{n} lines, {name}, gap {gap:?}: no livelock, {} parses", p.parses);
-                    crate::testing::over(&format!("{n} lines, {name}, gap {gap:?}: begin"), p.begin, BEGIN + Duration::from_nanos(1))
+                    testing::over(&format!("{n} lines, {name}, gap {gap:?}: begin"), p.begin, BEGIN + Duration::from_nanos(1))
                 });
             }
         }
@@ -101,6 +106,6 @@ fn decor_probe() {
 /// The time of `f`.
 fn timed<T>(f: impl FnOnce() -> T) -> Duration {
     let t = Instant::now();
-    std::hint::black_box(f());
+    hint::black_box(f());
     t.elapsed()
 }

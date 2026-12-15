@@ -4,6 +4,7 @@
 //! the size of the file; the owner then reads what no window holds, off the loop.
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use crate::core::editor::JUMP_LEAD;
 
 /// A move of the view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,7 +96,7 @@ impl View {
             Some(Move::Home) => self.row = 0,
             Some(Move::End) => self.row = last,
             Some(Move::To { top, row }) => {
-                (self.top, self.row) = (top.unwrap_or(row.saturating_sub(crate::core::editor::JUMP_LEAD)), row);
+                (self.top, self.row) = (top.unwrap_or(row.saturating_sub(JUMP_LEAD)), row);
                 self.missed = (row >= lines).then_some((top, row));
             }
             None => {}

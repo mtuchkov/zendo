@@ -2,10 +2,11 @@
 //! paths, a page at a time. The search runs on a worker: `settle_find` waits for it.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::path::Path;
-use zendo::core::app::Focus;
+use std::fs;
+use std::path::{Path, PathBuf};
+use zendo::core::app::{Focus, overlays};
 use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
@@ -37,9 +38,9 @@ fn searched(a: &App, root: &Path) -> Vec<String> {
 
 /// The repository with `files`, the order dir and a page of `page` files, the panel open with the
 /// query `zebra`.
-fn paged(name: &str, files: &[(&str, &str)], page: usize) -> (std::path::PathBuf, App) {
+fn paged(name: &str, files: &[(&str, &str)], page: usize) -> (PathBuf, App) {
     let root = repo(name, files);
-    std::fs::write(
+    fs::write(
         root.join("zendo-config.toml"),
         format!("[find]\nsort = \"dir\"\npage = {page}\n"),
     )
@@ -94,11 +95,8 @@ async fn dir_comes_in_pages_in_the_order_of_the_paths() {
     assert_eq!(a.docs.find_view().sel, 2, "the first row of the new page");
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 3 ") && !more_row(&mut a), "{row}");
-    assert!(
-        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
-        "no file opens"
-    );
-    let _ = std::fs::remove_dir_all(&root);
+    assert!(a.overlays.has(overlays::Overlay::Find), "no file opens");
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-74: the search stops after the page, so no match after the stop shows, and a match by path
@@ -128,7 +126,7 @@ async fn a_path_after_the_stop_waits_for_its_page() {
         vec!["a.md"],
         "no match after the next stop is sent"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-75: a new mode with less than a page before the stop makes the search go on until it has a
@@ -154,7 +152,7 @@ async fn a_new_mode_in_dir_fills_its_page() {
         "a page of Code"
     );
     assert!(more_row(&mut a), "z/z.rs is not searched yet");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-76: when the search reaches the end with no new file, `+` and the last row go, and the
@@ -173,7 +171,7 @@ async fn the_end_removes_the_more_row() {
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 2 ") && !more_row(&mut a), "{row}");
     assert_eq!(a.docs.find_view().sel, 1, "the last file");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-69: with an empty query the list has the recent files, the most recent first, whatever the
@@ -185,7 +183,7 @@ async fn an_empty_query_ignores_the_order() {
         "find-pages-empty",
         &[("a.md", "# A\n"), ("b.md", "# B\n"), ("c.md", "# C\n")],
     );
-    std::fs::write(
+    fs::write(
         root.join("zendo-config.toml"),
         "[find]\nsort = \"dir\"\npage = 1\n",
     )
@@ -208,5 +206,5 @@ async fn an_empty_query_ignores_the_order() {
             .iter()
             .any(|l| l.contains("to search more"))
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

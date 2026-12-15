@@ -2,13 +2,18 @@
 //! `enter` opens the link under the cursor in a tab, at its line; a web address goes to the program
 //! of the system.
 use crate::common;
-use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use common::{app, draw, follow_out, key, repo, status_bar};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::{fs, io};
 use zendo::agent::Event;
 use zendo::core::agent::Msg as AgentMsg;
-use zendo::core::app::{Focus, Mode, ViewMsg, session_key};
+use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, session_key, steps, wake};
+use zendo::core::editor;
 use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -73,7 +78,7 @@ fn flash(a: &App) -> String {
 
 /// The source line of the read cursor, from 1.
 fn line(a: &App) -> usize {
-    let shown = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
+    let shown = fit::shown(a, editor::Pass::Front);
     shown
         .rows
         .iter()
@@ -83,16 +88,13 @@ fn line(a: &App) -> usize {
 
 static OPENED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
-fn record(p: &Path) -> std::io::Result<()> {
+fn record(p: &Path) -> io::Result<()> {
     OPENED.lock().unwrap().push(p.to_path_buf());
     Ok(())
 }
 
-fn fail(_: &Path) -> std::io::Result<()> {
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
-        "no program",
-    ))
+fn fail(_: &Path) -> io::Result<()> {
+    Err(io::Error::new(ErrorKind::NotFound, "no program"))
 }
 
 // LINK-1, LINK-2, TABS-2: a ctrl-click in the note and in the transcript opens the file at its
@@ -115,14 +117,14 @@ async fn a_ctrl_click_opens_the_file_at_its_line() {
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"));
     assert_eq!(line(&a), 30, "the transcript link has the line too");
-    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(&a)
+    let tabs: Vec<String> = note_tabs::tabs(&a)
         .unwrap()
         .docs()
         .iter()
         .map(|d| d.path.clone())
         .collect();
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-9: a plain click places the cursor and opens nothing.
@@ -134,7 +136,7 @@ async fn a_plain_click_places_the_cursor() {
     click(&mut a, at, KeyModifiers::NONE);
     assert!(current(&a).ends_with("docs/notes/n.md"));
     assert_eq!(a.docs.writer().view().col(), "see src".len());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-8: `enter` opens the link under the cursor in read mode, and starts write mode elsewhere;
@@ -152,10 +154,7 @@ async fn enter_opens_the_link_under_the_cursor() {
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(
-        KeyCode::Enter,
-        KeyModifiers::CONTROL,
-    ));
+    a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     let e = a.docs.writer().editor();
     assert!(
         current(&a).ends_with("src/a.rs"),
@@ -171,7 +170,7 @@ async fn enter_opens_the_link_under_the_cursor() {
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
     assert!(current(&a).ends_with("src/a.rs"), "enter in read mode");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-8, INTER-9, TICKET-1 (A5R-11): the user clicks the file of a step and, before it is read,
@@ -183,7 +182,7 @@ async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     a.alone(|app, cmds| {
-        zendo::core::app::steps::open_step_file(
+        steps::open_step_file(
             app,
             cmds,
             "docs/notes/2026-12-01-other.md".into(),
@@ -197,7 +196,7 @@ async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
         "the link opens, not the step file: {}",
         current(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-4: a web address goes to the program of the system.
@@ -215,7 +214,7 @@ async fn a_web_address_goes_to_the_program_of_the_system() {
             .contains(&PathBuf::from("https://example.com/x"))
     );
     assert!(current(&a).ends_with("docs/notes/n.md"), "the note stays");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-12: a program that does not start shows its error.
@@ -231,7 +230,7 @@ async fn a_failed_program_is_said() {
         "{}",
         flash(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-10: a line past the end opens at the last line, and the flash line says so.
@@ -247,7 +246,7 @@ async fn a_line_past_the_end_opens_at_the_last_line() {
         "{}",
         flash(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-11, NOTE-11: a note link opens its note; a note link to no note opens nothing and says so.
@@ -270,7 +269,7 @@ async fn a_note_link_opens_its_note_or_says_it_is_not_found() {
         "{}",
         current(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-8: `enter` in the transcript opens the link under its cursor; elsewhere it goes back to the
@@ -301,7 +300,7 @@ async fn enter_in_the_transcript_opens_the_link() {
     a.agent_msg(AgentMsg::View(ViewMsg::Place { row: plain, col: 1 }));
     key(&mut a, KeyCode::Enter);
     assert!(!a.agent.view().transcript().on(), "back to the input");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-9: a ctrl-click off the text, on the top line, opens nothing, also while the
@@ -314,14 +313,14 @@ async fn a_ctrl_click_off_the_text_opens_nothing() {
     click(&mut a, at, KeyModifiers::NONE);
     click(&mut a, (4, 0), KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-5, NOTE-11: `[[bin]]` in a code file is no note link outside a comment: `enter` writes.
 #[tokio::test]
 async fn a_toml_table_is_no_note_link() {
     let root = scratch("toml", "# N\n");
-    std::fs::write(
+    fs::write(
         root.join("Cargo.toml"),
         "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\n",
     )
@@ -334,7 +333,7 @@ async fn a_toml_table_is_no_note_link() {
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.writer().mode(), Mode::Write, "{}", flash(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-5, NOTE-11, LINK-8: in a code file, a ctrl-click on a note link in a comment opens the
@@ -343,7 +342,7 @@ async fn a_toml_table_is_no_note_link() {
 async fn a_note_link_of_code_opens_only_in_a_comment() {
     let root = scratch("code-comment", "# N\n");
     let code = "fn main() {\n    // see [[other]] here\n    let s = \"[[other]]\";\n}\n";
-    std::fs::write(root.join("src/c.rs"), code).unwrap();
+    fs::write(root.join("src/c.rs"), code).unwrap();
     let mut a = app(&root);
     for (text, at, opens) in [
         ("\"[[other]]\"", 4, "src/c.rs"),
@@ -368,16 +367,13 @@ async fn a_note_link_of_code_opens_only_in_a_comment() {
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 160, 40);
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(
-        KeyCode::Enter,
-        KeyModifiers::CONTROL,
-    ));
+    a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     assert!(
         current(&a).ends_with("2026-12-01-other.md"),
         "ctrl-enter in write mode: {}",
         current(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A transcript with the text `look at src/a.rs:30 please`, and the screen place of its link.
@@ -411,7 +407,7 @@ async fn a_ctrl_click_opens_also_when_the_release_has_no_ctrl() {
         modifiers: KeyModifiers::NONE,
     });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-9: a hand that shakes a little during a ctrl-click still opens the link: a drag
@@ -433,7 +429,7 @@ async fn a_ctrl_click_with_a_drag_in_place_opens_the_link() {
         });
     }
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-9: a ctrl-drag over chars selects them and opens nothing.
@@ -460,7 +456,7 @@ async fn a_ctrl_drag_selects_and_opens_nothing() {
         modifiers: KeyModifiers::CONTROL,
     });
     assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, PANES-52: the edge scroll of the event loop runs between the press and the release; a
@@ -475,7 +471,7 @@ async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
         row: y,
         modifiers: KeyModifiers::CONTROL,
     });
-    let edge = zendo::core::app::wake::timers(&a)
+    let edge = wake::timers(&a)
         .into_iter()
         .find(|(name, _)| *name == "edge")
         .and_then(|(_, at)| at);
@@ -488,7 +484,7 @@ async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
         modifiers: KeyModifiers::CONTROL,
     });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-9: a hand that moves one char during a ctrl-click still clicks: the link opens and
@@ -520,7 +516,7 @@ async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
         a.pointer.view(Default::default()).sel.is_none(),
         "no selection is left"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-9: a ctrl press on the last char of a link and a release one char right of it
@@ -551,7 +547,7 @@ async fn a_ctrl_click_opens_the_link_of_the_press() {
         modifiers: KeyModifiers::CONTROL,
     });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The app with the message `text` of the agent in the transcript of session 0, drawn, and the
@@ -608,7 +604,7 @@ async fn a_ctrl_click_on_a_markdown_link_in_the_transcript_opens_its_target() {
         flash(&a)
     );
     assert_eq!(line(&a), 30);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-4, LINK-9, PANES-45: a press on a link of the transcript, plain or with ctrl, is a
@@ -680,7 +676,7 @@ async fn a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection() {
         a.clip()
     );
     assert_eq!(opened(), 1, "a drag opens nothing");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-45, LINK-9: a plain drag of one char is a selection, not a click: the status bar shows the
@@ -709,7 +705,7 @@ async fn a_plain_drag_of_one_char_shows_the_mouse_selection() {
         "the release copies the char: {:?}",
         a.clip()
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-4: a web address that the transcript wraps over three rows opens whole, from a
@@ -735,7 +731,7 @@ async fn a_web_address_over_three_rows_of_the_transcript_opens_whole() {
         "{:?} {rows:#?}",
         OPENED.lock().unwrap()
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-2: in the transcript, as in the note, a path in inline code and in a code block
@@ -776,7 +772,7 @@ async fn a_path_in_code_of_a_scrolled_transcript_opens() {
     let at = spot(&mut a, "src/a.rs:20", 2);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert_eq!(line(&a), 20, "a code block");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The app with 60 rows of links in the transcript, `go link NN now`, and the screen place of the
@@ -872,7 +868,7 @@ async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
         Some(shows.as_str()),
         "the release copies the selection that shows"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-9, PANES-50: a ctrl drag of one char is a click; a wheel turn ends it: the release opens no
@@ -917,7 +913,7 @@ async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
         (None, None),
         "nothing is copied or stays selected"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-1, LINK-9: a wheel turn that scrolls nothing moves no text under the pointer: a drag of one
@@ -966,5 +962,5 @@ async fn a_wheel_turn_that_scrolls_nothing_keeps_the_click() {
         flash(&a)
     );
     assert_eq!(a.clip(), None, "a click copies nothing");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

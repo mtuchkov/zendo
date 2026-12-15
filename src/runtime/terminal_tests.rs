@@ -1,29 +1,45 @@
 //! The loop of the program on test terminals, with a fake disk: the exit and the way out of an
 //! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
 //! the tests are serial with the test that reads it.
-use super::*;
-use crate::core::app::Cmd;
+use super::{
+    App, Begin, Duration, EXIT_LIMIT, Event, Executor, Input, Instant, Msg, Restore, Result, Start,
+    executor_run, mpsc, run_on,
+};
+use crate::core::app::new::tests;
+use crate::core::app::{Cmd, events, files, info, music as app_music, step};
+use crate::core::{agent, docs, library, music as core_music, terms_io, writes};
+use crate::docs::{disk, notes};
+use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
-use ratatui::backend::{ClearType, TestBackend, WindowSize};
-use ratatui::buffer::Cell;
+use crate::runtime::{budget, test_folder};
+use crate::setup::sync::Syncer;
+use crate::setup::{state, sync};
+use crate::telemetry;
+use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
+use ratatui::buffer::{Buffer, Cell};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Size};
+use std::panic::AssertUnwindSafe;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, PoisonError, mpsc as sync_mpsc};
+use std::{fs, io, mem, panic, process, thread};
+use tokio::{task, time};
 
 /// A service or a disk of a test that never answers in the time of a test: it answers only after
 /// twice the deadline of a loop that ends, so that a loop that waited for it ends late and fails
 /// its test, and does not hang.
 fn never_answers_in_the_loop() {
-    std::thread::sleep(ENDS_WITHIN * 2);
+    thread::sleep(ENDS_WITHIN * 2);
 }
 
 /// A disk whose writes of documents never end in the time of a test.
 fn never(command: Cmd, _: &Context) -> Vec<Msg> {
     if matches!(
         command,
-        Cmd::Docs(crate::core::docs::Cmd::Writes(
-            crate::core::writes::Cmd::Write { .. }
-        ))
+        Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
     ) {
         never_answers_in_the_loop();
     }
@@ -37,20 +53,15 @@ pub(super) fn begin_never(
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
     let executor = Executor::start_with(never, Context::default(), results);
-    executor_run(&executor, std::mem::take(&mut start.first));
+    executor_run(&executor, mem::take(&mut start.first));
     executor
 }
 
 /// An app with a write of a document that runs at the start, and the start that holds it.
 fn writing() -> (App, Start) {
-    let mut app = crate::core::app::new::tests::app();
-    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::files::write_doc(
-            app,
-            cmds,
-            std::path::PathBuf::from("/loop/a.md"),
-            "a\n".into(),
-        )
+    let mut app = tests::app();
+    let ((), cmds) = step::run(&mut app, |app, cmds| {
+        files::write_doc(app, cmds, PathBuf::from("/loop/a.md"), "a\n".into())
     });
     (
         app,
@@ -85,11 +96,11 @@ pub(super) const ENDS_WITHIN: Duration = WITHIN.saturating_mul(4);
 /// core asks for it, and the start is the same on a machine with a sound server and on one with
 /// none, as a runner of CI, whose output tells nothing (LOFI-3).
 pub(super) fn plays_nothing(start: &mut Start) {
-    start.music = crate::core::music::Output::Test;
+    start.music = core_music::Output::Test;
 }
 
 /// A run of the loop of `app` with `begin` until it ends: the result and the time it took.
-async fn timed<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>(
+async fn timed<B: Backend<Error: 'static> + Send + 'static>(
     term: ratatui::Terminal<B>,
     app: &mut App,
     (keys, start): (&mut mpsc::UnboundedReceiver<Input>, &mut Start),
@@ -97,15 +108,9 @@ async fn timed<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>(
 ) -> (Result<()>, Duration) {
     let begun = Instant::now();
     plays_nothing(start);
-    let run = run_on(
-        (term, std::io::sink(), Hold::EachFrame),
-        app,
-        keys,
-        start,
-        begin,
-    );
+    let run = run_on((term, io::sink(), Hold::EachFrame), app, keys, start, begin);
     (
-        tokio::time::timeout(ENDS_WITHIN, run)
+        time::timeout(ENDS_WITHIN, run)
             .await
             .expect("the loop ends"),
         begun.elapsed(),
@@ -122,13 +127,13 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     within_three_runs(|| async {
         let (mut app, mut start) = writing();
         // A shell in the model, with no program: its command to start is not done.
-        let ((), _start_the_shell) = crate::core::app::step::run(&mut app, |app, cmds| {
-            drop(crate::core::app::events::agent_update(
+        let ((), _start_the_shell) = step::run(&mut app, |app, cmds| {
+            drop(events::agent_update(
                 app,
                 cmds,
-                crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell {
+                agent::Msg::TermIo(terms_io::Msg::OpenShell {
                     i: 0,
-                    root: std::path::PathBuf::from("/loop"),
+                    root: PathBuf::from("/loop"),
                 }),
             ))
         });
@@ -158,9 +163,7 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
 }
 
 /// The frames that a terminal of a test got: the time, the text, the cursor and the cells of each.
-pub(super) type Flushes = std::sync::Arc<
-    std::sync::Mutex<Vec<(Instant, String, Option<Position>, ratatui::buffer::Buffer)>>,
->;
+pub(super) type Flushes = Arc<Mutex<Vec<(Instant, String, Option<Position>, Buffer)>>>;
 
 /// How long a write of a terminal of a test takes.
 pub(super) enum Takes {
@@ -168,30 +171,30 @@ pub(super) enum Takes {
     Time(Duration),
     /// This time, and each write keeps the time that it really took: a sleep of a busy machine
     /// can take longer than it asks.
-    Timed(Duration, std::sync::Arc<std::sync::Mutex<Vec<Duration>>>),
+    Timed(Duration, Arc<Mutex<Vec<Duration>>>),
     /// Until the test lets it go (`Gate`): the write tells `started` that it began, and waits for
     /// the end of the sender of `go`; after that end no write waits. A write that the test did not
     /// let go within twice `WITHIN` goes on and tells `overdue`: the loop waited for the write. The
     /// timeout of a run (`ENDS_WITHIN`) stops a loop that awaits the write; a loop that blocks on
     /// it, which no timeout of tokio stops, ends when the write goes on, and the gate tells it.
     Held {
-        started: std::sync::mpsc::Sender<()>,
-        go: std::sync::mpsc::Receiver<()>,
-        overdue: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        started: Sender<()>,
+        go: Receiver<()>,
+        overdue: Arc<AtomicBool>,
     },
 }
 
 /// What lets the writes of `Takes::Held` go.
 pub(super) struct Gate {
-    lets_go: std::sync::mpsc::Sender<()>,
-    overdue: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    lets_go: Sender<()>,
+    overdue: Arc<AtomicBool>,
 }
 
 impl Gate {
     /// The test lets each write go: true when no write went on before.
     pub(super) fn open(self) -> bool {
         drop(self.lets_go);
-        !self.overdue.load(std::sync::atomic::Ordering::SeqCst)
+        !self.overdue.load(Ordering::SeqCst)
     }
 
     /// The test lets one write go; the next one waits again.
@@ -201,15 +204,14 @@ impl Gate {
 }
 
 /// Writes that are held until the test opens the gate, and the signal that a write began.
-pub(super) fn held() -> (Takes, std::sync::mpsc::Receiver<()>, Gate) {
-    let ((started, begins), (lets_go, go)) =
-        (std::sync::mpsc::channel(), std::sync::mpsc::channel());
-    let overdue = std::sync::Arc::default();
+pub(super) fn held() -> (Takes, Receiver<()>, Gate) {
+    let ((started, begins), (lets_go, go)) = (sync_mpsc::channel(), sync_mpsc::channel());
+    let overdue = Arc::default();
     (
         Takes::Held {
             started,
             go,
-            overdue: std::sync::Arc::clone(&overdue),
+            overdue: Arc::clone(&overdue),
         },
         begins,
         Gate { lets_go, overdue },
@@ -224,18 +226,18 @@ pub(super) struct Odd(
     pub(super) Flushes,
 );
 
-impl ratatui::backend::Backend for Odd {
-    type Error = <TestBackend as ratatui::backend::Backend>::Error;
+impl Backend for Odd {
+    type Error = <TestBackend as Backend>::Error;
 
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
         &mut self,
         content: I,
     ) -> Result<(), Self::Error> {
         match &self.1 {
-            Takes::Time(time) => std::thread::sleep(*time),
+            Takes::Time(time) => thread::sleep(*time),
             Takes::Timed(time, took) => {
                 let start = Instant::now();
-                std::thread::sleep(*time);
+                thread::sleep(*time);
                 took.lock().unwrap().push(start.elapsed());
             }
             Takes::Held {
@@ -244,8 +246,8 @@ impl ratatui::backend::Backend for Odd {
                 overdue,
             } => {
                 let _ = started.send(());
-                if go.recv_timeout(WITHIN * 2) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
-                    overdue.store(true, std::sync::atomic::Ordering::SeqCst);
+                if go.recv_timeout(WITHIN * 2) == Err(RecvTimeoutError::Timeout) {
+                    overdue.store(true, Ordering::SeqCst);
                 }
             }
         }
@@ -391,12 +393,12 @@ async fn a_frame_on_its_way_keeps_the_loop_from_settling() {
 #[serial_test::serial(shown)]
 async fn the_end_of_the_writer_wakes_the_loop() {
     forget_the_waits();
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let mut start = Start::default();
     let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
     let (takes, _begins, gate) = held();
     let before = Instant::now();
-    let breaks = std::thread::spawn(move || {
+    let breaks = thread::spawn(move || {
         wait_until("the loop waits with no timer", || {
             waits_with_no_timer(before)
         });
@@ -412,7 +414,7 @@ async fn the_end_of_the_writer_wakes_the_loop() {
                 Flushes::default(),
             ))
             .unwrap(),
-            std::io::sink(),
+            io::sink(),
             Hold::EachFrame,
         ),
         &mut app,
@@ -420,11 +422,11 @@ async fn the_end_of_the_writer_wakes_the_loop() {
         &mut start,
         begin_never,
     );
-    let ended = tokio::time::timeout(ENDS_WITHIN, run)
+    let ended = time::timeout(ENDS_WITHIN, run)
         .await
         .expect("the loop ends when its writer ends");
     assert!(ended.is_err(), "the loop ends with the failure");
-    tokio::task::spawn_blocking(move || breaks.join())
+    task::spawn_blocking(move || breaks.join())
         .await
         .unwrap()
         .expect("the loop waited with no timer");
@@ -433,14 +435,14 @@ async fn the_end_of_the_writer_wakes_the_loop() {
 /// The data folder of the telemetry of `begin_stats`, of the test of this thread: the loop runs on
 /// it. A folder of each test, not of the process: the end of the thread of one test removes its
 /// folder, which a later test in the same process must not use.
-fn stats() -> std::path::PathBuf {
-    crate::runtime::test_folder::temp("zendo-loop-stats")
+fn stats() -> PathBuf {
+    test_folder::temp("zendo-loop-stats")
 }
 
 /// The executor of a test with the telemetry on, in `stats()`.
 fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&stats(), 7));
+    executor.set_telemetry(telemetry::Telemetry::start(&stats(), 7));
     executor
 }
 
@@ -452,12 +454,12 @@ fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>
 #[serial_test::serial(shown)]
 async fn the_last_slow_write_is_in_the_telemetry() {
     within_three_runs(|| async {
-        let _ = std::fs::remove_dir_all(stats());
-        let mut app = crate::core::app::new::tests::app();
+        let _ = fs::remove_dir_all(stats());
+        let mut app = tests::app();
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         let (takes, begins, gate) = held();
-        let quits = std::thread::spawn(move || {
+        let quits = thread::spawn(move || {
             begins
                 .recv_timeout(WITHIN)
                 .expect("the write of the first frame begins");
@@ -478,18 +480,18 @@ async fn the_last_slow_write_is_in_the_telemetry() {
         )
         .await;
         drop(
-            tokio::task::spawn_blocking(move || quits.join())
+            task::spawn_blocking(move || quits.join())
                 .await
                 .unwrap()
                 .expect("the quit went"),
         );
         assert!(gate.open(), "the quit does not wait for the terminal");
         assert!(ended.is_ok(), "{ended:?}");
-        let records: Vec<serde_json::Value> = crate::telemetry::read(&stats())
+        let records: Vec<serde_json::Value> = telemetry::read(&stats())
             .into_iter()
             .filter(|line| line["kind"] == "slow_frame_write")
             .collect();
-        let _ = std::fs::remove_dir_all(stats());
+        let _ = fs::remove_dir_all(stats());
         assert!(
             records.iter().any(|record| record["ended"] == false),
             "{records:?}"
@@ -516,7 +518,7 @@ pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
 #[serial_test::serial(shown)]
 async fn a_blocked_terminal_does_not_stop_the_loop() {
     within_three_runs(|| async {
-        let mut app = crate::core::app::new::tests::app();
+        let mut app = tests::app();
         let tree = app.state.tree;
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
@@ -557,7 +559,7 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
 /// each `update` gets a record with its time.
 fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_stats(app, start, results);
-    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor.set_budget(Budget::each_cycle());
     executor
 }
 
@@ -619,68 +621,54 @@ fn shown_after(
 /// was on its way to the terminal then. One static for the process is right because each test of
 /// the loop is in `serial(shown)`: one loop runs at a time, and a test forgets the waits of the
 /// loop before it.
-static WAIT: std::sync::Mutex<Option<(Instant, Option<Instant>, bool)>> =
-    std::sync::Mutex::new(None);
+static WAIT: Mutex<Option<(Instant, Option<Instant>, bool)>> = Mutex::new(None);
 
 /// The waits of the loops of this process so far, under the same rule as `WAIT`, but the waits
 /// after a wake for the work of the services at its time (the log, the digest of the minute that
 /// ended): the end of a minute brings one.
-static WAITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static WAITS: AtomicU64 = AtomicU64::new(0);
 
 /// The number of steps in the record of the scenarios when the last wait began.
-static WAIT_RECORDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static WAIT_RECORDED: AtomicUsize = AtomicUsize::new(0);
 
 /// The time of the last wake for the work of the services at its time, as the last wait knew it.
-static KEPT: std::sync::Mutex<Option<tokio::time::Instant>> = std::sync::Mutex::new(None);
+static KEPT: Mutex<Option<time::Instant>> = Mutex::new(None);
 
 /// The loop of the program waits for news with these timers, did the work of the services at its
 /// time last at `kept`, and has a frame `on_way` to the terminal, whose report wakes it: a test
 /// sees that an idle loop does not wake (ASYNC-1).
-pub(super) fn waits(
-    timers: [Option<tokio::time::Instant>; 4],
-    kept: tokio::time::Instant,
-    on_way: bool,
-) {
+pub(super) fn waits(timers: [Option<time::Instant>; 4], kept: time::Instant, on_way: bool) {
     let first = timers
         .into_iter()
         .flatten()
         .min()
-        .map(tokio::time::Instant::into_std);
-    *WAIT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((Instant::now(), first, on_way));
-    WAIT_RECORDED.store(
-        super::scenario::steps(),
-        std::sync::atomic::Ordering::SeqCst,
-    );
+        .map(time::Instant::into_std);
+    *WAIT.lock().unwrap_or_else(PoisonError::into_inner) = Some((Instant::now(), first, on_way));
+    WAIT_RECORDED.store(super::scenario::steps(), Ordering::SeqCst);
     let after_work = KEPT
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .replace(kept)
         .is_some_and(|last| last != kept);
     if !after_work {
-        WAITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        WAITS.fetch_add(1, Ordering::SeqCst);
     }
 }
 
 /// The number of steps in the record of the scenarios when the last wait began.
 pub(super) fn waited_at_step() -> usize {
-    WAIT_RECORDED.load(std::sync::atomic::Ordering::SeqCst)
+    WAIT_RECORDED.load(Ordering::SeqCst)
 }
 
 /// The waits of the loop so far.
 pub(super) fn waits_so_far() -> u64 {
-    WAITS.load(std::sync::atomic::Ordering::SeqCst)
+    WAITS.load(Ordering::SeqCst)
 }
 
 /// The waits of a loop of an earlier test are not the waits of this one.
 pub(super) fn forget_the_waits() {
-    *WAIT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
-    *KEPT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    *WAIT.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    *KEPT.lock().unwrap_or_else(PoisonError::into_inner) = None;
 }
 
 /// The last wait of the loop began after `after`, and its first timer comes when `comes` holds
@@ -693,7 +681,7 @@ fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
 /// began. One read of the wait, so that its parts are of one wait.
 fn waits_so_with(after: Instant, settled: bool, comes: impl Fn(Instant, Instant) -> bool) -> bool {
     WAIT.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .is_some_and(|(began, first, on_way)| {
             began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at))
         })
@@ -733,20 +721,20 @@ const WRITE_SLACK: f64 = 25_000.0;
 #[serial_test::serial(shown)]
 async fn a_slow_terminal_is_not_in_the_budget() {
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
-    crate::runtime::budget::without_stalls();
+    budget::without_stalls();
     within_three_runs(|| async {
-        let _ = std::fs::remove_dir_all(stats());
+        let _ = fs::remove_dir_all(stats());
         let (mut app, mut start) = (two_notes(), Start::default());
-        let (flushes, took) = (Flushes::default(), std::sync::Arc::default());
-        let terminal = Odd(TestBackend::new(80, 24), Takes::Timed(Duration::from_millis(50), std::sync::Arc::clone(&took)), false, flushes.clone());
+        let (flushes, took) = (Flushes::default(), Arc::default());
+        let terminal = Odd(TestBackend::new(80, 24), Takes::Timed(Duration::from_millis(50), Arc::clone(&took)), false, flushes.clone());
         let began = Instant::now();
         scripted(&mut app, &mut start, begin_measured, terminal, move |keys, flushes| {
             frame_after(flushes, began, "a frame with the cursor", |_, cursor| cursor.is_some());
             shown_after(keys, flushes, (key_of(KeyCode::Char('j'), KeyModifiers::NONE), None));
         })
         .await;
-        let records = crate::telemetry::read(&stats());
-        let _ = std::fs::remove_dir_all(stats());
+        let records = telemetry::read(&stats());
+        let _ = fs::remove_dir_all(stats());
         let of = |kind: &str| records.iter().filter(|record| record["kind"] == kind).collect::<Vec<_>>();
         let cycles: Vec<u64> = of("slow_cycle").iter().filter_map(|record| record["micros"].as_u64()).collect();
         assert!(!cycles.is_empty(), "each cycle is a record");
@@ -788,47 +776,43 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(slow, Context::default(), results);
     // The look at the disk and the walk of the find panel never answer either (S81-31).
-    let look = |_: &crate::docs::disk::Look| {
+    let look = |_: &disk::Look| {
         never_answers_in_the_loop();
-        crate::docs::disk::Seen::default()
+        disk::Seen::default()
     };
-    let walk = |_: &[std::path::PathBuf]| {
+    let walk = |_: &[PathBuf]| {
         never_answers_in_the_loop();
         Vec::new()
     };
     executor.slow_services(look, walk);
-    executor_run(&executor, std::mem::take(&mut start.first));
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&stats(), 9));
-    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor_run(&executor, mem::take(&mut start.first));
+    executor.set_telemetry(telemetry::Telemetry::start(&stats(), 9));
+    executor.set_budget(Budget::each_cycle());
     executor
 }
 
 /// An app with the notes a and b in its library, and a open.
 pub(super) fn two_notes() -> App {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let (a, b) = (
-        std::path::PathBuf::from("/loop/docs/notes/2026-11-20-a.md"),
-        std::path::PathBuf::from("/loop/docs/notes/2026-11-21-b.md"),
+        PathBuf::from("/loop/docs/notes/2026-11-20-a.md"),
+        PathBuf::from("/loop/docs/notes/2026-11-21-b.md"),
     );
-    let note = |path: &std::path::Path, body: &str| {
-        crate::docs::notes::Note::of(path, body.to_string(), chrono::Local::now())
-    };
-    let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
+    let note =
+        |path: &Path, body: &str| notes::Note::of(path, body.to_string(), chrono::Local::now());
+    let ((), cmds) = step::run(&mut app, files::reload);
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::LoadNotes { ticket, .. },
-            )) = cmd
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
             }
         })
         .expect("a load");
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::files::notes_loaded(
+    let ((), _) = step::run(&mut app, |app, cmds| {
+        files::notes_loaded(
             app,
             cmds,
             ticket,
@@ -840,17 +824,15 @@ pub(super) fn two_notes() -> App {
             Vec::new(),
         )
     });
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::files::open_file(app, cmds, a)
-    });
+    let ((), _) = step::run(&mut app, |app, cmds| files::open_file(app, cmds, a));
     // The question of the music at the first start was answered.
-    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false))
+    let ((), _) = step::run(&mut app, |app, cmds| {
+        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
     });
     // b was open before: the find panel offers it first.
-    app.cfg.root = std::path::PathBuf::from("/loop");
-    app.cfg.notes_dir = std::path::PathBuf::from("/loop/docs/notes");
-    app.state.recent = vec![crate::setup::state::Opened {
+    app.cfg.root = PathBuf::from("/loop");
+    app.cfg.notes_dir = PathBuf::from("/loop/docs/notes");
+    app.state.recent = vec![state::Opened {
         path: "docs/notes/2026-11-21-b.md".into(),
         at: chrono::Local::now(),
     }];
@@ -865,9 +847,9 @@ pub(super) fn two_notes() -> App {
 #[serial_test::serial(shown)]
 async fn keys_change_the_screen_while_services_are_slow() {
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
-    crate::runtime::budget::without_stalls();
+    budget::without_stalls();
     within_three_runs(|| async {
-        let _ = std::fs::remove_dir_all(stats());
+        let _ = fs::remove_dir_all(stats());
         let (mut app, mut start) = (two_notes(), Start::default());
         let key = |code| key_of(code, KeyModifiers::NONE);
         // Each key, and what the frame after it shows: a text, or the cursor one row lower (S81-32).
@@ -904,8 +886,8 @@ async fn keys_change_the_screen_while_services_are_slow() {
         .await;
         // The cycles of the keys, from the first message to the filled buffer, with the work of the
         // loop; a build with debug checks is slower than the budget allows the program (S81-34).
-        let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
-        let cycles: Vec<u64> = crate::telemetry::read(&stats())
+        let budget = budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
+        let cycles: Vec<u64> = telemetry::read(&stats())
             .iter()
             .filter(|record| {
                 record["kind"] == "slow_cycle"
@@ -913,7 +895,7 @@ async fn keys_change_the_screen_while_services_are_slow() {
             })
             .filter_map(|record| record["micros"].as_u64())
             .collect();
-        let _ = std::fs::remove_dir_all(stats());
+        let _ = fs::remove_dir_all(stats());
         assert!(cycles.len() >= 7, "a cycle for each key: {cycles:?}");
         // A frame that was on its way when the key came can come first; the frame of the key comes
         // within 250 ms on a loaded machine (S81-30).
@@ -929,8 +911,8 @@ async fn keys_change_the_screen_while_services_are_slow() {
 }
 
 /// The data folder of the telemetry of `begin_idle`, of the test of this thread, as `stats`.
-fn idle_stats() -> std::path::PathBuf {
-    crate::runtime::test_folder::temp("zendo-loop-idle")
+fn idle_stats() -> PathBuf {
+    test_folder::temp("zendo-loop-idle")
 }
 
 /// The time between two writes of the log of `begin_idle` and `begin_hanging_log`.
@@ -940,8 +922,8 @@ const LOG_EVERY: Duration = Duration::from_millis(300);
 /// after a record; each cycle is a record (a budget of zero).
 fn begin_idle(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&idle_stats(), 11).every(LOG_EVERY));
-    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor.set_telemetry(telemetry::Telemetry::start(&idle_stats(), 11).every(LOG_EVERY));
+    executor.set_budget(Budget::each_cycle());
     executor
 }
 
@@ -966,10 +948,9 @@ async fn scripted<T: Send + 'static>(
     script: impl FnOnce(&mpsc::UnboundedSender<Input>, &Flushes) -> T + Send + 'static,
 ) -> T {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    let flushes = std::sync::Arc::clone(&terminal.3);
-    let seen = std::thread::spawn(move || {
-        let seen =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| script(&keys_tx, &flushes)));
+    let flushes = Arc::clone(&terminal.3);
+    let seen = thread::spawn(move || {
+        let seen = panic::catch_unwind(AssertUnwindSafe(|| script(&keys_tx, &flushes)));
         let _ = keys_tx.send(quit_key());
         seen
     });
@@ -977,7 +958,7 @@ async fn scripted<T: Send + 'static>(
     let run = run_on(
         (
             ratatui::Terminal::new(terminal).unwrap(),
-            std::io::sink(),
+            io::sink(),
             Hold::EachFrame,
         ),
         app,
@@ -985,14 +966,14 @@ async fn scripted<T: Send + 'static>(
         start,
         begin,
     );
-    let ended = tokio::time::timeout(ENDS_WITHIN, run)
+    let ended = time::timeout(ENDS_WITHIN, run)
         .await
         .expect("the loop ends");
-    let seen = tokio::task::spawn_blocking(move || seen.join())
+    let seen = task::spawn_blocking(move || seen.join())
         .await
         .unwrap()
         .expect("the script thread");
-    let seen = seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+    let seen = seen.unwrap_or_else(|panic| panic::resume_unwind(panic));
     assert!(ended.is_ok(), "{ended:?}");
     seen
 }
@@ -1004,13 +985,13 @@ async fn scripted<T: Send + 'static>(
 async fn a_telemetry_write_comes_while_idle() {
     // The folder of this test: the script reads it on a thread of its own.
     let dir = idle_stats();
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
     let (mut app, mut start) = (two_notes(), Start::default());
     let read = dir.clone();
     scripted(&mut app, &mut start, begin_idle, plain(), move |keys, _| {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
         let wrote = || {
-            crate::telemetry::read(&read)
+            telemetry::read(&read)
                 .iter()
                 .any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1)
         };
@@ -1020,7 +1001,7 @@ async fn a_telemetry_write_comes_while_idle() {
         );
     })
     .await;
-    let _ = std::fs::remove_dir_all(idle_stats());
+    let _ = fs::remove_dir_all(idle_stats());
 }
 
 // NOTESREP-17, ASYNC-1 (8.5): what the notes sync wants the user to know comes to the core while
@@ -1028,13 +1009,13 @@ async fn a_telemetry_write_comes_while_idle() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_sync_label_comes_while_idle() {
-    let repo = crate::runtime::test_folder::temp("zendo-loop-sync");
-    let _ = std::fs::remove_dir_all(&repo);
+    let repo = test_folder::temp("zendo-loop-sync");
+    let _ = fs::remove_dir_all(&repo);
     let dir = repo.join("a");
-    std::fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(&dir).unwrap();
     let git = |args: &[&str]| {
         assert!(
-            std::process::Command::new("git")
+            process::Command::new("git")
                 .args(args)
                 .current_dir(&repo)
                 .output()
@@ -1044,12 +1025,9 @@ async fn a_sync_label_comes_while_idle() {
         )
     };
     git(&["init", "-q"]);
-    let worker = crate::setup::sync::Worker::new(repo.clone(), dir, "a", repo.join("sync.lock"));
+    let worker = sync::Worker::new(repo.clone(), dir, "a", repo.join("sync.lock"));
     let mut start = Start {
-        syncer: Some(crate::setup::sync::Syncer::start(
-            worker,
-            Duration::from_millis(200),
-        )),
+        syncer: Some(Syncer::start(worker, Duration::from_millis(200))),
         ..Start::default()
     };
     let (mut app, began) = (two_notes(), Instant::now());
@@ -1069,18 +1047,16 @@ async fn a_sync_label_comes_while_idle() {
     )
     .await;
     assert_eq!(
-        crate::core::app::info::sync_label(&app).as_deref(),
+        info::sync_label(&app).as_deref(),
         Some("notes: no remote, local only")
     );
-    drop(start.syncer.take().map(crate::setup::sync::Syncer::finish));
-    let _ = std::fs::remove_dir_all(&repo);
+    drop(start.syncer.take().map(Syncer::finish));
+    let _ = fs::remove_dir_all(&repo);
 }
 
 /// The write of the log of `begin_hanging_log`: it tells the test that it began, and hangs until
 /// the test lets it go.
-static LOG_HANGS: std::sync::Mutex<
-    Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>,
-> = std::sync::Mutex::new(None);
+static LOG_HANGS: Mutex<Option<(Sender<()>, Receiver<()>)>> = Mutex::new(None);
 
 /// The executor of a test whose log writes `LOG_EVERY` after a record, and whose write hangs as
 /// `LOG_HANGS` holds it; each cycle is a record.
@@ -1092,18 +1068,17 @@ fn begin_hanging_log(
     let executor = begin_never(app, start, results);
     let (began, go) = LOG_HANGS
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .take()
         .expect("the hang of the test");
-    let hangs = move |_: &std::path::Path, _: &str| {
+    let hangs = move |_: &Path, _: &str| {
         let _ = began.send(());
         let _ = go.recv();
         Ok(())
     };
-    executor.set_telemetry(
-        crate::telemetry::Telemetry::writing(&idle_stats(), 12, hangs).every(LOG_EVERY),
-    );
-    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor
+        .set_telemetry(telemetry::Telemetry::writing(&idle_stats(), 12, hangs).every(LOG_EVERY));
+    executor.set_budget(Budget::each_cycle());
     executor
 }
 
@@ -1114,12 +1089,10 @@ fn begin_hanging_log(
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_hanging_log_write_does_not_spin_the_loop() {
-    let _ = std::fs::remove_dir_all(idle_stats());
+    let _ = fs::remove_dir_all(idle_stats());
     forget_the_waits();
-    let ((began, begins), (lets_go, go)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
-    *LOG_HANGS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((began, go));
+    let ((began, begins), (lets_go, go)) = (sync_mpsc::channel(), sync_mpsc::channel());
+    *LOG_HANGS.lock().unwrap_or_else(PoisonError::into_inner) = Some((began, go));
     let (mut app, mut start) = (two_notes(), Start::default());
     scripted(
         &mut app,
@@ -1139,7 +1112,7 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
         },
     )
     .await;
-    let _ = std::fs::remove_dir_all(idle_stats());
+    let _ = fs::remove_dir_all(idle_stats());
 }
 
 // The tests run in parallel (AGENTS.md, Tests): in a test of the library each loop has a terminal
@@ -1149,12 +1122,12 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
 fn each_test_thread_has_a_terminal_of_its_own() {
     let mine = Restore::given();
     assert!(
-        std::sync::Arc::ptr_eq(&mine, &Restore::given()),
+        Arc::ptr_eq(&mine, &Restore::given()),
         "one terminal for the thread"
     );
-    let theirs = std::thread::spawn(Restore::given).join().unwrap();
+    let theirs = thread::spawn(Restore::given).join().unwrap();
     assert!(
-        !std::sync::Arc::ptr_eq(&mine, &theirs),
+        !Arc::ptr_eq(&mine, &theirs),
         "another thread has another one"
     );
 }
@@ -1164,7 +1137,7 @@ fn each_test_thread_has_a_terminal_of_its_own() {
 // restore; the writer writes nothing more.
 #[test]
 fn the_way_back_takes_the_terminal_of_the_writer() {
-    std::thread::spawn(|| {
+    thread::spawn(|| {
         let writer = Restore::given();
         let (mut back, mut locked) = (false, false);
         Restore::given_back(|| (back, locked) = (writer.is_back(), writer.is_held()));

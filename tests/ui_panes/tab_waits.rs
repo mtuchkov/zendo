@@ -2,14 +2,18 @@
 //! (docs/zendo/panes/tabs.md, links.md, jumps.md): the session key and its look, the write that a
 //! tab change waits for, the search of a link and its limit, and the commands that they ask for.
 use crate::common;
-use common::*;
+use common::{after_a_pause, app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::{Cmd, Focus, Mode, Msg, Ticket};
+use zendo::core::app::{Cmd, Focus, Mode, Msg, Task, Ticket, fit, note_tabs, step};
+use zendo::core::editor::read;
 use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
+use zendo::core::{app as core_app, docs, editor, writes};
+use zendo::docs::disk;
 use zendo::runtime::Driver as App;
 use zendo::runtime::clock;
 
@@ -65,9 +69,7 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn tabs(a: &App) -> (Vec<String>, usize) {
-    let t = zendo::core::app::note_tabs::tabs(a)
-        .cloned()
-        .unwrap_or_default();
+    let t = note_tabs::tabs(a).cloned().unwrap_or_default();
     (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
 }
 
@@ -86,7 +88,7 @@ fn flash(a: &App) -> String {
 /// A key whose commands the executor still works on: they are done with the next step.
 fn key_not_done_yet(a: &mut App, key: KeyEvent) {
     a.alone(|app, cmds| {
-        zendo::core::app::step::update(app, Msg::Key(key), clock::now())
+        step::update(app, Msg::Key(key), clock::now())
             .into_iter()
             .for_each(|c| cmds.push(c))
     });
@@ -122,7 +124,7 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
         "session 0 keeps its tabs"
     );
     assert!(current(&a).ends_with("docs/b.md"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TABS-11: the tab changes at once, and a key that comes after the tab key in write mode goes
@@ -145,19 +147,16 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
         (Mode::Read, 0),
         "the tab changed in the step of the key"
     );
-    let saved =
-        cmds.iter()
-            .find_map(|c| {
-                if let Cmd::Docs(zendo::core::docs::Cmd::Writes(
-                    zendo::core::writes::Cmd::Write { path, body, .. },
-                )) = c
-                {
-                    Some((path.clone(), body.clone()))
-                } else {
-                    None
-                }
-            })
-            .expect("the tab key saves the document left");
+    let saved = cmds
+        .iter()
+        .find_map(|c| {
+            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = c {
+                Some((path.clone(), body.clone()))
+            } else {
+                None
+            }
+        })
+        .expect("the tab key saves the document left");
     assert!(
         saved.0.ends_with("docs/b.md") && saved.1.contains("zz"),
         "{saved:?}"
@@ -177,12 +176,12 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
         a.docs.writer().editor().text().contains('q'),
         "the key is in the text of the new tab"
     );
-    let b = std::fs::read_to_string(root.join("docs/b.md")).unwrap();
+    let b = fs::read_to_string(root.join("docs/b.md")).unwrap();
     assert!(
         b.contains("zz") && !b.contains('q'),
         "b.md has the text of the tab key: {b:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// `enter` on the cursor, at `at`: the command that looks for the link, not done.
@@ -226,7 +225,7 @@ async fn a_late_answer_of_a_link_opens_nothing() {
         "the late answer opened {}",
         current(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-8: the late answer "no link" of `enter` starts no write mode on another document.
@@ -253,7 +252,7 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
         "the late answer started write mode on {}",
         current(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TABS-4: a tab whose file came back a moment ago, after a look found it missing, opens with
@@ -264,11 +263,11 @@ async fn a_file_made_a_moment_ago_is_here() {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     alt(&mut a, ',');
-    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
     a.look();
     a.look();
     a.tick();
-    std::fs::write(root.join("docs/b.md"), "# B\n\nbee again\n").unwrap();
+    fs::write(root.join("docs/b.md"), "# B\n\nbee again\n").unwrap();
     alt(&mut a, '.');
     assert!(current(&a).ends_with("docs/b.md"), "{}", current(&a));
     assert!(!flash(&a).contains("is not here"), "{}", flash(&a));
@@ -277,7 +276,7 @@ async fn a_file_made_a_moment_ago_is_here() {
         rows.iter().any(|r| r.contains("bee again")),
         "the file shows: {rows:#?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // JUMP-2, DOC-4: the way back of a jump leads to the text of the link, also when the
@@ -291,15 +290,14 @@ async fn the_way_back_survives_a_new_width() {
     let root = repo("tab-waits-back-width", &[("docs/a.md", text.as_str())]);
     let mut a = on_a(&root);
     let line = text.lines().position(|l| l.starts_with("see [")).unwrap();
-    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[line];
-    a.reader(zendo::core::editor::read::Msg::Jump(row));
+    let row = fit::shown(&a, editor::Pass::Front).rows[line];
+    a.reader(read::Msg::Jump(row));
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text
-            [a.docs.writer().view().row()]
-        .trim()
-        .to_string()
+        fit::shown(a, editor::Pass::Front).text[a.docs.writer().view().row()]
+            .trim()
+            .to_string()
     };
     assert_eq!(at(&mut a, 120), "Assignment");
     draw(&mut a, 70, 30);
@@ -310,7 +308,7 @@ async fn the_way_back_survives_a_new_width() {
         back.contains("the assignment"),
         "the way back leads to: {back:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 fn alt_key(c: char) -> Msg {
@@ -332,14 +330,7 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
     );
     let write = cmds
         .iter()
-        .position(|c| {
-            matches!(
-                c,
-                Cmd::Docs(zendo::core::docs::Cmd::Writes(
-                    zendo::core::writes::Cmd::Write { .. }
-                ))
-            )
-        })
+        .position(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))))
         .expect("the write of the document");
     let find = cmds
         .iter()
@@ -350,7 +341,7 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
         cmds[find].in_order(),
         "the search waits for the writes before it"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-8: `enter` where no text can be a link asks the runtime for nothing and starts write mode
@@ -371,7 +362,7 @@ async fn enter_on_plain_words_asks_for_nothing() {
         "{cmds:?}"
     );
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-4, LINK-12: the answer "a web address" asks the runtime to give it to the program of the
@@ -413,7 +404,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
         "{}",
         flash(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TABS-11, FAIL-1: the write of the document that the user left fails after the tab changed:
@@ -426,15 +417,13 @@ async fn a_failed_write_of_the_document_left_is_said() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
     a.commands_of(alt_key(','), clock::now());
-    a.send(Msg::Docs(zendo::core::docs::News::Writes(
-        zendo::core::writes::News::Written {
-            path: root.join("docs/b.md"),
-            result: Err("disk full".into()),
-        },
-    )));
+    a.send(Msg::docs(writes::News::Written {
+        path: root.join("docs/b.md"),
+        result: Err("disk full".into()),
+    }));
     assert!(flash(&a).contains("not saved: disk full"), "{}", flash(&a));
     assert_eq!(tabs(&a).1, 0, "the new tab stays");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-8, TICKET-1: `enter` on a second link before the answer of the first: only the answer of
@@ -462,7 +451,7 @@ async fn the_answer_of_an_older_search_opens_nothing() {
         opening: Some(Opening::File(root.join("src/a.rs"), Some(30))),
     }));
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-8, TABS-3: the answer of a search comes when the user chose another agent session: it
@@ -482,7 +471,7 @@ async fn an_answer_in_another_session_opens_nothing() {
     }));
     assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
     assert_eq!(tabs(&a).0, ["docs/a.md"], "no tab opened in session 2");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The tab of `b.md` behind the tab of `a.md`, and `b.md` deleted; with `looked`, a look found
@@ -492,7 +481,7 @@ fn shows_the_tab_of_a_deleted_file(name: &str, looked: bool) -> (PathBuf, App) {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     alt(&mut a, ',');
-    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
     if looked {
         a.look();
         a.look();
@@ -509,7 +498,7 @@ async fn a_tab_of_a_deleted_file_says_it_is_not_here() {
     let (root, a) = shows_the_tab_of_a_deleted_file("gone", false);
     assert!(flash(&a).contains("docs/b.md is not here"), "{}", flash(&a));
     assert_eq!(tabs(&a).1, 1, "the tab stays the active one");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TABS-4, TABS-8: a tab whose file a look found missing says that the file is not here when the
@@ -518,7 +507,7 @@ async fn a_tab_of_a_deleted_file_says_it_is_not_here() {
 async fn a_tab_of_a_file_that_a_look_found_gone_says_it_is_not_here() {
     let (root, a) = shows_the_tab_of_a_deleted_file("gone-looked", true);
     assert!(flash(&a).contains("docs/b.md is not here"), "{}", flash(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-50, TABS-3: between the key of a session and the answer of its look, the document of the
@@ -553,7 +542,7 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
     a.tick();
     assert!(!a.docs.follows(), "the look of the source ends the wait");
     assert_eq!(tabs(&a).0, ["docs/a.md"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TABS-4, TABS-8: a tab of a file that is there but is no UTF-8 text never says "is not here";
@@ -561,7 +550,7 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
 #[tokio::test]
 async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
     let root = scratch("not-utf8");
-    std::fs::write(root.join("docs/l.txt"), [b'l', b'a', b't', 0xe9, b'\n']).unwrap();
+    fs::write(root.join("docs/l.txt"), [b'l', b'a', b't', 0xe9, b'\n']).unwrap();
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/l.txt"), None);
     alt(&mut a, ',');
@@ -572,7 +561,7 @@ async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
             matches!(
                 c,
                 Cmd::Read {
-                    why: zendo::core::app::Why::Tab(_),
+                    why: core_app::Why::Tab(_),
                     ..
                 }
             )
@@ -582,7 +571,7 @@ async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
         matches!(
             asks[..],
             [Cmd::Read {
-                source: zendo::docs::disk::Source::IsFile(_),
+                source: disk::Source::IsFile(_),
                 ..
             }]
         ),
@@ -592,7 +581,7 @@ async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
     alt(&mut a, '.');
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/l.txt".into()], 1));
     assert!(!flash(&a).contains("is not here"), "{}", flash(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TABS-4, TICKET-1 (B4A-4): the answer about the file of a tab counts only while that tab is the
@@ -604,7 +593,7 @@ async fn a_late_answer_about_a_tab_that_is_not_active_says_nothing() {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     alt(&mut a, ',');
-    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::ALT)),
         clock::now(),
@@ -613,7 +602,7 @@ async fn a_late_answer_about_a_tab_that_is_not_active_says_nothing() {
         .iter()
         .find_map(|c| {
             if let Cmd::Read {
-                why: why @ zendo::core::app::Why::Tab(_),
+                why: why @ core_app::Why::Tab(_),
                 ..
             } = c
             {
@@ -627,7 +616,7 @@ async fn a_late_answer_about_a_tab_that_is_not_active_says_nothing() {
     assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
     a.send(Msg::WasRead { why, text: None });
     assert!(!flash(&a).contains("is not here"), "{}", flash(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // TICKET-6, LINK-8 (B4A-10): a second `enter` on a link while the search of the first waits
@@ -653,6 +642,6 @@ async fn a_second_search_of_a_link_cancels_the_first() {
             }
         })
         .collect();
-    assert_eq!(cancels, [(zendo::core::app::Task::Link, first)], "{cmds:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(cancels, [(Task::Link, first)], "{cmds:?}");
+    let _ = fs::remove_dir_all(&root);
 }

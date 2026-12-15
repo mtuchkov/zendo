@@ -1,5 +1,5 @@
 //! The theme picker alone (COMP-4).
-use super::*;
+use super::{Msg, Out, Shown, ThemePicker};
 
 /// The number of the themes that the parent gives in these tests.
 const THEMES: usize = 3;

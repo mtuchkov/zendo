@@ -3,6 +3,7 @@
 //! the agent. It asks the runtime with its own commands, which the root wraps in `Cmd::Fonts`, and
 //! the runtime answers with its messages (COMP-5, COMP-6). A key or a click that the closed list
 //! does not take goes back to the parent (COMP-3).
+use std::iter;
 use std::path::PathBuf;
 
 /// A recommended font on the machine, as the runtime found it.
@@ -229,7 +230,7 @@ impl FontTip {
             Ok(escape) => {
                 self.current = Some(family);
                 let flash = Out::Flash(format!("Font: {name}"));
-                std::iter::once(flash)
+                iter::once(flash)
                     .chain(escape.map(|e| Out::Do(Cmd::Escape(e))))
                     .collect()
             }

@@ -9,10 +9,14 @@
 //! only for the files of `rename_writes` (ADR 0029, WRITE-5).
 
 use std::path::{Path, PathBuf};
+use crate::exceptions;
+use crate::exceptions::LISTS;
+use std::{fs, iter, slice};
+use syn::visit;
 
 /// The names of the table `table` of `tests/lists-baseline.toml` (issue #229).
 fn names_of(table: &str) -> Vec<String> {
-    crate::exceptions::list(crate::exceptions::LISTS, table).into_iter().map(|e| e.name).collect()
+    exceptions::list(LISTS, table).into_iter().map(|e| e.name).collect()
 }
 
 /// The files of `src` that write files of zendo itself, the table `own_writes` of
@@ -37,7 +41,7 @@ const SYSTEM_CRATES: [&str; 3] = ["libc", "rustix", "nix"];
 /// `rustix::fs::OFlags::NONBLOCK`). Any other item of such a crate, and any glob of it, fails the
 /// check. These files are still checked for the writes of `std::fs`.
 fn system_calls() -> Vec<(String, Vec<String>)> {
-    let entries = crate::exceptions::list(crate::exceptions::LISTS, "system_calls");
+    let entries = exceptions::list(LISTS, "system_calls");
     entries.iter().map(|e| (e.name.clone(), e.strings("calls"))).collect()
 }
 
@@ -60,7 +64,7 @@ const RENAME_WRITES: [&str; 4] = ["atomic::write(", "atomic::write_with(", "atom
 const RENAME_IMPORTS: [&str; 1] = ["rename"];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
-    for e in std::fs::read_dir(dir).unwrap().flatten() {
+    for e in fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
         if p.is_dir() {
             sources(&p, out);
@@ -89,7 +93,7 @@ impl Code {
     fn of(text: &str) -> Code {
         let mut code = Code::default();
         if let Ok(file) = syn::parse_file(text) {
-            syn::visit::Visit::visit_file(&mut code, &file);
+            visit::Visit::visit_file(&mut code, &file);
         }
         code
     }
@@ -148,7 +152,7 @@ impl Code {
     }
 }
 
-impl<'a> syn::visit::Visit<'a> for Code {
+impl<'a> visit::Visit<'a> for Code {
     fn visit_item_use(&mut self, item: &'a syn::ItemUse) {
         self.tree(&[], &item.tree);
     }
@@ -158,7 +162,7 @@ impl<'a> syn::visit::Visit<'a> for Code {
         if let syn::Type::Path(ty) = &*item.ty {
             self.bound.push((item.ident.to_string(), names(&ty.path)));
         }
-        syn::visit::visit_item_type(self, item);
+        visit::visit_item_type(self, item);
     }
 
     fn visit_expr_path(&mut self, expr: &'a syn::ExprPath) {
@@ -171,12 +175,12 @@ impl<'a> syn::visit::Visit<'a> for Code {
             None => own,
         };
         self.paths.push(path);
-        syn::visit::visit_expr_path(self, expr);
+        visit::visit_expr_path(self, expr);
     }
 
     fn visit_macro(&mut self, mac: &'a syn::Macro) {
         self.macros.push(mac.tokens.to_string().split_whitespace().collect());
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
     }
 }
 
@@ -211,7 +215,7 @@ fn source_texts() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
-    let mut out: Vec<(String, String)> = files.iter().map(|p| (p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read_to_string(p).unwrap())).collect();
+    let mut out: Vec<(String, String)> = files.iter().map(|p| (p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), fs::read_to_string(p).unwrap())).collect();
     out.sort();
     out
 }
@@ -234,7 +238,7 @@ fn system_crates(cargo: &str) -> Vec<String> {
     let manifest: toml::Table = cargo.parse().unwrap_or_default();
     // The tables at the top, and the tables of each target (`[target.'cfg(unix)'.dependencies]`, A3R-90).
     let targets = manifest.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|t| t.values().filter_map(toml::Value::as_table));
-    let places = std::iter::once(&manifest).chain(targets);
+    let places = iter::once(&manifest).chain(targets);
     let tables = places.flat_map(|p| ["dependencies", "dev-dependencies", "build-dependencies"].into_iter().filter_map(|t| p.get(t).and_then(toml::Value::as_table)));
     let renamed = tables.flat_map(|t| t.iter()).filter(|(_, d)| d.get("package").and_then(toml::Value::as_str).is_some_and(|p| SYSTEM_CRATES.contains(&p))).map(|(name, _)| name.replace('-', "_"));
     SYSTEM_CRATES.iter().map(|c| c.to_string()).chain(renamed).collect()
@@ -307,7 +311,7 @@ fn system_items(text: &str, crates: &[String]) -> Vec<String> {
 /// The items of the crates of system calls that the file `file` names with no place in its entry
 /// of `system_calls`: each, for a file with no entry; each glob, which no entry closes.
 fn system_misuse(file: &str, text: &str, crates: &[String]) -> Vec<String> {
-    let allowed: Vec<String> = system_calls().into_iter().find(|(f, _)| listed(std::slice::from_ref(f), file)).map(|(_, items)| items).unwrap_or_default();
+    let allowed: Vec<String> = system_calls().into_iter().find(|(f, _)| listed(slice::from_ref(f), file)).map(|(_, items)| items).unwrap_or_default();
     let ok = |item: &String| !item.ends_with('*') && allowed.iter().any(|a| item == a || item.strip_prefix(a).is_some_and(|rest| rest.starts_with("::")));
     let mut wrong: Vec<String> = system_items(text, crates).into_iter().filter(|i| !ok(i)).collect();
     wrong.sort();
@@ -317,7 +321,7 @@ fn system_misuse(file: &str, text: &str, crates: &[String]) -> Vec<String> {
 
 /// The crates of system calls of this crate, by their names in the code.
 fn our_system_crates() -> Vec<String> {
-    system_crates(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap())
+    system_crates(&fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap())
 }
 
 /// `file` is in `list`: its name, or a folder that ends with `/`.
@@ -327,7 +331,7 @@ fn listed(list: &[String], file: &str) -> bool {
 
 /// The entries of `list` that no file of `writers` matches.
 fn stale<'a>(list: &'a [String], writers: &[String]) -> Vec<&'a str> {
-    list.iter().filter(|p| !writers.iter().any(|f| listed(std::slice::from_ref(*p), f))).map(String::as_str).collect()
+    list.iter().filter(|p| !writers.iter().any(|f| listed(slice::from_ref(*p), f))).map(String::as_str).collect()
 }
 
 #[test]
@@ -362,7 +366,7 @@ fn system_calls_name_only_their_items() {
     assert!(wrong.is_empty(), "these files name items of a crate of system calls that their entry of [system_calls] of tests/lists-baseline.toml does not hold: a system call can open, make or rename a file outside zendo::atomic (FAIL-2); write through zendo::atomic, or add the items with the reason:\n{wrong:#?}");
     let naming: Vec<&String> = files.iter().filter(|(_, t)| !system_items(t, &crates).is_empty()).map(|(f, _)| f).collect();
     let entries: Vec<String> = system_calls().into_iter().map(|(f, _)| f).collect();
-    let stale: Vec<&String> = entries.iter().filter(|f| !naming.iter().any(|n| listed(std::slice::from_ref(*f), n))).collect();
+    let stale: Vec<&String> = entries.iter().filter(|f| !naming.iter().any(|n| listed(slice::from_ref(*f), n))).collect();
     assert!(stale.is_empty(), "these entries of [system_calls] of tests/lists-baseline.toml name no crate of system calls any more; remove them:\n{stale:#?}");
 }
 
@@ -475,7 +479,7 @@ fn each_form_of_a_system_call_is_an_item() {
 #[test]
 fn a_file_of_system_calls_is_still_checked_for_writes() {
     let file = "src/setup/config/change.rs";
-    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+    let text = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
     let crates = our_system_crates();
     assert!(system_misuse(file, &text, &crates).is_empty() && unlisted(&[(file.into(), text.clone())]).is_empty(), "the file as it is");
     let with = |extra: &str| (file.to_string(), format!("{text}\n{extra}\n"));

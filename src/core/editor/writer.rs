@@ -5,6 +5,8 @@ use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use crate::core::ui;
+use crate::text::markdown;
 
 /// A text in the editor and its file. The float and the screen behind it each have one.
 pub struct Draft {
@@ -108,7 +110,7 @@ impl Writer {
         if same_path {
             self.view.text_changed(&self.draft.editor.lines, &editor.lines);
         }
-        let hash = Some((editor.version(), crate::core::ui::stamp_lines(&editor.lines)));
+        let hash = Some((editor.version(), ui::stamp_lines(&editor.lines)));
         self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };
     }
 
@@ -152,7 +154,7 @@ impl Writer {
         self.document.as_ref().map_or(0, super::Document::geometries)
     }
 
-    pub(in crate::core::editor) fn take_blocks(&mut self, path: PathBuf, kept: crate::text::markdown::Kept) {
+    pub(in crate::core::editor) fn take_blocks(&mut self, path: PathBuf, kept: markdown::Kept) {
         self.end_asks();
         self.document = Some(super::Document::of(path, kept));
     }

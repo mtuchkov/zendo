@@ -1,32 +1,48 @@
 //! The commands on real files, each test in a folder of its own.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::{Context, keys_now, perform};
-use crate::core::app::{Cmd, FileOp, Msg, Refusal};
+use crate::core::app::new::tests;
+use crate::core::app::{
+    BaseHash, Cmd, Commands, FileOp, Msg, Refusal, Visible, attention as app_attention, step,
+};
+use crate::core::rekey::KeyTarget;
+use crate::core::{
+    app, attention as core_attention, conflicts, docs, library, rekey, shared, tips, work, writes,
+};
+use crate::runtime::test_folder;
+use crate::setup::config::layers;
+use crate::text::loglet::Loglet;
+use crate::text::ot;
+use crate::{atomic, testing};
+use std::collections::BTreeMap;
+use std::fs::Permissions;
+use std::sync::mpsc;
+use std::{fs, process, thread};
 
 /// A clean folder for the files of the test `name`, in the folder of the test.
 fn folder(name: &str) -> PathBuf {
-    let top = crate::runtime::test_folder::temp(&format!("zendo-perform-{name}"));
-    let _ = std::fs::remove_dir_all(&top);
-    std::fs::create_dir_all(top.join("files")).unwrap();
+    let top = test_folder::temp(&format!("zendo-perform-{name}"));
+    let _ = fs::remove_dir_all(&top);
+    fs::create_dir_all(top.join("files")).unwrap();
     top.join("files")
 }
 
 /// The context of the commands of a test whose files are in `dir`: its lock files are beside
 /// them, in the folder of the test.
-fn context(dir: &std::path::Path) -> Context {
+fn context(dir: &Path) -> Context {
     let mut context = Context::new(dir.to_path_buf());
     context.locks = dir.with_file_name("locks");
     context
 }
 
-fn one(dir: &std::path::Path, command: Cmd) -> Msg {
+fn one(dir: &Path, command: Cmd) -> Msg {
     let mut messages = perform(command, &context(dir));
     assert_eq!(messages.len(), 1, "one answer for one command (COMMAND-2)");
     messages.remove(0)
 }
 
-fn done(dir: &std::path::Path, op: FileOp) -> Result<Option<String>, Refusal> {
+fn done(dir: &Path, op: FileOp) -> Result<Option<String>, Refusal> {
     match one(dir, Cmd::File(op)) {
         Msg::FileDone { result, .. } => result,
         other => panic!("not the answer of a file operation: {other:?}"),
@@ -42,42 +58,40 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     let context = context(&dir);
     let write = |body: &str, base: Option<&str>, new| {
         perform(
-            Cmd::Docs(crate::core::docs::Cmd::Writes(
-                crate::core::writes::Cmd::Write {
-                    path: asked.clone(),
-                    body: body.into(),
-                    base: base.map(crate::core::app::BaseHash::of),
-                    queued: false,
-                    new,
-                },
-            )),
+            Cmd::docs(writes::Cmd::Write {
+                path: asked.clone(),
+                body: body.into(),
+                base: base.map(BaseHash::of),
+                queued: false,
+                new,
+            }),
             &context,
         )
     };
     assert!(
-        matches!(&write("mine\n", None, true)[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *path == asked),
+        matches!(&write("mine\n", None, true)[..], [Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *path == asked),
         "no file is there: the name of the core"
     );
-    std::fs::write(&asked, "theirs\n").unwrap();
+    fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
     assert!(
-        matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(
         (
-            std::fs::read_to_string(&asked).unwrap(),
-            std::fs::read_to_string(&free).unwrap()
+            fs::read_to_string(&asked).unwrap(),
+            fs::read_to_string(&free).unwrap()
         ),
         ("theirs\n".to_string(), "mine\n".to_string())
     );
     // A write that waited in the queue with the first name goes to the file of the note.
     let answers = write("mine two\n", Some("mine\n"), false);
     assert!(
-        matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *path == free),
         "{answers:?}"
     );
-    assert_eq!(std::fs::read_to_string(&asked).unwrap(), "theirs\n");
+    assert_eq!(fs::read_to_string(&asked).unwrap(), "theirs\n");
     // The core follows the file: the first name is the file of the other program again.
     assert!(
         perform(
@@ -90,11 +104,11 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     );
     let answers = write("theirs two\n", Some("theirs\n"), false);
     assert!(
-        matches!(&answers[..], [Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *path == asked),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *path == asked),
         "{answers:?}"
     );
-    assert_eq!(std::fs::read_to_string(&free).unwrap(), "mine two\n");
-    let _ = std::fs::remove_dir_all(dir);
+    assert_eq!(fs::read_to_string(&free).unwrap(), "mine two\n");
+    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -107,48 +121,47 @@ fn a_write_over_a_changed_file_does_not_happen() {
     let write = |body: &str, base: Option<&str>| {
         one(
             &dir,
-            Cmd::Docs(crate::core::docs::Cmd::Writes(
-                crate::core::writes::Cmd::Write {
-                    path: path.clone(),
-                    body: body.into(),
-                    base: base.map(crate::core::app::BaseHash::of),
-                    queued: false,
-                    new: false,
-                },
-            )),
+            Cmd::docs(writes::Cmd::Write {
+                path: path.clone(),
+                body: body.into(),
+                base: base.map(BaseHash::of),
+                queued: false,
+                new: false,
+            }),
         )
     };
     assert!(
-        matches!(write("one\n", None), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(text), .. })) if text == "one\n"),
+        matches!(write("one\n", None), Msg::Docs(docs::News::Writes(writes::News::Written { result: Ok(text), .. })) if text == "one\n"),
         "a new file"
     );
     assert!(
-        matches!(write("two\n", Some("one\n")), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Ok(text), .. })) if text == "two\n")
+        matches!(write("two\n", Some("one\n")), Msg::Docs(docs::News::Writes(writes::News::Written { result: Ok(text), .. })) if text == "two\n")
     );
-    std::fs::write(&path, "outside\n").unwrap();
+    fs::write(&path, "outside\n").unwrap();
     assert!(
-        matches!(write("three\n", Some("two\n")), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { disk, .. })) if disk == "outside\n")
+        matches!(write("three\n", Some("two\n")), Msg::Docs(docs::News::Writes(writes::News::Outside { disk, .. })) if disk == "outside\n")
     );
     assert!(
-        matches!(write("mine\n", None), Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { disk, .. })) if disk == "outside\n"),
+        matches!(write("mine\n", None), Msg::Docs(docs::News::Writes(writes::News::Outside { disk, .. })) if disk == "outside\n"),
         "a file that the core does not know"
     );
     assert_eq!(
-        std::fs::read_to_string(&path).unwrap(),
+        fs::read_to_string(&path).unwrap(),
         "outside\n",
         "a refused write changes nothing"
     );
-    std::fs::remove_file(&path).unwrap();
+    fs::remove_file(&path).unwrap();
     assert!(
         matches!(
             write("back\n", Some("outside")),
-            Msg::Docs(crate::core::docs::News::Writes(
-                crate::core::writes::News::Written { result: Ok(_), .. }
-            ))
+            Msg::Docs(docs::News::Writes(writes::News::Written {
+                result: Ok(_),
+                ..
+            }))
         ),
         "a file that is gone takes the write"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[cfg(unix)]
@@ -160,32 +173,26 @@ fn a_failed_write_of_a_document_keeps_the_file() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("write-fails");
     let path = dir.join("a.md");
-    std::fs::write(&path, "one\n").unwrap();
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    fs::write(&path, "one\n").unwrap();
+    fs::set_permissions(&dir, Permissions::from_mode(0o555)).unwrap();
     let answer = one(
         &dir,
-        Cmd::Docs(crate::core::docs::Cmd::Writes(
-            crate::core::writes::Cmd::Write {
-                path: path.clone(),
-                body: "two\n".into(),
-                base: Some(crate::core::app::BaseHash::of("one\n")),
-                queued: false,
-                new: false,
-            },
-        )),
+        Cmd::docs(writes::Cmd::Write {
+            path: path.clone(),
+            body: "two\n".into(),
+            base: Some(BaseHash::of("one\n")),
+            queued: false,
+            new: false,
+        }),
     );
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&dir, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Err(error), .. })) if error.starts_with("a.md: ")),
+        matches!(&answer, Msg::Docs(docs::News::Writes(writes::News::Written { result: Err(error), .. })) if error.starts_with("a.md: ")),
         "{answer:?}"
     );
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\n");
-    assert_eq!(
-        std::fs::read_dir(&dir).unwrap().count(),
-        1,
-        "no backup stays"
-    );
-    std::fs::remove_dir_all(dir).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "one\n");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "no backup stays");
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -193,8 +200,8 @@ fn a_move_makes_its_folder_and_keeps_a_file_that_is_there() {
     // FILES-13: the target folder is made; a target that exists is not written over.
     let dir = folder("move");
     let (a, b) = (dir.join("a.md"), dir.join("b.md"));
-    std::fs::write(&a, "a").unwrap();
-    std::fs::write(&b, "b").unwrap();
+    fs::write(&a, "a").unwrap();
+    fs::write(&b, "b").unwrap();
     assert_eq!(
         done(
             &dir,
@@ -206,7 +213,7 @@ fn a_move_makes_its_folder_and_keeps_a_file_that_is_there() {
         ),
         Err(Refusal::Exists)
     );
-    assert_eq!(std::fs::read_to_string(&b).unwrap(), "b");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "b");
     let deep = dir.join("new/folder/a.md");
     assert_eq!(
         done(
@@ -219,7 +226,7 @@ fn a_move_makes_its_folder_and_keeps_a_file_that_is_there() {
         ),
         Ok(None)
     );
-    assert!(!a.exists() && std::fs::read_to_string(&deep).unwrap() == "a");
+    assert!(!a.exists() && fs::read_to_string(&deep).unwrap() == "a");
     assert!(
         matches!(
             done(
@@ -234,7 +241,7 @@ fn a_move_makes_its_folder_and_keeps_a_file_that_is_there() {
         ),
         "no file to move"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -242,7 +249,7 @@ fn a_new_note_gets_its_title_in_the_template() {
     // FILES-10: the first heading of the template of the folder becomes the title.
     let dir = folder("make");
     let template = dir.join("template.md");
-    std::fs::write(
+    fs::write(
         &template,
         "---\nstatus: draft\n---\n# [Title]\n\n## Scope\n",
     )
@@ -260,7 +267,7 @@ fn a_new_note_gets_its_title_in_the_template() {
         made.clone().unwrap().as_deref(),
         Some("---\nstatus: draft\n---\n# Audit log\n\n## Scope\n")
     );
-    assert_eq!(std::fs::read_to_string(&path).ok(), made.unwrap());
+    assert_eq!(fs::read_to_string(&path).ok(), made.unwrap());
     assert_eq!(
         done(
             &dir,
@@ -307,7 +314,7 @@ fn a_new_note_gets_its_title_in_the_template() {
     assert!(dir.join("a/b").is_dir());
     assert_eq!(done(&dir, FileOp::Delete { path: path.clone() }), Ok(None));
     assert!(!path.exists());
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -315,35 +322,33 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
     // FAIL-1: a notes folder that cannot be read is a failure with its reason, not an empty
     // list; a folder that is not there has no notes.
     let dir = folder("load-notes");
-    let ticket = crate::core::shared::Latest::new(()).start().0;
+    let ticket = shared::Latest::new(()).start().0;
     let load = |notes: PathBuf| {
         one(
             &dir,
-            Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::LoadNotes {
-                    ticket,
-                    dir: notes,
-                    extra: Vec::new(),
-                    open: None,
-                },
-            )),
+            Cmd::docs(library::Cmd::LoadNotes {
+                ticket,
+                dir: notes,
+                extra: Vec::new(),
+                open: None,
+            }),
         )
     };
     assert!(
-        matches!(load(dir.join("none")), Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Loaded { notes, .. })) if notes.is_empty()),
+        matches!(load(dir.join("none")), Msg::Docs(docs::News::Library(library::News::Loaded { notes, .. })) if notes.is_empty()),
         "no folder: no notes"
     );
-    std::fs::write(dir.join("a.md"), "# A\n").unwrap();
+    fs::write(dir.join("a.md"), "# A\n").unwrap();
     assert!(
-        matches!(load(dir.clone()), Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Loaded { notes, .. })) if notes.len() == 1)
+        matches!(load(dir.clone()), Msg::Docs(docs::News::Library(library::News::Loaded { notes, .. })) if notes.len() == 1)
     );
     // A file in the place of the folder cannot be read as a folder.
     let answer = load(dir.join("a.md"));
     assert!(
-        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::LoadFailed { error, .. })) if error.contains("cannot read") && error.contains("a.md")),
+        matches!(&answer, Msg::Docs(docs::News::Library(library::News::LoadFailed { error, .. })) if error.contains("cannot read") && error.contains("a.md")),
         "{answer:?}"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -352,34 +357,29 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     // that the load may not look into can be there, and a file that was deleted is gone.
     use std::os::unix::fs::PermissionsExt;
     // A run that stopped with the folder shut leaves it so: open it before the clean folder.
-    let top = crate::runtime::test_folder::temp("zendo-perform-load-gone");
-    let _ = std::fs::set_permissions(
-        top.join("files/shut"),
-        std::fs::Permissions::from_mode(0o755),
-    );
+    let top = test_folder::temp("zendo-perform-load-gone");
+    let _ = fs::set_permissions(top.join("files/shut"), Permissions::from_mode(0o755));
     let dir = folder("load-gone");
     let (shut, deleted) = (dir.join("shut"), dir.join("deleted.md"));
-    std::fs::create_dir_all(&shut).unwrap();
-    std::fs::write(shut.join("c.md"), "# C\n").unwrap();
-    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
-    let ticket = crate::core::shared::Latest::new(()).start().0;
+    fs::create_dir_all(&shut).unwrap();
+    fs::write(shut.join("c.md"), "# C\n").unwrap();
+    fs::set_permissions(&shut, Permissions::from_mode(0o000)).unwrap();
+    let ticket = shared::Latest::new(()).start().0;
     let answer = one(
         &dir,
-        Cmd::Docs(crate::core::docs::Cmd::Library(
-            crate::core::library::Cmd::LoadNotes {
-                ticket,
-                dir: dir.join("notes"),
-                extra: vec![shut.join("c.md"), deleted.clone()],
-                open: None,
-            },
-        )),
+        Cmd::docs(library::Cmd::LoadNotes {
+            ticket,
+            dir: dir.join("notes"),
+            extra: vec![shut.join("c.md"), deleted.clone()],
+            open: None,
+        }),
     );
-    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&shut, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Loaded { gone, .. })) if *gone == [deleted]),
+        matches!(&answer, Msg::Docs(docs::News::Library(library::News::Loaded { gone, .. })) if *gone == [deleted]),
         "{answer:?}"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -401,12 +401,12 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
         matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, label })] if label == "npm run dev"),
         "{answers:?}"
     );
-    let log = std::fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
+    let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
     assert!(
         log.contains("refused SIGTERM to the group 1 (npm run dev)"),
         "{log}"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -433,25 +433,25 @@ fn a_write_of_the_state_keeps_the_ignore_file_of_its_folder() {
         }]
     ));
     let ignore = dir.join(".zendo/.gitignore");
-    let first = std::fs::read_to_string(&ignore).expect("the write made the ignore file");
+    let first = fs::read_to_string(&ignore).expect("the write made the ignore file");
     assert!(
         first.lines().any(|line| line.contains("db.json")),
         "the ignore file names the state: {first}"
     );
     // The file of the user, with a line of its own and without the names of zendo.
-    std::fs::write(&ignore, "mine.txt\n").unwrap();
+    fs::write(&ignore, "mine.txt\n").unwrap();
     assert!(matches!(&write()[..], [Msg::Wrote { failure: None, .. }]));
-    let second = std::fs::read_to_string(&ignore).unwrap();
+    let second = fs::read_to_string(&ignore).unwrap();
     assert!(
         second.lines().any(|line| line == "mine.txt")
             && second.lines().any(|line| line.contains("db.json")),
         "the line of the user stays, and the state is named again: {second}"
     );
     assert_eq!(
-        std::fs::read_to_string(dir.join(".zendo/db.json")).unwrap(),
+        fs::read_to_string(dir.join(".zendo/db.json")).unwrap(),
         "{}"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -462,17 +462,14 @@ fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
     use crate::core::app::cmd::own_text::OwnText;
     use crate::text::loglets::{DocLog, Loglets, SharedLog};
     let dir = folder("write-loglets");
-    let mut log = crate::text::loglet::Loglet::default();
-    log.record(crate::text::ot::Op::diff("a", "ab"));
+    let mut log = Loglet::default();
+    log.record(ot::Op::diff("a", "ab"));
     let doc = SharedLog::new(DocLog {
         text: "ab".into(),
         log,
         at: chrono::Local::now(),
     });
-    let loglets = Loglets::of(std::collections::BTreeMap::from([(
-        "docs/a.md".to_string(),
-        doc,
-    )]));
+    let loglets = Loglets::of(BTreeMap::from([("docs/a.md".to_string(), doc)]));
     let text = loglets.text();
     let answers = perform(
         Cmd::Write {
@@ -492,31 +489,29 @@ fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
         "{answers:?}"
     );
     assert_eq!(
-        std::fs::read_to_string(dir.join(".zendo/db.log.json")).unwrap(),
+        fs::read_to_string(dir.join(".zendo/db.log.json")).unwrap(),
         text
     );
-    let ignore = std::fs::read_to_string(dir.join(".zendo/.gitignore"))
-        .expect("the write made the ignore file");
+    let ignore =
+        fs::read_to_string(dir.join(".zendo/.gitignore")).expect("the write made the ignore file");
     assert!(
         ignore.lines().any(|line| line == "db.log.json"),
         "the ignore file names the loglets: {ignore}"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 /// A write of `body` over `path` with the base of the text `base`.
-fn write_over(path: &std::path::Path, body: &str, base: Option<&str>) -> Msg {
+fn write_over(path: &Path, body: &str, base: Option<&str>) -> Msg {
     one(
         path.parent().unwrap(),
-        Cmd::Docs(crate::core::docs::Cmd::Writes(
-            crate::core::writes::Cmd::Write {
-                path: path.to_path_buf(),
-                body: body.into(),
-                base: base.map(crate::core::app::BaseHash::of),
-                queued: false,
-                new: false,
-            },
-        )),
+        Cmd::docs(writes::Cmd::Write {
+            path: path.to_path_buf(),
+            body: body.into(),
+            base: base.map(BaseHash::of),
+            queued: false,
+            new: false,
+        }),
     )
 }
 
@@ -526,10 +521,10 @@ fn file_that_is_not_utf8_is_not_written_over() {
     // replaced its bytes: neither with no base nor with the base of the lossy text.
     let dir = folder("not-utf8");
     let path = dir.join("a.md");
-    std::fs::write(&path, b"caf\xE9 latin1\n").unwrap();
+    fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let first = write_over(&path, "typed\n", None);
     assert!(
-        matches!(&first, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { result: Err(error), .. })) if error.contains("UTF-8")),
+        matches!(&first, Msg::Docs(docs::News::Writes(writes::News::Written { result: Err(error), .. })) if error.contains("UTF-8")),
         "{first:?}"
     );
     let second = write_over(
@@ -540,13 +535,14 @@ fn file_that_is_not_utf8_is_not_written_over() {
     assert!(
         matches!(
             &second,
-            Msg::Docs(crate::core::docs::News::Writes(
-                crate::core::writes::News::Written { result: Err(_), .. }
-            ))
+            Msg::Docs(docs::News::Writes(writes::News::Written {
+                result: Err(_),
+                ..
+            }))
         ),
         "{second:?}"
     );
-    assert_eq!(std::fs::read(&path).unwrap(), b"caf\xE9 latin1\n");
+    assert_eq!(fs::read(&path).unwrap(), b"caf\xE9 latin1\n");
 }
 
 #[test]
@@ -556,20 +552,20 @@ fn write_after_a_failed_restore_is_refused() {
     // recovery, not the half file as a change.
     let dir = folder("after-restore");
     let path = dir.join("a.md");
-    std::fs::write(&path, "one two t").unwrap();
-    std::fs::write(dir.join("a.md~~"), "one two three\n").unwrap();
+    fs::write(&path, "one two t").unwrap();
+    fs::write(dir.join("a.md~~"), "one two three\n").unwrap();
     let answer = write_over(&path, "one two three\nmore\n", Some("one two three\n"));
     assert!(
         matches!(
             &answer,
-            Msg::Docs(crate::core::docs::News::Backup {
-                found: crate::core::conflicts::Found::Both(_),
+            Msg::Docs(docs::News::Backup {
+                found: conflicts::Found::Both(_),
                 ..
             })
         ),
         "{answer:?}"
     );
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "one two t");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "one two t");
 }
 
 #[test]
@@ -578,13 +574,13 @@ fn change_of_the_new_lines_at_the_end_is_a_change() {
     // lines at the end is a change from outside.
     let dir = folder("new-lines");
     let path = dir.join("a.md");
-    std::fs::write(&path, "a").unwrap();
+    fs::write(&path, "a").unwrap();
     let answer = write_over(&path, "a b\n", Some("a\n\n\n"));
     assert!(
-        matches!(&answer, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Outside { disk, .. })) if disk == "a"),
+        matches!(&answer, Msg::Docs(docs::News::Writes(writes::News::Outside { disk, .. })) if disk == "a"),
         "{answer:?}"
     );
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "a");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "a");
 }
 
 #[test]
@@ -592,37 +588,36 @@ fn file_that_holds_the_body_takes_the_write() {
     // NOTE-35, WRITE-10: a file that holds the body already is no conflict, whatever the base.
     let dir = folder("holds-body");
     let path = dir.join("a.md");
-    std::fs::write(&path, "same\n").unwrap();
+    fs::write(&path, "same\n").unwrap();
     let answer = write_over(&path, "same\n", Some("other\n"));
     assert!(
         matches!(
             &answer,
-            Msg::Docs(crate::core::docs::News::Writes(
-                crate::core::writes::News::Written { result: Ok(_), .. }
-            ))
+            Msg::Docs(docs::News::Writes(writes::News::Written {
+                result: Ok(_),
+                ..
+            }))
         ),
         "{answer:?}"
     );
 }
 
 /// The open of the file `path`: the answer of the runtime.
-fn open(dir: &std::path::Path, path: &std::path::Path) -> Msg {
-    let visible = crate::core::app::Visible {
+fn open(dir: &Path, path: &Path) -> Msg {
+    let visible = Visible {
         line: 0,
         lead: 0,
         height: 10,
     };
     one(
         dir,
-        Cmd::Docs(crate::core::docs::Cmd::Library(
-            crate::core::library::Cmd::OpenDocument {
-                ticket: 1,
-                path: path.to_path_buf(),
-                text: None,
-                wrap: crate::core::app::Wrap::Prose(80),
-                visible,
-            },
-        )),
+        Cmd::docs(library::Cmd::OpenDocument {
+            ticket: 1,
+            path: path.to_path_buf(),
+            text: None,
+            wrap: app::Wrap::Prose(80),
+            visible,
+        }),
     )
 }
 
@@ -632,19 +627,20 @@ fn an_open_of_a_file_that_is_not_utf8_gives_its_reason() {
     // text, with the words of the refused write; a file that is not there is no failure.
     let dir = folder("open-not-utf8");
     let path = dir.join("a.md");
-    std::fs::write(&path, b"caf\xE9 latin1\n").unwrap();
+    fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let answer = open(&dir, &path);
     assert!(
-        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Opened { read: None, kept: None, refused: Some(why), .. })) if why.contains("not UTF-8")),
+        matches!(&answer, Msg::Docs(docs::News::Library(library::News::Opened { read: None, kept: None, refused: Some(why), .. })) if why.contains("not UTF-8")),
         "{answer:?}"
     );
     let answer = open(&dir, &dir.join("new.md"));
     assert!(
         matches!(
             &answer,
-            Msg::Docs(crate::core::docs::News::Library(
-                crate::core::library::News::Opened { refused: None, .. }
-            ))
+            Msg::Docs(docs::News::Library(library::News::Opened {
+                refused: None,
+                ..
+            }))
         ),
         "{answer:?}"
     );
@@ -656,29 +652,26 @@ fn an_open_waits_for_a_write_of_zendo() {
     // the file halfway through a write.
     let dir = folder("open-locked");
     let path = dir.join("a.md");
-    std::fs::write(&path, "one\n").unwrap();
-    let held = crate::atomic::lock(&dir.with_file_name("locks"), &path).unwrap();
-    std::fs::write(&path, "ha").unwrap();
+    fs::write(&path, "one\n").unwrap();
+    let held = atomic::lock(&dir.with_file_name("locks"), &path).unwrap();
+    fs::write(&path, "ha").unwrap();
     let (d, p) = (dir.clone(), path.clone());
-    let ((met, meets), (free, freed)) = (
-        std::sync::mpsc::channel::<()>(),
-        std::sync::mpsc::channel::<()>(),
-    );
-    let opener = std::thread::spawn(move || {
+    let ((met, meets), (free, freed)) = (mpsc::channel::<()>(), mpsc::channel::<()>());
+    let opener = thread::spawn(move || {
         // The open met the lock: the write ends then, not after a time.
-        crate::atomic::on_first_pause(move || {
+        atomic::on_first_pause(move || {
             let _ = met.send(());
             let _ = freed.recv();
         });
         open(&d, &p)
     });
     let _ = meets.recv();
-    std::fs::write(&path, "the whole text\n").unwrap();
+    fs::write(&path, "the whole text\n").unwrap();
     drop(held);
     drop(free);
     let answer = opener.join().unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Opened { read: Some(note), .. })) if note.body() == "the whole text\n"),
+        matches!(&answer, Msg::Docs(docs::News::Library(library::News::Opened { read: Some(note), .. })) if note.body() == "the whole text\n"),
         "{answer:?}"
     );
 }
@@ -689,24 +682,22 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
     // the next free name, and the bytes of the file stay.
     let dir = folder("new-over-latin1");
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
-    std::fs::write(&asked, b"caf\xE9\n").unwrap();
+    fs::write(&asked, b"caf\xE9\n").unwrap();
     let answers = perform(
-        Cmd::Docs(crate::core::docs::Cmd::Writes(
-            crate::core::writes::Cmd::Write {
-                path: asked.clone(),
-                body: "mine\n".into(),
-                base: None,
-                queued: false,
-                new: true,
-            },
-        )),
+        Cmd::docs(writes::Cmd::Write {
+            path: asked.clone(),
+            body: "mine\n".into(),
+            base: None,
+            queued: false,
+            new: true,
+        }),
         &context(&dir),
     );
     assert!(
-        matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::Docs(crate::core::docs::News::Writes(crate::core::writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free),
+        matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free),
         "{answers:?}"
     );
-    assert_eq!(std::fs::read(&asked).unwrap(), b"caf\xE9\n");
+    assert_eq!(fs::read(&asked).unwrap(), b"caf\xE9\n");
 }
 
 #[test]
@@ -744,11 +735,11 @@ fn a_move_after_the_move_of_its_folder_goes_inside_the_new_folder() {
     // FILES-13 (B4B-190): the folder `f` moved to `g`, and the core, which has not followed it yet,
     // moves `f/a.md` to `f/b.md`: the move goes from `g/a.md` to `g/b.md`, its step is under
     // `g/a.md`, where the step of the folder leads, and the follow of the core's name ends it.
-    let root = crate::runtime::test_folder::temp("zendo-move-inside-a-moved-folder");
+    let root = test_folder::temp("zendo-move-inside-a-moved-folder");
     let context = Context::new(root.clone());
     let at = |name: &str| root.join(name);
-    std::fs::create_dir_all(at("g")).unwrap();
-    std::fs::write(at("g/a.md"), "# A\n").unwrap();
+    fs::create_dir_all(at("g")).unwrap();
+    fs::write(at("g/a.md"), "# A\n").unwrap();
     context.placed.lock().unwrap().insert(at("f"), at("g"));
     let answers = super::perform(
         Cmd::File(FileOp::Move {
@@ -773,7 +764,7 @@ fn a_move_after_the_move_of_its_folder_goes_inside_the_new_folder() {
         &context,
     );
     let after = context.real(at("g/a.md"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     assert!(
         matches!(&answers[..], [Msg::FileDone { result: Ok(_), .. }]),
         "{answers:?}"
@@ -801,10 +792,10 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
     // the save goes to the file of c, now note.md, not on to title.md, which the older move made.
     let dir = folder("placed-steps");
     let (note, title, c) = (dir.join("note.md"), dir.join("title.md"), dir.join("c.md"));
-    std::fs::write(&note, "# A\n").unwrap();
-    std::fs::write(&c, "# C\n").unwrap();
+    fs::write(&note, "# A\n").unwrap();
+    fs::write(&c, "# C\n").unwrap();
     let context = context(&dir);
-    let moved = |old: &std::path::Path, target: &std::path::Path, done| {
+    let moved = |old: &Path, target: &Path, done| {
         perform(
             Cmd::File(FileOp::Move {
                 old: old.to_path_buf(),
@@ -817,34 +808,33 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
     drop(moved(&note, &title, None));
     drop(moved(&c, &note, Some("renamed")));
     let saved = perform(
-        Cmd::Docs(crate::core::docs::Cmd::Writes(
-            crate::core::writes::Cmd::Write {
-                path: c.clone(),
-                body: "# C mine\n".into(),
-                base: Some(crate::core::app::BaseHash::of("# C\n")),
-                queued: false,
-                new: false,
-            },
-        )),
+        Cmd::docs(writes::Cmd::Write {
+            path: c.clone(),
+            body: "# C mine\n".into(),
+            base: Some(BaseHash::of("# C\n")),
+            queued: false,
+            new: false,
+        }),
         &context,
     );
     assert!(
         matches!(
             &saved[..],
-            [Msg::Docs(crate::core::docs::News::Writes(
-                crate::core::writes::News::Written { result: Ok(_), .. }
-            ))]
+            [Msg::Docs(docs::News::Writes(writes::News::Written {
+                result: Ok(_),
+                ..
+            }))]
         ),
         "{saved:?}"
     );
     assert_eq!(
         (
-            std::fs::read_to_string(&note).unwrap(),
-            std::fs::read_to_string(&title).unwrap()
+            fs::read_to_string(&note).unwrap(),
+            fs::read_to_string(&title).unwrap()
         ),
         ("# C mine\n".to_string(), "# A\n".to_string())
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }
 
 // WRITE-17, ADR 0029: a setting of the config takes the lock of the config in the folder of the
@@ -855,7 +845,7 @@ fn a_setting_takes_the_lock_of_the_runtime() {
     use crate::core::app::Setting;
     let dir = folder("set-config");
     let config = dir.join("config.toml");
-    std::fs::write(&config, "sound = true\n").unwrap();
+    fs::write(&config, "sound = true\n").unwrap();
     let context = context(&dir);
     let set = || {
         perform(
@@ -867,7 +857,7 @@ fn a_setting_takes_the_lock_of_the_runtime() {
             &context,
         )
     };
-    let held = crate::atomic::lock(&context.locks, &config).unwrap();
+    let held = atomic::lock(&context.locks, &config).unwrap();
     assert!(
         matches!(
             &set()[..],
@@ -879,13 +869,13 @@ fn a_setting_takes_the_lock_of_the_runtime() {
         "a second zendo holds the lock"
     );
     assert_eq!(
-        std::fs::read_to_string(&config).unwrap(),
+        fs::read_to_string(&config).unwrap(),
         "sound = true\n",
         "the config stays"
     );
     drop(held);
     assert!(matches!(&set()[..], [Msg::ConfigSet { failure: None, .. }]));
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = false\n");
+    assert_eq!(fs::read_to_string(&config).unwrap(), "sound = false\n");
 }
 
 // PROFILE-23, WRITE-17, A3R-60: a setting with the profile file of the run chooses its file and
@@ -896,18 +886,18 @@ fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
     use crate::core::app::Setting;
     let dir = folder("set-profile");
     let config = dir.join("config.toml");
-    let profile = crate::setup::config::layers::profile_file(&config, "work");
-    std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
-    std::fs::write(&config, "sound = true\n").unwrap();
-    std::fs::write(&profile, "music = false\n").unwrap();
+    let profile = layers::profile_file(&config, "work");
+    fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    fs::write(&config, "sound = true\n").unwrap();
+    fs::write(&profile, "music = false\n").unwrap();
     let context = context(&dir);
-    let held = crate::atomic::lock(&context.locks, &profile).unwrap();
-    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
-    std::fs::write(&profile, "mus").unwrap();
+    let held = atomic::lock(&context.locks, &profile).unwrap();
+    fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    fs::write(&profile, "mus").unwrap();
     let set = perform(
         Cmd::SetConfig {
             config: config.clone(),
-            layers: crate::setup::config::layers::Sources::of_profile(Some("work")),
+            layers: layers::Sources::of_profile(Some("work")),
             setting: Setting::Sound(false),
         },
         &context,
@@ -924,12 +914,12 @@ fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
         "the held profile refuses the setting"
     );
     assert_eq!(
-        std::fs::read_to_string(&config).unwrap(),
+        fs::read_to_string(&config).unwrap(),
         "sound = true\n",
         "the config stays"
     );
     assert_eq!(
-        std::fs::read_to_string(&profile).unwrap(),
+        fs::read_to_string(&profile).unwrap(),
         "mus",
         "the profile stays"
     );
@@ -942,14 +932,14 @@ fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
 fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     let dir = folder("settings-reads");
     let (config, keymap) = (dir.join("config.toml"), dir.join("keys.toml"));
-    std::fs::write(
+    fs::write(
         &config,
         format!("keymap = {:?}\n", keymap.display().to_string()),
     )
     .unwrap();
-    std::fs::write(&keymap, "[read]\n").unwrap();
+    fs::write(&keymap, "[read]\n").unwrap();
     let context = context(&dir);
-    let now = crate::atomic::meet_halfway(
+    let now = atomic::meet_halfway(
         &context.locks,
         &keymap,
         Some(b"[read]\nas"),
@@ -963,7 +953,7 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     );
     // The config too: its whole text names the keymap file (A3R-81).
     let named = format!("keymap = {:?}\n", keymap.display().to_string());
-    let now = crate::atomic::meet_halfway(
+    let now = atomic::meet_halfway(
         &context.locks,
         &config,
         Some(b"keym"),
@@ -979,7 +969,7 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
         "keymap = {:?}\ntips = false\n",
         keymap.display().to_string()
     );
-    let tips = crate::atomic::meet_halfway(
+    let tips = atomic::meet_halfway(
         &context.locks,
         &config,
         Some(b"tip"),
@@ -987,7 +977,7 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
         || {
             perform(
                 Cmd::Tips {
-                    ask: crate::core::tips::Cmd::Load(config.clone()),
+                    ask: tips::Cmd::Load(config.clone()),
                     layers: Default::default(),
                 },
                 &context,
@@ -995,10 +985,7 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
         },
     );
     assert!(
-        matches!(
-            &tips[..],
-            [Msg::Tips(crate::core::tips::Msg::Loaded(false))]
-        ),
+        matches!(&tips[..], [Msg::Tips(tips::Msg::Loaded(false))]),
         "the whole config: {tips:?}"
     );
 }
@@ -1010,20 +997,18 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
     let dir = folder("recap-base");
     let answer = one(
         &dir,
-        Cmd::Docs(crate::core::docs::Cmd::Library(
-            crate::core::library::Cmd::WorktreeDiff {
-                root: dir.clone(),
-                wt: "none".into(),
-                base: Some("refs/heads/topic".into()),
-                name: "topic".into(),
-            },
-        )),
+        Cmd::docs(library::Cmd::WorktreeDiff {
+            root: dir.clone(),
+            wt: "none".into(),
+            base: Some("refs/heads/topic".into()),
+            name: "topic".into(),
+        }),
     );
     assert!(
-        matches!(&answer, Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::WorktreeDiff { name, .. })) if name == "topic"),
+        matches!(&answer, Msg::Docs(docs::News::Library(library::News::WorktreeDiff { name, .. })) if name == "topic"),
         "{answer:?}"
     );
-    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    let _ = fs::remove_dir_all(dir.parent().unwrap());
 }
 
 // WORK-15, WORK-17: the delta reads git HEAD with the rules of a base: the answer tells a text, a
@@ -1033,7 +1018,7 @@ fn the_head_of_the_delta_is_read_as_a_base() {
     let dir = folder("delta-head");
     let git = |args: &[&str]| {
         assert!(
-            std::process::Command::new("git")
+            process::Command::new("git")
                 .args(["-c", "user.name=t", "-c", "user.email=t@t"])
                 .args(args)
                 .current_dir(&dir)
@@ -1045,22 +1030,19 @@ fn the_head_of_the_delta_is_read_as_a_base() {
         )
     };
     git(&["init", "-q", "-b", "main"]);
-    std::fs::write(dir.join("a.md"), "# a\n").unwrap();
+    fs::write(dir.join("a.md"), "# a\n").unwrap();
     git(&["add", "-A"]);
     git(&["commit", "-q", "-m", "a"]);
     let read = |rel: &str| {
-        let ticket = crate::core::app::Latest::<()>::default().start().0;
-        let ask = crate::core::work::Cmd::Read {
+        let ticket = app::Latest::<()>::default().start().0;
+        let ask = work::Cmd::Read {
             rel: rel.into(),
             ticket,
             root: dir.clone(),
             rev: None,
         };
-        match one(&dir, Cmd::Docs(crate::core::docs::Cmd::Work(ask))) {
-            Msg::Docs(crate::core::docs::News::Work(crate::core::work::News::Read {
-                read,
-                ..
-            })) => *read,
+        match one(&dir, Cmd::docs(ask)) {
+            Msg::Docs(docs::News::Work(work::News::Read { read, .. })) => *read,
             other => panic!("not the text of a base: {other:?}"),
         }
     };
@@ -1072,26 +1054,22 @@ fn the_head_of_the_delta_is_read_as_a_base() {
         gone.text.is_none() && gone.said.unread.is_some(),
         "a worktree that is gone"
     );
-    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    let _ = fs::remove_dir_all(dir.parent().unwrap());
 }
 
 /// A repository file `text` at `<dir>/main` with the consent of the user, as the layers of a run
 /// with the profile `profile`.
-fn team(
-    dir: &std::path::Path,
-    text: &str,
-    profile: Option<&str>,
-) -> crate::setup::config::layers::Sources {
+fn team(dir: &Path, text: &str, profile: Option<&str>) -> layers::Sources {
     use crate::setup::config::repo_file::{RepoFile, hash};
-    std::fs::create_dir_all(dir.join("main")).unwrap();
-    std::fs::write(dir.join("main/zendo.toml"), text).unwrap();
+    fs::create_dir_all(dir.join("main")).unwrap();
+    fs::write(dir.join("main/zendo.toml"), text).unwrap();
     let repo = RepoFile {
         root: dir.join("main"),
         home: dir.to_path_buf(),
         user: Some("u".into()),
         allowed: vec![hash(text.as_bytes())],
     };
-    crate::setup::config::layers::Sources {
+    layers::Sources {
         profile: profile.map(str::to_string),
         repo: Some(repo),
     }
@@ -1109,9 +1087,9 @@ fn a_change_of_a_team_setting_goes_into_the_overrides() {
     let config = dir.join("config.toml");
     let text = "# the sound of the team\nsound = false\n";
     let layers = team(&dir, text, None);
-    std::fs::write(&config, "# mine\ntips = true\n").unwrap();
+    fs::write(&config, "# mine\ntips = true\n").unwrap();
     let context = context(&dir);
-    let set = |layers: &crate::setup::config::layers::Sources, setting| {
+    let set = |layers: &layers::Sources, setting| {
         perform(
             Cmd::SetConfig {
                 config: config.clone(),
@@ -1125,15 +1103,15 @@ fn a_change_of_a_team_setting_goes_into_the_overrides() {
         &set(&layers, Setting::Sound(true))[..],
         [Msg::ConfigSet { failure: None, .. }]
     ));
-    let over = std::fs::read_to_string(overrides_file(&config)).unwrap();
+    let over = fs::read_to_string(overrides_file(&config)).unwrap();
     assert!(
         over.contains("sound = true") && over.starts_with("# zendo overrides"),
         "a head of its own: {over}"
     );
     let same = || {
         (
-            std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap(),
-            std::fs::read_to_string(&config).unwrap(),
+            fs::read_to_string(dir.join("main/zendo.toml")).unwrap(),
+            fs::read_to_string(&config).unwrap(),
         )
     };
     assert_eq!(
@@ -1142,23 +1120,23 @@ fn a_change_of_a_team_setting_goes_into_the_overrides() {
         "the repository file and the config keep every byte"
     );
     // With the profile `work`: the last overrides file that sets the sound gets the change.
-    std::fs::create_dir_all(dir.join("profiles")).unwrap();
-    std::fs::write(dir.join("profiles/work.toml"), "").unwrap();
-    let work = crate::setup::config::layers::Sources {
+    fs::create_dir_all(dir.join("profiles")).unwrap();
+    fs::write(dir.join("profiles/work.toml"), "").unwrap();
+    let work = layers::Sources {
         profile: Some("work".into()),
         ..layers.clone()
     };
     set(&work, Setting::Sound(false));
     assert!(
-        std::fs::read_to_string(overrides_file(&config))
+        fs::read_to_string(overrides_file(&config))
             .unwrap()
             .contains("sound = false")
             && !profile_overrides_file(&config, "work").exists()
     );
-    std::fs::remove_file(overrides_file(&config)).unwrap();
+    fs::remove_file(overrides_file(&config)).unwrap();
     set(&work, Setting::Sound(true));
     assert!(
-        std::fs::read_to_string(profile_overrides_file(&config, "work"))
+        fs::read_to_string(profile_overrides_file(&config, "work"))
             .unwrap()
             .contains("sound = true")
     );
@@ -1180,17 +1158,13 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     let dir = folder("team-setting-fails");
     let config = dir.join("config.toml");
     let layers = team(&dir, "sound = false\n", None);
-    std::fs::write(&config, "tips = true\n").unwrap();
+    fs::write(&config, "tips = true\n").unwrap();
     let context = context(&dir);
     // The user turns the sound on in the app: off, then on, as the button does.
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
     for _ in 0..2 {
-        crate::core::app::attention::attention_msg(
-            &mut app,
-            &mut cmds,
-            crate::core::attention::Msg::ToggleSound,
-        );
+        app_attention::attention_msg(&mut app, &mut cmds, core_attention::Msg::ToggleSound);
     }
     let setting = cmds.root.iter().rev().find_map(|c| {
         if let Cmd::SetConfig { setting, .. } = c {
@@ -1203,7 +1177,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
         (app.attention.sound(), setting.clone()),
         (true, Some(Setting::Sound(true)))
     );
-    let held = crate::atomic::lock(&context.locks, &overrides_file(&config)).unwrap();
+    let held = atomic::lock(&context.locks, &overrides_file(&config)).unwrap();
     let set = perform(
         Cmd::SetConfig {
             config: config.clone(),
@@ -1225,13 +1199,13 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     assert!(!overrides_file(&config).exists());
     assert_eq!(
         (
-            std::fs::read_to_string(&config).unwrap(),
-            std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()
+            fs::read_to_string(&config).unwrap(),
+            fs::read_to_string(dir.join("main/zendo.toml")).unwrap()
         ),
         ("tips = true\n".into(), "sound = false\n".into())
     );
     for msg in set {
-        crate::core::app::step::update(&mut app, msg, crate::testing::now());
+        step::update(&mut app, msg, testing::now());
     }
     let shown = app.status.view().said.unwrap_or_default();
     assert!(app.attention.sound(), "the sound stays on for the run");
@@ -1249,12 +1223,12 @@ fn a_write_of_the_keys_without_the_layers_fails_and_writes_nothing() {
     let dir = folder("keys-no-layers");
     let config = dir.join("config.toml");
     let key = KeySeq::parse("alt-x").unwrap();
-    let target = crate::core::rekey::KeyTarget {
+    let target = KeyTarget {
         pane: Pane::Read,
         action: "ask",
         key,
     };
-    let ask = crate::core::rekey::Cmd::Write {
+    let ask = rekey::Cmd::Write {
         config,
         target,
         keys: vec![key],
@@ -1262,14 +1236,10 @@ fn a_write_of_the_keys_without_the_layers_fails_and_writes_nothing() {
     };
     let got = perform(Cmd::Rekey { ask, layers: None }, &context(&dir));
     assert!(
-        matches!(&got[..], [Msg::Rekey(crate::core::rekey::Msg::Written { result: Err(e), .. })] if e == "no layers of the run"),
+        matches!(&got[..], [Msg::Rekey(rekey::Msg::Written { result: Err(e), .. })] if e == "no layers of the run"),
         "{got:?}"
     );
-    assert_eq!(
-        std::fs::read_dir(&dir).unwrap().count(),
-        0,
-        "no file is written"
-    );
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "no file is written");
 }
 
 // REPO-3: the keys of an action that the repository file sets go into the overrides file of the run;
@@ -1282,14 +1252,14 @@ fn a_change_of_a_team_key_goes_into_the_overrides() {
     let config = dir.join("config.toml");
     let text = "[keys.read]\nask = [\"alt-a\"]\n";
     let layers = team(&dir, text, None);
-    std::fs::write(&config, "tips = true\n").unwrap();
+    fs::write(&config, "tips = true\n").unwrap();
     let key = KeySeq::parse("alt-x").unwrap();
-    let target = crate::core::rekey::KeyTarget {
+    let target = KeyTarget {
         pane: Pane::Read,
         action: "ask",
         key,
     };
-    let ask = crate::core::rekey::Cmd::Write {
+    let ask = rekey::Cmd::Write {
         config: config.clone(),
         target,
         keys: vec![key],
@@ -1305,22 +1275,19 @@ fn a_change_of_a_team_key_goes_into_the_overrides() {
     assert!(
         matches!(
             &got[..],
-            [Msg::Rekey(crate::core::rekey::Msg::Written {
-                result: Ok(_),
-                ..
-            })]
+            [Msg::Rekey(rekey::Msg::Written { result: Ok(_), .. })]
         ),
         "{got:?}"
     );
-    let over = std::fs::read_to_string(overrides_file(&config)).unwrap();
+    let over = fs::read_to_string(overrides_file(&config)).unwrap();
     assert!(
         over.contains("[keys.read]") && over.contains("alt-x"),
         "{over}"
     );
     assert_eq!(
         (
-            std::fs::read_to_string(&config).unwrap(),
-            std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()
+            fs::read_to_string(&config).unwrap(),
+            fs::read_to_string(dir.join("main/zendo.toml")).unwrap()
         ),
         ("tips = true\n".into(), text.into())
     );
@@ -1335,20 +1302,20 @@ fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
     use crate::setup::config::repo_file::overrides_file;
     let dir = folder("team-keymap");
     let config = dir.join("config.toml");
-    std::fs::write(dir.join("team.toml"), "[read]\nask = [\"alt-a\"]\n").unwrap();
+    fs::write(dir.join("team.toml"), "[read]\nask = [\"alt-a\"]\n").unwrap();
     let layers = team(
         &dir,
         &format!("keymap = \"{}\"\n", dir.join("team.toml").display()),
         None,
     );
-    std::fs::write(&config, "tips = true\n").unwrap();
+    fs::write(&config, "tips = true\n").unwrap();
     let key = KeySeq::parse("alt-x").unwrap();
-    let target = crate::core::rekey::KeyTarget {
+    let target = KeyTarget {
         pane: Pane::Read,
         action: "ask",
         key,
     };
-    let ask = crate::core::rekey::Cmd::Write {
+    let ask = rekey::Cmd::Write {
         config: config.clone(),
         target,
         keys: vec![key],
@@ -1364,22 +1331,19 @@ fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
     assert!(
         matches!(
             &got[..],
-            [Msg::Rekey(crate::core::rekey::Msg::Written {
-                result: Ok(_),
-                ..
-            })]
+            [Msg::Rekey(rekey::Msg::Written { result: Ok(_), .. })]
         ),
         "{got:?}"
     );
-    let over = std::fs::read_to_string(overrides_file(&config)).unwrap_or_default();
+    let over = fs::read_to_string(overrides_file(&config)).unwrap_or_default();
     assert!(
         over.contains("[keys.read]") && over.contains("alt-x"),
         "{over}"
     );
     assert_eq!(
         (
-            std::fs::read_to_string(&config).unwrap(),
-            std::fs::read_to_string(dir.join("team.toml")).unwrap()
+            fs::read_to_string(&config).unwrap(),
+            fs::read_to_string(dir.join("team.toml")).unwrap()
         ),
         ("tips = true\n".into(), "[read]\nask = [\"alt-a\"]\n".into())
     );
@@ -1394,10 +1358,10 @@ fn a_key_under_a_later_keymap_goes_into_the_overrides_file_of_the_run() {
     use crate::setup::config::repo_file::profile_overrides_file;
     let dir = folder("later-keymap");
     let config = dir.join("config.toml");
-    std::fs::write(&config, "tips = true\n").unwrap();
-    std::fs::create_dir_all(dir.join("profiles")).unwrap();
-    std::fs::write(dir.join("profiles/work.toml"), "width = 90\n").unwrap();
-    std::fs::write(
+    fs::write(&config, "tips = true\n").unwrap();
+    fs::create_dir_all(dir.join("profiles")).unwrap();
+    fs::write(dir.join("profiles/work.toml"), "width = 90\n").unwrap();
+    fs::write(
         dir.join("config.overrides.toml"),
         format!("keymap = \"{}\"\n", dir.join("team.toml").display()),
     )
@@ -1427,12 +1391,7 @@ fn no_config_file_has_no_overrides_file() {
     use crate::core::app::Setting;
     let dir = folder("team-no-config");
     let layers = team(&dir, "sound = false\n", None);
-    let file = crate::setup::config::layers::file_for_in(
-        &context(&dir).locks,
-        std::path::Path::new(""),
-        &layers,
-        "sound",
-    );
+    let file = layers::file_for_in(&context(&dir).locks, Path::new(""), &layers, "sound");
     assert_eq!(file, PathBuf::new());
     let set = perform(
         Cmd::SetConfig {
@@ -1466,7 +1425,7 @@ fn a_decline_keeps_the_declined_extensions_of_the_run() {
     let config = dir.join("config.toml");
     let team_text = "[highlight]\nlanguages = [\"rust\"]\n";
     let layers = team(&dir, team_text, None);
-    std::fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
+    fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
     let set = perform(
         Cmd::SetConfig {
             config: config.clone(),
@@ -1479,7 +1438,7 @@ fn a_decline_keeps_the_declined_extensions_of_the_run() {
         matches!(&set[..], [Msg::ConfigSet { failure: None, .. }]),
         "{set:?}"
     );
-    let over: toml::Table = std::fs::read_to_string(overrides_file(&config))
+    let over: toml::Table = fs::read_to_string(overrides_file(&config))
         .unwrap()
         .parse()
         .unwrap();
@@ -1494,8 +1453,8 @@ fn a_decline_keeps_the_declined_extensions_of_the_run() {
     );
     assert_eq!(
         (
-            std::fs::read_to_string(&config).unwrap(),
-            std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()
+            fs::read_to_string(&config).unwrap(),
+            fs::read_to_string(dir.join("main/zendo.toml")).unwrap()
         ),
         (
             "[highlight]\ndeclined = [\"foo\"]\n".into(),
@@ -1513,7 +1472,7 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
     use crate::setup::config::repo_file::overrides_file;
     let dir = folder("team-highlight-file");
     let config = dir.join("config.toml");
-    std::fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
+    fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
     for (team_text, file) in [
         (
             "[highlight]\nlanguages = [\"rust\"]\n",
@@ -1543,20 +1502,18 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
     // editor is. The message of an annotation has no source yet, and no answer (DOC-23).
     use crate::core::editor::{Cmd as EditorCmd, News};
     let answer = perform(
-        Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Spare {
-            bytes: 64,
-        })),
+        Cmd::docs(EditorCmd::Spare { bytes: 64 }),
         &Context::default(),
     );
     assert!(
-        matches!(&answer[..], [Msg::Docs(crate::core::docs::News::Editor(News::Spare(room)))] if room.capacity() >= 64),
+        matches!(&answer[..], [Msg::Docs(docs::News::Editor(News::Spare(room)))] if room.capacity() >= 64),
         "{answer:?}"
     );
     let click = perform(
-        Cmd::Docs(crate::core::docs::Cmd::Editor(EditorCmd::Annotation {
+        Cmd::docs(EditorCmd::Annotation {
             path: "/r/a.rs".into(),
             click: 7,
-        })),
+        }),
         &Context::default(),
     );
     assert!(click.is_empty(), "{click:?}");

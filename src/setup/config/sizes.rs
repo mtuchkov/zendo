@@ -3,6 +3,8 @@
 //! a text can go over several lines.
 
 use super::scan::{end_of, ends, ends_well, run};
+#[cfg(test)]
+use std::cell;
 
 /// The steps that zendo takes at most to size the settings of one file: only a file with very many
 /// typos takes more, and then a setting over several lines after them is read as a typo.
@@ -12,7 +14,7 @@ const STEPS: usize = 4_000_000;
 thread_local! {
     /// The steps that the sizes of the files took on this thread: a test counts the work of a
     /// file with many typos in place of its time.
-    pub(super) static STEPS_TAKEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(super) static STEPS_TAKEN: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// What the code of a line, from a char of it, does: the change of the lists and of the tables in

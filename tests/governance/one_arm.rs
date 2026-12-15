@@ -22,6 +22,8 @@ use std::collections::BTreeMap;
 
 use syn::spanned::Spanned;
 use syn::visit::Visit;
+use std::fs;
+use syn::visit;
 
 #[path = "one_arm/reading.rs"]
 mod reading;
@@ -96,20 +98,20 @@ impl<'ast> Visit<'ast> for Reader<'_> {
             self.seen.push(function.clone());
         }
         self.within.push(function);
-        syn::visit::visit_item_fn(self, item);
+        visit::visit_item_fn(self, item);
         self.within.pop();
     }
 
     fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
         // A method is no function of the chain, also with the name of one.
         self.within.push(format!("method {}", item.sig.ident));
-        syn::visit::visit_impl_item_fn(self, item);
+        visit::visit_impl_item_fn(self, item);
         self.within.pop();
     }
 
     fn visit_arm(&mut self, arm: &'ast syn::Arm) {
         self.arm(arm);
-        syn::visit::visit_arm(self, arm);
+        visit::visit_arm(self, arm);
     }
 }
 
@@ -193,7 +195,7 @@ fn faults(enum_source: &str, name: &str, chain_source: &str, chain: &[&str]) -> 
 // with no guard (issue #186).
 #[test]
 fn each_msg_and_each_cmd_has_exactly_one_arm() {
-    let read = |path: &str| std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let read = |path: &str| fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let found: Vec<String> = CHECKS
         .iter()
         .flat_map(|c| match faults(&read(c.enum_file), c.name, &read(c.file), c.functions) {

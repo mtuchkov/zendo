@@ -4,10 +4,12 @@
 use crate::core::shared::{FileOp, Other, Place, Refusal, Ticket, Visible, Wrap};
 use crate::docs::disk::{Look, Seen, StructureNow};
 use crate::docs::notes::Note;
+use crate::keys::QuestionAct;
+use crate::text::markdown;
 use crate::text::shared::Shared;
 use ratatui::crossterm::event::KeyEvent;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A message of the library.
 #[derive(Clone, Debug)]
@@ -37,7 +39,7 @@ pub enum Msg {
     /// repository `root`.
     Prompt {
         key: KeyEvent,
-        act: Option<crate::keys::QuestionAct>,
+        act: Option<QuestionAct>,
         root: PathBuf,
     },
     /// A key, with its action of `[textbox]` or none for typing, or a paste, in the name or the
@@ -281,7 +283,7 @@ pub enum Cmd {
 impl Cmd {
     /// The open of `path` shows the part `visible` of the screen: the place of the open came after
     /// its command (DOC-9).
-    pub fn see_from(&mut self, opening: &std::path::Path, now: Visible) {
+    pub fn see_from(&mut self, opening: &Path, now: Visible) {
         if let Cmd::OpenDocument { path, visible, .. } = self
             && path == opening
         {
@@ -369,7 +371,7 @@ pub enum News {
         ticket: u64,
         path: PathBuf,
         read: Option<Box<Note>>,
-        kept: Option<Box<crate::text::markdown::Kept>>,
+        kept: Option<Box<markdown::Kept>>,
         refused: Option<String>,
     },
     /// The answer of the open `ticket` of `path`, a file longer than `budget`: it opens from the

@@ -1,11 +1,16 @@
 //! The document of the session (docs/zendo/files/files-worktree-note.md): the note pane shows, and a
 //! question names, the version of the open document in the checkout of the active agent session;
 //! `m` and `u` held in read mode show the version of `main` and of the main checkout on disk.
-use super::*;
+use super::{App, Cmd, Commands, Instant, KeyEvent, Mode, Path, PathBuf, Place, Ticket, Why};
 use crate::docs::tree::worktree;
 use crate::setup::state::LastDoc;
 
+use crate::core::app::{cmd, files, fit, info, library, note_tabs};
+use crate::core::shared;
 pub use crate::core::shared::Other;
+use crate::docs::disk;
+use crate::keys::ReadAct;
+use ratatui::crossterm::event::KeyEventKind;
 
 /// The path of a file of the repo without its worktree: `.worktrees/1/docs/a.md` → `docs/a.md`.
 /// None outside the repo, also for a path that goes out of it through `..`.
@@ -61,7 +66,7 @@ pub fn new_note_path(app: &App, title: &str) -> PathBuf {
 /// note whose move waits for its answer is taken too: the runtime still sends its writes to the
 /// moved note (S76-30).
 pub(crate) fn name_known(app: &App, path: &Path) -> bool {
-    let (rel, state) = (crate::core::app::info::rel(app, path), &app.state);
+    let (rel, state) = (info::rel(app, path), &app.state);
     app.docs.moves_from(path)
         || app.docs.logs().get(&rel).is_some()
         || state.files.contains_key(&rel)
@@ -86,7 +91,7 @@ pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
         .map(|p| session_path(app, p))
         .filter(|p| !app.docs.shows(p))
     {
-        crate::core::app::files::open_file(app, cmds, p);
+        files::open_file(app, cmds, p);
     }
 }
 
@@ -98,10 +103,10 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     };
     // The open that waits is dropped too: the session shows its own document (DOC-12).
     if !app.docs.shows(&p) {
-        crate::core::app::files::open_file(app, cmds, p);
+        files::open_file(app, cmds, p);
     }
     if app.docs.writer().mode() == Mode::Read {
-        crate::core::app::files::when_open(
+        files::when_open(
             app,
             cmds,
             Place::At {
@@ -151,7 +156,7 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
         (last.scroll, last.row, last.col, last.text) = (scroll, row, col, text);
     }
     if new {
-        crate::core::app::cmd::save_state(app, cmds);
+        cmd::save_state(app, cmds);
     }
 }
 
@@ -176,8 +181,8 @@ pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
         .session_docs
         .iter_mut()
         .filter(|(session, _)| sessions.contains(session));
-    docs.for_each(|(_, d)| d.path = crate::core::shared::renamed(&d.path, &old, &new));
-    crate::core::app::note_tabs::rename_tabs(app, old, new, sessions);
+    docs.for_each(|(_, d)| d.path = shared::renamed(&d.path, &old, &new));
+    note_tabs::rename_tabs(app, old, new, sessions);
 }
 
 /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
@@ -189,13 +194,13 @@ pub(crate) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
         .library_view()
         .current
         .and_then(|p| doc_rel(app, p));
-    let Some(ticket) = crate::core::app::library::peek_hold(app, cmds, other, doc.is_some()) else {
+    let Some(ticket) = library::peek_hold(app, cmds, other, doc.is_some()) else {
         return;
     };
     let Some(doc) = doc else { return };
     let source = match other {
-        Other::Disk => crate::docs::disk::Source::File(app.cfg.root.join(&doc)),
-        Other::Main => crate::docs::disk::Source::Main {
+        Other::Disk => disk::Source::File(app.cfg.root.join(&doc)),
+        Other::Main => disk::Source::Main {
             root: app.cfg.root.clone(),
             doc,
         },
@@ -220,7 +225,7 @@ pub(crate) fn peeked(
         .library_view()
         .current
         .and_then(|p| doc_rel(app, p));
-    crate::core::app::library::peek_read(app, cmds, (ticket, other), (doc, text));
+    library::peek_read(app, cmds, (ticket, other), (doc, text));
 }
 
 /// `peek_key`; a key that ended a peek has the rows of the version that shows again in the model
@@ -231,7 +236,7 @@ pub(crate) fn peek_key_fit(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> 
         return true;
     }
     if ended {
-        crate::core::app::fit::fit(app, cmds);
+        fit::fit(app, cmds);
     }
     false
 }
@@ -239,12 +244,12 @@ pub(crate) fn peek_key_fit(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> 
 /// A key event while `m` or `u` is held: its release or another key ends the hold. True when
 /// the event is done with, and true when the hold ended (`Out::PeekEnded`).
 fn peek_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> (bool, bool) {
-    let up = k.kind == ratatui::crossterm::event::KeyEventKind::Release;
+    let up = k.kind == KeyEventKind::Release;
     let held = matches!(
-        app.keys.get::<crate::keys::ReadAct>(k),
-        Some(crate::keys::ReadAct::PeekMain | crate::keys::ReadAct::PeekDisk)
+        app.keys.get::<ReadAct>(k),
+        Some(ReadAct::PeekMain | ReadAct::PeekDisk)
     );
-    let ended = crate::core::app::library::peek_key(app, cmds, up, held);
+    let ended = library::peek_key(app, cmds, up, held);
     (up, ended)
 }
 
@@ -255,13 +260,13 @@ pub(crate) fn peek_ends_at(app: &App) -> Option<Instant> {
 
 /// No auto-repeat of the held key came for a while: it is up (FILES-46).
 pub(crate) fn peek_tick(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::library::peek_tick(app, cmds);
+    library::peek_tick(app, cmds);
 }
 
 /// The last document of the active session in its checkout, while it exists there (FILES-51).
 fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
     // The active tab holds what the note pane showed last (TABS-3, TABS-4).
-    let tab = crate::core::app::note_tabs::tabs(app).and_then(|t| t.active());
+    let tab = note_tabs::tabs(app).and_then(|t| t.active());
     let last = tab.or_else(|| app.state.session_docs.get(&app.state.session))?;
     let p = session_path(app, &app.cfg.root.join(&last.path));
     app.docs.is_there(&p).then(|| (p, last.clone()))

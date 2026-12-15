@@ -3,6 +3,8 @@
 //! its request, and the ticket of the request that a new one replaces or that ends with no answer.
 //! The kind of the field and the ticket name the task: the tickets of two fields can be equal.
 use super::{Cmd, Ticket, Why};
+use crate::core::docs::large;
+use crate::core::link_open;
 
 /// The field whose request a task answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -24,7 +26,7 @@ pub enum Task {
     /// The file of a step that a click opens (INTER-9).
     Step,
     /// The scan or a read of a window of the large document `0` (A6b draft).
-    Large(u64, crate::core::docs::large::Part),
+    Large(u64, large::Part),
     /// Whose files the tabs of an agent session show: each session has its own tickets.
     TabsWhose(usize),
 }
@@ -44,8 +46,7 @@ impl Cmd {
                 ..
             } => Some((Task::Step, *ticket)),
             Cmd::LinkOpen(
-                crate::core::link_open::Cmd::Find { ticket, .. }
-                | crate::core::link_open::Cmd::Comments { ticket, .. },
+                link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
             ) => Some((Task::Link, *ticket)),
             Cmd::OpenChip {
                 session, ticket, ..

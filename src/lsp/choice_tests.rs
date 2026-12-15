@@ -1,4 +1,4 @@
-use super::*;
+use super::{Choice, Language, Listed, Path, PathBuf};
 use crate::lsp::entry::{Entry, languages};
 use std::collections::BTreeMap;
 

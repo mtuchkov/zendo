@@ -4,9 +4,11 @@
 //! is no state of the application: the same input gives the same result with it and without it.
 use std::any::Any;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
+use crate::docs::notes;
+use std::{cell, mem};
 
 /// The results that one generation holds; an older generation goes when the new one is full.
 const GENERATION: usize = 2048;
@@ -32,7 +34,7 @@ struct Memo {
     /// The weight of the new generation.
     weight: usize,
     /// The last heavy results, the newest last.
-    heavy: std::collections::VecDeque<(Key, Rc<dyn Any>)>,
+    heavy: VecDeque<(Key, Rc<dyn Any>)>,
 }
 
 impl Memo {
@@ -63,7 +65,7 @@ impl Memo {
         }
         let full = self.new.len() >= GENERATION || self.weight + entry.1 > WEIGHT;
         if full && !self.new.is_empty() {
-            self.old = std::mem::take(&mut self.new);
+            self.old = mem::take(&mut self.new);
             self.weight = 0;
         }
         self.weight += entry.1;
@@ -116,9 +118,9 @@ pub(crate) fn memo_weighed<V: 'static>(kind: &'static str, stamp: u64, make: imp
 
 thread_local! {
     /// The lines of the editors that a hash read on this thread.
-    static LINES_HASHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LINES_HASHED: cell::Cell<usize> = const { cell::Cell::new(0) };
     /// The bytes of text that the hashes of `stamp` read on this thread.
-    static BYTES_HASHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static BYTES_HASHED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The hash of the lines of an editor, as `stamp`: each hash of the lines of an editor goes
@@ -143,7 +145,7 @@ pub fn bytes_hashed() -> usize {
 /// The stamp of the text of `note`: its hash; while the runtime makes the hash, the place of the
 /// text with its length, the path and the time of the note, which name one text while it lives
 /// (BUDGET-1).
-pub(crate) fn text_stamp(note: &crate::docs::notes::Note) -> u64 {
+pub(crate) fn text_stamp(note: &notes::Note) -> u64 {
     match note.text_hash() {
         Some(hash) => stamp(hash),
         None => stamp((&note.path, note.modified, note.shared_body().place(), note.body().len())),

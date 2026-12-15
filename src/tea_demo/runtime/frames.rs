@@ -11,6 +11,7 @@ use ratatui::buffer::Buffer;
 use serde_json::json;
 
 use super::telemetry::Telemetry;
+use std::thread;
 
 /// A write of a frame slower than this is a record of its own (FRAME-8).
 const SLOW_WRITE: Duration = Duration::from_millis(100);
@@ -64,7 +65,7 @@ impl<B: Backend + Send + 'static> Writer<B> {
     pub fn spawn(mut terminal: Terminal<B>, telemetry: Telemetry) -> Self {
         let slot = Arc::new(Slot::default());
         let from = Arc::clone(&slot);
-        let thread = std::thread::spawn(move || {
+        let thread = thread::spawn(move || {
             while let Some(frame) = from.take() {
                 let started = Instant::now();
                 write(&mut terminal, frame.buffer);

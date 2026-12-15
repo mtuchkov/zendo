@@ -5,13 +5,18 @@
 //! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,
 //! SUB-10). The runtime keeps the sources (SUB-8).
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
 use crate::docs::disk::{Look, Seen};
 use crate::docs::tree::{Scan, Scanned};
+use crate::procs;
+use crate::core::{agent, background, board_link, library, status, tree};
+use std::{process, thread};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
 pub(super) type Watched<T> = Arc<Mutex<Option<T>>>;
@@ -29,14 +34,14 @@ pub trait Ptys {
 /// The sources of the screens that run: one for each `Sub::Pty` of the model.
 #[derive(Default)]
 pub struct PtySubs {
-    on: std::collections::BTreeSet<usize>,
+    on: BTreeSet<usize>,
 }
 
 impl PtySubs {
     /// Start the source of each new subscription, stop the one of each subscription that is
     /// gone, and do not touch the others (SUB-2, SUB-4).
     pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
-        let now: std::collections::BTreeSet<usize> = wanted.iter().filter_map(|sub| if let Sub::Pty(n) = sub { Some(*n) } else { None }).collect();
+        let now: BTreeSet<usize> = wanted.iter().filter_map(|sub| if let Sub::Pty(n) = sub { Some(*n) } else { None }).collect();
         self.on.difference(&now).for_each(|n| ptys.stop(*n));
         now.difference(&self.on).for_each(|n| ptys.start(*n));
         self.on = now;
@@ -62,7 +67,7 @@ pub struct Sources {
     procs: Option<Watched<Vec<u32>>>,
     board: Option<Watched<BoardWatch>>,
     tree: Option<Watched<Scan>>,
-    syntaxes: Option<Watched<std::path::PathBuf>>,
+    syntaxes: Option<Watched<PathBuf>>,
     told_tree: ToldTree,
     /// The source of the tree walks this often without a watch.
     tree_every: Duration,
@@ -88,7 +93,7 @@ impl Sources {
     pub fn look_now(&self, look: Look) {
         let (told, sink, does) = (Arc::clone(&self.told), self.sink.clone(), self.look);
         // A panic of the look comes to the core as the failure of its command (FAIL-1).
-        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LookAtDisk(look.clone()))), || tell_disk(&told, &sink, (&look, does), true)));
+        thread::spawn(move || super::guard::caught(&sink, &Cmd::docs(library::Cmd::LookAtDisk(look.clone())), || tell_disk(&told, &sink, (&look, does), true)));
     }
 
     /// A scan of the tree that the core asked for: its fact is in the sequence of the source of
@@ -96,7 +101,7 @@ impl Sources {
     /// thread of its own.
     pub fn scan_now(&self, scan: Scan) {
         let (told, sink) = (Arc::clone(&self.told_tree), self.sink.clone());
-        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::ScanTree(scan.clone()))), || tell_tree(&told, &sink, scan.clone(), true)));
+        thread::spawn(move || super::guard::caught(&sink, &Cmd::docs(tree::Cmd::ScanTree(scan.clone())), || tell_tree(&told, &sink, scan.clone(), true)));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
@@ -130,7 +135,7 @@ fn follow<T: Clone + PartialEq + Send + 'static>(source: &mut Option<Watched<T>>
         (None, Some(now)) => {
             let watched: Watched<T> = Arc::new(Mutex::new(Some(now)));
             let (theirs, sink) = (Arc::clone(&watched), sink.clone());
-            std::thread::spawn(move || run(theirs, sink));
+            thread::spawn(move || run(theirs, sink));
             *source = Some(watched);
         }
         (Some(watched), None) => {
@@ -157,7 +162,7 @@ fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&T
         folders.follow(&super::folder_watch::folders_of(&look.notes, look.open.as_deref()));
         // A watch that does not start is told once; the look goes on (FAIL-1, S75-7).
         if let Some(why) = folders.failure() {
-            let _ = sink.send(Msg::Status(crate::core::status::Msg::WatchFailed(why)));
+            let _ = sink.send(Msg::Status(status::Msg::WatchFailed(why)));
         }
         tell_disk(told, &sink, (&look, does), false);
         folders.wait(every);
@@ -170,7 +175,7 @@ fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(
     let seen = does(look);
     if always || last.as_ref() != Some(&seen) {
         *last = Some(seen.clone());
-        let _ = sink.send(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen(Box::new(seen)))));
+        let _ = sink.send(Msg::docs(library::News::Seen(Box::new(seen))));
     }
 }
 
@@ -193,7 +198,7 @@ pub(super) fn tell_found<T>(told: &ToldTree, sink: &UnboundedSender<Msg>, always
     let (found, more) = find();
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());
-        let _ = sink.send(Msg::Docs(crate::core::docs::News::Tree(crate::core::tree::News::Scanned(Box::new(found.with_made())))));
+        let _ = sink.send(Msg::docs(tree::News::Scanned(Box::new(found.with_made()))));
     }
     more
 }
@@ -203,7 +208,7 @@ pub(super) fn tell_found<T>(told: &ToldTree, sink: &UnboundedSender<Msg>, always
 /// new shell is the command that it runs (BG-1).
 fn watch_procs(groups: Watched<Vec<u32>>, sink: UnboundedSender<Msg>) {
     loop {
-        std::thread::sleep(EVERY);
+        thread::sleep(EVERY);
         let Some(groups) = watched(&groups).filter(|_| !sink.is_closed()) else { return };
         let _ = sink.send(scan(&groups));
     }
@@ -213,7 +218,7 @@ fn watch_procs(groups: Watched<Vec<u32>>, sink: UnboundedSender<Msg>) {
 fn watch_board(watch: Watched<BoardWatch>, sink: UnboundedSender<Msg>) {
     let mut eye = BoardEye::default();
     loop {
-        std::thread::sleep(Duration::from_millis(250));
+        thread::sleep(Duration::from_millis(250));
         let Some(watch) = watched(&watch).filter(|_| !sink.is_closed()) else { return };
         if let Some(msg) = eye.look(&watch) {
             let _ = sink.send(msg);
@@ -226,7 +231,7 @@ fn watch_board(watch: Watched<BoardWatch>, sink: UnboundedSender<Msg>) {
 #[derive(Default)]
 pub struct BoardEye {
     seen: Option<((u64, u64), Vec<String>)>,
-    beat: Option<std::time::Instant>,
+    beat: Option<Instant>,
 }
 
 impl BoardEye {
@@ -236,22 +241,22 @@ impl BoardEye {
         use crate::board::{Beat, Journal, now_ms, proc_alive};
         let journal = Journal::at(&watch.dir);
         if self.beat.is_none_or(|at| at.elapsed() >= EVERY) {
-            self.beat = Some(std::time::Instant::now());
-            let _ = journal.beat(&Beat { pid: std::process::id(), repo: watch.repo.clone(), at: now_ms(), sessions: watch.sessions.clone() });
+            self.beat = Some(Instant::now());
+            let _ = journal.beat(&Beat { pid: process::id(), repo: watch.repo.clone(), at: now_ms(), sessions: watch.sessions.clone() });
         }
         let alive: Vec<String> = watch.posts.iter().filter(|(_, pid, start)| proc_alive(*pid, *start)).map(|(id, ..)| id.clone()).collect();
         let now = (journal.stamp(), alive.clone());
         (self.seen.as_ref() != Some(&now)).then(|| {
             self.seen = Some(now);
-            Msg::AgentGroup(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive)))
+            Msg::AgentGroup(agent::Msg::Board(board_link::Msg::Stirred(alive)))
         })
     }
 }
 
 /// One scan of the process tree, with the groups of `groups` that are still there.
 pub fn scan(groups: &[u32]) -> Msg {
-    let exist = groups.iter().copied().filter(|pgid| crate::procs::group_exists(*pgid)).collect();
-    Msg::Background(crate::core::background::Msg::Procs { me: std::process::id(), procs: crate::procs::list(), exist })
+    let exist = groups.iter().copied().filter(|pgid| procs::group_exists(*pgid)).collect();
+    Msg::Background(background::Msg::Procs { me: process::id(), procs: procs::list(), exist })
 }
 
 #[cfg(test)]

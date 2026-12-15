@@ -1,4 +1,5 @@
-use super::*;
+use super::{Hue, Ink, Tag, compute, rows};
+use crate::text::ink;
 
 #[test]
 fn counts_and_numbers() {
@@ -42,7 +43,7 @@ fn rows_fill_the_width() {
 fn the_changed_words_have_the_stronger_background() {
     let d = compute("same\nthe relay shall publish each row\n", "same\nthe relay shall publish each log row\n", 1);
     let rows = rows(&d, 60);
-    let ink_of = |row: &crate::text::ink::Row, word: &str| {
+    let ink_of = |row: &ink::Row, word: &str| {
         let at = row.text.chars().collect::<String>().find(word).map(|b| row.text[..b].chars().count()).expect("the word");
         row.inks.iter().find(|r| r.0 <= at && at < r.1).map(|r| r.2).expect("an ink")
     };

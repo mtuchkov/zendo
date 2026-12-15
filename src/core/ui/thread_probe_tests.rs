@@ -1,9 +1,16 @@
 //! A probe of the work of the chat pane with a long transcript: 5,000 items, about 5 MB (BUDGET-1,
 //! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
 //! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
-use crate::core::app::{App, At, Item, Msg, ToolUse};
+use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, step};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+use crate::{agent, testing};
+use crate::core::{app, editor, transcript, ui};
+use crate::core::app::new::tests;
+use crate::core::shared::items;
+use crate::core::transcript::laid;
+use crate::text::decor::Decor;
+use ratatui::backend::TestBackend;
 
 /// A message of the agent of about 1.9 KB: a heading, a paragraph, a list, a code fence, a table.
 pub(super) fn agent_text(i: usize) -> String {
@@ -29,11 +36,11 @@ pub(super) fn tools(i: usize, now: Instant) -> Item {
         id: format!("t{i}-{k}"),
         title: format!("Read src/core/part_{i}_{k}.rs"),
         kind: kind.into(),
-        state: crate::agent::ToolState::Done,
-        info: crate::agent::ToolInfo { place: Some(format!("src/core/part_{i}_{k}.rs")), input: Some("cargo test".into()), output: vec!["ok".into(); 4], ..Default::default() },
+        state: agent::ToolState::Done,
+        info: agent::ToolInfo { place: Some(format!("src/core/part_{i}_{k}.rs")), input: Some("cargo test".into()), output: vec!["ok".into(); 4], ..Default::default() },
         ..Default::default()
     };
-    Item::Tools { uses: vec![tool(0, "read"), tool(1, "search"), tool(2, "execute")], started: now, took: Some(std::time::Duration::from_secs(3)) }
+    Item::Tools { uses: vec![tool(0, "read"), tool(1, "search"), tool(2, "execute")], started: now, took: Some(Duration::from_secs(3)) }
 }
 
 /// The item `i` of a long transcript: a question, a run of tools, and two messages of the agent.
@@ -47,11 +54,11 @@ pub(super) fn item(i: usize, now: Instant) -> Item {
 
 /// A model of 160 × 48 with the chat open and its input focused.
 pub(super) fn chat_app() -> (App, At) {
-    let mut app = crate::core::app::new::tests::app();
-    let at = crate::testing::now();
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 48 }, at);
-    crate::core::app::step::run(&mut app, crate::core::app::chat::toggle_chat);
-    app.focus = crate::core::app::Focus::Claude;
+    let mut app = tests::app();
+    let at = testing::now();
+    step::update(&mut app, Msg::Resize { width: 160, height: 48 }, at);
+    step::run(&mut app, chat::toggle_chat);
+    app.focus = Focus::Claude;
     (app, at)
 }
 
@@ -59,11 +66,11 @@ pub(super) fn chat_app() -> (App, At) {
 /// agent before it.
 pub(super) fn long_app(n: usize) -> (App, At) {
     let (mut app, at) = chat_app();
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     let th = app.agent.threads_mut().entry_in_test(&key);
     (0..n.saturating_sub(2)).for_each(|i| th.push(item(i, at.instant), at.instant));
-    let q = crate::agent::Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
-    th.push(Item::Question(Box::new(crate::core::app::Ask::new(1, vec![q]))), at.instant);
+    let q = agent::Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
+    th.push(Item::Question(Box::new(app::Ask::new(1, vec![q]))), at.instant);
     th.push(Item::Agent(agent_text(n)), at.instant);
     (app, at)
 }
@@ -82,46 +89,46 @@ pub(super) struct Work {
 }
 
 /// The work of the model of the thread of the chat of `app` so far.
-fn laid_work(app: &App) -> crate::core::transcript::laid::Work {
-    app.agent.threads().get(&crate::core::app::info::key(app)).map(|t| t.laid().work()).unwrap_or_default()
+fn laid_work(app: &App) -> laid::Work {
+    app.agent.threads().get(&info::key(app)).map(|t| t.laid().work()).unwrap_or_default()
 }
 
 pub(super) fn measure(app: &mut App, f: impl FnOnce(&mut App)) -> Work {
-    let (before, bytes, walked) = (laid_work(app), crate::core::ui::bytes_hashed(), crate::core::shared::items::items_walked());
+    let (before, bytes, walked) = (laid_work(app), ui::bytes_hashed(), items::items_walked());
     let t0 = Instant::now();
     f(app);
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
     let after = laid_work(app);
-    Work { ms, laid: after.laid - before.laid, counted: after.counted - before.counted, visited: after.visited - before.visited, bytes: crate::core::ui::bytes_hashed() - bytes, walked: crate::core::shared::items::items_walked() - walked }
+    Work { ms, laid: after.laid - before.laid, counted: after.counted - before.counted, visited: after.visited - before.visited, bytes: ui::bytes_hashed() - bytes, walked: items::items_walked() - walked }
 }
 
 /// A draw after messages, as the loop draws: the message of the frame first.
-pub(super) fn frame_draw(term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, app: &mut App, at: At) {
-    crate::core::app::step::update(app, Msg::Frame, at);
+pub(super) fn frame_draw(term: &mut ratatui::Terminal<TestBackend>, app: &mut App, at: At) {
+    step::update(app, Msg::Frame, at);
     draw(term, app, at);
 }
 
-pub(super) fn draw(term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, app: &App, at: At) {
-    term.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).expect("a draw");
+pub(super) fn draw(term: &mut ratatui::Terminal<TestBackend>, app: &App, at: At) {
+    term.draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none()))).expect("a draw");
 }
 
 fn key(app: &mut App, code: KeyCode, at: At) {
-    crate::core::app::step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
+    step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
 }
 
 /// The rows that the items of the thread of the chat hold in its model.
 fn held(app: &App) -> usize {
-    app.agent.threads().get(&crate::core::app::info::key(app)).map_or(0, |t| t.laid().held())
+    app.agent.threads().get(&info::key(app)).map_or(0, |t| t.laid().held())
 }
 
 /// A message of the agent of about 110 KB at the end of a thread of 100 items, drawn once.
-fn long_message() -> (App, At, ratatui::Terminal<ratatui::backend::TestBackend>) {
+fn long_message() -> (App, At, ratatui::Terminal<TestBackend>) {
     let (mut app, at) = long_app(100);
-    let k = crate::core::app::info::key(&app);
+    let k = info::key(&app);
     let big: String = (0..60).map(agent_text).collect::<Vec<_>>().join("\n");
     app.agent.threads_mut().entry_in_test(&k).push(Item::Agent(big), at.instant);
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
-    crate::core::app::step::update(&mut app, Msg::Tick, at);
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    step::update(&mut app, Msg::Tick, at);
     draw(&mut term, &app, at);
     (app, at, term)
 }
@@ -129,10 +136,10 @@ fn long_message() -> (App, At, ratatui::Terminal<ratatui::backend::TestBackend>)
 /// Ten streamed chunks into a last message of the agent of about 110 KB, each with its draw.
 fn stream_into_a_long_message() -> Work {
     let (mut app, at, mut term) = long_message();
-    let k = crate::core::app::info::key(&app);
+    let k = info::key(&app);
     measure(&mut app, |app| {
         for c in 0..10 {
-            crate::core::app::step::update(app, Msg::Agent(crate::agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
+            step::update(app, Msg::Agent(agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
             frame_draw(&mut term, app, at);
         }
     })
@@ -142,10 +149,10 @@ fn stream_into_a_long_message() -> Work {
 /// takes the results that wait before it draws.
 fn burst_into_a_long_message() -> Work {
     let (mut app, at, mut term) = long_message();
-    let k = crate::core::app::info::key(&app);
+    let k = info::key(&app);
     measure(&mut app, |app| {
         for c in 0..100 {
-            crate::core::app::step::update(app, Msg::Agent(crate::agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
+            step::update(app, Msg::Agent(agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
         }
         frame_draw(&mut term, app, at);
     })
@@ -155,13 +162,13 @@ fn burst_into_a_long_message() -> Work {
 /// the work of all of it, and the longest batch with its draw in milliseconds.
 fn replay(n: usize) -> (Work, f64) {
     let (mut app, at) = chat_app();
-    let key = crate::core::app::info::key(&app);
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let key = info::key(&app);
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
     let (mut worst, mut batch) = (0f64, Instant::now());
     let all = measure(&mut app, |app| {
         for i in 0..n {
             let (user, text) = if i % 2 == 0 { (true, user_text(i)) } else { (false, agent_text(i)) };
-            crate::core::app::step::update(app, Msg::Agent(crate::agent::Event::Replay { key: key.clone(), user, text }), at);
+            step::update(app, Msg::Agent(agent::Event::Replay { key: key.clone(), user, text }), at);
             if i % 256 == 255 || i + 1 == n {
                 frame_draw(&mut term, app, at);
                 worst = worst.max(batch.elapsed().as_secs_f64() * 1000.0);
@@ -174,9 +181,9 @@ fn replay(n: usize) -> (Work, f64) {
 
 /// Keys in the chat input, each with its fit and draw, until the rows of all items are counted, at
 /// most `most`: the number of the cycles, the longest in milliseconds, and whether counts are left.
-fn count_all(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, at: At, most: usize) -> (usize, f64, bool) {
+fn count_all(app: &mut App, term: &mut ratatui::Terminal<TestBackend>, at: At, most: usize) -> (usize, f64, bool) {
     let (mut cycles, mut worst) = (0, 0f64);
-    let left = |app: &App| app.agent.threads().get(&crate::core::app::info::key(app)).is_some_and(|t| t.laid().counts_left());
+    let left = |app: &App| app.agent.threads().get(&info::key(app)).is_some_and(|t| t.laid().counts_left());
     key(app, KeyCode::Char('x'), at);
     while cycles < most && left(app) {
         let w = measure(app, |app| {
@@ -189,18 +196,18 @@ fn count_all(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestB
 }
 
 /// An event of the agent in the thread `k`, with its draw.
-fn event(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, e: crate::agent::Event, at: At) -> Work {
+fn event(app: &mut App, term: &mut ratatui::Terminal<TestBackend>, e: agent::Event, at: At) -> Work {
     measure(app, |app| {
-        crate::core::app::step::update(app, Msg::Agent(e), at);
+        step::update(app, Msg::Agent(e), at);
         frame_draw(term, app, at);
     })
 }
 
 /// The events of a turn and of a resume on the long transcript of `app`, each with its draw: a tool
 /// call, its result, the end of the turn, and a resumed session.
-fn agent_events(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, at: At) -> Vec<(&'static str, Work)> {
+fn agent_events(app: &mut App, term: &mut ratatui::Terminal<TestBackend>, at: At) -> Vec<(&'static str, Work)> {
     use crate::agent::{Event, ToolInfo, ToolState};
-    let key = crate::core::app::info::key(app);
+    let key = info::key(app);
     let tool = |state: ToolState, title: &str| Event::Tool { key: key.clone(), id: "probe-1".into(), title: title.into(), kind: "execute".into(), state, info: ToolInfo::default() };
     let call = event(app, term, tool(ToolState::Running, "Run cargo test"), at);
     let result = event(app, term, tool(ToolState::Done, ""), at);
@@ -211,15 +218,15 @@ fn agent_events(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::Te
 
 /// The first steps of the probe on a thread of 5,000 items: the first cycle with its draw, a draw
 /// with no change, a streamed chunk, a key, a page up, a new width and the width back.
-fn first_steps(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, at: At) -> Vec<(&'static str, Work)> {
-    let k = crate::core::app::info::key(app);
+fn first_steps(app: &mut App, term: &mut ratatui::Terminal<TestBackend>, at: At) -> Vec<(&'static str, Work)> {
+    let k = info::key(app);
     let first = measure(app, |app| {
-        crate::core::app::step::update(app, Msg::Tick, at);
+        step::update(app, Msg::Tick, at);
         frame_draw(term, app, at);
     });
     let second = measure(app, |app| draw(term, app, at));
     let chunk = measure(app, |app| {
-        crate::core::app::step::update(app, Msg::Agent(crate::agent::Event::Text { key: k.clone(), text: " more words".into() }), at);
+        step::update(app, Msg::Agent(agent::Event::Text { key: k.clone(), text: " more words".into() }), at);
         frame_draw(term, app, at);
     });
     let typed = measure(app, |app| {
@@ -230,10 +237,10 @@ fn first_steps(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::Tes
         key(app, KeyCode::PageUp, at);
         frame_draw(term, app, at);
     });
-    let mut narrow_term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(220, 48)).expect("a terminal");
+    let mut narrow_term = ratatui::Terminal::new(TestBackend::new(220, 48)).expect("a terminal");
     let resize = |width| Msg::Resize { width, height: 48 };
     let narrow = measure(app, |app| {
-        crate::core::app::step::update(app, resize(220), at);
+        step::update(app, resize(220), at);
         frame_draw(&mut narrow_term, app, at);
     });
     let narrow_key = measure(app, |app| {
@@ -241,7 +248,7 @@ fn first_steps(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::Tes
         frame_draw(&mut narrow_term, app, at);
     });
     let back = measure(app, |app| {
-        crate::core::app::step::update(app, resize(160), at);
+        step::update(app, resize(160), at);
         frame_draw(term, app, at);
     });
     let back_key = measure(app, |app| {
@@ -260,12 +267,12 @@ fn first_steps(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::Tes
 fn thread_probe_of_a_long_transcript() {
     // The first draw of a process loads the themes and the grammars: not the cost of a thread.
     let (mut warm, warm_at) = long_app(4);
-    frame_draw(&mut ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal"), &mut warm, warm_at);
-    crate::core::app::step::update(&mut warm, Msg::Tick, warm_at);
+    frame_draw(&mut ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal"), &mut warm, warm_at);
+    step::update(&mut warm, Msg::Tick, warm_at);
     let (mut app, at) = long_app(5000);
-    let k = crate::core::app::info::key(&app);
+    let k = info::key(&app);
     let bytes: usize = app.agent.threads().get(&k).map_or(0, |t| t.items.iter().map(|i| if let Item::Agent(s) | Item::User(s) = i { s.len() } else { 300 }).sum());
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
     let steps = first_steps(&mut app, &mut term, at);
     let held_now = held(&app);
     let events = agent_events(&mut app, &mut term, at);
@@ -285,11 +292,11 @@ fn thread_probe_of_a_long_transcript() {
 #[ignore = "a timing probe: run it in release"]
 fn thread_probe_of_an_item_over_the_limit() {
     let (mut app, at) = long_app(10);
-    let k = crate::core::app::info::key(&app);
+    let k = info::key(&app);
     let big = format!("Here:\n\n```rust\n{}```\n\nDone.", (0..20_000).map(|i| format!("let v{i} = f({i});\n")).collect::<String>());
     app.agent.threads_mut().entry_in_test(&k).push(Item::Agent(big), at.instant);
     app.agent.threads_mut().entry_in_test(&k).push(Item::Info("last".into()), at.instant);
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
     key(&mut app, KeyCode::Char('x'), at);
     draw(&mut term, &app, at);
     let w = measure(&mut app, |app| {
@@ -307,13 +314,13 @@ fn thread_probe_of_an_item_over_the_limit() {
 #[ignore = "a timing probe: run it in release"]
 fn thread_probe_of_a_long_turn() {
     let (mut app, at) = chat_app();
-    let k = crate::core::app::info::key(&app);
-    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out, known: None, now: at.instant });
+    let k = info::key(&app);
+    let out = Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    transcript::update(app.agent.threads_mut(), transcript::Msg::Send { key: k.clone(), out, known: None, now: at.instant });
     let th = app.agent.threads_mut().entry_in_test(&k);
     (0..20_000).for_each(|i| th.push(if i % 2 == 0 { tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
-    crate::core::app::step::update(&mut app, Msg::Tick, at);
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    step::update(&mut app, Msg::Tick, at);
     draw(&mut term, &app, at);
     let w = measure(&mut app, |app| (0..10).for_each(|_| draw(&mut term, app, at)));
     println!("10 draws of a turn of 20,000 items: {:.2} ms, items walked {}", w.ms, w.walked);

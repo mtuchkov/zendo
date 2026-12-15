@@ -3,6 +3,8 @@
 //! is `ChatView`. The threads do not see the app.
 use super::Thread;
 use std::collections::HashMap;
+use crate::core::shared::Items;
+use std::ops;
 
 #[derive(Default)]
 pub struct Threads {
@@ -75,7 +77,7 @@ impl Threads {
         let lists = &mut self.lists;
         self.map.entry(key.to_string()).or_insert_with(|| {
             *lists += 1;
-            Thread { items: crate::core::shared::Items::new(*lists), ..Thread::default() }
+            Thread { items: Items::new(*lists), ..Thread::default() }
         })
     }
 
@@ -114,7 +116,7 @@ impl Threads {
     }
 }
 
-impl<Q: AsRef<str> + ?Sized> std::ops::Index<&Q> for Threads {
+impl<Q: AsRef<str> + ?Sized> ops::Index<&Q> for Threads {
     type Output = Thread;
 
     fn index(&self, key: &Q) -> &Thread {

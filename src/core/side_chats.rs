@@ -4,7 +4,10 @@
 //! stays. The parent asks the agent for the forks, and keeps the threads and the chat inputs: a tab
 //! names the slot of its own chat input (ASIDE-12). The side chats ask the runtime about the
 //! checkouts of the forks, and decide what the answer about an edit of a fork does (`forks`).
+use crate::board::ids;
 use crate::core::shared::{Outgoing, SESSIONS};
+use std::mem;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// The most side chats, and the most forks, of one agent session (ASIDE-22).
@@ -25,7 +28,9 @@ mod forks;
 mod names;
 mod tabs;
 pub use forks::{Cmd, ForkEdit, Told};
-pub use names::*;
+pub use names::{
+    BOUNDARY, fork_boundary, fork_id, fork_key, is_side, is_tab, side_key, strip_fork, strip_side,
+};
 
 /// One tab of the second row: a side chat or a fork.
 #[derive(Clone, Debug, Default)]
@@ -78,7 +83,7 @@ impl Side {
     /// question (ASIDE-9).
     pub fn label(&self) -> String {
         let head = match self.fork {
-            Some(id) => crate::board::ids::show(id),
+            Some(id) => ids::show(id),
             None => format!("side {}", self.n),
         };
         match &self.name {
@@ -163,10 +168,7 @@ pub enum Msg {
     },
     /// Ask the runtime which of the checkouts `dirs` has changes that are not committed (FORK-19,
     /// HISTORY-12); the answer names `ticket`.
-    AskDirty {
-        dirs: Vec<std::path::PathBuf>,
-        ticket: u64,
-    },
+    AskDirty { dirs: Vec<PathBuf>, ticket: u64 },
     /// Ask the runtime whether an edit of a fork stays in its worktree (FORK-10).
     AskEdit(Box<ForkEdit>),
     /// The answer of the runtime about the checkouts of the forks (COMP-6).
@@ -205,7 +207,7 @@ pub enum Out {
     /// The first checkout with changes that are not committed, for the action that waits with
     /// `ticket`; none: no checkout has them.
     Dirty {
-        dirty: Option<std::path::PathBuf>,
+        dirty: Option<PathBuf>,
         ticket: u64,
     },
     /// The answer `option` to the permission `request` of the agent: the edit stays in the worktree
@@ -241,7 +243,7 @@ impl SideChats {
                 key: side.key,
                 input: side.input,
             }),
-            Msg::TakeTells(session) => Some(Out::Tells(std::mem::take(
+            Msg::TakeTells(session) => Some(Out::Tells(mem::take(
                 &mut self.tells[session.min(SESSIONS - 1)],
             ))),
             Msg::TakePending(key) => self
@@ -249,7 +251,7 @@ impl SideChats {
                 .and_then(|side| side.pending.take())
                 .map(|out| Out::Pending(Box::new(out))),
             Msg::Bound(key) => self.get_mut(&key).and_then(|side| {
-                (!std::mem::replace(&mut side.bounded, true)).then(|| {
+                (!mem::replace(&mut side.bounded, true)).then(|| {
                     Out::Boundary(
                         side.fork
                             .map_or_else(|| BOUNDARY.to_string(), fork_boundary),

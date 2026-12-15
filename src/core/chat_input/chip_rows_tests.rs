@@ -1,6 +1,10 @@
 //! The rows of the chip window and its scroll (CLAUDE-48, CLAUDE-50, BUDGET-1).
-use super::*;
+use super::{ChipMove, ChipView, ascii_row_end, marks_row_end, mixed_row_end, simple_row_end};
 use unicode_width::UnicodeWidthStr;
+use proptest::prelude::ProptestConfig;
+use proptest::test_runner::RngSeed;
+use ratatui::buffer::CellWidth;
+use std::{env, iter};
 
 fn view(lines: &[&str]) -> ChipView {
     ChipView::new("label".into(), lines.iter().map(|l| (l.to_string(), false)).collect(), 1)
@@ -44,7 +48,7 @@ fn a_row_holds_whole_clusters() {
     assert_eq!(shown(&view(&[&"ｶﾞ".repeat(5)]), 10, 10), ["ｶﾞｶﾞｶﾞ", "ｶﾞｶﾞ"], "a halfwidth sound mark takes a cell (W2R-16)");
     for text in ["ｶﾞﾊﾟﾞ日本🇩🇪👍🏽", "e\u{301}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}x"] {
         for width in 2..8 {
-            let cells = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).map(|g| usize::from(ratatui::buffer::CellWidth::cell_width(g))).sum::<usize>();
+            let cells = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).map(|g| usize::from(CellWidth::cell_width(g))).sum::<usize>();
             let one = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).count() == 1;
             assert!(shown(&view(&[text]), width, 20).iter().all(|r| cells(r) <= width || one(r)), "{text} at {width}: the cells that ratatui draws");
         }
@@ -135,18 +139,18 @@ fn the_rows_of_the_window_come_from_the_scroll() {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig {
+    #![proptest_config(ProptestConfig {
         cases: 512,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
-        ..proptest::prelude::ProptestConfig::default()
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
     })]
 
     // CLAUDE-48, BUDGET-1: the quick end of a row of printable ASCII is the end that the marks of
     // the line give, at each start and each width.
     #[test]
     fn the_ascii_row_ends_where_the_marks_end(line in "[ a-c~\t\u{7f}\u{301}\u{200D}\u{1F1E9}\u{1F3FD}é]{0,60}", width in 1usize..12) {
-        let starts = std::iter::successors(Some(0), |&s| (s < line.len()).then(|| marks_row_end(&line, s, width)));
+        let starts = iter::successors(Some(0), |&s| (s < line.len()).then(|| marks_row_end(&line, s, width)));
         for from in starts.filter(|s| *s < line.len()) {
             if let Some(end) = ascii_row_end(line.as_bytes(), from, width) {
                 proptest::prop_assert_eq!(end, marks_row_end(&line, from, width), "from {}", from);
@@ -176,16 +180,16 @@ fn a_move_up_does_not_wrap_its_line_again() {
 // CLAUDE-48 (W2R-13, W2R-15): the rows of mixed text, where simple chars go with no work of the
 // clusters, are the rows that its clusters give.
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig {
+    #![proptest_config(ProptestConfig {
         cases: 512,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
-        ..proptest::prelude::ProptestConfig::default()
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
     })]
 
     #[test]
     fn the_rows_of_mixed_text_end_where_the_clusters_end(line in "[ a~яЖé日本ア한ｶﾞ\u{a0}\u{301}\u{483}\u{11a8}\u{1F3FD}\u{1F44D}\u{1F1E9}\u{200D}\u{93e}\u{915}\t\r\n\u{7f}]{0,60}", width in 1usize..12) {
-        let starts = std::iter::successors(Some(0), |&s| (s < line.len()).then(|| marks_row_end(&line, s, width)));
+        let starts = iter::successors(Some(0), |&s| (s < line.len()).then(|| marks_row_end(&line, s, width)));
         for from in starts.filter(|s| *s < line.len()) {
             proptest::prop_assert_eq!(mixed_row_end(&line, from, width), marks_row_end(&line, from, width), "from {}", from);
             if let Some(end) = simple_row_end(&line, from, width) {

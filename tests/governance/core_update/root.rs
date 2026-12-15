@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use syn::visit::Visit;
+use std::{fs, iter};
 
 /// The folders of the root.
 const ROOT: [&str; 1] = ["src/core/app"];
@@ -17,14 +18,14 @@ const ROOT: [&str; 1] = ["src/core/app"];
 const NOT_MODELS: [&str; 2] = ["App", "Commands"];
 
 fn files() -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = ROOT.iter().flat_map(|dir| std::fs::read_dir(dir).unwrap().flatten().map(|entry| entry.path())).filter(|path| path.extension().is_some_and(|x| x == "rs") && !path.to_string_lossy().ends_with("_tests.rs")).collect();
+    let mut found: Vec<PathBuf> = ROOT.iter().flat_map(|dir| fs::read_dir(dir).unwrap().flatten().map(|entry| entry.path())).filter(|path| path.extension().is_some_and(|x| x == "rs") && !path.to_string_lossy().ends_with("_tests.rs")).collect();
     found.sort();
     found
 }
 
 /// The files that `file` includes with `#[path]`, and the ones that they include.
 fn included(file: &Path) -> Vec<PathBuf> {
-    let text = std::fs::read_to_string(file).unwrap();
+    let text = fs::read_to_string(file).unwrap();
     let names = text.lines().filter_map(|line| line.trim().strip_prefix("#[path = \"")?.strip_suffix("\"]")).filter(|name| !name.ends_with("_tests.rs"));
     let direct: Vec<PathBuf> = names.map(|name| file.with_file_name(name)).collect();
     direct.iter().cloned().chain(direct.iter().flat_map(|child| included(child))).collect()
@@ -40,7 +41,7 @@ pub fn modules() -> Vec<(Vec<String>, Vec<PathBuf>)> {
         let stem = file.file_stem().unwrap().to_string_lossy().into_owned();
         ["crate", "core", &folder].iter().map(ToString::to_string).chain((stem != "mod").then_some(stem)).collect::<Vec<_>>()
     };
-    all.iter().filter(|file| !parts.contains(file)).map(|file| (home(file), std::iter::once(file.clone()).chain(included(file)).collect())).collect()
+    all.iter().filter(|file| !parts.contains(file)).map(|file| (home(file), iter::once(file.clone()).chain(included(file)).collect())).collect()
 }
 
 /// The types with a function of their own that takes `&mut self`.
@@ -113,10 +114,10 @@ fn declared(text: &str, models: &[String]) -> Vec<String> {
 /// file that declares it, and of the files that this file includes with `#[path]`.
 pub fn beside_a_model() -> Vec<String> {
     let models = models();
-    let read = |file: &Path| std::fs::read_to_string(file).unwrap();
+    let read = |file: &Path| fs::read_to_string(file).unwrap();
     let of_a_model = |file: &PathBuf| {
         let names = declared(&read(file), &models);
-        let inside: Vec<PathBuf> = std::iter::once(file.clone()).chain(included(file)).collect();
+        let inside: Vec<PathBuf> = iter::once(file.clone()).chain(included(file)).collect();
         let found = move |inner: PathBuf| root_functions(&read(&inner)).into_iter().map(move |name| format!("{}: fn {name}", inner.display()));
         inside.into_iter().filter(move |_| !names.is_empty()).flat_map(found).collect::<Vec<_>>()
     };

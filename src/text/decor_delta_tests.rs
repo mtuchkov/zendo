@@ -1,9 +1,10 @@
 //! The diffs of the delta pane in the cache of the view (VIEW-7, D26-3, D26-6).
-use super::*;
+use super::{Decor, Diff, Row, weight};
+use crate::text::ink;
 
 /// A diff of `rows` rows of `width` chars.
 fn diff(rows: usize, width: usize) -> Diff {
-    let row = Row::of(vec![crate::text::ink::piece("x".repeat(width), Default::default())]);
+    let row = Row::of(vec![ink::piece("x".repeat(width), Default::default())]);
     Diff { label: String::new(), added: rows, removed: 0, rows: Some(vec![row; rows]) }
 }
 

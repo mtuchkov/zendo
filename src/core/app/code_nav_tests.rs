@@ -1,5 +1,7 @@
 //! Code navigation without a server: the keys of the layer `code` and the words of the flash line.
-use super::*;
+use super::{Commands, KeyCode, KeyEvent, Kind, Pane, applies, ask, code_key, layer_takes, no_place, writes_code};
+use ratatui::crossterm::event::KeyModifiers;
+use crate::core::app::new::tests;
 
 fn ev(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
     KeyEvent::new(code, modifiers)
@@ -10,7 +12,7 @@ fn ev(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
 // no action of `write`, `selection` or `global` has, so that write mode keeps its keys.
 #[test]
 fn in_write_mode_only_a_free_key_that_types_nothing_is_of_code() {
-    let app = crate::core::app::new::tests::app();
+    let app = tests::app();
     let (letter, shifted) = (ev(KeyCode::Char('g'), KeyModifiers::NONE), ev(KeyCode::Char('K'), KeyModifiers::SHIFT));
     let (f12, alt, ctrl) = (ev(KeyCode::F(12), KeyModifiers::NONE), ev(KeyCode::Char('y'), KeyModifiers::ALT), ev(KeyCode::Char('d'), KeyModifiers::CONTROL));
     let (redo, help) = (ev(KeyCode::Char('y'), KeyModifiers::CONTROL), ev(KeyCode::F(1), KeyModifiers::NONE));
@@ -36,7 +38,7 @@ fn no_place_names_the_kind_of_the_request() {
 // request waits.
 #[test]
 fn without_a_server_the_layer_does_not_apply() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let mut cmds = Commands::default();
     assert!(!applies(&app) && !writes_code(&app));
     assert!(!code_key(&mut app, &mut cmds, Pane::Read, &ev(KeyCode::F(12), KeyModifiers::NONE)));

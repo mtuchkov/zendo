@@ -5,6 +5,9 @@
 use std::future::Future;
 use std::time::{Duration, Instant};
 use zendo::runtime::Driver as App;
+use std::{fs, thread};
+use std::path::Path;
+use tokio::time;
 
 /// The deadline of a wait of a test for another thread or process: far above its time, also on a
 /// loaded machine.
@@ -19,7 +22,7 @@ pub fn wait_for<T>(what: &str, mut attempt: impl FnMut() -> Result<T, String>) -
             Ok(done) => return done,
             Err(told) => assert!(Instant::now() < end, "not within {WITHIN:?}: {what}\n{told}"),
         }
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -32,7 +35,7 @@ pub async fn wait_for_async<T>(what: &str, mut attempt: impl FnMut() -> Result<T
             Ok(done) => return done,
             Err(told) => assert!(Instant::now() < end, "not within {WITHIN:?}: {what}\n{told}"),
         }
-        tokio::time::sleep(Duration::from_millis(10)).await;
+        time::sleep(Duration::from_millis(10)).await;
     }
 }
 
@@ -92,11 +95,11 @@ pub fn over(what: &str, took: Duration, bound: Duration) -> Result<(), String> {
 /// wrote before this call, and sent it before the look of the third word sent that word: when
 /// zendo has the third word, it has those messages (ASYNC-1). The fourth word leaves the session
 /// reported idle.
-pub fn looked_again(a: &mut App, root: &std::path::Path, n: usize) {
+pub fn looked_again(a: &mut App, root: &Path, n: usize) {
     use zendo::session::State::{Idle, Waits};
     let state = root.join(".zendo/sessions").join(format!("{}.state", n + 1));
     for (word, seen) in [("waits", Waits), ("idle", Idle), ("waits", Waits), ("idle", Idle)] {
-        std::fs::write(&state, word).unwrap();
+        fs::write(&state, word).unwrap();
         tick_until(a, &format!("the hook word {word}"), |a| a.agent.cli().state(n) == Some(seen));
     }
 }

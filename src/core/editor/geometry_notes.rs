@@ -7,12 +7,15 @@ use super::{Document, make, rows_key};
 use crate::core::shared::Ticket;
 use crate::text::markdown::Annotation;
 use std::rc::Rc;
+use std::mem;
+use std::ops::Range;
+use std::path::PathBuf;
 
 /// The answer of a source of annotations: of the document `path`, to the ask `ticket`, for the text
 /// of the version `version` (DOC-24).
 #[derive(Clone, Debug)]
 pub struct Annotated {
-    pub path: std::path::PathBuf,
+    pub path: PathBuf,
     pub ticket: Ticket,
     pub version: u64,
     pub annotations: Vec<Annotation>,
@@ -23,10 +26,10 @@ pub struct Annotated {
 /// rows of the view from the top that must be current (DOC-10, FILES-119, FILES-120).
 #[derive(Clone, Debug)]
 pub struct Comments {
-    pub path: std::path::PathBuf,
+    pub path: PathBuf,
     pub version: Option<u64>,
-    pub lines: Vec<std::ops::Range<usize>>,
-    pub rows: std::ops::Range<usize>,
+    pub lines: Vec<Range<usize>>,
+    pub rows: Range<usize>,
 }
 
 /// What new annotations changed in the rows of the body: the old row after each annotation that
@@ -83,7 +86,7 @@ impl Document {
         }
         let keys = (rows_key(self.key, self.extended), rows_key(self.key, self.extended + 1));
         self.extended += 1;
-        let base = std::mem::take(&mut self.geometry);
+        let base = mem::take(&mut self.geometry);
         self.geometry = Rc::new(make::geometry(Some(base), &self.kept, &self.head, keys.1, Some(keys.0)));
         self.kept.anchor_rows();
         self.made += 1;

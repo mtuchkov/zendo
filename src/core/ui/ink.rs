@@ -6,6 +6,7 @@ use crate::text::ink::{Hue, Ink, Row};
 use crate::text::markdown::TABLE_STRIPE;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use std::cell;
 
 impl Hue {
     /// The color of the slot in the theme `t`; none for no color.
@@ -43,7 +44,7 @@ impl Ink {
 
 thread_local! {
     /// The rows that the view colored on this thread.
-    static COLORED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static COLORED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The rows that the view colored so far on this thread: a test sees that a draw colors the rows

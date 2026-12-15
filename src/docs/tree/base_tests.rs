@@ -1,7 +1,8 @@
 //! The base of the worktree changed view that the tree keeps (FILES-93, FILES-96, FILES-97). Git
 //! for the base is tested in `runtime::tree_git_base`.
-use super::*;
+use super::{Path, Tree};
 use std::path::PathBuf;
+use crate::docs::tree;
 
 // FILES-93, FILES-96, FILES-97: the tree keeps the chosen base of each checkout; without one, the
 // head names the base of the last answer of git.
@@ -21,7 +22,7 @@ fn the_tree_keeps_a_base_for_each_checkout() {
 // base of the checkout that shows lists its changes again.
 #[test]
 fn a_new_base_of_another_checkout_keeps_the_rows() {
-    let mut t = Tree { view: crate::docs::tree::View::WorktreeChanged, worktree: Some(".worktrees/1".into()), ..Tree::default() };
+    let mut t = Tree { view: tree::View::WorktreeChanged, worktree: Some(".worktrees/1".into()), ..Tree::default() };
     t.listing.set(vec![".worktrees/1/a.md".into()], Vec::new());
     assert_eq!(t.set_base(".worktrees/2".into(), "refs/heads/topic".into()), Some(false), "not the checkout that shows");
     assert_eq!(t.files(), [PathBuf::from(".worktrees/1/a.md")]);

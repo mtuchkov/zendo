@@ -1,7 +1,13 @@
 //! The find panel without an app (COMP-4).
-use super::*;
+use super::{Cmd, Find, FindItem, FindMode, Msg, News, Out, PathBuf, WorkerCmd, default_ids, grep};
 use crate::docs::grep::Ask;
+use crate::docs::notes;
+use crate::lsp::client;
+use crate::lsp::client::Symbol;
+use crate::text::markdown;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::path;
+use std::path::Path;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
@@ -279,7 +285,7 @@ fn the_find_panel_takes_answers_only_while_open() {
     assert!(
         f.update(Msg::News(News::Found(grep::Out::Files {
             open: 1,
-            files: vec![std::path::PathBuf::from("/r/a.md")].into(),
+            files: vec![path::PathBuf::from("/r/a.md")].into(),
             lower: vec!["a.md".into()]
         })))
         .is_empty()
@@ -320,14 +326,14 @@ fn the_find_panel_takes_answers_only_while_open() {
     );
 }
 
-fn symbol(name: &str, line: usize) -> crate::lsp::client::Symbol {
-    let place = crate::lsp::client::Place {
+fn symbol(name: &str, line: usize) -> Symbol {
+    let place = client::Place {
         path: "/r/src/store.rs".into(),
         line,
         column: 4,
         text: format!("struct {name};"),
     };
-    crate::lsp::client::Symbol {
+    Symbol {
         kind: 'S',
         name: name.into(),
         container: "a::store".into(),
@@ -338,7 +344,7 @@ fn symbol(name: &str, line: usize) -> crate::lsp::client::Symbol {
 
 /// The panel that code opened from `/r/src/main.rs` in its Symbols tab: the places `rows` under
 /// `title`, or with no title the symbols of the project; with the rows of the list.
-fn from_code(title: Option<&str>, rows: Vec<crate::lsp::client::Symbol>) -> (Find, Vec<Out>) {
+fn from_code(title: Option<&str>, rows: Vec<Symbol>) -> (Find, Vec<Out>) {
     let mut f = Find::default();
     let code = Some(Box::new((
         title.map(str::to_string),
@@ -577,7 +583,7 @@ fn an_older_walk_does_not_count() {
     });
     let old = f.update(Msg::News(News::Found(grep::Out::Files {
         open: 1,
-        files: vec![std::path::PathBuf::from("/r/old.md")].into(),
+        files: vec![path::PathBuf::from("/r/old.md")].into(),
         lower: vec!["old.md".into()],
     })));
     assert!(
@@ -586,13 +592,10 @@ fn an_older_walk_does_not_count() {
     );
     f.update(Msg::News(News::Found(grep::Out::Files {
         open: 2,
-        files: vec![std::path::PathBuf::from("/r/new.md")].into(),
+        files: vec![path::PathBuf::from("/r/new.md")].into(),
         lower: vec!["new.md".into()],
     })));
-    assert_eq!(
-        f.files(),
-        Some(&[std::path::PathBuf::from("/r/new.md")][..])
-    );
+    assert_eq!(f.files(), Some(&[path::PathBuf::from("/r/new.md")][..]));
 }
 
 // FIND-59, FIND-60: an open takes the order of the rules that it knows, then of the rules of its
@@ -718,7 +721,7 @@ fn hit(path: &str, count: usize) -> grep::Hit {
 #[test]
 fn the_matches_of_rank_are_made_once_for_the_query() {
     let (mut f, _) = opened("zebra");
-    let files: Vec<std::path::PathBuf> = [
+    let files: Vec<path::PathBuf> = [
         "/r/a.md",
         "/r/docs/notes/n.md",
         "/r/docs/zebra.md",
@@ -1447,12 +1450,12 @@ fn the_view_gives_what_the_screen_draws() {
     let Some(Out::Do(Cmd::Preview { ticket, .. })) = out.last() else {
         panic!("{out:?}")
     };
-    let note = crate::docs::notes::Note::of(
-        std::path::Path::new("/r/a.md"),
+    let note = notes::Note::of(
+        Path::new("/r/a.md"),
         "# A\n".to_string(),
         chrono::Local::now(),
     );
-    let kept = Box::new(crate::text::markdown::Kept::new(true));
+    let kept = Box::new(markdown::Kept::new(true));
     f.update(Msg::News(News::Preview {
         ticket: *ticket,
         note: Some(Box::new(note)),

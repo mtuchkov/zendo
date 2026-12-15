@@ -3,9 +3,10 @@
 //! loop of the UI and keeps them here under the key of the input, with no ticket (TICKET-9). The
 //! last diffs stay, so that the view shows the old one until the model takes the new one (VIEW-7).
 use super::Decor;
-use crate::text::ink::Row;
+use crate::text::ink::{Ink, Row};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::mem;
 
 /// The diffs that the cache keeps: the two that the model names (the last one of the document
 /// that shows and of the one before it) and a newer one, which comes before the model takes it.
@@ -91,7 +92,7 @@ impl Decor {
 
 /// The bytes that a diff holds, about: each row, its text and its inks.
 fn weight(diff: &Diff) -> usize {
-    let row = |r: &Row| std::mem::size_of::<Row>() + r.text.len() + r.inks.len() * std::mem::size_of::<(usize, usize, crate::text::ink::Ink)>();
+    let row = |r: &Row| mem::size_of::<Row>() + r.text.len() + r.inks.len() * mem::size_of::<(usize, usize, Ink)>();
     diff.rows.as_ref().map_or(0, |rows| rows.iter().map(row).sum())
 }
 

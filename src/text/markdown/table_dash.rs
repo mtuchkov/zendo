@@ -4,6 +4,7 @@
 use super::fence::is_fence;
 use super::table_find::{Cell, Model, Part, Source, screen};
 use unicode_width::UnicodeWidthStr;
+use std::iter;
 
 /// The groups of dashes of a line of dashes and spaces: the char where each starts and where it
 /// ends. None for another line, and for a line of single dashes, as `- - -`, which is a rule.
@@ -72,7 +73,7 @@ pub(super) fn opener_above<S: Source + ?Sized>(src: &S, line: usize) -> Option<u
     // The places where a read of the lines from there starts a table or a line, as the blocks read
     // them: a top in a table that starts over it is no top.
     let mut finder = super::table_find::Finder::default();
-    let reads = std::iter::successors(Some(from), |&i| (i < line).then(|| i + finder.find(src, i, false).map_or(1, |m| m.parts.len())));
+    let reads = iter::successors(Some(from), |&i| (i < line).then(|| i + finder.find(src, i, false).map_or(1, |m| m.parts.len())));
     let found = |i: usize| super::table_find::find(src, i, false).map(|m| i + m.parts.len() >= line);
     reads.take_while(|&i| i < line).find(|&i| found(i).unwrap_or_else(|| tops.contains(&i)))
 }

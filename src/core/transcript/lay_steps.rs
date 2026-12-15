@@ -5,6 +5,7 @@ use crate::agent::ToolState;
 use crate::core::shared::ToolUse;
 use crate::text::ink::{Hue, Ink, Row, piece};
 use crate::text::markdown;
+use std::time::Duration;
 
 /// The verb of a kind of tool call in the line of a run.
 pub(crate) fn kind_verb(kind: &str) -> &str {
@@ -35,7 +36,7 @@ fn summary(uses: &[ToolUse]) -> String {
 }
 
 /// The time of a run of tools as its line shows it.
-pub(crate) fn shown_time(took: std::time::Duration) -> String {
+pub(crate) fn shown_time(took: Duration) -> String {
     format!("{:.0} s", took.as_secs_f32())
 }
 

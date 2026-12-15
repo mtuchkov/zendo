@@ -1,4 +1,4 @@
-use super::*;
+use super::Editor;
 
 fn enter_at_end(text: &str) -> Editor {
     let mut e = Editor::new(text);

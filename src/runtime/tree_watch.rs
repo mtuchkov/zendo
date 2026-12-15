@@ -23,6 +23,13 @@ use crate::core::app::Msg;
 use super::tree_walk::{Walk, Walked};
 use super::tree_git::answer_walked;
 use crate::docs::tree::{Scan, Scanned, Want, named_of, notes_folders, notes_of};
+use std::{env, mem};
+#[cfg(test)]
+use crate::testing::waits;
+#[cfg(test)]
+use crate::testing::waits::Signal;
+#[cfg(test)]
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// A full walk comes at least this often while the watch works (FILES-103).
 pub(super) const FULL: Duration = Duration::from_secs(60);
@@ -72,7 +79,7 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sink: Unbounded
             // A file made in a new folder before its watch: a walk after the watch sees it.
             if !added.is_empty() && added.len() <= MANY {
                 now.rewalk(told, &sink, &added);
-                watching.forget(&std::mem::take(&mut now.renewed));
+                watching.forget(&mem::take(&mut now.renewed));
             }
         }
         let woke = watching.wait(now.left(interval).min(CHECK));
@@ -84,7 +91,7 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sink: Unbounded
             Woke::Lost => Some(now.full_after(every)),
             Woke::Paths { paths, dropped } => {
                 let mut changed = now.change(told, &sink, &paths, (every, &mut revs));
-                watching.forget(dropped.iter().chain(&std::mem::take(&mut changed.renewed)));
+                watching.forget(dropped.iter().chain(&mem::take(&mut changed.renewed)));
                 Some(changed)
             }
         };
@@ -117,7 +124,7 @@ fn full(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, rev: u64) -> K
 
 /// The files of the rules of git that the walk reads outside its folders.
 fn rules_of(root: &Path) -> Vec<PathBuf> {
-    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")));
+    let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")));
     [Some(root.join(".git/info/exclude")), config.map(|c| c.join("git/ignore"))].into_iter().flatten().collect()
 }
 
@@ -201,12 +208,12 @@ impl Known {
 /// The rounds of the sources of the tree so far, by their roots: a test counts the steps of its
 /// source.
 #[cfg(test)]
-static ROUNDS: std::sync::Mutex<Vec<(PathBuf, usize)>> = std::sync::Mutex::new(Vec::new());
+static ROUNDS: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
 
 /// A source of the tree of `root` begins a round.
 #[cfg(test)]
 fn round(root: &Path) {
-    let mut rounds = ROUNDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut rounds = ROUNDS.lock().unwrap_or_else(PoisonError::into_inner);
     match rounds.iter_mut().find(|(known, _)| known == root) {
         Some((_, count)) => *count += 1,
         None => rounds.push((root.to_path_buf(), 1)),
@@ -216,14 +223,14 @@ fn round(root: &Path) {
 /// The rounds that the source of the tree of `root` began so far.
 #[cfg(test)]
 pub(crate) fn rounds(root: &Path) -> usize {
-    ROUNDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
+    ROUNDS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
 }
 
 /// The gates of the scans of the tree that tests hold, by their roots.
 #[cfg(test)]
-type Gate = std::sync::Arc<crate::testing::waits::Signal>;
+type Gate = Arc<Signal>;
 #[cfg(test)]
-static HOLDS: std::sync::Mutex<Vec<(PathBuf, Gate)>> = std::sync::Mutex::new(Vec::new());
+static HOLDS: Mutex<Vec<(PathBuf, Gate)>> = Mutex::new(Vec::new());
 
 /// The hold of a test on the scans of the tree of a root, of the source and of the command: they
 /// wait until it opens, and the answer of a scan comes at a point that the test knows. It opens
@@ -246,8 +253,8 @@ impl Hold {
 impl Drop for Hold {
     fn drop(&mut self) {
         self.gate.set();
-        let mut holds = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        holds.retain(|(known, gate)| *known != self.root || !std::sync::Arc::ptr_eq(gate, &self.gate));
+        let mut holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
+        holds.retain(|(known, gate)| *known != self.root || !Arc::ptr_eq(gate, &self.gate));
     }
 }
 
@@ -255,7 +262,7 @@ impl Drop for Hold {
 #[cfg(test)]
 pub(crate) fn hold(root: &Path) -> Hold {
     let gate = Gate::default();
-    let mut holds = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
     holds.retain(|(known, _)| known != root);
     holds.push((root.to_path_buf(), Gate::clone(&gate)));
     Hold { root: root.to_path_buf(), gate }
@@ -265,9 +272,9 @@ pub(crate) fn hold(root: &Path) -> Hold {
 /// a test that never opens its gate ends, and fails.
 #[cfg(test)]
 pub(super) fn held(scan: &Scan) {
-    let gate = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| Gate::clone(gate));
+    let gate = HOLDS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| Gate::clone(gate));
     if let Some(gate) = gate {
-        let _ = gate.set_within(crate::testing::waits::WITHIN * 2);
+        let _ = gate.set_within(waits::WITHIN * 2);
     }
 }
 

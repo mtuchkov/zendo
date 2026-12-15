@@ -7,12 +7,18 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use proptest::prelude::*;
+use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 
-use crate::core::app::{App, Cmd, Commands, Focus, Msg};
+use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
 use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
 use crate::text::windows::LineIndex;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::testing;
+use crate::core::{docs, library};
+use crate::core::app::new::tests;
+use crate::core::app::read::large as read_large;
+use proptest::test_runner::{RngSeed, TestRunner};
+use std::{cell, env};
 
 /// The budget of the windows: the files are larger.
 const BUDGET: u64 = 64 << 10;
@@ -20,7 +26,7 @@ const BUDGET: u64 = 64 << 10;
 /// The message of the root that gives the answer `news` to the large documents, through the docs
 /// group (COMP-6).
 fn told(news: large::News) -> Msg {
-    Msg::Docs(crate::core::docs::News::Large(news))
+    Msg::docs(news)
 }
 
 /// The words of a message that names edits that are not in the file.
@@ -92,7 +98,7 @@ fn paths() -> [PathBuf; 2] {
 impl World {
     fn new() -> Self {
         let disk = paths().into_iter().map(|path| (path, (0..8_000).map(|n| format!("line {n:06}\n")).collect())).collect();
-        let app = crate::core::app::new::tests::app();
+        let app = tests::app();
         let mut world = Self { app, clock: Instant::now(), disk, pending: Vec::new(), said: Vec::new(), typed: BTreeMap::new(), event: 0, exited: false, warned: false, flash: None, keys: false, warnings: false };
         world.msg(Msg::Resize { width: 100, height: 30 });
         world.open(&paths()[0]);
@@ -101,14 +107,14 @@ impl World {
 
     fn msg(&mut self, msg: Msg) {
         self.clock += Duration::from_millis(10);
-        let cmds = crate::core::app::step::update(&mut self.app, msg, crate::testing::at(self.clock));
+        let cmds = step::update(&mut self.app, msg, testing::at(self.clock));
         self.take(cmds);
     }
 
     fn run(&mut self, f: impl FnOnce(&mut App, &mut Commands)) {
         let mut cmds = Commands::default();
         f(&mut self.app, &mut cmds);
-        let cmds = crate::core::app::step::finish(&mut self.app, cmds);
+        let cmds = step::finish(&mut self.app, cmds);
         self.take(cmds);
     }
 
@@ -118,7 +124,7 @@ impl World {
             match cmd {
                 Cmd::Cancel(task, ticket) => self.pending.retain(|ask| Cmd::Large(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Large(ask) => self.pending.push(ask),
-                Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::OpenDocument { ticket, path, .. })) => self.msg(Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::LargeOpened { ticket, path, budget: BUDGET }))),
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, path, .. })) => self.msg(Msg::docs(library::News::LargeOpened { ticket, path, budget: BUDGET })),
                 _ => {}
             }
         }
@@ -135,9 +141,9 @@ impl World {
     /// lines show and keys edit them (A6W-201).
     fn open(&mut self, path: &Path) {
         let path = path.to_path_buf();
-        self.run(|app, cmds| crate::core::app::files::open_file(app, cmds, path));
+        self.run(|app, cmds| files::open_file(app, cmds, path));
         self.app.focus = Focus::Note;
-        let Some(doc) = self.app.docs.large_view().map(crate::core::docs::large::View::doc) else { return };
+        let Some(doc) = self.app.docs.large_view().map(large::View::doc) else { return };
         let mut answers = 0;
         while let Some(at) = self.pending.iter().position(|ask| ask.cancel_key().0 == doc).filter(|_| answers < 100) {
             self.answer(at, 0);
@@ -154,7 +160,7 @@ impl World {
         let path = self.app.docs.large_view()?.path().to_path_buf();
         let (rows, _) = self.app.docs.large().rows(1)?;
         match rows.first()? {
-            crate::core::docs::large::Row::Text(text) => Some((path, text.to_string())),
+            large::Row::Text(text) => Some((path, text.to_string())),
             _ => None,
         }
     }
@@ -176,7 +182,7 @@ impl World {
                 self.msg(Msg::Tick);
             }
             Event::Answer(at, how) => self.answer(*at, *how),
-            Event::Touch => self.run(crate::core::app::read::large::touched),
+            Event::Touch => self.run(read_large::touched),
             Event::Outside(n) => {
                 let text = self.disk.get_mut(&paths()[*n]).expect("the file");
                 *text = if text.contains("line 000007") { text.replacen("line 000007", "LINE 000007", 1) } else { text.replacen("LINE 000007", "line 000007", 1) };
@@ -210,7 +216,7 @@ impl World {
 
     /// The quit; a second quit right after a quit that kept zendo open always quits (WRITE-34).
     fn quit(&mut self, after_warning: bool) {
-        self.run(crate::core::app::conflict::quit);
+        self.run(conflict::quit);
         assert!(!after_warning || self.app.quit, "a second quit after a warning quits: {:?}", self.said.last());
         self.warned = !self.app.quit;
         self.warnings |= self.warned;
@@ -254,10 +260,10 @@ impl World {
     }
 
     /// The save of `draft` over the file: it writes only over the bytes of its base.
-    fn save(&mut self, path: &Path, draft: &crate::core::docs::large::Draft, how: u8) -> Result<Saved, String> {
+    fn save(&mut self, path: &Path, draft: &large::Draft, how: u8) -> Result<Saved, String> {
         let text = self.disk[path].clone();
         let scan = scan_of(&text);
-        let sized = Some(Sized { len: 1, hash: crate::core::app::BaseHash::of("x") });
+        let sized = Some(Sized { len: 1, hash: BaseHash::of("x") });
         match how {
             1 => return Ok(Saved::Waits(Waiting { path: path.to_path_buf(), backup: path.with_extension("log~~"), file: sized.clone(), kept: sized })),
             2 => return Err("the disk is full".into()),
@@ -278,7 +284,7 @@ impl World {
         if self.exited || !self.app.quit {
             return;
         }
-        let done = crate::core::app::cli::writes_done(&self.app);
+        let done = cli::writes_done(&self.app);
         let open = self.pending.iter().any(|ask| matches!(ask, large::LargeCmd::Save { .. } | large::LargeCmd::Index { .. }));
         assert!(done || open, "the exit waits for no request: {:?}", self.pending);
         if done {
@@ -328,10 +334,10 @@ impl World {
 // and a share of them reaches a warning of a quit: the cases test what they mean to.
 #[test]
 fn no_key_is_lost_without_a_word_and_the_exit_never_hangs() {
-    let seed = std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed);
-    let config = ProptestConfig { cases: 400, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(seed), ..ProptestConfig::default() };
-    let mut runner = proptest::test_runner::TestRunner::new(config);
-    let (cases, keys, warnings) = (std::cell::Cell::new(0), std::cell::Cell::new(0), std::cell::Cell::new(0));
+    let seed = env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed);
+    let config = ProptestConfig { cases: 400, failure_persistence: None, rng_seed: RngSeed::Fixed(seed), ..ProptestConfig::default() };
+    let mut runner = TestRunner::new(config);
+    let (cases, keys, warnings) = (cell::Cell::new(0), cell::Cell::new(0), cell::Cell::new(0));
     let answers = prop::collection::vec((0usize..8, 0u8..3), 0..12);
     let ran = runner.run(&(prop::collection::vec(event(), 0..40), answers), |(events, exit)| {
         let mut world = World::new();

@@ -9,6 +9,7 @@ use super::Item;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Instant;
+use std::ops;
 
 #[path = "items_index.rs"]
 mod index;
@@ -277,7 +278,7 @@ impl Items {
     }
 }
 
-impl std::ops::Index<usize> for Items {
+impl ops::Index<usize> for Items {
     type Output = Item;
 
     fn index(&self, i: usize) -> &Item {

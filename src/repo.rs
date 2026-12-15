@@ -5,6 +5,9 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::{env, fs, iter};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 
 /// The limits of the search for a repository, which git reads from its environment (ZENDO-9).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -18,7 +21,7 @@ pub struct Limits {
 impl Limits {
     /// The limits of this process.
     pub fn from_env() -> Self {
-        Self::parse(std::env::var_os("GIT_CEILING_DIRECTORIES").as_deref(), std::env::var_os("GIT_DISCOVERY_ACROSS_FILESYSTEM").as_deref())
+        Self::parse(env::var_os("GIT_CEILING_DIRECTORIES").as_deref(), env::var_os("GIT_DISCOVERY_ACROSS_FILESYSTEM").as_deref())
     }
 
     /// The limits from the values of the two variables. A ceiling is an absolute path; a ceiling
@@ -26,7 +29,7 @@ impl Limits {
     pub fn parse(ceilings: Option<&OsStr>, across: Option<&OsStr>) -> Self {
         let mut resolve = true;
         let mut list = Vec::new();
-        for entry in ceilings.map(std::env::split_paths).into_iter().flatten() {
+        for entry in ceilings.map(env::split_paths).into_iter().flatten() {
             if entry.as_os_str().is_empty() {
                 resolve = false;
             } else if entry.is_absolute() {
@@ -53,10 +56,10 @@ pub fn git_dir(folder: &Path) -> Option<PathBuf> {
     let dir = if dot.is_dir() {
         dot
     } else {
-        let text = std::fs::read_to_string(&dot).ok()?;
+        let text = fs::read_to_string(&dot).ok()?;
         folder.join(text.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim())
     };
-    let common = std::fs::read_to_string(dir.join("commondir")).map_or_else(|_| dir.clone(), |c| dir.join(c.trim()));
+    let common = fs::read_to_string(dir.join("commondir")).map_or_else(|_| dir.clone(), |c| dir.join(c.trim()));
     (head_is_valid(&dir.join("HEAD")) && common.join("objects").is_dir() && common.join("refs").is_dir()).then_some(dir)
 }
 
@@ -65,7 +68,7 @@ fn head_is_valid(head: &Path) -> bool {
     if head.is_symlink() {
         return true;
     }
-    let Ok(text) = std::fs::read_to_string(head) else { return false };
+    let Ok(text) = fs::read_to_string(head) else { return false };
     let text = text.trim_end();
     let hash = matches!(text.len(), 40 | 64) && text.bytes().all(|b| b.is_ascii_hexdigit());
     hash || text.strip_prefix("ref:").is_some_and(|name| name.trim_start().starts_with("refs/"))
@@ -88,14 +91,14 @@ pub fn root_within(start: &Path, limits: &Limits) -> Option<PathBuf> {
     let device = device(start);
     let allowed = |p: &Path| !limits.is_ceiling(p) && (limits.across_filesystems || self::device(p) == device);
     let above = start.ancestors().skip(1).take_while(|p| allowed(p));
-    std::iter::once(start).chain(above).find(|p| is_repo(p)).map(Path::to_path_buf)
+    iter::once(start).chain(above).find(|p| is_repo(p)).map(Path::to_path_buf)
 }
 
 /// The file system of `path`; None when it cannot be read, and where zendo cannot tell.
 fn device(path: &Path) -> Option<u64> {
     #[cfg(unix)]
     {
-        std::os::unix::fs::MetadataExt::dev(&std::fs::metadata(path).ok()?).into()
+        MetadataExt::dev(&fs::metadata(path).ok()?).into()
     }
     #[cfg(not(unix))]
     {

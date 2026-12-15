@@ -4,6 +4,9 @@
 //! rustfmt: the list is sorted as `LC_ALL=C` sorts, names each path once, and names only files
 //! that exist, so a move of a listed file fails `cargo test`.
 
+use crate::exceptions;
+use crate::exceptions::LISTS;
+use std::fs;
 use std::path::Path;
 
 const LIST: &str = "tests/unformatted-files.txt";
@@ -40,7 +43,7 @@ fn problems(text: &str, exists: impl Fn(&str) -> bool) -> Vec<String> {
 #[test]
 fn the_list_of_unformatted_files_is_sorted_and_names_files() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(root.join(LIST)).unwrap_or_else(|e| panic!("{LIST}: {e}"));
+    let text = fs::read_to_string(root.join(LIST)).unwrap_or_else(|e| panic!("{LIST}: {e}"));
     let found = problems(&text, |path| root.join(path).is_file());
     assert!(found.is_empty(), "{LIST}:\n{}", found.join("\n"));
 }
@@ -68,7 +71,7 @@ fn the_check_finds_each_fault_of_the_list() {
 #[test]
 fn the_list_is_an_exception_while_it_is_there() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let items = crate::exceptions::all();
+    let items = exceptions::all();
     let item = items
         .iter()
         .find(|e| e.table == "burn_down_lists" && e.name == LIST);
@@ -76,6 +79,6 @@ fn the_list_is_an_exception_while_it_is_there() {
         item.is_some(),
         root.join(LIST).is_file(),
         "{LIST} is there if and only if [burn_down_lists] of {} names it",
-        crate::exceptions::LISTS
+        LISTS
     );
 }

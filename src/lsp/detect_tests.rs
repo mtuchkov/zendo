@@ -1,17 +1,20 @@
-use super::*;
+use super::{Bound, Language, Path, detected, detected_within};
 use crate::lsp::entry::languages;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use crate::test_folder;
+use crate::repo::tests;
+use std::fs;
 
 /// A repository of its own for the test `name`, with the files `files` (path, text).
 fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = crate::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/lsp-detect-{name}-{}", crate::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    crate::repo::tests::make_repo(&dir);
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/lsp-detect-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    tests::make_repo(&dir);
     for (f, text) in files {
         let path = dir.join(f);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
     }
     dir
 }

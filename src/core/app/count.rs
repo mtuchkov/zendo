@@ -1,15 +1,19 @@
 //! The events of the actions: what the dispatch of a key or of the mouse tells the telemetry log
 //! (docs/zendo/usage.md, docs/zendo/telemetry.md) and the measurements (docs/zendo/responsiveness.md,
 //! RESP-2).
-use super::*;
-use crate::keys::Pane;
+use super::{App, Cmd, Commands, Mode, Region, SESSIONS};
+use crate::keys::{GlobalAct, Pane};
+use crate::responsiveness;
 use crate::responsiveness::Work;
 use crate::telemetry::Trigger;
 use std::collections::BTreeSet;
 
 /// The global actions that choose what the chat pane shows: an agent session or a terminal.
-pub(crate) fn session_action(act: crate::keys::GlobalAct) -> bool {
-    use crate::keys::GlobalAct::*;
+pub(crate) fn session_action(act: GlobalAct) -> bool {
+    use crate::keys::GlobalAct::{
+        NextSession, PrevSession, Session0, Session1, Session2, Session3, Session4, Terminal,
+        TerminalRun,
+    };
     matches!(
         act,
         NextSession
@@ -104,8 +108,8 @@ pub(crate) fn count_session_button(app: &mut App, cmds: &mut Commands, n: usize)
 }
 
 /// The time of this step for the measurements.
-fn stamp(app: &App) -> crate::responsiveness::Stamp {
-    crate::responsiveness::Stamp {
+fn stamp(app: &App) -> responsiveness::Stamp {
+    responsiveness::Stamp {
         instant: app.now.instant,
         wall: app.now.local.with_timezone(&chrono::Utc),
     }

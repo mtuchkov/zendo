@@ -2,7 +2,9 @@
 //! before each block. An update or a render of a window makes them again only from the first block
 //! that it changed; the blocks after a walk that stopped at a block that is the same as before keep
 //! their sums, shifted by the change.
-use super::*;
+use super::{Block, Kept, work};
+use std::mem;
+use std::ops::Range;
 
 /// The sums before a block, and the ones after the last block.
 pub(super) type Sums = (usize, usize, usize);
@@ -47,7 +49,7 @@ pub(super) struct Pass {
     /// The blocks before the update or the render, and the ones of them that keep a copy of
     /// their lines for the change.
     pub(super) count: usize,
-    pub(super) owned: std::ops::Range<usize>,
+    pub(super) owned: Range<usize>,
     /// The walks skim the parts that start above the source line `skim`, the old row `skim_row`
     /// (D16-8); the block after the last skimmed one, and the rows that the skim added to the rows
     /// above it.
@@ -123,7 +125,7 @@ impl Kept {
     pub(super) fn walk_from(&mut self, from: usize) -> bool {
         self.pass.dirty = self.pass.dirty.min(from);
         self.pass.kept = None;
-        !std::mem::replace(&mut self.pass.walked, true)
+        !mem::replace(&mut self.pass.walked, true)
     }
 
     /// A walk or a wrap kept no more than the last `blocks` blocks as they were (`Remade::to`).
@@ -158,7 +160,7 @@ impl Kept {
     /// width before the first one that is not current. The blocks at the end that no walk and no
     /// wrap changed keep their sums, shifted, with no write of each (BUDGET-1). The blocks that
     /// changed, with the first block that stayed after them.
-    pub(super) fn sums(&mut self, out: &[Block]) -> std::ops::Range<usize> {
+    pub(super) fn sums(&mut self, out: &[Block]) -> Range<usize> {
         let p = &self.pass;
         let tail = (p.tail <= out.len().min(p.count)).then(|| (out.len() - p.tail, p.count - p.tail));
         let kept = p.kept.or(tail).filter(|&k| self.shifts(k));

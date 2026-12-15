@@ -1,12 +1,13 @@
 //! The place of the read cursor in the text of the document (DOC-4): new rows of the same
 //! document put the cursor and the other end of the selection back on it.
 use super::reader::{Pos, Reader};
+use std::path::PathBuf;
 
 /// The place of the cursor and of the other end of the selection in the text of a document: a
 /// source line and a char (DOC-4), as the rows with the key `key` show them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextPlace {
-    pub doc: std::path::PathBuf,
+    pub doc: PathBuf,
     pub key: u64,
     pub cursor: Pos,
     pub anchor: Option<Pos>,
@@ -20,7 +21,7 @@ pub struct TextPlace {
 
 impl TextPlace {
     /// A place with no text of its lines and no decoration.
-    pub fn at(doc: std::path::PathBuf, key: u64, cursor: Pos) -> Self {
+    pub fn at(doc: PathBuf, key: u64, cursor: Pos) -> Self {
         TextPlace { doc, key, cursor, anchor: None, in_head: (false, false), lead: (0, 0) }
     }
 }

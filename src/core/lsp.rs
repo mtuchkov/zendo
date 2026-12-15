@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::core::shared::Latest;
-use crate::lsp::Language;
+use crate::lsp::{Language, Options};
 use crate::lsp::client::{self, Answer, Kind};
 
 /// A server of another checkout with no request for this long stops (LSP-15, Design).
@@ -67,7 +67,7 @@ pub struct Wanted {
     pub run: Run,
     pub command: Vec<String>,
     /// The `initializationOptions` of the server (LSP-23).
-    pub options: Option<crate::lsp::Options>,
+    pub options: Option<Options>,
     /// The times that the client waits for the server.
     pub limits: client::Limits,
 }

@@ -6,36 +6,41 @@ pub mod lsp;
 pub mod rekey;
 pub mod waits;
 
-pub use waits::*;
+use waits::WITHIN;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
+use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::Config;
-use zendo::runtime::Driver as App;
+use std::{env, fs};
+use zendo::core::app::{Config, Focus, steps, sub, wake};
+use zendo::core::{app as core_app, editor, library, ui};
+use zendo::docs::disk;
+use zendo::keys::Pane;
+use zendo::runtime;
+use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
+use zendo::setup::state;
 
 /// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
 /// `objects` and `refs` (ZENDO-8).
 pub fn make_repo(dir: &Path) {
-    std::fs::create_dir_all(dir.join(".git/objects")).unwrap();
-    std::fs::create_dir_all(dir.join(".git/refs")).unwrap();
-    std::fs::write(dir.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::create_dir_all(dir.join(".git/objects")).unwrap();
+    fs::create_dir_all(dir.join(".git/refs")).unwrap();
+    fs::write(dir.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
 }
 
 /// A repository with the given files.
 pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-ui-{name}-{}",
-        zendo::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&d);
+    let d =
+        test_folder::own(env::temp_dir().join(format!("zendo-ui-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
     make_repo(&d);
     for (path, text) in files {
         let p = d.join(path);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, text).unwrap();
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, text).unwrap();
     }
     d
 }
@@ -57,12 +62,12 @@ pub fn config(root: &Path) -> Config {
 
 /// The state that an earlier run of zendo left in `root`, changed by `change`: the next start
 /// reads it.
-pub fn saved(root: &Path, change: impl FnOnce(&mut zendo::setup::state::State)) {
-    let mut state = zendo::setup::state::State::load(root);
+pub fn saved(root: &Path, change: impl FnOnce(&mut state::State)) {
+    let mut state = state::State::load(root);
     change(&mut state);
-    let dir = zendo::setup::state::dir(root);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("db.json"), state.text()).unwrap();
+    let dir = state::dir(root);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("db.json"), state.text()).unwrap();
 }
 
 /// The app of `root` whose config names the keymap file with `keys`, as a start reads it.
@@ -72,13 +77,13 @@ pub fn app_with_keys(root: &Path, keys: &str) -> App {
 
 /// The app of `cfg` whose config names the keymap file with `keys`, as a start reads it.
 #[allow(dead_code)]
-pub fn app_with_keys_of(cfg: zendo::core::app::Config, keys: &str) -> App {
+pub fn app_with_keys_of(cfg: Config, keys: &str) -> App {
     let (keymap, config_file) = (
         cfg.root.join("keymap.toml"),
         cfg.root.join("zendo-config.toml"),
     );
-    std::fs::write(&keymap, keys).unwrap();
-    std::fs::write(&config_file, format!("keymap = \"{}\"\n", keymap.display())).unwrap();
+    fs::write(&keymap, keys).unwrap();
+    fs::write(&config_file, format!("keymap = \"{}\"\n", keymap.display())).unwrap();
     App::new(cfg).unwrap()
 }
 
@@ -86,9 +91,9 @@ pub fn app_with_keys_of(cfg: zendo::core::app::Config, keys: &str) -> App {
 pub fn measured_app(root: &Path) -> App {
     App::on_machine(
         config(root),
-        zendo::core::app::Machine {
+        core_app::Machine {
             measured: true,
-            ..zendo::runtime::machine()
+            ..runtime::machine()
         },
     )
     .unwrap()
@@ -102,10 +107,10 @@ pub fn app(root: &Path) -> App {
 /// A look at the disk that tells the branch `branch` of the main checkout: the repository of a
 /// test has no branch that git tells.
 pub fn on_branch(app: &mut App, branch: &str) {
-    let look = zendo::core::app::sub::subscriptions(app)
+    let look = sub::subscriptions(app)
         .into_iter()
         .find_map(|sub| {
-            if let zendo::core::app::Sub::Disk(look) = sub {
+            if let core_app::Sub::Disk(look) = sub {
                 Some(look)
             } else {
                 None
@@ -113,14 +118,12 @@ pub fn on_branch(app: &mut App, branch: &str) {
         })
         .expect("the look of the disk");
     let branches = vec![(app.cfg.root.clone(), Some(branch.to_string()))];
-    app.send(zendo::core::app::Msg::Docs(
-        zendo::core::docs::News::Library(zendo::core::library::News::Seen(Box::new(
-            zendo::docs::disk::Seen {
-                branches,
-                ..zendo::runtime::disk_look::look(&look)
-            },
-        ))),
-    ));
+    app.send(core_app::Msg::docs(library::News::Seen(Box::new(
+        disk::Seen {
+            branches,
+            ..disk_look::look(&look)
+        },
+    ))));
 }
 
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
@@ -137,7 +140,7 @@ pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
 }
 
 /// The rows of one frame drawn at `at`, in place of the time of now.
-pub fn draw_at(app: &mut App, w: u16, h: u16, at: zendo::core::app::At) -> Vec<String> {
+pub fn draw_at(app: &mut App, w: u16, h: u16, at: core_app::At) -> Vec<String> {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| app.draw_at(f, at)).unwrap();
     let buf = term.backend().buffer().clone();
@@ -213,12 +216,12 @@ pub fn ask_slow_at(app: &mut App, asked: Instant) {
 /// question goes (S81-84).
 fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     let focus = app.focus;
-    app.focus_on(zendo::core::app::Focus::Claude);
+    app.focus_on(Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
     let send = app
         .keys
-        .keys_of(zendo::keys::Pane::Chat, "send")
+        .keys_of(Pane::Chat, "send")
         .first()
         .copied()
         .expect("a send key")
@@ -233,10 +236,10 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     .fold(KeyModifiers::NONE, |all, (_, m)| all | m);
     let asked = asked.unwrap_or_else(|| app.now().instant);
     app.input(
-        ratatui::crossterm::event::Event::Key(KeyEvent::new(send.code, modifiers)),
+        event::Event::Key(KeyEvent::new(send.code, modifiers)),
         asked,
     );
-    let key = zendo::core::app::session_key(app.state.session);
+    let key = core_app::session_key(app.state.session);
     assert!(
         app.agent
             .threads()
@@ -283,10 +286,10 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
 /// The read view of the note pane draws the rows `model` of the whole view: its window, the screen
 /// and a screen above and below it, has the rows of `model` there, and the view has their number.
 pub fn read_view_is(app: &App, model: &[String], when: &str) {
-    let area = zendo::core::ui::layout(app, zendo::core::editor::Pass::Front)
+    let area = ui::layout(app, editor::Pass::Front)
         .note_area()
         .expect("the note pane shows");
-    let shown = zendo::core::ui::read_plan(app, zendo::core::editor::Pass::Front, area)
+    let shown = ui::read_plan(app, editor::Pass::Front, area)
         .shown
         .expect("the read view shows the note");
     assert_eq!(
@@ -319,9 +322,7 @@ pub fn after_a_pause(a: &mut App, pause: Duration) {
 /// answer, with the ticket of the click (S81-74).
 #[allow(dead_code)]
 pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
-    a.alone(|app, cmds| {
-        zendo::core::app::steps::open_step_file(app, cmds, place.into(), line, None)
-    });
+    a.alone(|app, cmds| steps::open_step_file(app, cmds, place.into(), line, None));
     a.settle();
 }
 
@@ -330,15 +331,15 @@ pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
 /// program.
 pub fn follow_out(a: &mut App) {
     for _ in 0..2000 {
-        let at = zendo::core::app::wake::timers(a)
+        let at = wake::timers(a)
             .into_iter()
             .find(|(name, _)| *name == "follow")
             .and_then(|(_, at)| at);
         let Some(at) = at else { return };
         let now = a.now.instant;
         a.send_at(
-            zendo::core::app::Msg::Tick,
-            zendo::runtime::clock::at(at.max(now + Duration::from_millis(20))),
+            core_app::Msg::Tick,
+            clock::at(at.max(now + Duration::from_millis(20))),
         );
     }
     panic!("the scroll of the transcript to the end does not end");

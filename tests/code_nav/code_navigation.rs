@@ -3,14 +3,19 @@
 //! places in the Symbols tab of the find panel, or the way back; the tab row shows the progress of
 //! the server.
 use crate::common;
-use common::lsp::*;
-use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use common::lsp::{MAIN, Mock, click_on, ctrl_click, current, location, mock, read_cursor, ready, rust, shows, tab_row};
+use common::{draw, key, typ, until};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 use serde_json::{Value, json};
 use std::time::Duration;
-use zendo::core::app::Focus;
+use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
 use zendo::core::lsp::{Shows, State};
 use zendo::runtime::Driver as App;
+use ratatui::crossterm::event;
+use std::fs;
+use zendo::core::app;
+use zendo::core::find::FindMode;
+use zendo::lsp::client;
 
 fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     a.on_key(KeyEvent::new(code, modifiers));
@@ -19,11 +24,11 @@ fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
 
 /// The find panel shows its Symbols tab (NAV-6).
 fn symbols_tab(a: &App) -> bool {
-    a.overlays.has(zendo::core::app::overlays::Overlay::Find) && a.docs.find_view().mode == zendo::core::find::FindMode::Symbols
+    a.overlays.has(overlays::Overlay::Find) && a.docs.find_view().mode == FindMode::Symbols
 }
 
 fn active_tab(a: &App) -> Option<String> {
-    zendo::core::app::note_tabs::tabs(a).and_then(|t| t.active()).map(|d| d.path.clone())
+    note_tabs::tabs(a).and_then(|t| t.active()).map(|d| d.path.clone())
 }
 
 // NAV-1, NAV-3: a ctrl-click on a name opens its definition in a tab, with the cursor on the name
@@ -65,9 +70,9 @@ async fn each_action_asks_the_server_for_its_place() {
         (KeyCode::F(11), KeyModifiers::SHIFT, "src/main.rs", (1, 11)),
     ];
     for (code, modifiers, doc, at) in cases {
-        let before = zendo::core::app::jumps::landing(&a);
+        let before = jumps::landing(&a);
         press(&mut a, code, modifiers);
-        until(&mut a, &format!("the jump to {doc}"), |a| a.docs.library_view().current == Some(&a.cfg.root.join(doc)) && a.docs.library_view().opening.is_none() && zendo::core::app::jumps::landing(a) != before).await;
+        until(&mut a, &format!("the jump to {doc}"), |a| a.docs.library_view().current == Some(&a.cfg.root.join(doc)) && a.docs.library_view().opening.is_none() && jumps::landing(a) != before).await;
         assert_eq!(read_cursor(&mut a), at, "{code:?} {modifiers:?}");
         press(&mut a, KeyCode::Left, KeyModifiers::ALT);
         shows(&mut a, &p.root, "src/main.rs").await;
@@ -106,7 +111,7 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| matches!(rust(a, &a.cfg.root), State::Reading { percent: Some(42), .. })).await;
-    assert!(matches!(zendo::core::app::lsp::shows(&a), Some(Shows::Reading { .. })));
+    assert!(matches!(lsp::shows(&a), Some(Shows::Reading { .. })));
     ctrl_click(&mut a, "fn main", 4);
     // The flash line says it as the request goes: it shows for a few seconds only.
     let flash = a.status.view().said.unwrap_or_default();
@@ -114,11 +119,11 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
     until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     let now = a.now;
     let first = tab_row(&mut a, now);
-    let later = zendo::core::app::At { instant: now.instant + Duration::from_millis(300), local: now.local };
+    let later = app::At { instant: now.instant + Duration::from_millis(300), local: now.local };
     let second = tab_row(&mut a, later);
     assert!(first.trim_end().ends_with("rust-analyzer 42%") && second.trim_end().ends_with("rust-analyzer 42%"), "{first}\n{second}");
     assert_ne!(first, second, "the animation moves");
-    assert!(zendo::core::app::wake::frame_wait(&a).is_some(), "the loop draws the animation");
+    assert!(wake::frame_wait(&a).is_some(), "the loop draws the animation");
     // TABS-12: in a narrow note pane the server takes its short form, and the active tab shows.
     let narrow = draw(&mut a, 40, 20);
     assert!(narrow[1].contains("main.rs") && narrow[1].trim_end().ends_with("42%") && !narrow[1].contains("rust-analyzer"), "{narrow:#?}");
@@ -132,7 +137,7 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
 #[tokio::test]
 async fn a_link_under_the_pointer_wins_over_the_server() {
     let p = mock("link", |root| vec![("textDocument/definition", location(root, "src/store.rs", 6, 11))]);
-    std::fs::write(p.root.join("src/main.rs"), format!("// see src/store.rs:3\n{MAIN}")).unwrap();
+    fs::write(p.root.join("src/main.rs"), format!("// see src/store.rs:3\n{MAIN}")).unwrap();
     let mut a = ready(&p, "").await;
     ctrl_click(&mut a, "src/store.rs:3", 4);
     shows(&mut a, &p.root, "src/store.rs").await;
@@ -149,7 +154,7 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
     let read_row = draw(&mut a, 120, 30).into_iter().find(|r| r.contains("Store::new")).expect("the row of the name");
     key(&mut a, KeyCode::Char('i'));
     a.tick();
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     let rows = draw(&mut a, 120, 30);
     let row = rows.iter().find(|r| r.contains("Store::new")).expect("the row of the name");
     assert!(row.contains("    let _ = Store::new();") && !row.contains('[') && !row.contains('`'), "{row}");
@@ -171,7 +176,7 @@ async fn no_place_is_said_in_the_flash_line() {
     let said = |a: &App| a.status.view().said.unwrap_or_default();
     until(&mut a, "the word that the server knows no definition", |a| said(a).contains("knows no definition")).await;
     assert_eq!(current(&a, &p.root), "src/main.rs");
-    assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
+    assert_eq!(note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
 }
 
 // NAV-7: a change of the tab cancels the request that waits, and its late answer opens nothing:
@@ -180,12 +185,12 @@ async fn no_place_is_said_in_the_flash_line() {
 #[tokio::test]
 async fn a_change_of_the_tab_cancels_the_request_that_waits() {
     let p = mock("cancel", |root| vec![("textDocument/definition", location(root, "src/store.rs", 6, 11))]);
-    let mut script: Value = serde_json::from_str(&std::fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
+    let mut script: Value = serde_json::from_str(&fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
     script["hold"] = json!(["textDocument/definition"]);
     let later = json!({"method": "textDocument/typeDefinition", "file": "src/other.rs", "result": location(&p.root, "src/other.rs", 0, 3)});
     script["answers"].as_array_mut().unwrap().push(later);
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    std::fs::write(p.root.join("src/other.rs"), "fn other() {}\n").unwrap();
+    fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    fs::write(p.root.join("src/other.rs"), "fn other() {}\n").unwrap();
     let mut a = ready(&p, "[keys.code]\ntype_definition = \"f11\"\n").await;
     ctrl_click(&mut a, "Store::new", 2);
     until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
@@ -194,7 +199,7 @@ async fn a_change_of_the_tab_cancels_the_request_that_waits() {
     until(&mut a, "the answer of the mock to the definition", |_| p.log().iter().any(|m| m["sent"] == "textDocument/definition")).await;
     shows(&mut a, &p.root, "src/other.rs").await;
     press(&mut a, KeyCode::F(11), KeyModifiers::NONE);
-    until(&mut a, "the landing of the jump", |a| zendo::core::app::jumps::landing(a).is_some()).await;
+    until(&mut a, "the landing of the jump", |a| jumps::landing(a).is_some()).await;
     assert_eq!(current(&a, &p.root), "src/other.rs", "the late answer opened nothing");
     assert_eq!(read_cursor(&mut a), (0, 3), "the later request opened its place");
 }
@@ -204,7 +209,7 @@ async fn a_change_of_the_tab_cancels_the_request_that_waits() {
 #[tokio::test]
 async fn the_help_shows_the_keys_of_code_while_they_apply() {
     let p = mock("help", |_| Vec::new());
-    std::fs::write(p.root.join("a.md"), "# A\n\nsome text\n").unwrap();
+    fs::write(p.root.join("a.md"), "# A\n\nsome text\n").unwrap();
     let mut a = ready(&p, "").await;
     draw(&mut a, 120, 40);
     press(&mut a, KeyCode::F(1), KeyModifiers::NONE);
@@ -224,12 +229,12 @@ async fn the_help_shows_the_keys_of_code_while_they_apply() {
 /// the note pane in read mode, or in write mode where `write`.
 async fn holding(name: &str, write: bool) -> (Mock, App) {
     let p = mock(name, |root| vec![("textDocument/definition", location(root, "src/other.rs", 0, 3))]);
-    let mut script: Value = serde_json::from_str(&std::fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
+    let mut script: Value = serde_json::from_str(&fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
     script["hold"] = json!(["textDocument/definition"]);
     let later = json!({"method": "textDocument/typeDefinition", "result": location(&p.root, "src/store.rs", 8, 5)});
     script["answers"].as_array_mut().unwrap().push(later);
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    std::fs::write(p.root.join("src/other.rs"), "fn other() {}\n").unwrap();
+    fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    fs::write(p.root.join("src/other.rs"), "fn other() {}\n").unwrap();
     let mut a = ready(&p, "[keys.code]\ntype_definition = \"f11\"\n").await;
     if write {
         key(&mut a, KeyCode::Char('i'));
@@ -260,7 +265,7 @@ async fn dropped(p: &Mock, a: &mut App) {
     press(a, KeyCode::F(11), KeyModifiers::NONE);
     shows(a, &p.root, "src/store.rs").await;
     assert_eq!(read_cursor(a), (8, 5), "the later request opened its place");
-    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(a).map(|t| t.docs().iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
+    let tabs: Vec<String> = note_tabs::tabs(a).map(|t| t.docs().iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
     assert!(!tabs.iter().any(|t| t.ends_with("other.rs")), "the late answer opened nothing: {tabs:?}");
 }
 
@@ -272,7 +277,7 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
-    assert_eq!((a.docs.writer().mode(), current(&a, &p.root)), (zendo::core::app::Mode::Write, "src/main.rs".to_string()));
+    assert_eq!((a.docs.writer().mode(), current(&a, &p.root)), (Mode::Write, "src/main.rs".to_string()));
     assert!(a.docs.writer().editor().text().contains("zz"), "the text that the user typed stays in write mode");
     dropped(&p, &mut a).await;
     let (p, mut a) = waiting("leave-float").await;
@@ -305,7 +310,7 @@ async fn an_edit_cancels_the_request_of_write_mode() {
     until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write, "write mode stays");
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "write mode stays");
     dropped(&p, &mut a).await;
 }
 
@@ -317,7 +322,7 @@ async fn esc_in_write_mode_cancels_the_request_that_waits() {
     until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     key(&mut a, KeyCode::Esc);
     cancelled(&p, &mut a).await;
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write, "esc only cancelled");
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "esc only cancelled");
     assert_eq!(current(&a, &p.root), "src/main.rs");
     dropped(&p, &mut a).await;
 }
@@ -343,8 +348,8 @@ fn selected(a: &App) -> usize {
 }
 
 /// A turn of the wheel or a click at the cell `(x, y)`.
-fn mouse(a: &mut App, kind: ratatui::crossterm::event::MouseEventKind, (x, y): (u16, u16)) {
-    a.on_mouse(ratatui::crossterm::event::MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+fn mouse(a: &mut App, kind: event::MouseEventKind, (x, y): (u16, u16)) {
+    a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
     a.tick();
 }
 
@@ -409,7 +414,7 @@ async fn write_mode_keeps_its_keys() {
     key(&mut a, KeyCode::Char('i'));
     press(&mut a, KeyCode::Char('y'), KeyModifiers::CONTROL);
     // A request goes in the step of its key: none waits, so none went.
-    assert_eq!(zendo::core::app::code_nav::waits(&a), None, "ctrl-y is redo in write mode");
+    assert_eq!(code_nav::waits(&a), None, "ctrl-y is redo in write mode");
     key(&mut a, KeyCode::Esc);
     a.tick();
     draw(&mut a, 120, 30);
@@ -431,9 +436,9 @@ async fn a_ctrl_click_past_the_end_of_a_line_asks_nothing() {
         }
         ctrl_click(&mut a, "Store::new();", 20);
         // A request goes in the step of its click: none waits, so none went.
-        assert_eq!(zendo::core::app::code_nav::waits(&a), None, "past the end asks nothing, write mode {write}");
+        assert_eq!(code_nav::waits(&a), None, "past the end asks nothing, write mode {write}");
         ctrl_click(&mut a, "Store::new();", 2);
-        assert_eq!(zendo::core::app::code_nav::waits(&a), Some(zendo::lsp::client::Kind::Definition), "the click on the name asks, write mode {write}");
+        assert_eq!(code_nav::waits(&a), Some(client::Kind::Definition), "the click on the name asks, write mode {write}");
         until(&mut a, "the request of the ctrl-click on the name", |_| asked(&p).len() > usize::from(write)).await;
         let on_name = |at: &serde_json::Value| at["line"] == 4 && at["character"].as_u64().is_some_and(|c| (12..17).contains(&c));
         let all = asked(&p);
@@ -488,7 +493,7 @@ async fn the_list_closes_when_the_user_changes_the_session() {
     let (_p, mut a) = listed("leave-list", 3).await;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert_eq!(a.state.session, 1);
-    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "the panel closed");
+    assert!(!a.overlays.has(overlays::Overlay::Find), "the panel closed");
     assert!(a.docs.find_view().tab.is_none());
     assert_eq!(a.focus, Focus::Claude, "the focus of the new session, not the one under the panel");
 }
@@ -499,7 +504,7 @@ async fn the_list_closes_when_the_user_changes_the_session() {
 async fn the_find_panel_cancels_the_request_that_waits() {
     let (p, mut a) = waiting("leave-find").await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
+    assert!(a.overlays.has(overlays::Overlay::Find));
     cancelled(&p, &mut a).await;
     key(&mut a, KeyCode::Esc);
     a.tick();

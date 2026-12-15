@@ -3,33 +3,40 @@
 
 use crate::common;
 
-use common::*;
+use common::{app, config, ctrl, key, repo, saved, typ, until};
+use common::waits::{looked_again, tick_until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use zendo::core::app::{CHAT_KEY, Focus, Item, Pass, info};
+use zendo::core::app::{CHAT_KEY, Focus, Item, Pass, SESSIONS, chat, info};
 use zendo::runtime::Driver as App;
-use zendo::board::ids;
+use zendo::board::{ids, tools};
 use zendo::board::tools::Ctx;
 use zendo::board::{Beat, Journal, SessionInfo};
+use std::{env, fs, process};
+use std::time::Duration;
+use zendo::{agent as zendo_agent, board, mcp, runtime, session};
+use zendo::core::{agent as core_agent, app as core_app, transcript};
+use zendo::session::TERMINALS;
+use zendo::setup::codex_trust;
 
 /// A board folder of its own for each test.
 fn board_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-test-forks-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = env::temp_dir().join(format!("zendo-test-forks-{name}-{}", process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
 fn ctx(dir: &PathBuf, session: usize) -> Ctx {
-    Ctx { journal: Journal::at(dir), repo: "/r".into(), session, exe: "/opt/zendo".into(), choose_for: std::time::Duration::ZERO }
+    Ctx { journal: Journal::at(dir), repo: "/r".into(), session, exe: "/opt/zendo".into(), choose_for: Duration::ZERO }
 }
 
 /// The answers of the MCP server of `session` to `lines`.
 fn talk(session: usize, ctx: Option<&Ctx>, lines: &[Value]) -> Vec<Value> {
     let input: String = lines.iter().map(|l| format!("{l}\n")).collect();
     let mut out = Vec::new();
-    zendo::mcp::serve_with(input.as_bytes(), &mut out, session, ctx).unwrap();
+    mcp::serve_with(input.as_bytes(), &mut out, session, ctx).unwrap();
     String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
@@ -60,7 +67,7 @@ fn the_instructions_tell_of_forks_and_free_talk() {
     assert!(!child.contains("{{"), "{child}");
     let main_fork = instructions(ids::fork(0, 1), &ctx(&dir, ids::fork(0, 1)));
     assert!(main_fork.contains("git -C . rev-parse HEAD"), "a fork of session 0 starts from the main checkout: {main_fork}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // FORK-17: the tool `session` of a fork returns its id and the id of its parent.
@@ -78,7 +85,7 @@ fn children_lists_the_forks_of_the_session() {
     let c = ctx(&dir, 0);
     let info = |id: usize, name: &str| SessionInfo { id, name: name.into(), state: "idle".into() };
     let sessions = vec![info(0, "main"), info(ids::fork(0, 0), "parser"), info(ids::fork(0, 1), "lexer"), info(ids::fork(1, 0), "other")];
-    c.journal.beat(&Beat { pid: std::process::id(), repo: "/r".into(), at: zendo::board::now_ms(), sessions }).unwrap();
+    c.journal.beat(&Beat { pid: process::id(), repo: "/r".into(), at: board::now_ms(), sessions }).unwrap();
     let r = talk(0, Some(&c), &[call(1, "tools/call", json!({ "name": "children", "arguments": {} }))]);
     let text: Value = serde_json::from_str(r[0]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     let ids: Vec<&str> = text["children"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
@@ -86,7 +93,7 @@ fn children_lists_the_forks_of_the_session() {
     assert_eq!(text["children"][0]["worktree"], ".worktrees/0-0");
     assert_eq!(text["children"][0]["inbox"], "session:0-0");
     assert_eq!(text["children"][1]["name"], "lexer");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // FORK-18: a message of the board reaches a fork at `session:<id>`.
@@ -100,22 +107,22 @@ fn a_fork_has_an_inbox_on_the_board() {
     let st = ctx(&dir, fork).journal.state();
     let m = &st.msgs[0].1;
     assert_eq!(st.recipients(m, &|_| true), vec![fork]);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // ---- Forks in the app ----
 
 const NOTE: &str = "docs/notes/2026-12-03-parser.md";
 
-fn mock_cli() -> zendo::session::Command {
-    zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
+fn mock_cli() -> session::Command {
+    session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 /// The app of `root` whose mock agent records forks and prompts, with the board in `dir` and the
 /// mock command line for the terminals.
 fn app_on(root: &Path, dir: &Path) -> App {
-    let machine = zendo::core::app::Machine { board: Some((dir.to_path_buf(), zendo::board::repo_of(root))), ..zendo::runtime::machine() };
-    let mut cfg = zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(mock_cli()), ..Default::default() }, ..config(root) };
+    let machine = core_app::Machine { board: Some((dir.to_path_buf(), board::repo_of(root))), ..runtime::machine() };
+    let mut cfg = core_app::Config { programs: core_app::Programs { handoff: Some(mock_cli()), ..Default::default() }, ..config(root) };
     cfg.agent_env.vars.insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
     App::on_machine(cfg, machine).unwrap()
 }
@@ -125,14 +132,14 @@ fn app_on(root: &Path, dir: &Path) -> App {
 fn fork_app(name: &str) -> (PathBuf, PathBuf, App) {
     // No note: a question goes without a file, so the mock agent asks for no edit.
     let root = repo(name, &[("README.txt", "x\n")]);
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
     let dir = board_dir(name);
     let a = app_on(&root, &dir);
     (root, dir, a)
 }
 
 fn record(root: &Path, name: &str) -> Vec<Value> {
-    std::fs::read_to_string(root.join(".zendo").join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    fs::read_to_string(root.join(".zendo").join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
 fn send(a: &mut App, q: &str) {
@@ -166,7 +173,7 @@ fn tabs(a: &App, s: usize) -> Vec<String> {
 
 /// The MCP server of zendo session `session` on the board of `a`.
 fn server(a: &App, session: usize) -> Ctx {
-    Ctx { journal: Journal::at(a.agent.board().dir().clone().unwrap()), repo: a.agent.board().repo().clone(), session, exe: "zendo".into(), choose_for: std::time::Duration::ZERO }
+    Ctx { journal: Journal::at(a.agent.board().dir().clone().unwrap()), repo: a.agent.board().repo().clone(), session, exe: "zendo".into(), choose_for: Duration::ZERO }
 }
 
 fn flash(a: &App) -> String {
@@ -174,7 +181,7 @@ fn flash(a: &App) -> String {
 }
 
 fn remove(dirs: &[&Path]) {
-    dirs.iter().for_each(|d| drop(std::fs::remove_dir_all(d)));
+    dirs.iter().for_each(|d| drop(fs::remove_dir_all(d)));
 }
 
 // FORK-1, FORK-7, FORK-11: `/fork` makes a child zendo session with its own MCP server and worktree,
@@ -214,25 +221,25 @@ async fn a_fork_asks_for_an_edit_outside_its_worktree() {
     let fork = shown(&a);
     until(&mut a, "the answer of the fork", |a| answered(a, &fork)).await;
     let inside = root.join(".worktrees/0-0/docs/notes/2026-12-03-parser.md");
-    std::fs::create_dir_all(inside.parent().unwrap()).unwrap();
-    std::fs::write(&inside, "# Parser\n\n- reads tabs\n").unwrap();
+    fs::create_dir_all(inside.parent().unwrap()).unwrap();
+    fs::write(&inside, "# Parser\n\n- reads tabs\n").unwrap();
     // The question names the file, as a question about the open note does.
     let ask_file = |a: &mut App, p: &Path| {
         let scope = info::scope(a, Pass::Front);
         let q = format!("edit\nNote file: {}\nQuestion: add a line", p.display());
-        a.step(|app, cmds| zendo::core::app::chat::ask(app, cmds, q, scope));
+        a.step(|app, cmds| chat::ask(app, cmds, q, scope));
     };
     let before = a.agent.threads().get(&fork).unwrap().items.len();
     ask_file(&mut a, &inside);
     until(&mut a, "the next answer of the fork", |a| answered(a, &fork) && a.agent.threads().get(&fork).is_some_and(|t| t.items.len() > before + 1)).await;
-    assert_ne!(std::fs::read_to_string(&inside).unwrap(), "# Parser\n\n- reads tabs\n", "the edit in the worktree went at once");
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-    std::fs::write(root.join(NOTE), "# Parser\n\n- reads tabs\n").unwrap();
+    assert_ne!(fs::read_to_string(&inside).unwrap(), "# Parser\n\n- reads tabs\n", "the edit in the worktree went at once");
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::write(root.join(NOTE), "# Parser\n\n- reads tabs\n").unwrap();
     ask_file(&mut a, &root.join(NOTE));
     until(&mut a, "a question of the agent", |a| a.agent.threads().get(&fork).is_some_and(|t| t.asking().is_some())).await;
     let ask = a.agent.threads().get(&fork).unwrap().asking().unwrap().clone();
     assert!(ask.request >= 1 << 61 && ask.questions[0].text.contains("outside its worktree"), "{ask:?}");
-    assert_eq!(std::fs::read_to_string(root.join(NOTE)).unwrap(), "# Parser\n\n- reads tabs\n", "the edit outside waits for the user");
+    assert_eq!(fs::read_to_string(root.join(NOTE)).unwrap(), "# Parser\n\n- reads tabs\n", "the edit outside waits for the user");
     remove(&[&root, &dir]);
 }
 
@@ -296,28 +303,28 @@ async fn a_fork_and_its_parent_talk_on_the_board() {
     send(&mut a, "/fork go");
     until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
     let fork = server(&a, ids::fork(0, 0));
-    zendo::board::tools::call(&fork, "ask", &json!({ "to": "session:0", "text": "which parser?" })).unwrap().unwrap();
+    tools::call(&fork, "ask", &json!({ "to": "session:0", "text": "which parser?" })).unwrap().unwrap();
     until(&mut a, "the message of the fork in the chat", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0-0") && u.contains("which parser?"))))).await;
     let parent = server(&a, 0);
-    zendo::board::tools::call(&parent, "ask", &json!({ "to": "session:0-0", "text": "the new one" })).unwrap().unwrap();
+    tools::call(&parent, "ask", &json!({ "to": "session:0-0", "text": "the new one" })).unwrap().unwrap();
     until(&mut a, "the message of the chat in the fork", |a| a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0 ·") && u.contains("the new one"))))).await;
     remove(&[&root, &dir]);
 }
 
 /// Run git in `dir`; the test fails when git fails.
 fn git(dir: &Path, args: &[&str]) {
-    let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
+    let out = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
     assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
 }
 
 /// A real git repository with one committed file.
 fn git_repo(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("zendo-test-forks-git-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = env::temp_dir().join(format!("zendo-test-forks-git-{name}-{}", process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
     git(&root, &["init", "-q"]);
-    std::fs::write(root.join("README.txt"), "x\n").unwrap();
-    std::fs::write(root.join(".gitignore"), ".zendo/\n.worktrees/\n").unwrap();
+    fs::write(root.join("README.txt"), "x\n").unwrap();
+    fs::write(root.join(".gitignore"), ".zendo/\n.worktrees/\n").unwrap();
     git(&root, &["add", "."]);
     git(&root, &["commit", "-q", "-m", "first"]);
     root
@@ -331,7 +338,7 @@ async fn a_new_thread_asks_while_the_checkout_has_changes() {
     let mut a = app(&root);
     a.open_panel();
     ask_in(&mut a, CHAT_KEY, "first").await;
-    std::fs::write(root.join("README.txt"), "changed\n").unwrap();
+    fs::write(root.join("README.txt"), "changed\n").unwrap();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'n');
     assert!(flash(&a).contains("not committed"), "{}", flash(&a));
@@ -352,7 +359,7 @@ async fn closing_a_fork_with_changes_asks_first() {
     send(&mut a, "/fork go");
     until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
     git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
-    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
     alt(&mut a, 'k');
     assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
     assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
@@ -407,7 +414,7 @@ async fn a_new_thread_asks_while_a_fork_has_changes() {
     send(&mut a, "/fork go");
     until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
     git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
-    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
     alt(&mut a, 'h');
     send(&mut a, "/new");
     assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
@@ -422,7 +429,7 @@ async fn a_new_thread_asks_while_a_fork_has_changes() {
 
 /// The MCP config that the terminal of slot `n` got.
 fn cli_mcp(root: &Path, n: usize) -> Value {
-    serde_json::from_str(&std::fs::read_to_string(root.join(format!(".zendo/sessions/{}.mcp.json", n + 1))).unwrap()).unwrap()
+    serde_json::from_str(&fs::read_to_string(root.join(format!(".zendo/sessions/{}.mcp.json", n + 1))).unwrap()).unwrap()
 }
 
 /// Tick until `done` holds, at most `WITHIN`; the failure names `what`.
@@ -453,7 +460,7 @@ async fn a_fork_goes_on_in_its_own_terminal() {
     let id = a.agent.threads().get("(fork 0-0)").unwrap().session.clone().unwrap();
     ctrl(&mut a, 'o');
     let n = view(&a).expect("the terminal of the fork shows");
-    assert!(n >= zendo::core::app::SESSIONS + zendo::session::TERMINALS, "a slot of its own: {n}");
+    assert!(n >= SESSIONS + TERMINALS, "a slot of its own: {n}");
     wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     assert!(a.terminal_printed(n).contains(&format!("--resume {id}")), "{}", a.terminal_printed(n));
     assert_eq!(cli_mcp(&root, n)["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "0-0"]));
@@ -470,7 +477,7 @@ async fn a_fork_goes_on_in_its_own_terminal() {
 #[tokio::test(flavor = "multi_thread")]
 async fn claude_code_gets_the_server_of_its_own_session() {
     let (root, dir, mut a) = fork_app("cli-session-0");
-    a.transcript(zendo::core::transcript::Msg::Session { key: CHAT_KEY.into(), id: "s1".into(), resumed: false });
+    a.transcript(transcript::Msg::Session { key: CHAT_KEY.into(), id: "s1".into(), resumed: false });
     a.open_panel();
     ctrl(&mut a, 'o');
     assert_eq!(view(&a), Some(0));
@@ -489,7 +496,7 @@ async fn no_fork_when_no_number_is_left() {
     saved(&root, |s| {
         s.fork_numbers.insert(key, 99);
     });
-    std::fs::create_dir_all(root.join(".worktrees/0-99")).unwrap();
+    fs::create_dir_all(root.join(".worktrees/0-99")).unwrap();
     let mut a = app_on(&root, &dir);
     a.open_panel();
     send(&mut a, "/fork go");
@@ -586,7 +593,7 @@ async fn a_clear_in_claude_code_closes_the_forks() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clear_in_claude_code_closes_side_chats_and_changed_forks() {
     let root = git_repo("clear-cli-side");
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
     let dir = board_dir("clear-cli-side");
     let mut a = app_on(&root, &dir);
     a.open_panel();
@@ -597,7 +604,7 @@ async fn a_clear_in_claude_code_closes_side_chats_and_changed_forks() {
     send(&mut a, "/side what now");
     until(&mut a, "two tabs", |a| tabs(a, 0).len() == 2).await;
     git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
-    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
     while shown(&a) != CHAT_KEY {
         alt(&mut a, 'h');
     }
@@ -617,7 +624,7 @@ async fn a_clear_in_claude_code_closes_side_chats_and_changed_forks() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clear_for_claude_code_asks_while_a_fork_has_changes() {
     let root = git_repo("clear-cli-fork");
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
     let dir = board_dir("clear-cli-fork");
     let mut a = app_on(&root, &dir);
     a.open_panel();
@@ -625,7 +632,7 @@ async fn a_clear_for_claude_code_asks_while_a_fork_has_changes() {
     send(&mut a, "/fork go");
     until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
     git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
-    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
     let n = parent_in_claude_code(&mut a);
     send(&mut a, "/clear");
     assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
@@ -677,7 +684,7 @@ async fn a_fork_in_its_terminal_gets_the_board_there() {
     wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     let prompts = record(&root, "mock-prompts.json").len();
     // A task: the mock command line ends at the letter q, which a question has in its tag.
-    zendo::board::tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
+    tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
     wait(&mut a, "the text in the session", |a| a.terminal_printed(n).contains("rebase it"));
     assert_eq!(record(&root, "mock-prompts.json").len(), prompts, "nothing went to the fork through the agent");
     a.stop_all();
@@ -695,7 +702,7 @@ async fn ctrl_o_on_a_busy_fork_waits_for_its_turn() {
     assert!(a.agent.hold().is_some() && view(&a).is_none(), "the view waits for the turn of the fork");
     until(&mut a, "the session view", |a| view(a).is_some()).await;
     let n = view(&a).unwrap();
-    assert!(n >= zendo::core::app::SESSIONS + zendo::session::TERMINALS, "{n}");
+    assert!(n >= SESSIONS + TERMINALS, "{n}");
     a.stop_all();
     remove(&[&root, &dir]);
 }
@@ -711,7 +718,7 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
     send(&mut a, "/fork go on");
     assert_eq!(shown(&a), "(fork 0-0)");
     assert!(a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("waits")))));
-    a.on_agent(zendo::agent::Event::Exited { text: "agent stopped".into() });
+    a.on_agent(zendo_agent::Event::Exited { text: "agent stopped".into() });
     assert!(a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.busy.is_none()));
     assert_eq!(info::composer(&a).input().text(), "go on");
     remove(&[&root, &dir]);
@@ -719,21 +726,21 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
 
 /// Session 0 sends `q` from its chat; the commands of the send wait, as while the runtime works on
 /// them, until the user went to session 2, whose thread has the session `s2`.
-fn send_then_switch(a: &mut App, q: &str) -> Vec<zendo::core::app::Cmd> {
-    a.transcript(zendo::core::transcript::Msg::Session { key: zendo::core::app::session_key(2), id: "s2".into(), resumed: false });
+fn send_then_switch(a: &mut App, q: &str) -> Vec<core_app::Cmd> {
+    a.transcript(transcript::Msg::Session { key: core_app::session_key(2), id: "s2".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     typ(a, q);
     let at = a.now();
-    let cmds = a.commands_of(zendo::core::app::Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), at);
-    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::AgentGroup(zendo::core::agent::Cmd::Forks(_)))), "the runtime is asked first: {cmds:?}");
+    let cmds = a.commands_of(core_app::Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), at);
+    assert!(cmds.iter().any(|c| matches!(c, core_app::Cmd::AgentGroup(core_agent::Cmd::Forks(_)))), "the runtime is asked first: {cmds:?}");
     a.switch_session(2);
     cmds
 }
 
 /// The thread of session 2 kept its session, and got no question.
 fn session_2_untouched(a: &App) {
-    let t = a.agent.threads().get(&zendo::core::app::session_key(2)).expect("the thread of session 2");
+    let t = a.agent.threads().get(&core_app::session_key(2)).expect("the thread of session 2");
     assert_eq!(t.session.as_deref(), Some("s2"), "the thread of session 2 stays");
     assert!(!t.items.iter().any(|i| matches!(i, Item::User(_))), "no question went to session 2");
 }
@@ -781,7 +788,7 @@ async fn a_board_message_to_an_empty_fork_forks_the_thread() {
     let parent = a.agent.threads().get(CHAT_KEY).unwrap().session.clone().unwrap();
     alt(&mut a, 'f');
     assert_eq!(shown(&a), "(fork 0-0)");
-    zendo::board::tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
+    tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
     until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
     let forks = record(&root, "mock-forks.json");
     assert_eq!(forks.len(), 1, "{forks:?}");
@@ -798,10 +805,10 @@ async fn a_board_message_to_an_empty_fork_forks_the_thread() {
 async fn a_second_press_in_another_session_asks_again() {
     let root = git_repo("press-other-session");
     git(&root, &["worktree", "add", "-q", ".worktrees/2", "-b", "session-2"]);
-    std::fs::write(root.join("README.txt"), "changed\n").unwrap();
-    std::fs::write(root.join(".worktrees/2/README.txt"), "changed\n").unwrap();
+    fs::write(root.join("README.txt"), "changed\n").unwrap();
+    fs::write(root.join(".worktrees/2/README.txt"), "changed\n").unwrap();
     let mut a = app(&root);
-    a.transcript(zendo::core::transcript::Msg::Session { key: zendo::core::app::session_key(2), id: "s2".into(), resumed: false });
+    a.transcript(transcript::Msg::Session { key: core_app::session_key(2), id: "s2".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'n');
@@ -818,14 +825,14 @@ async fn a_second_press_in_another_session_asks_again() {
 /// zendo, and a fork of session 0 that answered once.
 async fn codex_fork(name: &str) -> (PathBuf, PathBuf, App) {
     let root = repo(name, &[("README.txt", "x\n")]);
-    std::fs::create_dir_all(root.join(".zendo")).unwrap();
-    std::fs::create_dir_all(root.join("locks")).unwrap();
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::create_dir_all(root.join("locks")).unwrap();
     let home = root.join("codex-home");
-    zendo::setup::codex_trust::record(&root.join("locks"), &home.join("config.toml")).unwrap();
+    codex_trust::record(&root.join("locks"), &home.join("config.toml")).unwrap();
     let dir = board_dir(name);
-    let codex = zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["resume".into()], claude: false, codex: Some(false) };
-    let machine = zendo::core::app::Machine { board: Some((dir.clone(), zendo::board::repo_of(&root))), codex: Some(home), locks: root.join("locks"), ..zendo::runtime::machine() };
-    let mut cfg = zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(codex), ..Default::default() }, ..config(&root) };
+    let codex = session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["resume".into()], claude: false, codex: Some(false) };
+    let machine = core_app::Machine { board: Some((dir.clone(), board::repo_of(&root))), codex: Some(home), locks: root.join("locks"), ..runtime::machine() };
+    let mut cfg = core_app::Config { programs: core_app::Programs { handoff: Some(codex), ..Default::default() }, ..config(&root) };
     cfg.agent_env.vars.insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
     let mut a = App::on_machine(cfg, machine).unwrap();
     a.open_panel();

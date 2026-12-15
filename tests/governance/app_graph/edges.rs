@@ -8,6 +8,8 @@ use syn::visit::Visit;
 
 use super::lcom::Method;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
+use crate::core_update::of_tests;
+use syn::visit;
 
 /// What an edge says.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -71,7 +73,7 @@ impl<'ast> Visit<'ast> for Paths {
             path.segments.iter().map(|s| s.ident.to_string()).collect(),
             line,
         ));
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
@@ -82,7 +84,7 @@ impl<'ast> Visit<'ast> for Paths {
             .map_or(0, |s| s.ident.span().start().line);
         let paths = macro_paths(mac.tokens.clone());
         self.0.extend(paths.into_iter().map(|path| (path, line)));
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
     }
 }
 
@@ -318,7 +320,8 @@ impl Builder<'_> {
         let mut bodies = Vec::new();
         for item in &block.items {
             match item {
-                syn::ImplItem::Fn(f) => bodies.push(Body {
+                // A method under `#[cfg(test)]` is a part of the unit tests (issue #304).
+                syn::ImplItem::Fn(f) if !of_tests(&f.attrs) => bodies.push(Body {
                     file,
                     module: module.to_vec(),
                     from,
@@ -436,7 +439,7 @@ pub struct Locals(pub BTreeSet<String>);
 impl<'ast> Visit<'ast> for Locals {
     fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
         self.0.insert(pat.ident.to_string());
-        syn::visit::visit_pat_ident(self, pat);
+        visit::visit_pat_ident(self, pat);
     }
 }
 
@@ -503,7 +506,7 @@ fn bare(expr: &syn::Expr) -> &syn::Expr {
 
 impl<'ast> Visit<'ast> for Reads<'_> {
     fn visit_local(&mut self, local: &'ast syn::Local) {
-        syn::visit::visit_local(self, local);
+        visit::visit_local(self, local);
         let Some(init) = &local.init else { return };
         if let syn::Pat::Ident(name) = &local.pat
             && let syn::Expr::Field(_) = bare(&init.expr)
@@ -521,7 +524,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
             };
             self.found.push((to, member(&field.member), line));
         }
-        syn::visit::visit_expr_field(self, field);
+        visit::visit_expr_field(self, field);
     }
 
     // A method call reads when its receiver is a field of a chain (`app.x.m()`), also through
@@ -546,7 +549,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
             self.found
                 .push((to, call.method.to_string(), call.method.span().start().line));
         }
-        syn::visit::visit_expr_method_call(self, call);
+        visit::visit_expr_method_call(self, call);
     }
 }
 

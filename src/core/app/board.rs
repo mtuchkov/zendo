@@ -1,10 +1,12 @@
 //! The board component in the app (BOARD, ADR 0021): the parent tells it the sessions as they
 //! are, delivers what it won, and writes into the chats what it tells (COMP-3, COMP-7).
-use super::*;
+use super::{App, BoardWatch, Cmd, Commands, SESSIONS, Sub};
 use crate::board::SessionInfo;
 use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
 
 use crate::core::app::side_info::{key_of_id, zendo_ids, zendo_name};
+use crate::core::app::{board_deliver, cli, events};
+use crate::core::{agent, board_link};
 
 /// The agent of zendo session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
 fn board_running(app: &App, n: usize) -> bool {
@@ -22,7 +24,7 @@ pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
     let n = if id < SESSIONS {
         Some(id)
     } else {
-        crate::core::app::cli::fork_slot_running(app, id)
+        cli::fork_slot_running(app, id)
     };
     n.filter(|n| app.agent.cli().running(*n))
 }
@@ -63,7 +65,7 @@ pub fn board_tick(app: &mut App, cmds: &mut Commands) {
     let session = |id: usize| {
         let t = app.agent.threads().get(&key_of_id(id));
         let busy = t.is_some_and(|t| t.busy.is_some() || t.asking().is_some());
-        crate::core::board_link::Session {
+        board_link::Session {
             id,
             thread: t.and_then(|t| t.session.clone()),
             ready: !busy || board_slot(app, id).is_some(),
@@ -71,10 +73,10 @@ pub fn board_tick(app: &mut App, cmds: &mut Commands) {
         }
     };
     let sessions = zendo_ids(app).into_iter().map(session).collect();
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Board(BoardMsg::Tick {
+        agent::Msg::Board(BoardMsg::Tick {
             sessions,
             offline: app.cfg.offline,
         }),
@@ -90,11 +92,11 @@ pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
 pub fn board_posts_context(app: &mut App, n: usize) -> String {
     let now = app.now.local.timestamp_millis().max(0) as u64;
     let outs = app.agent.update(
-        crate::core::agent::Msg::Board(BoardMsg::Context { n, now }),
+        agent::Msg::Board(BoardMsg::Context { n, now }),
         app.now.instant,
     );
     let context = |out| {
-        if let crate::core::agent::Out::Board(BoardOut::Context(text)) = out {
+        if let agent::Out::Board(BoardOut::Context(text)) = out {
             Some(text)
         } else {
             None
@@ -118,17 +120,13 @@ fn board_state(app: &App, n: usize) -> &'static str {
 /// it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
 pub(crate) fn board_said(app: &mut App, cmds: &mut Commands, out: BoardOut) {
     match out {
-        BoardOut::Won { session, msgs } => {
-            crate::core::app::board_deliver::board_send(app, cmds, session, &msgs)
-        }
-        BoardOut::Held(r) => crate::core::app::board_deliver::board_held(app, cmds, r),
+        BoardOut::Won { session, msgs } => board_deliver::board_send(app, cmds, session, &msgs),
+        BoardOut::Held(r) => board_deliver::board_held(app, cmds, r),
         BoardOut::Watched { session, msg } => {
-            crate::core::app::board_deliver::board_show_watched(app, cmds, session, &msg)
+            board_deliver::board_show_watched(app, cmds, session, &msg)
         }
-        BoardOut::Ask { request, msg } => {
-            crate::core::app::board_deliver::board_ask(app, cmds, request, &msg)
-        }
-        BoardOut::Command(cmd) => cmds.push(Cmd::AgentGroup(crate::core::agent::Cmd::Board(cmd))),
+        BoardOut::Ask { request, msg } => board_deliver::board_ask(app, cmds, request, &msg),
+        BoardOut::Command(cmd) => cmds.push(Cmd::AgentGroup(agent::Cmd::Board(cmd))),
         BoardOut::Context(_) | BoardOut::Replied => {}
     }
 }

@@ -7,7 +7,7 @@ use ratatui::style::Color;
 use unicode_width::UnicodeWidthStr;
 
 use super::boxtable;
-pub use super::clipboard::*;
+pub use super::clipboard::{base64, copy_outside, dropped_files, open_outside, osc52, paste, paste_image};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Region {

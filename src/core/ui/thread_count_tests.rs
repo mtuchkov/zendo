@@ -2,26 +2,33 @@
 //! plan W4.5): no cycle counts or lays the whole thread, the screen stays on its text while the
 //! counts arrive, and the rows are those of a render of each item once they are counted.
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
+use crate::core::ui::chat_plan::transcript_holds;
 use super::tests::{press, reference};
-use super::*;
-use crate::core::app::{At, Msg, ViewMsg};
-use ratatui::crossterm::event::KeyCode;
+use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
+use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, selection, step, wake};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::{agent as crate_agent, testing};
+use crate::core::{agent as core_agent, editor, picker, transcript, ui};
+use crate::core::transcript::laid::COUNT_BYTES;
+use crate::text::decor::Decor;
+use ratatui::backend::TestBackend;
+use std::time::Duration;
 
-fn term() -> ratatui::Terminal<ratatui::backend::TestBackend> {
-    ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal")
+fn term() -> ratatui::Terminal<TestBackend> {
+    ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal")
 }
 
 /// The width and the rows of the transcript in the chat pane.
 fn body(app: &App) -> (usize, usize) {
-    let area = crate::core::ui::layout(app, crate::core::editor::Pass::Front).pane(Focus::Claude).expect("the chat pane");
-    let body = crate::core::ui::chat_places(app, area).rows.expect("the rows of the chat").body;
+    let area = ui::layout(app, editor::Pass::Front).pane(Focus::Claude).expect("the chat pane");
+    let body = ui::chat_places(app, area).rows.expect("the rows of the chat").body;
     (usize::from(body.width), usize::from(body.height))
 }
 
 /// The rows of the transcript that a draw shows now, as text, the first of them, and the number
 /// of the rows that wait below them.
 fn drawn(app: &App, at: At) -> (Vec<String>, usize, usize) {
-    let ((w, h), t, key) = (body(app), crate::core::app::info::theme(app), crate::core::app::info::key(app));
+    let ((w, h), t, key) = (body(app), info::theme(app), info::key(app));
     let hold = transcript_holds(app);
     let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), at);
     let rows = rows.keyed(&app.keys);
@@ -37,9 +44,9 @@ fn screen(app: &App, at: At) -> (Vec<String>, usize) {
 
 /// The rows of a render of each item of the thread, then the rows after them, as text.
 fn whole(app: &App, at: At) -> Vec<String> {
-    let (t, w) = (crate::core::app::info::theme(app), body(app).0);
+    let (t, w) = (info::theme(app), body(app).0);
     // The rows that the chat pane adds after the rows of the thread: the state of the agent.
-    let pass = crate::core::editor::Pass::Front;
+    let pass = editor::Pass::Front;
     let added = transcript_after(app, pass, t, w, at).split_off(thread_after(app, pass, t, w, at).len());
     reference(app, t, w, at).lines.iter().chain(&added).map(|l| l.to_string()).collect()
 }
@@ -56,20 +63,20 @@ fn rows_len(app: &App) -> usize {
 
 /// The message of the frame that the loop sends before a draw after messages.
 fn frame(app: &mut App, at: At) {
-    crate::core::app::step::update(app, Msg::Frame, at);
+    step::update(app, Msg::Frame, at);
 }
 
 /// A cycle with no input: a timer message with its fit.
 fn tick(app: &mut App, at: At) {
-    crate::core::app::step::update(app, Msg::Tick, at);
+    step::update(app, Msg::Tick, at);
 }
 
 /// The timers of the model run, as the program runs them, until the scroll of the transcript to
 /// the end is over (PANES-60, PANES-65); the time of the last.
 fn follow_out(app: &mut App, mut at: At) -> At {
     for _ in 0..2000 {
-        let Some(due) = crate::core::app::wake::timers(app).into_iter().find(|(name, _)| *name == "follow").and_then(|(_, due)| due) else { return at };
-        at = crate::testing::at(due.max(at.instant + std::time::Duration::from_millis(20)));
+        let Some(due) = wake::timers(app).into_iter().find(|(name, _)| *name == "follow").and_then(|(_, due)| due) else { return at };
+        at = testing::at(due.max(at.instant + Duration::from_millis(20)));
         tick(app, at);
     }
     panic!("the scroll to the end does not end");
@@ -77,14 +84,14 @@ fn follow_out(app: &mut App, mut at: At) -> At {
 
 /// An action of the transcript, with its fit.
 fn act(app: &mut App, act: &'static str, at: At) {
-    let msg = crate::core::agent::Msg::View(ViewMsg::Key { act, page: 20, now: at.instant });
-    crate::core::app::step::run(app, |a, c| crate::core::app::events::agent_msg(a, c, msg));
+    let msg = core_agent::Msg::View(ViewMsg::Key { act, page: 20, now: at.instant });
+    step::run(app, |a, c| events::agent_msg(a, c, msg));
     tick(app, at);
 }
 
 /// The work of the model of the thread of the chat: the items that it laid and counted.
 fn done(app: &App) -> usize {
-    app.agent.threads().get(&crate::core::app::info::key(app)).map_or(0, |t| t.laid().work().laid + t.laid().work().counted)
+    app.agent.threads().get(&info::key(app)).map_or(0, |t| t.laid().work().laid + t.laid().work().counted)
 }
 
 /// The items that the model of the thread of the chat laid and counted during `f`.
@@ -96,8 +103,8 @@ fn work(app: &mut App, f: impl FnOnce(&mut App)) -> usize {
 
 /// The bytes of the items that a cycle of the thread of the chat counts.
 fn budget(app: &mut App, bytes: usize) {
-    let key = crate::core::app::info::key(app);
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Budget { key, bytes });
+    let key = info::key(app);
+    transcript::update(app.agent.threads_mut(), transcript::Msg::Budget { key, bytes });
 }
 
 /// The items that a cycle lays or counts at most, whatever the length of the thread: the items of
@@ -111,15 +118,15 @@ const CYCLE: usize = 90;
 fn the_first_draw_and_a_new_width_cost_a_bounded_part_of_the_thread() {
     for n in [600, 3000] {
         let (mut app, at) = long_app(n);
-        let (mut wide, mut other) = (term(), ratatui::Terminal::new(ratatui::backend::TestBackend::new(220, 48)).expect("a terminal"));
+        let (mut wide, mut other) = (term(), ratatui::Terminal::new(TestBackend::new(220, 48)).expect("a terminal"));
         let mut cycle = |app: &mut App, what: &str, msg: Msg, wide_now: bool| {
             let items = work(app, |app| {
-                crate::core::app::step::update(app, msg, at);
+                step::update(app, msg, at);
                 draw(if wide_now { &mut other } else { &mut wide }, app, at);
             });
             assert!((1..=CYCLE).contains(&items), "{what} of {n} items lays and counts {items} items");
         };
-        let key = || Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('x'), ratatui::crossterm::event::KeyModifiers::NONE));
+        let key = || Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
         cycle(&mut app, "the first cycle", key(), false);
         cycle(&mut app, "a new width", Msg::Resize { width: 220, height: 48 }, true);
         cycle(&mut app, "the key after it", key(), true);
@@ -136,9 +143,9 @@ fn the_first_draw_and_a_new_width_cost_a_bounded_part_of_the_thread() {
 #[test]
 fn a_frame_during_a_replay_costs_a_bounded_part() {
     let (mut app, at) = chat_app();
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     let mut term = term();
-    let replay = |app: &mut App, user: bool, text: String| crate::core::app::step::update(app, Msg::Agent(crate::agent::Event::Replay { key: key.clone(), user, text }), at);
+    let replay = |app: &mut App, user: bool, text: String| step::update(app, Msg::Agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
     for batch in 0..6 {
         let items = work(&mut app, |app| {
             for i in (0..250).map(|i| batch * 250 + i) {
@@ -171,7 +178,7 @@ fn the_rows_are_those_of_the_whole_render_once_they_are_counted() {
         cycles += 1;
         assert!(cycles < 400, "the counts arrive: {} guesses left", guesses(&app));
     }
-    let (want, rows, t) = (whole(&app, at), app.agent.view().rows(app.agent.threads()), crate::core::app::info::theme(&app));
+    let (want, rows, t) = (whole(&app, at), app.agent.view().rows(app.agent.threads()), info::theme(&app));
     let got: Vec<String> = rows.window(0..rows.len(), |row| row.line(t)).lines.iter().map(|l| l.to_string()).collect();
     assert_eq!(got.len(), want.len(), "the count of the rows");
     assert_eq!(got, want, "the rows of all items");
@@ -222,7 +229,7 @@ fn a_scrolled_view_keeps_its_rows_while_the_counts_arrive() {
         tick(&mut app, at);
         assert_eq!(screen(&app, at).0, shown, "a cycle after page up {page} keeps the screen");
     }
-    budget(&mut app, crate::core::transcript::laid::COUNT_BYTES);
+    budget(&mut app, COUNT_BYTES);
     let mut moved = 0;
     while guesses(&app) > 0 {
         let before = screen(&app, at).1;
@@ -253,24 +260,24 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
     for page in 0..10 {
         let (tr, rows) = (app.agent.view().transcript(), app.agent.view().rows(app.agent.threads()));
         let above = tr.row_text(tr.cursor().0 - 20, &rows);
-        let before = crate::core::app::selection::transcript_text(&mut app);
+        let before = selection::transcript_text(&mut app);
         act(&mut app, "page_up", at);
         assert_eq!(text(&app), above, "page up {page} goes to the row 20 rows above");
-        let selected = crate::core::app::selection::transcript_text(&mut app);
+        let selected = selection::transcript_text(&mut app);
         let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().skip(1).collect(), selected.lines().collect());
         assert!(new.len() > old.len() + 1 && new.ends_with(&old), "page up {page} adds rows above to the selection:\n{before}\n\n{selected}");
     }
-    let (cursor, selected, shown) = (text(&app), crate::core::app::selection::transcript_text(&mut app), screen(&app, at).0);
+    let (cursor, selected, shown) = (text(&app), selection::transcript_text(&mut app), screen(&app, at).0);
     assert!(selected.lines().count() >= 150 && !cursor.is_empty(), "a selection of rows with text: {selected:?}");
-    budget(&mut app, crate::core::transcript::laid::COUNT_BYTES);
+    budget(&mut app, COUNT_BYTES);
     for cycle in 0..30 {
         tick(&mut app, at);
-        assert_eq!((text(&app), crate::core::app::selection::transcript_text(&mut app), screen(&app, at).0), (cursor.clone(), selected.clone(), shown.clone()), "cycle {cycle}");
+        assert_eq!((text(&app), selection::transcript_text(&mut app), screen(&app, at).0), (cursor.clone(), selected.clone(), shown.clone()), "cycle {cycle}");
     }
     // The rows that the thread gets wait below the frozen rows (PANES-53): the frozen rows have
     // sums of their own.
-    let (key, rows) = (crate::core::app::info::key(&app), rows_len(&app));
-    crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key, text: "\n\nOne more paragraph.\n\nAnd another.".into() }), at);
+    let (key, rows) = (info::key(&app), rows_len(&app));
+    step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key, text: "\n\nOne more paragraph.\n\nAnd another.".into() }), at);
     frame(&mut app, at);
     let new = drawn(&app, at).2;
     tick(&mut app, at);
@@ -307,7 +314,7 @@ fn a_jump_to_the_first_row_shows_the_rows_of_the_whole_render() {
     let last = want.iter().rposition(|row| !row.trim().is_empty()).expect("a row with text");
     let rows = want[120..=last].iter().map(|row| row.trim_end().trim_start_matches(" › "));
     let text: Vec<&str> = rows.collect();
-    let selected = crate::core::app::selection::transcript_text(&mut app);
+    let selected = selection::transcript_text(&mut app);
     assert_eq!(selected.lines().count(), text.len(), "the rows of the selection");
     assert_eq!(selected.lines().collect::<Vec<_>>()[..text.len() - 1], text[..text.len() - 1], "the text of the selection");
 }
@@ -318,13 +325,13 @@ fn a_jump_to_the_first_row_shows_the_rows_of_the_whole_render() {
 #[test]
 fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
     let (mut app, at) = long_app(60);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     budget(&mut app, 0);
     press(&mut app, KeyCode::Char('x'), at);
     // Short messages: the window holds several items, and the count of each is a guess.
     for i in 0..12 {
         let (user, text) = if i % 2 == 0 { (true, user_text(i)) } else { (false, format!("Answer {i}.")) };
-        crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Replay { key: key.clone(), user, text }), at);
+        step::update(&mut app, Msg::Agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
     }
     frame(&mut app, at);
     let laid = app.agent.threads()[&key].laid();
@@ -340,7 +347,7 @@ fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
 #[test]
 fn a_view_at_the_end_stays_there_when_its_own_items_get_their_counts() {
     let (mut app, at) = chat_app();
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     let th = app.agent.threads_mut().entry_in_test(&key);
     (0..80).for_each(|i| th.push(if i % 2 == 0 { Item::User(user_text(i)) } else { Item::Agent(format!("Answer {i}.")) }, at.instant));
     budget(&mut app, 0);
@@ -371,11 +378,11 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
     assert!(before.1 > 400, "most counts are guesses: {}", before.1);
     let (first, start) = screen(&app, at);
     for frame in 0..5 {
-        draw(&mut term, &app, At { instant: at.instant + std::time::Duration::from_millis(300 * frame), ..at });
+        draw(&mut term, &app, At { instant: at.instant + Duration::from_millis(300 * frame), ..at });
         assert_eq!(sums(&app), before, "frame {frame}");
     }
     assert_eq!(screen(&app, at), (first, start), "and the frames show the same rows");
-    let tail = panel_tail(&app, crate::core::app::info::theme(&app), (at, crate::text::decor::Decor::none()), 3000);
+    let tail = panel_tail(&app, info::theme(&app), (at, Decor::none()), 3000);
     assert_eq!((tail.len(), sums(&app)), (3000, before.clone()), "the tail leaves the sums too");
     tick(&mut app, at);
     assert!(sums(&app).3 > before.3, "the next fit counts on");
@@ -385,11 +392,11 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
 /// it and shows one row; each answer is one row.
 fn context_app(n: usize) -> (App, At) {
     let (mut app, at) = chat_app();
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     let context = "The note is not saved yet. Its text:\n".to_string() + &"A line of the note that went with the question as its context.\n".repeat(190);
     for i in 0..n {
         let (user, text) = if i % 2 == 0 { (true, format!("{context}Question: what about part {i}?")) } else { (false, format!("Answer {i}.")) };
-        crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Replay { key: key.clone(), user, text }), at);
+        step::update(&mut app, Msg::Agent(crate_agent::Event::Replay { key: key.clone(), user, text }), at);
     }
     (app, at)
 }
@@ -413,9 +420,9 @@ fn the_screens_of_replayed_questions_with_context_are_the_whole_render() {
     // The guess of the rows of a replayed question is of its question, not of its context.
     let (guessed, rows) = (rows_len(&app), whole(&app, at).len());
     assert!(guessed < 4 * rows, "{guessed} rows by the guesses, {rows} in the whole render");
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 220, height: 48 }, at);
+    step::update(&mut app, Msg::Resize { width: 220, height: 48 }, at);
     assert_eq!(screen(&app, at).0, end(&app, at), "after a new width");
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 200, height: 48 }, at);
+    step::update(&mut app, Msg::Resize { width: 200, height: 48 }, at);
     press(&mut app, KeyCode::Tab, at);
     assert_eq!(screen(&app, at).0, end(&app, at), "with the keys in the transcript after a new width");
 }
@@ -425,7 +432,7 @@ fn the_screens_of_replayed_questions_with_context_are_the_whole_render() {
 #[test]
 fn a_fit_settles_its_window_in_as_many_rounds_as_it_needs() {
     let (mut app, at) = chat_app();
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     let th = app.agent.threads_mut().entry_in_test(&key);
     // A link with a long address: 40 rows by its bytes, one row in its render.
     (0..90).for_each(|i| th.push(Item::Agent(format!("[word {i}](https://example.org/{})", "a".repeat(1200))), at.instant));
@@ -478,7 +485,7 @@ fn the_cursor_stays_on_the_step_that_o_opens_while_the_counts_arrive() {
 #[test]
 fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     let (mut app, at) = long_app(600);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
     assert!(guesses(&app) > 300);
@@ -489,16 +496,16 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
         let (tr, rows) = (app.agent.view().transcript(), app.agent.view().rows(app.agent.threads()));
         tr.selection().map(|(a, b)| tr.row_text(a.0.max(b.0), &rows))
     };
-    let (start, selected) = (anchor(&app), crate::core::app::selection::transcript_text(&mut app));
+    let (start, selected) = (anchor(&app), selection::transcript_text(&mut app));
     (0..40).for_each(|_| tick(&mut app, at));
-    crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key, text: "\n\nOne more paragraph.".into() }), at);
-    let msg = crate::core::agent::Msg::View(ViewMsg::Refreeze(crate::core::app::Refreeze::End));
-    crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, msg));
+    step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key, text: "\n\nOne more paragraph.".into() }), at);
+    let msg = core_agent::Msg::View(ViewMsg::Refreeze(Refreeze::End));
+    step::run(&mut app, |a, c| events::agent_msg(a, c, msg));
     tick(&mut app, at);
     let (tr, rows) = (app.agent.view().transcript(), app.agent.view().rows(app.agent.threads()));
     let now = tr.selection().map(|(a, _)| tr.row_text(a.0, &rows));
     assert_eq!(now, start, "the row of the start of the selection");
-    let text = crate::core::app::selection::transcript_text(&mut app);
+    let text = selection::transcript_text(&mut app);
     assert!(text.starts_with(selected.lines().last().unwrap_or("?")) && text.contains("One more paragraph."), "from the start to the new end: {text}");
 }
 
@@ -508,16 +515,16 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
 fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
     for fronts in [0, 3] {
         let (mut app, at) = long_app(300);
-        let key = crate::core::app::info::key(&app);
+        let key = info::key(&app);
         press(&mut app, KeyCode::Char('x'), at);
         for i in 0..fronts {
-            crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Session { key: key.clone(), id: format!("earlier-{i}"), resumed: true }), at);
+            step::update(&mut app, Msg::Agent(crate_agent::Event::Session { key: key.clone(), id: format!("earlier-{i}"), resumed: true }), at);
             tick(&mut app, at);
         }
         (0..10).for_each(|_| press(&mut app, KeyCode::PageUp, at));
         let kept = screen(&app, at).0;
         let other = (app.picker.view().theme + 1) % 2;
-        app.picker.update(crate::core::picker::Msg::Show(other));
+        app.picker.update(picker::Msg::Show(other));
         tick(&mut app, at);
         assert_eq!(screen(&app, at).0, kept, "{fronts} items in front");
     }
@@ -526,8 +533,8 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
 /// The items that a cycle of the thread of the chat at the width `w` lays and counts, with no
 /// window.
 fn budget_work(app: &mut App, w: usize) -> usize {
-    let key = crate::core::app::info::key(app);
-    work(app, |app| drop(crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Fit { key, width: w })))
+    let key = info::key(app);
+    work(app, |app| drop(transcript::update(app.agent.threads_mut(), transcript::Msg::Fit { key, width: w })))
 }
 
 // BUDGET-1, MODEL-7 (reviews W45-7 and W52X-1): a cycle lays the last item and counts its budget:
@@ -536,13 +543,13 @@ fn budget_work(app: &mut App, w: usize) -> usize {
 #[test]
 fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
     let (mut app, at) = long_app(400);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     assert!((2..=CYCLE).contains(&budget_work(&mut app, 90)), "the first cycle lays the last item and counts its budget");
     assert!(budget_work(&mut app, 90) > 3, "the next cycle counts its budget");
     let th = app.agent.threads_mut().entry_in_test(&key);
     (0..65).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     assert!((2..=CYCLE).contains(&budget_work(&mut app, 90)), "a cycle with 65 new items counts a part of them");
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Text { key, text: " more".into(), now: at.instant });
+    transcript::update(app.agent.threads_mut(), transcript::Msg::Text { key, text: " more".into(), now: at.instant });
     assert!(budget_work(&mut app, 90) > 3, "a cycle after a streamed chunk counts its budget");
 }
 
@@ -552,20 +559,20 @@ fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
 #[test]
 fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
     let (mut app, at) = chat_app();
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     let th = app.agent.threads_mut().entry_in_test(&key);
     (0..1000).for_each(|i| th.push(Item::Info(format!("line {i}")), at.instant));
     budget(&mut app, 0);
-    let (fit, settle) = (crate::core::transcript::Msg::Fit { key: key.clone(), width: 90 }, crate::core::transcript::Msg::Settle { key: key.clone(), rows: 2..usize::MAX });
-    crate::core::transcript::update(app.agent.threads_mut(), fit.clone());
-    crate::core::transcript::update(app.agent.threads_mut(), settle);
+    let (fit, settle) = (transcript::Msg::Fit { key: key.clone(), width: 90 }, transcript::Msg::Settle { key: key.clone(), rows: 2..usize::MAX });
+    transcript::update(app.agent.threads_mut(), fit.clone());
+    transcript::update(app.agent.threads_mut(), settle);
     let guesses = |app: &App| (0..1000).filter(|&i| !app.agent.threads()[&key].laid().sure(i)).count();
     assert_eq!(guesses(&app), 1, "the first item is the guess");
-    budget(&mut app, crate::core::transcript::laid::COUNT_BYTES);
-    crate::core::transcript::update(app.agent.threads_mut(), fit.clone());
+    budget(&mut app, COUNT_BYTES);
+    transcript::update(app.agent.threads_mut(), fit.clone());
     assert_eq!(guesses(&app), 1, "one cycle walks a part of the counted items");
     let cycles = (1..20).find(|_| {
-        crate::core::transcript::update(app.agent.threads_mut(), fit.clone());
+        transcript::update(app.agent.threads_mut(), fit.clone());
         guesses(&app) == 0
     });
     assert!(cycles.is_some_and(|n| n >= 2), "the guess is counted after some cycles: {cycles:?}");
@@ -576,17 +583,17 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
 #[test]
 fn the_counts_arrive_after_an_item_went_in_front() {
     let (mut app, _) = long_app(200);
-    let key = crate::core::app::info::key(&app);
-    let fit = crate::core::transcript::Msg::Fit { key: key.clone(), width: 90 };
-    crate::core::transcript::update(app.agent.threads_mut(), fit.clone());
+    let key = info::key(&app);
+    let fit = transcript::Msg::Fit { key: key.clone(), width: 90 };
+    transcript::update(app.agent.threads_mut(), fit.clone());
     let guesses = |app: &App| (0..app.agent.threads()[&key].items.len()).filter(|&i| !app.agent.threads()[&key].laid().sure(i)).count();
     assert!(guesses(&app) > 150);
     for i in 0..3 {
-        crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Session { key: key.clone(), id: format!("earlier-{i}"), resumed: true });
-        crate::core::transcript::update(app.agent.threads_mut(), fit.clone());
+        transcript::update(app.agent.threads_mut(), transcript::Msg::Session { key: key.clone(), id: format!("earlier-{i}"), resumed: true });
+        transcript::update(app.agent.threads_mut(), fit.clone());
     }
     let cycles = (0..400).find(|_| {
-        crate::core::transcript::update(app.agent.threads_mut(), fit.clone());
+        transcript::update(app.agent.threads_mut(), fit.clone());
         guesses(&app) == 0
     });
     assert!(cycles.is_some(), "all counts arrived; {} guesses left", guesses(&app));
@@ -605,7 +612,7 @@ fn a_draw_settles_no_rows_that_the_model_holds() {
             press(&mut app, KeyCode::Tab, at);
         }
         let far = if frozen { ViewMsg::Key { act: "top", page: 20, now: at.instant } } else { ViewMsg::Scroll { up: true, n: 5000 } };
-        crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, crate::core::agent::Msg::View(far)));
+        step::run(&mut app, |a, c| events::agent_msg(a, c, core_agent::Msg::View(far)));
         let sums = |app: &App| {
             let rows = app.agent.view().rows(app.agent.threads());
             (rows.len(), (0..rows.len()).step_by(97).map(|r| rows.row_of(rows.place_of(r))).collect::<Vec<_>>())
@@ -625,10 +632,10 @@ fn a_draw_settles_no_rows_that_the_model_holds() {
 #[test]
 fn a_stream_shows_while_the_transcript_has_the_keys() {
     let (mut app, at) = long_app(60);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
-    let stream = |app: &mut App, text: &str| crate::core::app::step::update(app, Msg::Agent(crate::agent::Event::Text { key: key.clone(), text: text.into() }), at);
+    let stream = |app: &mut App, text: &str| step::update(app, Msg::Agent(crate_agent::Event::Text { key: key.clone(), text: text.into() }), at);
     stream(&mut app, "\n\nFirst new paragraph.");
     frame(&mut app, at);
     let new = drawn(&app, at).2;
@@ -650,20 +657,20 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
 #[test]
 fn the_cursor_keeps_its_text_while_the_focus_is_away() {
     let (mut app, at) = long_app(600);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
     assert!(guesses(&app) > 300);
     (0..8).for_each(|_| act(&mut app, "page_up", at));
     act(&mut app, "select", at);
     (0..3).for_each(|_| act(&mut app, "up", at));
-    let (cursor, selected) = (cursor_text(&app), crate::core::app::selection::transcript_text(&mut app));
+    let (cursor, selected) = (cursor_text(&app), selection::transcript_text(&mut app));
     app.focus = Focus::Note;
     for cycle in 0..60 {
         tick(&mut app, at);
         assert_eq!(cursor_text(&app), cursor, "cycle {cycle} with the focus away");
         if cycle % 10 == 5 {
-            crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key: key.clone(), text: " more".into() }), at);
+            step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key: key.clone(), text: " more".into() }), at);
             frame(&mut app, at);
             screen(&app, at);
         }
@@ -671,7 +678,7 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
     assert!(app.agent.view().transcript().on() && guesses(&app) < 300, "counts arrived meanwhile: {} guesses", guesses(&app));
     app.focus = Focus::Claude;
     tick(&mut app, at);
-    assert_eq!((cursor_text(&app), crate::core::app::selection::transcript_text(&mut app)), (cursor, selected));
+    assert_eq!((cursor_text(&app), selection::transcript_text(&mut app)), (cursor, selected));
 }
 
 // PANES-51, CLAUDE-6, VIEW-4: with the keys in the transcript and the focus on another pane, the
@@ -681,21 +688,21 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
 #[test]
 fn the_cursor_keeps_its_text_through_events_that_move_its_rows() {
     let (mut app, at) = long_app(60);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
     (0..3).for_each(|_| act(&mut app, "page_up", at));
     act(&mut app, "select", at);
     (0..2).for_each(|_| act(&mut app, "up", at));
-    let (cursor, selected) = (cursor_text(&app), crate::core::app::selection::transcript_text(&mut app));
+    let (cursor, selected) = (cursor_text(&app), selection::transcript_text(&mut app));
     app.focus = Focus::Note;
     tick(&mut app, at);
-    let step = crate::core::transcript::Msg::Step { key: key.clone(), item: 1, step: None };
-    let events = [crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Session { key: key.clone(), id: "earlier".into(), resumed: true }), crate::core::agent::Msg::Transcript(step)];
+    let step = transcript::Msg::Step { key: key.clone(), item: 1, step: None };
+    let events = [core_agent::Msg::Transcript(transcript::Msg::Session { key: key.clone(), id: "earlier".into(), resumed: true }), core_agent::Msg::Transcript(step)];
     for (n, event) in events.into_iter().enumerate() {
-        crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, event));
+        step::run(&mut app, |a, c| events::agent_msg(a, c, event));
         tick(&mut app, at);
-        assert_eq!((cursor_text(&app), crate::core::app::selection::transcript_text(&mut app)), (cursor.clone(), selected.clone()), "after event {n}");
+        assert_eq!((cursor_text(&app), selection::transcript_text(&mut app)), (cursor.clone(), selected.clone()), "after event {n}");
     }
 }
 
@@ -705,9 +712,9 @@ fn the_cursor_keeps_its_text_through_events_that_move_its_rows() {
 #[test]
 fn the_frozen_rows_keep_the_limit_of_memory() {
     let (mut app, at) = long_app(2000);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     let spare = 400;
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Spare { key, rows: spare });
+    transcript::update(app.agent.threads_mut(), transcript::Msg::Spare { key, rows: spare });
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
     let h = body(&app).1;
@@ -726,11 +733,11 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
 #[test]
 fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
     let (mut app, at) = long_app(300);
-    let keys = [0, 1].map(crate::core::transcript::session_key);
+    let keys = [0, 1].map(transcript::session_key);
     let th = app.agent.threads_mut().entry_in_test(&keys[1]);
     (0..300).for_each(|i| th.push(super::probe::item(i, at.instant), at.instant));
     let spare = 1000;
-    keys.iter().for_each(|key| drop(crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Spare { key: key.clone(), rows: spare })));
+    keys.iter().for_each(|key| drop(transcript::update(app.agent.threads_mut(), transcript::Msg::Spare { key: key.clone(), rows: spare })));
     let h = body(&app).1;
     let held = |app: &App| keys.iter().filter_map(|k| app.agent.threads().get(k)).map(|t| t.laid().held()).sum::<usize>();
     let (mut most, mut each) = (0, [0; 2]);
@@ -738,8 +745,8 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
         app.state.session = round % 2;
         tick(&mut app, at);
         for _ in 0..30 {
-            let scroll = crate::core::agent::Msg::View(ViewMsg::Scroll { up: true, n: 100 });
-            crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, scroll));
+            let scroll = core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 100 });
+            step::run(&mut app, |a, c| events::agent_msg(a, c, scroll));
             tick(&mut app, at);
             most = most.max(held(&app));
             each[round % 2] = each[round % 2].max(app.agent.threads()[&keys[round % 2]].laid().held());
@@ -755,13 +762,13 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
 #[test]
 fn a_pane_that_shows_the_transcript_again_shows_the_end() {
     let (mut app, at) = long_app(60);
-    let key = crate::core::app::info::key(&app);
+    let key = info::key(&app);
     press(&mut app, KeyCode::Char('x'), at);
-    let view = |app: &mut App, msg: ViewMsg| crate::core::app::step::run(app, |a, c| crate::core::app::events::agent_msg(a, c, crate::core::agent::Msg::View(msg)));
+    let view = |app: &mut App, msg: ViewMsg| step::run(app, |a, c| events::agent_msg(a, c, core_agent::Msg::View(msg)));
     view(&mut app, ViewMsg::Hide);
     tick(&mut app, at);
     for i in 0..6 {
-        crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key: key.clone(), text: format!("\n\nnew paragraph {i} {}", "word ".repeat(80)) }), at);
+        step::update(&mut app, Msg::Agent(crate_agent::Event::Text { key: key.clone(), text: format!("\n\nnew paragraph {i} {}", "word ".repeat(80)) }), at);
     }
     tick(&mut app, at);
     view(&mut app, ViewMsg::Show);
@@ -769,5 +776,5 @@ fn a_pane_that_shows_the_transcript_again_shows_the_end() {
     let (shown, _) = screen(&app, at);
     let want = whole(&app, at);
     assert_eq!(shown, want[want.len() - shown.len()..], "the end of the whole render");
-    assert!(crate::core::app::wake::timers(&app).iter().all(|(name, due)| *name != "follow" || due.is_none()), "no scroll");
+    assert!(wake::timers(&app).iter().all(|(name, due)| *name != "follow" || due.is_none()), "no scroll");
 }

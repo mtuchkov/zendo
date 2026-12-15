@@ -2,7 +2,7 @@
 //! knows and talks to (FORK, ADR 0033). The side chats component keeps their tabs and asks the
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
-use super::*;
+use super::{App, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
 use crate::board::ids;
 use crate::core::agent::Msg as AgentMsg;
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
@@ -10,6 +10,10 @@ use crate::core::app::side_info::side_session;
 use crate::core::side_chats::{ForkEdit, MOST, Msg as SidesMsg, Out as SidesOut, fork_id};
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};
+use crate::agent as crate_agent;
+use crate::agent::DiffView;
+use crate::core::{side_chats, transcript};
+use crate::core::app::{ComposerMsg, ComposerOut, chat, cli, cmd, events, info, questions, side_chat};
 
 #[path = "fork_io.rs"]
 pub mod io;
@@ -19,7 +23,7 @@ pub mod pending;
 /// `/fork <q>` or the action `chat.fork`: a fork of the active agent session; `q` as the user sent
 /// it. The runtime tells the number of the fork (FORK-6, FORK-7, FORK-9, ASIDE-22).
 pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
-    crate::core::app::chat::ensure_agent(app, cmds);
+    chat::ensure_agent(app, cmds);
     let s = side_session(app);
     let why = match () {
         _ if app.agent.sides().shown(s).and_then(fork_id).is_some() => Some("a fork has no forks of its own"),
@@ -30,7 +34,7 @@ pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: 
     };
     if let Some(why) = why {
         keep_typed(app, cmds, &q.shown);
-        return crate::core::app::info::flash(app, why);
+        return info::flash(app, why);
     }
     let start = app.state.fork_numbers.get(&numbers_key(app, s)).copied().unwrap_or(0);
     if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Number { parent: s, q, scope })) {
@@ -49,35 +53,35 @@ fn numbers_key(app: &App, s: usize) -> String {
 fn number_told(app: &mut App, cmds: &mut Commands, parent: usize, n: Option<usize>, q: Question, scope: String) {
     // The user went to another session meanwhile: no fork, and no number used.
     if side_session(app) != parent {
-        crate::core::app::chat::input_of(app, cmds, parent, crate::core::app::ComposerMsg::PutBack(q.shown));
-        return crate::core::app::info::flash(app, format!("agent session {} was left before its fork was made: do it again", parent + 1));
+        chat::input_of(app, cmds, parent, ComposerMsg::PutBack(q.shown));
+        return info::flash(app, format!("agent session {} was left before its fork was made: do it again", parent + 1));
     }
     let Some(n) = n else {
         keep_typed(app, cmds, &q.shown);
-        return crate::core::app::info::flash(app, format!("this agent session made {} forks: no number is left", ids::FORKS));
+        return info::flash(app, format!("this agent session made {} forks: no number is left", ids::FORKS));
     };
     let key = numbers_key(app, parent);
     app.state.fork_numbers.insert(key, n + 1);
-    crate::core::app::cmd::save_state(app, cmds);
-    let attach = crate::core::app::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeAttach);
-    let attach = attach.into_iter().find_map(|o| if let crate::core::app::ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default();
+    cmd::save_state(app, cmds);
+    let attach = chat::input(app, cmds, ComposerMsg::TakeAttach);
+    let attach = attach.into_iter().find_map(|o| if let ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default();
     let opened = sides_msg(app, cmds, SidesMsg::OpenFork { session: parent, id: ids::fork(parent, n), show: true });
-    crate::core::app::chat::input(app, cmds, crate::core::app::ComposerMsg::GiveAttach(attach));
+    chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
     if !opened.iter().any(|o| matches!(o, SidesOut::Opened { .. })) {
         keep_typed(app, cmds, &q.shown);
-        return crate::core::app::info::flash(app, "this agent session has 5 forks: close one first");
+        return info::flash(app, "this agent session has 5 forks: close one first");
     }
-    crate::core::app::side_chat::show_tab(app, cmds);
-    let strip = |t: &str| crate::core::side_chats::strip_fork(t).unwrap_or_default().to_string();
+    side_chat::show_tab(app, cmds);
+    let strip = |t: &str| side_chats::strip_fork(t).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
-        crate::core::app::chat::ask_question(app, cmds, Question { shown, text, ..q }, scope);
+        chat::ask_question(app, cmds, Question { shown, text, ..q }, scope);
     }
 }
 
 /// `/side <q>`, `/btw <q>` or `/fork <q>`: a side chat or a fork (ASIDE-7, FORK-6).
 pub(crate) fn open_tab(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
-    if crate::core::side_chats::strip_fork(&q.text).is_some() { open_fork(app, cmds, q, scope) } else { crate::core::app::side_chat::open_side(app, cmds, q, scope) }
+    if side_chats::strip_fork(&q.text).is_some() { open_fork(app, cmds, q, scope) } else { side_chat::open_side(app, cmds, q, scope) }
 }
 
 /// The forks that were open come back as tabs, without showing (FORK-5).
@@ -92,9 +96,9 @@ pub(crate) fn restore_forks(app: &mut App, cmds: &mut Commands) {
 /// The fork that shows opens its session the first time, so that its tab shows its messages
 /// (FORK-5).
 pub(crate) fn open_fork_session(app: &mut App, cmds: &mut Commands) {
-    let key = crate::core::app::info::key(app);
+    let key = info::key(app);
     if fork_id(&key).is_some() && app.state.session(&app.cfg.threads_key(), &key).is_some() {
-        crate::core::app::events::agent_msg(app, cmds, AgentMsg::Transcript(crate::core::transcript::Msg::Open(key)));
+        events::agent_msg(app, cmds, AgentMsg::Transcript(transcript::Msg::Open(key)));
     }
 }
 
@@ -121,7 +125,7 @@ pub(crate) fn with_tells(app: &mut App, cmds: &mut Commands, key: &str, text: St
 
 /// A permission request of the agent of fork `id`: the runtime tells whether its edit stays in
 /// the worktree of the fork (FORK-10). An edit that shows no file may go anywhere.
-pub(crate) fn fork_permission(app: &mut App, cmds: &mut Commands, id: usize, e: (String, u64, String, String, Vec<crate::agent::DiffView>, Vec<crate::agent::Choice>)) {
+pub(crate) fn fork_permission(app: &mut App, cmds: &mut Commands, id: usize, e: (String, u64, String, String, Vec<DiffView>, Vec<crate_agent::Choice>)) {
     let (key, request, title, kind, diffs, choices) = e;
     let blind = diffs.is_empty() && matches!(kind.as_str(), "edit" | "delete" | "move");
     let paths = diffs.into_iter().map(|d| app.cfg.root.join(d.path)).collect();
@@ -133,8 +137,8 @@ pub(crate) fn fork_permission(app: &mut App, cmds: &mut Commands, id: usize, e: 
 /// changes that are not committed, only at a second press (FORK-8, FORK-16, FORK-19).
 pub(crate) fn close_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(id) = fork_id(key) else { return };
-    if crate::core::app::cli::fork_slot_running(app, id).is_some() {
-        return crate::core::app::info::flash(app, "this fork runs in its terminal: end it there first");
+    if cli::fork_slot_running(app, id).is_some() {
+        return info::flash(app, "this fork runs in its terminal: end it there first");
     }
     if !io::confirm_dirty(app, cmds, Then::CloseFork(key.to_string())) {
         return;
@@ -147,9 +151,9 @@ pub(crate) fn close_fork(app: &mut App, cmds: &mut Commands, key: &str) {
 pub(crate) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(id) = fork_id(key) else { return };
     app.state.take_session(&app.cfg.threads_key(), key);
-    crate::core::app::cmd::save_state(app, cmds);
+    cmd::save_state(app, cmds);
     tell_parent(app, cmds, id, "closed; its worktree and its branch stay.");
-    crate::core::app::side_chat::close_side_key(app, cmds, key);
+    side_chat::close_side_key(app, cmds, key);
 }
 
 /// The forks of the parent `key` whose first question waited for the end of its turn go now
@@ -159,7 +163,7 @@ pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
     let waiting: Vec<String> = app.agent.sides().of(s).iter().filter(|x| x.waits()).map(|x| x.key().to_string()).collect();
     for k in waiting {
         sides_msg(app, cmds, SidesMsg::Waits { key: k.clone(), waits: false });
-        crate::core::app::side_chat::send_fork(app, cmds, &k);
+        side_chat::send_fork(app, cmds, &k);
     }
 }
 
@@ -181,7 +185,7 @@ pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
         SidesOut::Outside { key, request, title, choices } => {
             let text = format!("The fork asks for an edit outside its worktree: {title}");
             let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
-            crate::core::app::questions::on_question(app, cmds, key, request, vec![q]);
+            questions::on_question(app, cmds, key, request, vec![q]);
         }
         SidesOut::Failed { ticket } => question_failed(app, cmds, ticket),
         // The callers of the side chats read these (`side_chat::sides_msg`), and the agent group
@@ -196,8 +200,8 @@ pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
 fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
     use crate::core::app::ComposerMsg::PutBack;
     match app.fork_waits.update(WaitMsg::Answered(ticket)) {
-        Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => drop(crate::core::app::chat::input_of(app, cmds, parent, PutBack(q.shown))),
-        Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => drop(crate::core::app::side_chat::input_of_key(app, cmds, &key, PutBack(q.shown))),
+        Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => drop(chat::input_of(app, cmds, parent, PutBack(q.shown))),
+        Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => drop(side_chat::input_of_key(app, cmds, &key, PutBack(q.shown))),
         // A new thread by its key and the close of a fork hold no typed text, and `/clear` for
         // Claude Code stays in its input while zendo looks.
         Some(WaitOut::Answered(Waiting::Dirty(Then::NewThread { .. } | Then::CloseFork(_) | Then::CliClear { .. }))) | Some(WaitOut::Asked(_)) | None => {}

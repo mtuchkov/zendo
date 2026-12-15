@@ -16,6 +16,8 @@ use crate::text::decor::{Ask, Decor};
 use crate::text::ink::Row;
 use ratatui::text::Line;
 use std::{borrow::Cow, ops::Range};
+use crate::keys;
+use crate::keys::Pane;
 
 /// The rows of a transcript: the laid items with the sums of their rows, and the rows after them.
 #[derive(Clone, Copy)]
@@ -27,7 +29,7 @@ pub struct Shown<'a> {
     /// items.
     now: Option<At>,
     /// The keymap that names the keys in the rows after the items at the draw.
-    keys: Option<&'a crate::keys::Keymap>,
+    keys: Option<&'a keys::Keymap>,
     /// The names of the keys of the rows after the items at their fit: the steps of `update` read
     /// them (KEYMAP-11).
     names: &'a [(&'static str, String)],
@@ -90,7 +92,7 @@ impl<'a> Shown<'a> {
     }
 
     /// The same rows with the names of the keys of `keys` in their places (KEYMAP-11).
-    pub fn keyed(self, keys: &'a crate::keys::Keymap) -> Shown<'a> {
+    pub fn keyed(self, keys: &'a keys::Keymap) -> Shown<'a> {
         Shown { keys: Some(keys), ..self }
     }
 
@@ -118,7 +120,7 @@ impl<'a> Shown<'a> {
             return Cow::Borrowed(row);
         }
         let held = |action: &str| self.names.iter().find(|(a, _)| *a == action).map(|(_, name)| name.clone());
-        let key = |action: &str| self.keys.map_or_else(|| held(action), |keys| keys.key(crate::keys::Pane::Chat, action));
+        let key = |action: &str| self.keys.map_or_else(|| held(action), |keys| keys.key(Pane::Chat, action));
         Cow::Owned(row.clone().with_places(|place| fill(place, self.now.map(|now| now.instant), key)))
     }
 

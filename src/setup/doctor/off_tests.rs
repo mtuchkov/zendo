@@ -1,5 +1,9 @@
-use super::*;
+use super::{Out, Paths, agents_off, check_layer_files, check_off, config};
 use crate::setup::config::trust::Terminal;
+use crate::runtime::test_folder;
+use crate::setup::answers::Answers;
+use std::{env, fs};
+use std::path::{Path, PathBuf};
 
 fn env_off(keys: &[&str]) -> config::AgentEnv {
     let off = keys.iter().map(|k| (k.to_string(), format!("/h/.zendo/profiles/work.toml line 2: {k}: bad: no agent starts"))).collect();
@@ -8,7 +12,7 @@ fn env_off(keys: &[&str]) -> config::AgentEnv {
 
 /// The paths of a doctor run with `env`, whose agents are off for `agents_off`.
 fn paths(env: config::AgentEnv, agents_off: Option<String>) -> Paths {
-    let p = std::path::PathBuf::from("/r");
+    let p = PathBuf::from("/r");
     Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml"), locks: p.join("locks"), answers: Default::default() }
 }
 
@@ -16,7 +20,7 @@ fn paths(env: config::AgentEnv, agents_off: Option<String>) -> Paths {
 fn decide(env: &config::AgentEnv, answer: Option<&str>) -> (Option<String>, String) {
     let (mut input, mut out) = (answer.unwrap_or("").as_bytes(), Vec::new());
     let terminal = answer.is_some().then_some(Terminal { input: &mut input, out: &mut out });
-    let off = agents_off(env, true, terminal, &crate::setup::answers::Answers::none());
+    let off = agents_off(env, true, terminal, &Answers::none());
     (off, String::from_utf8(out).unwrap())
 }
 
@@ -37,7 +41,7 @@ fn doctor_asks_before_an_agent_runs_without_the_env_of_the_profile() {
     assert_eq!(decide(&env_off(&["notes"]), None).0, None, "other settings do not stop the agents");
     // A command that is no doctor asks nothing.
     let (mut input, mut out) = ("y\n".as_bytes(), Vec::new());
-    assert!(agents_off(&env, false, Some(Terminal { input: &mut input, out: &mut out }), &crate::setup::answers::Answers::none()).is_some() && out.is_empty());
+    assert!(agents_off(&env, false, Some(Terminal { input: &mut input, out: &mut out }), &Answers::none()).is_some() && out.is_empty());
 }
 
 // PROFILE-20: doctor names each strict setting with an error, with its file, line, the feature that
@@ -74,11 +78,11 @@ fn a_broken_profile_dirs_stops_the_agents_without_a_profile() {
 // once, with the file and the line; a strict setting is named only as off.
 #[test]
 fn doctor_names_the_problems_of_the_profile_file() {
-    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("profiles")).unwrap();
-    std::fs::write(dir.join("config.toml"), "").unwrap();
-    std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\nagent = 5\n[notes]\npath = \"/b\n").unwrap();
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("profiles")).unwrap();
+    fs::write(dir.join("config.toml"), "").unwrap();
+    fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\nagent = 5\n[notes]\npath = \"/b\n").unwrap();
     let env = config::AgentEnv { profile: Some("work".into()), off: [("agent".to_string(), "agent: off".to_string())].into(), ..Default::default() };
     let o = Out::new();
     check_layer_files(&env, &dir.join("locks"), &dir.join("config.toml"), &o);
@@ -91,16 +95,16 @@ fn doctor_names_the_problems_of_the_profile_file() {
 // file and line: the profile file, the repository file and the overrides files.
 #[test]
 fn doctor_names_the_problems_of_every_layer() {
-    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-layers-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("profiles")).unwrap();
-    std::fs::create_dir_all(dir.join("overrides")).unwrap();
-    std::fs::create_dir_all(dir.join("main")).unwrap();
-    std::fs::write(dir.join("config.toml"), "").unwrap();
-    std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\n").unwrap();
-    std::fs::write(dir.join("main/zendo.toml"), "sound = 5\nnotes = false\n").unwrap();
-    std::fs::write(dir.join("config.overrides.toml"), "\nsonud = true\n").unwrap();
-    std::fs::write(dir.join("overrides/work.toml"), "\n\nmusic = 3\n").unwrap();
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-layers-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("profiles")).unwrap();
+    fs::create_dir_all(dir.join("overrides")).unwrap();
+    fs::create_dir_all(dir.join("main")).unwrap();
+    fs::write(dir.join("config.toml"), "").unwrap();
+    fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\n").unwrap();
+    fs::write(dir.join("main/zendo.toml"), "sound = 5\nnotes = false\n").unwrap();
+    fs::write(dir.join("config.overrides.toml"), "\nsonud = true\n").unwrap();
+    fs::write(dir.join("overrides/work.toml"), "\n\nmusic = 3\n").unwrap();
     let allowed = vec![config::repo_file::hash(b"sound = 5\nnotes = false\n")];
     let repo = config::repo_file::RepoFile { root: dir.join("main"), home: dir.clone(), user: Some("u".into()), allowed };
     let env = config::AgentEnv { profile: Some("work".into()), repo: Some(repo), ..Default::default() };
@@ -116,9 +120,9 @@ fn doctor_names_the_problems_of_every_layer() {
 // when one of them changes.
 #[test]
 fn doctor_asks_about_the_profile_again_only_when_its_error_changes() {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-off-answers-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-off-answers-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    let answers = Answers::at(d.join("answers.json"), d.join("locks"));
     let ask = |env: &config::AgentEnv, typed: &str| {
         let (mut input, mut out) = (typed.as_bytes(), Vec::new());
         let off = agents_off(env, true, Some(Terminal { input: &mut input, out: &mut out }), &answers);

@@ -1,4 +1,4 @@
-use super::*;
+use super::{FindConfig, FindRules, Order, Verdict, problems};
 
 fn rules(toml: &str) -> FindRules {
     FindRules::of(&toml::from_str::<FindConfig>(toml).unwrap())

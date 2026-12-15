@@ -1,8 +1,18 @@
 //! Read mode of a large document with the answers of a fake runtime: the scan and the reads of a
 //! text in memory, in blocks of 1 KiB.
-use crate::core::app::{App, Cmd, Commands, Focus, Msg};
+use crate::core::app::new::tests;
+use crate::core::app::read::large as read_large;
+use crate::core::app::{
+    App, Cmd, Commands, Focus, Msg, files, info, note_tabs, read as app_read, step as app_step,
+    write_large,
+};
 use crate::core::docs::large::{self, Scan, Stamp};
+use crate::core::{docs, editor, library, shared, ui};
+use crate::testing;
+use crate::text::decor::Decor;
+use crate::text::windows;
 use crate::text::windows::LineIndex;
+use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 
@@ -12,7 +22,7 @@ const BUDGET: u64 = 64 << 10;
 /// The message of the root that gives the answer `news` to the large documents, through the docs
 /// group (COMP-6).
 fn told(news: large::News) -> Msg {
-    Msg::Docs(crate::core::docs::News::Large(news))
+    Msg::docs(news)
 }
 
 /// `lines` lines of 12 bytes, `line 000000` on.
@@ -21,7 +31,7 @@ fn text(lines: usize) -> String {
 }
 
 fn step(app: &mut App, msg: Msg) -> Vec<Cmd> {
-    crate::core::app::step::update(app, msg, crate::testing::now())
+    app_step::update(app, msg, testing::now())
 }
 
 fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
@@ -107,7 +117,7 @@ fn opened(app: &mut App) -> Vec<Cmd> {
 
 /// `opened` with windows of `budget` bytes.
 fn opened_in(app: &mut App, budget: u64) -> Vec<Cmd> {
-    opened_by(app, budget, crate::core::app::files::open_file)
+    opened_by(app, budget, files::open_file)
 }
 
 /// `opened_in` with the open of `open`, which may set the place of the open.
@@ -126,14 +136,11 @@ fn opened_by(
     let mut cmds = Commands::default();
     let path = PathBuf::from("/r/big.log");
     open(app, &mut cmds, path.clone());
-    let out = crate::core::app::step::finish(app, cmds);
+    let out = app_step::finish(app, cmds);
     let ticket = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { ticket, .. },
-            )) = cmd
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -143,31 +150,20 @@ fn opened_by(
     app.focus = Focus::Note;
     step(
         app,
-        Msg::Docs(crate::core::docs::News::Library(
-            crate::core::library::News::LargeOpened {
-                ticket,
-                path,
-                budget,
-            },
-        )),
+        Msg::docs(library::News::LargeOpened {
+            ticket,
+            path,
+            budget,
+        }),
     )
 }
 
 /// The rows of the note pane, one string for each row of the screen.
 fn screen(app: &mut App) -> Vec<String> {
-    let at = crate::testing::now();
-    let mut terminal =
-        ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).expect("a terminal");
+    let at = testing::now();
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).expect("a terminal");
     terminal
-        .draw(|f| {
-            drop(crate::core::ui::draw(
-                f,
-                app,
-                at,
-                crate::core::editor::Pass::Screen,
-                crate::text::decor::Decor::none(),
-            ))
-        })
+        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
         .expect("a draw");
     let buffer = terminal.backend().buffer().clone();
     (0..30)
@@ -194,17 +190,14 @@ fn loading(app: &mut App) -> bool {
 // whole: until its scan ends the view is loading; then the head shows when its read ends.
 #[test]
 fn a_large_document_shows_loading_rows_then_its_text() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let text = text(20_000);
     let scan = asks(&opened(&mut app));
     assert!(
         matches!(&scan[..], [large::LargeCmd::Index { known: None, .. }]),
         "one scan: {scan:?}"
     );
-    assert!(
-        crate::core::app::info::note(&app).is_none(),
-        "no note holds the text"
-    );
+    assert!(info::note(&app).is_none(), "no note holds the text");
     assert!(loading(&mut app) && !shows(&mut app, 0));
     let reads = asks(&step(&mut app, answer(&scan[0], &text)));
     assert!(loading(&mut app), "the reads wait");
@@ -218,7 +211,7 @@ fn a_large_document_shows_loading_rows_then_its_text() {
 
 /// The app with the large document of `text` open, its scan and its first reads answered.
 fn read(text: &str) -> App {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let scan = asks(&opened(&mut app));
     answer_all(&mut app, text, scan);
     app
@@ -274,12 +267,9 @@ fn a_page_down_reads_the_place_and_shows_loading_then_text() {
 fn write_mode_starts_and_a_whole_text_action_is_refused_with_its_line() {
     let mut app = read(&text(20_000));
     key(&mut app, KeyCode::Char('i'));
-    assert!(
-        crate::core::app::write_large::writes(&app),
-        "write mode is on"
-    );
+    assert!(write_large::writes(&app), "write mode is on");
     key(&mut app, KeyCode::Esc);
-    assert!(!crate::core::app::write_large::writes(&app));
+    assert!(!write_large::writes(&app));
     key(&mut app, KeyCode::Char('v'));
     let flash = app.status.view().said.unwrap_or_default();
     assert!(
@@ -295,7 +285,7 @@ fn work_of_keys(lines: usize, keys: &[KeyCode]) -> (u64, usize, u64) {
     let mut app = read(&text);
     key(&mut app, KeyCode::End);
     screen(&mut app);
-    let looked = crate::text::windows::looked();
+    let looked = windows::looked();
     let (mut cmds, mut bytes) = (0, 0);
     for code in keys {
         let asked = asks(&key(&mut app, *code));
@@ -314,7 +304,7 @@ fn work_of_keys(lines: usize, keys: &[KeyCode]) -> (u64, usize, u64) {
         answer_all(&mut app, &text, asked);
         screen(&mut app);
     }
-    (crate::text::windows::looked() - looked, cmds, bytes)
+    (windows::looked() - looked, cmds, bytes)
 }
 
 // A6b stage 3a, BUDGET-1: the keys that move in a large document do the same work in a
@@ -349,9 +339,9 @@ fn a_key_does_no_work_in_the_size_of_the_file() {
 fn the_wheel_moves_the_view() {
     let mut app = read(&text(20_000));
     let mut cmds = Commands::default();
-    crate::core::app::read::wheel(&mut app, &mut cmds, false, 5);
+    app_read::wheel(&mut app, &mut cmds, false, 5);
     assert!(
-        crate::core::app::step::finish(&mut app, cmds)
+        app_step::finish(&mut app, cmds)
             .iter()
             .all(|cmd| !matches!(cmd, Cmd::Large(_))),
         "the head holds the view"
@@ -400,7 +390,7 @@ fn a_view_of_long_lines_settles() {
         (2 * BUDGET, 120_000),
     ] {
         let text = long_text((3 << 20) / width + 100, width);
-        let mut app = crate::core::app::new::tests::app();
+        let mut app = tests::app();
         let scan = asks(&opened_in(&mut app, budget));
         let mut answered = vec![answer_some(&mut app, &text, scan, 300)];
         for code in [
@@ -429,7 +419,7 @@ fn a_view_of_long_lines_settles() {
 
 /// The app with the large document of `text` open by `open`, its scan and its reads answered.
 fn read_by(text: &str, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) -> App {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let scan = asks(&opened_by(&mut app, BUDGET, open));
     answer_all(&mut app, text, scan);
     app
@@ -437,10 +427,10 @@ fn read_by(text: &str, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) -> A
 
 /// An open at `place`, as find, the file of a step and the place of a session set it after the
 /// open.
-fn at(place: crate::core::shared::Place) -> impl FnOnce(&mut App, &mut Commands, PathBuf) {
+fn at(place: shared::Place) -> impl FnOnce(&mut App, &mut Commands, PathBuf) {
     move |app, cmds, path| {
-        crate::core::app::files::open_file(app, cmds, path);
-        crate::core::app::files::when_open(app, cmds, place);
+        files::open_file(app, cmds, path);
+        files::when_open(app, cmds, place);
     }
 }
 
@@ -471,7 +461,7 @@ fn a_large_document_opens_at_the_place_of_the_open() {
         "a hit of find",
     );
     let link = |app: &mut App, cmds: &mut Commands, path| {
-        crate::core::app::note_tabs::open_in_tab(app, cmds, path, Some(12_001))
+        note_tabs::open_in_tab(app, cmds, path, Some(12_001))
     };
     shows_at(read_by(&text, link), (11_997, 12_000), "a link");
     shows_at(
@@ -504,7 +494,7 @@ fn a_large_document_opens_at_the_place_of_the_open() {
 fn a_line_past_the_end_of_a_large_document_says_so() {
     let app = read_by(
         &text(20_000),
-        at(crate::core::shared::Place::Step {
+        at(shared::Place::Step {
             line: 30_000,
             output: None,
         }),
@@ -529,13 +519,10 @@ fn reopen(
     let mut cmds = Commands::default();
     let path = PathBuf::from("/r/big.log");
     open(app, &mut cmds, path.clone());
-    let out = crate::core::app::step::finish(app, cmds);
+    let out = app_step::finish(app, cmds);
     let mut asks_now = asks(&out);
     if let Some(ticket) = out.iter().find_map(|cmd| {
-        if let Cmd::Docs(crate::core::docs::Cmd::Library(
-            crate::core::library::Cmd::OpenDocument { ticket, .. },
-        )) = cmd
-        {
+        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
             Some(*ticket)
         } else {
             None
@@ -543,13 +530,11 @@ fn reopen(
     }) {
         asks_now.extend(asks(&step(
             app,
-            Msg::Docs(crate::core::docs::News::Library(
-                crate::core::library::News::LargeOpened {
-                    ticket,
-                    path,
-                    budget: BUDGET,
-                },
-            )),
+            Msg::docs(library::News::LargeOpened {
+                ticket,
+                path,
+                budget: BUDGET,
+            }),
         )));
     }
     asks_now
@@ -558,8 +543,8 @@ fn reopen(
 /// The scans and the reads that a look at the disk asks for the large document of `app`.
 fn look(app: &mut App) -> Vec<large::LargeCmd> {
     let mut cmds = Commands::default();
-    crate::core::app::read::large::touched(app, &mut cmds);
-    asks(&crate::core::app::step::finish(app, cmds))
+    read_large::touched(app, &mut cmds);
+    asks(&app_step::finish(app, cmds))
 }
 
 // DOC-28, INTER-15 (A6b), A6W-120: a large document that grew after its last scan opens again at a
@@ -568,11 +553,11 @@ fn look(app: &mut App) -> Vec<large::LargeCmd> {
 // no word that the file has no such line.
 #[test]
 fn an_open_of_a_grown_large_document_waits_for_its_new_scan() {
-    let mut app = read_by(&text(20_000), crate::core::app::files::open_file);
+    let mut app = read_by(&text(20_000), files::open_file);
     let before = look(&mut app);
     let mut later = reopen(
         &mut app,
-        at(crate::core::shared::Place::Step {
+        at(shared::Place::Step {
             line: 25_000,
             output: None,
         }),
@@ -597,7 +582,7 @@ fn an_open_of_a_grown_large_document_waits_for_its_new_scan() {
 fn a_line_that_a_later_scan_counts_takes_the_view_there() {
     let mut app = read_by(
         &text(20_000),
-        at(crate::core::shared::Place::Step {
+        at(shared::Place::Step {
             line: 25_000,
             output: None,
         }),
@@ -621,7 +606,7 @@ fn a_line_that_a_later_scan_counts_takes_the_view_there() {
 fn run(app: &mut App, f: impl FnOnce(&mut App, &mut Commands)) -> Vec<Cmd> {
     let mut cmds = Commands::default();
     f(app, &mut cmds);
-    crate::core::app::step::finish(app, cmds)
+    app_step::finish(app, cmds)
 }
 
 // DOC-28, DOC-32, INTER-15 (A6b), A6W-140: a move or an edit of the user while the place of an open
@@ -635,7 +620,7 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
         ("End", |app| key(app, KeyCode::End)),
         ("the wheel", |app| {
             run(app, |app, cmds| {
-                assert!(crate::core::app::read::large::wheel(app, cmds, false, 100))
+                assert!(read_large::wheel(app, cmds, false, 100))
             })
         }),
         ("a line down in write mode", |app| {
@@ -653,14 +638,14 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
     ];
     let text = text(20_000);
     for (what, way) in ways {
-        let mut app = read_by(&text, crate::core::app::files::open_file);
+        let mut app = read_by(&text, files::open_file);
         if what.contains("write mode") {
             key(&mut app, KeyCode::Char('i'));
             key(&mut app, KeyCode::Esc);
         }
-        let mut later = reopen(&mut app, at(crate::core::shared::Place::Line(5_000)));
+        let mut later = reopen(&mut app, at(shared::Place::Line(5_000)));
         later.extend(asks(&way(&mut app)));
-        let writes = crate::core::app::write_large::writes(&app);
+        let writes = write_large::writes(&app);
         assert_eq!(writes, what.contains("write mode"), "{what}");
         let put = app.docs.large_view().map(|view| (view.top(), view.row()));
         answer_all(&mut app, &text, later);
@@ -670,14 +655,14 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
             "{what}"
         );
     }
-    let mut app = read_by(&text, crate::core::app::files::open_file);
+    let mut app = read_by(&text, files::open_file);
     run(&mut app, |app, cmds| {
-        at(crate::core::shared::Place::Line(7))(app, cmds, PathBuf::from("/r/other.md"))
+        at(shared::Place::Line(7))(app, cmds, PathBuf::from("/r/other.md"))
     });
     key(&mut app, KeyCode::End);
     assert_eq!(
         app.docs.library_view().place,
-        Some(&crate::core::shared::Place::Line(7)),
+        Some(&shared::Place::Line(7)),
         "the place of the other document"
     );
 }

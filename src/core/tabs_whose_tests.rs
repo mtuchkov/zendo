@@ -1,4 +1,5 @@
-use super::*;
+use super::{Classes, Facts, Files, Msg, Nested, Path, PathBuf, Ticket, Whose, whose};
+use std::time::SystemTime;
 
 fn files(checkout: &str, tabs: &[&str]) -> Files {
     Files {
@@ -211,7 +212,7 @@ fn a_change_of_the_disk_asks_again() {
         Some(Whose::Foreign)
     );
     let moved = Files {
-        head: Some(std::time::SystemTime::UNIX_EPOCH),
+        head: Some(SystemTime::UNIX_EPOCH),
         ..there
     };
     ask(&mut classes, &moved);
@@ -268,7 +269,7 @@ fn the_answer_keeps_its_rule_files() {
     let stamped = Files {
         stamps: vec![(
             PathBuf::from("/r/.gitignore"),
-            Some((std::time::SystemTime::UNIX_EPOCH, 8)),
+            Some((SystemTime::UNIX_EPOCH, 8)),
         )],
         ..asked
     };

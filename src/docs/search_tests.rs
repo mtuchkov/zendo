@@ -1,4 +1,4 @@
-use super::*;
+use super::{Note, find_all, search};
 use chrono::Local;
 use std::path::PathBuf;
 

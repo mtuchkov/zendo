@@ -13,6 +13,8 @@ mod spare;
 mod split;
 #[cfg(test)]
 pub(crate) use split::{rendered, renders};
+use crate::text::editor;
+use std::iter;
 mod starts;
 mod table;
 mod table_dash;
@@ -24,20 +26,23 @@ pub(crate) use table_line::table_line;
 mod themed;
 mod wrap;
 
-use blocks::*;
+use blocks::{Logical, bullet, heading, is_rule, join, only_tags, starts_block};
 pub use change::lines_read;
 pub use kept::{Annotation, BlockState, BlockView, Kept, Live, Remade};
 pub use split::{Parse, blocks, count_rows, inked_blocks, render_live_blocks};
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
-use code::*;
-use fence::*;
+use code::{Pieces, code_lines, code_pieces};
+use fence::{Cuts, Fence};
 pub use code::FILE_FENCE;
 pub(crate) use fence::fence_info;
-pub use inline::*;
-use table::*;
+pub use inline::inline;
+use table::{is_separator, lines_of, table_at};
 pub use table::TABLE_STRIPE;
-pub use themed::*;
-pub use wrap::*;
+pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
+#[cfg(test)]
+pub(crate) use themed::render_chat;
+pub use wrap::{wrap_filled, wrap_rows, wrap_with};
+use wrap::{hard_wrap, pad};
 
 use crate::text::highlight::Kind;
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};
@@ -97,7 +102,7 @@ pub fn inked_live(src: &[(String, Mark)], width: usize, raw: Option<usize>) -> I
 
 /// A source line as it is, wrapped as the editor wraps it, so the cursor stands on its char.
 pub fn raw_inked(text: &str, width: usize) -> Vec<Row> {
-    crate::text::editor::wrap_line(text, width).into_iter().map(|(a, b)| Row::whole(&text.chars().skip(a).take(b - a).collect::<String>(), Ink::of(Hue::Fg))).collect()
+    editor::wrap_line(text, width).into_iter().map(|(a, b)| Row::whole(&text.chars().skip(a).take(b - a).collect::<String>(), Ink::of(Hue::Fg))).collect()
 }
 
 /// The state of one render: the lines so far, and whether a code fence is open.
@@ -108,7 +113,7 @@ struct Renderer {
     fence: bool,
     title_skipped: bool,
     skip_blank: bool,
-    code: HashMap<usize, Vec<(crate::text::highlight::Kind, String)>>,
+    code: HashMap<usize, Vec<(Kind, String)>>,
     /// The rows of code so far, each with the char of its line where it starts: a row of code is
     /// a hard wrap of its line.
     code_rows: Vec<(usize, usize)>,
@@ -175,13 +180,13 @@ impl Renderer {
     /// rows are the same with the kinds of its highlight and without them (DOC-3). A whole render
     /// puts the kinds of its pieces on the chars of its rows.
     fn front_line(&mut self, i: usize, raw: &str, dim: Ink) {
-        let kinds: Option<Vec<Kind>> = self.code.get(&i).map(|p| p.iter().flat_map(|(kind, s)| std::iter::repeat_n(*kind, s.chars().count())).collect());
+        let kinds: Option<Vec<Kind>> = self.code.get(&i).map(|p| p.iter().flat_map(|(kind, s)| iter::repeat_n(*kind, s.chars().count())).collect());
         let mut at = 0;
         for (k, row) in wrap_rows(vec![piece(raw.to_string(), dim)], self.width, "", "  ").into_iter().enumerate() {
             // The rows after the first start with an indent, which is no char of the line.
             let (lead, n) = if k == 0 { (0, row.text.chars().count()) } else { (2, row.text.chars().count().saturating_sub(2)) };
             let row = match &kinds {
-                Some(kinds) => row.with_kinds(&std::iter::repeat_n(Kind::Plain, lead).chain(kinds.iter().skip(at).take(n).copied()).collect::<Vec<_>>()),
+                Some(kinds) => row.with_kinds(&iter::repeat_n(Kind::Plain, lead).chain(kinds.iter().skip(at).take(n).copied()).collect::<Vec<_>>()),
                 None => row,
             };
             self.front_rows.push((self.out.len(), at));
@@ -194,7 +199,7 @@ impl Renderer {
         let width = self.width;
         let ink = gutter(Ink::of(Hue::Fg).bg(Hue::Panel), mark);
         let pieces: Vec<Piece> = match self.code.get(&i).filter(|_| mark == Mark::None) {
-            Some(p) => std::iter::once(piece("  ", ink)).chain(p.iter().map(|(kind, s)| (s.clone(), Tone { ink, kind: *kind }))).collect(),
+            Some(p) => iter::once(piece("  ", ink)).chain(p.iter().map(|(kind, s)| (s.clone(), Tone { ink, kind: *kind }))).collect(),
             None => vec![piece(format!("  {raw}"), ink)],
         };
         // The first row starts with the indent of the panel, which is no char of the line.

@@ -4,6 +4,7 @@
 //! popup shows, so that a key meant for the chat or the note does not answer it (SYNTAX-13). It
 //! asks the runtime with its own command, which the root wraps in `Cmd::Syntax` (COMP-5, COMP-6).
 
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -122,9 +123,7 @@ impl SyntaxAsk {
                 return vec![Out::Do(find)];
             }
             // An empty list asks nothing (SYNTAX-2).
-            Msg::Found { exts, file }
-                if std::mem::take(&mut self.searching) && !exts.is_empty() =>
-            {
+            Msg::Found { exts, file } if mem::take(&mut self.searching) && !exts.is_empty() => {
                 (self.waiting, self.file) = (Some(exts), file)
             }
             Msg::Found { .. } | Msg::Loaded => {}

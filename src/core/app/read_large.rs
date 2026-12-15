@@ -4,20 +4,22 @@
 //! windows for the lines of the new view, which it reads off the loop: a key never waits for the
 //! disk. The actions that need the whole text are refused with a line that says why; write mode
 //! edits over the windows (`write_large`, DOC-32).
-use crate::core::app::{App, Commands, Mode, Pass};
+use crate::core::app::{App, Commands, Mode, Pass, files_apply, files_open, info, library, work};
 use crate::core::docs::large::{self, Move};
+use crate::core::{docs, ui};
 use crate::keys::ReadAct;
-use std::path::PathBuf;
+use crate::text::windows;
+use std::path::{Path, PathBuf};
 
 fn send(app: &mut App, cmds: &mut Commands, msg: large::Msg) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(msg));
+    files_apply::docs_msg(app, cmds, docs::Msg::Large(msg));
 }
 
 /// The lines of the read view of the note pane.
 pub(crate) fn height(app: &App) -> usize {
-    let lay = crate::core::ui::layout(app, Pass::Front);
+    let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    usize::from(crate::core::ui::read_area(app, area).1.height)
+    usize::from(ui::read_area(app, area).1.height)
 }
 
 /// Why the actions that need the whole text do not run on a large document of the budget `budget`.
@@ -33,10 +35,10 @@ fn refused(budget: u64) -> String {
 /// The open of `path`, a file longer than `budget`, shows: it shows from the windows of its owner,
 /// with no text in the library; the actions that need the whole text are refused.
 pub(crate) fn opened(app: &mut App, cmds: &mut Commands, path: PathBuf, budget: u64) {
-    crate::core::app::library::refused(app, cmds, path.clone(), refused(budget));
-    let shape = crate::text::windows::Shape {
+    library::refused(app, cmds, path.clone(), refused(budget));
+    let shape = windows::Shape {
         budget,
-        margin: crate::text::windows::MARGIN,
+        margin: windows::MARGIN,
     };
     let height = height(app);
     send(
@@ -77,7 +79,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize)
                 .refused
                 .unwrap_or_default()
                 .to_string();
-            crate::core::app::info::flash(
+            info::flash(
                 app,
                 format!("{} does not work here: {why}", act.name().replace('_', " ")),
             );
@@ -88,13 +90,17 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize)
     by_hand(app, cmds);
     let height = height(app);
     send(app, cmds, large::Msg::Move { by, height });
-    crate::core::app::work::interact(app, cmds, 1);
+    work::interact(app, cmds, 1);
     true
 }
 
 /// The actions of read mode that need the whole text of the document, or a cursor in its rows.
 fn needs_text(act: ReadAct) -> bool {
-    use ReadAct::*;
+    use ReadAct::{
+        AddToChat, Ask, Copy, Delta, Left, PeekDisk, PeekMain, Recap, Review, Right, Say, Select,
+        SelectDown, SelectLeft, SelectRight, SelectUp, SelectWordLeft, SelectWordRight, Split,
+        ToSpec,
+    };
     matches!(
         act,
         Left | Right
@@ -134,7 +140,7 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> b
             height,
         },
     );
-    crate::core::app::work::interact(app, cmds, 1);
+    work::interact(app, cmds, 1);
     true
 }
 
@@ -142,7 +148,7 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> b
 /// of that document that waits for its scan goes, so that the scan leaves the view where the user
 /// put it (A6W-140). The place of an open of another document stays for that document.
 pub(crate) fn by_hand(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::library::by_hand(app, cmds);
+    library::by_hand(app, cmds);
 }
 
 /// After each message: the view of a large document that is no longer the current document
@@ -155,10 +161,7 @@ pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
         return send(app, cmds, large::Msg::Hide);
     }
     let height = height(app);
-    let missed = app
-        .docs
-        .large_view()
-        .and_then(crate::core::docs::large::View::missed);
+    let missed = app.docs.large_view().and_then(large::View::missed);
     send(app, cmds, large::Msg::Fit { height });
     // A line past the end that a later scan counted: the view went there, and the words that the
     // file has no such line go (A6W-120).
@@ -167,11 +170,11 @@ pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
             .large_view()
             .is_some_and(|view| view.missed().is_none())
     }) {
-        crate::core::app::files_open::unsay_no_line(app, line);
+        files_open::unsay_no_line(app, line);
     }
     // The place of the open goes to the view once the scan of the open counted the lines (A6W-92).
     if lines(app).is_some() {
-        crate::core::app::files_open::place_when_open(app, cmds);
+        files_open::place_when_open(app, cmds);
     }
 }
 
@@ -185,12 +188,12 @@ pub(crate) fn lines(app: &App) -> Option<usize> {
 /// An open of `path` is asked: when the note pane shows it as a large document, its file is
 /// scanned again now, and the place of the open waits for that scan, not for an older one: a line
 /// that the file got since is not said to be past the end (A6W-120).
-pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &std::path::Path) {
+pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &Path) {
     if let Some(doc) = app
         .docs
         .large_view()
         .filter(|view| view.path() == path)
-        .map(crate::core::docs::large::View::doc)
+        .map(large::View::doc)
     {
         send(app, cmds, large::Msg::Reopen(doc));
     }
@@ -214,11 +217,7 @@ pub(crate) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: us
 /// shows is scanned again (A6W-31). The look comes at most about once a second, so the watch
 /// asks at most one scan for each interval (A6W-51).
 pub(crate) fn touched(app: &mut App, cmds: &mut Commands) {
-    if let Some(doc) = app
-        .docs
-        .large_view()
-        .map(crate::core::docs::large::View::doc)
-    {
+    if let Some(doc) = app.docs.large_view().map(large::View::doc) {
         send(app, cmds, large::Msg::Touched(doc));
     }
 }

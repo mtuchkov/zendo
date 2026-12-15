@@ -1,6 +1,10 @@
 //! The work on a document without an app or another component (COMP-4, ADR 0008).
-use super::*;
-use crate::docs::tree::base::Rev;
+use super::{Base, Cmd, Diffed, ENGAGED, Msg, News, Out, View, Work};
+use crate::docs::tree::base;
+use crate::docs::tree::base::{AtBase, Rev};
+use crate::text::decor::{DeltaText, DiffAsk};
+use crate::text::highlight;
+use std::path::Path;
 
 /// The ask for the text of `rel` at the base, in the repository `/r` with no chosen base.
 fn ask_head(rel: &str) -> Msg {
@@ -12,8 +16,8 @@ fn ask_head(rel: &str) -> Msg {
 }
 
 /// A text of a base, as the runtime reads it.
-fn read(text: &str) -> crate::docs::tree::base::AtBase {
-    crate::docs::tree::base::AtBase {
+fn read(text: &str) -> AtBase {
+    AtBase {
         text: Some(text.into()),
         said: Default::default(),
     }
@@ -235,16 +239,12 @@ fn the_lay_of_a_recap_highlights_no_line() {
         .map(|i| format!("let x{i} = \"s\"; // n\n"))
         .collect();
     let text = format!("- the recap\n\n```rust\n{code}```\n");
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     w.update(Msg::LayRecap {
         text: text.clone(),
         width: 60,
     });
-    assert_eq!(
-        crate::text::highlight::parsed(),
-        parsed,
-        "the lay highlights no line"
-    );
+    assert_eq!(highlight::parsed(), parsed, "the lay highlights no line");
     assert!(
         w.recap_rows(&text, 60).is_some_and(|rows| rows.len() > 200),
         "the rows are laid"
@@ -274,7 +274,7 @@ fn the_head_is_asked_at_the_commit_of_the_base() {
         let (rel, root, rev) = read.expect("the text at the base is asked");
         assert_eq!(
             (rel.as_str(), root.as_path()),
-            (".worktrees/1/a.md", std::path::Path::new("/r"))
+            (".worktrees/1/a.md", Path::new("/r"))
         );
         revs.push(rev);
         // The last visit and git HEAD read the same commit: the next look asks again.
@@ -300,7 +300,7 @@ fn the_head_is_asked_at_the_commit_of_the_base() {
 #[test]
 fn a_diff_is_asked_once_until_its_answer() {
     let ask = |key| {
-        Box::new(crate::text::decor::DiffAsk {
+        Box::new(DiffAsk {
             key,
             path: "/r/a.md".into(),
             label: String::new(),
@@ -322,7 +322,7 @@ fn a_diff_is_asked_once_until_its_answer() {
             .is_empty()
     );
     assert_eq!(
-        w.diffed(std::path::Path::new("/r/a.md")),
+        w.diffed(Path::new("/r/a.md")),
         Some(&diffed),
         "the pane shows the diff that came"
     );
@@ -334,7 +334,7 @@ fn a_diff_is_asked_once_until_its_answer() {
         "the input that failed waits; another one is asked for"
     );
     assert_eq!(
-        w.diffed(std::path::Path::new("/r/a.md")),
+        w.diffed(Path::new("/r/a.md")),
         Some(&diffed),
         "the pane keeps what it shows"
     );
@@ -345,7 +345,7 @@ fn a_diff_is_asked_once_until_its_answer() {
 #[test]
 fn the_changes_go_to_the_parent_or_say_there_are_none() {
     let mut w = Work::default();
-    let ask = Box::new(crate::text::decor::DeltaText {
+    let ask = Box::new(DeltaText {
         label: "vs git HEAD".into(),
         rel: "a.md".into(),
         old: "a\n".into(),
@@ -397,14 +397,14 @@ fn the_text_of_the_base_comes_with_its_ticket() {
     };
     w.update(news(first, read("old")));
     assert!(w.head_of("a.md").is_none(), "the answer to an older read");
-    let said = crate::docs::tree::base::BaseSaid {
+    let said = base::BaseSaid {
         base: None,
         missing: None,
         unread: Some("a defect".into()),
     };
     w.update(news(
         second,
-        crate::docs::tree::base::AtBase {
+        AtBase {
             text: None,
             said: said.clone(),
         },
@@ -526,7 +526,7 @@ fn a_visit_that_did_not_count_ends_with_nothing() {
     w.update(Msg::Interact(ENGAGED));
     let out = w.update(Msg::EndVisit);
     assert!(
-        matches!(&out[..], [Out::Ended { path, interactions: ENGAGED, edited: false }] if path.as_path() == std::path::Path::new("a.md")),
+        matches!(&out[..], [Out::Ended { path, interactions: ENGAGED, edited: false }] if path.as_path() == Path::new("a.md")),
         "{out:?}"
     );
 }

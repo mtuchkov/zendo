@@ -3,7 +3,8 @@
 //! wrap kept and no style, so that only the rows that must be current render, from the state of a
 //! new parse (DOC-9, DOC-17, DOC-25). A later scroll renders the skimmed blocks from their states.
 use super::split::skim_from;
-use super::*;
+use super::{Block, BlockState, Change, Kept, Mark, Parse};
+use std::mem;
 
 impl Block {
     /// Whether the states at its start and at its end are the ones of a parse: rendered or skimmed.
@@ -97,8 +98,8 @@ impl Kept {
     /// Each block that is not current gets its state and its words with no render: in a code file
     /// a jump then renders only its window (DOC-8, D16-8). Nothing is highlighted (DOC-3).
     pub fn skim_rest(&mut self) {
-        let src = std::mem::take(&mut self.src);
-        let mut out = std::mem::take(&mut self.blocks);
+        let src = mem::take(&mut self.src);
+        let mut out = mem::take(&mut self.blocks);
         self.begin(out.len(), false);
         (self.pass.skim, self.changed) = (usize::MAX, usize::MAX);
         self.render_stale(&src, &mut out, None);

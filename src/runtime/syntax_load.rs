@@ -8,9 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use syntect::parsing::SyntaxDefinition;
+use crate::setup::config;
+use crate::text::syntaxes;
+use std::fs;
 
 /// The loads of the syntaxes of the process.
-static PROCESS: Loader<'static> = Loader::new(&crate::text::syntaxes::PROCESS);
+static PROCESS: Loader<'static> = Loader::new(&syntaxes::PROCESS);
 
 /// The loads into the syntaxes `syntaxes`: the config of the first `init`, the stamp of the folder
 /// of the last load, and the number of the last load. A test that loads syntaxes has a loader and
@@ -28,14 +31,14 @@ pub(crate) struct Loader<'a> {
 
 /// The plugin folder beside the config of the user.
 pub fn plugin_dir() -> PathBuf {
-    crate::setup::config::config_dir().join("syntaxes")
+    config::config_dir().join("syntaxes")
 }
 
 /// The plugin files of `dir` that load, with their paths, and the reason of each file that does not.
 pub(super) fn load_plugins(dir: &Path) -> (Vec<(PathBuf, SyntaxDefinition)>, Vec<String>) {
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sublime-syntax")).collect();
+    let mut paths: Vec<PathBuf> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sublime-syntax")).collect();
     paths.sort();
-    let load = |p: &PathBuf| std::fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string()));
+    let load = |p: &PathBuf| fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string()));
     let (mut defs, mut problems) = (Vec::new(), Vec::new());
     for p in paths {
         match load(&p) {

@@ -1,6 +1,7 @@
 //! The events of the journal of the board, one JSON object on each line (ADR 0021).
 
 use serde::{Deserialize, Serialize};
+use crate::board;
 
 /// The kind of a message (BOARD-5): an initiation is a question or a task, a response is an
 /// answer or a status of a task.
@@ -131,7 +132,7 @@ pub enum Event {
     /// A compaction: a channel that is closed.
     Close { repo: String, channel: String },
     /// A compaction: why and when a post in the history ended.
-    Ended { post: String, end: crate::board::End },
+    Ended { post: String, end: board::End },
 }
 
 /// One line of the journal: the time and the event.

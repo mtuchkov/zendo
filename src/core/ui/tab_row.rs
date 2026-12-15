@@ -1,7 +1,12 @@
 //! The row of tabs over the note pane, in the row under the top line (docs/zendo/panes/tabs.md:
 //! TABS-5, TABS-6, TABS-12; ADR 0031), with the colors of docs/zendo/panes/tab-colors.md.
-use super::*;
+use super::{App, Cache, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr};
 use crate::core::tabs::whose::Whose;
+use crate::core::lsp as core_lsp;
+use crate::core::app::{lsp as app_lsp, note_tabs};
+use crate::core::app::note_tabs::colors;
+use crate::core::transcript::lay::after;
+use std::time::Instant;
 
 /// The close button of a tab, after its name (TABS-20).
 const CROSS: &str = " ×";
@@ -55,7 +60,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
     let Some(note) = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r) else { return };
     // The right end is the one of the language server: the tabs fit in the rest (NAV-4).
     let server = draw_server(f, app, fr.now().instant, t, Rect { x: note.x, width: note.width, ..row });
-    let (paths, active) = crate::core::app::note_tabs::tab_paths(app, pass);
+    let (paths, active) = note_tabs::tab_paths(app, pass);
     if paths.is_empty() {
         return;
     }
@@ -74,7 +79,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
     }
     let mut x = area.x + if from > 0 { MARK } else { 0 };
     for i in from..to {
-        spans.extend([Span::styled(names[i].clone(), tab_style(t, i == active, crate::core::app::note_tabs::colors::whose(app, &paths[i]))), Span::raw(" ")]);
+        spans.extend([Span::styled(names[i].clone(), tab_style(t, i == active, colors::whose(app, &paths[i]))), Span::raw(" ")]);
         let w = widths[i] - 1;
         if !cross.is_empty() {
             // The `×` and the space after it: the close button.
@@ -93,9 +98,9 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
 /// The right end of the tab row in `area`: the language server of the active checkout while it
 /// reads the code, with a live animation and its progress (NAV-4), or the time of its next start
 /// (LSP-16). The columns that it takes, with the space before it.
-fn draw_server(f: &mut Frame, app: &App, now: std::time::Instant, t: &Theme, area: Rect) -> u16 {
+fn draw_server(f: &mut Frame, app: &App, now: Instant, t: &Theme, area: Rect) -> u16 {
     let Some(text) =
-        crate::core::app::lsp::shows(app).and_then(|shows| server_text(&shows, now, area.width))
+        app_lsp::shows(app).and_then(|shows| server_text(&shows, now, area.width))
     else {
         return 0;
     };
@@ -113,14 +118,14 @@ fn draw_server(f: &mut Frame, app: &App, now: std::time::Instant, t: &Theme, are
 /// the row, so the active tab keeps its room: the whole text while it fits there, else the short
 /// one, else none (NAV-4, LSP-16, TABS-12).
 pub(crate) fn server_text(
-    shows: &crate::core::lsp::Shows,
-    now: std::time::Instant,
+    shows: &core_lsp::Shows,
+    now: Instant,
     width: u16,
 ) -> Option<String> {
     let (whole, short) = match shows {
-        crate::core::lsp::Shows::Reading { since, .. } => {
+        core_lsp::Shows::Reading { since, .. } => {
             let spin =
-                crate::core::transcript::lay::after::spin(now.saturating_duration_since(*since));
+                after::spin(now.saturating_duration_since(*since));
             (
                 format!("{spin} {}", shows.text(now)),
                 format!("{spin} {}", shows.short(now))
@@ -128,7 +133,7 @@ pub(crate) fn server_text(
                     .to_string(),
             )
         }
-        crate::core::lsp::Shows::Waits { .. } => (shows.text(now), shows.short(now)),
+        core_lsp::Shows::Waits { .. } => (shows.text(now), shows.short(now)),
     };
     [whole, short]
         .into_iter()

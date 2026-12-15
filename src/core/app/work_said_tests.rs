@@ -1,13 +1,19 @@
 //! What the names and the titles tell the root, without a runtime.
-use super::*;
+use super::{App, ask_head_of, mark_tree, meta_said, names_said, reviews_said, titles_said};
+use crate::core::app::new::tests;
+use crate::core::app::{Commands, Mode, Own, Task, events, files_apply, step, tree as app_tree};
+use crate::core::{app, docs, editor, library, tree as core_tree, work};
+use crate::testing;
+use std::mem;
+use std::path::PathBuf;
 
 // NAMES-10, FLOAT-18, FLOAT-23: a question for a name or a title that goes counts as asked, so
 // the tick asks one at a time; a name that comes, or a question that only waits, does not.
 #[test]
 fn a_question_that_goes_counts_as_asked() {
     use crate::core::{names, titles};
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
     assert!(names_said(
         &mut app,
         &mut cmds,
@@ -41,8 +47,8 @@ fn a_question_that_goes_counts_as_asked() {
 #[test]
 fn a_job_that_starts_counts_as_asked() {
     use crate::core::{meta, reviews};
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
     assert!(!reviews_said(
         &mut app,
         &mut cmds,
@@ -72,20 +78,20 @@ fn a_job_that_starts_counts_as_asked() {
 fn a_review_that_waits_starts_on_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, reviews};
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::events::agent_msg(
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    events::agent_msg(
         &mut app,
         &mut cmds,
         Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))),
     );
-    assert!(crate::core::app::agent_step(
+    assert!(app::agent_step(
         &mut app,
         &mut cmds,
         Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))
     ));
     assert!(
-        !crate::core::app::agent_step(
+        !app::agent_step(
             &mut app,
             &mut cmds,
             Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))
@@ -100,20 +106,20 @@ fn a_review_that_waits_starts_on_the_tick() {
 fn a_file_that_waits_for_its_metadata_takes_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, meta};
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::events::agent_msg(
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    events::agent_msg(
         &mut app,
         &mut cmds,
         Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))),
     );
-    assert!(crate::core::app::agent_step(
+    assert!(app::agent_step(
         &mut app,
         &mut cmds,
         Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))
     ));
     assert!(
-        !crate::core::app::agent_step(
+        !app::agent_step(
             &mut app,
             &mut cmds,
             Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))
@@ -128,70 +134,61 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
 #[test]
 fn the_root_does_what_the_docs_group_tells() {
     use crate::core::app::{Cmd, Focus};
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        crate::core::docs::Msg::Work(crate::core::work::Msg::Toggle),
-    );
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Work(work::Msg::Toggle));
     assert_eq!(app.focus, Focus::Delta);
     ask_head_of(&mut app, &mut cmds, "a.md".into());
-    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let asked = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
-        asked.iter().any(|c| matches!(
-            c,
-            Cmd::Docs(crate::core::docs::Cmd::Work(
-                crate::core::work::Cmd::Read { .. }
-            ))
-        )),
+        asked
+            .iter()
+            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Work(work::Cmd::Read { .. })))),
         "the text in git HEAD is asked"
     );
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::KeepLog { rel: "a.md".into() },
+        docs::Msg::KeepLog { rel: "a.md".into() },
     );
     assert!(
-        crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))
+        step::finish(&mut app, mem::take(&mut cmds))
             .iter()
             .any(|c| matches!(
                 c,
                 Cmd::Write {
-                    file: crate::core::app::Own::Logs,
+                    file: Own::Logs,
                     ..
                 }
             )),
         "the history is written"
     );
-    let path = std::path::PathBuf::from("/r/a.md");
-    crate::core::app::files_apply::docs_msg(
+    let path = PathBuf::from("/r/a.md");
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn {
+        docs::Msg::Editor(editor::Msg::StartOn {
             text: "x".into(),
             path: path.clone(),
         }),
     );
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(
-            crate::core::app::Mode::Write,
-        )),
+        docs::Msg::Editor(editor::Msg::Mode(Mode::Write)),
     );
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved {
+        docs::Msg::Editor(editor::Msg::Saved {
             path: path.clone(),
             at: chrono::Local::now(),
         }),
     );
-    crate::core::app::files_apply::docs_msg(
+    files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)),
+        docs::Msg::Editor(editor::Msg::NotWritten(path)),
     );
     assert!(app.docs.writer().editor().dirty, "the text is not saved");
 }
@@ -201,18 +198,15 @@ fn the_root_does_what_the_docs_group_tells() {
 #[test]
 fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     use crate::core::app::{Cmd, Msg};
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
     mark_tree(&mut app, &mut cmds);
     mark_tree(&mut app, &mut cmds);
-    let asked = crate::core::app::step::finish(&mut app, cmds);
+    let asked = step::finish(&mut app, cmds);
     let tickets: Vec<_> = asked
         .iter()
         .filter_map(|c| {
-            if let Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::HashFiles { ticket, .. },
-            )) = c
-            {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::HashFiles { ticket, .. })) = c {
                 Some(*ticket)
             } else {
                 None
@@ -226,33 +220,29 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     assert!(
         asked
             .iter()
-            .any(|c| matches!(c, Cmd::Cancel(crate::core::app::Task::Marks, t) if *t == older)),
+            .any(|c| matches!(c, Cmd::Cancel(Task::Marks, t) if *t == older)),
         "{asked:?}"
     );
-    let at = crate::testing::now();
-    crate::core::app::step::update(
+    let at = testing::now();
+    step::update(
         &mut app,
-        Msg::Docs(crate::core::docs::News::Library(
-            crate::core::library::News::Marked {
-                ticket: newer,
-                marks: [std::path::PathBuf::from("new.md")].into(),
-            },
-        )),
+        Msg::docs(library::News::Marked {
+            ticket: newer,
+            marks: [PathBuf::from("new.md")].into(),
+        }),
         at,
     );
-    crate::core::app::step::update(
+    step::update(
         &mut app,
-        Msg::Docs(crate::core::docs::News::Library(
-            crate::core::library::News::Marked {
-                ticket: older,
-                marks: [std::path::PathBuf::from("old.md")].into(),
-            },
-        )),
+        Msg::docs(library::News::Marked {
+            ticket: older,
+            marks: [PathBuf::from("old.md")].into(),
+        }),
         at,
     );
     assert_eq!(
         app.docs.library_view().marked,
-        &[std::path::PathBuf::from("new.md")].into(),
+        &[PathBuf::from("new.md")].into(),
         "the marks of the newer ask stay"
     );
 }
@@ -265,33 +255,27 @@ fn the_delta_reads_main_for_the_main_base() {
     use crate::core::app::Cmd;
     use crate::core::work::{Cmd as WorkCmd, Msg as WorkMsg};
     use crate::docs::tree::base::Rev;
-    let mut app = crate::core::app::new::tests::app();
-    let mut cmds = crate::core::app::Commands::default();
-    let work = |app: &mut App, cmds: &mut crate::core::app::Commands, msg| {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(msg))
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let work = |app: &mut App, cmds: &mut Commands, msg| {
+        files_apply::docs_msg(app, cmds, docs::Msg::Work(msg))
     };
-    crate::core::app::tree::tree(
+    app_tree::tree(
         &mut app,
         &mut cmds,
-        crate::core::tree::Msg::SetBase {
+        core_tree::Msg::SetBase {
             dir: ".worktrees/1".into(),
             name: "topic".into(),
         },
     );
     work(&mut app, &mut cmds, WorkMsg::Toggle);
-    let asks = |app: &mut App, cmds: &mut crate::core::app::Commands| {
+    let asks = |app: &mut App, cmds: &mut Commands| {
         let mut sources = Vec::new();
         for rel in ["a.md", ".worktrees/1/b.md"] {
             ask_head_of(app, cmds, rel.into());
-            let asked = crate::core::app::step::finish(app, std::mem::take(cmds));
+            let asked = step::finish(app, mem::take(cmds));
             sources.extend(asked.into_iter().filter_map(|c| {
-                if let Cmd::Docs(crate::core::docs::Cmd::Work(WorkCmd::Read {
-                    rel,
-                    root,
-                    rev,
-                    ..
-                })) = c
-                {
+                if let Cmd::Docs(docs::Cmd::Work(WorkCmd::Read { rel, root, rev, .. })) = c {
                     Some((root, rel, rev))
                 } else {
                     None
@@ -324,20 +308,20 @@ fn the_delta_reads_main_for_the_main_base() {
 #[test]
 fn the_changes_of_the_note_reach_the_chat_through_the_docs_group() {
     use crate::core::work::News;
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let told = |diff: &str| {
-        crate::core::app::Msg::Docs(crate::core::docs::News::Work(News::Told {
+        app::Msg::docs(News::Told {
             label: "vs git HEAD".into(),
             diff: diff.into(),
-        }))
+        })
     };
     let at = app.now;
-    crate::core::app::step::update(&mut app, told(" \n"), at);
+    step::update(&mut app, told(" \n"), at);
     assert_eq!(
         app.status.view().said.as_deref(),
         Some("no changes to ask about")
     );
     assert!(!app.agent.view().shown(), "no chat for no change");
-    crate::core::app::step::update(&mut app, told("-a\n+b\n"), at);
+    step::update(&mut app, told("-a\n+b\n"), at);
     assert!(app.agent.view().shown(), "the chat opens with the changes");
 }

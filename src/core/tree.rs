@@ -3,13 +3,16 @@
 //! name filter, the row of the open document, and its rows on the screen. The library gives it the
 //! open document, the rows of the Notes view and the moves of zendo; it tells its parent what
 //! occurred, and asks the runtime with its commands, whose answers come back as its news (COMP-6).
+use crate::docs::disk::StructureNow;
+use crate::docs::tree;
+use crate::docs::tree::Tree;
 use std::path::PathBuf;
 
 /// The model of the file tree.
 #[derive(Default)]
 pub struct FileTree {
     /// The views, the files and the folders of the scans, the open folders, the selection.
-    tree: crate::docs::tree::Tree,
+    tree: Tree,
     /// The selected row when the wheel scrolled the tree last: the fit leaves the selection off the
     /// screen until the selection changes, or a key or a reveal of the tree comes (FILES-90).
     wheeled: Option<usize>,
@@ -48,7 +51,7 @@ pub struct Open {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cmd {
     /// Walk the repository, or ask git for the changes of a worktree (ADR 0009).
-    ScanTree(crate::docs::tree::Scan),
+    ScanTree(tree::Scan),
     /// Read `project-structure.toml` of the repository `root`.
     LoadStructure { root: PathBuf },
 }
@@ -57,8 +60,8 @@ pub enum Cmd {
 /// read it.
 #[derive(Debug)]
 pub enum News {
-    Scanned(Box<crate::docs::tree::Scanned>),
-    Structure(Box<crate::docs::disk::StructureNow>),
+    Scanned(Box<tree::Scanned>),
+    Structure(Box<StructureNow>),
 }
 
 /// What `enter` on a row of the tree gives.

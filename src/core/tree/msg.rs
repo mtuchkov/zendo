@@ -2,7 +2,10 @@
 //! views, its keys, the name filter, and the row of the open document; what it tells its parent,
 //! which saves the view, opens the files and does the file actions (COMP-3, COMP-7).
 use super::{Cmd, News, Note, Open};
+use crate::docs::disk::StructureNow;
 use crate::docs::tree::View;
+use crate::keys::{ListAct, TreeAct};
+use crate::text::field::Typed;
 use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
 
@@ -79,13 +82,13 @@ pub enum Msg {
     /// Enter on a row.
     Activate,
     /// A key of `[tree]`.
-    Key(crate::keys::TreeAct),
+    Key(TreeAct),
     /// The name filter changed; it closes; a key in it.
     FilterChanged,
     CloseFilter,
     Filter {
         key: KeyEvent,
-        act: Option<crate::keys::ListAct>,
+        act: Option<ListAct>,
     },
     /// The regular expression of the name filter on or off.
     FilterRegex,
@@ -160,10 +163,10 @@ pub enum Out {
     /// of `project-structure.toml`.
     Do(Cmd),
     /// `project-structure.toml` as the runtime read it: the library keeps it too.
-    Structure(Box<crate::docs::disk::StructureNow>),
+    Structure(Box<StructureNow>),
     /// The tree has the structure that the runtime read: the parent gives it the view that the
     /// state keeps, and the tree scans again.
     Structured,
     /// What a key or a paste did in the name filter.
-    Typed(crate::text::field::Typed),
+    Typed(Typed),
 }

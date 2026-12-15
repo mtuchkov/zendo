@@ -1,5 +1,5 @@
 //! The chat input alone (COMP-4).
-use super::*;
+use super::{ChatAct, Composer, DateFormat, Msg, Out, Sent};
 
 // COMP-4, TEXT-1, HISTORY-5: the chat input alone: it types, deletes, and on its first row `up`
 // takes the message before; the clipboard goes to the parent.

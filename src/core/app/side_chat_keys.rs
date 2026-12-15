@@ -1,7 +1,9 @@
 //! The actions of the tabs of the second row: choose, close, the new thread and the terminal that
 //! a tab does not have, and the side chats that end with their thread (ASIDE-4, ASIDE-11,
 //! ASIDE-15, ASIDE-24, HISTORY-12).
-use super::*;
+use super::{App, Commands, Focus, Question, SidesMsg, close_side_key, close_tab, is_side, keep_typed, side_session, sides_msg};
+use crate::core::app::{cli, forks, info};
+use crate::core::app::forks::io;
 
 /// `/new` and `/clear` start a new thread: not in a side chat or a fork, and only after a second
 /// press while the checkout or a fork has changes; the side chats and the forks of the old thread
@@ -17,8 +19,8 @@ pub(crate) fn may_start_thread(app: &mut App, cmds: &mut Commands, q: &Question,
         keep_typed(app, cmds, &q.shown);
         return false;
     }
-    let then = crate::core::app::forks::io::Then::Ask { session: s, key: crate::core::app::info::key(app), q: q.clone(), scope: scope.to_string() };
-    if !crate::core::app::forks::io::confirm_dirty(app, cmds, then) {
+    let then = io::Then::Ask { session: s, key: info::key(app), q: q.clone(), scope: scope.to_string() };
+    if !io::confirm_dirty(app, cmds, then) {
         return false;
     }
     // A `/new` that waits for the end of the turn closes them now, after the check (HISTORY-10).
@@ -34,8 +36,8 @@ pub(crate) fn close_children_of(app: &mut App, cmds: &mut Commands, s: usize) {
     let tabs: Vec<(String, Option<usize>)> = app.agent.sides().of(s).iter().map(|x| (x.key().to_string(), x.fork())).collect();
     for (key, fork) in tabs {
         match fork {
-            Some(id) if crate::core::app::cli::fork_slot_running(app, id).is_some() => {}
-            Some(_) => crate::core::app::forks::end_fork(app, cmds, &key),
+            Some(id) if cli::fork_slot_running(app, id).is_some() => {}
+            Some(_) => forks::end_fork(app, cmds, &key),
             None => close_side_key(app, cmds, &key),
         }
     }
@@ -48,14 +50,14 @@ pub(crate) fn click_side_tab(app: &mut App, cmds: &mut Commands, key: Option<Str
         (Some(key), true) => close_tab(app, cmds, &key),
         (key, _) => drop(sides_msg(app, cmds, SidesMsg::Show { session: side_session(app), key })),
     }
-    crate::core::app::forks::open_fork_session(app, cmds);
+    forks::open_fork_session(app, cmds);
     app.focus = Focus::Claude;
 }
 
 /// `chat.side_next` and `chat.side_prev`: the next or the previous tab (ASIDE-11).
 pub(crate) fn step_tab(app: &mut App, cmds: &mut Commands, back: bool) {
     sides_msg(app, cmds, SidesMsg::Step { session: side_session(app), back });
-    crate::core::app::forks::open_fork_session(app, cmds);
+    forks::open_fork_session(app, cmds);
 }
 
 /// A tab shows: an action of the thread that it does not have says so (ASIDE-15). A fork goes on in
@@ -68,6 +70,6 @@ pub(crate) fn side_refuses(app: &mut App, action: &str) -> bool {
         (true, _) => "a side chat has no new thread: close it",
         (false, _) => "a fork has no new thread: close it and make a new fork",
     };
-    crate::core::app::info::flash(app, what);
+    info::flash(app, what);
     true
 }

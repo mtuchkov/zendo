@@ -3,7 +3,7 @@
 //! agent (ADR 0010) and the journal worker of the board (ADR 0021).
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
@@ -12,7 +12,11 @@ use super::find::Worker;
 use crate::agent::{AgentHandle, Event};
 use crate::core::app::{Cmd, Msg, TermCmd};
 use crate::core::find::WorkerCmd;
+use crate::core::lsp::LspCmd;
+use crate::core::{agent as core_agent, app, docs, find, music as core_music};
 use crate::session::{Resume, Sessions};
+use crate::{agent as crate_agent, music as crate_music, session, telemetry};
+use std::{fs, io};
 
 pub struct Services {
     /// Where the messages of the services go: the loop reads the other end.
@@ -30,9 +34,9 @@ pub struct Services {
     terms: Sessions,
     /// The log of the actions of the user; off until the start of the program turns it on
     /// (USAGE-1, TELEM-12).
-    pub telemetry: crate::telemetry::Telemetry,
+    pub telemetry: telemetry::Telemetry,
     /// The player of the lofi music, with its audio thread.
-    player: crate::music::Player,
+    player: crate_music::Player,
     /// The language servers of the checkouts (ADR 0037).
     servers: super::lsp_servers::Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
@@ -44,8 +48,8 @@ impl Services {
     pub fn new(sink: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = sink.clone();
-        let player = crate::music::Player::telling(Arc::new(move |open| {
-            drop(told.send(Msg::Music(crate::core::music::Msg::Output(open))))
+        let player = crate_music::Player::telling(Arc::new(move |open| {
+            drop(told.send(Msg::Music(core_music::Msg::Output(open))))
         }));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
@@ -93,8 +97,8 @@ impl Services {
                 log,
             } => {
                 // The folder of the log is a folder of zendo itself.
-                let _ = log.parent().map(std::fs::create_dir_all);
-                let (handle, events) = crate::agent::spawn(command, env, root, Some(log));
+                let _ = log.parent().map(fs::create_dir_all);
+                let (handle, events) = crate_agent::spawn(command, env, root, Some(log));
                 self.adopt_agent(handle, events);
             }
             Cmd::Agent(command) => drop(self.agent.as_ref().map(|agent| agent.send(command))),
@@ -105,7 +109,7 @@ impl Services {
 
     /// A command for the terminals. A program that does not start says so with a message.
     fn term(&mut self, command: TermCmd) {
-        let failed = |sink: &UnboundedSender<Msg>, n: usize, error: std::io::Error| {
+        let failed = |sink: &UnboundedSender<Msg>, n: usize, error: io::Error| {
             drop(sink.send(Msg::TermFailed {
                 n,
                 error: error.to_string(),
@@ -145,7 +149,7 @@ impl Services {
                     self.terms
                         .open_shell(i, &root, (shell, &env), home.as_deref(), size)
                 {
-                    failed(&self.sink, crate::session::shell(i), error);
+                    failed(&self.sink, session::shell(i), error);
                 }
             }
             TermCmd::Write { n, bytes } => self.terms.write(n, &bytes),
@@ -168,7 +172,7 @@ impl Services {
 
     /// At the time `now`, when the loop wakes for it (`Executor::due`): the log of the actions
     /// goes to its writer when it is due (TELEM-8).
-    pub fn tick(&mut self, now: std::time::Instant) {
+    pub fn tick(&mut self, now: Instant) {
         self.telemetry.tick(now);
     }
 
@@ -177,7 +181,7 @@ impl Services {
     /// board are done (BOARD-22): the journal worker goes on beside the telemetry, and a lock of
     /// the journal that a peer holds does not take the time of its last write. An ask of the
     /// board that still runs at the limit is what the exit gives up (WRITE-7).
-    pub fn finish(&mut self, until: std::time::Instant) -> Option<&'static str> {
+    pub fn finish(&mut self, until: Instant) -> Option<&'static str> {
         self.terms.finish(until);
         // The language servers get their stop and take no time of the exit.
         self.servers.finish();
@@ -244,11 +248,11 @@ impl Services {
                 self.player.ask(ask);
                 return None;
             }
-            Cmd::Lsp(crate::core::lsp::LspCmd::Send(run, command)) => {
+            Cmd::Lsp(LspCmd::Send(run, command)) => {
                 self.servers.send(&run, command);
                 return None;
             }
-            Cmd::AgentGroup(crate::core::agent::Cmd::Board(ask)) => {
+            Cmd::AgentGroup(core_agent::Cmd::Board(ask)) => {
                 let sink = self.sink.clone();
                 self.journal
                     .get_or_insert_with(|| {
@@ -259,8 +263,7 @@ impl Services {
             }
             other => other,
         };
-        let Cmd::Docs(crate::core::docs::Cmd::Find(crate::core::find::Cmd::Worker(find))) = command
-        else {
+        let Cmd::Docs(docs::Cmd::Find(find::Cmd::Worker(find))) = command else {
             return Some(command);
         };
         let (wake, walk) = (self.wake.clone(), self.walk);
@@ -297,18 +300,18 @@ impl Services {
     }
 
     /// The language servers follow the subscriptions `wanted` of the core (SUB-2).
-    pub fn servers(&mut self, wanted: &[crate::core::app::Sub]) {
+    pub fn servers(&mut self, wanted: &[app::Sub]) {
         self.servers.sync(wanted);
     }
 
     /// The messages that the services have now, without a wait.
     pub fn poll(&mut self) -> Vec<Msg> {
         // What the worker sent is the news of the find panel in the docs group (COMP-6).
-        let found = self.finder.iter().flat_map(Worker::poll).map(|out| {
-            Msg::Docs(crate::core::docs::News::Find(
-                crate::core::find::News::Found(out),
-            ))
-        });
+        let found = self
+            .finder
+            .iter()
+            .flat_map(Worker::poll)
+            .map(|out| Msg::docs(find::News::Found(out)));
         found
             .chain(self.terms.news().map(|news| Msg::Terms(Box::new(news))))
             .collect()
@@ -316,11 +319,10 @@ impl Services {
 
     /// The next message of a service, after a wait of at most `timeout`: for a test.
     pub fn wait(&mut self, timeout: Duration) -> Option<Msg> {
-        self.finder.as_ref()?.wait(timeout).map(|out| {
-            Msg::Docs(crate::core::docs::News::Find(
-                crate::core::find::News::Found(out),
-            ))
-        })
+        self.finder
+            .as_ref()?
+            .wait(timeout)
+            .map(|out| Msg::docs(find::News::Found(out)))
     }
 }
 

@@ -1,5 +1,15 @@
 //! Read mode: the note formatted for the pane, with its recap and the cursor line.
-use super::*;
+use super::{App, Cache, Focus, Frame, Line, Mark, Modifier, Note, Paragraph, Pass, ReadShown, Rect, Span, Style, Theme, UnicodeWidthStr, code, confusing, confusing_rows, cursor_line, date_label, delta, draw_gutter, draw_over_limit, held_editor, markdown, memo, model_text, paint, paint_marks, read_plan_lit, review_lines, say_row, tint};
+use crate::keys;
+use crate::core::editor;
+use crate::core::app::{SPEC_BUTTON, info, spec, version};
+use crate::core::app::code_nav::occurrences;
+use crate::docs::notes;
+use crate::docs::tree::worktree;
+use crate::text::boxtable::Range;
+use crate::text::select::Region;
+use std::path::Path;
+use std::rc::Rc;
 
 /// The lines of the read view for a note, and the row of each source line.
 /// The title of a note, bold, wrapped to the width.
@@ -11,7 +21,7 @@ pub(crate) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'stat
 pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Theme, title: Vec<Line<'static>>) -> Vec<Line<'static>> {
     let mut lines = title;
     // FILES-34: a file of a worktree names its worktree at the right end of the title.
-    if let Some((wt, _)) = crate::docs::tree::worktree::split(&crate::core::app::info::rel(app, &note.path)) {
+    if let Some((wt, _)) = worktree::split(&info::rel(app, &note.path)) {
         let name = format!("worktree {}", &wt[".worktrees/".len()..]);
         if let Some(first) = lines.first_mut() {
             let room = width.saturating_sub(first.width());
@@ -28,10 +38,10 @@ pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Th
     // mode, so a found result reads no line.
     let tags = match held_editor(app, pass, note) {
         Some(editor) => match app.docs.writer().seen(pass).document().filter(|d| d.version() == Some(editor.version()) && d.path() == note.path) {
-            Some(doc) => std::rc::Rc::new(doc.kept().tags().to_vec()),
+            Some(doc) => Rc::new(doc.kept().tags().to_vec()),
             None => {
-                let key = app.docs.writer().seen(pass).held_hash().unwrap_or_else(|| memo::stamp((crate::core::app::info::identity(app), &note.path, editor.version())));
-                memo::memo("tags", key, 1, || crate::docs::notes::tags_in(&editor.text()))
+                let key = app.docs.writer().seen(pass).held_hash().unwrap_or_else(|| memo::stamp((info::identity(app), &note.path, editor.version())));
+                memo::memo("tags", key, 1, || notes::tags_in(&editor.text()))
             }
         },
         None => memo::memo("tags", memo::text_stamp(note), 1, || note.tags()),
@@ -54,7 +64,7 @@ pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Th
 
 
 /// The file shows as code with line numbers: it is not markdown.
-pub(crate) fn shows_code(path: &std::path::Path) -> bool {
+pub(crate) fn shows_code(path: &Path) -> bool {
     code::is_code(path)
 }
 
@@ -63,7 +73,7 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
     if !app.state.show_recap {
         return vec![];
     }
-    let rel = crate::core::app::info::rel(app, &note.path);
+    let rel = info::rel(app, &note.path);
     let dim = Style::new().fg(t.dim);
     let mut out = Vec::new();
     let writing = app.agent.jobs().job().is_some_and(|j| j.rel == rel);
@@ -109,8 +119,8 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     if super::read_large::draw(f, app, fr, t, col) {
         return;
     }
-    let (Some(shown), Some(note)) = (plan.shown.clone(), crate::core::app::info::note(app)) else { return draw_no_version(f, app, t, col) };
-    fr.regions.push((crate::text::select::Region::Note, col));
+    let (Some(shown), Some(note)) = (plan.shown.clone(), info::note(app)) else { return draw_no_version(f, app, t, col) };
+    fr.regions.push((Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
     let (h, scroll, row) = (col.height as usize, app.docs.writer().seen(pass).view().scroll(), app.docs.writer().seen(pass).view().row());
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
@@ -119,12 +129,12 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     // The cursor and the selection show only where the keys go.
-    let active = crate::core::app::info::reads(app, pass) && app.focus == Focus::Note;
-    let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), (shown.line0, &shown.line_rows), shown.end);
+    let active = info::reads(app, pass) && app.focus == Focus::Note;
+    let marks = confusing_rows(app, &info::rel(app, &note.path), (shown.line0, &shown.line_rows), shown.end);
     let w = col.width as usize;
     let table = if active { table_of(app, pass) } else { None };
     // The occurrences of the name under the cursor have their backgrounds (NAV-28).
-    let occurrences = if active { crate::core::app::code_nav::occurrences::read_marks(app, pass) } else { Vec::new() };
+    let occurrences = if active { occurrences::read_marks(app, pass) } else { Vec::new() };
     // The rows of the screen, from the window (DOC-10).
     let view: Vec<Line> = (scroll..(scroll + h).min(shown.rows().end))
         .filter_map(|i| Some((i, shown.lines.get(i.checked_sub(shown.first)?)?.clone())))
@@ -149,7 +159,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
 
 /// The selection in a table (PANES-34), with the first row of the rows that it is of and those
 /// rows: the rows around its ends, within the reach of a table (PANES-35).
-type InTable = (crate::text::boxtable::Range, usize, Vec<String>);
+type InTable = (Range, usize, Vec<String>);
 
 fn table_of(app: &App, pass: Pass) -> Option<InTable> {
     use crate::text::boxtable::{REACH, in_table};
@@ -168,7 +178,7 @@ pub(crate) const HEAD_ROWS: usize = 12;
 /// `[ → spec ]` at the right end of the line of the date of a note, in read mode and write mode,
 /// when it fits there (SPEC-1, SPEC-3). `rows`: the text of the first rows of the note.
 pub(crate) fn draw_spec_button(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, note: &Note, rows: &[String]) {
-    if crate::core::app::spec::is_note(app, &note.path) {
+    if spec::is_note(app, &note.path) {
         spec_button_on(f, app, fr, t, col, &date_label(note), rows);
     }
 }
@@ -179,7 +189,7 @@ pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
     let Some(row) = rows.iter().position(|r| r.starts_with(date)) else { return };
     let Some(y) = row.checked_sub(app.docs.writer().seen(pass).view().scroll()).filter(|y| *y < col.height as usize) else { return };
     let used = rows[row].trim_end().width();
-    let w = crate::core::app::SPEC_BUTTON.width();
+    let w = SPEC_BUTTON.width();
     if used + 2 + w > col.width as usize {
         return;
     }
@@ -195,14 +205,14 @@ pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
 
 /// The first hint without notes: the key of a new note, and where notes go (PANES-28).
 fn no_notes_new(app: &App) -> String {
-    let dir = crate::core::app::info::rel(app, &app.cfg.notes_dir);
-    app.keys.key(crate::keys::Pane::Read, "new").map_or(format!("A new note goes to {dir}."), |k| format!("Press {k} to write the first one. It goes to {dir}."))
+    let dir = info::rel(app, &app.cfg.notes_dir);
+    app.keys.key(keys::Pane::Read, "new").map_or(format!("A new note goes to {dir}."), |k| format!("Press {k} to write the first one. It goes to {dir}."))
 }
 
 /// The second hint without notes: the keys of the chat and of the help (PANES-28, PANES-29).
 fn no_notes_keys(app: &App) -> String {
     use crate::keys::Pane;
-    let chat = app.keys.key(Pane::Read, "chat").map(|k| format!("{k} to talk to {}", crate::core::app::info::names(app).agent));
+    let chat = app.keys.key(Pane::Read, "chat").map(|k| format!("{k} to talk to {}", info::names(app).agent));
     let help = app.keys.key(Pane::Global, "help").map(|k| format!("{k} for keys"));
     let parts: Vec<String> = chat.into_iter().chain(help).collect();
     if parts.is_empty() { String::new() } else { format!("Press {}.", parts.join(", ")) }
@@ -215,7 +225,7 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
         Some(o) => format!("This document does not exist in {}.", o.name()),
         // A file that zendo could not read says why, as long as it shows (S71-24).
         None if let Some(why) = app.docs.library_view().refused => why.to_string(),
-        None if crate::core::app::version::doc_missing(app) => "This document does not exist in this session.".to_string(),
+        None if version::doc_missing(app) => "This document does not exist in this session.".to_string(),
         None => return draw_no_notes(f, app, t, col),
     };
     let y = col.y + col.height / 3;
@@ -225,7 +235,7 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 /// The read pane when there is no note, or while the first documents have not come (CORE-7).
 fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     let y = col.y + col.height / 3;
-    if crate::core::app::info::waits_for_notes(app) {
+    if info::waits_for_notes(app) {
         let msg = Line::styled("Reading the notes…", Style::new().fg(t.dim));
         return f.render_widget(Paragraph::new(msg), Rect { y, height: 1.min(col.height), ..col });
     }
@@ -240,7 +250,7 @@ fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 
 /// The cursor line, the occurrences of the name under the cursor (NAV-28) and the selection over
 /// them on one row; `table` is the selection in a table (PANES-34).
-fn mark_row(view: &crate::core::editor::Reader, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>, width: usize, (table, occurrences): (Option<&InTable>, &[Mark])) -> Line<'static> {
+fn mark_row(view: &editor::Reader, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>, width: usize, (table, occurrences): (Option<&InTable>, &[Mark])) -> Line<'static> {
     let l = if i == view.row() { tint(l, cursor_line(t), width) } else { l };
     let l = paint_marks(l, i, occurrences, t);
     if let Some((r, first, text)) = table {

@@ -1,19 +1,23 @@
 //! The look of today, written out: the inks of a fixed markdown text and of one item of each kind
 //! of the transcript, with no theme (MODEL-7). A step that must change no screen keeps this text;
 //! the property tests of the layout compare it with itself and do not see a wrong hue.
-use super::*;
+use super::{Blocks, Hue, Ink, Item, Row, after, agent_laid, item_inked, markdown};
 use crate::agent::{Question, ToolInfo, ToolState};
 use crate::core::shared::{Ask, Outgoing, ToolUse};
 use crate::core::transcript::Thread;
 use crate::text::highlight::Kind;
 use crate::text::ink::Place;
+use crate::text::decor;
+use crate::text::decor::Decor;
+use std::sync::Mutex;
+use std::time::Instant;
 
 /// A message of the agent, as the view shows it after the answer of the highlight of its code: for
 /// a test.
 pub(crate) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
     let (rows, blocks, code) = agent_laid(s, w);
-    let decor = std::sync::Mutex::new(crate::text::decor::Decor::default());
-    code.asks(0, 0..rows.len()).iter().for_each(|ask| { let _ = crate::text::decor::fill(&decor, ask); });
+    let decor = Mutex::new(Decor::default());
+    code.asks(0, 0..rows.len()).iter().for_each(|ask| { let _ = decor::fill(&decor, ask); });
     let decor = decor.into_inner().unwrap_or_default();
     let lit = code.lit(&decor, 0, 0..rows.len());
     (rows.iter().enumerate().map(|(k, row)| code.paint(&lit, k, row).unwrap_or_else(|| row.clone())).collect(), blocks)
@@ -127,7 +131,7 @@ fn tool(kind: &str, state: ToolState, open: bool, info: ToolInfo) -> ToolUse {
 }
 
 fn items() -> Vec<(&'static str, Item)> {
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     let shell = ToolInfo { input: Some("ls".into()), output: vec!["a".into(), "b".into()], ..Default::default() };
     let failed = ToolInfo { error: Some("no such file".into()), ..Default::default() };
     let uses = vec![tool("read", ToolState::Done, false, ToolInfo::default()), tool("execute", ToolState::Done, true, shell), tool("think", ToolState::Running, true, ToolInfo::default()), tool("edit", ToolState::Failed, false, failed)];
@@ -223,7 +227,7 @@ fn the_look_of_the_items_is_written_out() {
 /// The rows after the items of a turn of each kind, at the width 40.
 fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
     use crate::session::State;
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     let turn = |items: Vec<Item>, news| {
         let mut th = Thread { busy: Some(now), news, ..Thread::default() };
         items.into_iter().for_each(|it| th.push(it, now));

@@ -6,6 +6,7 @@ use crate::core::app::{At, Shown, Thread};
 use crate::core::transcript::{Frozen, FrozenMsg};
 use crate::text::ink::Row;
 use ratatui::text::Line;
+use std::ops::Range;
 
 /// The rows of a window of the transcript as the draw makes them, from its first row, with what
 /// each row holds in rows of the transcript.
@@ -57,7 +58,7 @@ impl Kept {
     }
 
     /// The items with a row in `rows` are laid: true when a row moved.
-    pub(super) fn settle(&mut self, rows: std::ops::Range<usize>) -> bool {
+    pub(super) fn settle(&mut self, rows: Range<usize>) -> bool {
         self.copy.update(FrozenMsg::Settle(rows))
     }
 

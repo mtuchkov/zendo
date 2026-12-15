@@ -1,5 +1,5 @@
 //! The model of a run of `tab`s (CLAUDE-36): the root moves the focus with it (`tab.rs`).
-use crate::core::app::*;
+use crate::core::app::{Duration, Instant};
 use crate::keys::Pane;
 
 /// A pause between two `tab`s this long starts a new run.

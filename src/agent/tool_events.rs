@@ -1,7 +1,7 @@
 //! The tool calls of the agent as events of zendo: the state, the first file and line, the first
 //! line of the error, the input, the output, and the exit code of a command
 //! (docs/zendo/activity.md: ACT-1, ACT-6, ACT-8, ACT-16; docs/zendo/interactivity.md: INTER-2).
-use super::*;
+use super::{ContentBlock, Event, ToolCallContent, ToolInfo, ToolState, kind_name};
 use agent_client_protocol::v1::schema::{Meta, ToolCall, ToolCallLocation, ToolCallStatus, ToolCallUpdate};
 
 /// zendo keeps the whole output of a call up to this many bytes, and of a longer one its last

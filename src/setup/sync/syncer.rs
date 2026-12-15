@@ -1,5 +1,8 @@
 //! The background sync of the notes repo.
-use super::*;
+use super::{Arc, AtomicBool, Duration, Instant, Mutex, Ordering, PathBuf, State, SyncLock, ahead, commit_step, holder, lock_path, open_conflict, pull_push_in};
+use crate::atomic;
+use std::{mem, thread};
+use std::thread::JoinHandle;
 
 /// An index.lock of another git fails this many intervals in a row before the status shows it.
 const QUIET_INDEX_FAILS: u32 = 2;
@@ -29,7 +32,7 @@ impl Worker {
     pub fn new(repo: PathBuf, dir: PathBuf, machine: &str, lock: PathBuf) -> Self {
         let rel = dir.strip_prefix(repo.join(machine)).unwrap_or(&dir).display().to_string();
         let message = format!("notes: {machine} {rel}");
-        let locks = crate::atomic::user_locks();
+        let locks = atomic::user_locks();
         Self { repo, dir, message, lock, locks, state: Arc::new(Mutex::new(State::Starting)), index_fails: 0, tell: Arc::default() }
     }
 
@@ -48,7 +51,7 @@ impl Worker {
     pub(super) fn set(&self, s: State) {
         let label = s.label();
         let again = matches!(s, State::Conflict(_));
-        let old = std::mem::replace(&mut *self.state.lock().unwrap(), s).label();
+        let old = mem::replace(&mut *self.state.lock().unwrap(), s).label();
         if label != old || again {
             self.tell.lock().unwrap().iter().for_each(|tell| tell(label.clone()));
         }
@@ -119,7 +122,7 @@ pub struct Syncer {
     state: Arc<Mutex<State>>,
     tell: Arc<Mutex<Option<Tell>>>,
     stop: Arc<AtomicBool>,
-    thread: Option<std::thread::JoinHandle<Worker>>,
+    thread: Option<JoinHandle<Worker>>,
 }
 
 impl Syncer {
@@ -127,11 +130,11 @@ impl Syncer {
         let (state, tell) = (worker.state.clone(), worker.tell.clone());
         let stop = Arc::new(AtomicBool::new(false));
         let st = stop.clone();
-        let thread = std::thread::spawn(move || {
+        let thread = thread::spawn(move || {
             worker.step();
             let mut next = Instant::now() + every;
             while !st.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(200));
+                thread::sleep(Duration::from_millis(200));
                 if Instant::now() >= next {
                     next = Instant::now() + every;
                     worker.step();

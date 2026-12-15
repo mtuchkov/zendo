@@ -4,6 +4,7 @@
 use super::Composer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use crate::agent::Command;
+use crate::keys;
 
 /// The commands of the agent, and the open suggestions.
 #[derive(Clone, Debug, Default)]
@@ -65,7 +66,7 @@ impl Composer {
     /// The keys of the open suggestions: the arrows choose, `tab` takes one, `esc` closes. `enter`
     /// takes one when the name is not complete yet; else it sends. True when the key was used.
     /// `take`: the key of `next_pane`, which takes a suggestion here.
-    pub(in crate::core::chat_input) fn key_slash(&mut self, k: &KeyEvent, act: Option<crate::keys::ChatAct>, take: bool) -> bool {
+    pub(in crate::core::chat_input) fn key_slash(&mut self, k: &KeyEvent, act: Option<keys::ChatAct>, take: bool) -> bool {
         use crate::keys::ChatAct;
         let n = self.slash.hits.len();
         let exact = self.slash_token().is_some_and(|q| self.slash.hits.iter().any(|c| c.name == q));

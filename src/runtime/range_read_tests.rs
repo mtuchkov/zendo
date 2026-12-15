@@ -1,16 +1,36 @@
-use super::*;
-use crate::core::app::{Cmd, Latest, Msg};
+use super::{
+    Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, large, perform, read_range, scan,
+    stamp,
+};
+use crate::core::app::new::tests;
+use crate::core::app::{App, Cmd, Commands, Focus, Latest, Msg, files, step};
 use crate::core::docs::News as Docs;
-use crate::core::docs::large::{Part, Scan};
-use crate::test_folder;
+use crate::core::docs::large::{LargeDocs, Part, Scan};
+use crate::core::{docs, editor, library, ui};
+use crate::testing::waits;
+use crate::testing::waits::Signal;
+use crate::text::decor::Decor;
+use crate::text::windows;
 use crate::text::windows::{Kind, Read};
+use crate::{test_folder, testing};
+use ratatui::backend::TestBackend;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::collections::VecDeque;
+use std::fs::OpenOptions;
+use std::io::Seek;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+use std::{fs, iter, path, thread};
+use tokio::sync::mpsc;
 
 /// A folder of the test with the file `doc.md` that holds `text`.
-fn file_with(name: &str, text: &str) -> std::path::PathBuf {
+fn file_with(name: &str, text: &str) -> PathBuf {
     let folder = test_folder::temp(name);
-    std::fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).unwrap();
     let path = folder.join("doc.md");
-    std::fs::write(&path, text).unwrap();
+    fs::write(&path, text).unwrap();
     path
 }
 
@@ -100,7 +120,7 @@ fn a_read_past_the_end_is_refused() {
 fn a_file_changed_after_the_scan_answers_changed() {
     let path = file_with("zendo-range-read-changed", "one\ntwo\n");
     let scan = scanned(&path);
-    std::fs::write(&path, "ONE\nTWO\nthree\n").unwrap();
+    fs::write(&path, "ONE\nTWO\nthree\n").unwrap();
     assert_eq!(
         read_range(&path, 0..8, &check_of(&scan, &(0..8))),
         Err(Failure::Changed)
@@ -113,8 +133,8 @@ fn a_file_changed_after_the_scan_answers_changed() {
 fn a_rewrite_with_the_same_stamp_answers_changed() {
     let path = file_with("zendo-range-read-same-stamp", "one\ntwo\n");
     let mut scan = scanned(&path);
-    std::fs::write(&path, "one\nTWO\n").unwrap();
-    scan.stamp = stamp(&std::fs::metadata(&path).unwrap());
+    fs::write(&path, "one\nTWO\n").unwrap();
+    scan.stamp = stamp(&fs::metadata(&path).unwrap());
     assert_eq!(read_of(&path, &scan, 0..8), Err(Failure::Changed));
 }
 
@@ -127,15 +147,15 @@ fn a_change_with_the_old_time_answers_changed() {
     let scan = scanned(&path);
     // The write again until the clock of the file system moves the time of the change of the
     // inode, which no call sets back.
-    crate::testing::waits::wait_until("the time of the change of the inode moves", || {
-        std::fs::write(&path, "one\ntwo\n").unwrap();
-        std::fs::File::options()
+    waits::wait_until("the time of the change of the inode moves", || {
+        fs::write(&path, "one\ntwo\n").unwrap();
+        fs::File::options()
             .write(true)
             .open(&path)
             .unwrap()
             .set_modified(scan.stamp.modified.unwrap())
             .unwrap();
-        stamp(&std::fs::metadata(&path).unwrap()).changed != scan.stamp.changed
+        stamp(&fs::metadata(&path).unwrap()).changed != scan.stamp.changed
     });
     let check = Check {
         sums: Vec::new(),
@@ -156,15 +176,15 @@ fn a_file_put_in_place_by_a_rename_answers_changed() {
     let path = file_with("zendo-range-read-renamed", "one\ntwo\n");
     let mut scan = scanned(&path);
     let other = path.with_file_name("other.md");
-    std::fs::write(&other, "one\ntwo\n").unwrap();
-    std::fs::File::options()
+    fs::write(&other, "one\ntwo\n").unwrap();
+    fs::File::options()
         .write(true)
         .open(&other)
         .unwrap()
         .set_modified(scan.stamp.modified.unwrap())
         .unwrap();
-    std::fs::rename(&other, &path).unwrap();
-    let now = stamp(&std::fs::metadata(&path).unwrap());
+    fs::rename(&other, &path).unwrap();
+    let now = stamp(&fs::metadata(&path).unwrap());
     scan.stamp.changed = now.changed;
     assert_eq!(read_of(&path, &scan, 0..8), Err(Failure::Changed));
 }
@@ -196,7 +216,7 @@ fn a_missing_file_fails() {
 fn the_stamp_names_the_device_and_the_inode() {
     use std::os::unix::fs::MetadataExt;
     let path = file_with("zendo-range-read-stamp", "one\n");
-    let metadata = std::fs::metadata(&path).unwrap();
+    let metadata = fs::metadata(&path).unwrap();
     assert_eq!(
         stamp(&metadata).file,
         Some((metadata.dev(), metadata.ino()))
@@ -222,7 +242,7 @@ fn a_read_of_a_grown_file_tells_it() {
     let scan = scanned(&path);
     {
         use std::io::Write;
-        std::fs::OpenOptions::new()
+        OpenOptions::new()
             .append(true)
             .open(&path)
             .unwrap()
@@ -233,7 +253,7 @@ fn a_read_of_a_grown_file_tells_it() {
         read_range(&path, 4..8, &check_of(&scan, &(4..8))),
         Ok((b"two\n".to_vec(), true))
     );
-    std::fs::write(&path, "one\n").unwrap();
+    fs::write(&path, "one\n").unwrap();
     assert_eq!(
         read_range(&path, 0..4, &check_of(&scan, &(0..4))),
         Err(Failure::Changed)
@@ -246,7 +266,7 @@ fn a_read_of_a_grown_file_tells_it() {
 fn a_cancelled_read_stops() {
     let path = file_with("zendo-range-read-stop", "one\ntwo\n");
     let scan = scanned(&path);
-    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let flag = Arc::new(AtomicBool::new(true));
     let answer = super::super::abort::running(Some(flag), || {
         read_range(&path, 0..8, &check_of(&scan, &(0..8)))
     });
@@ -305,22 +325,19 @@ fn a_command_answers_through_the_runtime() {
 }
 
 /// The test of the cancel through the executor saw its stop flag set.
-static SAW_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SAW_STOP: AtomicBool = AtomicBool::new(false);
 /// The read of the test of the cancel through the executor runs.
-static READ_RUNS: crate::testing::waits::Signal = crate::testing::waits::Signal::new();
+static READ_RUNS: Signal = Signal::new();
 
 /// A read that runs until its task is cancelled, or for twice `WITHIN`: it looks at its stop flag
 /// between its steps, as a read of a large document does.
 fn read_until_stopped(_: Cmd, _: &super::super::perform::Context) -> Vec<Msg> {
     READ_RUNS.set();
-    let until = std::time::Instant::now() + crate::testing::waits::WITHIN * 2;
-    while !super::super::abort::stopped() && std::time::Instant::now() < until {
-        std::thread::sleep(std::time::Duration::from_millis(2));
+    let until = Instant::now() + waits::WITHIN * 2;
+    while !super::super::abort::stopped() && Instant::now() < until {
+        thread::sleep(Duration::from_millis(2));
     }
-    SAW_STOP.store(
-        super::super::abort::stopped(),
-        std::sync::atomic::Ordering::SeqCst,
-    );
+    SAW_STOP.store(super::super::abort::stopped(), Ordering::SeqCst);
     vec![Msg::Tick]
 }
 
@@ -328,8 +345,8 @@ fn read_until_stopped(_: Cmd, _: &super::super::perform::Context) -> Vec<Msg> {
 // of a large document that runs on its thread: the read stops, and its answer is dropped.
 #[tokio::test]
 async fn a_cancel_stops_a_read_that_runs() {
-    SAW_STOP.store(false, std::sync::atomic::Ordering::SeqCst);
-    let (results, mut answers) = tokio::sync::mpsc::unbounded_channel();
+    SAW_STOP.store(false, Ordering::SeqCst);
+    let (results, mut answers) = mpsc::unbounded_channel();
     let mut executor = super::super::executor::Executor::start_with(
         read_until_stopped,
         super::super::perform::Context::default(),
@@ -364,11 +381,8 @@ async fn a_cancel_stops_a_read_that_runs() {
         answered.is_empty(),
         "the answer of a cancelled read is dropped: {answered:?}"
     );
-    assert!(
-        SAW_STOP.load(std::sync::atomic::Ordering::SeqCst),
-        "the read saw its stop"
-    );
-    executor.finish(crate::testing::waits::WITHIN);
+    assert!(SAW_STOP.load(Ordering::SeqCst), "the read saw its stop");
+    executor.finish(waits::WITHIN);
 }
 
 /// The lines of the file of the A6W-40 tests: 1,300 lines of 1,000 bytes, about 20 blocks.
@@ -380,8 +394,8 @@ fn log_lines(lines: usize) -> String {
 
 /// The windows of the A6W-40 tests: a head and a tail of one block each, and a place round the
 /// view; block 9 is in no window.
-const LOG: crate::text::windows::Shape = crate::text::windows::Shape {
-    budget: 8 * crate::text::windows::BLOCK,
+const LOG: windows::Shape = windows::Shape {
+    budget: 8 * windows::BLOCK,
     margin: 4,
 };
 
@@ -389,12 +403,12 @@ const LOG: crate::text::windows::Shape = crate::text::windows::Shape {
 /// executor does, with `before` before each read; a cancel drops the command that waits. Gives the
 /// commands run, `limit` at most.
 fn drive(
-    docs: &mut crate::core::docs::large::LargeDocs,
+    docs: &mut LargeDocs,
     outs: Vec<large::Out>,
     limit: usize,
     mut before: impl FnMut(),
 ) -> usize {
-    let mut queue: std::collections::VecDeque<large::Out> = outs.into();
+    let mut queue: VecDeque<large::Out> = outs.into();
     let mut run = 0;
     while let Some(out) = queue.pop_front().filter(|_| run < limit) {
         match out {
@@ -403,7 +417,7 @@ fn drive(
                     before();
                 }
                 run += 1;
-                queue.extend(docs.update(large::Msg::News(perform(ask, std::path::Path::new("/nonexistent-locks")))));
+                queue.extend(docs.update(large::Msg::News(perform(ask, path::Path::new("/nonexistent-locks")))));
             }
             large::Out::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, large::Out::Do(ask) if ask.cancel_key() == (doc, part, ticket))),
             large::Out::Flash(_) => {}
@@ -414,7 +428,7 @@ fn drive(
 
 /// The lines `lines` of the file at `path` as it is now.
 fn lines_of(path: &Path, lines: Range<usize>) -> Vec<String> {
-    std::fs::read_to_string(path)
+    fs::read_to_string(path)
         .unwrap()
         .lines()
         .skip(lines.start)
@@ -424,11 +438,7 @@ fn lines_of(path: &Path, lines: Range<usize>) -> Vec<String> {
 }
 
 /// The rows of `lines` of the document `doc` as words.
-fn rows_of(
-    docs: &crate::core::docs::large::LargeDocs,
-    doc: u64,
-    lines: Range<usize>,
-) -> Vec<String> {
+fn rows_of(docs: &LargeDocs, doc: u64, lines: Range<usize>) -> Vec<String> {
     use crate::core::docs::large::Row;
     let word = |row: Row| match row {
         Row::Text(text) | Row::Cut(text) => text.into_owned(),
@@ -444,7 +454,7 @@ fn rows_of(
 
 fn append_line(path: &Path, n: usize) {
     use std::io::Write;
-    std::fs::OpenOptions::new()
+    OpenOptions::new()
         .append(true)
         .open(path)
         .unwrap()
@@ -455,7 +465,7 @@ fn append_line(path: &Path, n: usize) {
 /// Writes `text` over the bytes of the file from `at`, in place: the inode stays.
 fn write_at(path: &Path, at: u64, text: &[u8]) {
     use std::io::Write;
-    let mut file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    let mut file = OpenOptions::new().write(true).open(path).unwrap();
     file.seek(SeekFrom::Start(at)).unwrap();
     file.write_all(text).unwrap();
 }
@@ -465,7 +475,7 @@ fn write_at(path: &Path, at: u64, text: &[u8]) {
 /// lines, fewer than `limit`.
 fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usize>, limit: usize) {
     let path = file_with(name, &log_lines(lines));
-    let mut docs = crate::core::docs::large::LargeDocs::default();
+    let mut docs = LargeDocs::default();
     let (doc, cmds) = docs.open(path.clone(), LOG);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     write_at(&path, at, b"\n\n\n\n");
@@ -521,7 +531,7 @@ fn a_rewritten_late_block_in_a_growing_file_ends() {
 #[test]
 fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
     let path = file_with("zendo-range-read-rewrite-between", &log_lines(1300));
-    let mut docs = crate::core::docs::large::LargeDocs::default();
+    let mut docs = LargeDocs::default();
     let (doc, cmds) = docs.open(path.clone(), LOG);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     let show = docs.show(doc, 1290..1300);
@@ -539,12 +549,7 @@ fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
 }
 
 /// For each line of `lines`: its append, a touch of the watch, and a view at the tail.
-fn grow_and_touch(
-    docs: &mut crate::core::docs::large::LargeDocs,
-    doc: u64,
-    path: &Path,
-    lines: Range<usize>,
-) {
+fn grow_and_touch(docs: &mut LargeDocs, doc: u64, path: &Path, lines: Range<usize>) {
     for line in lines {
         append_line(path, line);
         let touched = docs.touched(doc);
@@ -560,79 +565,65 @@ fn grow_and_touch(
 #[test]
 fn a_rewrite_after_the_spot_passed_the_end_is_found() {
     let path = file_with("zendo-range-read-spot-round", &log_lines(1300));
-    let mut docs = crate::core::docs::large::LargeDocs::default();
+    let mut docs = LargeDocs::default();
     let (doc, cmds) = docs.open(path.clone(), LOG);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     grow_and_touch(&mut docs, doc, &path, 1300..1304);
     write_at(&path, 600_100, b"\n\n\n\n");
     grow_and_touch(&mut docs, doc, &path, 1304..1307);
-    let file = std::fs::read_to_string(&path).unwrap().lines().count();
+    let file = fs::read_to_string(&path).unwrap().lines().count();
     assert_eq!(docs.get(doc).unwrap().lines(), Some(file));
 }
 
 /// The app with the file `name` of `text` in the folder of `context` open in read mode on a
 /// screen of 100 by 30: the open, the scan and each read done by the runtime of `context`.
-fn opened_from_disk(
-    context: &super::super::perform::Context,
-    name: &str,
-    text: &str,
-) -> crate::core::app::App {
+fn opened_from_disk(context: &super::super::perform::Context, name: &str, text: &str) -> App {
     let path = context.root.join(name);
-    std::fs::write(&path, text).unwrap();
-    let mut app = crate::core::app::new::tests::app();
-    let cmds = crate::core::app::step::update(
+    fs::write(&path, text).unwrap();
+    let mut app = tests::app();
+    let cmds = step::update(
         &mut app,
         Msg::Resize {
             width: 100,
             height: 30,
         },
-        crate::testing::now(),
+        testing::now(),
     );
     perform_all(&mut app, context, cmds);
-    let mut cmds = crate::core::app::Commands::default();
-    crate::core::app::files::open_file(&mut app, &mut cmds, path);
-    let cmds = crate::core::app::step::finish(&mut app, cmds);
-    app.focus = crate::core::app::Focus::Note;
+    let mut cmds = Commands::default();
+    files::open_file(&mut app, &mut cmds, path);
+    let cmds = step::finish(&mut app, cmds);
+    app.focus = Focus::Note;
     perform_all(&mut app, context, cmds);
     app
 }
 
 /// Does each open, scan and read among `cmds` through the runtime of `context`, and those of
 /// their answers.
-fn perform_all(
-    app: &mut crate::core::app::App,
-    context: &super::super::perform::Context,
-    mut cmds: Vec<Cmd>,
-) {
+fn perform_all(app: &mut App, context: &super::super::perform::Context, mut cmds: Vec<Cmd>) {
     while let Some(cmd) = cmds.pop() {
         if matches!(
             cmd,
-            Cmd::Docs(crate::core::docs::Cmd::Library(
-                crate::core::library::Cmd::OpenDocument { .. }
-            )) | Cmd::Large(_)
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. })) | Cmd::Large(_)
         ) {
             for msg in super::super::perform::perform(cmd, context) {
-                cmds.extend(crate::core::app::step::update(
-                    app,
-                    msg,
-                    crate::testing::now(),
-                ));
+                cmds.extend(step::update(app, msg, testing::now()));
             }
         }
     }
 }
 
 /// The rows of the screen of 100 by 30 of `app`.
-fn screen(app: &mut crate::core::app::App) -> Vec<String> {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+fn screen(app: &mut App) -> Vec<String> {
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
     terminal
         .draw(|f| {
-            drop(crate::core::ui::draw(
+            drop(ui::draw(
                 f,
                 app,
-                crate::testing::now(),
-                crate::core::editor::Pass::Screen,
-                crate::text::decor::Decor::none(),
+                testing::now(),
+                editor::Pass::Screen,
+                Decor::none(),
             ))
         })
         .unwrap();
@@ -648,7 +639,7 @@ fn screen(app: &mut crate::core::app::App) -> Vec<String> {
 
 /// Whether the screen shows the text of the file and no number: the lines of the file of the
 /// test have no digit, so a number on the screen is a line number.
-fn text_with_no_number(app: &mut crate::core::app::App) -> bool {
+fn text_with_no_number(app: &mut App) -> bool {
     let rows = screen(app);
     rows.iter().any(|row| row.contains("fn alpha()"))
         && !rows
@@ -662,9 +653,9 @@ fn text_with_no_number(app: &mut crate::core::app::App) -> bool {
 #[test]
 fn a_large_document_shows_no_line_numbers() {
     let folder = test_folder::temp("zendo-large-no-line-numbers");
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
-    let text: String = std::iter::repeat_n("fn alpha() { beta(); }\n", 8_000).collect();
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let text: String = iter::repeat_n("fn alpha() { beta(); }\n", 8_000).collect();
     let mut context = super::super::perform::Context::new(folder.clone());
     let mut whole = opened_from_disk(&context, "whole.rs", &text);
     assert!(
@@ -683,11 +674,8 @@ fn a_large_document_shows_no_line_numbers() {
     );
     for _ in 0..20 {
         assert!(text_with_no_number(&mut large), "{:?}", screen(&mut large));
-        let key = ratatui::crossterm::event::KeyEvent::new(
-            ratatui::crossterm::event::KeyCode::PageDown,
-            ratatui::crossterm::event::KeyModifiers::NONE,
-        );
-        let cmds = crate::core::app::step::update(&mut large, Msg::Key(key), crate::testing::now());
+        let key = KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE);
+        let cmds = step::update(&mut large, Msg::Key(key), testing::now());
         perform_all(&mut large, &context, cmds);
     }
     assert!(
@@ -696,5 +684,5 @@ fn a_large_document_shows_no_line_numbers() {
         "past the head window: {:?}",
         screen(&mut large)
     );
-    let _ = std::fs::remove_dir_all(&folder);
+    let _ = fs::remove_dir_all(&folder);
 }

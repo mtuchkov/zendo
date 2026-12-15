@@ -2,6 +2,7 @@
 //! place, whose markdown links show only their text (LINK-1, LINK-8), and all rows for a test.
 use super::{Item, Shown};
 use crate::text::markdown;
+use crate::core::app::cursor_map;
 
 impl Shown<'_> {
     /// The source line of the message of the agent at the place `(row, char)` of the transcript,
@@ -19,7 +20,7 @@ impl Shown<'_> {
         let src: Vec<&str> = lines.iter().map(|(l, _)| l.as_str()).collect();
         let no_notes = vec![false; shown.len()];
         let at = (row - laid.first(i), col);
-        let (line, char) = crate::core::app::cursor_map::shown_to_source_in(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
+        let (line, char) = cursor_map::shown_to_source_in(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
         Some((src.get(line)?.to_string(), char))
     }
 

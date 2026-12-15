@@ -1,11 +1,15 @@
-use super::*;
+use super::{AgentEnv, Path, PathBuf, UserConfig, build, checkout_within, init_env, main_checkout, profile_of, select_profile};
+use crate::repo;
+use crate::repo::tests;
+use crate::runtime::test_folder;
+use std::{env, fs, process};
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-agent-env-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::canonicalize(&dir).unwrap()
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-agent-env-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::canonicalize(&dir).unwrap()
 }
 
 fn config(text: &str) -> UserConfig {
@@ -24,7 +28,7 @@ fn env_with(node: Option<&'static str>) -> impl Fn(&str) -> Option<String> {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let ok = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
+    let ok = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
     assert!(ok.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&ok.stderr));
 }
 
@@ -34,7 +38,7 @@ fn git(dir: &Path, args: &[&str]) {
 fn envrc_is_read_not_run() {
     let dir = fresh("read");
     let text = "export A=1\nB='two words'\n# a comment\nC=\"$HOME/c\"\n\nexport D='$HOME ~'\ntouch marker\nexport E=5\n";
-    std::fs::write(dir.join(".envrc"), text).unwrap();
+    fs::write(dir.join(".envrc"), text).unwrap();
     let env = build(&UserConfig::default(), &dir, Some(&dir), None, Path::new("/h"), &env_with(None)).unwrap();
     let get = |k: &str| env.vars.get(k).map(String::as_str);
     assert_eq!((get("A"), get("B"), get("C"), get("D")), (Some("1"), Some("two words"), Some("/h/c"), Some("$HOME ~")));
@@ -49,7 +53,7 @@ fn envrc_is_read_not_run() {
 #[test]
 fn profile_is_over_envrc() {
     let dir = fresh("order");
-    std::fs::write(dir.join(".envrc"), "CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n").unwrap();
+    fs::write(dir.join(".envrc"), "CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n").unwrap();
     let cfg = config("[profiles.work]\nCLAUDE_CONFIG_DIR = \"~/.claude-work\"\n");
     let env = build(&cfg, &dir, Some(&dir), Some("work"), Path::new("/h"), &env_with(None)).unwrap();
     assert_eq!(env.vars.get("CLAUDE_CONFIG_DIR").map(String::as_str), Some("/h/.claude-work"), "`~/` of a profile is the home folder");
@@ -65,14 +69,14 @@ fn profile_is_over_envrc() {
 fn envrc_of_the_main_checkout_reaches_a_worktree() {
     let base = fresh("worktree");
     let main = base.join("main");
-    std::fs::create_dir_all(&main).unwrap();
+    fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q"]);
-    std::fs::write(main.join(".gitignore"), ".envrc\n").unwrap();
+    fs::write(main.join(".gitignore"), ".envrc\n").unwrap();
     git(&main, &["add", ".gitignore"]);
     git(&main, &["commit", "-q", "-m", "init"]);
     git(&main, &["worktree", "add", "-q", "-b", "wt", "../wt"]);
-    std::fs::write(main.join(".envrc"), "export FROM_MAIN=1\n").unwrap();
-    std::fs::write(base.join("wt/.envrc"), "export FROM_WORKTREE=1\n").unwrap();
+    fs::write(main.join(".envrc"), "export FROM_MAIN=1\n").unwrap();
+    fs::write(base.join("wt/.envrc"), "export FROM_WORKTREE=1\n").unwrap();
     let main = main_checkout(&base.join("wt")).unwrap();
     let env = build(&UserConfig::default(), &main, Some(&main), None, Path::new("/h"), &env_with(None)).unwrap();
     assert_eq!(env.vars.get("FROM_MAIN").map(String::as_str), Some("1"), "{:?}", env.vars);
@@ -127,10 +131,10 @@ fn system_ca_goes_with_every_profile() {
 fn the_main_checkout_needs_no_git() {
     let t = fresh("checkout");
     let dir = |p: &str| {
-        std::fs::create_dir_all(t.join(p)).unwrap();
+        fs::create_dir_all(t.join(p)).unwrap();
         t.join(p)
     };
-    let file = |p: &str, text: String| std::fs::write(t.join(p), text).unwrap();
+    let file = |p: &str, text: String| fs::write(t.join(p), text).unwrap();
     dir("plain/.git/worktrees/wt");
     dir("plain/.git/modules/sub");
     dir("bare.git/worktrees/b");
@@ -156,7 +160,7 @@ fn the_main_checkout_needs_no_git() {
     assert_eq!(main_checkout(&b), Some(b.clone()), "a bare repository has no main checkout");
     let out = dir("out/deep");
     dir("out/.git");
-    let limits = crate::repo::Limits { ceilings: vec![t.clone()], across_filesystems: false };
+    let limits = repo::Limits { ceilings: vec![t.clone()], across_filesystems: false };
     assert_eq!(checkout_within(&out, &limits), None, "outside a repository; an empty `.git` above makes none (ZENDO-8)");
 }
 
@@ -165,7 +169,7 @@ fn the_main_checkout_needs_no_git() {
 #[test]
 fn pwd_is_the_folder_of_envrc() {
     let dir = fresh("pwd");
-    std::fs::write(dir.join(".envrc"), "export TOOLS=\"$PWD/tools\"\n").unwrap();
+    fs::write(dir.join(".envrc"), "export TOOLS=\"$PWD/tools\"\n").unwrap();
     let env = build(&UserConfig::default(), &dir, Some(&dir), None, Path::new("/h"), &env_with(None)).unwrap();
     assert_eq!(env.vars.get("TOOLS").cloned(), Some(format!("{}/tools", dir.display())));
 }
@@ -181,7 +185,7 @@ fn node_options_that_are_no_text_stay_as_they_are() {
     assert!(!env.vars.contains_key("NODE_OPTIONS"), "{:?}", env.vars);
     assert!(env.problems.iter().any(|p| p.contains("NODE_OPTIONS") && p.contains("system CA")), "{:?}", env.problems);
     // The options of `.envrc` or of a profile are a text: zendo adds the option to them.
-    std::fs::write(dir.join(".envrc"), "NODE_OPTIONS=--trace\n").unwrap();
+    fs::write(dir.join(".envrc"), "NODE_OPTIONS=--trace\n").unwrap();
     let env = build(&cfg, &dir, Some(&dir), None, Path::new("/h"), &env_with(Some("\0"))).unwrap();
     assert_eq!(env.vars.get("NODE_OPTIONS").map(String::as_str), Some("--trace --use-system-ca"));
 }
@@ -202,17 +206,17 @@ fn node_options_with_a_replacement_char_are_a_text() {
 fn a_run_without_an_agent_has_the_profile_of_the_main_checkout() {
     let t = fresh("profile-of");
     let dir = |p: &str| {
-        std::fs::create_dir_all(t.join(p)).unwrap();
+        fs::create_dir_all(t.join(p)).unwrap();
         t.join(p)
     };
     dir("plain/.git/objects");
     dir("plain/.git/refs");
     dir("plain/.git/worktrees/wt");
-    std::fs::write(t.join("plain/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    std::fs::write(t.join("plain/.git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
-    std::fs::write(t.join("plain/.git/worktrees/wt/commondir"), "../..\n").unwrap();
+    fs::write(t.join("plain/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(t.join("plain/.git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
+    fs::write(t.join("plain/.git/worktrees/wt/commondir"), "../..\n").unwrap();
     let wt = dir("wt");
-    std::fs::write(wt.join(".git"), format!("gitdir: {}\n", t.join("plain/.git/worktrees/wt").display())).unwrap();
+    fs::write(wt.join(".git"), format!("gitdir: {}\n", t.join("plain/.git/worktrees/wt").display())).unwrap();
     let cfg = config(&format!("[profiles.work]\nA = \"1\"\n[profiles.home]\nA = \"2\"\n[profile_dirs]\n\"{}\" = \"work\"\n", t.join("plain").display()));
     assert_eq!(profile_of(&cfg, None, &wt, &t, Path::new("")), Ok(Some("work".into())));
     assert_eq!(profile_of(&cfg, Some("home"), &wt, &t, Path::new("")), Ok(Some("home".into())));
@@ -225,7 +229,7 @@ fn a_run_without_an_agent_has_the_profile_of_the_main_checkout() {
 fn init_knows_the_trust_of_the_location() {
     let t = fresh("init-trust");
     let repo = t.join("repo");
-    crate::repo::tests::make_repo(&repo);
+    tests::make_repo(&repo);
     let trusted = config(&format!("trusted_dirs = [{{ dir = \"{}\", user = \"u\" }}]\n", t.display()));
     let env = init_env(&trusted, None, &repo, &t, Path::new(""), Some("u"));
     assert_eq!(env.untrusted, None);

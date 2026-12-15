@@ -1,5 +1,5 @@
 //! The status bar alone (COMP-4).
-use super::*;
+use super::{Duration, FLASH, Instant, Msg, Shown, Status};
 
 /// The message that shows.
 fn said(s: &Status) -> Option<String> {

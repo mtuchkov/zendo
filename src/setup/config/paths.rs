@@ -1,19 +1,22 @@
 //! Where zendo keeps its files, and the move from the old folders.
-use super::*;
+use super::{ADAPTER, Path, PathBuf, UserConfig};
+use crate::atomic;
+use std::{env, fs};
+use std::ffi::OsString;
 
 pub(super) fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+    env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// The XDG folder in `value`, or `home/default` when it is not set, is empty or is relative: an
 /// empty or relative value would name a folder in the current one (CMD-21).
-pub(super) fn xdg_dir(value: Option<std::ffi::OsString>, home: &Path, default: &str) -> PathBuf {
+pub(super) fn xdg_dir(value: Option<OsString>, home: &Path, default: &str) -> PathBuf {
     value.map(PathBuf::from).filter(|d| d.is_absolute()).unwrap_or_else(|| home.join(default))
 }
 
 /// The XDG folder of the variable `var` of the environment (CMD-21).
 pub(crate) fn xdg(var: &str, default: &str) -> PathBuf {
-    xdg_dir(std::env::var_os(var), &home(), default)
+    xdg_dir(env::var_os(var), &home(), default)
 }
 
 /// `~/.zendo`: the config of the user.
@@ -38,7 +41,7 @@ pub fn build_dir() -> PathBuf {
 /// The JSON config of before 0.11.1 becomes `~/.zendo/config.toml`. Returns the move, if it
 /// happened.
 pub fn old_config_to_toml() -> Option<(PathBuf, PathBuf)> {
-    json_config_to_toml(&crate::atomic::user_locks(), &legacy_config_dir(), &config_path())
+    json_config_to_toml(&atomic::user_locks(), &legacy_config_dir(), &config_path())
 }
 
 /// `old_config_to_toml` for the old config folder `legacy` and the config file `config`, with the
@@ -48,10 +51,10 @@ pub(super) fn json_config_to_toml(locks: &Path, legacy: &Path, config: &Path) ->
     if !json.is_file() || config.exists() {
         return None;
     }
-    let cfg: UserConfig = serde_json::from_str(&std::fs::read_to_string(&json).ok()?).ok()?;
+    let cfg: UserConfig = serde_json::from_str(&fs::read_to_string(&json).ok()?).ok()?;
     cfg.save_to(locks, config).ok()?;
-    let _ = std::fs::remove_file(&json);
-    let _ = std::fs::remove_dir(legacy);
+    let _ = fs::remove_file(&json);
+    let _ = fs::remove_dir(legacy);
     Some((json, config.to_path_buf()))
 }
 
@@ -70,7 +73,7 @@ pub fn adapter_entry() -> PathBuf {
 
 pub fn adapter_installed_version() -> Option<String> {
     let pkg = adapter_dir().join("node_modules").join(ADAPTER).join("package.json");
-    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(pkg).ok()?).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(pkg).ok()?).ok()?;
     v["version"].as_str().map(str::to_string)
 }
 

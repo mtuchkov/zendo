@@ -7,6 +7,7 @@ use super::layers::{Sources, load_in, profile_file, text_in};
 use super::read::read_raw;
 use super::repo_file::{overrides_file, profile_overrides_file};
 use std::path::{Path, PathBuf};
+use std::collections::BTreeSet;
 
 /// The file that a change of the setting `key` in zendo goes to: an overrides file as REPO-3 says,
 /// else the profile file of the run when it sets the setting, else the config (PROFILE-23). The
@@ -101,7 +102,7 @@ fn sets(t: &toml::Table, path: &[&str]) -> bool {
 pub fn changed(before: &UserConfig, after: &UserConfig) -> Vec<String> {
     let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
     let (old, new) = (table(before), table(after));
-    let keys: std::collections::BTreeSet<&String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).collect();
+    let keys: BTreeSet<&String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).collect();
     keys.into_iter().cloned().collect()
 }
 

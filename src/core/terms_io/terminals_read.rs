@@ -3,10 +3,12 @@
 use super::Terminals;
 use crate::session::Command;
 use std::time::Instant;
+use crate::core::shared;
+use std::collections::BTreeMap;
 
 impl Terminals {
     /// The terminals with the programs of the run, when it has its own (a test).
-    pub fn with_programs(self, programs: crate::core::shared::Programs) -> Self {
+    pub fn with_programs(self, programs: shared::Programs) -> Self {
         Terminals { command: programs.handoff, shell: programs.shell, home: programs.home, ..self }
     }
 
@@ -31,11 +33,11 @@ impl Terminals {
         self.quit_asked
     }
 
-    pub fn env(&self) -> &std::collections::BTreeMap<String, String> {
+    pub fn env(&self) -> &BTreeMap<String, String> {
         &self.env
     }
 
-    pub fn shell_env(&self) -> &std::collections::BTreeMap<String, String> {
+    pub fn shell_env(&self) -> &BTreeMap<String, String> {
         &self.shell_env
     }
 }

@@ -5,7 +5,7 @@ use super::msg::Out;
 use super::{Cmd, FindMode, WorkerCmd};
 use crate::docs::find_rules::Order;
 use crate::docs::grep::{self, DirAsk};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl Find {
     /// The modes whose count shows `+`: a limit of rank left them out matches (FIND-63), or the
@@ -148,7 +148,7 @@ impl Find {
 
     /// Where the file `p` sorts in dir: by the path from the root component by component, then by
     /// the whole path (FIND-62).
-    fn dir_key(&self, p: &std::path::Path) -> (PathBuf, PathBuf) {
+    fn dir_key(&self, p: &Path) -> (PathBuf, PathBuf) {
         (PathBuf::from(self.shown(p)), p.to_path_buf())
     }
 }

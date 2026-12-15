@@ -1,5 +1,5 @@
 //! Typing and deleting.
-use super::*;
+use super::{Editor, list};
 
 impl Editor {
     /// Type a char: it takes the place of the selection.

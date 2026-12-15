@@ -1,4 +1,7 @@
-use super::*;
+use super::{shown_to_source, shown_to_source_in, source_to_shown};
+use crate::core::ui::theme;
+use crate::text::{code, markdown};
+use std::slice;
 
 // NOTE-28: a joined paragraph and a list item map char by char, both ways.
 #[test]
@@ -81,7 +84,7 @@ fn a_column_past_the_rows_maps_with_no_overflow() {
 
 /// The rows of read mode of `text` at `width`, and the row of each source line.
 fn rows_of(text: &str, width: usize) -> (Vec<String>, Vec<usize>) {
-    let r = crate::text::markdown::render(&crate::text::markdown::plain(text), width, &crate::core::ui::theme::THEMES[0], true);
+    let r = markdown::render(&markdown::plain(text), width, &theme::THEMES[0], true);
     (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.rows)
 }
 
@@ -113,7 +116,7 @@ fn a_quote_continuation_maps_past_its_mark() {
 // NOTE-31: the first row of a quote starts at its mark, the start of its line.
 #[test]
 fn the_first_row_of_a_quote_starts_at_its_mark() {
-    let r = crate::text::markdown::render_live(&crate::text::markdown::plain("> one two\n> three"), 80, &crate::core::ui::theme::THEMES[0], None);
+    let r = markdown::render_live(&markdown::plain("> one two\n> three"), 80, &theme::THEMES[0], None);
     assert_eq!(r.starts.first().copied().flatten(), Some((0, 0)));
 }
 
@@ -157,7 +160,7 @@ fn a_row_after_a_link_maps_its_first_word() {
 fn a_wrapped_code_row_keeps_its_spaces() {
     let line = format!("{}   │ y", "x".repeat(18));
     let text = format!("```\n{line}\n```");
-    let r = crate::text::markdown::render(&crate::text::markdown::plain(&text), 20, &crate::core::ui::theme::THEMES[0], true);
+    let r = markdown::render(&markdown::plain(&text), 20, &theme::THEMES[0], true);
     let shown: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let src: Vec<&str> = text.lines().collect();
     let bar = place_of(&shown, "│");
@@ -174,7 +177,7 @@ fn a_mark_that_is_text_maps_to_itself() {
         let src: Vec<&str> = text.lines().collect();
         assert_eq!(shown_to_source(&shown, &rows, &src, place_of(&shown, ">=")), (1, 3), "{text:?}");
     }
-    let r = crate::text::markdown::render_live(&crate::text::markdown::plain("> aaaa bbbb\n>>x cccc"), 12, &crate::core::ui::theme::THEMES[0], None);
+    let r = markdown::render_live(&markdown::plain("> aaaa bbbb\n>>x cccc"), 12, &theme::THEMES[0], None);
     assert!(r.starts.contains(&Some((1, 2))), "the row of `x` starts after the marks: {:?}", r.starts);
 }
 
@@ -183,14 +186,14 @@ fn a_mark_that_is_text_maps_to_itself() {
 #[test]
 fn code_rows_are_code_wherever_they_are() {
     let line = format!("{}   │ y", "x".repeat(18));
-    let t = &crate::core::ui::theme::THEMES[0];
-    let file = crate::text::code::render(std::slice::from_ref(&line), "rs", 20, t);
+    let t = &theme::THEMES[0];
+    let file = code::render(slice::from_ref(&line), "rs", 20, t);
     let shown: Vec<String> = file.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let bar = place_of(&shown, "│");
     let (l, c) = shown_to_source_in(&shown, &file.rows, (&file.code, &[]), &[line.as_str()], bar);
     assert_eq!(line.chars().nth(c), Some('│'), "a code file: {l}, {c}");
     for text in [format!("  ```\n{line}\n  ```"), format!("---\nkey: ```\n---\n\n```\n{line}\n```")] {
-        let r = crate::text::markdown::render_live(&crate::text::markdown::plain(&text), 20, t, None);
+        let r = markdown::render_live(&markdown::plain(&text), 20, t, None);
         let shown: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         let src: Vec<&str> = text.lines().collect();
         let bar = place_of(&shown, "│");

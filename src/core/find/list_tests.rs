@@ -1,9 +1,15 @@
 //! The lists of the find panel from values (COMP-4, CORE-4): the answers of the worker, the titles
 //! and the library come as messages, and the test checks the message `Listed` that the panel makes
 //! of them, with no other component, no file, no thread and no wait.
-use super::*;
+use super::{DateTime, Find, Library, Local, Msg, PathBuf, listed};
+use crate::core::find;
+use crate::core::find::WorkerCmd;
+use crate::core::find::msg::News;
 use crate::docs::find_rules::FindRules;
+use crate::docs::grep;
 use crate::docs::grep::{Hit, Out, Snippet};
+use crate::testing;
+use std::iter;
 
 /// A find panel open over the repository `/r`, as the root opens it with this root, with the
 /// number of its open and of its last query, and the library that the root gives its lists: the
@@ -23,12 +29,10 @@ impl Panel {
     /// which the walk takes as a root too.
     fn new(notes: &str) -> Self {
         let outside = (!notes.starts_with("/r/")).then(|| PathBuf::from(notes));
-        let roots = std::iter::once(PathBuf::from("/r"))
+        let roots = iter::once(PathBuf::from("/r"))
             .chain(outside.clone())
             .collect();
-        let dirs = std::iter::once(PathBuf::from(notes))
-            .chain(outside)
-            .collect();
+        let dirs = iter::once(PathBuf::from(notes)).chain(outside).collect();
         let mut find = Find::default();
         // The start gives the rules of `[find]` of the settings (FIND-57).
         find.update(Msg::Rules(Box::new(FindRules::of(&Default::default()))));
@@ -43,10 +47,7 @@ impl Panel {
         let open = opened
             .iter()
             .find_map(|o| {
-                if let crate::core::find::Out::Do(crate::core::find::Cmd::Worker(
-                    crate::core::find::WorkerCmd::Walk { open, .. },
-                )) = o
-                {
+                if let find::Out::Do(find::Cmd::Worker(WorkerCmd::Walk { open, .. })) = o {
                     Some(*open)
                 } else {
                     None
@@ -69,12 +70,10 @@ impl Panel {
     fn find(&mut self, msg: Msg) {
         for out in self.find.update(msg) {
             match out {
-                crate::core::find::Out::Do(crate::core::find::Cmd::Worker(
-                    crate::core::find::WorkerCmd::Search { seq, .. },
-                )) => self.seq = seq,
-                crate::core::find::Out::Recent(path) => self
-                    .recent
-                    .insert(0, (path, crate::testing::now().local, true)),
+                find::Out::Do(find::Cmd::Worker(WorkerCmd::Search { seq, .. })) => self.seq = seq,
+                find::Out::Recent(path) => {
+                    self.recent.insert(0, (path, testing::now().local, true))
+                }
                 _ => {}
             }
         }
@@ -100,7 +99,7 @@ impl Panel {
         let roots = [PathBuf::from("/r"), self.notes.clone()];
         let lower = files
             .iter()
-            .map(|p| crate::docs::grep::shown_of(&roots, p).to_lowercase())
+            .map(|p| grep::shown_of(&roots, p).to_lowercase())
             .collect();
         self.found(Out::Files {
             open: self.open,
@@ -382,7 +381,7 @@ fn only_the_places_that_count_sort_first() {
     p.files(&paths);
     p.query("zebra");
     p.titles(&paths);
-    let at = crate::testing::now().local;
+    let at = testing::now().local;
     let recent = |p: &mut Panel, of: &[&str]| {
         p.recent = of
             .iter()

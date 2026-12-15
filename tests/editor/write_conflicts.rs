@@ -4,16 +4,22 @@
 
 use crate::common;
 
-use common::*;
-use ratatui::crossterm::event::KeyCode;
+use common::{app, draw, key, repo, status_bar, typ};
+use ratatui::crossterm::event;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use std::fs as std_fs;
+use std::fs::Permissions;
+use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{Focus, Mode};
+use zendo::core::app::wake::SAVING_AFTER;
+use zendo::core::app::{FileOp, Focus, Mode, conflict as app_conflict};
+use zendo::core::{app as core_app, docs, editor, writes};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
 fn read(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path).ok()
+    std_fs::read_to_string(path).ok()
 }
 
 fn backup(path: &Path) -> PathBuf {
@@ -33,14 +39,14 @@ fn writes_first_line(root: &Path) -> App {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
     typ(&mut a, " mine");
     a
 }
 
 /// Another program changes the first line of A, and the disk tells it.
 fn outside_changes_first_line(a: &mut App, root: &Path) {
-    std::fs::write(root.join(A), "# A theirs\n\nfirst\n").unwrap();
+    std_fs::write(root.join(A), "# A theirs\n\nfirst\n").unwrap();
     a.reload();
 }
 
@@ -70,7 +76,7 @@ async fn a_conflict_keeps_both_versions() {
             && shown.contains("keep the file"),
         "{shown}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18, WRITE-10: a save over a file that changed outside, where the change meets the text of
@@ -80,12 +86,12 @@ async fn a_save_over_a_change_that_meets_keeps_both() {
     let root = repo("conflict-at-save", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
     let path = root.join(A);
-    std::fs::write(&path, "# A theirs\n\nfirst\n").unwrap();
+    std_fs::write(&path, "# A theirs\n\nfirst\n").unwrap();
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
     assert!(screen(&mut a).contains("two versions"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-26: while the backup waits, a save writes nothing and the backup keeps its text; the
@@ -101,7 +107,7 @@ async fn no_write_while_a_backup_waits() {
         !screen(&mut a).contains("two versions"),
         "esc decides later"
     );
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
     a.save();
     assert_eq!(
@@ -126,7 +132,7 @@ async fn no_write_while_a_backup_waits() {
     );
     assert!(!backup(&path).exists());
     assert!(!screen(&mut a).contains("two versions"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-29: the choice of the file keeps the version from outside, the backup goes, and the editor
@@ -151,7 +157,7 @@ async fn the_choice_of_the_file_keeps_the_version_from_outside() {
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert!(!backup(&path).exists());
     assert_eq!(a.docs.writer().editor().text(), "# A theirs\n\nfirst");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-29: a file that changed after the question showed changes neither file at the answer, and
@@ -162,7 +168,7 @@ async fn a_choice_over_a_changed_file_shows_the_conflict_again() {
     let mut a = writes_first_line(&root);
     outside_changes_first_line(&mut a, &root);
     let path = root.join(A);
-    std::fs::write(&path, "# A again\n\nfirst\n").unwrap();
+    std_fs::write(&path, "# A again\n\nfirst\n").unwrap();
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A again\n\nfirst\n"));
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
@@ -170,7 +176,7 @@ async fn a_choice_over_a_changed_file_shows_the_conflict_again() {
         screen(&mut a).contains("two versions"),
         "the question again"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-23 (ADR 0029): at the start, the backup of a write that did not end is reconciled as the
@@ -201,7 +207,7 @@ async fn the_backup_of_a_stopped_write_is_reconciled_at_the_start() {
         Some("# A\n\nfirst\nsecond\n"),
         "the library has the text that stays"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-23 (W72-5): the backup of an open document that is a link is beside the file that the link
@@ -216,7 +222,7 @@ async fn the_backup_of_a_linked_open_document_is_found_at_the_start() {
             ("docs/notes/b.md", "# B\n"),
         ],
     );
-    std::os::unix::fs::symlink(root.join("away/plan.md"), root.join("docs/plan.md")).unwrap();
+    unix_fs::symlink(root.join("away/plan.md"), root.join("docs/plan.md")).unwrap();
     let mut a = app(&root);
     a.open_file(root.join("docs/plan.md"));
     a.tick();
@@ -226,7 +232,7 @@ async fn the_backup_of_a_linked_open_document_is_found_at_the_start() {
         shown.contains("second") && shown.contains("plan.md~~"),
         "{shown}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-27, WRITE-28: neither file holds text: the failure names the backup and the step, nothing
@@ -234,10 +240,10 @@ async fn the_backup_of_a_linked_open_document_is_found_at_the_start() {
 #[tokio::test]
 async fn no_valid_version_shows_a_failure_and_looks_again() {
     let root = repo("conflict-no-text", &[]);
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std_fs::create_dir_all(root.join("docs/notes")).unwrap();
     let path = root.join(A);
-    std::fs::write(&path, b"\xff\xfe").unwrap();
-    std::fs::write(backup(&path), b"\xfe\xff").unwrap();
+    std_fs::write(&path, b"\xff\xfe").unwrap();
+    std_fs::write(backup(&path), b"\xfe\xff").unwrap();
     let mut a = app(&root);
     a.tick();
     let said = a.status.view().said.unwrap_or_default();
@@ -245,15 +251,15 @@ async fn no_valid_version_shows_a_failure_and_looks_again() {
         said.contains("2026-11-20-a.md~~") && said.contains("delete"),
         "{said}"
     );
-    assert_eq!(std::fs::read(&path).unwrap(), b"\xff\xfe");
-    assert_eq!(std::fs::read(backup(&path)).unwrap(), b"\xfe\xff");
-    std::fs::write(&path, "# A\n\nfixed\n").unwrap();
+    assert_eq!(std_fs::read(&path).unwrap(), b"\xff\xfe");
+    assert_eq!(std_fs::read(backup(&path)).unwrap(), b"\xfe\xff");
+    std_fs::write(&path, "# A\n\nfixed\n").unwrap();
     a.look();
     assert!(
         screen(&mut a).contains("two versions"),
         "the file has text now: the question shows"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 fn flash(a: &App) -> String {
@@ -277,10 +283,10 @@ async fn a_failed_keep_is_told_and_the_next_save_keeps_both() {
     let root = repo("conflict-keep-fails", &[(A, "# A\n\nfirst\n")]);
     let notes = root.join("docs/notes");
     let mut a = writes_first_line(&root);
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
     outside_changes_first_line(&mut a, &root);
     let said = flash(&a);
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(said.contains("only in the editor"), "{said}");
     assert!(
         a.docs.writer().editor().dirty,
@@ -291,7 +297,7 @@ async fn a_failed_keep_is_told_and_the_next_save_keeps_both() {
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
     assert!(screen(&mut a).contains("two versions"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18, WRITE-29 (S74-2): a backup that the user deleted by hand is no choice of the text of
@@ -303,7 +309,7 @@ async fn a_backup_deleted_by_hand_writes_nothing_over_the_file() {
     let mut a = conflict(&root);
     let path = root.join(A);
     a.look();
-    std::fs::remove_file(backup(&path)).unwrap();
+    std_fs::remove_file(backup(&path)).unwrap();
     a.look();
     assert_eq!(
         read(&path).as_deref(),
@@ -316,7 +322,7 @@ async fn a_backup_deleted_by_hand_writes_nothing_over_the_file() {
         "the text of zendo is kept again"
     );
     assert!(screen(&mut a).contains("two versions"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-29, WRITE-18 (S74-2, S74-3): `n` when the backup went keeps the file; the edits saved since
@@ -327,10 +333,10 @@ async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
     a.save();
-    std::fs::remove_file(backup(&path)).unwrap();
+    std_fs::remove_file(backup(&path)).unwrap();
     key(&mut a, KeyCode::Char('n'));
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst word\n"));
     assert!(
@@ -341,13 +347,13 @@ async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
     assert_eq!(a.docs.writer().editor().text(), "# A theirs\n\nfirst word");
     // S74-18 (m17): the merged text was the write that ended: a change from outside reaches the
     // editor again.
-    std::fs::write(&path, "# A theirs\n\nfirst word\n\nmore\n").unwrap();
+    std_fs::write(&path, "# A theirs\n\nfirst word\n\nmore\n").unwrap();
     a.look();
     assert_eq!(
         a.docs.writer().editor().text(),
         "# A theirs\n\nfirst word\n\nmore"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18 (S74-3): the file made equal to `name~~` outside zendo: the backup goes with no
@@ -358,10 +364,10 @@ async fn equal_files_keep_the_edits_since_the_question() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
     a.save();
-    std::fs::copy(backup(&path), &path).unwrap();
+    std_fs::copy(backup(&path), &path).unwrap();
     a.look();
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"));
     assert!(!backup(&path).exists());
@@ -370,7 +376,7 @@ async fn equal_files_keep_the_edits_since_the_question() {
         "the edits were made on this version: {}",
         flash(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-23 (S74-3): `n` on the backup of a stopped write keeps the file, and the edits made on it
@@ -390,14 +396,14 @@ async fn keep_the_file_of_a_stopped_write_writes_its_edits() {
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 3 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 3 });
     typ(&mut a, "st");
     a.save();
     key(&mut a, KeyCode::Char('n'));
     let path = root.join(A);
     assert_eq!(read(&path).as_deref(), Some("# A\n\nfirst\n"));
     assert!(!backup(&path).exists());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-26 (S74-7): a rename of a file whose backup of a conflict waits does not happen; the
@@ -408,19 +414,17 @@ async fn a_rename_waits_for_the_choice() {
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
     let (path, target) = (root.join(A), root.join("docs/notes/z.md"));
-    a.perform_now(vec![zendo::core::app::Cmd::File(
-        zendo::core::app::FileOp::Move {
-            old: path.clone(),
-            target: target.clone(),
-            done: Some("renamed"),
-        },
-    )]);
+    a.perform_now(vec![core_app::Cmd::File(FileOp::Move {
+        old: path.clone(),
+        target: target.clone(),
+        done: Some("renamed"),
+    })]);
     assert!(
         path.exists() && backup(&path).exists() && !target.exists(),
         "the runtime does not move it"
     );
     assert!(flash(&a).contains("a.md~~"), "{}", flash(&a));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-26 (S74-7): the core does not ask for a move or a delete of a file whose backup waits:
@@ -432,11 +436,7 @@ async fn the_core_asks_for_no_move_while_a_backup_waits() {
     key(&mut a, KeyCode::Esc);
     let path = root.join(A);
     let held = a.step(|app, cmds| {
-        zendo::core::app::conflict::holds_op(
-            app,
-            cmds,
-            &zendo::core::app::FileOp::Delete { path: path.clone() },
-        )
+        app_conflict::holds_op(app, cmds, &FileOp::Delete { path: path.clone() })
     });
     assert!(held && path.exists());
     assert!(flash(&a).contains("choose it first"), "{}", flash(&a));
@@ -444,7 +444,7 @@ async fn the_core_asks_for_no_move_while_a_backup_waits() {
         screen(&mut a).contains("two versions"),
         "the question shows again"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-29, MOUSE-3 (S74-12): the answers of the question take a click: `keep name~~` puts the
@@ -456,7 +456,7 @@ async fn the_answers_take_a_click() {
     let mut a = conflict(&root);
     draw(&mut a, 120, 40);
     let at = a
-        .place_of(&zendo::core::app::Target::ConflictAnswer(true))
+        .place_of(&core_app::Target::ConflictAnswer(true))
         .expect("the answer is on the screen");
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
@@ -470,7 +470,7 @@ async fn the_answers_take_a_click() {
         });
     }
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-20, OVERLAY-2 (S74-9): long lost lines leave the question and its answers on a screen of
@@ -487,16 +487,16 @@ async fn the_question_fits_a_small_screen() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
     typ(&mut a, " mine");
-    std::fs::write(root.join(A), "# A theirs\n").unwrap();
+    std_fs::write(root.join(A), "# A theirs\n").unwrap();
     a.reload();
     let shown = draw(&mut a, 80, 24).join("\n");
     assert!(
         shown.contains("Which version") && shown.contains("keep the file"),
         "{shown}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // FAIL-6, WRITE-26 (S73-8): after `esc`, a refused delete and the open of the file bring the
@@ -512,23 +512,23 @@ async fn a_refused_operation_and_an_open_bring_the_question_back() {
     assert!(screen(&mut a).contains("two versions"));
     key(&mut a, KeyCode::Esc);
     let path = root.join(A);
-    a.perform_now(vec![zendo::core::app::Cmd::File(
-        zendo::core::app::FileOp::Delete { path: path.clone() },
-    )]);
+    a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
+        path: path.clone(),
+    })]);
     assert!(path.exists(), "the delete does not happen");
     assert!(
         screen(&mut a).contains("two versions"),
         "the refusal brings the question back"
     );
     key(&mut a, KeyCode::Esc);
-    std::fs::remove_file(&path).unwrap();
+    std_fs::remove_file(&path).unwrap();
     a.open_file(path.clone());
     a.tick();
     assert!(
         screen(&mut a).contains("two versions"),
         "the open of the file brings the question back"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18, WRITE-19, WRITE-29 (S74-14): a conflict meets a `name~~` that was there (of a second
@@ -539,7 +539,7 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
     let root = repo("conflict-foreign", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
     let path = root.join(A);
-    std::fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
+    std_fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
     outside_changes_first_line(&mut a, &root);
     let asked = a.docs.conflicts_view().words;
     assert!(
@@ -577,7 +577,7 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
         asked.contains("keeps the version that you chose"),
         "S74-28 (M18): {asked}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18, WRITE-3 (S74-17): words typed and not saved yet stay at a choice that comes with no
@@ -589,9 +589,9 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
-    std::fs::copy(backup(&path), &path).unwrap();
+    std_fs::copy(backup(&path), &path).unwrap();
     a.look();
     assert_eq!(
         read(&path).as_deref(),
@@ -603,14 +603,14 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
-    a.perform_now(vec![zendo::core::app::Cmd::File(
-        zendo::core::app::FileOp::Delete { path: path.clone() },
-    )]);
+    a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
+        path: path.clone(),
+    })]);
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18 (S74-18, m15): `n` when the edits since the question meet the version that stays: the
@@ -621,7 +621,7 @@ async fn edits_that_meet_the_version_that_stays_are_kept() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 8 });
+    a.editor(editor::Msg::Cursor { row: 0, col: 8 });
     typ(&mut a, " too");
     a.save();
     key(&mut a, KeyCode::Char('n'));
@@ -642,7 +642,7 @@ async fn edits_that_meet_the_version_that_stays_are_kept() {
         "S74-28 (M13): {asked}"
     );
     assert!(screen(&mut a).contains("two versions"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18, WRITE-3 (S74-18, m16): the version that stays has no text: the text of zendo stays in
@@ -653,15 +653,15 @@ async fn a_version_with_no_text_keeps_the_text_of_zendo_in_the_editor() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
     a.save();
-    std::fs::remove_file(&path).unwrap();
+    std_fs::remove_file(&path).unwrap();
     a.look();
     key(&mut a, KeyCode::Char('n'));
     assert!(flash(&a).contains("only in the editor"), "{}", flash(&a));
     assert!(a.docs.writer().editor().dirty);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // FAIL-6, WRITE-26 (S73-12): a refused move onto the name of a backup with no file brings the
@@ -677,19 +677,17 @@ async fn a_refused_move_onto_an_orphan_backup_brings_its_question() {
     a.tick();
     assert!(screen(&mut a).contains("two versions"));
     key(&mut a, KeyCode::Esc);
-    a.perform_now(vec![zendo::core::app::Cmd::File(
-        zendo::core::app::FileOp::Move {
-            old: root.join(b),
-            target: root.join(A),
-            done: Some("renamed"),
-        },
-    )]);
+    a.perform_now(vec![core_app::Cmd::File(FileOp::Move {
+        old: root.join(b),
+        target: root.join(A),
+        done: Some("renamed"),
+    })]);
     assert!(root.join(b).exists() && !root.join(A).exists());
     assert!(
         screen(&mut a).contains("two versions"),
         "the question of the target comes back"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-20, OVERLAY-2: the question shows each change of `name~~` that the version from outside
@@ -709,14 +707,11 @@ async fn the_question_shows_every_lost_change() {
     let mine: String = (0..12)
         .map(|n| format!("{}\n\n", paragraph(n, "mine")))
         .collect();
-    a.editor(zendo::core::editor::Msg::Retitle(format!(
-        "# A\n\n{}",
-        mine.trim_end()
-    )));
+    a.editor(editor::Msg::Retitle(format!("# A\n\n{}", mine.trim_end())));
     let theirs: String = (0..12)
         .map(|n| format!("{}\n\n", paragraph(n, "theirs")))
         .collect();
-    std::fs::write(root.join(A), format!("# A\n\n{theirs}")).unwrap();
+    std_fs::write(root.join(A), format!("# A\n\n{theirs}")).unwrap();
     a.reload();
     let shown = draw(&mut a, 80, 24).join("\n");
     assert!(
@@ -737,7 +732,7 @@ async fn the_question_shows_every_lost_change() {
             && shown.contains("keep the file"),
         "{shown}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-34, WRITE-7, WRITE-18 (S74-20, S74-6): a quit while a text of zendo is in no file (it
@@ -748,7 +743,7 @@ async fn the_question_shows_every_lost_change() {
 async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     let root = repo("conflict-quit-apart", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
-    std::fs::write(backup(&root.join(A)), "# A older\n\nfirst\n").unwrap();
+    std_fs::write(backup(&root.join(A)), "# A older\n\nfirst\n").unwrap();
     outside_changes_first_line(&mut a, &root);
     key(&mut a, KeyCode::Esc);
     a.quit();
@@ -762,23 +757,23 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     );
     a.quit();
     assert!(a.quit, "the second quit leaves");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 
     let root = repo("conflict-quit-edits", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
     a.quit();
     assert!(a.quit, "the text of zendo is in name~~: the quit goes");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 
     let root = repo("conflict-quit-typed", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
     a.quit();
     assert!(!a.quit, "the words typed after the question are in no file");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18, WRITE-19 (S74-23, n10): a backup that was there and that differs from the file in
@@ -789,12 +784,12 @@ async fn the_choice_of_a_foreign_backup_keeps_the_text_of_zendo_apart() {
     let root = repo("conflict-foreign-merges", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
     let path = root.join(A);
-    std::fs::write(backup(&path), "# A theirs\n\nfirst older\n").unwrap();
+    std_fs::write(backup(&path), "# A theirs\n\nfirst older\n").unwrap();
     outside_changes_first_line(&mut a, &root);
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst older\n"));
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-23, WRITE-3 (S74-23, n6): words typed and not saved on a recovered file stay at the choice
@@ -814,11 +809,11 @@ async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
     typ(&mut a, " typed");
-    a.perform_now(vec![zendo::core::app::Cmd::File(
-        zendo::core::app::FileOp::Delete { path: root.join(A) },
-    )]);
+    a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
+        path: root.join(A),
+    })]);
     key(&mut a, KeyCode::Char('y'));
     let path = root.join(A);
     let kept = [read(&path), read(&backup(&path))]
@@ -831,7 +826,7 @@ async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
         read(&path),
         read(&backup(&path))
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-3 (S74-23, n2): a save meets a change from outside and a `name~~` that was there: the
@@ -841,15 +836,15 @@ async fn a_save_that_meets_a_foreign_backup_marks_the_text_not_saved() {
     let root = repo("conflict-foreign-save", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
     let path = root.join(A);
-    std::fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
-    std::fs::write(&path, "# A theirs\n\nfirst\n").unwrap();
+    std_fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
+    std_fs::write(&path, "# A theirs\n\nfirst\n").unwrap();
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert!(
         a.docs.writer().editor().dirty,
         "the text of zendo is not saved"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 /// A file and a backup that differ in each of 12 paragraphs: 36 rows in the list of the changes.
@@ -951,7 +946,7 @@ async fn the_list_of_the_changes_moves_by_pages_and_counts_the_rest() {
     });
     let (_, wheeled, _) = list_of(&question_rows(&mut a, 80, 24));
     assert_eq!(wheeled, above + 1, "the wheel moves the list");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-20 (S77-4, S77-8): a long row and a row of wide chars end in "…" inside the question.
@@ -977,7 +972,7 @@ async fn a_long_row_of_the_list_is_cut() {
             .all(|row| row.ends_with('…') && row.chars().count() <= 68),
         "{cut:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-20, OVERLAY-2 (S77-5, S77-8): on a small screen the words of the question keep their
@@ -995,7 +990,7 @@ async fn the_words_of_the_question_stay_on_a_small_screen() {
         !list.is_empty() && list.len() + below == 36,
         "{list:?} {below}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-7, FAIL-6 (S74-26): a keep that failed fails again at the save of the quit: zendo stays
@@ -1006,15 +1001,15 @@ async fn a_failed_keep_at_the_quit_keeps_the_words_of_the_quit() {
     let root = repo("conflict-keep-fails-quit", &[(A, "# A\n\nfirst\n")]);
     let notes = root.join("docs/notes");
     let mut a = writes_first_line(&root);
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
     outside_changes_first_line(&mut a, &root);
     a.quit();
     let said = flash(&a);
     let stays = !a.quit;
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(stays, "zendo stays open");
     assert!(said.contains("quit again"), "{said}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-18 (S74-28, m22a): edits since the question that make the text of zendo the version that
@@ -1025,9 +1020,7 @@ async fn edits_that_make_the_version_that_stays_say_nothing() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(zendo::core::editor::Msg::Retitle(
-        "# A theirs\n\nfirst".into(),
-    ));
+    a.editor(editor::Msg::Retitle("# A theirs\n\nfirst".into()));
     a.save();
     key(&mut a, KeyCode::Char('n'));
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
@@ -1036,7 +1029,7 @@ async fn edits_that_make_the_version_that_stays_say_nothing() {
         "{}",
         flash(&a)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 /// A note A with " mine" written into its first line in write mode, and a save that fails: the
@@ -1045,14 +1038,14 @@ fn failed_save(root: &Path, leave: bool) -> App {
     use std::os::unix::fs::PermissionsExt;
     let notes = root.join("docs/notes");
     let mut a = writes_first_line(root);
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
     if leave {
         key(&mut a, KeyCode::Esc);
     } else {
         a.save();
     }
     let said = flash(&a);
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(said.contains("not saved"), "{said}");
     assert_eq!(
         read(&root.join(A)).as_deref(),
@@ -1074,7 +1067,7 @@ async fn a_failed_write_keeps_the_text_as_not_saved() {
         "the editor has the word"
     );
     assert!(a.docs.writer().editor().dirty, "the word is not saved");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-7, WRITE-3 (S76-15): a write that failed in read mode is written at the quit, on the file
@@ -1085,7 +1078,7 @@ async fn a_failed_write_is_written_at_the_quit() {
     let mut a = failed_save(&root, true);
     a.quit();
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-3 (S76-15): in write mode, the save after a failed save writes the text.
@@ -1096,7 +1089,7 @@ async fn the_save_after_a_failed_save_writes_the_text() {
     a.save();
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
     assert_eq!(a.docs.writer().editor().text(), "# A mine\n\nfirst");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-12, WRITE-7 (S76-14): a change from outside after a failed write: the quit writes the
@@ -1105,7 +1098,7 @@ async fn the_save_after_a_failed_save_writes_the_text() {
 async fn a_change_from_outside_after_a_failed_write_merges_at_the_quit() {
     let root = repo("failed-outside", &[(A, "# A\n\nfirst\n")]);
     let mut a = failed_save(&root, true);
-    std::fs::write(root.join(A), "# A\n\nfirst\ntheirs\n").unwrap();
+    std_fs::write(root.join(A), "# A\n\nfirst\ntheirs\n").unwrap();
     a.reload();
     // S76-20 (M2): the load keeps the failed text, which waits for its write, as the model's.
     assert_eq!(a.docs.body_of(&root.join(A)), Some("# A mine\n\nfirst\n"));
@@ -1122,7 +1115,7 @@ async fn a_change_from_outside_after_a_failed_write_merges_at_the_quit() {
         file.contains("# A mine") || kept.contains("# A mine"),
         "the failed text stays: {file:?} {kept:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-7 (S76-16, Q3): a document deleted after its write failed is not written again at the
@@ -1132,13 +1125,13 @@ async fn a_deleted_document_is_not_written_at_the_quit() {
     let root = repo("failed-deleted", &[(A, "# A\n\nfirst\n")]);
     let mut a = failed_save(&root, true);
     let path = root.join(A);
-    a.perform_now(vec![zendo::core::app::Cmd::File(
-        zendo::core::app::FileOp::Delete { path: path.clone() },
-    )]);
+    a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
+        path: path.clone(),
+    })]);
     assert!(!path.exists(), "the delete");
     a.quit();
     assert!(!path.exists(), "the deleted document comes back");
-    std::fs::write(&path, "# A other\n").unwrap();
+    std_fs::write(&path, "# A other\n").unwrap();
     a.reload();
     a.quit();
     assert_eq!(
@@ -1146,7 +1139,7 @@ async fn a_deleted_document_is_not_written_at_the_quit() {
         Some("# A other\n"),
         "the file from outside stays"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-7, FILES-13 (S76-16, Q4): a document renamed after its write failed gets the text at the
@@ -1156,17 +1149,15 @@ async fn a_renamed_document_gets_its_failed_text_at_the_quit() {
     let root = repo("failed-renamed", &[(A, "# A\n\nfirst\n")]);
     let mut a = failed_save(&root, true);
     let (path, target) = (root.join(A), root.join("docs/notes/2026-11-20-b.md"));
-    a.perform_now(vec![zendo::core::app::Cmd::File(
-        zendo::core::app::FileOp::Move {
-            old: path.clone(),
-            target: target.clone(),
-            done: Some("renamed"),
-        },
-    )]);
+    a.perform_now(vec![core_app::Cmd::File(FileOp::Move {
+        old: path.clone(),
+        target: target.clone(),
+        done: Some("renamed"),
+    })]);
     a.quit();
     assert_eq!(read(&target).as_deref(), Some("# A mine\n\nfirst\n"));
     assert!(!path.exists());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-7 (S76-17): another program deletes a document after its write failed: the quit writes
@@ -1176,7 +1167,7 @@ async fn a_document_deleted_outside_after_a_failed_write_is_written_again_and_to
     let root = repo("failed-deleted-outside", &[(A, "# A\n\nfirst\n")]);
     let mut a = failed_save(&root, true);
     let path = root.join(A);
-    std::fs::remove_file(&path).unwrap();
+    std_fs::remove_file(&path).unwrap();
     a.reload();
     a.quit();
     assert_eq!(
@@ -1185,16 +1176,14 @@ async fn a_document_deleted_outside_after_a_failed_write_is_written_again_and_to
         "the text goes to its path again"
     );
     // S76-22: the words go to the terminal after the exit, which clears the screen.
-    let said = zendo::core::app::conflict::exit_words(&a)
-        .unwrap_or_default()
-        .to_string();
+    let said = app_conflict::exit_words(&a).unwrap_or_default().to_string();
     assert!(
         said.contains("written again")
             && said.contains("2026-11-20-a.md")
             && said.contains("deleted outside"),
         "{said}"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-7 (S76-22): a file that the load cannot read after a failed write is no file that another
@@ -1205,13 +1194,13 @@ async fn an_unreadable_file_after_a_failed_write_is_not_deleted() {
     let root = repo("failed-unreadable", &[(A, "# A\n\nfirst\n")]);
     let mut a = failed_save(&root, true);
     let path = root.join(A);
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    std_fs::set_permissions(&path, Permissions::from_mode(0o000)).unwrap();
     a.reload();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    std_fs::set_permissions(&path, Permissions::from_mode(0o644)).unwrap();
     a.quit();
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst\n"));
-    assert_eq!(zendo::core::app::conflict::exit_words(&a), None);
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(app_conflict::exit_words(&a), None);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-7, FAIL-6 (S76-24): the write of a file deleted outside fails again at the quit, and the
@@ -1222,20 +1211,20 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
     let root = repo("failed-deleted-again", &[(A, "# A\n\nfirst\n")]);
     let notes = root.join("docs/notes");
     let mut a = failed_save(&root, true);
-    std::fs::remove_file(root.join(A)).unwrap();
+    std_fs::remove_file(root.join(A)).unwrap();
     a.reload();
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
     a.quit();
     let stays = !a.quit;
     a.quit();
     let leaves = a.quit;
-    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(
         stays && leaves,
         "the first quit stays for the failed write, the second leaves"
     );
-    assert_eq!(zendo::core::app::conflict::exit_words(&a), None);
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(app_conflict::exit_words(&a), None);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-4 (S76-50): while a write of a note runs or waits, the status bar shows it, also with no
@@ -1245,17 +1234,12 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
 async fn a_write_that_runs_shows_in_the_status_bar() {
     let root = repo("write-shows", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
-    let save = ratatui::crossterm::event::KeyEvent::new(
-        KeyCode::Esc,
-        ratatui::crossterm::event::KeyModifiers::NONE,
-    );
-    let commands = a.commands_of(zendo::core::app::Msg::Key(save), a.now());
+    let save = KeyEvent::new(KeyCode::Esc, event::KeyModifiers::NONE);
+    let commands = a.commands_of(core_app::Msg::Key(save), a.now());
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            zendo::core::app::Cmd::Docs(zendo::core::docs::Cmd::Writes(
-                zendo::core::writes::Cmd::Write { .. }
-            ))
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
         )),
         "the save asks for the write: {commands:?}"
     );
@@ -1265,7 +1249,7 @@ async fn a_write_that_runs_shows_in_the_status_bar() {
         "a write that has just started covers nothing: {}",
         bar(&mut a)
     );
-    a.pass(zendo::core::app::wake::SAVING_AFTER);
+    a.pass(SAVING_AFTER);
     assert!(
         bar(&mut a).contains("saving…"),
         "the write waits: {}",
@@ -1278,7 +1262,7 @@ async fn a_write_that_runs_shows_in_the_status_bar() {
         bar(&mut a)
     );
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }
 
 // WRITE-4 (S76-50): a save whose write ends at once never shows "saving…": the status bar keeps
@@ -1288,8 +1272,8 @@ async fn a_fast_write_does_not_cover_the_status_bar() {
     let root = repo("write-fast", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
     key(&mut a, KeyCode::Esc);
-    a.pass(zendo::core::app::wake::SAVING_AFTER);
+    a.pass(SAVING_AFTER);
     assert!(!status_bar(&draw(&mut a, 120, 30)).contains("saving…"));
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = std_fs::remove_dir_all(&root);
 }

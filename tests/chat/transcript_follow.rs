@@ -2,12 +2,14 @@
 //! (docs/zendo/panes/transcript-follow.md).
 
 use crate::common;
-use common::*;
-use std::time::Duration;
+use common::{app, draw, follow_out, repo};
+use std::time::{Duration, Instant};
 use zendo::core::app::wake::{next_wake, timers};
-use zendo::core::app::{Focus, Item, Msg};
-use zendo::runtime::Driver as App;
+use zendo::core::app::{Focus, Item, Msg, ViewMsg, info};
+use zendo::runtime::{Driver as App, clock};
 use zendo::text::select::Region;
+use std::fs;
+use zendo::core::{agent, transcript};
 
 /// The rows of the transcript on the screen, as the numbers of their lines.
 fn lines(a: &mut App) -> Vec<usize> {
@@ -16,7 +18,7 @@ fn lines(a: &mut App) -> Vec<usize> {
     screen[b.y as usize..b.bottom() as usize].iter().filter_map(|r| r.split("line ").nth(1)?.split_whitespace().next()?.parse().ok()).collect()
 }
 
-fn follow(a: &App) -> Option<std::time::Instant> {
+fn follow(a: &App) -> Option<Instant> {
     timers(a).into_iter().find(|(name, _)| *name == "follow").expect("the timer of the scroll").1
 }
 
@@ -27,10 +29,10 @@ fn follow(a: &App) -> Option<std::time::Instant> {
 fn a_long_answer_scrolls_to_the_end_at_its_wakes() {
     let root = repo("transcript-follow-wakes", &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
+    a.agent_msg(agent::Msg::View(ViewMsg::Show));
     a.focus_on(Focus::Note);
-    let k = zendo::core::app::info::key(&a);
-    let item = |text: String| zendo::core::transcript::Msg::Item { key: k.clone(), item: Item::Agent(text), now: std::time::Instant::now() };
+    let k = info::key(&a);
+    let item = |text: String| transcript::Msg::Item { key: k.clone(), item: Item::Agent(text), now: Instant::now() };
     a.transcript(item((0..20).map(|i| format!("line {i} of the question\n\n")).collect()));
     follow_out(&mut a);
     let before = lines(&mut a);
@@ -44,12 +46,12 @@ fn a_long_answer_scrolls_to_the_end_at_its_wakes() {
         let wake = next_wake(&a).expect("a wake while the view scrolls");
         assert!(wake <= due, "the wake comes with the next row at the latest");
         let now = a.now.instant;
-        a.send_at(Msg::Tick, zendo::runtime::clock::at(due.max(now + Duration::from_millis(20))));
+        a.send_at(Msg::Tick, clock::at(due.max(now + Duration::from_millis(20))));
         tops.push(lines(&mut a)[0]);
     }
     assert_eq!(follow(&a), None, "the scroll is over");
     assert!(lines(&mut a).contains(&119), "the end shows: {:?}", lines(&mut a));
     assert!(tops.windows(2).all(|p| p[1] >= p[0]), "the view goes only toward the end: {tops:?}");
     assert!(tops.windows(2).filter(|p| p[1] > p[0]).count() > 10, "in many steps: {tops:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

@@ -1,6 +1,17 @@
 //! The drawing of each form of table (NOTE-46 to NOTE-51).
-use super::*;
-use proptest::prelude::*;
+use super::{Mark, Row};
+use crate::text::ink::Hue;
+use crate::text::markdown::Inked;
+use crate::text::markdown::blocks;
+use crate::text::markdown::inked;
+use crate::text::markdown::inked_live;
+use crate::text::markdown::kept::Kept;
+use crate::text::markdown::plain;
+use crate::text::markdown::split::inked_blocks;
+use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, prop_oneof, proptest};
+use crate::core::app::write_rows;
+use std::iter;
+use proptest::{collection, option, sample, string};
 
 const PIPE: &str = "Name  | Size | Kind\n:---- | ---: | :--:\na.md  |   12 | note\nb.md  |    3 | spec\nc.md  |    7 | plan";
 const SIMPLE: &str = "  Right Left     Center\n------- ------ ----------\n     12 12       12\n    123 123     123\n      1 1        1";
@@ -184,7 +195,7 @@ fn a_multiline_table_closed_later_renders_as_the_whole() {
 #[test]
 fn a_closing_row_at_the_bound_renders_as_the_whole() {
     for rows in [255, 256] {
-        let open = std::iter::once("------- ------".to_string()).chain((0..rows).map(|i| format!("  {i:<5} x"))).collect::<Vec<_>>().join("\n");
+        let open = iter::once("------- ------".to_string()).chain((0..rows).map(|i| format!("  {i:<5} x"))).collect::<Vec<_>>().join("\n");
         let (k, fresh) = edited(&open, &format!("{open}\n------- ------"), 30);
         assert_eq!(k, fresh, "{rows} rows");
         assert_eq!(k[0].starts_with('┌'), rows == 255, "a table from the top: {rows} rows");
@@ -229,8 +240,8 @@ fn write_mode_reaches_each_line_of_a_table() {
 fn span_of(src: &[(String, Mark)], r: &Inked, pos: (usize, usize)) -> (Vec<(usize, usize)>, usize) {
     let starts: Vec<(usize, (usize, usize), usize)> = r.starts.iter().enumerate().filter_map(|(row, s)| s.map(|s| (row, s, 0))).collect();
     let lines: Vec<String> = src.iter().map(|l| l.0.clone()).collect();
-    let spans = crate::core::app::write_rows::spans(&lines, 0, &starts, &r.rows);
-    let k = crate::core::app::write_rows::cursor_span(&spans, pos).expect("a span");
+    let spans = write_rows::spans(&lines, 0, &starts, &r.rows);
+    let k = write_rows::cursor_span(&spans, pos).expect("a span");
     (starts.iter().map(|s| s.1).collect(), spans[k].row)
 }
 
@@ -273,7 +284,7 @@ fn the_dashes_under_a_head_with_no_body_have_a_row() {
 /// fence, a caption, blank lines and wide chars.
 fn line() -> impl Strategy<Value = String> {
     let pieces = ["-- --", "---", "--- ---- --", "+--+--+", "+==+==+", "| a |", "| a | b |", "|--|--|", "a | b", "```", "Table: x", ": y", "", "", "名前 x", " one  two", "# h", "- item"];
-    proptest::sample::select(pieces.to_vec()).prop_map(str::to_string)
+    sample::select(pieces.to_vec()).prop_map(str::to_string)
 }
 
 proptest! {
@@ -282,7 +293,7 @@ proptest! {
     // DOC-7, DOC-16, NOTE-47 (finding 14): an edit of any text through the blocks renders as the
     // whole new text.
     #[test]
-    fn any_edit_renders_as_the_whole(old in proptest::collection::vec(line(), 0..14), new in proptest::collection::vec(line(), 0..6), at in 0usize..14, cut in 0usize..4, width in 10usize..50, limit in proptest::option::of(0usize..6)) {
+    fn any_edit_renders_as_the_whole(old in collection::vec(line(), 0..14), new in collection::vec(line(), 0..6), at in 0usize..14, cut in 0usize..4, width in 10usize..50, limit in option::of(0usize..6)) {
         let at = at.min(old.len());
         let mut text = old.clone();
         text.splice(at..(at + cut).min(old.len()), new);
@@ -307,7 +318,7 @@ proptest! {
     // NOTE-46, NOTE-47, DOC-15: any text reads with no panic, no row of a table is wider than the
     // pane, and the blocks render as the whole text.
     #[test]
-    fn any_text_renders_within_the_pane(lines in proptest::collection::vec(prop_oneof![line(), proptest::string::string_regex("[-+|=: ab`*]{0,24}").expect("a regex")], 0..14), width in 10usize..60) {
+    fn any_text_renders_within_the_pane(lines in collection::vec(prop_oneof![line(), string::string_regex("[-+|=: ab`*]{0,24}").expect("a regex")], 0..14), width in 10usize..60) {
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
         let whole = inked(&src, width, false);
         prop_assert!(whole.lines.iter().filter(|l| l.text.starts_with(['┌', '│', '├', '└'])).all(|l| l.width() <= width));

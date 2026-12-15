@@ -22,6 +22,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, ChildStderr, ChildStdin, Command};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
+use crate::procs;
+use std::{io, mem, process};
+use std::collections::{BTreeSet, VecDeque};
+use std::io::ErrorKind;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use tokio::time;
 
 /// The bytes of the standard error of a server that the client keeps, for the text of a failure.
 const TAIL: usize = 4096;
@@ -46,18 +52,18 @@ struct Group(Option<u32>);
 /// is closed, and a group that a start makes later ends at once.
 struct Groups {
     closed: bool,
-    pids: std::collections::BTreeSet<u32>,
+    pids: BTreeSet<u32>,
 }
 
-static GROUPS: std::sync::Mutex<Groups> = std::sync::Mutex::new(Groups {
+static GROUPS: Mutex<Groups> = Mutex::new(Groups {
     closed: false,
-    pids: std::collections::BTreeSet::new(),
+    pids: BTreeSet::new(),
 });
 
-fn groups() -> std::sync::MutexGuard<'static, Groups> {
+fn groups() -> MutexGuard<'static, Groups> {
     GROUPS
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Group {
@@ -66,7 +72,7 @@ impl Group {
         if all.closed {
             drop(all);
             pid.into_iter().for_each(|pid| {
-                crate::procs::stop(pid, true);
+                procs::stop(pid, true);
             });
             return Group(None);
         }
@@ -78,7 +84,7 @@ impl Group {
     fn end(&mut self) {
         if let Some(pid) = self.0.take() {
             groups().pids.remove(&pid);
-            crate::procs::stop(pid, true);
+            procs::stop(pid, true);
         }
     }
 }
@@ -89,10 +95,10 @@ pub(crate) fn end_all() {
     let pids = {
         let mut all = groups();
         all.closed = true;
-        std::mem::take(&mut all.pids)
+        mem::take(&mut all.pids)
     };
     pids.into_iter().for_each(|pid| {
-        crate::procs::stop(pid, true);
+        procs::stop(pid, true);
     });
 }
 
@@ -114,7 +120,7 @@ struct Running {
 pub(crate) async fn run(start: Start, mut rx: UnboundedReceiver<Cmd>, events: UnboundedSender<Event>) {
     let reason = match spawn(&start, events.clone()) {
         Err(_) if !start.root.is_dir() => End::Failed(format!("the checkout {} is not there", start.root.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => End::Missing(format!("{}: {e}", start.command.first().map_or("", String::as_str))),
+        Err(e) if e.kind() == ErrorKind::NotFound => End::Missing(format!("{}: {e}", start.command.first().map_or("", String::as_str))),
         Err(e) => End::Failed(format!("the server did not start: {e}")),
         Ok((conn, running)) => serve(&start, conn, running, &mut rx).await,
     };
@@ -123,15 +129,15 @@ pub(crate) async fn run(start: Start, mut rx: UnboundedReceiver<Cmd>, events: Un
 
 /// Starts the program of `start` with its pipes, in a process group of its own, so that a stop
 /// ends the programs that it starts too.
-fn spawn(start: &Start, events: UnboundedSender<Event>) -> std::io::Result<(Conn, Running)> {
-    let (program, args) = start.command.split_first().ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "the command is empty"))?;
+fn spawn(start: &Start, events: UnboundedSender<Event>) -> io::Result<(Conn, Running)> {
+    let (program, args) = start.command.split_first().ok_or_else(|| io::Error::new(ErrorKind::NotFound, "the command is empty"))?;
     let mut command = Command::new(program);
     command.args(args).current_dir(&start.root).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(unix)]
     command.process_group(0);
     let mut child = command.spawn()?;
     let (Some(stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else {
-        return Err(std::io::Error::other("the server has no pipes"));
+        return Err(io::Error::other("the server has no pipes"));
     };
     let (tx, inbox) = unbounded_channel();
     tokio::spawn(pump(stdout, tx));
@@ -168,7 +174,7 @@ async fn serve(start: &Start, mut conn: Conn, mut running: Running, rx: &mut Unb
         Exit::Gone => {
             conn.close();
             let status = finish(&mut running, limit).await;
-            let last = tokio::time::timeout(limit, &mut running.stderr).await.ok().and_then(Result::ok).unwrap_or_default();
+            let last = time::timeout(limit, &mut running.stderr).await.ok().and_then(Result::ok).unwrap_or_default();
             End::Failed(gone(status, &last, &conn.bad))
         }
         Exit::Refused(text) => {
@@ -186,8 +192,8 @@ async fn serve(start: &Start, mut conn: Conn, mut running: Running, rx: &mut Unb
 /// `initialize`, its answer, then `initialized` and `Ready`. The commands that come meanwhile wait
 /// in `parked`; a stop ends the wait.
 async fn handshake(start: &Start, conn: &mut Conn, inbox: &mut UnboundedReceiver<Item>, rx: &mut UnboundedReceiver<Cmd>, parked: &mut Vec<Cmd>) -> Result<(), Exit> {
-    let id = conn.call("initialize", messages::initialize(&start.root, std::process::id(), start.options.as_ref())).map_err(|_| Exit::Gone)?;
-    let deadline = tokio::time::sleep(start.limits.initialize);
+    let id = conn.call("initialize", messages::initialize(&start.root, process::id(), start.options.as_ref())).map_err(|_| Exit::Gone)?;
+    let deadline = time::sleep(start.limits.initialize);
     tokio::pin!(deadline);
     loop {
         tokio::select! {
@@ -253,7 +259,7 @@ async fn stop(conn: &mut Conn, running: &mut Running, limit: Duration) {
                 }
             }
         };
-        let _ = tokio::time::timeout(limit, answered).await;
+        let _ = time::timeout(limit, answered).await;
         let _ = conn.notify("exit", Value::Null);
     }
     conn.close();
@@ -263,7 +269,7 @@ async fn stop(conn: &mut Conn, running: &mut Running, limit: Duration) {
 /// The end of the process within `limit`, else by force; then the end of the rest of its group.
 /// The process is reaped, so it leaves no zombie.
 async fn finish(running: &mut Running, limit: Duration) -> Option<ExitStatus> {
-    let status = tokio::time::timeout(limit, running.child.wait()).await.ok().and_then(Result::ok);
+    let status = time::timeout(limit, running.child.wait()).await.ok().and_then(Result::ok);
     running.group.end();
     if status.is_none() {
         let _ = running.child.kill().await;
@@ -284,7 +290,7 @@ async fn tail(mut stderr: ChildStderr) -> String {
 }
 
 /// The text of the end of a server that zendo did not stop.
-fn gone(status: Option<ExitStatus>, last: &str, (bad, broken): &(usize, std::collections::VecDeque<String>)) -> String {
+fn gone(status: Option<ExitStatus>, last: &str, (bad, broken): &(usize, VecDeque<String>)) -> String {
     let mut text = match status.map(|s| s.code()) {
         Some(Some(code)) => format!("the server ended with code {code}"),
         Some(None) => "the server ended by a signal".to_string(),

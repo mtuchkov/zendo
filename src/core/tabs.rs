@@ -3,9 +3,11 @@
 //! navigation history of the session (docs/zendo/panes/history.md). The active tab is the last
 //! document of the session (FILES-50): each step writes the open document into it. The saved form
 //! is `saved::Saved`, and the docs group holds the tabs of each session in `sessions::Sessions`.
+use crate::core::shared;
 use crate::core::shared::renamed;
 use crate::setup::state::LastDoc;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 #[path = "tabs_history.rs"]
 pub mod history;
@@ -39,7 +41,7 @@ pub enum Msg {
     /// A message of the tabs of agent session `session`; a session with no tabs gets them.
     Of { session: usize, msg: SessionMsg },
     /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13).
-    Loaded(std::collections::BTreeMap<usize, saved::Saved>),
+    Loaded(BTreeMap<usize, saved::Saved>),
     /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
     /// file, follow it (TABS-14).
     Renamed {
@@ -59,10 +61,10 @@ pub enum News {
     /// not; a session with no tabs takes nothing (TABS-21, TABS-22).
     Whose {
         session: usize,
-        ticket: crate::core::shared::Ticket,
+        ticket: shared::Ticket,
         files: whose::Files,
         facts: Vec<whose::Facts>,
-        rules: Vec<std::path::PathBuf>,
+        rules: Vec<PathBuf>,
     },
 }
 
@@ -117,7 +119,7 @@ pub enum Out {
     /// it makes old (TABS-21, TABS-22, TICKET-6).
     Ask {
         ask: Cmd,
-        replaced: Option<crate::core::shared::Ticket>,
+        replaced: Option<shared::Ticket>,
     },
 }
 
@@ -126,7 +128,7 @@ pub enum Out {
 pub enum Cmd {
     /// Tell whose file each tab of `files` shows: the question `ticket` (TABS-21, TABS-22).
     Whose {
-        ticket: crate::core::shared::Ticket,
+        ticket: shared::Ticket,
         files: whose::Files,
     },
 }
@@ -242,7 +244,7 @@ impl Tabs {
     fn dedupe(&mut self) {
         self.used.resize(self.docs.len(), 0);
         let active = self.docs.get(self.index()).map(|d| d.path.clone());
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = BTreeSet::new();
         let keep: Vec<bool> = self
             .docs
             .iter()

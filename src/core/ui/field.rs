@@ -7,12 +7,13 @@ use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
+use std::ops::Range;
 
 /// The spans of a field: the text in `style`, the selection in `sel`.
 pub(crate) fn spans(f: &Field, style: Style, sel: Style) -> Vec<Span<'static>> {
     let chars: Vec<char> = f.text().chars().collect();
     let (a, b) = f.selection().unwrap_or((chars.len(), chars.len()));
-    let part = |r: std::ops::Range<usize>| chars[r].iter().collect::<String>();
+    let part = |r: Range<usize>| chars[r].iter().collect::<String>();
     [(part(0..a), style), (part(a..b), sel), (part(b..chars.len()), style)].into_iter().filter(|(t, _)| !t.is_empty()).map(|(t, s)| Span::styled(t, s)).collect()
 }
 

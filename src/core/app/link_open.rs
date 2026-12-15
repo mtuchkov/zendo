@@ -3,8 +3,17 @@
 //! its commands to the runtime, and opens what it tells: a file in a tab of the note pane, a key
 //! that does what it did before (COMP-3, COMP-6).
 use super::note_tabs::TabChange;
-use super::*;
+use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, ViewMsg, cursor_map};
+use crate::core::app::code_nav::comments;
+use crate::core::app::{
+    Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
+    transcript_keys, version,
+};
+use crate::core::editor::read;
 use crate::core::link_open::{CodeLine, Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut};
+use crate::core::{agent, docs, ui};
+use crate::keys::{Pane, TranscriptAct};
+use crate::lsp::client;
 
 /// The agent session and the document on the screen now.
 pub(super) fn here(app: &App) -> Here {
@@ -35,7 +44,7 @@ pub(super) fn ask_link(
     at: Option<(&Path, usize)>,
     or: NoLink,
 ) -> bool {
-    let notes = crate::core::app::version::session_path(app, app.docs.library_view().notes_dir);
+    let notes = version::session_path(app, app.docs.library_view().notes_dir);
     let code = at
         .zip(texts.first())
         .and_then(|(at, (text, _))| code_line(app, at, text));
@@ -78,17 +87,15 @@ pub(crate) fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: LinkOpenMsg
     let mut asked = false;
     for out in app.link_open.update(msg, here(app)) {
         match out {
-            LinkOpenOut::Cancel(replaced) => {
-                cmds.push(Cmd::Cancel(crate::core::app::Task::Link, replaced))
-            }
+            LinkOpenOut::Cancel(replaced) => cmds.push(Cmd::Cancel(Task::Link, replaced)),
             // The link is the latest wish of the user: a step file that waits opens no more (A5R-11).
             LinkOpenOut::Asked => {
                 asked = true;
-                crate::core::app::steps::drop_step_read(app, cmds);
+                steps::drop_step_read(app, cmds);
             }
             LinkOpenOut::Do(ask) => cmds.push(Cmd::LinkOpen(ask)),
             LinkOpenOut::File(path, line) => open_file(app, cmds, path, line),
-            LinkOpenOut::Flash(text) => crate::core::app::info::flash(app, text),
+            LinkOpenOut::Flash(text) => info::flash(app, text),
             LinkOpenOut::NoLink(or) => no_link(app, cmds, or),
         }
     }
@@ -98,28 +105,24 @@ pub(crate) fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: LinkOpenMsg
 /// The file of a link opens at its line (LINK-2).
 fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<u32>) {
     match line {
-        Some(line) if crate::core::app::jumps::shows(app, &path) => {
-            crate::core::app::note_tabs::leave_and_change(app, cmds, TabChange::Jump(line))
+        Some(line) if jumps::shows(app, &path) => {
+            note_tabs::leave_and_change(app, cmds, TabChange::Jump(line))
         }
         // The open document itself: it shows already; the keys go to it.
-        None if crate::core::app::jumps::shows(app, &path) => app.focus = Focus::Note,
-        line => crate::core::app::jumps::open_link(app, cmds, path, line),
+        None if jumps::shows(app, &path) => app.focus = Focus::Note,
+        line => jumps::open_link(app, cmds, path, line),
     }
 }
 
 fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {
     match or {
         NoLink::Nothing => {}
-        NoLink::Write => crate::core::app::files::start_write(app, cmds, false),
-        NoLink::Input => crate::core::app::transcript_keys::key_transcript(
+        NoLink::Write => files::start_write(app, cmds, false),
+        NoLink::Input => transcript_keys::key_transcript(app, cmds, Some(TranscriptAct::Input)),
+        NoLink::Code { line, column } => drop(code_nav::ask(
             app,
             cmds,
-            Some(crate::keys::TranscriptAct::Input),
-        ),
-        NoLink::Code { line, column } => drop(crate::core::app::code_nav::ask(
-            app,
-            cmds,
-            crate::lsp::client::Kind::Definition,
+            client::Kind::Definition,
             line,
             column,
         )),
@@ -134,14 +137,8 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
     };
     // A link to a name in a rendered comment opens the definition of the name (FILES-122).
     // The link names no file: no search for a target goes (`[text](crate::Note)`).
-    if let Some(column) = crate::core::app::code_nav::comments::name_link(app, line, &text, col) {
-        return crate::core::app::code_nav::ask(
-            app,
-            cmds,
-            crate::lsp::client::Kind::Definition,
-            line,
-            column,
-        );
+    if let Some(column) = comments::name_link(app, line, &text, col) {
+        return code_nav::ask(app, cmds, client::Kind::Definition, line, column);
     }
     ask_link(app, cmds, &[(text, col)], Some((&path, line)), or)
 }
@@ -149,9 +146,9 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
 /// The place of the read cursor in the source: the document, the text of the line, the line and
 /// the char, from 0. None while the rows of the model are of another text.
 pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
-    let note = crate::core::app::info::note(app)?;
-    let src = crate::core::ui::doc_lines(app, Pass::Front, note);
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let note = info::note(app)?;
+    let src = ui::doc_lines(app, Pass::Front, note);
+    let shown = fit::shown(app, Pass::Front);
     // The rows of the model must be of this document.
     if src.is_empty() || shown.rows.len() != src.len() {
         return None;
@@ -180,31 +177,23 @@ pub(crate) fn clicked(
     (x, y, height): (u16, u16, u16),
     rows: bool,
 ) {
-    crate::core::app::events::agent_msg(
-        app,
-        cmds,
-        crate::core::agent::Msg::View(ViewMsg::Unselect),
-    );
-    crate::core::app::files_apply::docs_msg(
-        app,
-        cmds,
-        crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect),
-    );
+    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unselect));
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
     if rows {
-        crate::core::app::events::agent_msg(
+        events::agent_msg(
             app,
             cmds,
-            crate::core::agent::Msg::View(ViewMsg::Click {
+            agent::Msg::View(ViewMsg::Click {
                 y: usize::from(y),
                 h: usize::from(height),
                 x: usize::from(x),
             }),
         );
     }
-    match crate::core::app::input::key_pane(app) {
-        crate::keys::Pane::Read => crate::core::app::code_nav::click_read(app, cmds, x, y),
-        crate::keys::Pane::Write => crate::core::app::code_nav::click_write(app, cmds, x, y),
-        crate::keys::Pane::Transcript => open_link_at_transcript(app, cmds, NoLink::Nothing),
+    match input::key_pane(app) {
+        Pane::Read => code_nav::click_read(app, cmds, x, y),
+        Pane::Write => code_nav::click_write(app, cmds, x, y),
+        Pane::Transcript => open_link_at_transcript(app, cmds, NoLink::Nothing),
         _ => false,
     };
 }
@@ -213,14 +202,11 @@ pub(crate) fn clicked(
 pub(crate) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
     // The float of a new note keeps its text: no link opens from it (LINK-13).
     if app.docs.writer().float().is_some() {
-        return crate::core::app::info::flash(
-            app,
-            "links open from the note pane, not from the float",
-        );
+        return info::flash(app, "links open from the note pane, not from the float");
     }
     // A heading or a line of this document is in the text as it is now: the file has it before
     // the runtime looks for the target (JUMP-3).
-    crate::core::app::files::save(app, cmds);
+    files::save(app, cmds);
     let editor = app.docs.writer().editor();
     let text = editor.lines.get(editor.row).cloned().unwrap_or_default();
     let (row, col, doc) = (editor.row, editor.col, app.docs.writer().path().cloned());

@@ -6,6 +6,8 @@ use super::read::{Problem, Raw, read_raw};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::fs;
+use std::io::ErrorKind;
 
 /// The name of the repository file at the root of the main checkout (REPO-1).
 pub const FILE: &str = "zendo.toml";
@@ -238,12 +240,12 @@ pub(super) fn read_repo(locks: &Path, repo: &RepoFile, consents: &[Consent], ign
 pub(super) fn bytes_of(locks: &Path, path: &Path) -> Result<Option<Vec<u8>>, String> {
     let why = |why: String| format!("cannot read {}: {why}: zendo goes on without it", path.display());
     let large = || why(format!("it is too large for a file of settings, more than {LARGEST} bytes"));
-    match std::fs::metadata(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    match fs::metadata(path) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         Err(e) => Err(why(e.to_string())),
         Ok(meta) if !meta.is_file() => Err(why("it is no file".into())),
         Ok(meta) if meta.len() > LARGEST => Err(large()),
-        Ok(_) => super::read_settings_up_to(locks, path, LARGEST).map(Some).map_err(|e| if e.kind() == std::io::ErrorKind::FileTooLarge { large() } else { why(e.to_string()) }),
+        Ok(_) => super::read_settings_up_to(locks, path, LARGEST).map(Some).map_err(|e| if e.kind() == ErrorKind::FileTooLarge { large() } else { why(e.to_string()) }),
     }
 }
 

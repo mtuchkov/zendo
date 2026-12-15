@@ -2,9 +2,9 @@
 //! it into a slot for one frame; a thread of its own writes it to the terminal, so the loop never
 //! waits for the terminal (FRAME-1, FRAME-3). The bytes that the loop writes between frames, the
 //! escape sequences of its commands, go through the same thread: one writer of the terminal.
-use std::io::Write;
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::thread::JoinHandle;
+use std::io::{ErrorKind, Write};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
 use ratatui::Terminal;
@@ -13,6 +13,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Position;
 
 pub use super::tty::{Given, Hold, Shared};
+use std::{error, io, mem, thread};
 
 /// A frame of the loop: its number, its cells, and the place of the cursor, none for no cursor.
 pub struct Frame {
@@ -51,7 +52,7 @@ pub struct Slot {
 }
 
 impl Slot {
-    fn lock(&self) -> std::sync::MutexGuard<'_, Waits> {
+    fn lock(&self) -> MutexGuard<'_, Waits> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -74,7 +75,7 @@ impl Slot {
     fn take(&self) -> Option<(Option<Frame>, Vec<u8>)> {
         let state = self.lock();
         let mut state = self.ready.wait_while(state, |s| s.frame.is_none() && s.bytes.is_empty() && !s.closed).unwrap_or_else(PoisonError::into_inner);
-        let taken = (state.frame.take(), std::mem::take(&mut state.bytes));
+        let taken = (state.frame.take(), mem::take(&mut state.bytes));
         (taken.0.is_some() || !taken.1.is_empty()).then_some(taken)
     }
 
@@ -103,11 +104,11 @@ impl Writer {
     {
         let slot = Arc::new(Slot::default());
         let from = Arc::clone(&slot);
-        let thread = std::thread::Builder::new().name("zendo-frames".into()).spawn(move || {
+        let thread = Builder::new().name("zendo-frames".into()).spawn(move || {
             serve(&from, (&mut terminal, &mut out), (&given, hold), written);
             if given.is_back() {
                 // The terminal went back: the end of the terminal writes nothing either (S81-9).
-                std::mem::forget(terminal);
+                mem::forget(terminal);
             }
         });
         Self { slot, next: 1, thread: thread.ok() }
@@ -144,7 +145,7 @@ impl Writer {
         self.slot.close();
         let until = Instant::now() + wait;
         while !self.gone() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(5));
+            thread::sleep(Duration::from_millis(5));
         }
         match self.thread.take_if(|thread| !thread.is_finished()) {
             Some(_left) => self.slot.writing.lock().unwrap_or_else(PoisonError::into_inner).map(|(number, started)| (number, started.elapsed())),
@@ -159,7 +160,7 @@ impl Writer {
         self.slot.close();
         // At a panic the terminal went back: the thread writes nothing more, and a terminal that
         // blocks does not hold the end of the program (FAIL-8).
-        if std::thread::panicking() {
+        if thread::panicking() {
             return;
         }
         if let Some(thread) = self.thread.take() {
@@ -180,12 +181,12 @@ impl Drop for Writer {
 pub struct Bytes(Arc<Slot>);
 
 impl Write for Bytes {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         self.0.put_bytes(bytes);
         Ok(bytes.len())
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
+    fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
@@ -255,8 +256,8 @@ impl Slot {
 
 /// An error of the terminal that the next write can pass: an interrupted write, or a terminal
 /// that is not ready.
-fn passes(error: &(dyn std::error::Error + 'static)) -> bool {
-    error.downcast_ref::<std::io::Error>().is_some_and(|e| matches!(e.kind(), std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock))
+fn passes(error: &(dyn error::Error + 'static)) -> bool {
+    error.downcast_ref::<io::Error>().is_some_and(|e| matches!(e.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock))
 }
 
 #[cfg(test)]

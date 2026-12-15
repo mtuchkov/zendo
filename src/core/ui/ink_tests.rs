@@ -1,17 +1,18 @@
 //! The styles of the inks in each theme (MODEL-7), and the cells of rows for the tests of the
 //! renders.
-use super::*;
+use super::{Hue, Ink, Line, Modifier, Row, Span, Style, TABLE_STRIPE, Theme, lines, mix};
 use crate::core::ui::theme::THEMES;
 use crate::text::highlight::Kind;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Paragraph, Widget};
 use unicode_width::UnicodeWidthStr;
+use ratatui::{style, text};
 
 /// The chars of the lines `lines` with the style of each, the style of a line under the style of
 /// its span: lines with the same cells draw the same, whatever their spans.
-pub(crate) fn styled_chars(lines: &[ratatui::text::Line]) -> Vec<Vec<(char, ratatui::style::Style)>> {
-    let line = |l: &ratatui::text::Line| l.spans.iter().flat_map(|s| s.content.chars().map(move |c| (c, l.style.patch(s.style)))).collect();
+pub(crate) fn styled_chars(lines: &[text::Line]) -> Vec<Vec<(char, style::Style)>> {
+    let line = |l: &text::Line| l.spans.iter().flat_map(|s| s.content.chars().map(move |c| (c, l.style.patch(s.style)))).collect();
     lines.iter().map(line).collect()
 }
 

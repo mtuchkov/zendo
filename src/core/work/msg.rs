@@ -3,7 +3,7 @@
 //! runtime, and a visit counts the scrolls, the clicks and the edits.
 use super::{Base, Diffed, Work};
 use crate::core::shared::Ticket;
-use crate::docs::tree::base::Rev;
+use crate::docs::tree::base::{AtBase, Rev};
 use crate::text::decor::{DeltaText, DiffAsk};
 use std::path::PathBuf;
 
@@ -75,7 +75,7 @@ pub enum News {
     Read {
         rel: String,
         ticket: Ticket,
-        read: Box<crate::docs::tree::base::AtBase>,
+        read: Box<AtBase>,
     },
 }
 

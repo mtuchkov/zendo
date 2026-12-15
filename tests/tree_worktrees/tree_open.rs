@@ -1,11 +1,14 @@
 //! A file that the user opens from the file tree works like a note: read, write, and Claude.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyCode;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
+use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, fit};
+use std::fs;
+use zendo::core::{editor, tree};
+use zendo::core::editor::read;
 
 const DESIGN: &str = "docs/design.md";
 
@@ -17,20 +20,20 @@ async fn file_from_the_tree_works_like_a_note() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    a.tree(zendo::core::tree::Msg::Reveal(std::path::PathBuf::from(Path::new(DESIGN))));
+    a.tree(tree::Msg::Reveal(PathBuf::from(Path::new(DESIGN))));
     assert_eq!(a.docs.tree_view().file.as_deref(), Some(Path::new(DESIGN)), "the row of the file");
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.library_view().current, Some(&root.join(DESIGN)), "the file opens");
 
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
-    a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
+    let row = fit::shown(&a, editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
+    a.reader(read::Msg::Place { row, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), Mode::Write, "write mode works on the file");
     typ(&mut a, "Added ");
-    a.editor(zendo::core::editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
+    a.editor(editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
     a.tick();
-    assert!(std::fs::read_to_string(root.join(DESIGN)).unwrap().contains("Added The first"), "the file on disk has the line");
+    assert!(fs::read_to_string(root.join(DESIGN)).unwrap().contains("Added The first"), "the file on disk has the line");
     key(&mut a, KeyCode::Esc);
 
     a.open_panel();
@@ -43,5 +46,5 @@ async fn file_from_the_tree_works_like_a_note() {
     assert!(items.iter().any(|i| matches!(i, Item::User(q) if q.contains("what is in it"))), "the chat shows the question");
     let answer: String = items.iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect();
     assert!(answer.contains("file link") && answer.contains("design.md"), "the file goes with the question: {answer}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

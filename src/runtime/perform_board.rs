@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::board::{How, Journal, Place};
 use crate::core::app::{BoardAsk, Msg};
 use crate::core::board_link::{Cmd as Ask, Msg as Link};
+use crate::core::{agent, app};
+use std::process;
 
 /// The claims of one ask that this zendo won, for each session.
 pub(super) type Won = Vec<(usize, Vec<String>)>;
@@ -42,8 +44,7 @@ impl Cursor {
         let Some(first) = asks.first() else {
             return Vec::new();
         };
-        let named =
-            crate::core::app::Cmd::AgentGroup(crate::core::agent::Cmd::Board(first.clone()));
+        let named = app::Cmd::AgentGroup(agent::Cmd::Board(first.clone()));
         let failed: Vec<Msg> = asks
             .iter()
             .map(|a| {
@@ -128,7 +129,7 @@ pub(super) fn ask(dir: &Path, ask: BoardAsk) -> Won {
             Vec::new()
         }
         BoardAsk::Unbeat => {
-            journal.unbeat(std::process::id());
+            journal.unbeat(process::id());
             Vec::new()
         }
     }
@@ -136,7 +137,7 @@ pub(super) fn ask(dir: &Path, ask: BoardAsk) -> Won {
 
 /// The message of the board link, which the root and the agent group pass down to it (COMP-6).
 fn link(msg: Link) -> Msg {
-    Msg::AgentGroup(crate::core::agent::Msg::Board(msg))
+    Msg::AgentGroup(agent::Msg::Board(msg))
 }
 
 #[cfg(test)]

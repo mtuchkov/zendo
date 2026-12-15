@@ -6,6 +6,8 @@ use crate::docs::find_rules::FindRules;
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use crate::docs::search::NEW_LINE;
+use std::str::SplitWhitespace;
 
 /// The form of a requirement ID when `project-structure.toml` sets no tag pattern (FIND-34).
 pub const DEFAULT_ID: &str = "[A-Z][A-Z0-9]*-[0-9]+";
@@ -85,10 +87,10 @@ impl Ask {
 
 /// The words of the first line of a query across lines, without the marks of headings, quotes,
 /// lists and numbered lists, as the search of lines reads a line (FIND-20).
-pub fn first_words(q: &str) -> std::str::SplitWhitespace<'_> {
+pub fn first_words(q: &str) -> SplitWhitespace<'_> {
     let numbered = |w: &str| w.strip_suffix(['.', ')']).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
     // The marks stand only at the start of the line, as the search of lines reads them.
-    let mut line = q.split(crate::docs::search::NEW_LINE).next().unwrap_or("").trim_start();
+    let mut line = q.split(NEW_LINE).next().unwrap_or("").trim_start();
     loop {
         let rest = line.trim_start_matches(['#', '>', '-', '*', '+', '•']).trim_start();
         let rest = rest.split_whitespace().next().filter(|w| numbered(w)).map_or(rest, |w| rest[w.len()..].trim_start());

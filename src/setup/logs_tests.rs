@@ -1,15 +1,16 @@
-use super::*;
+use super::{FILE, Loglets, fs, load};
+use crate::runtime::test_folder;
 use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, SharedLog};
 use crate::text::ot::Op;
 use chrono::Local;
 use std::collections::BTreeMap;
+use std::env;
+use std::path::PathBuf;
 
-fn dir(name: &str) -> std::path::PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-logs-{name}-{}",
-        crate::runtime::test_folder::tag()
-    )));
+fn dir(name: &str) -> PathBuf {
+    let d =
+        test_folder::own(env::temp_dir().join(format!("zendo-logs-{name}-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d

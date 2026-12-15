@@ -12,6 +12,11 @@ use sha2::{Digest, Sha256};
 
 use super::disk::{Disk, Taken, Written};
 use crate::tea_demo::core::file::{FileText, Hash, Stored};
+use std::thread;
+#[cfg(test)]
+use std::cell::RefCell;
+#[cfg(test)]
+use std::sync::mpsc::{Receiver, Sender};
 
 const LOCK_TRIES: u32 = 50;
 const LOCK_PAUSE: Duration = Duration::from_millis(20);
@@ -250,23 +255,23 @@ fn found<T>(result: io::Result<T>) -> io::Result<Option<T>> {
 /// that the thread waits for the lock, and waits until the test lets it go on.
 fn pause() {
     #[cfg(test)]
-    if let Some((tell, gate)) = FIRST_PAUSE.with(std::cell::RefCell::take) {
+    if let Some((tell, gate)) = FIRST_PAUSE.with(RefCell::take) {
         let _ = tell.send(());
         let _ = gate.recv();
     }
-    std::thread::sleep(LOCK_PAUSE);
+    thread::sleep(LOCK_PAUSE);
 }
 
 #[cfg(test)]
 thread_local! {
     /// What the first pause of this thread tells, and the gate where it waits.
-    static FIRST_PAUSE: std::cell::RefCell<Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>> = const { std::cell::RefCell::new(None) };
+    static FIRST_PAUSE: RefCell<Option<(Sender<()>, Receiver<()>)>> = const { RefCell::new(None) };
 }
 
 /// The first pause of this thread between two tries of the lock sends to `tell`, then waits
 /// until `gate` gets a message or closes.
 #[cfg(test)]
-fn on_first_pause(tell: std::sync::mpsc::Sender<()>, gate: std::sync::mpsc::Receiver<()>) {
+fn on_first_pause(tell: Sender<()>, gate: Receiver<()>) {
     FIRST_PAUSE.with(|first| *first.borrow_mut() = Some((tell, gate)));
 }
 

@@ -2,8 +2,11 @@
 //! the checkout of the active agent session, of the open document while the note pane has the focus,
 //! and of the view while the file tree has the focus; the float names the branch of its note.
 use super::version::Other;
-use super::*;
+use super::{App, Focus, Mode, Pass, Path, PathBuf, SESSIONS};
+use crate::core::app::info;
 use crate::docs::tree::worktree;
+use crate::setup::state::LastDoc;
+use std::{iter, path};
 
 /// The branch in the top line (FILES-59, FILES-60, FILES-61).
 pub fn top_branch(app: &App, pass: Pass) -> Option<String> {
@@ -34,11 +37,7 @@ pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
         (Some(Other::Main), _) => return Some("main".into()),
         (Some(Other::Disk), _) => return main_branch(app),
         (None, Mode::Write) => app.docs.writer().seen(pass).path().map(PathBuf::as_path),
-        (None, _) => app
-            .docs
-            .library_view()
-            .current
-            .map(std::path::PathBuf::as_path),
+        (None, _) => app.docs.library_view().current.map(path::PathBuf::as_path),
     };
     path.map_or_else(|| session_branch(app), |p| branch_at(app, p))
 }
@@ -47,7 +46,7 @@ pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
 /// chat input, the recent files, and the last document of each agent session in its checkout.
 pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
-    let chips = crate::core::app::info::composer(app)
+    let chips = info::composer(app)
         .chips()
         .iter()
         .filter_map(|c| c.attach.as_ref())
@@ -58,7 +57,7 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
             .join(&last.path)
     });
     // The documents of the tabs, in the checkout of their session (TABS-19).
-    let tab = |n: usize, d: &crate::setup::state::LastDoc| {
+    let tab = |n: usize, d: &LastDoc| {
         root.join(app.docs.worktree_of(n).unwrap_or_default())
             .join(&d.path)
     };
@@ -100,7 +99,7 @@ pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
             worktree::split(&rel.to_string_lossy()).is_some()
         })
     };
-    std::iter::once(root.clone())
+    iter::once(root.clone())
         .chain(sessions)
         .chain(view)
         .chain(docs.into_iter().flatten().filter(outside))

@@ -1,6 +1,8 @@
 //! The files of the font releases: a source of bytes by range, the network through `curl`, and a
 //! zip archive read by ranges, so that only the members that zendo needs come over the network.
-use std::io;
+use std::{io, process};
+use flate2::read::DeflateDecoder;
+use std::process::Stdio;
 
 /// Bytes that can be read by range: a file on a server, or bytes in memory.
 pub trait Source {
@@ -43,11 +45,11 @@ struct CurlFile {
 
 impl CurlFile {
     fn curl(&self, args: &[&str]) -> io::Result<Vec<u8>> {
-        let out = std::process::Command::new("curl")
+        let out = process::Command::new("curl")
             .args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "--max-time", "600"])
             .args(args)
             .arg(&self.url)
-            .stdin(std::process::Stdio::null())
+            .stdin(Stdio::null())
             .output()
             .map_err(|e| if e.kind() == io::ErrorKind::NotFound { bad("curl is not installed") } else { e })?;
         if !out.status.success() {
@@ -138,7 +140,7 @@ impl Zip {
             0 => Ok(data),
             8 => {
                 let mut out = Vec::new();
-                io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(&data[..]), &mut out)?;
+                io::Read::read_to_end(&mut DeflateDecoder::new(&data[..]), &mut out)?;
                 Ok(out)
             }
             m => Err(bad(format!("{name}: zip method {m} is not supported"))),

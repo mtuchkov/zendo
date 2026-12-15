@@ -1,24 +1,27 @@
 //! The root side of the library of documents (COMP-3, COMP-7; ADR 0008): only this module and
 //! `library_said` name the messages of the library. Each function gives one message to the library
 //! through the docs group; the ones whose answer the caller reads give it back.
-use super::*;
+use super::{App, Commands, FileOp, KeyEvent, PathBuf, Place, Refusal, Ticket, Visible, Wrap};
+use crate::core::app::{docs_calls, files, files_apply};
 use crate::core::library::{Msg, Out};
+use crate::core::{docs, shared as core_shared};
+use crate::keys::QuestionAct;
+use crate::text::shared as text_shared;
 
 /// A message of the library, through the docs group; what it tells goes to the root.
 fn send(app: &mut App, cmds: &mut Commands, msg: Msg) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Library(msg));
+    files_apply::docs_msg(app, cmds, docs::Msg::Library(msg));
 }
 
 /// A message of the library whose answer the caller reads; what the rest of the group tells goes
 /// to the root.
 pub(crate) fn ask(app: &mut App, cmds: &mut Commands, msg: Msg) -> Vec<Out> {
-    let outs =
-        crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Library(msg));
+    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Library(msg));
     let mut told = Vec::new();
     for out in outs {
         match out {
-            crate::core::docs::Out::Library(out) => told.push(out),
-            out => crate::core::app::files_apply::docs_said(app, cmds, out),
+            docs::Out::Library(out) => told.push(out),
+            out => files_apply::docs_said(app, cmds, out),
         }
     }
     told
@@ -117,12 +120,7 @@ pub(crate) fn step_note(app: &mut App, cmds: &mut Commands, d: isize) -> bool {
 }
 
 /// The document `path` is on disk with `body` (NOTE-3).
-pub(crate) fn saved(
-    app: &mut App,
-    cmds: &mut Commands,
-    path: PathBuf,
-    body: crate::text::shared::Shared,
-) {
+pub(crate) fn saved(app: &mut App, cmds: &mut Commands, path: PathBuf, body: text_shared::Shared) {
     send(app, cmds, Msg::Saved { path, body });
 }
 
@@ -178,7 +176,7 @@ pub(crate) fn branches(app: &mut App, cmds: &mut Commands, wanted: Vec<PathBuf>)
 /// A look at the disk asks about the branches of `branches` now; the library gives it the notes
 /// folder, the open document and the number of the next look.
 pub(crate) fn look(app: &mut App, cmds: &mut Commands, branches: Vec<PathBuf>) {
-    let look = crate::core::app::files::look(app, branches);
+    let look = files::look(app, branches);
     send(app, cmds, Msg::Look(Box::new(look)));
 }
 
@@ -202,7 +200,7 @@ pub(crate) fn prompt_key(
     app: &mut App,
     cmds: &mut Commands,
     key: KeyEvent,
-    act: Option<crate::keys::QuestionAct>,
+    act: Option<QuestionAct>,
 ) {
     let root = app.cfg.root.clone();
     send(app, cmds, Msg::Prompt { key, act, root });
@@ -282,7 +280,7 @@ pub(crate) fn recap_again(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn peek_hold(
     app: &mut App,
     cmds: &mut Commands,
-    other: crate::core::shared::Other,
+    other: core_shared::Other,
     doc: bool,
 ) -> Option<Ticket> {
     let said = ask(app, cmds, Msg::PeekHold { other, doc });
@@ -300,7 +298,7 @@ pub(crate) fn peek_hold(
 pub(crate) fn peek_read(
     app: &mut App,
     cmds: &mut Commands,
-    (ticket, other): (Ticket, crate::core::shared::Other),
+    (ticket, other): (Ticket, core_shared::Other),
     (doc, text): (Option<String>, Option<String>),
 ) {
     let read = Msg::PeekRead {

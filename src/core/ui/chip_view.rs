@@ -1,9 +1,11 @@
 //! The chips of the chat input on the screen, the chat tools under the input, and the chip window
 //! (CLAUDE-48 to CLAUDE-53, TOOLS-1, TOOLS-10).
-use super::*;
-use crate::core::app::ChipView;
+use super::{App, Block, Cache, Clear, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme, UnicodeWidthStr, chip_styles, delta};
+use crate::core::app::{ChipView, info, overlays};
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
 use ratatui::widgets::Padding;
+use crate::core::app::chip_keys::tools;
+use crate::text::editor;
 
 /// How much of the color of the chip the background of the chip window takes (CLAUDE-49).
 pub const CHIP_DIM: f32 = 0.3;
@@ -12,7 +14,7 @@ pub const CHIP_DIM: f32 = 0.3;
 /// the input and the chars `start..end` of it that show. A chip that the wrap cuts has a place in
 /// each of its rows.
 pub(crate) fn chip_rects(area: Rect, rows: &[(&str, usize, usize)]) -> Vec<(Rect, String)> {
-    let width = |cs: &[char]| cs.iter().map(|c| if *c == OPEN || *c == CLOSE { 1 } else { crate::text::editor::char_width(*c) }).sum::<usize>() as u16;
+    let width = |cs: &[char]| cs.iter().map(|c| if *c == OPEN || *c == CLOSE { 1 } else { editor::char_width(*c) }).sum::<usize>() as u16;
     let at = |(i, (line, start, end)): (usize, &(&str, usize, usize))| {
         let chars: Vec<char> = line.chars().collect();
         let piece = move |(a, b): (usize, usize)| {
@@ -33,9 +35,9 @@ pub(crate) fn transcript_chip_rects(chips: &[(usize, u16, u16, String)], body: R
 /// The tool `[x] open document` or `[ ] open document` under the chat input, in the color of the
 /// cursor while the cursor is on it; its place for the mouse (TOOLS-1, TOOLS-10).
 pub(crate) fn draw_doc_line(f: &mut Frame, app: &App, t: &Theme, area: Rect) -> Option<Rect> {
-    let on = crate::core::app::chip_keys::tools::doc_line(app)?;
+    let on = tools::doc_line(app)?;
     let (mark, color) = if on { ("[x]", t.acc) } else { ("[ ]", t.dim) };
-    let text = if crate::core::app::chip_keys::tools::cursor(app) == Some(0) {
+    let text = if tools::cursor(app) == Some(0) {
         vec![Span::styled(format!("{mark} open document"), Style::new().fg(t.bg).bg(t.acc).add_modifier(Modifier::BOLD))]
     } else {
         vec![Span::styled(mark, Style::new().fg(color)), Span::styled(" open document", Style::new().fg(if on { t.fg } else { t.dim }))]
@@ -54,11 +56,11 @@ const LABEL_GAP: usize = 2 + CLOSE_BUTTON.len() + 2 + 1;
 /// corner of the chat input, as wide as its longest line up to the text column, as high as its
 /// text up to the top of the transcript. None when the chat has no input or too few rows.
 pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
-    let v = crate::core::app::info::composer(app).view()?;
+    let v = info::composer(app).view()?;
     let rows = super::chat_places(app, chat).rows?;
     let (input, top) = (rows.input, rows.body.y);
     let longest = v.widest.max(fit_label(&v.label, usize::MAX).width() + CLOSE_BUTTON.width() + 3);
-    let inner = longest.min(usize::from(crate::core::app::info::column_width(app))).min(usize::from(input.right().saturating_sub(4))).max(1) as u16;
+    let inner = longest.min(usize::from(info::column_width(app))).min(usize::from(input.right().saturating_sub(4))).max(1) as u16;
     let room = input.y.saturating_sub(top);
     let h = (wrapped_rows(v, usize::from(inner), usize::from(room)) + 2).min(usize::from(room)) as u16;
     let w = inner + 4;
@@ -67,7 +69,7 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
 
 /// The chip window in the area `r` of its layer.
 pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
-    let Some(v) = crate::core::app::info::composer(app).view().filter(|_| !r.is_empty()) else { return };
+    let Some(v) = info::composer(app).view().filter(|_| !r.is_empty()) else { return };
     let close = CLOSE_BUTTON;
     let color = chip_styles(t)[v.style].bg.unwrap_or(t.acc2);
     let bg = delta::mix(t.panel, color, CHIP_DIM);
@@ -115,7 +117,7 @@ fn wrapped_rows(v: &ChipView, width: usize, most: usize) -> usize {
 /// it has no place (CLAUDE-50).
 pub(crate) fn chip_view_cells(app: &App) -> Option<(usize, usize)> {
     let lay = super::layout(app, Pass::Front);
-    let r = lay.layers.iter().find(|l| l.overlay == crate::core::app::overlays::Overlay::ChipView)?.area;
+    let r = lay.layers.iter().find(|l| l.overlay == overlays::Overlay::ChipView)?.area;
     (!r.is_empty()).then(|| (usize::from(r.width.saturating_sub(4)), usize::from(r.height.saturating_sub(2))))
 }
 

@@ -1,4 +1,4 @@
-use super::*;
+use super::{ACTIONS, DEFAULT_KEYMAP, Group, Key, KeyCode, KeyConfig, KeyEvent, KeyModifiers, KeySeq, Keymap, Pane};
 
 fn ev(code: KeyCode, m: KeyModifiers) -> KeyEvent {
     KeyEvent::new(code, m)

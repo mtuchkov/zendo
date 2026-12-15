@@ -15,6 +15,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::{env, fs};
+use zendo::runtime::test_folder;
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/baseline-check.sh");
 
@@ -56,8 +58,8 @@ fn git(dir: &Path, args: &[&str]) -> String {
 
 fn write(dir: &Path, rel: &str, text: &str) {
     let path = dir.join(rel);
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
 }
 
 /// A repository of its own whose first commit, the base, has three baselines and the tests that
@@ -68,12 +70,12 @@ fn repo(name: &str) -> PathBuf {
 
 /// A repository as `repo` makes it, whose base also has the files `extra`.
 fn repo_with(name: &str, extra: &[(&str, &str)]) -> PathBuf {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+    let dir = test_folder::own(env::temp_dir().join(format!(
         "zendo-baseline-check-{name}-{}",
-        zendo::runtime::test_folder::tag()
+        test_folder::tag()
     )));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
     write(&dir, "tests/graph-baseline.toml", GRAPH);
     write(&dir, "tests/core-baseline.toml", CORE);
@@ -409,7 +411,7 @@ fn a_line_of_another_baseline_that_the_check_cannot_read_fails() {
 
 /// The files of `tests/` that hold `baseline` in their name, without the code of the tests.
 fn baseline_files(dir: &Path, root: &Path, found: &mut Vec<String>) {
-    for entry in std::fs::read_dir(dir).unwrap() {
+    for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if path.is_dir() {
@@ -932,7 +934,7 @@ fn an_approval_is_a_line_or_an_item_of_a_list_outside_code() {
         .output()
         .unwrap();
     passes(&out);
-    let shown = std::fs::read_to_string(&summary).unwrap();
+    let shown = fs::read_to_string(&summary).unwrap();
     assert!(shown.contains("`tea_b_kept.x::Msg::Paste`"), "{shown}");
 }
 

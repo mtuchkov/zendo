@@ -2,17 +2,22 @@
 //! `F5` and `[>]` terminals, with `/bin/sh` as the shell.
 
 use crate::common;
-use common::*;
+use common::{ctrl, draw, key, repo, status_bar, typ};
+use common::waits::tick_until_told;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::time::Duration;
-use zendo::core::app::{Focus, Item, SESSIONS, session_key};
+use std::time::{Duration, Instant};
+use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
+use std::{fs, process};
+use std::path::{Path, PathBuf};
+use zendo::procs;
+use zendo::core::{agent, app, transcript};
 
 /// An app with `/bin/sh` for the terminals and the chat open on agent session 1.
-fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
+fn app_with_shell(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(app::Config { programs: app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
     (root, a)
 }
@@ -20,14 +25,14 @@ fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
 /// An answer of the agent with one ` ```sh ` block, and the cursor of the transcript in that block.
 /// `End` takes the answer into a transcript that already has the keys (PANES-51, PANES-54).
 fn answer(a: &mut App, command: &str) {
-    a.transcript(zendo::core::transcript::Msg::Item { key: session_key(0), item: Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")), now: std::time::Instant::now() });
+    a.transcript(transcript::Msg::Item { key: session_key(0), item: Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")), now: Instant::now() });
     a.focus_on(Focus::Claude);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(true)));
+    a.agent_msg(agent::Msg::View(ViewMsg::Focus(true)));
     draw(a, 120, 40);
     key(a, KeyCode::End);
     draw(a, 120, 40);
     let row = a.agent.view().rows(a.agent.threads()).blocks_in(0..usize::MAX).last().expect("a shell block").0 + 1;
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Place { row, col: 0 }));
+    a.agent_msg(agent::Msg::View(ViewMsg::Place { row, col: 0 }));
 }
 
 fn f5(a: &mut App, alt: bool) {
@@ -58,9 +63,9 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
     tick_until_told(a, what, done, |a| (0..10).map(|n| a.terminal_text(n)).collect::<String>());
 }
 
-fn done(root: &std::path::Path, a: &mut App) {
+fn done(root: &Path, a: &mut App) {
     a.stop_all();
-    let _ = std::fs::remove_dir_all(root);
+    let _ = fs::remove_dir_all(root);
 }
 
 // TERM-1, TERM-2, TERM-5, TERM-12: F5 puts the block into the shell of the F5 terminal and does not
@@ -74,11 +79,11 @@ async fn f5_puts_the_block_into_the_shell_and_does_not_run_it() {
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal shows in the chat pane");
     wait(&mut a, "the block shows in the shell", |a| a.terminal_text(shell(0)).contains("echo ran >> ran"));
     let pid = a.agent.cli().pid(shell(0)).unwrap();
-    let ppid = zendo::procs::list().into_iter().find(|p| p.pid == pid).map(|p| p.ppid);
-    assert_eq!(ppid, Some(std::process::id()), "zendo itself runs the shell, no multiplexer");
+    let ppid = procs::list().into_iter().find(|p| p.pid == pid).map(|p| p.ppid);
+    assert_eq!(ppid, Some(process::id()), "zendo itself runs the shell, no multiplexer");
     a.term_write(shell(0), b" typed");
     key(&mut a, KeyCode::Enter);
-    let ran = || std::fs::read_to_string(root.join("ran")).unwrap_or_default();
+    let ran = || fs::read_to_string(root.join("ran")).unwrap_or_default();
     wait(&mut a, "enter runs the line of the shell", |_| ran().ends_with('\n'));
     assert_eq!(ran(), "ran typed\n", "F5 does not run the command: the block was on the line when the user typed");
     done(&root, &mut a);
@@ -168,7 +173,7 @@ async fn play_button_and_terminal_buttons() {
     assert!(f5_row == f10 + 2 && screen[f5_row].trim_end().ends_with("F5"), "F5 at the top of the right edge:\n{}", screen.join("\n"));
     assert!(!screen[..f5_row].iter().any(|l| l.trim_end().ends_with("────")), "no line above it:\n{}", screen.join("\n"));
     a.focus_on(Focus::Note);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(false)));
+    a.agent_msg(agent::Msg::View(ViewMsg::Focus(false)));
     f5(&mut a, false);
     assert_eq!(a.agent.cli().pane(), Some(SESSIONS), "F5 elsewhere shows the F5 terminal");
     // A command that runs until its input ends: the stop at the end of the test.
@@ -279,11 +284,11 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     ctrl(&mut a, 'o');
     assert_eq!(a.agent.cli().view(), Some(shell(0)));
     alt(&mut a, '/');
-    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "the find panel is open");
+    assert!(a.overlays.has(overlays::Overlay::Find), "the find panel is open");
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains(" FIND "), "the panel is on the screen:\n{screen}");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.docs.writer().mode(), a.agent.cli().view()), (zendo::core::app::Mode::Read, Some(shell(0))), "back on the full screen");
+    assert_eq!((a.docs.writer().mode(), a.agent.cli().view()), (Mode::Read, Some(shell(0))), "back on the full screen");
     done(&root, &mut a);
 }
 
@@ -299,7 +304,7 @@ async fn slash_goes_to_a_full_screen_session() {
     wait(&mut a, "the prompt of the shell", |a| a.terminal_text(shell(0)).contains('$'));
     typ(&mut a, "echo a/b");
     key(&mut a, KeyCode::Enter);
-    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "the panel does not open");
+    assert!(!a.overlays.has(overlays::Overlay::Find), "the panel does not open");
     wait(&mut a, "the shell prints a/b", |a| a.terminal_text(shell(0)).lines().any(|l| l.trim_end() == "a/b"));
     done(&root, &mut a);
 }

@@ -2,6 +2,9 @@
 //! of the shell, and the time from `enter` to a free quiet terminal, which ends a command also when
 //! the marks of the shell are not complete.
 use std::time::{Duration, Instant};
+use std::{mem, str};
+use std::iter::Peekable;
+use std::str::Chars;
 
 /// The lines of the output that a result keeps, from the end (TERM-32).
 pub const KEEP: usize = 500;
@@ -46,7 +49,7 @@ pub struct Recorder {
     /// The start of a mark that the next bytes complete.
     carry: Vec<u8>,
     /// The command line at the last `enter`, and its time.
-    entered: Option<(String, std::time::Instant)>,
+    entered: Option<(String, Instant)>,
     /// The moment that the terminal became free while a command waits (TERM-27).
     free_since: Option<Instant>,
     last: Option<Output>,
@@ -59,7 +62,7 @@ const FREE_QUIET: Duration = Duration::from_millis(300);
 impl Recorder {
     /// The bytes of the shell, in the order that it prints them.
     pub fn feed(&mut self, bytes: &[u8]) {
-        let mut data = std::mem::take(&mut self.carry);
+        let mut data = mem::take(&mut self.carry);
         data.extend_from_slice(bytes);
         let mut rest = &data[..];
         while let Some(at) = find(rest, MARK) {
@@ -137,7 +140,7 @@ impl Recorder {
     }
 
     /// The time of the `enter` of a command that did not end yet.
-    pub fn waits_since(&self) -> Option<std::time::Instant> {
+    pub fn waits_since(&self) -> Option<Instant> {
         self.entered.as_ref().map(|(_, t)| *t).filter(|_| self.waits())
     }
 
@@ -163,7 +166,7 @@ impl Recorder {
         self.marks = true;
         let mut parts = body.split(|b| *b == b';');
         let (kind, running) = (parts.next().unwrap_or_default(), self.phase == Phase::Output);
-        let mut code = || parts.next().and_then(|c| std::str::from_utf8(c).ok()).and_then(|c| c.trim().parse().ok());
+        let mut code = || parts.next().and_then(|c| str::from_utf8(c).ok()).and_then(|c| c.trim().parse().ok());
         match kind {
             b"A" | b"B" if running => self.finish(None, kind == b"B"),
             b"C" if running && self.c_now => {}
@@ -182,7 +185,7 @@ impl Recorder {
 
     /// A D mark after the free quiet terminal ended the command gives it the exit code (TERM-75).
     fn late_code(&mut self, code: Option<i32>) {
-        if let Some(last) = self.last.as_mut().filter(|_| std::mem::take(&mut self.late_exit)) {
+        if let Some(last) = self.last.as_mut().filter(|_| mem::take(&mut self.late_exit)) {
             last.exit = Some(code.unwrap_or(0));
         }
     }
@@ -264,7 +267,7 @@ pub fn plain(bytes: &[u8]) -> String {
 }
 
 /// Skip the rest of an escape sequence: CSI, OSC and the other ones.
-fn skip_escape(chars: &mut std::iter::Peekable<std::str::Chars>) {
+fn skip_escape(chars: &mut Peekable<Chars>) {
     match chars.next() {
         Some('[') => {
             for c in chars.by_ref() {

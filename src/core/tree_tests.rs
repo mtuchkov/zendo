@@ -1,8 +1,16 @@
 //! The file tree alone, with no other component (COMP-4).
-use super::*;
+use super::{Cmd, FileTree, FilterKey, Msg, News, Note, Open, Out, PathBuf, Picked};
 use crate::docs::tree::View;
+use crate::docs::{disk, structure, tree};
+use crate::keys::{ListAct, PaneAct, TreeAct};
+use crate::repo::tests;
+use crate::text::field::Typed;
+use crate::{keys, test_folder};
+use ratatui::crossterm::event;
+use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+use std::{env, fs};
 
 /// A message of the tree, at the time of now.
 fn up(f: &mut FileTree, msg: Msg) -> Vec<Out> {
@@ -21,11 +29,11 @@ fn the_tree_changes_by_its_messages() {
         matches!(&up(&mut f, Msg::NextView)[..], [Out::View(name)] if *name != View::Notes.name())
     );
     assert!(
-        up(&mut f, Msg::Key(crate::keys::TreeAct::Down)).is_empty(),
+        up(&mut f, Msg::Key(TreeAct::Down)).is_empty(),
         "a move in the tree"
     );
     assert!(matches!(
-        &up(&mut f, Msg::Key(crate::keys::TreeAct::Close))[..],
+        &up(&mut f, Msg::Key(TreeAct::Close))[..],
         [Out::Unused]
     ));
     assert!(up(&mut f, Msg::Activate).is_empty(), "no row");
@@ -35,7 +43,7 @@ fn the_tree_changes_by_its_messages() {
 #[test]
 fn the_name_filter_closes_by_its_message() {
     let mut f = FileTree::default();
-    up(&mut f, Msg::Key(crate::keys::TreeAct::Search));
+    up(&mut f, Msg::Key(TreeAct::Search));
     assert!(f.tree.find.is_some());
     up(&mut f, Msg::CloseFilter);
     assert!(f.tree.find.is_none());
@@ -63,7 +71,7 @@ fn a_new_base_asks_for_its_scan_at_once() {
             name: "refs/heads/topic".into(),
         },
     );
-    let want = crate::docs::tree::Want::Changes {
+    let want = tree::Want::Changes {
         worktree: ".worktrees/1".into(),
         base: Some("refs/heads/topic".into()),
     };
@@ -78,15 +86,14 @@ fn a_new_base_asks_for_its_scan_at_once() {
 /// A repository with two notes in `docs/`, scanned in the text view; an earlier run of the test
 /// leaves nothing.
 fn repo(name: &str) -> (PathBuf, FileTree) {
-    let root = crate::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-tree-msg-{name}-{}",
-        crate::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    crate::repo::tests::make_repo(&root);
-    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-tree-msg-{name}-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs")).unwrap();
+    tests::make_repo(&root);
+    fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    fs::write(root.join("docs/b.md"), "# B\n").unwrap();
     let mut f = FileTree::default();
     f.set_view(View::Text);
     f.scan_wait(&root, None, None);
@@ -100,9 +107,9 @@ fn a_key_on_the_selected_file_tells_the_file() {
     let (root, mut f) = repo("keys");
     up(&mut f, Msg::Reveal("docs/a.md".into()));
     for (key, what) in [
-        (crate::keys::TreeAct::Delete, 'd'),
-        (crate::keys::TreeAct::Rename, 'r'),
-        (crate::keys::TreeAct::Move, 'm'),
+        (TreeAct::Delete, 'd'),
+        (TreeAct::Rename, 'r'),
+        (TreeAct::Move, 'm'),
     ] {
         assert!(
             matches!(&up(&mut f, Msg::Key(key))[..], [Out::File { rel: Some(rel), what: said }] if rel == Path::new("docs/a.md") && *said == what),
@@ -110,25 +117,25 @@ fn a_key_on_the_selected_file_tells_the_file() {
         );
     }
     assert!(
-        matches!(&up(&mut f, Msg::Key(crate::keys::TreeAct::AddToChat))[..], [Out::Attach(Some(rel))] if rel == Path::new("docs/a.md"))
+        matches!(&up(&mut f, Msg::Key(TreeAct::AddToChat))[..], [Out::Attach(Some(rel))] if rel == Path::new("docs/a.md"))
     );
     assert!(
-        up(&mut f, Msg::Key(crate::keys::TreeAct::NewNote)).is_empty(),
+        up(&mut f, Msg::Key(TreeAct::NewNote)).is_empty(),
         "no note outside the Notes view"
     );
     up(&mut f, Msg::PickView(View::Notes));
     assert!(matches!(
-        &up(&mut f, Msg::Key(crate::keys::TreeAct::NewNote))[..],
+        &up(&mut f, Msg::Key(TreeAct::NewNote))[..],
         [Out::NewNote]
     ));
     assert!(
         matches!(
-            &up(&mut f, Msg::Key(crate::keys::TreeAct::AddToChat))[..],
+            &up(&mut f, Msg::Key(TreeAct::AddToChat))[..],
             [Out::Attach(None)]
         ),
         "no file selected"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // COMP-4, FILES-86: the button of a move selects the place that it leads to and opens its file;
@@ -149,7 +156,7 @@ fn the_button_of_a_move_selects_its_place_and_opens_it() {
         Some(Path::new("docs/a.md")),
         "its row is selected"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // COMP-4, FILES-29, FILES-93, FILES-100: the recap reads the changes of the worktree that a
@@ -218,7 +225,7 @@ fn the_tree_tells_its_moves_and_whether_it_is_stale() {
     assert!(matches!(&up(&mut f, Msg::Stale)[..], [Out::Stale]));
     let (root, mut f) = repo("stale");
     assert!(up(&mut f, Msg::Stale).is_empty(), "a filled tree");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // VIEW-1, COMP-2, FILES-11, FILES-74, FILES-82: the view gives what the screen draws as data: the rows, the
@@ -254,26 +261,23 @@ fn the_view_gives_what_the_screen_draws() {
         "the main checkout has no worktree view (FILES-82)"
     );
     // MSG-3: the hint of the strip shows 2.5 s from the time that came with the message.
-    let now = Instant::now() + std::time::Duration::from_secs(60);
+    let now = Instant::now() + Duration::from_secs(60);
     f.update(Msg::NextView, now);
-    up(&mut f, Msg::Key(crate::keys::TreeAct::Search));
+    up(&mut f, Msg::Key(TreeAct::Search));
     let view = f.view();
     assert!(view.filter.is_some_and(|q| q.is_empty()));
-    assert_eq!(
-        view.hint_until,
-        Some(now + std::time::Duration::from_millis(2500))
-    );
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(view.hint_until, Some(now + Duration::from_millis(2500)));
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The key of `code`, with no modifier.
-fn key(code: ratatui::crossterm::event::KeyCode) -> ratatui::crossterm::event::KeyEvent {
-    ratatui::crossterm::event::KeyEvent::new(code, ratatui::crossterm::event::KeyModifiers::NONE)
+fn key(code: event::KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::NONE)
 }
 
 /// The action of a key in its pane of the default keymap.
-fn action_of<A: crate::keys::PaneAct>(k: ratatui::crossterm::event::KeyEvent) -> Option<A> {
-    crate::keys::Keymap::defaults().get(&k)
+fn action_of<A: PaneAct>(k: KeyEvent) -> Option<A> {
+    keys::Keymap::defaults().get(&k)
 }
 
 /// The open document `rel` of the repository `root`.
@@ -294,21 +298,17 @@ fn the_tree_moves_and_filters_alone() {
     let (root, mut f) = repo("moves");
     f.reveal(Path::new("docs/a.md"));
     let at = f.tree.sel;
-    assert!(f.key_tree(crate::keys::TreeAct::of("down").unwrap()) && f.tree.sel == at + 1);
+    assert!(f.key_tree(TreeAct::of("down").unwrap()) && f.tree.sel == at + 1);
     assert!(
-        f.key_tree(crate::keys::TreeAct::of("up").unwrap())
-            && f.key_tree(crate::keys::TreeAct::of("top").unwrap())
+        f.key_tree(TreeAct::of("up").unwrap())
+            && f.key_tree(TreeAct::of("top").unwrap())
             && f.tree.sel == 0
     );
     assert!(
-        !f.key_tree(crate::keys::TreeAct::of("delete").unwrap())
-            && !f.key_tree(crate::keys::TreeAct::of("open").unwrap()),
+        !f.key_tree(TreeAct::of("delete").unwrap()) && !f.key_tree(TreeAct::of("open").unwrap()),
         "the parent does these"
     );
-    assert!(
-        f.key_tree(crate::keys::TreeAct::of("search").unwrap())
-            && f.tree.find.as_deref() == Some("")
-    );
+    assert!(f.key_tree(TreeAct::of("search").unwrap()) && f.tree.find.as_deref() == Some(""));
     for c in "b.md".chars() {
         let typed = up(
             &mut f,
@@ -318,13 +318,13 @@ fn the_tree_moves_and_filters_alone() {
             },
         );
         assert!(
-            matches!(&typed[..], [Out::Typed(crate::text::field::Typed::Changed)]),
+            matches!(&typed[..], [Out::Typed(Typed::Changed)]),
             "{typed:?}"
         );
     }
     assert_eq!(f.tree.find.as_deref(), Some("b.md"));
     assert!(
-        matches!(f.key_filter(key(KeyCode::Enter), action_of::<crate::keys::ListAct>(key(KeyCode::Enter))), FilterKey::Open(rel) if rel == Path::new("docs/b.md"))
+        matches!(f.key_filter(key(KeyCode::Enter), action_of::<ListAct>(key(KeyCode::Enter))), FilterKey::Open(rel) if rel == Path::new("docs/b.md"))
     );
     assert!(
         f.tree.find.is_none() && up(&mut f, Msg::FilterPaste("x".into())).is_empty(),
@@ -332,7 +332,7 @@ fn the_tree_moves_and_filters_alone() {
     );
     f.reveal(Path::new("docs/b.md"));
     assert_eq!(f.activate(), Picked::File("docs/b.md".into()));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // ADR 0008, FILES-89, FILES-90: the tree scans and fits by its messages: the wheel scrolls the
@@ -376,7 +376,7 @@ fn the_tree_scans_and_fits_alone() {
         (0, 0),
         "the next view starts from its first row"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-58: while the tree shows, it opens the folders above the open document and selects it:
@@ -425,7 +425,7 @@ fn the_tree_follows_the_open_document() {
         Some(PathBuf::from("docs/a.md")),
         "its row is the row of the open document"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// A message of the tree with the open document `open`.
@@ -441,9 +441,9 @@ fn up_open(f: &mut FileTree, msg: Msg, open: Open) -> Vec<Out> {
 #[test]
 fn the_first_view_is_the_structure_when_there_are_main_materials() {
     let (root, mut f) = repo("first-view");
-    let file = root.join(crate::docs::structure::FILE);
+    let file = root.join(structure::FILE);
     let load = |f: &mut FileTree, saved: &str| {
-        let news = News::Structure(Box::new(crate::docs::disk::load_structure(&root)));
+        let news = News::Structure(Box::new(disk::load_structure(&root)));
         let said = up(f, Msg::News(news));
         up(
             f,
@@ -454,13 +454,13 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
         );
         said
     };
-    std::fs::write(&file, "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\n").unwrap();
+    fs::write(&file, "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\n").unwrap();
     assert!(
         matches!(&load(&mut f, "")[..], [Out::Structure(read), Out::Structured] if matches!(read.structure, Some(Ok(_)))),
         "the library keeps it too"
     );
     assert!(f.tree.view == View::Docs, "no main materials: docs first");
-    std::fs::write(
+    fs::write(
         &file,
         "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n",
     )
@@ -475,7 +475,7 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
         Some(("PROJECT", 1)),
         "the head names the project"
     );
-    std::fs::write(
+    fs::write(
         &file,
         "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n[[entry\n",
     )
@@ -485,13 +485,13 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
         f.tree.structure.is_some() && f.tree.view == View::Structure,
         "a structure that does not parse leaves the one that the tree has"
     );
-    std::fs::remove_file(&file).unwrap();
+    fs::remove_file(&file).unwrap();
     load(&mut f, "structure");
     assert!(
         f.tree.view == View::Docs,
         "a saved structure view without main materials gives docs"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // COMP-6, ADR 0009: the tree asks the runtime with its commands: a scan, and the read of
@@ -545,7 +545,7 @@ fn the_tree_takes_what_the_library_gives() {
         .view()
         .rows
         .iter()
-        .map(|r| (r.name.clone(), r.kind == crate::docs::tree::Kind::Head))
+        .map(|r| (r.name.clone(), r.kind == tree::Kind::Head))
         .collect();
     let want = [
         ("TODAY", true),
@@ -590,5 +590,5 @@ fn the_view_gives_the_folder_of_the_selection() {
     assert_eq!(f.view().rows[0].rel, Path::new("docs"));
     assert_eq!(f.view().folder, "docs/", "a folder is its own folder");
     assert_eq!(FileTree::default().view().folder, "", "no row: the root");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

@@ -1,6 +1,6 @@
 //! The questions of the agent: a form of ACP elicitation as questions with choices, and the picks of
 //! the user as the content of the form (docs/zendo/activity.md: ACT-4).
-use super::*;
+use super::{Event, Ordering, Shared};
 use agent_client_protocol::v1::schema::{
     CreateElicitationRequest, CreateElicitationResponse, ElicitationAcceptAction, ElicitationAction, ElicitationContentValue, ElicitationMode,
     ElicitationPropertySchema, ElicitationSchema, ElicitationScope, EnumOption, MultiSelectItems,

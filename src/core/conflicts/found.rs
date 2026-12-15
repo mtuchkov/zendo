@@ -1,6 +1,9 @@
 //! What the runtime found at a file and its backup, or did with them: the two files, a choice
 //! on the disk, a failure (WRITE-23, WRITE-27, WRITE-29, S74-1, S74-14).
-use super::*;
+use super::{
+    BaseHash, Cmd, Conflicts, Found, Out, PathBuf, Side, Versions, lost, name, no_text_failure,
+};
+use std::mem;
 
 impl Conflicts {
     pub(super) fn found(&mut self, path: PathBuf, found: Found) -> Vec<Out> {
@@ -115,7 +118,7 @@ impl Conflicts {
             return Vec::new();
         };
         waiting.later = false;
-        if std::mem::take(&mut waiting.failed) {
+        if mem::take(&mut waiting.failed) {
             // The keep goes again with a later text: that text is the text of zendo (S74-21).
             waiting.kept = Some(BaseHash::of(&text));
             return vec![Out::Ask(Cmd::Keep { path, text })];

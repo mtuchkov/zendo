@@ -1,12 +1,14 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
+use crate::core::{board_link, side_chats};
+
 /// A command of a child of the agent group. The root wraps it in one variant of its `Cmd`, and
 /// the runtime answers with the message of the child in the message of the group, so it does not
 /// know where the child is in the tree.
 #[derive(Clone, Debug)]
 pub enum Cmd {
     /// A command of the message board for the journal (BOARD, ADR 0021).
-    Board(crate::core::board_link::Cmd),
+    Board(board_link::Cmd),
     /// A question of the side chats about the checkouts of the forks (FORK-7, FORK-10, FORK-19).
-    Forks(crate::core::side_chats::Cmd),
+    Forks(side_chats::Cmd),
 }

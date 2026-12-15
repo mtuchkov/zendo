@@ -1,6 +1,7 @@
 //! The words of the question of a backup that waits, and the changes of the backup that the file
 //! loses (WRITE-20).
 use super::{Version, Waiting};
+use std::path::Path;
 
 /// The words of the question of the backup of `name`.
 pub(super) fn question(name: &str, waiting: &Waiting) -> String {
@@ -122,7 +123,7 @@ pub(super) fn no_text_failure(name: &str) -> String {
 }
 
 /// The name of a file for a message (FAIL-6).
-pub(super) fn name(path: &std::path::Path) -> String {
+pub(super) fn name(path: &Path) -> String {
     path.file_name()
         .unwrap_or_default()
         .to_string_lossy()

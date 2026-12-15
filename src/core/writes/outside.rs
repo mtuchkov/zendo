@@ -1,7 +1,9 @@
 //! The changes of a file from outside while its write waits, and the backups that hold its writes
 //! for the choice of the user (WRITE-10, WRITE-18, WRITE-26).
 use super::{Out, Waiting, Writes};
+use crate::text::merge3;
 use crate::text::shared::Shared;
+use std::mem;
 use std::path::{Path, PathBuf};
 
 impl Writes {
@@ -17,7 +19,7 @@ impl Writes {
         let waiting = self.waiting.get_mut(path).filter(|_| !held)?;
         // An answer that is no failure: the last one of the path did not fail.
         waiting.last_failed = false;
-        let told = match std::mem::take(&mut waiting.unknown) {
+        let told = match mem::take(&mut waiting.unknown) {
             true if waiting.latest == disk => Ok(disk.to_string()),
             true => Err(waiting.latest.to_string()),
             false if waiting.disk.as_deref() == Some(disk) => {
@@ -26,7 +28,7 @@ impl Writes {
             }
             false => {
                 let base = waiting.disk.as_deref().unwrap_or("");
-                crate::text::merge3::merge3(base, &waiting.latest, disk)
+                merge3::merge3(base, &waiting.latest, disk)
                     .ok_or_else(|| waiting.latest.to_string())
             }
         };

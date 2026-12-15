@@ -1,21 +1,26 @@
 //! The root side of the backups that wait (WRITE-23): the answers of the runtime and the looks of
 //! the disk go to the docs group, and the question of a backup takes the keys of `[question]`
 //! while it shows.
-use super::*;
+use super::{App, Cmd, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
+use crate::agent::api;
+use crate::core::app::{files, files_apply, info, write_large};
 use crate::core::conflicts::{Found, Msg as ConflictsMsg, Side};
+use crate::core::{docs, status, ui, writes};
+use crate::docs::disk;
+use std::collections::BTreeMap;
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Conflicts(msg));
+    files_apply::docs_msg(app, cmds, docs::Msg::Conflicts(msg));
 }
 
 /// What the runtime found at the file `path` and its backup, or did with them.
 pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
     let failed = matches!(found, Found::Failed(_));
-    let news = crate::core::docs::News::Backup {
+    let news = docs::News::Backup {
         path: path.clone(),
         found,
     };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::News(news));
+    files_apply::docs_msg(app, cmds, docs::Msg::News(news));
     // A keep that fails after the quit stayed for its text: the message keeps the words of the
     // quit (WRITE-7, S74-26).
     if failed
@@ -24,9 +29,7 @@ pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, fo
         && app.docs.texts_in_no_file().contains(&path)
     {
         app.status.update(
-            crate::core::status::Msg::Append(
-                "zendo stays open: quit again to leave without it".into(),
-            ),
+            status::Msg::Append("zendo stays open: quit again to leave without it".into()),
             app.now.instant,
         );
     }
@@ -36,7 +39,7 @@ pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, fo
 pub(crate) fn backups_seen(
     app: &mut App,
     cmds: &mut Commands,
-    backups: std::collections::BTreeMap<PathBuf, crate::docs::disk::Stamp>,
+    backups: BTreeMap<PathBuf, disk::Stamp>,
 ) {
     conflicts_msg(app, cmds, ConflictsMsg::Seen(backups));
 }
@@ -72,14 +75,14 @@ pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 /// The list of the changes of the question moves by `by` rows, within the rows that it has on
 /// the screen (WRITE-20, S77-1).
 pub(crate) fn scroll_conflict(app: &mut App, cmds: &mut Commands, by: isize) {
-    let room = crate::core::ui::conflict_list_room(app);
+    let room = ui::conflict_list_room(app);
     conflicts_msg(app, cmds, ConflictsMsg::Scroll { by, room });
 }
 
 /// The list of the changes of the question moves by a page, `up` or down, within the rows that it
 /// has on the screen (S77-3, S77-9).
 fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
-    let room = crate::core::ui::conflict_list_room(app);
+    let room = ui::conflict_list_room(app);
     conflicts_msg(app, cmds, ConflictsMsg::Page { up, room });
 }
 
@@ -140,7 +143,7 @@ fn explain(app: &mut App, cmds: &mut Commands) {
         (false, true) => Light::Checking,
         (false, false) => Light::Missing,
     };
-    let agent = crate::core::app::info::names(app).agent;
+    let agent = info::names(app).agent;
     conflicts_msg(app, cmds, ConflictsMsg::Explain { light, agent });
 }
 
@@ -150,7 +153,7 @@ pub(crate) fn ask_light(app: &App, cmds: &mut Commands, ticket: u64, prompt: Str
     if let Some(api) = app.agent.link().api().cloned() {
         cmds.push(Cmd::AskApi {
             api,
-            question: crate::agent::api::Question::Lost(ticket),
+            question: api::Question::Lost(ticket),
             prompt,
             image: None,
         });
@@ -198,7 +201,7 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned();
-    crate::core::app::info::flash(
+    info::flash(
         app,
         format!("{name}: {name}~~ waits for the choice of the version that stays: choose it first"),
     );
@@ -210,11 +213,11 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
 /// again (S76-12). A text of zendo that waits for the choice of a version and that no file holds
 /// keeps zendo open once, with a message; the second quit leaves (WRITE-7, S74-20, S74-6).
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
-    if !crate::core::app::write_large::quit(app, cmds) {
+    if !write_large::quit(app, cmds) {
         return;
     }
     if app.docs.writer().mode() == Mode::Write {
-        crate::core::app::files::save(app, cmds);
+        files::save(app, cmds);
     }
     // A text whose write failed gets one more try; a deleted document has none (WRITE-7, S76-12,
     // S76-16).
@@ -226,7 +229,7 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
         .collect();
     unsaved
         .into_iter()
-        .for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
+        .for_each(|(path, text)| files::write_doc(app, cmds, path, text));
     // Each such text is named (B4B-94).
     let lost: Vec<PathBuf> = app
         .docs
@@ -245,13 +248,9 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
             })
             .collect();
         lost.into_iter().for_each(|path| {
-            crate::core::app::files_apply::docs_msg(
-                app,
-                cmds,
-                crate::core::docs::Msg::Writes(crate::core::writes::Msg::ExitStopped(path)),
-            )
+            files_apply::docs_msg(app, cmds, docs::Msg::Writes(writes::Msg::ExitStopped(path)))
         });
-        return crate::core::app::info::flash(
+        return info::flash(
             app,
             format!(
                 "{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it",

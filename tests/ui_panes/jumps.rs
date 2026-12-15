@@ -1,15 +1,18 @@
 //! Jumps inside a document (docs/zendo/panes/jumps.md): a link to a place of the open document
 //! moves the cursor there, and a back button at that line, or `alt-left`, leads back.
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::agent;
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
-use zendo::core::app::{Focus, Mode, ViewMsg};
+use zendo::core::app::{Focus, Mode, ViewMsg, fit, float, note_tabs};
 use zendo::core::editor::Msg as EditorMsg;
+use zendo::core::{app as core_app, editor};
 use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -65,10 +68,9 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text
-        [a.docs.writer().view().row()]
-    .trim()
-    .to_string()
+    fit::shown(a, editor::Pass::Front).text[a.docs.writer().view().row()]
+        .trim()
+        .to_string()
 }
 
 /// The place of `↩` on the screen and the text of its row.
@@ -107,7 +109,7 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
             .ends_with("docs/a.md")
     );
     assert_eq!(
-        zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()),
+        note_tabs::tabs(&a).map(|t| t.docs().len()),
         Some(1),
         "no new tab"
     );
@@ -121,7 +123,7 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
         cursor_row(&mut a)
     );
     assert!(button(&mut a).is_none(), "the button goes away");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // JUMP-4: jumps go back one at a time with `alt-left`.
@@ -141,7 +143,7 @@ async fn jumps_go_back_one_at_a_time() {
         cursor_row(&mut a).contains("see the assignment"),
         "no more jumps"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // JUMP-3, HIST-2: a heading of another document opens in its tab at the heading, a move of the
@@ -171,7 +173,7 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
             .said
             .is_some_and(|f| f.contains("#nothing is not found"))
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The place of `↩` on a screen of `w` columns, and the column where the note pane starts.
@@ -218,7 +220,7 @@ async fn the_button_stays_in_the_note_pane() {
         last_jump(&a).is_some(),
         "a click on the tree does not go back"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // JUMP-1, JUMP-3: `ctrl-enter` in write mode jumps to the heading in the text as it is now, also
@@ -235,14 +237,14 @@ async fn a_jump_from_write_mode_finds_the_heading_of_the_new_text() {
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     a.tick();
     assert_eq!(cursor_row(&mut a), "Assignment");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // JUMP-1: a line past the end jumps to the last line, and the button stands there.
 #[tokio::test]
 async fn a_jump_past_the_end_has_its_button_at_the_last_line() {
     let root = scratch("past-end");
-    std::fs::write(
+    fs::write(
         root.join("docs/c.md"),
         "# C\n\nsee docs/c.md:999 here\n\nlast words\n",
     )
@@ -252,7 +254,7 @@ async fn a_jump_past_the_end_has_its_button_at_the_last_line() {
     assert_eq!(cursor_row(&mut a), "last words");
     let (_, row) = button(&mut a).expect("the button");
     assert!(row.contains("last words"), "{row}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // JUMP-1: the float of a new note has no jumps.
@@ -260,7 +262,7 @@ async fn a_jump_past_the_end_has_its_button_at_the_last_line() {
 async fn the_float_has_no_jumps() {
     let root = scratch("float");
     let mut a = on(&root, "docs/a.md");
-    a.step(zendo::core::app::float::open_float);
+    a.step(float::open_float);
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
     let row = a.docs.writer().editor().row;
     a.editor(EditorMsg::Cursor { row, col: 6 });
@@ -275,7 +277,7 @@ async fn the_float_has_no_jumps() {
             .is_some_and(|f| f.contains("not from the float")),
         "LINK-13: it says so"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // JUMP-2, JUMP-7: beside the tree and the chat, a click on the button goes back.
@@ -291,20 +293,20 @@ async fn the_button_works_beside_the_tree_and_the_chat() {
     assert!(x > note_x(&a), "{x}, {}", note_x(&a));
     click_at(&mut a, (x, y), KeyModifiers::NONE);
     assert!(last_jump(&a).is_none(), "the click went back");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-2: a link to the open document without a line keeps write mode and the cursor.
 #[tokio::test]
 async fn a_link_to_the_open_document_keeps_write_mode() {
     let root = scratch("self");
-    std::fs::write(root.join("docs/c.md"), "# C\n\nsee docs/c.md here\n").unwrap();
+    fs::write(root.join("docs/c.md"), "# C\n\nsee docs/c.md here\n").unwrap();
     let mut a = on(&root, "docs/c.md");
     key(&mut a, KeyCode::Char('i'));
     a.editor(EditorMsg::Cursor { row: 2, col: 6 });
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     assert_eq!(a.docs.writer().mode(), Mode::Write);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // LINK-2: `enter` in the transcript on a link to the open document gives the note the keys.
@@ -313,8 +315,8 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     let root = scratch("self-transcript");
     let mut a = on(&root, "docs/a.md");
     a.open_panel();
-    a.on_agent(zendo::agent::Event::Text {
-        key: zendo::core::app::session_key(0),
+    a.on_agent(agent::Event::Text {
+        key: core_app::session_key(0),
         text: "see docs/a.md please".into(),
     });
     a.tick();
@@ -330,5 +332,5 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     a.agent_msg(AgentMsg::View(ViewMsg::Place { row, col }));
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.focus, Focus::Note);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

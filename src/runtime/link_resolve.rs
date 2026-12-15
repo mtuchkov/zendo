@@ -4,7 +4,12 @@
 use crate::core::link_open::Opening;
 use crate::docs::link_find::Bases;
 use crate::text::link_ref::{Found, Target};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use crate::atomic;
+use crate::docs::link_find;
+use crate::text::link_ref;
+use std::fs;
+use std::collections::HashMap;
 
 /// The first candidate whose target exists: a path in the first folder that has it, a note, a
 /// heading, a web address. Where none exists, the target of the first explicit link is missing
@@ -30,10 +35,10 @@ fn heading_line(file: &Path, slug: &str) -> Option<u32> {
         return None;
     }
     let want = slug.replace("%20", "-");
-    let text = std::fs::read_to_string(file).ok()?;
-    let mut seen = std::collections::HashMap::<String, usize>::new();
-    let line = crate::docs::link_find::headings(&text).find_map(|(i, h)| {
-        let base = crate::text::link_ref::slug(h);
+    let text = fs::read_to_string(file).ok()?;
+    let mut seen = HashMap::<String, usize>::new();
+    let line = link_find::headings(&text).find_map(|(i, h)| {
+        let base = link_ref::slug(h);
         let n = seen.entry(base.clone()).or_default();
         let s = if *n == 0 { base } else { format!("{base}-{n}") };
         *n += 1;
@@ -51,22 +56,22 @@ fn find_file(path: &str, bases: &[PathBuf], home: Option<&Path>) -> Option<PathB
         None => bases.iter().map(|b| b.join(path)).collect(),
     };
     let found = p.into_iter().find(|p| p.is_file())?;
-    Some(if found.components().any(|c| c == std::path::Component::ParentDir) { real(&found, bases) } else { found })
+    Some(if found.components().any(|c| c == Component::ParentDir) { real(&found, bases) } else { found })
 }
 
 /// The real file of `path`, in the spelling of the last base that holds it, as the root of the
 /// repository, else its real path: the core takes `name/..` out of a path by its letters, which
 /// through a linked folder names another file (LINK-2).
 fn real(path: &Path, bases: &[PathBuf]) -> PathBuf {
-    let Ok(file) = std::fs::canonicalize(path) else { return path.to_path_buf() };
-    let held = |base: &PathBuf| std::fs::canonicalize(base).ok().and_then(|real| file.strip_prefix(real).ok().map(|rest| base.join(rest)));
+    let Ok(file) = fs::canonicalize(path) else { return path.to_path_buf() };
+    let held = |base: &PathBuf| fs::canonicalize(base).ok().and_then(|real| file.strip_prefix(real).ok().map(|rest| base.join(rest)));
     bases.iter().rev().find_map(held).unwrap_or(file)
 }
 
 /// The note whose file name ends with `name` (NOTE-11), the first by name. A backup `name~~` of
 /// zendo is no note (WRITE-24, S73-4).
 fn note_file(notes: &Path, name: &str) -> Option<PathBuf> {
-    let mut all: Vec<PathBuf> = std::fs::read_dir(notes).ok()?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| !crate::atomic::is_backup(p)).collect();
+    let mut all: Vec<PathBuf> = fs::read_dir(notes).ok()?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| !atomic::is_backup(p)).collect();
     all.sort();
     all.into_iter().find(|p| p.is_file() && p.file_stem().is_some_and(|s| s.to_string_lossy().ends_with(name)))
 }

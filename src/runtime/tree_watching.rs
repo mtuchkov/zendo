@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use super::tree_watcher::{Backend, Heard, Refused, Started};
 use crate::core::app::Msg;
+use crate::core::{status, watch_limit};
+use std::{mem, thread};
 
 /// A change is walked when its folder is quiet this long...
 const QUIET: Duration = Duration::from_millis(100);
@@ -81,7 +83,7 @@ impl Watching {
         let Some((watcher, _)) = self.on.as_mut() else { return (None, Vec::new()) };
         self.watched.difference(folders).for_each(|gone| watcher.unwatch(gone));
         self.watched.retain(|f| folders.contains(f));
-        let renew = whole && std::mem::take(&mut self.lost);
+        let renew = whole && mem::take(&mut self.lost);
         let todo: Vec<PathBuf> = if renew { folders.iter().cloned().collect() } else { folders.difference(&self.watched).cloned().collect() };
         let (mut added, mut failure) = (Vec::new(), None);
         for folder in todo {
@@ -114,17 +116,17 @@ impl Watching {
         (self.on, self.watched) = (None, BTreeSet::new());
         let limit = (self.backend.limit)();
         self.limited = Some(limit);
-        Some(Msg::WatchLimit(crate::core::watch_limit::Msg::Heard { folders, limit }))
+        Some(Msg::WatchLimit(watch_limit::Msg::Heard { folders, limit }))
     }
 
     fn fail(&mut self, why: String) -> Option<Msg> {
-        (!std::mem::replace(&mut self.told, true)).then_some(Msg::Status(crate::core::status::Msg::TreeWatchFailed(why)))
+        (!mem::replace(&mut self.told, true)).then_some(Msg::Status(status::Msg::TreeWatchFailed(why)))
     }
 
     /// Waits until a change, at most `most`; the changes of a burst come as one.
     pub fn wait(&mut self, most: Duration) -> Woke {
         let Some((_, heard)) = self.on.as_ref() else {
-            std::thread::sleep(most);
+            thread::sleep(most);
             return Woke::Quiet;
         };
         let first = match heard.recv_timeout(most) {

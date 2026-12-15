@@ -4,11 +4,15 @@
 //! it. A command that changes something and still runs at the limit is given up: its name comes
 //! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::thread::JoinHandle;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
+use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::core::app::{Cmd, Own};
+use crate::core::{docs, library, rekey, tree};
+use crate::runtime::writer;
+use std::path::PathBuf;
+use std::thread;
 
 /// Does one command and sends its answer.
 type Work = Arc<dyn Fn(Cmd) + Send + Sync>;
@@ -20,13 +24,9 @@ const LOOK: Duration = Duration::from_millis(50);
 /// only gives an answer, and at the exit nobody reads the answer.
 pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
     Some(match command {
-        Cmd::Docs(crate::core::docs::Cmd::Library(crate::core::library::Cmd::LoadNotes {
-            ..
-        }))
+        Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
         | Cmd::LoadState { .. }
-        | Cmd::Docs(crate::core::docs::Cmd::Tree(crate::core::tree::Cmd::LoadStructure {
-            ..
-        }))
+        | Cmd::Docs(docs::Cmd::Tree(tree::Cmd::LoadStructure { .. }))
         | Cmd::ReadClipboard { .. }
         | Cmd::DroppedFiles { .. } => return None,
         Cmd::Write {
@@ -35,14 +35,12 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::Write {
             file: Own::Logs, ..
         } => "the write of the undo history",
-        Cmd::Docs(crate::core::docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } => {
-            "the write of a document"
-        }
-        Cmd::Docs(crate::core::docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
+        Cmd::Docs(docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } => "the write of a document",
+        Cmd::Docs(docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
         Cmd::SetConfig { .. }
         | Cmd::Rekey {
-            ask: crate::core::rekey::Cmd::Write { .. },
+            ask: rekey::Cmd::Write { .. },
             ..
         } => "the write of the config",
         Cmd::Background(_) | Cmd::Log(_) => "the signals of the quit",
@@ -112,13 +110,11 @@ impl Lane {
     pub fn start(work: impl Fn(Cmd) + Send + Sync + 'static) -> Self {
         let (shared, work): (Arc<Shared>, Work) = (Arc::default(), Arc::new(work));
         let (theirs, does) = (Arc::clone(&shared), Arc::clone(&work));
-        let worker = std::thread::Builder::new()
-            .name("zendo-ordered".into())
-            .spawn(move || {
-                while let Some(command) = theirs.next() {
-                    does(command);
-                }
-            });
+        let worker = Builder::new().name("zendo-ordered".into()).spawn(move || {
+            while let Some(command) = theirs.next() {
+                does(command);
+            }
+        });
         Self {
             shared,
             work,
@@ -134,12 +130,12 @@ impl Lane {
 
     /// The documents of the writes that wait in the lane and never went to the writer: a command
     /// before them held the lane to the end of the exit (B4B-173).
-    pub fn queued_writes(&self) -> Vec<std::path::PathBuf> {
+    pub fn queued_writes(&self) -> Vec<PathBuf> {
         self.shared
             .lock()
             .queue
             .iter()
-            .filter_map(|command| crate::runtime::writer::write_path(command).cloned())
+            .filter_map(|command| writer::write_path(command).cloned())
             .collect()
     }
 
@@ -215,9 +211,9 @@ impl Lane {
         // A thread that a command still holds is not waited for.
         self.worker = None;
         let running = Arc::new(Mutex::new(rest.first().and_then(change_of)));
-        let (done, ended) = std::sync::mpsc::channel();
+        let (done, ended) = mpsc::channel();
         let (work, theirs) = (Arc::clone(&self.work), Arc::clone(&running));
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             for command in rest {
                 *theirs.lock().unwrap_or_else(|e| e.into_inner()) = change_of(&command);
                 work(command);

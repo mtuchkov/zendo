@@ -5,10 +5,14 @@ use super::tree_git_submodule::GITLINK;
 use crate::core::base_pick::Found;
 use crate::docs::tree::base::{AtBase, BaseSaid, Rev};
 use std::path::Path;
+use crate::repo;
+use crate::docs::tree::worktree;
+use crate::setup::sync;
+use std::ffi::OsStr;
 
 /// The text of the file `rel`, from the root, at `rev` in its checkout (WORK-6, WORK-14).
 pub fn at_base(root: &Path, rel: &str, rev: &Rev) -> AtBase {
-    match crate::docs::tree::worktree::split(rel) {
+    match worktree::split(rel) {
         Some((wt, rest)) => read_at(&root.join(wt), rest, rev),
         None => read_at(root, rel, rev),
     }
@@ -47,7 +51,7 @@ pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
 
 /// The text of the file `rel`, from the root, at git HEAD of its checkout (WORK-15, WORK-17).
 pub fn at_head(root: &Path, rel: &str) -> AtBase {
-    match crate::docs::tree::worktree::split(rel) {
+    match worktree::split(rel) {
         Some((wt, rest)) => read_head(&root.join(wt), rest),
         None => read_head(root, rel),
     }
@@ -61,7 +65,7 @@ pub fn read_head(dir: &Path, rel: &str) -> AtBase {
     if !dir.is_dir() {
         return unread(reason("the folder of the checkout is not there"));
     }
-    let head = match crate::repo::root(dir) {
+    let head = match repo::root(dir) {
         Some(_) => asks(dir, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]),
         None => Ok(false),
     };
@@ -82,7 +86,7 @@ pub(crate) fn file_at(dir: &Path, commit: &str, rel: &str) -> Result<Option<Stri
 /// As `file_at`, with `env` for git, as its language: for the tests of the language of git. A file
 /// of a submodule is read in the submodule, at the commit that `commit` records for it; a commit
 /// that records no submodule there has no such file (FILES-112, FILES-113).
-pub(crate) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<String>, String> {
+pub(crate) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &OsStr)]) -> Result<Option<String>, String> {
     if commit.starts_with('-') {
         return Err(format!("{commit} is no commit"));
     }
@@ -108,15 +112,15 @@ pub(crate) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
     if e.kind != "blob" || !matches!(e.mode.as_str(), "100644" | "100755") {
         return Ok(None);
     }
-    let bytes = crate::setup::sync::with_env(dir, &["cat-file", "blob", &e.id], None, env, LIMIT)?;
+    let bytes = sync::with_env(dir, &["cat-file", "blob", &e.id], None, env, LIMIT)?;
     Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
 }
 
 /// The entry of the path `rel` in `commit` of the checkout `dir`: its mode, its kind and its id;
 /// none when the commit has no such path. Git lists the path as it is, never as a pattern, and
 /// reads its blob: no message of git, which git translates, tells the cases apart (WORK-17).
-fn entry(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<Entry>, String> {
-    let listed = crate::setup::sync::with_env(dir, &["--literal-pathspecs", "ls-tree", "-z", commit, "--", rel], None, env, LIMIT)?;
+fn entry(dir: &Path, commit: &str, rel: &str, env: &[(&str, &OsStr)]) -> Result<Option<Entry>, String> {
+    let listed = sync::with_env(dir, &["--literal-pathspecs", "ls-tree", "-z", commit, "--", rel], None, env, LIMIT)?;
     let listed = String::from_utf8_lossy(&listed);
     // `<mode> <type> <id>\t<path>`: the one entry that git matched; a folder named so is one tree
     // entry. A file path matches one entry: more is a tree that lists a path twice, which is not

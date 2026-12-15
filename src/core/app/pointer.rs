@@ -1,6 +1,8 @@
 //! The pointer in the app: the root gives it its messages and does what it tells (COMP-3,
 //! COMP-5, COMP-6).
-use super::*;
+use super::{App, Cmd, Commands, Msg, PointerMsg, PointerOut, ViewMsg};
+use crate::core::agent;
+use crate::core::app::{cmd, events, link_open, mouse, selection, unhandled, wake};
 
 /// A message of the pointer: the root does what it tells, and gives back the answers that the
 /// caller asked for (`Lines`, `Paste`, `Dragging`).
@@ -9,26 +11,20 @@ pub(crate) fn pointer_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) -
     for out in app.pointer.update(msg) {
         match out {
             PointerOut::Do(ask) => cmds.push(Cmd::Pointer(ask)),
-            PointerOut::Resize { pane, width } => {
-                crate::core::app::mouse::drag_to(app, pane, width)
-            }
-            PointerOut::LetGo => crate::core::app::cmd::save_state(app, cmds),
+            PointerOut::Resize { pane, width } => mouse::drag_to(app, pane, width),
+            PointerOut::LetGo => cmd::save_state(app, cmds),
             PointerOut::Click { x, y, height, rows } => {
-                crate::core::app::link_open::clicked(app, cmds, (x, y, height), rows)
+                link_open::clicked(app, cmds, (x, y, height), rows)
             }
-            PointerOut::Released { sel, rows } => {
-                crate::core::app::selection::released(app, cmds, sel, rows)
-            }
+            PointerOut::Released { sel, rows } => selection::released(app, cmds, sel, rows),
             PointerOut::Unselect => view_msg(app, cmds, ViewMsg::Unselect),
             PointerOut::RowsDrag { y, h, x, free } => {
                 view_msg(app, cmds, ViewMsg::Drag { y, h, x, free })
             }
             // The drag at the edge of the transcript scrolls it (PANES-52).
             PointerOut::EdgeScroll(by) => view_msg(app, cmds, ViewMsg::EdgeScroll(by)),
-            PointerOut::Edge(edge) => crate::core::app::wake::edge_drag(app, edge),
-            PointerOut::Text { text, chat } => {
-                crate::core::app::selection::selected(app, cmds, text, chat, false)
-            }
+            PointerOut::Edge(edge) => wake::edge_drag(app, edge),
+            PointerOut::Text { text, chat } => selection::selected(app, cmds, text, chat, false),
             answer @ (PointerOut::Lines(_) | PointerOut::Paste(_) | PointerOut::Dragging) => {
                 answers.push(answer)
             }
@@ -43,12 +39,12 @@ pub(crate) fn pointer_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) -
 pub(crate) fn outside_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) {
     let told = Msg::Mouse(msg.clone());
     if !pointer_msg(app, cmds, msg).is_empty() {
-        crate::core::app::unhandled::unhandled(app, cmds, &told);
+        unhandled::unhandled(app, cmds, &told);
     }
 }
 
 fn view_msg(app: &mut App, cmds: &mut Commands, msg: ViewMsg) {
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(msg));
+    events::agent_msg(app, cmds, agent::Msg::View(msg));
 }
 
 /// The lines of a scroll event now: 3 for a wheel notch, 1 inside a fast run of events.
@@ -86,7 +82,7 @@ pub(crate) fn paste_text(
 
 /// The wheel during a drag in the transcript: true when the drag goes on (PANES-52).
 pub(crate) fn wheel_drags(app: &mut App, cmds: &mut Commands) -> bool {
-    let ctx = crate::core::app::selection::pointer_context(app);
+    let ctx = selection::pointer_context(app);
     pointer_msg(app, cmds, PointerMsg::Wheel(ctx)).contains(&PointerOut::Dragging)
 }
 

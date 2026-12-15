@@ -23,10 +23,13 @@ mod stage;
 mod syncer;
 
 use conflict::open_conflict;
-pub use git::*;
-pub use lock::*;
-pub use stage::*;
-pub use syncer::*;
+pub use git::{State, git, is_work_tree, pull_push, pull_push_in};
+pub(crate) use git::with_env;
+use git::{ahead, fed, run};
+pub use lock::{SyncLock, holder, lock_path, stale_index_lock};
+pub use stage::{commit, commit_in};
+use stage::{Stage, commit_step, empty_tree, head};
+pub use syncer::{Syncer, Tell, Worker};
 
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
@@ -35,6 +38,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use crate::atomic;
+use std::{fs, io};
 
 pub const LOCATION_FILE: &str = ".zendo-location.toml";
 pub const DEFAULT_SECONDS: u64 = 15;
@@ -58,7 +63,7 @@ pub fn machine_name() -> String {
     };
     let raw = (cfg!(target_os = "macos").then(|| try_cmd("scutil", &["--get", "LocalHostName"])).flatten())
         .or_else(|| try_cmd("hostname", &["-s"]))
-        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .or_else(|| fs::read_to_string("/etc/hostname").ok())
         .unwrap_or_default();
     clean_name(&raw)
 }
@@ -112,12 +117,12 @@ pub fn origin_of(root: &Path) -> Option<String> {
 }
 
 /// Make the location folder and write its location file.
-pub fn prepare(dir: &Path, loc: &Location) -> std::io::Result<()> {
-    std::fs::create_dir_all(dir)?;
+pub fn prepare(dir: &Path, loc: &Location) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
     let text = toml::to_string(loc).unwrap_or_default();
     let file = dir.join(LOCATION_FILE);
-    if std::fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
-        crate::atomic::write(&file, text)?;
+    if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
+        atomic::write(&file, text)?;
     }
     Ok(())
 }
@@ -128,7 +133,7 @@ pub fn locations(repo: &Path) -> Vec<(PathBuf, Location)> {
     let walk = ignore::WalkBuilder::new(repo).hidden(false).git_ignore(true).require_git(false).filter_entry(|e| e.file_name() != ".git").build();
     for e in walk.flatten() {
         if e.file_name() == LOCATION_FILE
-            && let Some(loc) = std::fs::read_to_string(e.path()).ok().and_then(|t| toml::from_str::<Location>(&t).ok()) {
+            && let Some(loc) = fs::read_to_string(e.path()).ok().and_then(|t| toml::from_str::<Location>(&t).ok()) {
                 out.push((e.path().parent().unwrap_or(repo).to_path_buf(), loc));
             }
     }
@@ -138,7 +143,7 @@ pub fn locations(repo: &Path) -> Vec<(PathBuf, Location)> {
 
 /// The markdown files directly in a folder.
 pub fn notes_in(dir: &Path) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
+    let mut v: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()

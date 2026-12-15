@@ -2,11 +2,14 @@
 //! and All as the merge of the other three (FIND-2, FIND-9, FIND-28 to FIND-31, FIND-42). The
 //! panel makes them from its matches and from the library that the root gives it with
 //! `Msg::List`.
-use super::*;
+use super::{Find, FindItem, FindMode, Msg, Out, Path, PathBuf, grep};
 use crate::docs::find_member::{self, is_md};
 use crate::docs::find_rules::Order;
 use chrono::{DateTime, Local};
+use std::array;
+use std::cell::RefCell;
 use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap};
 
 #[path = "dir.rs"]
 mod dir;
@@ -93,7 +96,7 @@ pub(super) fn listed(find: &Find, lib: &Library) -> Msg {
 }
 
 /// The files whose title the list lacks while it is made: the model asks for them.
-type Wanted = std::cell::RefCell<std::collections::BTreeSet<PathBuf>>;
+type Wanted = RefCell<BTreeSet<PathBuf>>;
 
 /// The modes Notes, Docs and Code that take the file `p`, each with whether it takes its text too
 /// (FIND-49, FIND-51 to FIND-53).
@@ -130,7 +133,7 @@ fn find_rows(of: Of, w: &Wanted) -> Rows {
             let (by_text, more) = text_rows(of, ask.text(), rules.rank_by_text());
             (
                 by_path.into_iter().chain(by_text).collect(),
-                std::array::from_fn(|m| cut[m] || more[m]),
+                array::from_fn(|m| cut[m] || more[m]),
             )
         }
     };
@@ -197,7 +200,7 @@ fn recent_rows(of: Of) -> Vec<(Vec<FindMode>, Row)> {
 
 /// The place of each recent file, by its path; a file that the state names twice has its last
 /// place (FIND-4, FIND-61).
-fn recent_places(of: Of<'_>) -> std::collections::HashMap<&PathBuf, usize> {
+fn recent_places(of: Of<'_>) -> HashMap<&PathBuf, usize> {
     of.lib
         .recent
         .iter()

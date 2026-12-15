@@ -4,15 +4,17 @@
 //! meets a write in place of a note halfway (ADR 0029, WRITE-17), and no lock of the writer is held
 //! while git runs the hooks of the user (B4B-1, B4B-10). The stage shares the index and the commits
 //! of the notes repo, so the git of the user sees the notes as committed.
-use super::*;
+use super::{Duration, OsStr, Path, PathBuf, State, git, run};
 use std::ffi::OsString;
+use crate::atomic;
+use std::fs;
 
 /// The time limit of a git command of the commit.
 const LIMIT: Duration = Duration::from_secs(10);
 
 /// Commit the changes inside `dir`, under the locks of zendo of the user (`atomic::user_locks`).
 pub fn commit(repo: &Path, dir: &Path, message: &str) -> Result<bool, String> {
-    commit_in(repo, dir, message, &crate::atomic::user_locks())
+    commit_in(repo, dir, message, &atomic::user_locks())
 }
 
 /// Commit the changes inside `dir`, with the lock files of zendo in `locks`. Returns true when it
@@ -102,7 +104,7 @@ impl Stage {
     /// of the user changed in the index gets its new content, and a file that the index does not
     /// have goes. A file of the stage with the content of the index stays as it is.
     pub(super) fn follow(&self) -> Result<(), String> {
-        std::fs::create_dir_all(self.tree()).map_err(|e| format!("{}: {e}", self.tree().display()))?;
+        fs::create_dir_all(self.tree()).map_err(|e| format!("{}: {e}", self.tree().display()))?;
         // No index, nothing to follow: a notes repo with no commit gets no index here.
         if !self.home.with_file_name("index").exists() {
             return Ok(());

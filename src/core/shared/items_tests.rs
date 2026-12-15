@@ -1,6 +1,14 @@
-use super::*;
-use proptest::prelude::*;
+use super::{CHANGES, Instant, Item, Items, told_size};
+use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 use std::time::Duration;
+use crate::agent as crate_agent;
+use crate::agent::ToolState;
+use crate::core::shared;
+use crate::core::shared::ToolUse;
+use std::env;
+use std::rc::Rc;
+use proptest::collection;
+use proptest::test_runner::RngSeed;
 
 fn agent(s: &str) -> Item {
     Item::Agent(s.into())
@@ -130,13 +138,13 @@ fn op() -> impl Strategy<Value = Op> {
     ]
 }
 
-fn tool_use(id: u8, t0: Instant) -> crate::core::shared::ToolUse {
+fn tool_use(id: u8, t0: Instant) -> ToolUse {
     let kind = if id.is_multiple_of(2) { "execute" } else { "read" };
-    crate::core::shared::ToolUse { id: format!("t{}", id % 5), title: format!("T{id}"), kind: kind.into(), state: crate::agent::ToolState::Running, started: Some(t0 + Duration::from_secs(id.into())), ..Default::default() }
+    ToolUse { id: format!("t{}", id % 5), title: format!("T{id}"), kind: kind.into(), state: ToolState::Running, started: Some(t0 + Duration::from_secs(id.into())), ..Default::default() }
 }
 
 fn item(kind: u8, id: u8, t0: Instant) -> Item {
-    let ask = || crate::core::shared::Ask::new(1, vec![crate::agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![], many: false, other: None }]);
+    let ask = || shared::Ask::new(1, vec![crate_agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![], many: false, other: None }]);
     match kind {
         0 => Item::User(format!("u{id}")),
         1 => Item::Agent(if id.is_multiple_of(3) { " ".into() } else { format!("a{id}") }),
@@ -161,7 +169,7 @@ fn apply(items: &mut Items, from: &mut Option<usize>, op: &Op, t0: Instant) {
             let Item::Tools { uses, .. } = it else { return };
             match c {
                 0 => uses.push(tool_use(id, t0)),
-                1 => uses[0].state = crate::agent::ToolState::Done,
+                1 => uses[0].state = ToolState::Done,
                 2 => uses[0].kind = if uses[0].kind == "execute" { "read".into() } else { "execute".into() },
                 _ => uses[0].title.push('ü'),
             }
@@ -211,7 +219,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 256,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 
@@ -220,7 +228,7 @@ proptest! {
     // runs that run, the last question of the agent and of the user, the newest command before a
     // time, and the conversation for a name from its first item.
     #[test]
-    fn the_index_answers_as_a_walk_of_the_items(ops in proptest::collection::vec(op(), 1..60)) {
+    fn the_index_answers_as_a_walk_of_the_items(ops in collection::vec(op(), 1..60)) {
         let (mut items, mut from, t0) = (Items::default(), None, Instant::now());
         for op in &ops {
             apply(&mut items, &mut from, op, t0);
@@ -235,7 +243,7 @@ proptest! {
 fn a_shared_item_is_no_copy_and_keeps_its_text_through_a_change() {
     let mut items: Items = [Item::Agent("one".into()), Item::User("two".into())].into_iter().collect();
     let (a, b) = (items.shared(0).expect("an item"), items.shared(0).expect("an item"));
-    assert!(std::rc::Rc::ptr_eq(&a, &b), "the same item, not a copy");
+    assert!(Rc::ptr_eq(&a, &b), "the same item, not a copy");
     assert!(items.shared(2).is_none());
     assert!(items.append(0, |_| true, " more"));
     assert!(matches!((&*a, &items[0]), (Item::Agent(old), Item::Agent(new)) if old == "one" && new == "one more"));

@@ -2,6 +2,8 @@
 use super::doctor;
 use anyhow::{Context, Result, bail};
 use zendo::setup::config;
+use std::{env, process};
+use std::env::consts::EXE_SUFFIX;
 
 pub(crate) const HELP: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/help.txt"));
 
@@ -24,8 +26,8 @@ pub(crate) struct Args {
 }
 
 pub(crate) fn read_args() -> Result<Args> {
-    let mut o = Args { notes: std::env::var("ZENDO_NOTES").unwrap_or_else(|_| "docs/notes".into()), notes_set: std::env::var("ZENDO_NOTES").is_ok(), ..Default::default() };
-    let mut args = std::env::args().skip(1).peekable();
+    let mut o = Args { notes: env::var("ZENDO_NOTES").unwrap_or_else(|_| "docs/notes".into()), notes_set: env::var("ZENDO_NOTES").is_ok(), ..Default::default() };
+    let mut args = env::args().skip(1).peekable();
     if let Some(first) = args.peek() {
         o.sub = match first.as_str() {
             "setup" => "setup",
@@ -50,11 +52,11 @@ pub(crate) fn read_args() -> Result<Args> {
             "--offline" if sub.is_empty() => o.offline = true,
             "-V" | "--version" | "version" => {
                 println!("{}", doctor::version_line());
-                std::process::exit(0);
+                process::exit(0);
             }
             "-h" | "--help" => {
                 println!("{HELP}");
-                std::process::exit(0);
+                process::exit(0);
             }
             "--notes" => {
                 o.notes = args.next().context("--notes needs a folder")?;
@@ -75,8 +77,8 @@ pub(crate) fn read_args() -> Result<Args> {
 
 /// The mock agent next to this binary.
 fn mock_agent() -> Result<String> {
-    let exe = std::env::current_exe()?;
-    let mock = exe.with_file_name(format!("zendo-mock-agent{}", std::env::consts::EXE_SUFFIX));
+    let exe = env::current_exe()?;
+    let mock = exe.with_file_name(format!("zendo-mock-agent{}", EXE_SUFFIX));
     if !mock.exists() {
         bail!("mock agent not found next to zendo: {}", mock.display());
     }

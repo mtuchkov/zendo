@@ -2,14 +2,27 @@
 //! answer of a move releases the move held behind it and the saves held behind that (WRITE-7,
 //! B4B-120, B4B-141). They are done here, in their order, until the end of the one limit.
 use super::{Executor, guarded, send};
+#[cfg(test)]
+use crate::core::app;
 use crate::core::app::Cmd;
-use std::sync::Arc;
+use crate::runtime::writer;
+#[cfg(test)]
+use crate::testing::waits;
+use std::path::PathBuf;
+use std::sync::{Arc, mpsc};
+#[cfg(test)]
+use std::time::Duration;
 use std::time::Instant;
+use std::{iter, thread};
+#[cfg(test)]
+use tokio::sync::mpsc::UnboundedReceiver;
+#[cfg(test)]
+use tokio::time;
 
 impl Executor {
     /// The documents of the writes that the lane held to the end of the exit, behind a command
     /// that did not end: no write of them ran (B4B-173).
-    pub fn writes_not_sent(&self) -> Vec<std::path::PathBuf> {
+    pub fn writes_not_sent(&self) -> Vec<PathBuf> {
         self.lane.queued_writes()
     }
 
@@ -22,24 +35,24 @@ impl Executor {
         let mut commands = commands.into_iter();
         while let Some(command) = commands.next() {
             if Instant::now() >= until {
-                return std::iter::once(command).chain(commands).collect();
+                return iter::once(command).chain(commands).collect();
             }
-            match crate::runtime::writer::write_path(&command).cloned() {
+            match writer::write_path(&command).cloned() {
                 Some(path) => {
                     let _number = self.writer.expect(&path);
                     self.writer.push(command);
                 }
                 None => {
                     if !self.writer.settle(Some(until)) {
-                        return std::iter::once(command).chain(commands).collect();
+                        return iter::once(command).chain(commands).collect();
                     }
                     let (perform, context, results) = (
                         self.perform,
                         Arc::clone(&self.context),
                         self.results.clone(),
                     );
-                    let (ended, end) = std::sync::mpsc::channel();
-                    std::thread::spawn(move || {
+                    let (ended, end) = mpsc::channel();
+                    thread::spawn(move || {
                         send(&results, guarded(perform, command, &context));
                         let _ = ended.send(());
                     });
@@ -77,10 +90,10 @@ impl Executor {
     /// time with no answer). At most `WITHIN`.
     pub(crate) async fn drain(
         &self,
-        results: &mut tokio::sync::mpsc::UnboundedReceiver<crate::core::app::Msg>,
-        mut take: impl FnMut(crate::core::app::Msg),
+        results: &mut UnboundedReceiver<app::Msg>,
+        mut take: impl FnMut(app::Msg),
     ) {
-        let end = Instant::now() + crate::testing::waits::WITHIN;
+        let end = Instant::now() + waits::WITHIN;
         loop {
             while let Ok(msg) = results.try_recv() {
                 take(msg);
@@ -91,11 +104,9 @@ impl Executor {
             assert!(
                 Instant::now() < end,
                 "not within {:?}: the commands end",
-                crate::testing::waits::WITHIN
+                waits::WITHIN
             );
-            if let Ok(Some(msg)) =
-                tokio::time::timeout(std::time::Duration::from_millis(10), results.recv()).await
-            {
+            if let Ok(Some(msg)) = time::timeout(Duration::from_millis(10), results.recv()).await {
                 take(msg);
             }
         }

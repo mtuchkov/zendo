@@ -3,8 +3,11 @@
 //! pane lays the items of its window and of a screen around it, keeps its cursor on its text and
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
-use super::*;
-use crate::core::transcript::Msg as TranscriptMsg;
+use super::{App, Focus, Pass, ViewMsg};
+use crate::core::transcript::{Msg as TranscriptMsg, laid};
+use crate::core::{agent, ui};
+use crate::core::app::{after, info};
+use crate::core::ui::{ScreenLayout, cli};
 
 /// What the chat of the screen shows: the transcript in the chat pane, `width` by `height`, or the
 /// end of the thread in the session view that waits, `height` rows of `width`.
@@ -13,37 +16,37 @@ enum Shows {
     Tail { width: usize, height: usize },
 }
 
-fn shows(app: &App, lay: &crate::core::ui::ScreenLayout) -> Option<Shows> {
-    if let Some(body) = lay.pane(Focus::Claude).and_then(|area| crate::core::ui::chat_places(app, area).rows.map(|rows| rows.body)) {
+fn shows(app: &App, lay: &ScreenLayout) -> Option<Shows> {
+    if let Some(body) = lay.pane(Focus::Claude).and_then(|area| ui::chat_places(app, area).rows.map(|rows| rows.body)) {
         return Some(Shows::Pane { width: usize::from(body.width), height: usize::from(body.height) });
     }
-    let tail = crate::core::ui::cli::hold_rows(lay.area);
-    matches!(lay.base, crate::core::ui::Base::Hold).then(|| Shows::Tail { width: usize::from(tail.width), height: usize::from(tail.height) })
+    let tail = cli::hold_rows(lay.area);
+    matches!(lay.base, ui::Base::Hold).then(|| Shows::Tail { width: usize::from(tail.width), height: usize::from(tail.height) })
 }
 
 /// The rows of the transcript in the chat pane, while the pane shows it.
 pub(crate) fn pane_height(app: &App) -> Option<usize> {
-    match shows(app, &crate::core::ui::layout(app, Pass::Front)) {
+    match shows(app, &ui::layout(app, Pass::Front)) {
         Some(Shows::Pane { height, .. }) => Some(height),
         _ => None,
     }
 }
 
 fn transcript(app: &mut App, msg: TranscriptMsg) {
-    app.agent.update(crate::core::agent::Msg::Transcript(msg), app.now.instant);
+    app.agent.update(agent::Msg::Transcript(msg), app.now.instant);
 }
 
 fn view(app: &mut App, msg: ViewMsg) {
-    app.agent.update(crate::core::agent::Msg::View(msg), app.now.instant);
+    app.agent.update(agent::Msg::View(msg), app.now.instant);
 }
 
 /// The fit of the transcript of the screen `lay`: a cycle of its thread at the width of the pane,
 /// which counts a part of its guesses, and the fit of the view.
-pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
-    let key = crate::core::app::info::key(app);
+pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &ScreenLayout) {
+    let key = info::key(app);
     match shows(app, lay) {
         Some(Shows::Pane { width, height }) => {
-            let hold = crate::core::ui::transcript_holds(app);
+            let hold = ui::transcript_holds(app);
             view(app, ViewMsg::BeforeFit { hold });
             transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
             fit_view(app, pass, &key, (width, height), hold);
@@ -64,11 +67,11 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenL
 fn lay_after(app: &mut App, pass: Pass, shows: Shows) {
     match shows {
         Shows::Pane { width, .. } => {
-            let rows = crate::core::app::after::transcript_after(app, pass, width);
-            let names = crate::core::app::after::key_names(app, &rows);
+            let rows = after::transcript_after(app, pass, width);
+            let names = after::key_names(app, &rows);
             view(app, ViewMsg::After { rows, names });
         }
-        Shows::Tail { width, .. } => view(app, ViewMsg::Tail(crate::core::app::after::thread_after(app, pass, width))),
+        Shows::Tail { width, .. } => view(app, ViewMsg::Tail(after::thread_after(app, pass, width))),
     }
 }
 
@@ -81,7 +84,7 @@ fn fit_view(app: &mut App, pass: Pass, key: &str, (w, h): (usize, usize), hold: 
 
 /// The items of the last `h` rows of the thread `key` are laid, until no row moves.
 fn settle_tail(app: &mut App, key: &str, h: usize) {
-    for _ in 0..crate::core::transcript::laid::settles(h) {
+    for _ in 0..laid::settles(h) {
         let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
         let (moves, n) = (laid.moves(), laid.rows());
         transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: n.saturating_sub(h)..n });
@@ -96,11 +99,11 @@ fn settle_tail(app: &mut App, key: &str, h: usize) {
 /// that the draw shows, of the same rows (LAYOUT-3). The view keeps its state: the next fit
 /// corrects it (PANES-58, PANES-60).
 fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
-    for _ in 0..crate::core::transcript::laid::settles(h) {
+    for _ in 0..laid::settles(h) {
         let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
         let view = app.agent.view();
         let (moves, start) = (laid.moves(), view.start_rows(&view.drawn((key, w), false, app.agent.threads(), app.now).0, h, false));
-        transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: crate::core::transcript::laid::around(start, h) });
+        transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: laid::around(start, h) });
         if app.agent.threads().get(key).is_none_or(|t| t.laid().moves() == moves) {
             return;
         }
@@ -123,11 +126,11 @@ pub(crate) fn fit_shown(app: &mut App) {
     if !app.sized {
         return;
     }
-    let lay = crate::core::ui::layout(app, Pass::Front);
-    let key = crate::core::app::info::key(app);
+    let lay = ui::layout(app, Pass::Front);
+    let key = info::key(app);
     match shows(app, &lay) {
         Some(Shows::Pane { width, height }) => {
-            let hold = crate::core::ui::transcript_holds(app);
+            let hold = ui::transcript_holds(app);
             if hold || !laid_at(app, &key, width) {
                 transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
             }

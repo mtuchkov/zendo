@@ -1,5 +1,6 @@
 //! The t-digest of the writes of frames.
-use super::*;
+use super::{CENTROIDS, Digest, Duration, Minutes};
+use crate::runtime::digest;
 
 /// The value at rank `q` that the centroids give: between the centers of two centroids, the
 /// value goes on a line.
@@ -86,7 +87,7 @@ fn many_writes_keep_at_most_100_centroids() {
 // minute share it, and the next minute is another.
 #[test]
 fn the_interval_is_a_minute() {
-    let at = |seconds: i64| crate::runtime::digest::minute_of(chrono::DateTime::from_timestamp(seconds, 0).unwrap());
+    let at = |seconds: i64| digest::minute_of(chrono::DateTime::from_timestamp(seconds, 0).unwrap());
     assert_eq!((at(600), at(659), at(660)), (10, 10, 11));
 }
 

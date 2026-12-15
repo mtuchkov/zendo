@@ -1,4 +1,4 @@
-use super::*;
+use super::{CodeKinds, Path};
 
 fn kinds() -> CodeKinds {
     let syntaxes: Vec<(&str, Vec<String>)> = vec![

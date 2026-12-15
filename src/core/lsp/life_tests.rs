@@ -1,7 +1,18 @@
 //! The life of the servers in the core: when a server runs, its states, its new starts after a
 //! failure, the idle stop and the limit (LSP-3, LSP-4, LSP-15, LSP-16, LSP-19, LSP-20, LSP-21).
-use super::super::tests::*;
-use super::*;
+use super::super::tests::{active, at, checkout, event, failed, follow, found, key, lang, lsp, reading, ready, run, seen, sent};
+use crate::core::lsp::LIMITS;
+use crate::core::lsp::SETTLE;
+use crate::core::lsp::Want;
+use crate::core::lsp::Wanted;
+use crate::core::lsp::msgs::Msg;
+use crate::core::lsp::msgs::News;
+use crate::core::lsp::shows::Shows;
+use crate::lsp::Language;
+use crate::lsp::client::Kind;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use super::{Answer, Key, Lsp, LspCmd, MEASURE_EVERY, Out, Run, Seen, State, client};
 use crate::lsp::client::{End, Event, Progress};
 
 fn running_keys(l: &Lsp) -> Vec<Key> {
@@ -390,7 +401,7 @@ fn a_failed_server_does_not_say_that_it_indexes() {
 #[test]
 fn a_server_gets_the_options_of_its_language() {
     let options = serde_json::json!({"checkOnSave": false}).as_object().cloned();
-    let mut l = Lsp::of(vec![crate::lsp::Language { options: options.clone(), ..lang("rust", "rs") }]);
+    let mut l = Lsp::of(vec![Language { options: options.clone(), ..lang("rust", "rs") }]);
     active(&mut l, 0, 0, &["rust"]);
     assert_eq!(l.running()[0].options, options);
 }

@@ -1,9 +1,13 @@
 //! The reads of the files of an answer from disk (ADR 0037; part of NAV-2: the columns of a place):
 //! each file gives its text as it ends, and a read that hangs costs one thread, not one per answer.
 
-use super::*;
+use super::{Arc, Disk, Duration, Path, PathBuf};
 use crate::testing::waits::{Signal, WITHIN};
 use std::time::Instant;
+use crate::{test_folder, testing};
+use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tokio::time;
 
 /// The read of `slow.rs` of a test reader hangs until the test opens `gate`, as on a mount that does
 /// not answer; every other file is `éx` at once. A test that never opens it ends: the read waits at
@@ -32,10 +36,10 @@ fn names(texts: &[(PathBuf, Arc<str>)]) -> Vec<String> {
 /// The gates of the runs of `a_slow_file_keeps_the_texts_that_came_before_the_limit`, and the run
 /// that reads now.
 static KEEPS: [Signal; 3] = [Signal::new(), Signal::new(), Signal::new()];
-static KEEPS_RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static KEEPS_RUN: AtomicUsize = AtomicUsize::new(0);
 
 fn keeps_reader(path: &Path) -> Option<Arc<str>> {
-    held(path, &KEEPS[KEEPS_RUN.load(std::sync::atomic::Ordering::SeqCst)])
+    held(path, &KEEPS[KEEPS_RUN.load(Ordering::SeqCst)])
 }
 
 // The answer takes the texts that came within its limit of 2 s: the text of a file before the
@@ -43,10 +47,10 @@ fn keeps_reader(path: &Path) -> Option<Arc<str>> {
 // Tests).
 #[tokio::test]
 async fn a_slow_file_keeps_the_texts_that_came_before_the_limit() {
-    let run = std::sync::atomic::AtomicUsize::new(0);
-    crate::testing::within_three_runs(|| {
-        let n = run.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        KEEPS_RUN.store(n, std::sync::atomic::Ordering::SeqCst);
+    let run = AtomicUsize::new(0);
+    testing::within_three_runs(|| {
+        let n = run.fetch_add(1, Ordering::SeqCst);
+        KEEPS_RUN.store(n, Ordering::SeqCst);
         async move {
             let _open = Open(&KEEPS[n]);
             let disk = Disk::with(keeps_reader, (Duration::from_secs(2), Duration::from_secs(2)));
@@ -79,15 +83,15 @@ async fn a_read_that_still_runs_leaves_the_disk_alone() {
             break;
         }
         assert!(Instant::now() < end, "not within {WITHIN:?}: the disk is free again after the slow read ended");
-        tokio::time::sleep(Duration::from_millis(10)).await;
+        time::sleep(Duration::from_millis(10)).await;
     }
 }
 
 #[tokio::test]
 async fn the_default_reader_takes_only_small_regular_files() {
-    let dir = crate::test_folder::temp("zendo-disk-default");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("a.rs"), "fn a() {}\n").unwrap();
+    let dir = test_folder::temp("zendo-disk-default");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("a.rs"), "fn a() {}\n").unwrap();
     let got = Disk::default().answer(vec![dir.join("a.rs"), dir.clone(), dir.join("none.rs")]).await;
     assert_eq!(got, [(dir.join("a.rs"), Arc::from("fn a() {}\n"))]);
 }

@@ -5,6 +5,7 @@ use globset::Glob;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::fs;
 
 pub const FILE: &str = "project-structure.toml";
 
@@ -53,7 +54,7 @@ pub struct Entry {
 }
 
 mod check;
-pub use check::*;
+pub use check::{FIX_PROMPT, FORMAT, Issue, Report, check, folder_list, quick_fix};
 
 /// `path = "docs"` or `path = ["docs/adr", "svc/*/docs/adr"]`.
 fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
@@ -131,7 +132,7 @@ impl Structure {
 
     /// `None` when the repo has no structure file; `Err` with the reason when it does not parse.
     pub fn load(root: &Path) -> Option<Result<Structure, String>> {
-        let text = std::fs::read_to_string(root.join(FILE)).ok()?;
+        let text = fs::read_to_string(root.join(FILE)).ok()?;
         Some(toml::from_str(&text).map_err(|e| e.to_string()))
     }
 

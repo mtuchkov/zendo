@@ -1,6 +1,16 @@
 //! What the end of a draw tells the core.
 use super::super::tests::{Flushes, Odd, WITHIN, held};
-use super::*;
+use super::{Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown, written};
+use crate::{agent, telemetry};
+use crate::core::app;
+use crate::core::app::{chat, count, info, step};
+use crate::core::app::new::tests;
+use crate::runtime::{frames, perform, test_folder};
+use ratatui::{backend, buffer};
+use ratatui::buffer::Buffer;
+use std::{env, fs, io};
+use tokio::time;
+use tokio::sync::mpsc;
 
 // RESP-1, FRAME-7, VIEW-10 (S81-2): a write tells the core the newest frame after messages that it
 // shows, once; a write of a frame of an animation that shows nothing newer calls no `update`.
@@ -19,7 +29,7 @@ fn a_write_tells_the_core_once_of_each_newer_frame() {
 #[test]
 fn the_mouse_reads_the_frame_that_the_terminal_shows() {
     let mut writes = Writes::default();
-    let cells = |text: &str| (ratatui::buffer::Buffer::with_lines([text]), Vec::new());
+    let cells = |text: &str| (Buffer::with_lines([text]), Vec::new());
     writes.built(1, false, cells("a"));
     writes.built(2, false, cells("b"));
     writes.built(3, true, cells("c"));
@@ -31,8 +41,8 @@ fn the_mouse_reads_the_frame_that_the_terminal_shows() {
 }
 
 /// The text of the cells of a frame.
-fn text(buf: &ratatui::buffer::Buffer) -> String {
-    buf.content().iter().map(ratatui::buffer::Cell::symbol).collect()
+fn text(buf: &Buffer) -> String {
+    buf.content().iter().map(buffer::Cell::symbol).collect()
 }
 
 // MSG-8, VIEW-10 (review W53X-4, W53X-7): before a frame after messages the loop sends `Frame`, and
@@ -40,17 +50,17 @@ fn text(buf: &ratatui::buffer::Buffer) -> String {
 // sends no message, so the item has no rows yet and shows empty.
 #[tokio::test]
 async fn the_frame_after_messages_lays_its_rows_first() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let at = clock::now();
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 120, height: 40 }, at);
-    crate::core::app::step::run(&mut app, crate::core::app::chat::toggle_chat);
-    let key = crate::core::app::info::key(&app);
-    app.agent.threads_mut().entry_in_test(&key).push(crate::core::app::Item::Agent("An answer.".into()), at.instant);
-    crate::core::app::step::update(&mut app, Msg::Tick, at);
-    crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
-    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
-    let executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).expect("a terminal");
+    step::update(&mut app, Msg::Resize { width: 120, height: 40 }, at);
+    step::run(&mut app, chat::toggle_chat);
+    let key = info::key(&app);
+    app.agent.threads_mut().entry_in_test(&key).push(app::Item::Agent("An answer.".into()), at.instant);
+    step::update(&mut app, Msg::Tick, at);
+    step::update(&mut app, Msg::Agent(agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
+    let (results, _answers) = mpsc::unbounded_channel();
+    let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    let mut term = ratatui::Terminal::new(backend::TestBackend::new(120, 40)).expect("a terminal");
     let (cells, ..) = frame(&mut term, &mut app, &executor, Redraw::Frame).expect("a frame");
     assert!(text(&cells).contains("An answer.") && !text(&cells).contains("Oops"), "a frame of an animation lays nothing");
     let (cells, ..) = frame(&mut term, &mut app, &executor, Redraw::Messages).expect("a frame");
@@ -61,21 +71,21 @@ async fn the_frame_after_messages_lays_its_rows_first() {
 // most ten in a second; a fast write is none.
 #[tokio::test]
 async fn a_slow_write_of_a_frame_is_a_record() {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-slow-frames-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    let mut app = crate::core::app::new::tests::app();
-    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
-    let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 5));
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-slow-frames-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    let mut app = tests::app();
+    let (results, _answers) = mpsc::unbounded_channel();
+    let mut executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    executor.set_telemetry(telemetry::Telemetry::start(&dir, 5));
     let mut writes = Writes::default();
-    let write = |number, millis| crate::runtime::frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
+    let write = |number, millis| frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
     written(&mut app, &executor, &mut writes, write(1, 20), chrono::Utc::now());
     (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150), chrono::Utc::now()));
     let _ = executor.finish(WITHIN);
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    let records: Vec<serde_json::Value> = telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert_eq!(records.len(), 10, "{records:?}");
     assert_eq!((records[0]["frame"].as_u64(), records[0]["micros"].as_u64()), (Some(2), Some(150_000)));
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // MOUSE-1, MOUSE-2 (S81-7): the write of a frame puts its cells and its elements where the mouse
@@ -84,14 +94,14 @@ async fn a_slow_write_of_a_frame_is_a_record() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_written_frame_is_the_frame_of_the_mouse() {
-    let mut app = crate::core::app::new::tests::app();
-    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
-    let executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
+    let mut app = tests::app();
+    let (results, _answers) = mpsc::unbounded_channel();
+    let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     let mut writes = Writes::default();
-    let marked = ratatui::buffer::Buffer::with_lines(["S81-7 shown"]);
+    let marked = Buffer::with_lines(["S81-7 shown"]);
     writes.built(41, false, (marked.clone(), Vec::new()));
     assert_ne!(shown().frame.as_ref(), Some(&marked), "not shown before its write");
-    written(&mut app, &executor, &mut writes, crate::runtime::frames::Written { number: 41, shows: 0, took: Duration::ZERO }, chrono::Utc::now());
+    written(&mut app, &executor, &mut writes, frames::Written { number: 41, shows: 0, took: Duration::ZERO }, chrono::Utc::now());
     assert_eq!(shown().frame.as_ref(), Some(&marked));
 }
 
@@ -100,25 +110,25 @@ async fn a_written_frame_is_the_frame_of_the_mouse() {
 // the exit waits 150 ms for it: the write is slow.
 #[tokio::test]
 async fn a_slow_write_at_the_exit_is_a_record() {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-exit-frames-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    let mut app = crate::core::app::new::tests::app();
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
-    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
-    let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 5));
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-exit-frames-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    let mut app = tests::app();
+    step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
+    let (results, _answers) = mpsc::unbounded_channel();
+    let mut executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    executor.set_telemetry(telemetry::Telemetry::start(&dir, 5));
     let (takes, begins, gate) = held();
-    let mut screen = Screen::new(Terminal::new(Odd(TestBackend::new(40, 10), takes, false, Flushes::default())).unwrap(), std::io::sink(), crate::runtime::frames::Hold::EachFrame);
+    let mut screen = Screen::new(Terminal::new(Odd(TestBackend::new(40, 10), takes, false, Flushes::default())).unwrap(), io::sink(), frames::Hold::EachFrame);
     draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
     begins.recv_timeout(WITHIN).expect("the write of the frame begins");
     screen.finish(&mut app, &executor, Duration::from_millis(150));
     assert!(gate.open(), "the exit does not wait for the terminal");
     let _ = executor.finish(WITHIN);
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    let records: Vec<serde_json::Value> = telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!((records[0]["frame"].as_u64(), records[0]["ended"].as_bool()), (Some(1), Some(false)), "{records:?}");
     assert!(records[0]["micros"].as_u64().is_some_and(|micros| micros >= 150_000), "{records:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // FRAME-6, FRAME-7 (S81-13): the frame of a draw after messages shows the `Msg::Frame` that the
@@ -126,17 +136,17 @@ async fn a_slow_write_at_the_exit_is_a_record() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_frame_shows_the_frame_message_of_its_draw() {
-    let mut app = crate::core::app::new::tests::app();
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
-    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
-    let executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
-    let mut screen = Screen::new(Terminal::new(TestBackend::new(40, 10)).unwrap(), std::io::sink(), crate::runtime::frames::Hold::EachFrame);
+    let mut app = tests::app();
+    step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
+    let (results, _answers) = mpsc::unbounded_channel();
+    let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    let mut screen = Screen::new(Terminal::new(TestBackend::new(40, 10)).unwrap(), io::sink(), frames::Hold::EachFrame);
     for _ in 0..2 {
         draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
-        let written = tokio::time::timeout(WITHIN, screen.reports.recv()).await.expect("not within WITHIN: the report of the write").expect("a report");
-        assert_eq!(written.shows, crate::core::app::count::frames(&app), "the count of the frame messages, this one too");
+        let written = time::timeout(WITHIN, screen.reports.recv()).await.expect("not within WITHIN: the report of the write").expect("a report");
+        assert_eq!(written.shows, count::frames(&app), "the count of the frame messages, this one too");
     }
-    assert_eq!(crate::core::app::count::frames(&app), 2);
+    assert_eq!(count::frames(&app), 2);
 }
 
 // FRAME-9, FRAME-10 (S81-16): the writes of one minute make one digest of their times: two writes
@@ -144,23 +154,23 @@ async fn the_frame_shows_the_frame_message_of_its_draw() {
 // next record. The minute comes from the clock that the loop gives.
 #[tokio::test]
 async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-frame-minutes-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    let mut app = crate::core::app::new::tests::app();
-    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
-    let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 6));
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-frame-minutes-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    let mut app = tests::app();
+    let (results, _answers) = mpsc::unbounded_channel();
+    let mut executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    executor.set_telemetry(telemetry::Telemetry::start(&dir, 6));
     let mut writes = Writes::default();
-    let write = |number, millis| crate::runtime::frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
+    let write = |number, millis| frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
     let minute = chrono::DateTime::from_timestamp(1_800_000_000 / 60 * 60 + 10, 0).expect("a time");
     written(&mut app, &executor, &mut writes, write(1, 30), minute);
     written(&mut app, &executor, &mut writes, write(2, 120), minute + chrono::Duration::seconds(20));
     written(&mut app, &executor, &mut writes, write(3, 90), minute + chrono::Duration::seconds(60));
     let _ = executor.finish(WITHIN);
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "frame_writes").collect();
+    let records: Vec<serde_json::Value> = telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "frame_writes").collect();
     let means = |record: &serde_json::Value| record["centroids"].as_array().map(|cs| cs.iter().filter_map(|c| c[0].as_f64()).collect::<Vec<f64>>()).unwrap_or_default();
     assert_eq!(records.len(), 2, "{records:?}");
     assert_eq!((records[0]["count"].as_u64(), means(&records[0])), (Some(2), vec![30_000.0, 120_000.0]), "{records:?}");
     assert_eq!((records[1]["count"].as_u64(), means(&records[1])), (Some(1), vec![90_000.0]), "{records:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }

@@ -1,7 +1,13 @@
 //! `zendo setup fonts` (docs/zendo/fonts.md), and what `zendo setup` says about the fonts at its
 //! end (docs/zendo/fonts-tip.md).
-use super::*;
+use super::{BTreeMap, Out, Path, PathBuf, UserConfig, agent_var, checks, config};
 use crate::setup::fonts::{self, Outcome, recipe};
+use crate::keys::Pane;
+use crate::setup::answers;
+use crate::setup::answers::{Answers, FONT_RECIPE};
+use std::{env, fs, io, process};
+use std::io::{BufRead, Write};
+use std::process::Stdio;
 
 /// Download and install the recommended fonts in the font folder of the user (FONT-7); then, in a
 /// terminal without a working recipe, offer the session of the agent (FONT-22). False when a font
@@ -29,7 +35,7 @@ pub fn setup_fonts(env: &config::AgentEnv) -> bool {
     // PROFILE-14: no agent writes a font recipe while `env` or `agent` has an error.
     match super::agents_off(env, false, None, &Default::default()) {
         Some(why) => o.warn("agent", format!("{why}: no agent writes a font recipe")),
-        None => drop(with_session(&env.vars, |s| recipe_step(&o, &mut std::io::stdin().lock(), std::io::stdin().is_terminal(), s, &|name| find_program(&env.vars, name)))),
+        None => drop(with_session(&env.vars, |s| recipe_step(&o, &mut io::stdin().lock(), io::stdin().is_terminal(), s, &|name| find_program(&env.vars, name)))),
     }
     println!();
     println!("  {}", fonts::tip(theme_key().as_deref()));
@@ -38,7 +44,7 @@ pub fn setup_fonts(env: &config::AgentEnv) -> bool {
 
 /// The font cache of the user knows the new files (FONT-12).
 fn refresh_cache(dir: &Path, o: &Out) {
-    let done = std::process::Command::new("fc-cache").arg("-f").arg(dir).stdin(std::process::Stdio::null()).output();
+    let done = process::Command::new("fc-cache").arg("-f").arg(dir).stdin(Stdio::null()).output();
     match done {
         Ok(out) if out.status.success() => o.ok("font cache", "refreshed"),
         Ok(out) => o.warn("font cache", String::from_utf8_lossy(&out.stderr).trim()),
@@ -48,7 +54,7 @@ fn refresh_cache(dir: &Path, o: &Out) {
 
 /// The key that opens the theme picker, from the keymap of the user (FONT-39).
 fn theme_key() -> Option<String> {
-    UserConfig::load().keymap().0.key(crate::keys::Pane::Read, "theme")
+    UserConfig::load().keymap().0.key(Pane::Read, "theme")
 }
 
 /// The end of `zendo setup`: the fonts, when their list changed since the last time (FONT-18,
@@ -70,7 +76,7 @@ pub struct Session<'a> {
     /// The agent environment: the agent of the recipe uses the account of the profile (ENV-1).
     pub env: &'a BTreeMap<String, String>,
     /// The answers of the user, with the terminal that each was about (CMD-32).
-    pub answers: &'a crate::setup::answers::Answers,
+    pub answers: &'a Answers,
 }
 
 /// What the recipe step of `zendo setup fonts` did.
@@ -111,7 +117,7 @@ impl Session<'_> {
             return Err(Step::NoAgent);
         };
         o.ok(self.program, "starts: end the session when the recipe is ready");
-        let run = std::process::Command::new(program).envs(self.env).arg(self.first_message()).current_dir(self.cwd).status();
+        let run = process::Command::new(program).envs(self.env).arg(self.first_message()).current_dir(self.cwd).status();
         run.map(drop).map_err(|e| Step::Broken(format!("{}: {e}", self.program)))
     }
 
@@ -135,11 +141,11 @@ impl Session<'_> {
 
 /// The recipe step of `zendo setup fonts`: while the terminal has no working recipe, ask, and on
 /// yes start the session of the agent (FONT-22); no question without a terminal (FONT-26).
-pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, s: &Session, find: &dyn Fn(&str) -> Option<PathBuf>) -> Step {
+pub(super) fn recipe_step(o: &Out, input: &mut dyn BufRead, tty: bool, s: &Session, find: &dyn Fn(&str) -> Option<PathBuf>) -> Step {
     if s.check() == Ok(true) {
         // A working recipe is the memory of a yes; a no from before no longer counts (CMD-32).
-        let _ = s.answers.forget(crate::setup::answers::FONT_RECIPE);
-        let _ = s.answers.drop_retry(&crate::setup::answers::recipe_mark(s.terminal));
+        let _ = s.answers.forget(FONT_RECIPE);
+        let _ = s.answers.drop_retry(&answers::recipe_mark(s.terminal));
         o.ok("recipe", format!("works for {}", s.terminal));
         return Step::Works;
     }
@@ -148,17 +154,17 @@ pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, 
         return Step::NotTerminal;
     }
     // A no for this terminal counts in place of the question (CMD-32).
-    let state = crate::setup::answers::fingerprint(&[s.terminal]);
-    let yes = !s.answers.said_no(crate::setup::answers::FONT_RECIPE, &state) && {
+    let state = answers::fingerprint(&[s.terminal]);
+    let yes = !s.answers.said_no(FONT_RECIPE, &state) && {
         print!("  May zendo start {} to find how {} sets its font? [y/N] ", s.program, s.terminal);
-        let _ = std::io::Write::flush(&mut std::io::stdout());
+        let _ = Write::flush(&mut io::stdout());
         let mut answer = String::new();
         let _ = input.read_line(&mut answer);
         let yes = matches!(answer.trim(), "y" | "Y" | "yes");
         if !yes {
             // A no is kept, and it answers the mark of the question (CMD-32, CMD-33).
-            let _ = s.answers.remember(crate::setup::answers::FONT_RECIPE, &state, false);
-            let _ = s.answers.drop_retry(&crate::setup::answers::recipe_mark(s.terminal));
+            let _ = s.answers.remember(FONT_RECIPE, &state, false);
+            let _ = s.answers.drop_retry(&answers::recipe_mark(s.terminal));
         }
         yes
     };
@@ -168,7 +174,7 @@ pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, 
     }
     let step = s.start(o, find).map_or_else(|step| step, |()| s.result(o));
     // A yes persists as a recipe that works; else zendo asks again at its next start (CMD-33).
-    let mark = crate::setup::answers::recipe_mark(s.terminal);
+    let mark = answers::recipe_mark(s.terminal);
     let _ = if step == Step::Works { s.answers.drop_retry(&mark) } else { s.answers.mark_retry(&mark) };
     step
 }
@@ -196,14 +202,14 @@ pub(super) fn recipe_doctor(o: &Out, s: &Session, repair: bool, find: &dyn Fn(&s
 pub(super) fn with_session<T>(env: &BTreeMap<String, String>, f: impl FnOnce(&Session) -> T) -> T {
     let kind = config::kind_of(&config::resolve_agent(None, &UserConfig::load()).0);
     let (recipes, terminal, cwd) = (recipe::path(), recipe::current_terminal(), config::config_dir());
-    let _ = std::fs::create_dir_all(&cwd);
-    let answers = crate::setup::answers::Answers::of_machine();
+    let _ = fs::create_dir_all(&cwd);
+    let answers = Answers::of_machine();
     f(&Session { program: agent_program(kind), recipes: &recipes, terminal: &terminal, cwd: &cwd, env, answers: &answers })
 }
 
 /// A program on the `PATH` of the agent environment `env` (ENV-1).
 pub(super) fn find_program(env: &BTreeMap<String, String>, name: &str) -> Option<PathBuf> {
-    agent_var(env, "PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join(name)).find(|f| f.is_file()))
+    agent_var(env, "PATH").and_then(|p| env::split_paths(&p).map(|d| d.join(name)).find(|f| f.is_file()))
 }
 
 #[cfg(test)]

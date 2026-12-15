@@ -1,7 +1,10 @@
 //! The lines of the base window (FILES-92, FILES-95).
-use super::*;
+use super::{INNER, ROWS, body};
+use unicode_width::UnicodeWidthStr;
 use crate::core::base_pick::{Answer, BasePick, Cmd, Label, Msg, Out};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::ListAct;
+use std::slice;
 
 /// Two clicks on the name of `.worktrees/1`: the window opens and asks git for the branches.
 fn open(p: &mut BasePick) -> Cmd {
@@ -22,7 +25,7 @@ fn window(n: usize) -> BasePick {
 }
 
 fn down(p: &mut BasePick) {
-    p.update(Msg::Key { key: KeyEvent::new(KeyCode::Down, KeyModifiers::NONE), field: None, list: Some(crate::keys::ListAct::Down), answer: None });
+    p.update(Msg::Key { key: KeyEvent::new(KeyCode::Down, KeyModifiers::NONE), field: None, list: Some(ListAct::Down), answer: None });
 }
 
 // FILES-92: the selected row stays among the rows that the window shows.
@@ -69,9 +72,9 @@ fn the_error_of_the_branches_stays_while_typing() {
     let cmd = open(&mut p);
     p.update(Msg::Answer(cmd.failed("git is gone".into())));
     let note = ("the branches did not come: git is gone".to_string(), None);
-    assert_eq!(body(p.window().unwrap()), std::slice::from_ref(&note), "no line about local branches");
+    assert_eq!(body(p.window().unwrap()), slice::from_ref(&note), "no line about local branches");
     p.update(Msg::Key { key: KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE), field: None, list: None, answer: None });
     assert_eq!(body(p.window().unwrap()), [note.clone(), ("enter: x (not a local branch)".to_string(), None)]);
-    p.update(Msg::Key { key: KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE), field: None, list: Some(crate::keys::ListAct::Open), answer: None });
+    p.update(Msg::Key { key: KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE), field: None, list: Some(ListAct::Open), answer: None });
     assert_eq!(body(p.window().unwrap()), [note, ("git reads x…".to_string(), None)], "the note stays while git checks");
 }

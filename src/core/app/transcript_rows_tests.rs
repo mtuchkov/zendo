@@ -1,9 +1,10 @@
 //! The transcript in the rows of the items of a thread: the cursor, the selection and the keys
 //! cross the items.
-use super::*;
+use super::{Shown, Transcript};
 use crate::core::app::shown::tests::{W, block, laid, numbered};
 use crate::core::app::Item;
 use crate::core::transcript::{Frozen, FrozenMsg};
+use std::time::{Duration, Instant};
 
 fn shown(f: &Frozen) -> Shown<'_> {
     Shown::new(f.laid(), f.items(), &[], None).laying()
@@ -59,7 +60,7 @@ fn a_selection_in_a_table_of_an_item_keeps_to_the_column() {
 // row; also from an item with a table, through the table and into the next item.
 #[test]
 fn the_selection_keys_cross_the_items() {
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     let f = numbered(10, 3);
     let r = shown(&f);
     let mut x = Transcript::default();
@@ -75,7 +76,7 @@ fn the_selection_keys_cross_the_items() {
     x.show_rows(&r);
     x.place(f.laid().first(1), 0);
     for i in 0..(last - f.laid().first(1)) as u64 {
-        x.key("select_down", 10, now + std::time::Duration::from_millis(100 * i), &r);
+        x.key("select_down", 10, now + Duration::from_millis(100 * i), &r);
     }
     assert_eq!(x.cursor().0, last, "through the table into the last row of the next item");
 }

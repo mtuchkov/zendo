@@ -2,13 +2,17 @@
 //! keys (docs/zendo/panes/transcript-selection.md, ADR 0026).
 
 use crate::common;
-use common::*;
+use common::{app, draw, follow_out, key, repo, status_bar, typ, until};
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use std::time::Duration;
-use zendo::core::app::{At, Focus, Item};
-use zendo::runtime::Driver as App;
+use std::time::{Duration, Instant};
+use zendo::core::app::{At, Focus, Item, ViewMsg, info};
+use zendo::runtime::{Driver as App, clock};
 use zendo::text::select::Region;
+use ratatui::backend::TestBackend;
+use std::fs;
+use std::path::PathBuf;
+use zendo::core::{agent, app as core_app, transcript};
 
 fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {
     a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
@@ -20,7 +24,7 @@ fn body(a: &App) -> Rect {
 
 /// The screen of 140 x 30 cells at `at` on the clock of the model.
 fn draw_at(a: &mut App, at: At) -> Vec<String> {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(140, 30)).unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(140, 30)).unwrap();
     term.draw(|f| a.draw_at(f, at)).unwrap();
     let buf = term.backend().buffer();
     (0..30).map(|y| (0..140).map(|x| buf[(x, y)].symbol()).collect::<String>()).collect()
@@ -39,13 +43,13 @@ fn at(screen: &[String], text: &str) -> (u16, u16) {
 }
 
 /// The chat pane with a thread of `n` rows of text, each with a blank row after it.
-fn chat_with_rows(name: &str, n: usize) -> (std::path::PathBuf, App) {
+fn chat_with_rows(name: &str, n: usize) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
+    a.agent_msg(agent::Msg::View(ViewMsg::Show));
     a.focus_on(Focus::Claude);
-    let k = zendo::core::app::info::key(&a);
-    (0..n).for_each(|i| a.transcript(zendo::core::transcript::Msg::Item { key: k.clone(), item: Item::Info(format!("row {i}")), now: std::time::Instant::now() }));
+    let k = info::key(&a);
+    (0..n).for_each(|i| a.transcript(transcript::Msg::Item { key: k.clone(), item: Item::Info(format!("row {i}")), now: Instant::now() }));
     follow_out(&mut a);
     (root, a)
 }
@@ -79,7 +83,7 @@ fn a_selection_in_the_transcript_reaches_rows_out_of_view() {
     let clip = a.clip().expect("the release copies the selection").to_string();
     assert!(clip.starts_with(&format!("row {top}\n")), "from the row under the pointer: {clip}");
     assert!(clip.ends_with("row 45") && !clip.contains("row 46"), "to the row of the start: {clip}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-52, VIEW-11: while a drag is held at the edge of the pane, the model asks for a wake for
@@ -100,11 +104,11 @@ fn a_drag_at_the_edge_scrolls_at_its_wakes() {
         let wake = next_wake(&a).expect("a wake while the drag is at the edge");
         assert!(edge(&a).is_some_and(|at| wake <= at), "the wake comes with the next row at the latest");
         let now = a.now.instant;
-        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(edge(&a).unwrap_or(wake).max(now)));
+        a.send_at(core_app::Msg::Tick, clock::at(edge(&a).unwrap_or(wake).max(now)));
     }
     let top = first_number(&shown(&draw(&mut a, 140, 30), b));
     assert!(top + 3 <= first, "the wakes scrolled the view: row {top} after row {first}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-52, LINK-1: a drag that starts on the top row and goes straight up scrolls up, a drag
@@ -133,7 +137,7 @@ fn a_drag_past_an_edge_scrolls_to_its_side_and_a_press_does_not() {
     scroll(&mut a);
     let down = top(&mut a);
     assert!(down > up, "the drag below the bottom row scrolls down: row {down} after row {up}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-51: while a selection is in the transcript, its rows stay, and new output waits below.
@@ -156,7 +160,7 @@ async fn new_output_waits_below_a_selection() {
     let selected = a.agent.view().transcript().text(&a.agent.view().rows(a.agent.threads()));
     assert!(selected.starts_with("row 35") && selected.ends_with("row"), "{selected}");
     let frozen = a.agent.view().rows(a.agent.threads()).len();
-    let k = zendo::core::app::info::key(&a);
+    let k = info::key(&a);
     until(&mut a, "the end of the turn with an answer", |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let after = shown(&draw(&mut a, 140, 30), b);
     let last = after.len() - 1;
@@ -170,7 +174,7 @@ async fn new_output_waits_below_a_selection() {
     assert!(rows.len() > frozen, "the new rows are in the transcript");
     assert_eq!(tr.cursor(), (end, 0), "the cursor is on the last row with text");
     assert!(tr.text(&rows).starts_with("row 35"), "the selection keeps its start");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-14, PANES-20, PANES-46, PANES-59: while the transcript has the keys, the wheel scrolls one
@@ -180,11 +184,11 @@ async fn new_output_waits_below_a_selection() {
 fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys() {
     let root = repo("transcript-wheel-long", &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
+    a.agent_msg(agent::Msg::View(ViewMsg::Show));
     a.focus_on(Focus::Claude);
-    let k = zendo::core::app::info::key(&a);
+    let k = info::key(&a);
     let text: String = (0..300).map(|i| format!("line {i} of the answer\n\n")).collect();
-    a.transcript(zendo::core::transcript::Msg::Item { key: k, item: Item::Agent(text), now: std::time::Instant::now() });
+    a.transcript(transcript::Msg::Item { key: k, item: Item::Agent(text), now: Instant::now() });
     follow_out(&mut a);
     let screen = draw(&mut a, 140, 30);
     let b = body(&a);
@@ -217,7 +221,7 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
     let steps: Vec<isize> = tops.windows(2).skip(1).map(|w| w[0].1 - w[1].1).collect();
     let (moved, rest) = steps.split_at(steps.iter().position(|s| *s == 0).unwrap_or(steps.len()));
     assert!(moved.iter().all(|s| *s == 1) && rest.iter().all(|s| *s == 0), "one row for each turn: {steps:?}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-50, PANES-52: a turn of the wheel during a drag in the transcript keeps the selection: its
@@ -237,7 +241,7 @@ fn the_wheel_during_a_drag_keeps_the_selection_that_shows() {
     assert!(shows.contains("row 45") && shows.ends_with("row 48"), "the selection grows to the rows under the pointer: {shows:?}");
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 3, y46);
     assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The selection of the transcript: its text, or none when its ends are one char (PANES-50).
@@ -269,7 +273,7 @@ fn a_drag_back_to_the_cell_of_the_press_after_the_wheel_still_selects() {
     assert!(label(&mut a), "the label shows while rows are selected: {shows:?}");
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
     assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-45, PANES-50, PANES-52: after the edge scroll in a drag, a move back to the cell of the
@@ -291,7 +295,7 @@ fn a_drag_back_to_the_cell_of_the_press_after_the_edge_scroll_still_selects() {
     assert!(label(&mut a), "the label shows while rows are selected: {shows:?}");
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
     assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-50, PANES-52: a turn of the wheel after a drag of one char keeps the selection: it grows
@@ -309,7 +313,7 @@ fn the_wheel_after_a_drag_of_one_char_keeps_the_selection() {
     assert!(shows.contains("row 47") && label(&mut a), "the selection grows with the wheel, and the label shows: {shows:?}");
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
     assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-45, PANES-50: a drag that comes back to the char of the press selects nothing: no label
@@ -327,7 +331,7 @@ fn a_drag_back_to_the_char_of_the_press_leaves_no_selection() {
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
     assert_eq!(a.clip(), None, "the release copies nothing");
     assert_eq!(a.agent.view().transcript().selection(), None, "nothing stays selected");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-50: a turn of the wheel after a drag back to the char of the press ends the press: no
@@ -346,5 +350,5 @@ fn the_wheel_after_a_drag_back_to_the_char_of_the_press_selects_nothing() {
     assert_eq!(a.agent.view().transcript().selection(), None, "no selection grows with the wheel");
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
     assert_eq!((a.clip(), a.agent.view().transcript().selection()), (None, None), "the release copies and selects nothing");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

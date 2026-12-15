@@ -11,6 +11,8 @@ pub use remote::{Bytes, Curl, Net, Source, Zip};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use crate::setup::config;
+use std::{env, fs};
 
 /// A recommended font: the files that `zendo setup fonts` installs for it.
 pub struct Font<'a> {
@@ -39,7 +41,7 @@ pub enum Origin<'a> {
 const DEPTH: usize = 5;
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+    env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// The font folder of the user: `~/Library/Fonts` on macOS, `~/.local/share/fonts` elsewhere.
@@ -47,7 +49,7 @@ pub fn user_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         return home().join("Library/Fonts");
     }
-    crate::setup::config::xdg("XDG_DATA_HOME", ".local/share").join("fonts")
+    config::xdg("XDG_DATA_HOME", ".local/share").join("fonts")
 }
 
 /// The folders where a font can be on this machine: the folder of the user first.
@@ -63,7 +65,7 @@ pub fn names_in(dirs: &[PathBuf]) -> HashSet<String> {
     let mut names = HashSet::new();
     let mut todo: Vec<(PathBuf, usize)> = dirs.iter().map(|d| (d.clone(), 0)).collect();
     while let Some((dir, depth)) = todo.pop() {
-        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+        for e in fs::read_dir(&dir).into_iter().flatten().flatten() {
             let path = e.path();
             match path.is_dir() {
                 true if depth < DEPTH => todo.push((path, depth + 1)),
@@ -104,20 +106,20 @@ pub fn tip(theme_key: Option<&str>) -> String {
 
 /// The file where `zendo setup` keeps the list of fonts that it named the last time (FONT-18).
 pub fn named_path() -> PathBuf {
-    crate::setup::config::data_dir().join("fonts-named.txt")
+    config::data_dir().join("fonts-named.txt")
 }
 
 /// What `zendo setup` says about fonts at its end: the command and the tip when the list changed
 /// since the last time that setup named it, else nothing (FONT-18, FONT-19). Keeps the list.
 pub fn note(fonts: &[Font], named: &Path, theme_key: Option<&str>) -> Option<String> {
     let now = list(fonts);
-    if std::fs::read_to_string(named).is_ok_and(|was| was == now) {
+    if fs::read_to_string(named).is_ok_and(|was| was == now) {
         return None;
     }
     if let Some(dir) = named.parent() {
-        let _ = std::fs::create_dir_all(dir);
+        let _ = fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(named, &now);
+    let _ = fs::write(named, &now);
     Some(format!("Recommended fonts: run `zendo setup fonts` to get them.\n{}", tip(theme_key)))
 }
 

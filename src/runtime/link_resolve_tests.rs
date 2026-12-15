@@ -1,14 +1,18 @@
-use super::*;
+use super::{Bases, Opening, Path, PathBuf, find_file, resolve};
 use crate::text::link_ref::links_at;
+use crate::runtime::test_folder;
+use std::fs as std_fs;
+#[cfg(unix)]
+use std::os::unix::fs as unix_fs;
 
 /// A folder of this test, without what an earlier run left.
 fn scratch(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::temp(&format!("zendo-link-find-{name}"));
-    std::fs::create_dir_all(d.join("src")).unwrap();
-    std::fs::create_dir_all(d.join("notes")).unwrap();
-    std::fs::write(d.join("src/a.rs"), "fn a() {}\n").unwrap();
-    std::fs::write(d.join("src/doc.md"), "# Doc\n\n## The plan: step 2\n\n```\n# Not a heading\n```\n\n## Not a heading\n").unwrap();
-    std::fs::write(d.join("notes/2026-12-01-my-note.md"), "# My note\n").unwrap();
+    let d = test_folder::temp(&format!("zendo-link-find-{name}"));
+    std_fs::create_dir_all(d.join("src")).unwrap();
+    std_fs::create_dir_all(d.join("notes")).unwrap();
+    std_fs::write(d.join("src/a.rs"), "fn a() {}\n").unwrap();
+    std_fs::write(d.join("src/doc.md"), "# Doc\n\n## The plan: step 2\n\n```\n# Not a heading\n```\n\n## Not a heading\n").unwrap();
+    std_fs::write(d.join("notes/2026-12-01-my-note.md"), "# My note\n").unwrap();
     d
 }
 
@@ -54,8 +58,8 @@ fn a_note_link_finds_the_note_whose_name_ends_with_it() {
 fn a_note_link_does_not_open_a_backup_of_zendo() {
     // NOTE-11, WRITE-24 (S73-4): a backup `name.md~~` with no note is no note of the link.
     let d = scratch("note-backup");
-    let _ = std::fs::remove_file(d.join("notes/2026-12-02-gone.md"));
-    std::fs::write(d.join("notes/2026-12-02-gone.md~~"), "# Gone\n").unwrap();
+    let _ = std_fs::remove_file(d.join("notes/2026-12-02-gone.md"));
+    std_fs::write(d.join("notes/2026-12-02-gone.md~~"), "# Gone\n").unwrap();
     assert_eq!(open(&d, "[[gone]]", 3), Some(Opening::Missing("[[gone]]".into())));
 }
 
@@ -78,8 +82,8 @@ fn a_web_address_opens_as_it_is() {
 fn a_path_from_home_is_looked_for_in_home() {
     // LINK-5
     let d = scratch("home");
-    std::fs::create_dir_all(d.join("home/n")).unwrap();
-    std::fs::write(d.join("home/n/a.md"), "x\n").unwrap();
+    std_fs::create_dir_all(d.join("home/n")).unwrap();
+    std_fs::write(d.join("home/n/a.md"), "x\n").unwrap();
     assert_eq!(open(&d, "~/n/a.md:3", 2), Some(Opening::File(d.join("home/n/a.md"), Some(3))));
 }
 
@@ -105,8 +109,8 @@ fn a_heading_is_found_as_github_finds_it() {
     // (`-1`), a `%20` in the slug; a `#` comment of a file that is no markdown is no heading.
     let d = scratch("github");
     let md = "---\n# not: heading\n---\n# Doc\n\n## Same ##\n\n~~~\n# no\n~~~\n\n## Same\n\n## Two words\n";
-    std::fs::write(d.join("src/g.md"), md).unwrap();
-    std::fs::write(d.join("src/c.toml"), "# Same\nx = 1\n").unwrap();
+    std_fs::write(d.join("src/g.md"), md).unwrap();
+    std_fs::write(d.join("src/c.toml"), "# Same\nx = 1\n").unwrap();
     let at = |t: &str| open(&d, t, 1);
     let file = |l| Some(Opening::File(d.join("src/g.md"), Some(l)));
     assert_eq!(at("[x](src/g.md#same)"), file(6));
@@ -122,20 +126,20 @@ fn a_heading_is_found_as_github_finds_it() {
 #[cfg(unix)]
 #[test]
 fn a_path_through_a_linked_folder_and_dot_dot_names_the_real_file() {
-    let d = crate::runtime::test_folder::temp("zendo-link-find-linked");
-    let _ = std::fs::remove_dir_all(&d);
+    let d = test_folder::temp("zendo-link-find-linked");
+    let _ = std_fs::remove_dir_all(&d);
     let root = d.join("repo");
     for (p, text) in [("repo/docs/x.md", "# Decoy\n"), ("repo/deep/x.md", "# Deep\n"), ("other/x.md", "# Other\n")] {
-        std::fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
-        std::fs::write(d.join(p), text).unwrap();
+        std_fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
+        std_fs::write(d.join(p), text).unwrap();
     }
-    std::fs::create_dir_all(d.join("repo/deep/sub")).unwrap();
-    std::fs::create_dir_all(d.join("other/sub")).unwrap();
-    std::os::unix::fs::symlink(d.join("other/sub"), root.join("docs/out")).unwrap();
-    std::os::unix::fs::symlink(root.join("deep/sub"), root.join("docs/in")).unwrap();
+    std_fs::create_dir_all(d.join("repo/deep/sub")).unwrap();
+    std_fs::create_dir_all(d.join("other/sub")).unwrap();
+    unix_fs::symlink(d.join("other/sub"), root.join("docs/out")).unwrap();
+    unix_fs::symlink(root.join("deep/sub"), root.join("docs/in")).unwrap();
     let bases = [root.join("docs"), root.clone()];
-    assert_eq!(find_file("out/../x.md", &bases, None), Some(std::fs::canonicalize(d.join("other/x.md")).unwrap()), "out of the repository");
+    assert_eq!(find_file("out/../x.md", &bases, None), Some(std_fs::canonicalize(d.join("other/x.md")).unwrap()), "out of the repository");
     assert_eq!(find_file("in/../x.md", &bases, None), Some(root.join("deep/x.md")), "in the repository, in its spelling");
     assert_eq!(find_file("../docs/x.md", &bases, None), Some(root.join("docs/x.md")), "with no link");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }

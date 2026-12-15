@@ -3,7 +3,7 @@
 //! structure, the worktree and the notes. `update` makes them (`Tree::settle`, MODEL-3); a draw
 //! only reads them.
 use super::listing::Need;
-use super::*;
+use super::{BTreeSet, PathBuf, Rc, Row, Structure, Tree, View};
 use std::borrow::Cow;
 
 /// What the rows are made of: each field of the tree that `Tree::rows` reads. A call compares it,

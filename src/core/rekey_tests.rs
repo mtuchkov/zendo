@@ -1,9 +1,15 @@
 //! The change of a key alone (COMP-4): each test gives the model and a message, and checks the
 //! model and the out-messages.
-use super::*;
+use super::{
+    Api, Choice, Cmd, FloatButton, Instant, Key, KeyFloat, KeySeq, KeyTarget, Keymap, KeysNow,
+    Look, Msg, Names, Out, Pane, Rekey, Shown, hints, view,
+};
+use crate::keys;
+use crate::keys::ACTIONS;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 use ratatui::style::Color;
 
 /// The active panel of a test: the component only compares it.
@@ -328,9 +334,9 @@ fn the_buttons_of_the_float_change_the_keys() {
     );
     // A frequent action with one key keeps it.
     let map = Keymap::defaults();
-    let one = crate::keys::ACTIONS
+    let one = ACTIONS
         .iter()
-        .find(|a| crate::keys::frequent(a.pane, a.name) && map.keys_of(a.pane, a.name).len() == 1);
+        .find(|a| keys::frequent(a.pane, a.name) && map.keys_of(a.pane, a.name).len() == 1);
     let one = one.expect("a frequent action with one key");
     let last = KeyTarget {
         pane: one.pane,
@@ -370,7 +376,7 @@ fn the_float_draws_its_rows_and_buttons() {
         "the view gives the rows that the float draws"
     );
     let mut terminal = Terminal::new(TestBackend::new(80, 20)).expect("a terminal");
-    let area = ratatui::layout::Rect {
+    let area = Rect {
         x: 0,
         y: 0,
         width: 80,

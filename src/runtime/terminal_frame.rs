@@ -3,9 +3,9 @@
 //! (FRAME-1, FRAME-3).
 use super::modes::cursor_shape;
 use super::send;
-use crate::core::app::{App, Msg, Target};
+use crate::core::app::{App, Msg, Target, count, fit};
 use crate::runtime::frames::{Writer, Written};
-use crate::runtime::{Executor, clock};
+use crate::runtime::{Executor, budget, clock, digest, frames};
 use anyhow::Result;
 use ratatui::Terminal;
 use ratatui::backend::{Backend, TestBackend};
@@ -14,6 +14,9 @@ use ratatui::layout::{Position, Rect};
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
+use crate::runtime::pointer::Mouse;
+use std::io::Write;
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 /// Why the loop draws: messages changed the model, or an animation needs one more frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +38,7 @@ pub(super) struct Screen {
 impl Screen {
     /// The screen of `terminal`, whose other bytes go to `out`; the writer holds the terminal as
     /// `hold` says.
-    pub(super) fn new<B>(terminal: Terminal<B>, out: impl std::io::Write + Send + 'static, hold: crate::runtime::frames::Hold) -> Self
+    pub(super) fn new<B>(terminal: Terminal<B>, out: impl Write + Send + 'static, hold: frames::Hold) -> Self
     where
         B: Backend + Send + 'static,
         B::Error: 'static,
@@ -50,7 +53,7 @@ impl Screen {
     }
 
     /// The bytes of the loop for the terminal, between two frames.
-    pub(super) fn bytes(&self) -> crate::runtime::frames::Bytes {
+    pub(super) fn bytes(&self) -> frames::Bytes {
         self.writer.bytes()
     }
 
@@ -74,7 +77,7 @@ pub(super) fn draw(screen: &mut Screen, app: &mut App, executor: &Executor, why:
     // reports end as its thread ends (S81-12).
     anyhow::ensure!(!screen.writer.gone() && !screen.reports.is_closed(), "the writer of the frames stopped");
     let (frame, cursor, hits) = frame(&mut screen.canvas, app, executor, why)?;
-    let (number, replaced) = screen.writer.show(frame.clone(), cursor, crate::core::app::count::frames(app));
+    let (number, replaced) = screen.writer.show(frame.clone(), cursor, count::frames(app));
     screen.writes.built(number, replaced, (frame, hits));
     cursor_shape(app, &mut screen.bytes());
     Ok(())
@@ -98,11 +101,11 @@ fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor,
         send(app, executor, Msg::Frame);
     }
     let mut hits = Vec::new();
-    let decor = executor.decor().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let decor = executor.decor().lock().unwrap_or_else(PoisonError::into_inner);
     // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
-    let started = crate::runtime::budget::start();
-    let frame = canvas.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
-    executor.viewed((started, crate::runtime::budget::end()));
+    let started = budget::start();
+    let frame = canvas.draw(|f| hits = fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
+    executor.viewed((started, budget::end()));
     let backend = canvas.backend();
     let cursor = backend.cursor_visible().then(|| backend.cursor_position());
     Ok((frame, cursor, hits))
@@ -173,7 +176,7 @@ pub(super) fn written(app: &mut App, executor: &Executor, writes: &mut Writes, w
     }
     // Each write is in the digest of its minute; the digest of the minute before goes to the
     // telemetry (FRAME-5, FRAME-9).
-    executor.wrote(crate::runtime::digest::minute_of(utc), written.took);
+    executor.wrote(digest::minute_of(utc), written.took);
     slow(executor, writes, (written.number, written.took), true);
 }
 
@@ -196,14 +199,14 @@ fn slow(executor: &Executor, writes: &mut Writes, (number, took): (u64, Duration
 /// What the terminal shows: the cells of the last frame, and its elements for the mouse.
 #[derive(Default)]
 pub(super) struct Shown {
-    pub(super) frame: Option<ratatui::buffer::Buffer>,
-    pub(super) mouse: crate::runtime::pointer::Mouse,
+    pub(super) frame: Option<Buffer>,
+    pub(super) mouse: Mouse,
 }
 
 /// The last frame that the loop drew.
-pub(super) fn shown() -> std::sync::MutexGuard<'static, Shown> {
-    static SHOWN: std::sync::LazyLock<std::sync::Mutex<Shown>> = std::sync::LazyLock::new(Default::default);
-    SHOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+pub(super) fn shown() -> MutexGuard<'static, Shown> {
+    static SHOWN: LazyLock<Mutex<Shown>> = LazyLock::new(Default::default);
+    SHOWN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]

@@ -3,11 +3,13 @@
 //! `read-only` unless `ZENDO_MOCK_NO_MODES` is set, and keeps records in `.zendo` of the folder of
 //! the session: `mock-forks.json` for each fork, and, with `ZENDO_MOCK_RECORD_PROMPTS`,
 //! `mock-prompts.json` for each prompt with the mode of its session.
-use super::*;
+use super::{NEXT, Ordering, PathBuf, Result, settings};
 use agent_client_protocol::v1::schema::{ForkSessionRequest, ForkSessionResponse, SessionMode, SessionModeState, SetSessionModeRequest, SetSessionModeResponse};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+use std::{env, fs, process};
+use std::path::Path;
 
 /// The folder of each session, by its id.
 static DIRS: Mutex<BTreeMap<String, PathBuf>> = Mutex::new(BTreeMap::new());
@@ -16,19 +18,19 @@ static MODES: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
 /// The mock agent forks sessions.
 pub(crate) fn can_fork() -> bool {
-    std::env::var_os("ZENDO_MOCK_NO_FORK").is_none()
+    env::var_os("ZENDO_MOCK_NO_FORK").is_none()
 }
 
 /// The modes of a session: `default` and `read-only`, or none.
 pub(crate) fn modes() -> Option<SessionModeState> {
-    if std::env::var_os("ZENDO_MOCK_NO_MODES").is_some() {
+    if env::var_os("ZENDO_MOCK_NO_MODES").is_some() {
         return None;
     }
     Some(SessionModeState::new("default", vec![SessionMode::new("default", "Default"), SessionMode::new("read-only", "Read-only")]))
 }
 
 /// Remember the folder of session `id`.
-pub(crate) fn remember(id: &str, cwd: &std::path::Path) {
+pub(crate) fn remember(id: &str, cwd: &Path) {
     DIRS.lock().unwrap().insert(id.to_string(), cwd.to_path_buf());
 }
 
@@ -36,9 +38,9 @@ pub(crate) fn remember(id: &str, cwd: &std::path::Path) {
 fn change(id: &str, name: &str, f: impl FnOnce(&mut Vec<Value>)) {
     let Some(dir) = DIRS.lock().unwrap().get(id).cloned() else { return };
     let path = dir.join(".zendo").join(name);
-    let mut list: Vec<Value> = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let mut list: Vec<Value> = fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     f(&mut list);
-    let _ = std::fs::write(path, serde_json::to_string(&list).unwrap_or_default());
+    let _ = fs::write(path, serde_json::to_string(&list).unwrap_or_default());
 }
 
 /// Fork a session: a new id with the same folder, and a record with the parent, the id and the MCP
@@ -48,10 +50,10 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
         return Err(agent_client_protocol::Error::method_not_found());
     }
     // With `ZENDO_MOCK_FAIL_FORK` a fork fails once in a while, as a busy agent may: here, each time.
-    if std::env::var_os("ZENDO_MOCK_FAIL_FORK").is_some() {
+    if env::var_os("ZENDO_MOCK_FAIL_FORK").is_some() {
         return Err(agent_client_protocol::Error::internal_error());
     }
-    let id = format!("mock-{}", std::process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
+    let id = format!("mock-{}", process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
     remember(&id, &req.cwd);
     let servers = serde_json::to_value(&req.mcp_servers).unwrap_or_default();
     change(&id, "mock-forks.json", |l| l.push(json!({ "parent": req.session_id.0.as_ref(), "id": id, "mcp_servers": servers })));
@@ -60,7 +62,7 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
 
 /// Set the mode of a session; with `ZENDO_MOCK_REFUSE_MODE` the mock agent refuses.
 pub(crate) fn set_mode(req: SetSessionModeRequest) -> Result<SetSessionModeResponse> {
-    if std::env::var_os("ZENDO_MOCK_REFUSE_MODE").is_some() {
+    if env::var_os("ZENDO_MOCK_REFUSE_MODE").is_some() {
         return Err(agent_client_protocol::Error::invalid_params());
     }
     MODES.lock().unwrap().insert(req.session_id.0.to_string(), req.mode_id.0.to_string());
@@ -78,7 +80,7 @@ pub(crate) fn closed(id: &str) {
 
 /// Record a prompt of session `id` with the mode of the session, when the tests ask for it.
 pub(crate) fn record_prompt(id: &str, text: &str) {
-    if std::env::var_os("ZENDO_MOCK_RECORD_PROMPTS").is_none() {
+    if env::var_os("ZENDO_MOCK_RECORD_PROMPTS").is_none() {
         return;
     }
     let mode = MODES.lock().unwrap().get(id).cloned().unwrap_or_else(|| "default".into());

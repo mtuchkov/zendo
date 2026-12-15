@@ -3,6 +3,7 @@
 //! ask the runtime, and the answer comes back with the ticket.
 use super::io::Then;
 use crate::core::app::Question;
+use std::collections::BTreeMap;
 
 /// The actions that wait for an answer about the checkouts; an answer whose ticket does not wait
 /// does nothing (TICKET-1). A question that fails answers with its ticket too (`Told::Failed`), so
@@ -11,7 +12,7 @@ use crate::core::app::Question;
 pub struct Waits {
     /// The ticket of the last question.
     last: u64,
-    of: std::collections::BTreeMap<u64, Waiting>,
+    of: BTreeMap<u64, Waiting>,
 }
 
 /// An action that waits for an answer about the checkouts.

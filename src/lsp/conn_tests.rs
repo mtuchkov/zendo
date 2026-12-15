@@ -1,13 +1,18 @@
 //! The connection without a process: what it writes into its queue, and the events of the answers
 //! (part of NAV-2, NAV-7, LSP-17).
 
-use super::*;
+use super::{Cmd, Conn, Encoding, Event, Item, Kind, Path, PathBuf, Value, json};
 use crate::lsp::client::Answer;
 use crate::lsp::client::Place;
 use crate::lsp::disk::MAX_TEXT;
 use crate::lsp::queue::Queue;
 use crate::lsp::wire::Frames;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use crate::test_folder;
+use crate::testing::waits;
+use std::{fs, iter};
+use std::time::Duration;
+use tokio::time;
 
 /// A connection in UTF-8, its queue of frames and its events. The paths of the tests are never on
 /// disk.
@@ -22,8 +27,8 @@ fn conn() -> (Conn, Queue, UnboundedReceiver<Event>) {
 /// The messages that the connection queued so far, taken out of the queue.
 fn sent(queue: &mut Queue) -> Vec<Value> {
     let mut cut = Frames::default();
-    std::iter::from_fn(|| queue.try_next()).for_each(|bytes| cut.push(&bytes));
-    std::iter::from_fn(|| cut.next_item()).map(Result::unwrap).collect()
+    iter::from_fn(|| queue.try_next()).for_each(|bytes| cut.push(&bytes));
+    iter::from_fn(|| cut.next_item()).map(Result::unwrap).collect()
 }
 
 fn answer(id: u64, path: &str, character: u32) -> Item {
@@ -95,23 +100,23 @@ fn units(path: &Path, column: usize, text: &str) -> Event {
 // reads no FIFO, which would wait for a writer, and no file over `MAX_TEXT`.
 #[tokio::test]
 async fn a_fifo_and_a_large_file_give_no_text() {
-    let dir = crate::test_folder::temp("zendo-conn-texts");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = test_folder::temp("zendo-conn-texts");
+    fs::create_dir_all(&dir).unwrap();
     let fifo = dir.join("fifo.rs");
-    crate::testing::waits::fifo(&fifo);
+    waits::fifo(&fifo);
     let large = dir.join("large.rs");
-    std::fs::write(&large, format!("éx\n{}", "y".repeat(MAX_TEXT as usize))).unwrap();
+    fs::write(&large, format!("éx\n{}", "y".repeat(MAX_TEXT as usize))).unwrap();
     let small = dir.join("small.rs");
-    std::fs::write(&small, "éx\n").unwrap();
+    fs::write(&small, "éx\n").unwrap();
     let (mut conn, mut frames, mut events) = conn();
-    let limit = std::time::Duration::from_secs(20);
-    let got = tokio::time::timeout(limit, place_of(&mut conn, &mut frames, &mut events, &fifo, 3)).await.expect("a FIFO does not stop the connection");
+    let limit = Duration::from_secs(20);
+    let got = time::timeout(limit, place_of(&mut conn, &mut frames, &mut events, &fifo, 3)).await.expect("a FIFO does not stop the connection");
     assert_eq!(got, units(&fifo, 3, ""));
     assert_eq!(place_of(&mut conn, &mut frames, &mut events, &large, 3).await, units(&large, 3, ""));
     assert_eq!(place_of(&mut conn, &mut frames, &mut events, &small, 3).await, units(&small, 2, "éx"), "a regular file gives its text");
     assert_eq!(place_of(&mut conn, &mut frames, &mut events, &dir, 3).await, units(&dir, 3, ""), "a folder has no text");
     let request = Cmd::Ask { ticket: 10, kind: Kind::Definition, path: fifo.clone(), line: 0, column: 1 };
-    tokio::time::timeout(limit, conn.command(request)).await.expect("a request in a FIFO does not wait").unwrap();
+    time::timeout(limit, conn.command(request)).await.expect("a request in a FIFO does not wait").unwrap();
 }
 
 /// The method and the text or the version of each message.

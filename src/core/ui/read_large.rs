@@ -4,7 +4,9 @@
 //! A line that no window holds yet shows as loading; after a failure, the words of the failure.
 //! In write mode (DOC-32) the rows are the lines of the edited text, and the line of the cursor
 //! shows the cursor, its start scrolled so that the cursor fits; no row has a line number.
-use super::*;
+use super::{App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint};
+use crate::core::docs::large;
+use crate::text::select::Region;
 
 /// The text of a row that waits for its read.
 const LOADING: &str = "loading…";
@@ -14,14 +16,14 @@ const LOADING: &str = "loading…";
 pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) -> bool {
     let Some(view) = app.docs.large_view() else { return false };
     let Some((rows, failed)) = app.docs.large().rows(usize::from(col.height)) else { return false };
-    fr.regions.push((crate::text::select::Region::Note, col));
+    fr.regions.push((Region::Note, col));
     let (width, active) = (usize::from(col.width), app.focus == Focus::Note && app.docs.writer().mode() != Mode::Write);
     let failed = failed.unwrap_or_default();
     let writing = app.docs.large().writing().filter(|writing| writing.on() && app.focus == Focus::Note);
     let lines: Vec<Line> = rows.iter().enumerate().map(|(i, row)| {
         let on_row = view.top() + i == view.row();
         let line = match (row, writing) {
-            (crate::core::docs::large::Row::Text(text), Some(writing)) if on_row => caret_line(text, writing.col(), width, t),
+            (large::Row::Text(text), Some(writing)) if on_row => caret_line(text, writing.col(), width, t),
             _ => row_line(row, failed, width, t),
         };
         if (active || writing.is_some()) && on_row { tint(line, cursor_line(t), width) } else { line }
@@ -31,7 +33,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
 }
 
 /// The line of the screen for `row`, at most `width` columns wide.
-fn row_line(row: &crate::core::docs::large::Row<'_>, failed: &str, width: usize, t: &Theme) -> Line<'static> {
+fn row_line(row: &large::Row<'_>, failed: &str, width: usize, t: &Theme) -> Line<'static> {
     use crate::core::docs::large::Row;
     match row {
         Row::Text(text) => Line::raw(cut(text, width)),

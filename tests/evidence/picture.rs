@@ -4,6 +4,8 @@
 use super::render::{self, Area, Picture};
 use super::snapshot::Frame;
 use std::path::{Path, PathBuf};
+use std::fs;
+use std::collections::HashMap;
 
 /// The largest PNG (EVID-12).
 pub const MAX_PNG: usize = 300 * 1024;
@@ -13,7 +15,7 @@ pub const MAX_PNG: usize = 300 * 1024;
 /// same bytes on every machine (EVID-3).
 pub fn png(pic: &Picture) -> Vec<u8> {
     let mut palette: Vec<render::Rgb> = Vec::new();
-    let mut index = std::collections::HashMap::new();
+    let mut index = HashMap::new();
     for p in &pic.pixels {
         index.entry(*p).or_insert_with(|| {
             palette.push(*p);
@@ -48,14 +50,14 @@ pub fn save(dir: &Path, name: &str, frame: &Frame, mark: Option<Area>) -> Result
         return Err(format!("the PNG of {name} has {} bytes, more than {MAX_PNG} (EVID-12)", bytes.len()));
     }
     let path = dir.join(format!("{name}.png"));
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
 }
 
 /// A folder outside the working tree of zendo (EVID-4).
 fn outside_the_tree(dir: &Path) -> Result<(), String> {
-    let tree = std::fs::canonicalize(env!("CARGO_MANIFEST_DIR")).map_err(|e| e.to_string())?;
-    let dir = std::fs::canonicalize(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let tree = fs::canonicalize(env!("CARGO_MANIFEST_DIR")).map_err(|e| e.to_string())?;
+    let dir = fs::canonicalize(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     if dir.starts_with(&tree) {
         return Err(format!("{} is in the working tree: a picture goes only outside it (EVID-4)", dir.display()));
     }

@@ -1,5 +1,7 @@
 //! The changes of a worktree as git tells them (FILES-83, FILES-87).
-use super::*;
+use super::{Change, ChangeKind, Link, Path, changes, diff, parse, with_new};
+use crate::runtime::test_folder;
+use std::{env, fs, process};
 
 fn kinds(changes: &[Change]) -> Vec<(String, ChangeKind)> {
     changes.iter().map(|c| (c.rel.display().to_string(), c.kind.clone())).collect()
@@ -48,7 +50,7 @@ fn a_new_file_at_the_old_place_of_a_move_is_new() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let ok = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(dir).output().unwrap().status.success();
+    let ok = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(dir).output().unwrap().status.success();
     assert!(ok, "git {args:?}");
 }
 
@@ -56,41 +58,41 @@ fn git(dir: &Path, args: &[&str]) {
 // committed, and no new file of the recap's diff is one; a file of the user beside it shows.
 #[test]
 fn the_git_status_shows_no_backup_of_zendo() {
-    let wt = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-git-backups-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&wt);
-    std::fs::create_dir_all(wt.join("docs")).unwrap();
+    let wt = test_folder::own(env::temp_dir().join(format!("zendo-tree-git-backups-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&wt);
+    fs::create_dir_all(wt.join("docs")).unwrap();
     git(&wt, &["init", "-q", "-b", "main"]);
-    std::fs::write(wt.join("docs/a.md"), "# a\n").unwrap();
-    std::fs::write(wt.join("docs/old.md~~"), "# old\n").unwrap();
+    fs::write(wt.join("docs/a.md"), "# a\n").unwrap();
+    fs::write(wt.join("docs/old.md~~"), "# old\n").unwrap();
     git(&wt, &["add", "."]);
     git(&wt, &["commit", "-q", "-m", "one"]);
-    std::fs::write(wt.join("docs/a.md"), "# a\n\nmore\n").unwrap();
-    std::fs::write(wt.join("docs/old.md~~"), "# old\n\nchanged\n").unwrap();
-    std::fs::write(wt.join("docs/a.md~~"), "# a\n").unwrap();
-    std::fs::write(wt.join("docs/new.md"), "# new\n").unwrap();
+    fs::write(wt.join("docs/a.md"), "# a\n\nmore\n").unwrap();
+    fs::write(wt.join("docs/old.md~~"), "# old\n\nchanged\n").unwrap();
+    fs::write(wt.join("docs/a.md~~"), "# a\n").unwrap();
+    fs::write(wt.join("docs/new.md"), "# new\n").unwrap();
     let found = changes(&wt, None).unwrap();
     assert_eq!(kinds(&found), [("docs/a.md".into(), ChangeKind::Modified), ("docs/new.md".into(), ChangeKind::Added)]);
     let diffed = diff(&wt, 100_000, None);
     assert!(diffed.contains("new file docs/new.md") && !diffed.contains("a.md~~"), "{diffed}");
     assert!(diffed.contains("docs/a.md") && !diffed.contains("old.md~~"), "S73-2: no hunk of a committed backup: {diffed}");
-    let _ = std::fs::remove_dir_all(&wt);
+    let _ = fs::remove_dir_all(&wt);
 }
 
 // WRITE-24 (S73-11, L8): a committed backup that went is no source of a move: the note with its
 // text is a new file.
 #[test]
 fn a_committed_backup_is_no_source_of_a_move() {
-    let wt = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-git-backup-move-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&wt);
-    std::fs::create_dir_all(wt.join("docs")).unwrap();
+    let wt = test_folder::own(env::temp_dir().join(format!("zendo-tree-git-backup-move-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&wt);
+    fs::create_dir_all(wt.join("docs")).unwrap();
     git(&wt, &["init", "-q", "-b", "main"]);
     let text = "# a note with enough text that git takes it for the same file\n\nline one\nline two\n";
-    std::fs::write(wt.join("docs/a.md~~"), text).unwrap();
+    fs::write(wt.join("docs/a.md~~"), text).unwrap();
     git(&wt, &["add", "."]);
     git(&wt, &["commit", "-q", "-m", "one"]);
-    std::fs::remove_file(wt.join("docs/a.md~~")).unwrap();
-    std::fs::write(wt.join("docs/b.md"), text).unwrap();
+    fs::remove_file(wt.join("docs/a.md~~")).unwrap();
+    fs::write(wt.join("docs/b.md"), text).unwrap();
     git(&wt, &["add", "docs/b.md"]);
     assert_eq!(kinds(&changes(&wt, None).unwrap()), [("docs/b.md".into(), ChangeKind::Added)]);
-    let _ = std::fs::remove_dir_all(&wt);
+    let _ = fs::remove_dir_all(&wt);
 }

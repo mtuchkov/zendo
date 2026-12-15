@@ -1,12 +1,13 @@
 //! The shared start and end of two texts, a scan of their bytes in blocks (C31).
 use super::Op;
+use std::cell;
 
 /// The bytes that two texts compare at once: whole blocks first, then byte by byte in the block
 /// where they differ.
 const BLOCK: usize = 4096;
 
 thread_local! {
-    static SCANNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static SCANNED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The bytes that the diffs compared or counted the chars of on this thread: a test sees that a

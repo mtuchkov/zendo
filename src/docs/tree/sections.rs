@@ -1,8 +1,9 @@
 //! The structure view: the main materials of `project-structure.toml`, in its order. A material
 //! with one folder shows the folder as a tree; a material with more locations shows the files of
 //! all of them as one flat list.
-use super::*;
+use super::{Kind, Path, PathBuf, Row, Structure, Tree};
 use crate::docs::structure::{Entry, path_covers};
+use std::iter;
 
 /// The row of a main material: its first location.
 pub fn section_id(e: &Entry) -> PathBuf {
@@ -15,7 +16,7 @@ impl Tree {
     pub(super) fn named(&self) -> Vec<PathBuf> {
         let clean = |path: &String| PathBuf::from(path.trim_end_matches('/'));
         let main = self.structure.iter().flat_map(|st| st.main());
-        let mut named: Vec<PathBuf> = main.flat_map(|e| std::iter::once(section_id(e)).chain(e.paths.iter().map(clean))).collect();
+        let mut named: Vec<PathBuf> = main.flat_map(|e| iter::once(section_id(e)).chain(e.paths.iter().map(clean))).collect();
         named.sort();
         named.dedup();
         named

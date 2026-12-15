@@ -2,14 +2,19 @@
 //! upgrade button in the top line, not as a key.
 
 use crate::common;
-use common::*;
-use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use common::{app, config, draw, key, repo};
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver as App;
+use std::fs;
+use std::path::PathBuf;
+use zendo::runtime;
+use zendo::core::{app as core_app, version};
+use zendo::core::version::RELEASE_BUILD;
 
-fn with_newer(name: &str) -> (std::path::PathBuf, App) {
+fn with_newer(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
     let mut a = app(&root);
-    a.send(zendo::core::app::Msg::Version(zendo::core::version::Msg::Found(Some("abc1234".to_string()))));
+    a.send(core_app::Msg::Version(version::Msg::Found(Some("abc1234".to_string()))));
     (root, a)
 }
 
@@ -35,7 +40,7 @@ async fn a_newer_version_shows_a_message_and_a_button() {
     assert!(top.contains("new version available"), "{top}");
     assert!(top.contains("[upgrade]"), "{top}");
     assert!(!top.contains("abc1234") && !top.contains("to upgrade"), "{top}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CMD-11: a click on the button upgrades zendo and starts it again.
@@ -46,7 +51,7 @@ async fn the_upgrade_button_upgrades() {
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
     assert!(a.update.upgrade_now() && a.quit);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CMD-29: in a development build that install-dev.sh made, the upgrade button says to run
@@ -54,16 +59,16 @@ async fn the_upgrade_button_upgrades() {
 #[tokio::test]
 async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
     let root = repo("upgrade-button-dev", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
-    let machine = zendo::core::app::Machine { dev: true, ..zendo::runtime::machine() };
+    let machine = core_app::Machine { dev: true, ..runtime::machine() };
     let mut a = App::on_machine(config(&root), machine).unwrap();
-    a.send(zendo::core::app::Msg::Version(zendo::core::version::Msg::Found(Some("abc1234".to_string()))));
+    a.send(core_app::Msg::Version(version::Msg::Found(Some("abc1234".to_string()))));
     let rows = draw(&mut a, 160, 30);
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
     let flash = a.status.view().said.unwrap_or_default();
     assert!(flash.contains("install-dev.sh"), "{flash}");
     assert!(!a.update.upgrade_now() && !a.quit);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CMD-34: a release build suggests no update from the commits of main: a newer commit of main
@@ -71,14 +76,14 @@ async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
 #[tokio::test]
 async fn a_release_build_suggests_no_update_from_main() {
     let root = repo("upgrade-button-release", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
-    let machine = zendo::core::app::Machine { release: true, ..zendo::runtime::machine() };
+    let machine = core_app::Machine { release: true, ..runtime::machine() };
     let mut a = App::on_machine(config(&root), machine).unwrap();
-    a.send(zendo::core::app::Msg::Version(zendo::core::version::Msg::Found(Some("abc1234".to_string()))));
+    a.send(core_app::Msg::Version(version::Msg::Found(Some("abc1234".to_string()))));
     let flash = a.status.view().said.unwrap_or_default();
     assert!(!flash.contains("new version"), "{flash}");
     let rows = draw(&mut a, 160, 30);
     assert!(!rows[0].contains("new version available") && find(&rows, "[upgrade]").is_none(), "{}", rows[0]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // CMD-35: in a release build, `U` names install.sh and `zendo upgrade` in the status bar, whole
@@ -86,13 +91,13 @@ async fn a_release_build_suggests_no_update_from_main() {
 #[tokio::test]
 async fn the_upgrade_key_of_a_release_build_names_install_sh() {
     let root = repo("upgrade-key-release", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
-    let machine = zendo::core::app::Machine { release: true, ..zendo::runtime::machine() };
+    let machine = core_app::Machine { release: true, ..runtime::machine() };
     let mut a = App::on_machine(config(&root), machine).unwrap();
-    key(&mut a, ratatui::crossterm::event::KeyCode::Char('U'));
+    key(&mut a, KeyCode::Char('U'));
     let flash = a.status.view().said.unwrap_or_default();
-    assert_eq!(flash, zendo::core::version::RELEASE_BUILD);
+    assert_eq!(flash, RELEASE_BUILD);
     let rows = draw(&mut a, 80, 24);
     assert!(rows.iter().any(|r| r.contains(&flash)), "the whole message in 80 columns: {rows:#?}");
     assert!(!a.update.upgrade_now() && !a.quit);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

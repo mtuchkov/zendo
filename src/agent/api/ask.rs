@@ -1,8 +1,10 @@
 //! The questions to the light model. The runtime asks each one away from the UI loop, and the
 //! answer comes as a message, so the UI never waits for `claude -p` (ADR 0009, ADR 0010,
 //! ADR 0028).
-use super::*;
+use super::{Api, Image, Path, PathBuf, cli, media_type};
 use chrono::{DateTime, Local};
+use base64::engine::general_purpose::STANDARD;
+use std::fs;
 
 /// What a question asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,6 +51,6 @@ pub fn ask(api: &Api, question: &Question, prompt: &str, image: Option<&Path>) -
 /// The image at `path` in base64.
 fn read_image(path: &Path) -> Result<Image, String> {
     use base64::Engine;
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(Image { media: media_type(path), data: base64::engine::general_purpose::STANDARD.encode(bytes) })
+    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Image { media: media_type(path), data: STANDARD.encode(bytes) })
 }

@@ -1,12 +1,16 @@
 //! The read view without an app (COMP-4).
-use super::*;
+use super::{Msg, Out, Writer, update};
+use crate::core::editor;
+use crate::core::editor::{DocumentChange, TextPlace};
+use crate::text::{ink, markdown};
+use crate::text::ink::Ink;
 
 /// A writer whose model has the rows of `lines` (DOC-2).
 fn writer_of(lines: &[&str]) -> Writer {
     let mut w = Writer::default();
-    let src = lines.iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key: 1, path: "/r/a.md".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
-    crate::core::editor::update(&mut w, crate::core::editor::Msg::Document(Box::new(change)));
+    let src = lines.iter().map(|l| (l.to_string(), markdown::Mark::None)).collect();
+    let change = DocumentChange { key: 1, path: "/r/a.md".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    editor::update(&mut w, editor::Msg::Document(Box::new(change)));
     w
 }
 
@@ -32,7 +36,7 @@ fn the_read_view_moves_by_its_messages() {
 fn a_selection_starts_at_the_place_of_the_cursor() {
     let mut w = Writer::default();
     update(&mut w, Msg::Place { row: 2, col: 3 });
-    let at = crate::core::editor::TextPlace::at("/r/a.md".into(), 1, (5, 7));
+    let at = TextPlace::at("/r/a.md".into(), 1, (5, 7));
     update(&mut w, Msg::Remember(at));
     update(&mut w, Msg::ToggleSelect);
     assert_eq!(w.view().at().and_then(|at| at.anchor), Some((5, 7)), "the other end at the place of the cursor");
@@ -45,14 +49,14 @@ fn a_selection_starts_at_the_place_of_the_cursor() {
 fn annotated() -> Writer {
     use crate::core::editor::{Annotated, Annotation, News};
     let mut w = Writer::default();
-    let src = ["fn one() {}", "fn two() {}", "fn three() {}"].iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key: 1, path: "/r/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
-    crate::core::editor::update(&mut w, crate::core::editor::Msg::Document(Box::new(change)));
-    crate::core::editor::update(&mut w, crate::core::editor::Msg::AskAnnotations(vec![(2, 1)]));
+    let src = ["fn one() {}", "fn two() {}", "fn three() {}"].iter().map(|l| (l.to_string(), markdown::Mark::None)).collect();
+    let change = DocumentChange { key: 1, path: "/r/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    editor::update(&mut w, editor::Msg::Document(Box::new(change)));
+    editor::update(&mut w, editor::Msg::AskAnnotations(vec![(2, 1)]));
     let (ticket, version) = w.annotations_asked().expect("the ask");
-    let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
+    let row = vec![ink::Row::whole("Ann", Ink::default())];
     let answer = Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![Annotation::new(1, row, 7)] };
-    crate::core::editor::update(&mut w, crate::core::editor::Msg::News(News::Annotated(Box::new(answer))));
+    editor::update(&mut w, editor::Msg::News(News::Annotated(Box::new(answer))));
     w
 }
 
@@ -63,7 +67,7 @@ fn annotated() -> Writer {
 fn a_click_on_an_annotation_asks_for_its_message() {
     let mut w = annotated();
     let rows = w.document().expect("a document").geometry().rows.clone();
-    let annotation = Out::Do(crate::core::editor::Cmd::Annotation { path: "/r/a.rs".into(), click: 7 });
+    let annotation = Out::Do(editor::Cmd::Annotation { path: "/r/a.rs".into(), click: 7 });
     assert_eq!(update(&mut w, Msg::Click(rows[1] - 1)), [annotation, Out::OnAnnotation], "the author row of line 1");
     assert_eq!(update(&mut w, Msg::Click(rows[2] - 1)), [Out::OnAnnotation], "the reserved place");
     assert_eq!(update(&mut w, Msg::Click(rows[1])), [], "the text of line 1");

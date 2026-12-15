@@ -6,6 +6,7 @@ use ab_glyph::{Font, FontRef, PxScale, point};
 use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier};
 use unicode_width::UnicodeWidthStr;
+use dejavu::sans_mono;
 
 /// The size of a cell in pixels: 200 columns are 1,600 px (EVID-12).
 pub const CELL_W: u32 = 8;
@@ -69,7 +70,7 @@ struct Faces {
 
 fn faces() -> Faces {
     let load = |bytes: &'static [u8]| FontRef::try_from_slice(bytes).expect("the font of the crate dejavu");
-    let faces = [load(dejavu::sans_mono::regular()), load(dejavu::sans_mono::bold()), load(dejavu::sans_mono::oblique()), load(dejavu::sans_mono::bold_oblique())];
+    let faces = [load(sans_mono::regular()), load(sans_mono::bold()), load(sans_mono::oblique()), load(sans_mono::bold_oblique())];
     let f = &faces[0];
     let advance = f.h_advance_unscaled(f.glyph_id('M'));
     let height = f.ascent_unscaled() - f.descent_unscaled();

@@ -6,6 +6,8 @@ use super::UserConfig;
 use super::read::{Block, blocks_of, headers, line_key, line_path};
 use super::sizes::sizes;
 use std::ops::Range;
+use std::{slice, str};
+use std::collections::BTreeSet;
 
 /// One setting that changed: its path, as `["notes", "machine"]`, and its new value; None removes
 /// it.
@@ -50,9 +52,9 @@ pub(super) fn same_table(a: &toml::Table, b: &toml::Table) -> bool {
 /// The settings that differ from `old` to `new`, down to the values in the tables.
 fn changes(old: &toml::Table, new: &toml::Table, path: &[String], out: &mut Vec<Change>) {
     let empty = toml::Table::new();
-    let keys: std::collections::BTreeSet<&String> = old.keys().chain(new.keys()).collect();
+    let keys: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
     for k in keys {
-        let path = [path, std::slice::from_ref(k)].concat();
+        let path = [path, slice::from_ref(k)].concat();
         match (old.get(k), new.get(k)) {
             (Some(a), Some(b)) if same(a, b) => {}
             (None, None) => {}
@@ -79,7 +81,7 @@ pub fn edit_bytes(bytes: &[u8], old: &UserConfig, new: &UserConfig) -> Result<Ve
     }
     let crlf = bytes.windows(2).any(|w| w == b"\r\n");
     let lf = if crlf { replace(bytes, b"\r\n", b"\n") } else { bytes.to_vec() };
-    let doc = std::str::from_utf8(&lf).ok().and_then(|s| s.parse::<toml_edit::DocumentMut>().ok());
+    let doc = str::from_utf8(&lf).ok().and_then(|s| s.parse::<toml_edit::DocumentMut>().ok());
     let out = match doc {
         Some(doc) => edit_doc(doc, &list).into_bytes(),
         None => edit_lines(&lf, &list),

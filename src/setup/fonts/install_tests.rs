@@ -1,7 +1,10 @@
-use super::*;
+use super::{Font, Net, Origin, Outcome, Part, Path, PathBuf, install};
+use crate::setup::fonts::remote::Source;
+use crate::setup::fonts::remote::Bytes;
 use crate::setup::fonts::test_zip::{sha, zip};
 use std::collections::HashMap;
-use std::io;
+use std::{env, fs, io, slice};
+use crate::runtime::test_folder;
 
 /// The local copies of the release archives, by URL.
 #[derive(Default)]
@@ -20,9 +23,9 @@ fn s(x: String) -> &'static str {
 
 /// A test folder of its own, empty.
 fn folder(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-fonts-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-fonts-{name}-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -61,7 +64,7 @@ fn font(net: &mut Local, prefix: &str, styles: &[&str], raw_license: bool, bad: 
 }
 
 fn names(dir: &Path) -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut v: Vec<String> = fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     v.sort();
     v
 }
@@ -78,19 +81,19 @@ fn setup_fonts_installs_the_pinned_styles() {
     let dir = root.join("fonts");
     let mut net = Local::default();
     let fonts = [font(&mut net, "Aaa", &STYLES, false, None), font(&mut net, "Bbb", &["Regular", "Bold"], true, None)];
-    let first = run(&fonts, &mut net, &dir, std::slice::from_ref(&dir));
+    let first = run(&fonts, &mut net, &dir, slice::from_ref(&dir));
     assert_eq!(first, vec![("Aaa Mono", Outcome::Installed), ("Bbb Mono", Outcome::Installed)]);
     let want = ["Aaa-Bold.ttf", "Aaa-BoldItalic.ttf", "Aaa-Italic.ttf", "Aaa-LICENSE.txt", "Aaa-Regular.ttf", "Bbb-Bold.ttf", "Bbb-LICENSE.txt", "Bbb-Regular.ttf"];
     assert_eq!(names(&dir), want);
-    assert_eq!(std::fs::read(dir.join("Aaa-Italic.ttf")).unwrap(), body("Aaa", "Italic"));
+    assert_eq!(fs::read(dir.join("Aaa-Italic.ttf")).unwrap(), body("Aaa", "Italic"));
     assert_eq!(names(&root), ["fonts"], "nothing outside the font folder");
-    let when = std::fs::metadata(dir.join("Aaa-Regular.ttf")).unwrap().modified().unwrap();
+    let when = fs::metadata(dir.join("Aaa-Regular.ttf")).unwrap().modified().unwrap();
     // The second run has no network: it needs none.
-    let again = run(&fonts, &mut Local::default(), &dir, std::slice::from_ref(&dir));
+    let again = run(&fonts, &mut Local::default(), &dir, slice::from_ref(&dir));
     assert_eq!(again, vec![("Aaa Mono", Outcome::Present), ("Bbb Mono", Outcome::Present)]);
     assert_eq!(names(&dir), want);
-    assert_eq!(std::fs::metadata(dir.join("Aaa-Regular.ttf")).unwrap().modified().unwrap(), when);
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(fs::metadata(dir.join("Aaa-Regular.ttf")).unwrap().modified().unwrap(), when);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FONT-3, FONT-10: a file without its pinned checksum installs nothing of its font; the other
@@ -100,12 +103,12 @@ fn a_bad_checksum_installs_nothing_of_the_font() {
     let root = folder("checksum");
     let mut net = Local::default();
     let fonts = [font(&mut net, "Aaa", &STYLES, false, Some("Italic")), font(&mut net, "Bbb", &STYLES, false, None)];
-    let out = run(&fonts, &mut net, &root, std::slice::from_ref(&root));
+    let out = run(&fonts, &mut net, &root, slice::from_ref(&root));
     let Outcome::Failed(why) = &out[0].1 else { panic!("{out:?}") };
     assert!(why.contains("Aaa-Italic.ttf") && why.contains("checksum"), "{why}");
     assert_eq!(out[1].1, Outcome::Installed);
     assert!(names(&root).iter().all(|n| n.starts_with("Bbb-")), "{:?}", names(&root));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FONT-10: a failed download names the font and the failure; the other fonts are installed.
@@ -116,12 +119,12 @@ fn a_failed_download_names_the_failure_and_installs_the_others() {
     let fonts = [font(&mut net, "Aaa", &STYLES, true, None), font(&mut net, "Bbb", &STYLES, false, None)];
     net.0.remove("https://example.org/Aaa/OFL.txt");
     let mut heard = Vec::new();
-    let out = install(&fonts, &mut net, &root, std::slice::from_ref(&root), &mut |name, o| heard.push(format!("{name}: {o:?}")));
+    let out = install(&fonts, &mut net, &root, slice::from_ref(&root), &mut |name, o| heard.push(format!("{name}: {o:?}")));
     assert!(matches!(&out[0].1, Outcome::Failed(why) if why.contains("404")), "{out:?}");
     assert_eq!(out[1].1, Outcome::Installed);
     assert_eq!(heard.len(), 2, "each font is reported when it is done: {heard:?}");
     assert!(names(&root).iter().all(|n| n.starts_with("Bbb-")));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FONT-9: a font that is already on the machine, in another folder and in another case, is not
@@ -130,12 +133,12 @@ fn a_failed_download_names_the_failure_and_installs_the_others() {
 fn a_font_on_the_machine_is_not_installed_again() {
     let root = folder("present");
     let (dir, system) = (root.join("user"), root.join("system/truetype/aaa"));
-    std::fs::create_dir_all(&system).unwrap();
-    std::fs::write(system.join("aaa-regular.TTF"), b"x").unwrap();
+    fs::create_dir_all(&system).unwrap();
+    fs::write(system.join("aaa-regular.TTF"), b"x").unwrap();
     let mut net = Local::default();
     let fonts = [font(&mut net, "Aaa", &STYLES, false, None)];
     let out = run(&fonts, &mut net, &dir, &[dir.clone(), root.join("system")]);
     assert_eq!(out, vec![("Aaa Mono", Outcome::Present)]);
     assert!(!dir.exists(), "nothing written");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

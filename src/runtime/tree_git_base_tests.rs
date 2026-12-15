@@ -1,8 +1,15 @@
 //! Git for the base of the worktree changed view and of the delta, in real git repositories (FILES-91 to FILES-97, WORK-14).
-use super::*;
-use super::super::tree_git_read::*;
-use crate::docs::tree::base::*;
+use super::{Found, Path, branches, check, fetch};
+use super::super::tree_git_read::{file_at, file_in, read_at, read_head};
+use crate::docs::tree::base::{AtBase, BaseSaid, Rev};
 use std::path::PathBuf;
+use crate::docs::tree::worktree;
+use crate::runtime::test_folder;
+use std::{env, fs as std_fs, process};
+use std::ffi::OsStr;
+use std::process::Stdio;
+#[cfg(unix)]
+use std::os::unix::fs as unix_fs;
 
 fn git(dir: &Path, args: &[&str]) {
     out(dir, args);
@@ -10,16 +17,16 @@ fn git(dir: &Path, args: &[&str]) {
 
 /// Run git in `dir`, as a test user: its output.
 fn out(dir: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(dir).output().unwrap();
+    let out = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(dir).output().unwrap();
     assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
 /// A folder of the test of its own; a run that stopped before leaves nothing behind.
 fn folder(name: &str) -> PathBuf {
-    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-base-{name}-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = test_folder::own(env::temp_dir().join(format!("zendo-tree-base-{name}-{}", test_folder::tag())));
+    let _ = std_fs::remove_dir_all(&d);
+    std_fs::create_dir_all(&d).unwrap();
     d
 }
 
@@ -27,12 +34,12 @@ fn folder(name: &str) -> PathBuf {
 fn repo(name: &str) -> PathBuf {
     let d = folder(name);
     git(&d, &["init", "-q", "-b", "main"]);
-    std::fs::write(d.join("a.md"), "# a\n").unwrap();
+    std_fs::write(d.join("a.md"), "# a\n").unwrap();
     git(&d, &["add", "."]);
     git(&d, &["commit", "-q", "-m", "one"]);
     git(&d, &["branch", "topic"]);
     git(&d, &["checkout", "-q", "topic"]);
-    std::fs::write(d.join("a.md"), "# a\n\ntopic\n").unwrap();
+    std_fs::write(d.join("a.md"), "# a\n\ntopic\n").unwrap();
     git(&d, &["commit", "-q", "-am", "topic"]);
     d
 }
@@ -42,7 +49,7 @@ fn repo(name: &str) -> PathBuf {
 fn the_local_branches_are_listed() {
     let d = repo("list");
     assert_eq!(branches(&d).unwrap(), ["main", "topic"]);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // FILES-93, FILES-94: a local branch, a ref of a remote and a tag name a commit, as their full
@@ -57,7 +64,7 @@ fn a_name_is_a_branch_or_a_missing_branch() {
     assert_eq!(check(&d, "v1"), Found::Commit("refs/tags/v1".into()));
     assert_eq!(check(&d, "elsewhere"), Found::Missing);
     assert_eq!(check(&d, "abc123"), Found::Missing, "a short hex is a valid branch name");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // FILES-99: an option of git, a name that is no valid branch name, a rev expression and a full
@@ -70,7 +77,7 @@ fn a_rev_expression_or_an_invalid_name_is_no_branch() {
         assert_eq!(check(&d, name), Found::Invalid, "{name}");
         assert!(fetch(&d, name).is_err_and(|e| e.contains("not a branch")), "{name}");
     }
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // FILES-97: with no choice, a worktree counts from `main`, and the main checkout from `origin/main`
@@ -84,9 +91,9 @@ fn no_choice_counts_from_main_or_origin_main() {
     git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
     assert_eq!(super::super::tree_git::default_base(&d), "origin/main");
     assert_eq!(super::super::tree_git::default_base(&d.join(".worktrees/1")), "main", "a worktree keeps main");
-    let names = |c: Vec<crate::docs::tree::worktree::Change>| c.into_iter().map(|c| c.rel.display().to_string()).collect::<Vec<_>>();
+    let names = |c: Vec<worktree::Change>| c.into_iter().map(|c| c.rel.display().to_string()).collect::<Vec<_>>();
     assert_eq!(names(super::super::tree_git::changes(&d.join(".worktrees/1"), None).unwrap()), ["a.md"]);
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // FILES-94: a branch that only `origin` has is fetched into a local branch of the same name.
@@ -97,21 +104,21 @@ fn a_branch_of_origin_is_fetched_into_a_local_branch() {
     let d = folder("fetch");
     let origin = d.join("origin");
     let clone = d.join("clone");
-    std::fs::create_dir_all(&origin).unwrap();
+    std_fs::create_dir_all(&origin).unwrap();
     git(&origin, &["init", "-q", "-b", "main"]);
-    std::fs::write(origin.join("a.md"), "# a\n").unwrap();
+    std_fs::write(origin.join("a.md"), "# a\n").unwrap();
     git(&origin, &["add", "."]);
     git(&origin, &["commit", "-q", "-m", "one"]);
     git(&d, &["clone", "-q", "origin", "clone"]);
     git(&origin, &["checkout", "-q", "-b", "far"]);
-    std::fs::write(origin.join("far.md"), "# far\n").unwrap();
+    std_fs::write(origin.join("far.md"), "# far\n").unwrap();
     git(&origin, &["add", "."]);
     git(&origin, &["commit", "-q", "-m", "far"]);
     git(&origin, &["tag", "t-far"]);
     git(&origin, &["checkout", "-q", "main"]);
-    std::fs::write(origin.join("a.md"), "# a\n\nmoved on\n").unwrap();
+    std_fs::write(origin.join("a.md"), "# a\n\nmoved on\n").unwrap();
     git(&origin, &["commit", "-q", "-am", "main moves"]);
-    std::fs::write(clone.join("a.md"), "# a\n\nmine, not committed\n").unwrap();
+    std_fs::write(clone.join("a.md"), "# a\n\nmine, not committed\n").unwrap();
     let refs = |dir: &Path| out(dir, &["for-each-ref", "--format=%(refname) %(objectname)"]);
     let before = refs(&clone);
     assert_eq!(check(&clone, "far"), Found::Missing);
@@ -123,22 +130,22 @@ fn a_branch_of_origin_is_fetched_into_a_local_branch() {
     assert!(new[0].starts_with("refs/heads/far "), "{new:?}");
     assert!(before.lines().all(|b| after.lines().any(|l| l == b)), "no other ref moved: {after}");
     assert!(!after.contains("refs/tags/"), "no tag came: {after}");
-    assert_eq!(std::fs::read_to_string(clone.join("a.md")).unwrap(), "# a\n\nmine, not committed\n");
+    assert_eq!(std_fs::read_to_string(clone.join("a.md")).unwrap(), "# a\n\nmine, not committed\n");
     assert!(!clone.join("far.md").exists(), "the checkout keeps its files");
     assert!(!clone.join(".git/FETCH_HEAD").exists(), "no FETCH_HEAD");
     let failed = fetch(&clone, "nowhere").unwrap_err();
     assert!(failed.contains("nowhere"), "the error of git: {failed}");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // FILES-93: the changes count from the merge base of HEAD and the chosen branch.
 #[test]
 fn the_changes_count_from_the_chosen_branch() {
     let d = repo("changes");
-    let names = |c: Vec<crate::docs::tree::worktree::Change>| c.into_iter().map(|c| c.rel.display().to_string()).collect::<Vec<_>>();
+    let names = |c: Vec<worktree::Change>| c.into_iter().map(|c| c.rel.display().to_string()).collect::<Vec<_>>();
     assert_eq!(names(super::super::tree_git::changes(&d, Some("main")).unwrap()), ["a.md"]);
     assert!(super::super::tree_git::changes(&d, Some("topic")).unwrap().is_empty(), "no change against its own branch");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // FILES-100: the recap of the worktree diffs against the chosen base too.
@@ -147,7 +154,7 @@ fn the_recap_diff_counts_from_the_chosen_branch() {
     let d = repo("recap");
     assert!(super::super::tree_git::diff(&d, 100_000, Some("refs/heads/main")).contains("+topic"));
     assert!(super::super::tree_git::diff(&d, 100_000, Some("refs/heads/topic")).is_empty());
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-14, WORK-15: the text of a file at the merge base of HEAD and the base, with the name of
@@ -165,7 +172,7 @@ fn the_text_at_the_base_is_read() {
     assert_eq!(text(Rev::Branch("main".into())).as_deref(), Some("# a\n"));
     let none = read_at(&d, "nowhere.md", &Rev::MergeBase(None));
     assert_eq!(none, AtBase { text: None, said: BaseSaid { base: Some("main".into()), missing: None, unread: None } }, "no file at the base");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-15, WORK-17: a branch of a base that the repository does not have is not read, with why;
@@ -178,7 +185,7 @@ fn a_base_branch_that_is_not_there_is_not_read() {
     assert!(read.said.unread.as_deref().is_some_and(|why| why.contains("origin/main")), "{read:?}");
     let new = read_at(&d, "new.md", &Rev::Branch("main".into()));
     assert_eq!((new.text, new.said.unread), (None, None), "a new file");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-17: with no base to find, the text is that of git HEAD, and the answer says why.
@@ -189,12 +196,12 @@ fn a_missing_base_gives_the_text_of_head() {
     let read = read_at(&d, "a.md", &Rev::MergeBase(None));
     assert_eq!(read.text.as_deref(), Some("# a\n\ntopic\n"), "the text of HEAD");
     assert!(read.said.missing.as_deref().is_some_and(|m| m.contains("main") && !m.starts_with("fatal")), "{read:?}");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 /// The language of git for one command: German, whose messages differ from English.
-fn german() -> [(&'static str, &'static std::ffi::OsStr); 3] {
-    [("LC_ALL", std::ffi::OsStr::new("de_DE.UTF-8")), ("LANG", std::ffi::OsStr::new("de_DE.UTF-8")), ("LANGUAGE", std::ffi::OsStr::new("de"))]
+fn german() -> [(&'static str, &'static OsStr); 3] {
+    [("LC_ALL", OsStr::new("de_DE.UTF-8")), ("LANG", OsStr::new("de_DE.UTF-8")), ("LANGUAGE", OsStr::new("de"))]
 }
 
 // WORK-17: after the check of the commit, only a path that the commit does not have is a new file;
@@ -204,15 +211,15 @@ fn a_broken_object_is_not_read() {
     let d = repo("broken");
     let blob = out(&d, &["rev-parse", "main:a.md"]).trim().to_string();
     let object = d.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
-    let _ = std::fs::remove_file(&object);
-    std::fs::write(&object, "not an object").unwrap();
+    let _ = std_fs::remove_file(&object);
+    std_fs::write(&object, "not an object").unwrap();
     let read = read_at(&d, "a.md", &Rev::Branch("main".into()));
     assert_eq!(read.text, None);
     assert!(read.said.unread.is_some(), "a broken object is no new file: {read:?}");
     assert!(file_in(&d, "refs/heads/main", "a.md", &german()).is_err(), "in German too");
     let new = read_at(&d, "nowhere.md", &Rev::Branch("main".into()));
     assert_eq!((new.text, new.said.unread), (None, None), "a path that main does not have is a new file");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-17: a file that the commit does not have is a new file also when git speaks another
@@ -223,7 +230,7 @@ fn a_new_file_is_new_in_any_language_of_git() {
     assert_eq!(file_in(&d, "refs/heads/main", "nowhere.md", &german()), Ok(None));
     assert_eq!(file_in(&d, "refs/heads/main", "a.md", &german()), Ok(Some("# a\n".into())));
     assert!(file_in(&d, "refs/heads/elsewhere", "a.md", &german()).is_err(), "no such commit");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-17: in place of a missing base, a broken object at git HEAD is not read; only a HEAD with no
@@ -236,16 +243,16 @@ fn the_head_in_place_of_the_base_is_read_with_care() {
     assert_eq!((none.text, none.said.unread), (None, None), "not at HEAD: a new file");
     let blob = out(&d, &["rev-parse", "HEAD:a.md"]).trim().to_string();
     let object = d.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
-    let _ = std::fs::remove_file(&object);
-    std::fs::write(&object, "not an object").unwrap();
+    let _ = std_fs::remove_file(&object);
+    std_fs::write(&object, "not an object").unwrap();
     let read = read_at(&d, "a.md", &Rev::MergeBase(None));
     assert!(read.text.is_none() && read.said.unread.is_some(), "{read:?}");
     let empty = folder("head-empty");
     git(&empty, &["init", "-q", "-b", "main"]);
     let unborn = read_at(&empty, "a.md", &Rev::MergeBase(None));
     assert_eq!((unborn.text, unborn.said.unread), (None, None), "no commit yet: a new file");
-    let _ = std::fs::remove_dir_all(&d);
-    let _ = std::fs::remove_dir_all(&empty);
+    let _ = std_fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&empty);
 }
 
 // FILES-95, FILES-99: when git itself fails, the check says so, not that the name is no branch or
@@ -256,7 +263,7 @@ fn a_failure_of_git_is_an_error_of_the_check() {
     assert!(matches!(check(&d, "main"), Found::Error(_)), "{:?}", check(&d, "main"));
     let read = read_at(&d, "a.md", &Rev::Branch("main".into()));
     assert!(read.text.is_none() && read.said.unread.as_deref().is_some_and(|e| !e.contains("no branch")), "{read:?}");
-    let _ = std::fs::remove_dir_all(d.parent().unwrap());
+    let _ = std_fs::remove_dir_all(d.parent().unwrap());
 }
 
 // WORK-17: a path is read as it is, never as a pattern of git: `:a.md` is its own file beside
@@ -264,7 +271,7 @@ fn a_failure_of_git_is_an_error_of_the_check() {
 #[test]
 fn a_path_is_read_as_it_is() {
     let d = repo("literal");
-    std::fs::write(d.join(":a.md"), "colon\n").unwrap();
+    std_fs::write(d.join(":a.md"), "colon\n").unwrap();
     git(&d, &["add", "-A"]);
     git(&d, &["commit", "-q", "-m", "colon"]);
     assert_eq!(file_at(&d, "HEAD", ":a.md"), Ok(Some("colon\n".into())));
@@ -272,7 +279,7 @@ fn a_path_is_read_as_it_is() {
     for name in [":(glob)y", ":!x", ":/a.md"] {
         assert_eq!(file_at(&d, "HEAD", name), Ok(None), "{name}");
     }
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-15, WORK-17: git HEAD of a checkout: a path that HEAD does not have, or a HEAD with no
@@ -291,11 +298,11 @@ fn the_head_is_read_with_the_rules_of_a_base() {
     assert!(read.text.is_none() && read.said.unread.is_some(), "a missing base in a folder that is not there: {read:?}");
     let blob = out(&d, &["rev-parse", "HEAD:a.md"]).trim().to_string();
     let object = d.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
-    let _ = std::fs::remove_file(&object);
-    std::fs::write(&object, "not an object").unwrap();
+    let _ = std_fs::remove_file(&object);
+    std_fs::write(&object, "not an object").unwrap();
     let read = read_head(&d, "a.md");
     assert!(read.text.is_none() && read.said.unread.is_some(), "{read:?}");
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-17: a path that names a folder, also with a trailing `/`, is no file, and a file in it does
@@ -303,11 +310,11 @@ fn the_head_is_read_with_the_rules_of_a_base() {
 #[test]
 fn a_folder_is_no_file_at_a_base() {
     let d = repo("folder");
-    std::fs::create_dir_all(d.join("sub/deep")).unwrap();
-    std::fs::write(d.join("sub/deep/d.md"), "# d\n").unwrap();
-    std::fs::create_dir_all(d.join("one/x")).unwrap();
-    std::fs::write(d.join("one/o.md"), "# o\n").unwrap();
-    std::fs::write(d.join("one/x/x.md"), "# x\n").unwrap();
+    std_fs::create_dir_all(d.join("sub/deep")).unwrap();
+    std_fs::write(d.join("sub/deep/d.md"), "# d\n").unwrap();
+    std_fs::create_dir_all(d.join("one/x")).unwrap();
+    std_fs::write(d.join("one/o.md"), "# o\n").unwrap();
+    std_fs::write(d.join("one/x/x.md"), "# x\n").unwrap();
     git(&d, &["add", "-A"]);
     git(&d, &["commit", "-q", "-m", "deep"]);
     for spelling in ["sub/deep/d.md", "./sub/deep/d.md", "sub//deep/d.md"] {
@@ -316,7 +323,7 @@ fn a_folder_is_no_file_at_a_base() {
     for folder in ["sub/deep/", "sub/deep", "sub/", "sub/deep/.", "one/x/..", "sub/deep/d.md/..", ".", ".."] {
         assert_eq!(file_at(&d, "HEAD", folder), Ok(None), "{folder}");
     }
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-17: a folder of a checkout that is gone says so in a short reason, without its path.
@@ -326,7 +333,7 @@ fn a_gone_folder_has_a_short_reason() {
     let d = top.join("a/very/long/path/of/a/checkout/that/is/gone/now/for/good");
     let why = read_head(&d, "a.md").said.unread.expect("not read");
     assert_eq!(why, "the folder of the checkout is not there");
-    let _ = std::fs::remove_dir_all(&top);
+    let _ = std_fs::remove_dir_all(&top);
 }
 
 // WORK-17: a tree that lists a path twice, which git can hold, is not read: no guess of the file.
@@ -334,14 +341,14 @@ fn a_gone_folder_has_a_short_reason() {
 fn a_path_listed_twice_is_not_read() {
     let d = repo("twice");
     let blob = out(&d, &["rev-parse", "HEAD:a.md"]).trim().to_string();
-    let tree = std::process::Command::new("git").arg("mktree").current_dir(&d).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().and_then(|mut child| {
+    let tree = process::Command::new("git").arg("mktree").current_dir(&d).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().and_then(|mut child| {
         use std::io::Write;
         child.stdin.take().unwrap().write_all(format!("100644 blob {blob}\ta.md\n100644 blob {blob}\ta.md\n").as_bytes())?;
         child.wait_with_output()
     });
     let tree = String::from_utf8_lossy(&tree.unwrap().stdout).trim().to_string();
     assert!(file_at(&d, &tree, "a.md").is_err_and(|e| e.contains("2 entries")), "{:?}", file_at(&d, &tree, "a.md"));
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }
 
 // WORK-17: a link at the base is no file: its target is not its text, and a link to a folder is no
@@ -350,10 +357,10 @@ fn a_path_listed_twice_is_not_read() {
 #[test]
 fn a_link_at_the_base_is_not_read() {
     let d = repo("link");
-    std::fs::create_dir_all(d.join("sub")).unwrap();
-    std::fs::write(d.join("sub/s.md"), "# s\n").unwrap();
-    std::os::unix::fs::symlink("a.md", d.join("link.md")).unwrap();
-    std::os::unix::fs::symlink("sub", d.join("linkdir")).unwrap();
+    std_fs::create_dir_all(d.join("sub")).unwrap();
+    std_fs::write(d.join("sub/s.md"), "# s\n").unwrap();
+    unix_fs::symlink("a.md", d.join("link.md")).unwrap();
+    unix_fs::symlink("sub", d.join("linkdir")).unwrap();
     git(&d, &["add", "-A"]);
     git(&d, &["commit", "-q", "-m", "links"]);
     for link in ["link.md", "linkdir"] {
@@ -362,5 +369,5 @@ fn a_link_at_the_base_is_not_read() {
         assert!(read.text.is_none(), "{link}: {read:?}");
         assert_eq!(read.said.unread.as_deref(), Some("a link at the base"), "{link}");
     }
-    let _ = std::fs::remove_dir_all(&d);
+    let _ = std_fs::remove_dir_all(&d);
 }

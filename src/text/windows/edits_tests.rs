@@ -1,9 +1,11 @@
 use std::borrow::Cow;
 
-use proptest::prelude::*;
+use proptest::prelude::{ProptestConfig, prop, prop_assert, prop_assert_eq, proptest};
 
-use super::*;
+use super::{Edits, Line, Range, Windows};
 use crate::text::windows::{Kind, LineIndex, Read, Shape};
+use std::env;
+use proptest::test_runner::RngSeed;
 
 /// The windows of `text` with the whole text in the head.
 fn held(text: &str) -> Windows {
@@ -151,7 +153,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 2000,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
         ..ProptestConfig::default()
     })]
 

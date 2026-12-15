@@ -3,6 +3,7 @@
 //! a car. The scroll is a state of the model, and a timer message moves it (VIEW-11).
 use super::{ChatView, Shown, Threads, rows_of};
 use std::time::{Duration, Instant};
+use std::ops::Range;
 
 /// The first speed, and the least one: one row each 200 ms, the slow end of one cycle of
 /// perception (PANES-62; Card, Moran and Newell 1983).
@@ -84,7 +85,7 @@ impl Follow {
 
 /// The rows that a round of a step counts: the view, a screen above it and `AHEAD` screens below
 /// it, for a view of `h` rows from `start` (PANES-65).
-pub(super) fn counted(start: usize, h: usize) -> std::ops::Range<usize> {
+pub(super) fn counted(start: usize, h: usize) -> Range<usize> {
     start.saturating_sub(h)..start + h + AHEAD * h
 }
 

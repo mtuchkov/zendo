@@ -1,6 +1,8 @@
 //! The order dir of the find panel: one row for each file, in the order of the paths, with the
 //! match in its path and up to two lines of the matches in its text (FIND-62, FIND-68, FIND-69).
-use super::*;
+use super::{
+    FindMode, Of, PathBuf, Reverse, Row, Rows, Wanted, find_member, find_rows, grep, in_modes,
+};
 use std::collections::BTreeMap;
 
 /// The files of dir before their rows, in the order of the paths that the query matches, then of

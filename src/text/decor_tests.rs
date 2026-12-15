@@ -1,9 +1,17 @@
 //! The cache of the highlight of code (DOC-3, TICKET-9): its keys, its checkpoints, and the kinds
 //! that the view puts on the rows.
-use super::*;
+use super::{Arc, Ask, CHUNK, Chunks, Decor, Filled, Highlight, Kept, Lit, Mark, Running, ask, asks, fill, filled, painted, run};
 use crate::text::markdown::plain;
 use std::ops::Range;
 use std::sync::Mutex;
+use crate::core::ui::theme;
+use crate::core::ui::ink::tests;
+use crate::text::{code, highlight, ink, markdown};
+use proptest::{collection, prelude, sample, strategy};
+use proptest::prelude::ProptestConfig;
+use proptest::test_runner::RngSeed;
+use std::{cell, env, panic};
+use std::path::Path;
 
 /// A rust file of `n` lines, with a comment of many lines.
 pub(super) fn rust(n: usize) -> Vec<(String, Mark)> {
@@ -34,15 +42,15 @@ fn an_ask_goes_on_from_the_nearest_checkpoint() {
     let mut src = rust(2_000);
     let k = kept(&src);
     let end = ask_at(&k, 1_950);
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     assert_eq!(fill(&decor, &end), Filled::New, "no checkpoint: the lines from the top, in the ask");
-    assert_eq!(crate::text::highlight::parsed() - parsed, 2_000, "each line once");
+    assert_eq!(highlight::parsed() - parsed, 2_000, "each line once");
     assert_eq!(fill(&decor, &end), Filled::Nothing, "the cache has the window");
     src[1_000].0.push_str(" let y = 2;");
     let k = kept(&src);
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     assert_eq!(fill(&decor, &ask_at(&k, 1_950)), Filled::New);
-    assert_eq!(crate::text::highlight::parsed() - parsed, CHUNK, "the chunk of the edit only");
+    assert_eq!(highlight::parsed() - parsed, CHUNK, "the chunk of the edit only");
 }
 
 // DOC-3, DOC-6: the view puts the kinds of the cache on the rows of a code file, as the whole
@@ -53,7 +61,7 @@ fn the_kinds_of_the_cache_are_the_ones_of_the_whole_render() {
     let src = rust(300);
     let k = kept(&src);
     let lines: Vec<String> = src.iter().map(|(l, _)| l.clone()).collect();
-    let whole = crate::text::code::inked(&lines, "rs", 80);
+    let whole = code::inked(&lines, "rs", 80);
     let lit = |decor: &Decor| {
         let lit = Lit::of(&k, decor, 0..300);
         (0..k.block_count()).flat_map(|i| {
@@ -64,8 +72,8 @@ fn the_kinds_of_the_cache_are_the_ones_of_the_whole_render() {
     assert_eq!(lit(&decor.lock().unwrap()).iter().map(|r| r.kinds.len()).sum::<usize>(), 0, "plain before the answer");
     assert_eq!(fill(&decor, &ask_at(&k, 0)), Filled::New);
     let rows = lit(&decor.lock().unwrap());
-    let theme = &crate::core::ui::theme::THEMES[0];
-    let styled = |rows: &[crate::text::ink::Row]| rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>();
+    let theme = &theme::THEMES[0];
+    let styled = |rows: &[ink::Row]| rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>();
     assert_eq!(styled(&rows[..60]), styled(&whole.lines[..60]), "the window that the ask had");
 }
 
@@ -80,12 +88,12 @@ fn settle(decor: &Mutex<Decor>, k: &Kept, rows: Range<usize>) {
 /// by cell.
 pub(super) fn window_is_whole(decor: &Decor, k: &Kept, rows: Range<usize>) -> Result<(), String> {
     let lines: Vec<String> = k.source().iter().map(|(l, _)| l.clone()).collect();
-    let whole = crate::text::code::render(&lines, "rs", 80, &crate::core::ui::theme::THEMES[0]);
+    let whole = code::render(&lines, "rs", 80, &theme::THEMES[0]);
     let lit = Lit::of(k, decor, rows.clone());
     for v in k.blocks_in(rows).filter_map(|i| k.view(i)) {
         let painted = lit.rows((v.text, v.starts, v.code), 0..v.rows, (v.line, v.src));
-        let got: Vec<_> = painted.iter().map(|r| r.line(&crate::core::ui::theme::THEMES[0])).collect();
-        let cells = crate::core::ui::ink::tests::styled_chars;
+        let got: Vec<_> = painted.iter().map(|r| r.line(&theme::THEMES[0])).collect();
+        let cells = tests::styled_chars;
         if cells(&got) != cells(&whole.lines[v.row..v.row + v.rows]) {
             return Err(format!("the line {}: {:?}", v.line, v.src));
         }
@@ -103,9 +111,9 @@ fn a_file_past_the_bounds_colors_its_end() {
     let rows = 11 * CHUNK..12 * CHUNK;
     settle(&decor, &k, rows.clone());
     assert_eq!(window_is_whole(&decor.lock().unwrap(), &k, rows.clone()), Ok(()), "the window has its colors");
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     settle(&decor, &k, rows.clone());
-    assert_eq!(crate::text::highlight::parsed(), parsed, "the window again parses nothing");
+    assert_eq!(highlight::parsed(), parsed, "the window again parses nothing");
     assert_eq!(window_is_whole(&decor.lock().unwrap(), &k, rows), Ok(()));
 }
 
@@ -119,10 +127,10 @@ fn a_second_window_joins_the_running_parse() {
     let runs = decor.lock().unwrap().begin(&Highlight::Frame(vec![end.clone()]));
     assert_eq!(runs.len(), 1, "a parse starts");
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle.clone(), end])).is_empty(), "the second window joins it");
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     let (id, ask) = runs.into_iter().next().expect("a parse");
     assert_eq!(run(&decor, id, ask), Filled::New);
-    assert_eq!(crate::text::highlight::parsed() - parsed, 40 * CHUNK, "each line once");
+    assert_eq!(highlight::parsed() - parsed, 40 * CHUNK, "each line once");
     let d = decor.lock().unwrap();
     assert_eq!(d.parses(), 0, "no parse runs");
     drop(d);
@@ -138,9 +146,9 @@ fn a_parse_that_no_window_wants_stops() {
     let ask = ask_at(&k, 9 * CHUNK);
     let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask.clone()])).pop().expect("a parse");
     decor.lock().unwrap().begin(&Highlight::Frame(Vec::new()));
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     assert_eq!(run(&decor, id, first), Filled::Nothing, "the user left the file");
-    assert_eq!(crate::text::highlight::parsed(), parsed, "no line parsed");
+    assert_eq!(highlight::parsed(), parsed, "no line parsed");
     assert_eq!(decor.lock().unwrap().parses(), 0);
     assert_eq!(decor.lock().unwrap().begin(&Highlight::Frame(vec![ask])).len(), 1, "back to the file: a parse starts");
 }
@@ -152,7 +160,7 @@ fn a_panic_in_a_parse_frees_its_run() {
     let k = kept(&rust(3 * CHUNK));
     let ask = ask_at(&k, 0);
     let (id, _) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask.clone()])).pop().expect("a parse");
-    let panicked = std::panic::catch_unwind(|| {
+    let panicked = panic::catch_unwind(|| {
         let _running = Running::new(&decor, id);
         panic!("a defect in the parse");
     });
@@ -162,24 +170,24 @@ fn a_panic_in_a_parse_frees_its_run() {
 }
 
 /// The lines of rust that an edit puts in: comments and strings that open and close.
-fn rust_line() -> impl proptest::strategy::Strategy<Value = String> {
-    use proptest::prelude::*;
+fn rust_line() -> impl strategy::Strategy<Value = String> {
+    use proptest::prelude::{Strategy, prop};
     prop::sample::select(vec!["/*", "*/", "/* x */", "let s = \"a", "b\";", "fn f() {", "}", "    let x = 1; // n", "", "let r = r#\"raw", "\"#;", "\tlet t = 2;"]).prop_map(str::to_string)
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig {
+    #![proptest_config(ProptestConfig {
         cases: 64,
         failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
-        ..proptest::prelude::ProptestConfig::default()
+        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
     })]
 
     // DOC-3, TICKET-9 (D25-4): one cache across random edits of a rust file, with comments and
     // strings that open above a chunk and close below it, gives each window the colors of a whole
     // render: the key of a chunk holds the state at its start.
     #[test]
-    fn one_cache_across_edits_gives_the_colors_of_the_whole(start in proptest::collection::vec(rust_line(), 100..300), edits in proptest::collection::vec((0usize..3, proptest::prelude::any::<proptest::sample::Index>(), rust_line(), proptest::prelude::any::<proptest::sample::Index>()), 1..12)) {
+    fn one_cache_across_edits_gives_the_colors_of_the_whole(start in collection::vec(rust_line(), 100..300), edits in collection::vec((0usize..3, prelude::any::<sample::Index>(), rust_line(), prelude::any::<sample::Index>()), 1..12)) {
         let decor = Mutex::new(Decor::default());
         let mut lines = start;
         // One model across the edits: the hashes of its chunks follow each edit (D25-9).
@@ -229,9 +237,9 @@ fn a_joined_window_gets_its_answer_when_its_chunks_are_done() {
     let (end, middle) = (ask_at(&k, 39 * CHUNK), ask_at(&k, 20 * CHUNK));
     let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![end])).pop().expect("a parse");
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle.clone()])).is_empty(), "the window joins the parse");
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     assert_eq!(run(&decor, id, first), Filled::New, "the answer of the joined window");
-    assert!(crate::text::highlight::parsed() - parsed <= 22 * CHUNK, "no chunk past the window: {}", crate::text::highlight::parsed() - parsed);
+    assert!(highlight::parsed() - parsed <= 22 * CHUNK, "no chunk past the window: {}", highlight::parsed() - parsed);
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle])).is_empty(), "the cache has the joined window");
 }
 
@@ -262,9 +270,9 @@ fn a_covered_window_stops_the_parse_of_its_run() {
     settle(&decor, &k, 0..50);
     let (id, end) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 39 * CHUNK)])).pop().expect("a parse");
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 0)])).is_empty(), "the top is in the cache");
-    let parsed = crate::text::highlight::parsed();
+    let parsed = highlight::parsed();
     assert_eq!(run(&decor, id, end), Filled::Nothing, "no window wants the end");
-    assert_eq!(crate::text::highlight::parsed(), parsed, "no line parsed");
+    assert_eq!(highlight::parsed(), parsed, "no line parsed");
     assert_eq!(decor.lock().unwrap().parses(), 0);
 }
 
@@ -350,7 +358,7 @@ fn a_window_that_starts_above_replaces_the_ask() {
 fn an_ask_of_another_document_replaces_the_ask() {
     let src = rust(10 * CHUNK);
     let named = |path: &str| {
-        let mut k = Kept::code("rs").named(std::path::Path::new(path));
+        let mut k = Kept::code("rs").named(Path::new(path));
         k.update(&src, 80, None);
         k
     };
@@ -384,7 +392,7 @@ fn a_parse_that_goes_on_to_a_window_in_the_cache_answers_new() {
     let k = kept(&rust(10 * CHUNK));
     let (first, newer) = (ask_at(&k, 9 * CHUNK), ask_at(&k, 0));
     let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![first.clone()])).pop().expect("a parse");
-    let fills = std::cell::Cell::new(0);
+    let fills = cell::Cell::new(0);
     let filled = super::run::run_with(&decor, id, ask, |decor, ask, wanted| {
         fills.set(fills.get() + 1);
         if *ask == first {
@@ -456,12 +464,12 @@ fn the_view_finds_the_chunks_of_a_fence_that_the_ask_made() {
 fn a_hard_break_in_the_front_matter_keeps_the_colors_in_place() {
     let line = format!("k: \"{}\" # tail comment words here", "x".repeat(146));
     let src = plain(&format!("---\n{line}\n---\n# Title\n\nText.\n"));
-    let theme = &crate::core::ui::theme::THEMES[0];
-    let cells = |rows: &[crate::text::ink::Row]| crate::core::ui::ink::tests::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>());
+    let theme = &theme::THEMES[0];
+    let cells = |rows: &[ink::Row]| tests::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>());
     for width in 20..120 {
         let mut k = Kept::new(false);
         k.update(&src, width, None);
-        let whole = crate::text::markdown::inked(&src, width, false);
+        let whole = markdown::inked(&src, width, false);
         let rows = painted(&k, &filled(&k));
         let n = whole.rows[3];
         assert_eq!(cells(&rows[..n]), cells(&whole.lines[..n]), "the rows of the front matter at the width {width}");

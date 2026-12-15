@@ -1,4 +1,5 @@
-use super::*;
+use super::{Config, DEFAULT_LANGUAGES, Engine, PathBuf, SyntaxDefinition, Syntaxes, build_from, generation};
+use crate::text::highlight;
 
 const EARS: &str = "%YAML 1.2\n---\nname: EARS\nfile_extensions: [ears]\nscope: source.ears\ncontexts:\n  main:\n    - match: '\\b(WHEN|SHALL)\\b'\n      scope: keyword.control.ears\n";
 
@@ -58,6 +59,6 @@ fn a_load_into_syntaxes_of_their_own_leaves_the_syntaxes_of_the_process() {
     let syntaxes = Syntaxes::new();
     syntaxes.install(ears(), 1);
     assert!(syntaxes.pieces("ears", &["WHEN".to_string()], false).is_some());
-    assert!(crate::text::highlight::pieces("ears", &["WHEN".to_string()]).is_none(), "the process has no EARS");
+    assert!(highlight::pieces("ears", &["WHEN".to_string()]).is_none(), "the process has no EARS");
     assert_eq!(generation(), process);
 }

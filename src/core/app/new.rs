@@ -1,17 +1,37 @@
 //! Start: the first model and the first commands from the config, with no IO (CORE-6); the
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
-use super::*;
+use super::{AgentLink, App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::agent::api::Api;
 use crate::setup::config::UserConfig;
+use crate::core::{agent, board_link, docs, fonts as core_fonts, jobs, key_seq, logs, picker, recaps, rekey as core_rekey};
+use crate::core::agent::Agent;
+use crate::core::app::{LinkMsg, chat, events, files, find, fonts as app_fonts, forks, info, library, lsp, note_tabs, step, syntax_question, terminal, tree};
+use crate::core::app::cli::codex_hooks;
+use crate::core::app::note_tabs::colors;
+use crate::core::codex_trust::CodexTrust;
+use crate::core::picker::ThemePicker;
+use crate::core::terms_io::Terminals;
+use crate::core::tips::Tips;
+use crate::core::ui::COLUMN;
+use crate::core::version::Update;
+use crate::music::Music;
+use crate::responsiveness::Responsiveness;
+use crate::setup::{answers, codex_trust, config};
+use crate::setup::answers::CODEX_TRUST;
+use crate::text::editor::DateFormat;
+use crate::text::loglets::Loglets;
+use ratatui::layout::Size;
+use std::{fmt, mem};
+use std::fmt::{Debug, Formatter};
 
 /// The saved state of zendo and the undo history, as the runtime read them.
 pub struct Saved {
     pub state: Box<State>,
-    pub logs: Box<crate::text::loglets::Loglets>,
+    pub logs: Box<Loglets>,
 }
 
-impl std::fmt::Debug for Saved {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for Saved {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str("Saved")
     }
 }
@@ -26,12 +46,12 @@ pub struct Facts {
     /// The version line of the help; empty: the version of the package.
     pub version: String,
     /// The date format of the locale of the system.
-    pub dates: crate::text::editor::DateFormat,
+    pub dates: DateFormat,
     /// The bytes past which an open note shows as plain rows, with no markdown; none: the budget
     /// of the windows of a document (A6W-121). A test lowers it.
     pub plain_past: Option<u64>,
     /// The Codex config and the popup of the trust of the hooks of zendo (CODEXCLI-6).
-    pub codex: crate::core::codex_trust::CodexTrust,
+    pub codex: CodexTrust,
 }
 
 /// What the runtime read from the machine at the start, and the core cannot read itself: the
@@ -42,7 +62,7 @@ pub struct Machine {
     /// The version line of the help; empty: the version of the package.
     pub version: String,
     /// The date format of the locale of the system.
-    pub dates: crate::text::editor::DateFormat,
+    pub dates: DateFormat,
     /// The folders where fonts are on this machine, the file of the font recipes, and the name
     /// of the terminal (FONT-42).
     pub fonts: (Vec<PathBuf>, PathBuf, String),
@@ -79,8 +99,8 @@ pub struct Machine {
 /// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
 fn settings_file(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
     app.music.config.clone_from(&app.cfg.user_config);
-    rekey::rekey_msg(app, cmds, crate::core::rekey::Msg::Config(app.cfg.user_config.clone()));
-    crate::core::app::find::start_rules(app, cmds, user);
+    rekey::rekey_msg(app, cmds, core_rekey::Msg::Config(app.cfg.user_config.clone()));
+    find::start_rules(app, cmds, user);
     start_recaps(app, cmds, user, at);
     log_trust(app, cmds);
 }
@@ -98,9 +118,9 @@ fn log_trust(app: &App, cmds: &mut Commands) {
 /// one that the runtime gives this app (`runtime::app_identity`). The first frame draws from this model and waits for none of them
 /// (CORE-6, CORE-7, ZENDO-2).
 pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
-    let docs = crate::core::docs::Docs::of(cfg.root.clone(), cfg.notes_dir.clone(), at);
+    let docs = docs::Docs::of(cfg.root.clone(), cfg.notes_dir.clone(), at);
     let (keys, key_problems) = user.keymap_in(&machine.locks);
-    let kind = crate::setup::config::kind_of(&cfg.agent);
+    let kind = config::kind_of(&cfg.agent);
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
@@ -108,8 +128,8 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
-    let codex_config = codex.map(|home| crate::setup::codex_trust::config_of(&cfg.agent_env.vars, home));
-    let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
+    let codex_config = codex.map(|home| codex_trust::config_of(&cfg.agent_env.vars, home));
+    let terminals = Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
     let mut app = App {
         identity,
         now: at,
@@ -117,32 +137,32 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         docs,
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap.clone()),
-        width_default: user.width.unwrap_or(crate::core::ui::COLUMN).clamp(30, 300),
-        attention: Attention::new(user.sound, config_file.clone(), crate::core::app::terminal::slots()),
+        width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
+        attention: Attention::new(user.sound, config_file.clone(), terminal::slots()),
         bg: Background::default(),
-        music: crate::music::Music::from_config(user),
+        music: Music::from_config(user),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
-        agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
+        agent: Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
-        machine: Facts { version, dates, plain_past: None, codex: crate::core::codex_trust::CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
-        screen: ratatui::layout::Size::new(80, 24),
+        machine: Facts { version, dates, plain_past: None, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
+        screen: Size::new(80, 24),
         sized: false,
         unfit: false,
         side: Default::default(),
-        picker: crate::core::picker::ThemePicker::new(THEMES.len()),
+        picker: ThemePicker::new(THEMES.len()),
         state: Default::default(),
-        update: crate::core::version::Update::of_build(dev, release),
+        update: Update::of_build(dev, release),
         focus: Default::default(),
         tab_run: Default::default(),
         status: Default::default(),
         red: Default::default(),
-        responsiveness: crate::responsiveness::Responsiveness::for_process(measured),
+        responsiveness: Responsiveness::for_process(measured),
         quit: false,
         font_tip: Default::default(),
         rekey: Default::default(),
         base_pick: Default::default(),
-        tips: crate::core::tips::Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),
+        tips: Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),
         overlays: Default::default(),
         find_back: None,
         pointer: Default::default(),
@@ -151,28 +171,28 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         link_open: Default::default(),
         step_read: Default::default(),
         write_failed: Vec::new(),
-        lsp: crate::core::app::lsp::of_config(user),
+        lsp: lsp::of_config(user),
         nav: Default::default(),
         fork_waits: Default::default(),
-        key_seq: crate::core::key_seq::KeySeq::default(),
+        key_seq: key_seq::KeySeq::default(),
     };
     settings_file(&mut app, cmds, user, at);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
-    crate::core::app::files::reload(&mut app, cmds);
+    files::reload(&mut app, cmds);
     if connect {
         with_agent(&mut app, cmds, user);
     }
     place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
-    let first = crate::core::app::step::finish(&mut app, std::mem::take(cmds));
+    let first = step::finish(&mut app, mem::take(cmds));
     (app, first)
 }
 
 /// The start with the agent: it connects, and the search for the syntaxes that the agent can find
 /// starts (SYNTAX-1).
 fn with_agent(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
-    crate::core::app::chat::ensure_agent(app, cmds);
-    crate::core::app::syntax_question::at_start(app, cmds, user);
+    chat::ensure_agent(app, cmds);
+    syntax_question::at_start(app, cmds, user);
 }
 
 /// The fonts of the machine go to the font list, and the message board between the sessions
@@ -182,11 +202,11 @@ fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<Pat
     // yes did not persist (CMD-33).
     // The mark of the font recipe names its terminal: another terminal neither asks nor drops it.
     let asks = |mark: &str| after_upgrade || again.iter().any(|q| q == mark);
-    let (trust, recipe) = (asks(crate::setup::answers::CODEX_TRUST), asks(&crate::setup::answers::recipe_mark(&terminal)));
-    crate::core::app::cli::codex_hooks::ask_at_start(app, cmds, (trust, recipe), recipes.clone(), terminal.clone());
-    crate::core::app::fonts::fonts_msg(app, cmds, crate::core::fonts::Msg::Place { dirs, recipes, terminal });
+    let (trust, recipe) = (asks(CODEX_TRUST), asks(&answers::recipe_mark(&terminal)));
+    codex_hooks::ask_at_start(app, cmds, (trust, recipe), recipes.clone(), terminal.clone());
+    app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Place { dirs, recipes, terminal });
     if let Some((dir, repo)) = board {
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Open { dir, repo }));
+        events::agent_msg(app, cmds, agent::Msg::Board(board_link::Msg::Open { dir, repo }));
     }
 }
 
@@ -198,21 +218,21 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
     state.tree_view.clear();
     state.tree_all = false;
-    app.picker.update(crate::core::picker::Msg::Show(theme::index_of(&state.theme)));
-    crate::core::app::note_tabs::clean_keys(app, &mut state);
+    app.picker.update(picker::Msg::Show(theme::index_of(&state.theme)));
+    note_tabs::clean_keys(app, &mut state);
     app.state = *state;
     // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).
-    crate::core::app::note_tabs::colors::tabs_go(app, cmds);
-    crate::core::app::note_tabs::load_tabs(app);
-    app.docs.update(crate::core::docs::Msg::Logs(crate::core::logs::Msg::Loaded(logs)), app.now);
+    colors::tabs_go(app, cmds);
+    note_tabs::load_tabs(app);
+    app.docs.update(docs::Msg::Logs(logs::Msg::Loaded(logs)), app.now);
     let drafts = app.state.drafts.clone();
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Load(drafts)));
-    crate::core::app::library::follow_at_look(app, cmds);
+    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Load(drafts)));
+    library::follow_at_look(app, cmds);
     let moves = app.state.moves.iter().map(|(old, new)| (PathBuf::from(old), PathBuf::from(new))).collect();
     super::tree::own_moves(app, cmds, moves);
-    crate::core::app::files::look_now(app, cmds);
-    crate::core::app::tree::load_structure(app, cmds);
-    crate::core::app::forks::restore_forks(app, cmds);
+    files::look_now(app, cmds);
+    tree::load_structure(app, cmds);
+    forks::restore_forks(app, cmds);
 }
 
 /// The first look at the disk with the saved state came: the start knows the agent session and its
@@ -237,8 +257,8 @@ pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, hints: Option<Api>) {
     let names = names.filter(|_| !app.agent.link().naming_off());
     let hints = hints.filter(|_| !light_off(&app.cfg, "hint_models"));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::StartApi(names)));
-    rekey::rekey_msg(app, cmds, crate::core::rekey::Msg::Api(hints.map(|a| Api { effort: Some("low".into()), ..a })));
+    events::agent_msg(app, cmds, agent::Msg::Link(LinkMsg::StartApi(names)));
+    rekey::rekey_msg(app, cmds, core_rekey::Msg::Api(hints.map(|a| Api { effort: Some("low".into()), ..a })));
 }
 
 /// PROFILE-14: with an error in `env` or `agent` no agent starts, also no light model; with one
@@ -250,10 +270,10 @@ fn light_off(cfg: &Config, key: &str) -> bool {
 /// The recaps wait for an idle user from the start; `auto_recap = false`, or an error of it in a
 /// file of the run, turns the automatic ones off (WORK-18, WORK-19, PROFILE-14).
 fn start_recaps(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
-    let send = |app: &mut App, cmds: &mut Commands, msg| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(msg)));
-    send(app, cmds, crate::core::recaps::Msg::Input(at.instant));
+    let send = |app: &mut App, cmds: &mut Commands, msg| events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(msg)));
+    send(app, cmds, recaps::Msg::Input(at.instant));
     if user.auto_recap == Some(false) || app.cfg.agent_env.off.contains_key("auto_recap") {
-        send(app, cmds, crate::core::recaps::Msg::AutoOff);
+        send(app, cmds, recaps::Msg::AutoOff);
     }
 }
 
@@ -269,9 +289,9 @@ fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
         return;
     }
     let seen = app.docs.library_view().current.cloned();
-    crate::core::app::find::started(app, cmds, seen);
+    find::started(app, cmds, seen);
     if app.state.tree {
-        crate::core::app::info::scan_tree(app, cmds);
+        info::scan_tree(app, cmds);
         if app.docs.library_view().current.is_none() {
             app.focus = Focus::Tree;
         }

@@ -3,6 +3,8 @@
 //! hold blocks and span columns or rows, as in pandoc 3.
 use super::table_find::{Cell, Model, Part, Source, colons, screen};
 use std::collections::{BTreeSet, HashMap};
+use std::cell;
+use std::ops::Range;
 
 /// The cells of the screen of the lines of a grid table, each padded to the widest: pandoc counts
 /// the columns of a grid by the cells of the screen.
@@ -22,7 +24,7 @@ impl Chars {
 
     /// The text of the lines `ys` between the chars `xs`, with no blank lines at its ends and no
     /// indent that all its lines share.
-    fn text(&self, ys: std::ops::Range<usize>, xs: std::ops::Range<usize>) -> Vec<String> {
+    fn text(&self, ys: Range<usize>, xs: Range<usize>) -> Vec<String> {
         let cells = |y: usize| self.0.get(y).map(|l| l[xs.start.min(l.len())..xs.end.min(l.len())].concat()).unwrap_or_default();
         let lines: Vec<String> = ys.map(|y| cells(y).trim_end().to_string()).collect();
         let (a, b) = (lines.iter().position(|l| !l.is_empty()), lines.iter().rposition(|l| !l.is_empty()));
@@ -34,7 +36,7 @@ impl Chars {
 
 thread_local! {
     /// The grids that the reads of this thread parsed past their top border: a test counts the work.
-    static GRIDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static GRIDS: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The grids that the reads of this thread parsed so far (BUDGET-1).

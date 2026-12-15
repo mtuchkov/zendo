@@ -3,9 +3,11 @@
 //! documents that show. The runtime puts it into the cache of the view, away from the loop, and
 //! the view draws plain code until it is there (DOC-6). An ask of what the cache has costs the
 //! runtime no work.
-use super::*;
+use super::{App, Cmd, Commands, Focus, Mode};
+use crate::core::app::info;
 use crate::core::editor::Pass;
-use crate::text::decor::asks;
+use crate::core::ui;
+use crate::text::decor::{Highlight, asks};
 
 /// The asks for the code of the windows of the documents that show: the note pane, the float, and
 /// the preview of the find panel; and of the messages of the chat. Each ask carries the text of its run, which the model shares: the
@@ -36,12 +38,11 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     }
     // The code of the messages of the chat: at the end of the thread that the session view that
     // waits draws, else around the window of the chat pane (DOC-3, ASYNC-4, HANDOFF-1).
-    if crate::core::ui::layout(app, Pass::Front).base == crate::core::ui::Base::Hold {
-        let tail = app.agent.view().tail(
-            &crate::core::app::info::key(app),
-            app.agent.threads(),
-            app.now,
-        );
+    if ui::layout(app, Pass::Front).base == ui::Base::Hold {
+        let tail = app
+            .agent
+            .view()
+            .tail(&info::key(app), app.agent.threads(), app.now);
         out.extend(tail.asks(tail.len().saturating_sub(2 * h)..tail.len()));
     } else if app.agent.view().shown() {
         let rows = app.agent.view().rows(app.agent.threads()).drawn();
@@ -50,7 +51,5 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     }
     // The asks of a frame name each run that a window wants, also none: a parse of a run that no
     // window wants stops (TICKET-10).
-    cmds.push(Cmd::Highlight(Box::new(
-        crate::text::decor::Highlight::Frame(out),
-    )));
+    cmds.push(Cmd::Highlight(Box::new(Highlight::Frame(out))));
 }

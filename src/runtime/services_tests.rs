@@ -1,18 +1,28 @@
 //! The services of the runtime, with the real find worker.
-use super::*;
+use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
+use crate::core::app::BoardAsk;
+use crate::core::{board_link, docs, find, tree};
 use crate::docs::grep::{Ask, Out};
+use crate::keys::Pane;
+use crate::runtime::board_worker::JournalWorker;
+use crate::runtime::{perform_board, test_folder};
+use crate::telemetry::Trigger;
+use crate::testing::waits;
+use crate::{session, telemetry};
+use std::sync::mpsc as std_sync_mpsc;
+use std::time::Instant;
+use std::{env, fs, iter, thread};
+use tokio::sync::mpsc as tokio_sync_mpsc;
 
 /// A command of the worker of the find panel, as the docs group sends it.
 fn worker(ask: WorkerCmd) -> Cmd {
-    Cmd::Docs(crate::core::docs::Cmd::Find(
-        crate::core::find::Cmd::Worker(ask),
-    ))
+    Cmd::docs(find::Cmd::Worker(ask))
 }
 
 /// What the worker sent, in the news of the find panel.
 fn found(msg: Msg) -> Option<Out> {
     match msg {
-        Msg::Docs(crate::core::docs::News::Find(crate::core::find::News::Found(out))) => Some(out),
+        Msg::Docs(docs::News::Find(find::News::Found(out))) => Some(out),
         _ => None,
     }
 }
@@ -21,24 +31,18 @@ fn found(msg: Msg) -> Option<Out> {
 // answers later with messages; a command of no service comes back for the executor.
 #[test]
 fn a_find_command_goes_to_the_find_service() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-services-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs")).unwrap();
-    std::fs::write(root.join("docs/a.md"), "# A\n\nneedle\n").unwrap();
-    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
+    let root =
+        test_folder::own(env::temp_dir().join(format!("zendo-services-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::write(root.join("docs/a.md"), "# A\n\nneedle\n").unwrap();
+    let (sink, _inbox) = tokio_sync_mpsc::unbounded_channel();
     let mut services = Services::new(sink, root.join("locks"));
     assert!(services.poll().is_empty(), "no service runs yet");
-    let other = Cmd::Docs(crate::core::docs::Cmd::Tree(
-        crate::core::tree::Cmd::LoadStructure { root: root.clone() },
-    ));
+    let other = Cmd::docs(tree::Cmd::LoadStructure { root: root.clone() });
     assert!(matches!(
         services.take(other),
-        Some(Cmd::Docs(crate::core::docs::Cmd::Tree(
-            crate::core::tree::Cmd::LoadStructure { .. }
-        )))
+        Some(Cmd::Docs(docs::Cmd::Tree(tree::Cmd::LoadStructure { .. })))
     ));
     assert!(
         services
@@ -52,10 +56,9 @@ fn a_find_command_goes_to_the_find_service() {
             }))
             .is_none()
     );
-    let Some(Out::Files { files, .. }) =
-        std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN).map(found))
-            .flatten()
-            .find(|m| !matches!(m, Out::Rules { .. }))
+    let Some(Out::Files { files, .. }) = iter::from_fn(|| services.wait(waits::WITHIN).map(found))
+        .flatten()
+        .find(|m| !matches!(m, Out::Rules { .. }))
     else {
         panic!("the files of the walk")
     };
@@ -74,22 +77,22 @@ fn a_find_command_goes_to_the_find_service() {
             .is_none()
     );
     let Some(Out::Hits { seq: 1, hits }) =
-        std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN).map(found))
+        iter::from_fn(|| services.wait(waits::WITHIN).map(found))
             .flatten()
             .find(|m| !matches!(m, Out::Code { .. }))
     else {
         panic!("the matches of the search")
     };
     assert_eq!(hits.len(), 1);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
-fn event() -> crate::telemetry::Event {
-    crate::telemetry::Event {
+fn event() -> telemetry::Event {
+    telemetry::Event {
         at: chrono::Utc::now(),
-        pane: crate::keys::Pane::Global,
+        pane: Pane::Global,
         action: "quit",
-        trigger: crate::telemetry::Trigger::Key,
+        trigger: Trigger::Key,
         wait: None,
     }
 }
@@ -99,15 +102,14 @@ fn event() -> crate::telemetry::Event {
 #[test]
 fn the_tick_writes_the_recorded_events_at_their_interval() {
     use crate::telemetry::{EVERY, Telemetry};
-    let data = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-services-telemetry-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&data);
-    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-services-telemetry-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&data);
+    let (sink, _inbox) = tokio_sync_mpsc::unbounded_channel();
     let mut services = Services::new(sink, data.join("locks"));
     services.telemetry = Telemetry::start(&data, 7);
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     assert!(
         services.take(Cmd::Record(event())).is_none(),
         "the telemetry takes the event"
@@ -124,9 +126,9 @@ fn the_tick_writes_the_recorded_events_at_their_interval() {
         "the event went to the writer"
     );
     // The exit has a limit that covers the last write of the telemetry (WRITE-7, B4B-3).
-    services.finish(std::time::Instant::now() + crate::testing::waits::WITHIN);
-    let written = crate::telemetry::read(&data);
-    let _ = std::fs::remove_dir_all(&data);
+    services.finish(Instant::now() + waits::WITHIN);
+    let written = telemetry::read(&data);
+    let _ = fs::remove_dir_all(&data);
     assert_eq!(written.len(), 1, "{written:?}");
 }
 
@@ -134,13 +136,12 @@ fn the_tick_writes_the_recorded_events_at_their_interval() {
 // and the reason.
 #[tokio::test]
 async fn a_program_that_does_not_start_says_so() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-services-term-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
-    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-services-term-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let (sink, mut inbox) = tokio_sync_mpsc::unbounded_channel();
     let mut services = Services::new(sink, root.join("locks"));
     let open = TermCmd::OpenShell {
         i: 0,
@@ -157,7 +158,7 @@ async fn a_program_that_does_not_start_says_so() {
     let told = inbox.try_recv().ok();
     // COMMAND-2 (review R2A-10): the program of a Claude Code session that does not start says so
     // too, with the slot of its agent session.
-    let command = crate::session::Command {
+    let command = session::Command {
         program: "/zendo-no-such-claude".into(),
         args: Vec::new(),
         claude: false,
@@ -178,9 +179,9 @@ async fn a_program_that_does_not_start_says_so() {
         "the terminals take the command"
     );
     let session = inbox.try_recv().ok();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     assert!(
-        matches!(&told, Some(Msg::TermFailed { n, error }) if *n == crate::session::shell(0) && !error.is_empty()),
+        matches!(&told, Some(Msg::TermFailed { n, error }) if *n == session::shell(0) && !error.is_empty()),
         "{told:?}"
     );
     assert!(
@@ -195,52 +196,45 @@ async fn a_program_that_does_not_start_says_so() {
 #[test]
 fn an_ask_of_the_board_that_waits_does_not_hold_the_last_write_of_the_telemetry() {
     use crate::telemetry::Telemetry;
-    let data = crate::runtime::test_folder::own(std::env::temp_dir().join(format!(
-        "zendo-services-board-exit-{}",
-        crate::runtime::test_folder::tag()
-    )));
-    let _ = std::fs::remove_dir_all(&data);
-    std::fs::create_dir_all(&data).unwrap();
-    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-services-board-exit-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&data);
+    fs::create_dir_all(&data).unwrap();
+    let (sink, _inbox) = tokio_sync_mpsc::unbounded_channel();
     let mut services = Services::new(sink, data.join("locks"));
     services.telemetry = Telemetry::start(&data, 7);
     assert!(services.take(Cmd::Record(event())).is_none());
     // The ask of the board waits until the log of the actions has its line.
-    let (go, on_go) = std::sync::mpsc::channel::<()>();
-    let does: crate::runtime::perform_board::Does = Box::new(move |dir, ask| {
+    let (go, on_go) = std_sync_mpsc::channel::<()>();
+    let does: perform_board::Does = Box::new(move |dir, ask| {
         assert!(
-            on_go
-                .recv_timeout(crate::testing::waits::WITHIN * 2)
-                .is_ok(),
+            on_go.recv_timeout(waits::WITHIN * 2).is_ok(),
             "the test lets the ask go"
         );
-        crate::runtime::perform_board::ask(dir, ask)
+        perform_board::ask(dir, ask)
     });
-    services.journal = Some(crate::runtime::board_worker::JournalWorker::start_with(
+    services.journal = Some(JournalWorker::start_with(
         |_| {},
-        crate::runtime::perform_board::Cursor::with(does),
+        perform_board::Cursor::with(does),
     ));
     let board = data.join("board");
-    services
-        .journal
-        .as_ref()
-        .unwrap()
-        .ask(crate::core::board_link::Cmd {
-            dir: board,
-            ticket: 1,
-            ask: crate::core::app::BoardAsk::Poll,
-        });
+    services.journal.as_ref().unwrap().ask(board_link::Cmd {
+        dir: board,
+        ticket: 1,
+        ask: BoardAsk::Poll,
+    });
     let watched = data.clone();
-    let watch = std::thread::spawn(move || {
-        crate::testing::waits::wait_until("the last write of the telemetry", || {
-            crate::telemetry::read(&watched).len() == 1
+    let watch = thread::spawn(move || {
+        waits::wait_until("the last write of the telemetry", || {
+            telemetry::read(&watched).len() == 1
         });
         go.send(()).unwrap();
     });
-    let given_up = services.finish(std::time::Instant::now() + crate::testing::waits::WITHIN);
+    let given_up = services.finish(Instant::now() + waits::WITHIN);
     let watched = watch.join();
-    let written = crate::telemetry::read(&data);
-    let _ = std::fs::remove_dir_all(&data);
+    let written = telemetry::read(&data);
+    let _ = fs::remove_dir_all(&data);
     assert!(
         watched.is_ok() && given_up.is_none(),
         "the board waited for the telemetry: {given_up:?}"

@@ -1,5 +1,5 @@
 //! The selection, and bold, italic and underline marks around it.
-use super::*;
+use super::Editor;
 
 impl Editor {
     /// The selection, start before end, when it is not empty.

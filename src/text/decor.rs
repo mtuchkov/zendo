@@ -10,10 +10,19 @@
 //! plain (DOC-6). The diffs of the delta pane are in it too (`decor_delta.rs`).
 use crate::text::highlight::{Carry, Kind};
 use crate::text::markdown::{Kept, Mark};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ops::Range;
 use std::sync::Arc;
 use store::Lru;
+use crate::core::ui;
+use std::mem;
+use std::str::SplitTerminator;
+#[cfg(test)]
+use crate::text::ink;
+#[cfg(test)]
+use crate::text::markdown::BlockState;
+#[cfg(test)]
+use std::sync::Mutex;
 
 #[path = "decor_fill.rs"]
 mod fill;
@@ -101,7 +110,7 @@ impl Ask {
     }
 
     /// The lines of the chunk `c` of the run.
-    fn lines(&self, c: usize) -> std::str::SplitTerminator<'_, char> {
+    fn lines(&self, c: usize) -> SplitTerminator<'_, char> {
         self.text.lines[c].split_terminator('\n')
     }
 }
@@ -130,7 +139,7 @@ pub struct Decor {
     runs: BTreeMap<u64, run::Runner>,
     frame: u64,
     /// The last diffs of the delta pane, the newest last, under the keys of their inputs.
-    diffs: std::collections::VecDeque<(u64, Arc<Diff>)>,
+    diffs: VecDeque<(u64, Arc<Diff>)>,
 }
 
 /// The cache with nothing in it: `update` and a test draw with it.
@@ -145,13 +154,13 @@ impl Default for Decor {
 /// The hash of the state of the highlight at the start of a run in `lang`, for the load
 /// `generation` of the syntaxes: after a reload, no key finds the old colors (SYNTAX-5).
 fn start_in(lang: &str, every: bool, generation: u64) -> u64 {
-    crate::core::ui::stamp((lang, every, "start", generation))
+    ui::stamp((lang, every, "start", generation))
 }
 
 /// The key of a chunk of a run in `lang` whose state at its start has the hash `at`, and whose
 /// lines have the hash `lines`.
 fn key(lang: &str, every: bool, at: u64, lines: u64) -> u64 {
-    crate::core::ui::stamp((lang, every, at, lines))
+    ui::stamp((lang, every, at, lines))
 }
 
 /// The weight of the kinds of a chunk in bytes, by an estimate.
@@ -161,7 +170,7 @@ fn weight(lines: &[Kinds]) -> usize {
 
 impl Decor {
     const fn empty() -> Decor {
-        Decor { ends: Lru::new(ENDS), carries: Lru::new(CARRIES), kinds: Lru::new(KINDS), last: Lru::new(LAST), places: Lru::new(LAST), off: BTreeSet::new(), generation: 0, runs: BTreeMap::new(), frame: 0, diffs: std::collections::VecDeque::new() }
+        Decor { ends: Lru::new(ENDS), carries: Lru::new(CARRIES), kinds: Lru::new(KINDS), last: Lru::new(LAST), places: Lru::new(LAST), off: BTreeSet::new(), generation: 0, runs: BTreeMap::new(), frame: 0, diffs: VecDeque::new() }
     }
 
     /// The cache with the bounds `ends`, `carries` and `kinds` (in bytes): a test of the bounds.
@@ -184,7 +193,7 @@ impl Decor {
     /// with their keys. False for an older load: its colors are not kept.
     fn adopt(&mut self, generation: u64) -> bool {
         if generation > self.generation {
-            let (runs, frame, diffs) = (std::mem::take(&mut self.runs), self.frame, std::mem::take(&mut self.diffs));
+            let (runs, frame, diffs) = (mem::take(&mut self.runs), self.frame, mem::take(&mut self.diffs));
             *self = Decor { runs, frame, diffs, generation, ..Decor::empty() };
         }
         generation == self.generation
@@ -236,7 +245,7 @@ impl Decor {
 /// The identity of the run of an ask: its language and the lines of its first chunk. One parse
 /// runs for it at a time (TICKET-10).
 fn run_id(ask: &Ask) -> u64 {
-    crate::core::ui::stamp((&ask.lang, ask.every, ask.text.hashes.first()))
+    ui::stamp((&ask.lang, ask.every, ask.text.hashes.first()))
 }
 
 /// The hash of the lines of a chunk: of its text, each line with a line feed after it, as the ask
@@ -270,7 +279,7 @@ pub fn asks(kept: &Kept, rows: Range<usize>) -> Vec<Ask> {
 /// compares the rows with the ones of a whole render.
 #[cfg(test)]
 pub(crate) fn filled(kept: &Kept) -> Decor {
-    let decor = std::sync::Mutex::new(Decor::default());
+    let decor = Mutex::new(Decor::default());
     for run in kept.code_runs(0..kept.totals().0) {
         let _ = fill(&decor, &ask(kept, &run));
     }
@@ -280,9 +289,9 @@ pub(crate) fn filled(kept: &Kept) -> Decor {
 /// The rows of the blocks of `kept` before the first block that is not current, with the
 /// highlight of `decor`, as the views draw them (DOC-3).
 #[cfg(test)]
-pub(crate) fn painted(kept: &Kept, decor: &Decor) -> Vec<crate::text::ink::Row> {
+pub(crate) fn painted(kept: &Kept, decor: &Decor) -> Vec<ink::Row> {
     let lit = Lit::of(kept, decor, 0..kept.totals().0);
-    let current = (0..kept.block_count()).map_while(|i| kept.view(i).filter(|v| v.state == crate::text::markdown::BlockState::Current));
+    let current = (0..kept.block_count()).map_while(|i| kept.view(i).filter(|v| v.state == BlockState::Current));
     current.flat_map(|v| lit.rows((v.text, v.starts, v.code), 0..v.rows, (v.line, v.src))).collect()
 }
 

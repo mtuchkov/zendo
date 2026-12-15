@@ -1,10 +1,12 @@
 //! The queue of the input of a server (ADR 0037; part of LSP-17).
 
-use super::*;
+use super::{Queue, What};
 use std::path::Path;
+use std::iter;
+use tokio::task;
 
 fn texts(queue: &Queue) -> Vec<String> {
-    std::iter::from_fn(|| queue.try_next()).map(|b| String::from_utf8(b).unwrap()).collect()
+    iter::from_fn(|| queue.try_next()).map(|b| String::from_utf8(b).unwrap()).collect()
 }
 
 #[test]
@@ -43,7 +45,7 @@ async fn the_writer_waits_for_frames_and_ends_after_the_close() {
         out
     });
     queue.push(None, What::Other, b"1".to_vec()).unwrap();
-    tokio::task::yield_now().await;
+    task::yield_now().await;
     queue.push(None, What::Other, b"2".to_vec()).unwrap();
     queue.close();
     assert!(queue.push(None, What::Other, b"3".to_vec()).is_err(), "no frame after the close");

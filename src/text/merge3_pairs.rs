@@ -4,6 +4,8 @@
 //! is shorter: the paths through the antidiagonal that the pair jumps, and the paths that jump it
 //! with another pair.
 use super::Hunk;
+use std::cell;
+use std::ops::Range;
 
 /// The most cells of the tables of the longest common runs of two texts; larger texts keep no
 /// anchor, so their changes form one chunk, which asks where both sides change it into other texts
@@ -74,7 +76,7 @@ impl Runs {
     }
 
     /// The rows `x` of the points `(x, s - x)` of the grid of `n` by `m` lines in the band.
-    fn antidiagonal(&self, s: usize, (n, m): (usize, usize)) -> std::ops::Range<usize> {
+    fn antidiagonal(&self, s: usize, (n, m): (usize, usize)) -> Range<usize> {
         let high = self.low + self.width as isize - 1;
         let first = ((s as isize + self.low + 1).div_euclid(2)).max(s as isize - m as isize).max(0);
         let last = ((s as isize + high).div_euclid(2)).min(s.min(n) as isize);
@@ -110,13 +112,13 @@ pub(super) struct Side<'a> {
     hunks: &'a [Hunk<'a>],
     runs: Option<Runs>,
     /// The hunks before the last gap, and the shift of the lines that they make.
-    passed: std::cell::Cell<(usize, isize)>,
+    passed: cell::Cell<(usize, isize)>,
 }
 
 impl<'a> Side<'a> {
     pub(super) fn new(base: &'a [&'a str], other: &'a [&'a str], hunks: &'a [Hunk<'a>]) -> Self {
         let all = base.len() - hunks.iter().map(|h| h.end - h.start).sum::<usize>();
-        Self { base, other, hunks, runs: Runs::of(base, other, all), passed: std::cell::Cell::new((0, 0)) }
+        Self { base, other, hunks, runs: Runs::of(base, other, all), passed: cell::Cell::new((0, 0)) }
     }
 
     /// The side has tables: else no gap can be apart (S74-32, S74-33, S74-35).
@@ -127,7 +129,7 @@ impl<'a> Side<'a> {
     /// For each base line of `gap`, which no hunk of the side changes: every shortest diff of the
     /// side pairs it with its line in the side. The gaps come in their order: the hunks before
     /// them are counted once (S74-33). All false for texts too large for the tables.
-    pub(super) fn kept(&self, gap: std::ops::Range<usize>) -> Vec<bool> {
+    pub(super) fn kept(&self, gap: Range<usize>) -> Vec<bool> {
         let (mut before, mut shift) = self.passed.get();
         while let Some(h) = self.hunks.get(before).filter(|h| h.end <= gap.start) {
             (before, shift) = (before + 1, shift + h.new.len() as isize - (h.end - h.start) as isize);

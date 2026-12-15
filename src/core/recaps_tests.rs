@@ -1,5 +1,5 @@
 //! The recaps without an app (COMP-4).
-use super::*;
+use super::{AUTO_PER_HOUR, AUTO_REST, Duration, IDLE, Instant, Msg, Out, RecapInput, Recaps};
 
 fn input(rel: &str) -> RecapInput {
     RecapInput { rel: rel.into(), text: "text".into(), ..RecapInput::default() }

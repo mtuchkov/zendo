@@ -1,6 +1,8 @@
 //! A key of the keymap: one key, or a sequence of two keys written with a space, as `g d`
 //! (docs/zendo/panes/code-keys.md, NAV-19).
-use super::*;
+use super::{ACTIONS, Action, Key, KeyCode, KeyEvent, Keymap, Pane};
+use std::iter;
+use std::collections::HashSet;
 
 /// What stands between the keys of one action where they are listed: a space stands inside a
 /// sequence, as `g d` (NAV-19).
@@ -38,7 +40,7 @@ impl KeySeq {
 
     /// The keys one after the other.
     pub fn keys(&self) -> impl Iterator<Item = Key> {
-        std::iter::once(self.first).chain(self.then)
+        iter::once(self.first).chain(self.then)
     }
 
     /// As the keymap file writes it, so that `parse` gives it back: `alt-b`, `g d` (REKEY-16).
@@ -82,7 +84,7 @@ impl Keymap {
     /// the place of a sequence of `code` of the defaults that starts with it, as a key of the user
     /// does within a pane; where both are of the user, the sequence of `code` hides the key in a
     /// code file, and that is a problem (NAV-19).
-    pub(super) fn over_read(&mut self, custom: &std::collections::HashSet<(Pane, &'static str)>, problems: &mut Vec<String>) {
+    pub(super) fn over_read(&mut self, custom: &HashSet<(Pane, &'static str)>, problems: &mut Vec<String>) {
         let seqs: Vec<(KeySeq, &'static str)> = self.by_key.iter().filter(|((p, k), _)| *p == Pane::Code && k.is_seq()).map(|((_, k), n)| (*k, *n)).collect();
         for (seq, code) in seqs {
             let Some(read) = self.owner(Pane::Read, seq.first.into()) else { continue };

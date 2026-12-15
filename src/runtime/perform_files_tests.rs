@@ -1,32 +1,29 @@
 //! The open of a large document on a real file, through the commands of the runtime.
 use super::super::Driver;
+use crate::core::app;
+use crate::core::app::{Focus, Mode, fit, info, write_large};
+use crate::runtime::clock;
+use crate::test_folder;
+use ratatui::backend::TestBackend;
+use ratatui::buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::fs;
 
 /// The screen of `a`, 100 by 30, as one string.
 fn screen(a: &Driver) -> String {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-    term.draw(|f| {
-        drop(crate::core::app::fit::draw(
-            a,
-            f,
-            crate::runtime::clock::now(),
-            &a.decor().lock().unwrap(),
-        ))
-    })
-    .unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    term.draw(|f| drop(fit::draw(a, f, clock::now(), &a.decor().lock().unwrap())))
+        .unwrap();
     term.backend()
         .buffer()
         .content()
         .iter()
-        .map(ratatui::buffer::Cell::symbol)
+        .map(buffer::Cell::symbol)
         .collect()
 }
 
 fn key(a: &mut Driver, code: KeyCode) {
-    a.send(crate::core::app::Msg::Key(KeyEvent::new(
-        code,
-        KeyModifiers::NONE,
-    )));
+    a.send(app::Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)));
 }
 
 // A6b draft (stage 3a): a file longer than the budget of its windows (lowered to 1 MiB) opens
@@ -35,13 +32,13 @@ fn key(a: &mut Driver, code: KeyCode) {
 // stage 5b, DOC-32, DOC-31).
 #[test]
 fn a_large_file_opens_from_its_windows() {
-    let root = crate::test_folder::temp("zendo-large-open");
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let root = test_folder::temp("zendo-large-open");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
     let path = root.join("big.log");
     let text: String = (0..300_000).map(|n| format!("log line {n:06}\n")).collect();
-    std::fs::write(&path, &text).unwrap();
-    let config = crate::core::app::Config {
+    fs::write(&path, &text).unwrap();
+    let config = app::Config {
         root: root.clone(),
         notes_dir: root.join("docs/notes"),
         agent: "true".into(),
@@ -54,14 +51,14 @@ fn a_large_file_opens_from_its_windows() {
     };
     let mut a = Driver::new(config).unwrap();
     a.context.large = 1 << 20;
-    a.send(crate::core::app::Msg::Resize {
+    a.send(app::Msg::Resize {
         width: 100,
         height: 30,
     });
     a.open_file(path.clone());
-    a.arrange(|app| app.focus = crate::core::app::Focus::Note);
+    a.arrange(|app| app.focus = Focus::Note);
     assert!(
-        crate::core::app::info::note(&a).is_none() && a.docs.body_of(&path).is_none(),
+        info::note(&a).is_none() && a.docs.body_of(&path).is_none(),
         "no note holds the text"
     );
     assert!(screen(&a).contains("log line 000000"), "the head shows");
@@ -73,18 +70,15 @@ fn a_large_file_opens_from_its_windows() {
     );
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::Char('i'));
-    assert!(
-        crate::core::app::write_large::writes(&a),
-        "write mode is on (DOC-32)"
-    );
+    assert!(write_large::writes(&a), "write mode is on (DOC-32)");
     key(&mut a, KeyCode::Char('x'));
     assert!(
-        std::fs::read_to_string(&path).unwrap() == text,
+        fs::read_to_string(&path).unwrap() == text,
         "the file stays as it is until the save"
     );
     key(&mut a, KeyCode::Esc);
     assert!(
-        std::fs::read_to_string(&path).unwrap() == format!("x{text}"),
+        fs::read_to_string(&path).unwrap() == format!("x{text}"),
         "the save writes the edit"
     );
     assert!(screen(&a).contains("xlog line 000000") && !a.docs.large().saving());
@@ -96,14 +90,14 @@ fn a_large_file_opens_from_its_windows() {
 // then write over the new text, with no conflict and no backup `name~~`.
 #[test]
 fn a_note_that_grows_past_the_budget_stays_open() {
-    let root = crate::test_folder::temp("zendo-large-grow");
-    let _ = std::fs::remove_dir_all(&root);
+    let root = test_folder::temp("zendo-large-grow");
+    let _ = fs::remove_dir_all(&root);
     let notes = root.join("docs/notes");
-    std::fs::create_dir_all(&notes).unwrap();
+    fs::create_dir_all(&notes).unwrap();
     let grow = notes.join("grow.md");
-    std::fs::write(notes.join("other.md"), "# Other\n\nsecond\n").unwrap();
-    std::fs::write(&grow, "# Grow\n\nfirst\n").unwrap();
-    let config = crate::core::app::Config {
+    fs::write(notes.join("other.md"), "# Other\n\nsecond\n").unwrap();
+    fs::write(&grow, "# Grow\n\nfirst\n").unwrap();
+    let config = app::Config {
         root: root.clone(),
         notes_dir: notes.clone(),
         agent: "true".into(),
@@ -116,19 +110,19 @@ fn a_note_that_grows_past_the_budget_stays_open() {
     };
     let mut a = Driver::new(config).unwrap();
     a.context.large = 64 << 10;
-    a.send(crate::core::app::Msg::Resize {
+    a.send(app::Msg::Resize {
         width: 100,
         height: 30,
     });
     a.open_file(grow.clone());
-    a.arrange(|app| app.focus = crate::core::app::Focus::Note);
+    a.arrange(|app| app.focus = Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     let grown: String = "# Grow\n\nfirst\n".to_string()
         + &(0..10_000)
             .map(|n| format!("log line {n:06}\n"))
             .collect::<String>();
-    std::fs::write(&grow, &grown).unwrap();
+    fs::write(&grow, &grown).unwrap();
     a.look();
     assert_eq!(
         a.docs.library_view().current,
@@ -139,10 +133,10 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         a.docs.files().notes().iter().any(|note| note.path == grow),
         "the note stays in the notes"
     );
-    assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     key(&mut a, KeyCode::Char('Z'));
     a.save();
-    let text = std::fs::read_to_string(&grow).unwrap();
+    let text = fs::read_to_string(&grow).unwrap();
     assert!(
         text.contains('Z') && text.contains("log line 009999"),
         "the key is saved over the text from outside"
@@ -156,13 +150,13 @@ fn a_note_that_grows_past_the_budget_stays_open() {
 // of a key stay as for any note, with no backup `name~~`.
 #[test]
 fn an_open_note_past_the_budget_shows_plain_rows() {
-    let root = crate::test_folder::temp("zendo-large-plain");
-    let _ = std::fs::remove_dir_all(&root);
+    let root = test_folder::temp("zendo-large-plain");
+    let _ = fs::remove_dir_all(&root);
     let notes = root.join("docs/notes");
-    std::fs::create_dir_all(&notes).unwrap();
+    fs::create_dir_all(&notes).unwrap();
     let grow = notes.join("grow.md");
-    std::fs::write(&grow, "# Grow\n\nfirst **bold** words\n").unwrap();
-    let config = crate::core::app::Config {
+    fs::write(&grow, "# Grow\n\nfirst **bold** words\n").unwrap();
+    let config = app::Config {
         root: root.clone(),
         notes_dir: notes.clone(),
         agent: "true".into(),
@@ -176,12 +170,12 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
     let mut a = Driver::new(config).unwrap();
     a.context.large = 64 << 10;
     a.arrange(|app| app.machine.plain_past = Some(64 << 10));
-    a.send(crate::core::app::Msg::Resize {
+    a.send(app::Msg::Resize {
         width: 100,
         height: 30,
     });
     a.open_file(grow.clone());
-    a.arrange(|app| app.focus = crate::core::app::Focus::Note);
+    a.arrange(|app| app.focus = Focus::Note);
     assert!(
         !screen(&a).contains("**bold**"),
         "a note within the budget shows its markdown"
@@ -190,7 +184,7 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         + &(0..10_000)
             .map(|n| format!("log line {n:06}\n"))
             .collect::<String>();
-    std::fs::write(&grow, &grown).unwrap();
+    fs::write(&grow, &grown).unwrap();
     a.look();
     let shown = screen(&a);
     assert!(
@@ -203,7 +197,7 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         "the screen stays on the note"
     );
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     // Write mode shows plain rows too (DOC-35, A6W-220): the line under the heading, which the
     // cursor is not on, keeps its marks.
     assert_eq!(
@@ -217,11 +211,11 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
     );
     key(&mut a, KeyCode::Char('Z'));
     a.save();
-    let text = std::fs::read_to_string(&grow).unwrap();
+    let text = fs::read_to_string(&grow).unwrap();
     assert!(
         text.contains('Z') && text.contains("log line 009999"),
         "the key is saved"
     );
     assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

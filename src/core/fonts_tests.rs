@@ -1,5 +1,5 @@
 //! The font list of the theme picker alone (COMP-4; docs/zendo/fonts-tip.md).
-use super::*;
+use super::{Cmd, Font, FontTip, Key, Msg, Out};
 
 /// A recommended font with its family name and the name of the list.
 fn font(family: &str, name: &str) -> Font {

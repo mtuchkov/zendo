@@ -1,4 +1,7 @@
-use super::*;
+use super::{Line, THEMES, cursor_line, tint_keep, user_lines};
+use crate::core::ui::status::group_label;
+use crate::core::transcript::lay;
+use crate::core::ui::ink;
 
 // CLAUDE-24: the messages of the user and of the agent look different: the user's on a block of
 // their own color, the agent's on the panel; inline code stands out from the panel.
@@ -8,7 +11,7 @@ fn user_and_agent_messages_look_different() {
     let user = user_lines("say hi", &t, 30);
     assert!(user.iter().all(|l| l.style.bg == Some(t.sel) && l.width() == 30), "{user:?}");
     // The rows of the agent as the program lays and colors them (review W51X-4).
-    let agent = crate::core::ui::ink::lines(&crate::core::transcript::lay::agent_inked("see `README.md` now", 30).0, &t);
+    let agent = ink::lines(&lay::agent_inked("see `README.md` now", 30).0, &t);
     assert!(agent.iter().all(|l| l.style.bg != Some(t.sel)));
     let code = agent.iter().flat_map(|l| l.spans.iter()).find(|s| s.content.contains("README")).expect("the code span");
     assert_ne!(code.style.bg, Some(t.panel), "inline code on the panel color would not show");

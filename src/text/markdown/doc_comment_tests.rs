@@ -1,5 +1,5 @@
 //! A comment of documentation in read mode (FILES-119, FILES-121, FILES-125).
-use super::*;
+use super::{Hue, Ink, Inked, Mark, Parse, Row, labeled, render, strip};
 use crate::text::highlight::Kind;
 
 fn src(lines: &[&str]) -> Vec<(String, Mark)> {

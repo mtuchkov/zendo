@@ -6,18 +6,24 @@
 //! tests run one at a time (`#[serial]`).
 
 use crate::common;
-use common::*;
+use common::{app, ctrl, draw, key, repo, typ, until};
+use common::waits::wait_until;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;
-use zendo::core::app::{Focus, session_key};
+use zendo::core::app::{Bg, Focus, info, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
+use std::fs;
+use std::time::Instant;
+use zendo::procs;
+use zendo::core::{agent, app as core_app, background, transcript};
+use zendo::core::terms_io::choice;
 
 /// Stop the `sleep` processes under this process that a test of this file left behind: an
 /// earlier test of the same process that failed.
 fn clean(secs: &[&str]) {
-    for p in zendo::procs::list().iter().filter(|p| secs.iter().any(|s| p.args == format!("sleep {s}"))) {
-        zendo::procs::stop(p.pgid, true);
+    for p in procs::list().iter().filter(|p| secs.iter().any(|s| p.args == format!("sleep {s}"))) {
+        procs::stop(p.pgid, true);
     }
 }
 
@@ -48,7 +54,7 @@ fn shows_with_seconds(screen: &str, before: &str, after: &str, most: u64) -> boo
 }
 
 /// The most whole seconds that a process can have run since `from`, the time before it started.
-fn most_since(from: std::time::Instant) -> u64 {
+fn most_since(from: Instant) -> u64 {
     from.elapsed().as_secs() + 1
 }
 
@@ -62,7 +68,7 @@ fn scan_until(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 
 /// Wait until the process group `pgid` is gone, at most `WITHIN`.
 fn gone(pgid: u32) {
-    wait_until("the quit stopped it", || !zendo::procs::alive(&zendo::procs::list(), pgid));
+    wait_until("the quit stopped it", || !procs::alive(&procs::list(), pgid));
 }
 
 // BG-1, BG-2: a command that the agent leaves in the background shows in the background line of
@@ -73,7 +79,7 @@ async fn a_background_process_shows_after_the_turn() {
     clean(&["6101"]);
     let root = repo("bg-after-turn", &[]);
     let mut a = app(&root);
-    let from = std::time::Instant::now();
+    let from = Instant::now();
     ask(&mut a, "background 6101").await;
     scan_until(&mut a, "one process", |a| a.bg.list().len() == 1);
     let s = screen(&mut a);
@@ -81,7 +87,7 @@ async fn a_background_process_shows_after_the_turn() {
     assert!(shows_with_seconds(&s, "⏵ 1 running · sleep 6101 ", " s ×", most_since(from)), "{s}");
     assert!(screen(&mut a).contains("sleep 6101"), "the next draw still shows it");
     clean(&["6101"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BG-1, BG-2: a Claude Code session that starts a process in a group of its own shows it in the
@@ -91,8 +97,8 @@ async fn a_background_process_shows_after_the_turn() {
 async fn a_claude_code_session_shows_its_background_process() {
     clean(&["6201"]);
     let root = repo("bg-cli", &[]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
-    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let mut a = App::new(core_app::Config { programs: core_app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
@@ -100,12 +106,12 @@ async fn a_claude_code_session_shows_its_background_process() {
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
+    a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
     scan_until(&mut a, "the process of the session", |a| a.bg.of(&session_key(0)).count() == 1);
     assert!(screen(&mut a).contains("sleep 6201"), "the chat of the session shows it");
     a.stop_all();
     clean(&["6201"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BG-3: `×` stops one process and the turn goes on; the end shows in the chat (BG-7).
@@ -117,10 +123,10 @@ async fn one_process_stops_and_the_turn_goes_on() {
     let mut a = app(&root);
     a.open_panel();
     a.focus_on(Focus::Claude);
-    let from = std::time::Instant::now();
+    let from = Instant::now();
     typ(&mut a, "background 6301 6302 slow");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the first agent message", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(s) if s.contains("parser"))))).await;
+    until(&mut a, "the first agent message", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, core_app::Item::Agent(s) if s.contains("parser"))))).await;
     scan_until(&mut a, "two processes", |a| a.bg.list().len() == 2);
     screen(&mut a);
     let first = a.bg.list()[0].pgid;
@@ -133,7 +139,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
     let s = screen(&mut a);
     assert!(shows_with_seconds(&s, "sleep 6301 ended · ", " s", most_since(from)), "{s}");
     clean(&["6301", "6302"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BG-4: the quit asks while a background process runs, and `enter` stops it.
@@ -152,7 +158,7 @@ async fn quit_asks_about_background_processes() {
     assert!(a.settle_quit(), "enter quits");
     let pgid = a.bg.list()[0].pgid;
     gone(pgid);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BG-4: the quit key a second time, as the question says, stops the process and quits.
@@ -171,7 +177,7 @@ async fn quit_again_stops_background_processes() {
     assert!(a.quit && a.settle_quit(), "the second quit quits");
     let pgid = a.bg.list()[0].pgid;
     gone(pgid);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BG-11: a click on `⏵` opens the list of all processes with their whole commands and a `×` in
@@ -196,7 +202,7 @@ async fn the_mark_opens_the_list_of_all_processes() {
     click(&mut a, mark.x, mark.y);
     assert!(!a.bg.open() && screen(&mut a).contains("⏵ 2 running"));
     clean(&["6501", "6502"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // BG-1, BG-12: a long command shows without its folders, and a process without room in the line
@@ -208,13 +214,13 @@ async fn a_process_without_room_shows_as_more() {
     let mut a = app(&root);
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
-    let (key, at) = (zendo::core::app::info::key(&a), std::time::Instant::now());
-    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| zendo::core::app::Bg { pgid, label, started: at, key: key.clone(), stopping: None });
-    a.bg_msg(zendo::core::background::Msg::Found(found.into()));
+    let (key, at) = (info::key(&a), Instant::now());
+    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| Bg { pgid, label, started: at, key: key.clone(), stopping: None });
+    a.bg_msg(background::Msg::Found(found.into()));
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s.lines().find(|l| l.contains("2 running")).expect("the background line").to_string();
     assert!(!line.contains("/home/u"), "no folders: {line}");
     assert!(line.contains("node serv"), "{line}");
     assert!(line.contains("npm run dev") || line.contains("· +1"), "the second one shows, or +1: {line}");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

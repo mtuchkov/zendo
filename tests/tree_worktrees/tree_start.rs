@@ -4,6 +4,7 @@
 use crate::common;
 use common::{app, key, repo};
 use ratatui::crossterm::event::KeyCode;
+use std::fs;
 use zendo::docs::tree::View;
 
 const STRUCTURE: &str = "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n";
@@ -34,7 +35,7 @@ async fn the_tree_starts_in_the_structure_view() {
         "the next start shows the structure view again"
     );
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-66
@@ -54,5 +55,5 @@ async fn without_main_materials_the_tree_starts_in_the_docs_view() {
         "no structure: the docs view"
     );
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

@@ -1,5 +1,8 @@
 //! `zendo notes`: move notes into the notes repo, and consolidate them by origin.
-use super::*;
+use super::{CONSOLIDATE_PROMPT, Duration, MOVE_PROMPT, Out, Path, PathBuf, Paths, UserConfig, claude_task, config, same_file};
+use crate::setup::sync;
+use crate::setup::sync::{LOCATION_FILE, Location, SyncLock};
+use std::fs;
 
 /// `zendo notes move` and `zendo notes consolidate`.
 pub async fn notes(paths: &Paths, agent_flag: Option<String>, action: &str) -> bool {
@@ -22,7 +25,7 @@ pub(super) fn list(files: &[PathBuf]) -> String {
 
 /// Delete the notes that Claude emptied; the count.
 pub(super) fn delete_emptied(files: &[PathBuf]) -> usize {
-    files.iter().filter(|f| std::fs::read_to_string(f).is_ok_and(|t| t.trim().is_empty()) && std::fs::remove_file(f).is_ok()).count()
+    files.iter().filter(|f| fs::read_to_string(f).is_ok_and(|t| t.trim().is_empty()) && fs::remove_file(f).is_ok()).count()
 }
 
 pub(super) fn inside(p: &Path, dir: &Path) -> bool {
@@ -34,11 +37,11 @@ pub(super) fn inside(p: &Path, dir: &Path) -> bool {
 }
 
 /// The sync lock, after a wait for the background sync of other zendo processes (NOTESREP-15).
-fn sync_lock(action: &str, o: &mut Out) -> Option<crate::setup::sync::SyncLock> {
-    let path = crate::setup::sync::lock_path();
-    let lock = crate::setup::sync::SyncLock::take_within(&path, &format!("zendo notes {action}"), Duration::from_secs(30));
+fn sync_lock(action: &str, o: &mut Out) -> Option<SyncLock> {
+    let path = sync::lock_path();
+    let lock = SyncLock::take_within(&path, &format!("zendo notes {action}"), Duration::from_secs(30));
     if lock.is_none() {
-        let who = crate::setup::sync::holder(&path).unwrap_or_else(|| "pid unknown".into());
+        let who = sync::holder(&path).unwrap_or_else(|| "pid unknown".into());
         o.fail("sync", format!("another zendo ({who}) syncs the notes repo for more than 30 s"));
         o.hint("Run the command again later. `zendo doctor` shows who syncs.");
     }
@@ -50,17 +53,17 @@ pub(super) fn sync_now(n: &config::NotesRepo, message: &str, o: &mut Out) {
     let Some(_lock) = sync_lock("sync", o) else {
         return;
     };
-    match crate::setup::sync::commit(&n.path, &n.path, message) {
+    match sync::commit(&n.path, &n.path, message) {
         Err(e) => o.fail("commit", e),
-        Ok(_) => match crate::setup::sync::pull_push(&n.path) {
-            crate::setup::sync::State::Synced => o.ok("sync", "pushed"),
+        Ok(_) => match sync::pull_push(&n.path) {
+            sync::State::Synced => o.ok("sync", "pushed"),
             s => o.warn("sync", s.label().unwrap_or_default()),
         },
     }
 }
 
 pub(super) async fn move_notes(paths: &Paths, agent_flag: Option<String>, n: &config::NotesRepo, o: &mut Out) -> bool {
-    let files: Vec<PathBuf> = crate::setup::sync::notes_in(&paths.repo_notes).into_iter().filter(|f| std::fs::read_to_string(f).is_ok_and(|t| !t.trim().is_empty())).collect();
+    let files: Vec<PathBuf> = sync::notes_in(&paths.repo_notes).into_iter().filter(|f| fs::read_to_string(f).is_ok_and(|t| !t.trim().is_empty())).collect();
     if files.is_empty() {
         o.ok("move", format!("no notes in {}", paths.repo_notes.display()));
         return true;
@@ -89,7 +92,7 @@ pub(super) async fn move_notes(paths: &Paths, agent_flag: Option<String>, n: &co
 }
 
 pub(super) async fn consolidate(paths: &Paths, agent_flag: Option<String>, n: &config::NotesRepo, o: &mut Out) -> bool {
-    let Some(origin) = crate::setup::sync::origin_of(&paths.root) else {
+    let Some(origin) = sync::origin_of(&paths.root) else {
         o.fail("origin", format!("{} has no git origin", paths.root.display()));
         o.hint("Consolidation finds the folders of one project by its origin. Run it in a repository with `origin`.");
         return false;
@@ -105,18 +108,18 @@ pub(super) async fn consolidate(paths: &Paths, agent_flag: Option<String>, n: &c
     let Some(lock) = sync_lock("consolidate", o) else {
         return false;
     };
-    let pulled = crate::setup::sync::pull_push(&n.path);
+    let pulled = sync::pull_push(&n.path);
     drop(lock);
-    if let crate::setup::sync::State::Conflict(e) = pulled {
+    if let sync::State::Conflict(e) = pulled {
         o.fail("sync", format!("conflict in the notes repo: {e}"));
         return false;
     }
     let here = to.canonicalize().unwrap_or(to.clone());
-    let sources: Vec<(PathBuf, crate::setup::sync::Location, Vec<PathBuf>)> = crate::setup::sync::locations(&n.path)
+    let sources: Vec<(PathBuf, Location, Vec<PathBuf>)> = sync::locations(&n.path)
         .into_iter()
         .filter(|(d, l)| l.origin.as_deref() == Some(origin.as_str()) && d.canonicalize().unwrap_or(d.clone()) != here)
         .map(|(d, l)| {
-            let f = crate::setup::sync::notes_in(&d);
+            let f = sync::notes_in(&d);
             (d, l, f)
         })
         .filter(|(_, _, f)| !f.is_empty())
@@ -142,9 +145,9 @@ pub(super) async fn consolidate(paths: &Paths, agent_flag: Option<String>, n: &c
     let gone = delete_emptied(&files);
     // A folder with no notes left: remove its location file, so that it does not come up again.
     for (d, _, _) in &sources {
-        if crate::setup::sync::notes_in(d).is_empty() {
-            let _ = std::fs::remove_file(d.join(crate::setup::sync::LOCATION_FILE));
-            let _ = std::fs::remove_dir(d);
+        if sync::notes_in(d).is_empty() {
+            let _ = fs::remove_file(d.join(LOCATION_FILE));
+            let _ = fs::remove_dir(d);
         }
     }
     o.ok("consolidated", format!("{gone} of {} notes moved into {}", files.len(), to.display()));

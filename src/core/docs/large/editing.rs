@@ -7,6 +7,8 @@ use std::ops::Range;
 use super::write::{Op, Writing};
 use super::{LargeCmd, Out, Saved, Scan};
 use crate::text::windows::{Edits, Line, Piece};
+use crate::core::shared;
+use std::mem;
 
 /// The words of a key that does not edit.
 pub const LOADING: &str = "this line is still loading: it can be edited when it shows";
@@ -153,7 +155,7 @@ impl super::Large {
     /// wrote the file, or that met a change of it, scans the file again: the draft starts over the
     /// file that it wrote, keeping the lines of the view until they are read; or the view shows
     /// the file on the disk, and the edits are a conflict (A6W-102).
-    pub(super) fn saved(&mut self, ticket: crate::core::shared::Ticket, answer: &Result<Saved, String>, view: Range<usize>) -> Vec<Out> {
+    pub(super) fn saved(&mut self, ticket: shared::Ticket, answer: &Result<Saved, String>, view: Range<usize>) -> Vec<Out> {
         let told = match answer {
             Ok(Saved::Written(written)) => Told::Written(written.clone()),
             Ok(Saved::Changed) => Told::Changed,
@@ -195,7 +197,7 @@ impl super::Large {
 
     /// After a scan ended: a save that was asked while one ran goes now.
     pub(super) fn save_due(&mut self) -> Vec<Out> {
-        let due = self.writing.as_mut().is_some_and(|writing| std::mem::take(&mut writing.due));
+        let due = self.writing.as_mut().is_some_and(|writing| mem::take(&mut writing.due));
         if due { self.save() } else { Vec::new() }
     }
 

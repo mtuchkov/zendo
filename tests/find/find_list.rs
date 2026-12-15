@@ -4,11 +4,12 @@
 //! Symbols tab has its tests in `tests/code_nav/code_navigation.rs`.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
@@ -132,7 +133,7 @@ async fn the_mouse_works_in_every_mode() {
             "{mode:?}"
         );
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// 30 docs that the query `tea` finds in their text, each with two lines of its snippet: each
@@ -216,7 +217,7 @@ async fn a_page_step_skips_no_visible_row() {
             );
         }
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-80: where each result takes one row, as in Code mode, a page step moves the selection by
@@ -246,14 +247,14 @@ async fn a_page_of_one_row_results_is_the_rows_of_the_list() {
     assert_eq!(selected(&a), shown, "a page of the rows on the screen");
     key(&mut a, KeyCode::PageUp);
     assert_eq!(selected(&a), 0);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The panel open with the query `zebra` in a repository of three files, with the settings
 /// `settings` of `[find]`.
-fn with_more(name: &str, files: &[(&str, &str)], settings: &str) -> (std::path::PathBuf, App) {
+fn with_more(name: &str, files: &[(&str, &str)], settings: &str) -> (PathBuf, App) {
     let root = repo(name, files);
-    std::fs::write(
+    fs::write(
         root.join("zendo-config.toml"),
         format!("[find]\n{settings}"),
     )
@@ -289,7 +290,7 @@ async fn a_click_on_the_more_row_in_dir_adds_the_next_page() {
     click_more(&mut a);
     assert_eq!(a.docs.find_view().rows.len(), 3, "the next page");
     assert!(a.overlays.has(Overlay::Find), "no file opens");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-63, FIND-64, FIND-78: in rank a click on the row that searches more switches the order to
@@ -305,5 +306,5 @@ async fn a_click_on_the_more_row_in_rank_switches_to_dir() {
     click_more(&mut a);
     assert_eq!(a.docs.find_view().order, "dir");
     assert!(a.overlays.has(Overlay::Find), "no file opens");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

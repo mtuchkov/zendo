@@ -1,4 +1,4 @@
-use super::*;
+use super::{Color, THEMES, Theme, mix, pulse};
 use std::time::Duration;
 
 // ATTN-3: the pulse of a blinking button goes from 0 to 1 in 1 s and back to 0 in 2 s, smoothly.

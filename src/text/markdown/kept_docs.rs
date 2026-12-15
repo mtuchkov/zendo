@@ -6,8 +6,10 @@
 //! The lines whose blocks change render again as after an edit, up to the limit of rows (DOC-10,
 //! DOC-16).
 use super::change::Change;
-use super::*;
+use super::{Block, Kept, Mark, Parse};
 use std::ops::Range;
+use std::{cell, iter, mem};
+use std::collections::BTreeSet;
 
 /// The lines of the comments of documentation, sorted, with no line in two of them, whether they
 /// show, and the version of the text that the server gave them for. Two comments touch only where
@@ -54,7 +56,7 @@ fn joined(mut lines: Vec<Range<usize>>) -> Vec<Range<usize>> {
 
 thread_local! {
     /// The lines whose mark the cuts of the comments of this thread read: a test counts the work.
-    static MARKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static MARKS: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The lines whose mark the cuts of the comments of this thread read so far (BUDGET-1).
@@ -73,8 +75,8 @@ fn by_kind(lines: impl IntoIterator<Item = Range<usize>>, src: &(impl super::tab
     let cut = |r: Range<usize>| {
         let mut kind = opener(r.start);
         let cuts: Vec<usize> = (r.start + 1..r.end).filter(|&i| opener(i).is_some_and(|k| kind.replace(k) != Some(k))).collect();
-        let ends = cuts.iter().copied().chain(std::iter::once(r.end));
-        std::iter::once(r.start).chain(cuts.iter().copied()).zip(ends).map(|(a, b)| a..b).collect::<Vec<_>>()
+        let ends = cuts.iter().copied().chain(iter::once(r.end));
+        iter::once(r.start).chain(cuts.iter().copied()).zip(ends).map(|(a, b)| a..b).collect::<Vec<_>>()
     };
     lines.into_iter().flat_map(cut).collect()
 }
@@ -82,7 +84,7 @@ fn by_kind(lines: impl IntoIterator<Item = Range<usize>>, src: &(impl super::tab
 /// The lines whose state differs between the comments `a` and `b`: from the first one to the last.
 /// A start and an end are apart, so two comments that touch differ from one comment.
 fn differ(a: &[Range<usize>], b: &[Range<usize>]) -> Option<Range<usize>> {
-    let edges = |rs: &[Range<usize>]| rs.iter().flat_map(|r| [(r.start, false), (r.end, true)]).collect::<std::collections::BTreeSet<(usize, bool)>>();
+    let edges = |rs: &[Range<usize>]| rs.iter().flat_map(|r| [(r.start, false), (r.end, true)]).collect::<BTreeSet<(usize, bool)>>();
     let (ea, eb) = (edges(a), edges(b));
     let mut changed = ea.symmetric_difference(&eb).map(|e| e.0);
     let first = changed.next()?;
@@ -183,7 +185,7 @@ impl Kept {
             && same == new_end
         {
             let text = super::walk::Spliced { old: &self.src, same, lines, old_end };
-            let cut = by_kind(std::iter::once(a.start..b.end), &text);
+            let cut = by_kind(iter::once(a.start..b.end), &text);
             parts.splice(i..i + 2, cut);
         }
         self.docs.lines = parts;
@@ -202,8 +204,8 @@ impl Kept {
             self.skim_above(r.start);
         }
         let owned = self.own_changed(&change);
-        let src = std::mem::take(&mut self.src);
-        let mut out = std::mem::take(&mut self.blocks);
+        let src = mem::take(&mut self.src);
+        let mut out = mem::take(&mut self.blocks);
         self.begin(out.len(), false);
         self.pass.owned = owned;
         self.skim_before(&change);
@@ -222,7 +224,7 @@ impl Kept {
     fn unrender(&mut self, src: &[(String, Mark)], out: &mut [Block], lines: Range<usize>) {
         let Some(first) = self.stale.filter(|s| *s < out.len()) else { return };
         let count = out.len();
-        let starts = out[first..].iter().scan(self.prefix(out, first).0, |line, b| Some(std::mem::replace(line, *line + b.src.len())));
+        let starts = out[first..].iter().scan(self.prefix(out, first).0, |line, b| Some(mem::replace(line, *line + b.src.len())));
         // Only a block whose state is of the wrong kind for its line, or a comment of other lines
         // than the comment of its line: a line of code that stays keeps its rows.
         let wrong = |b: &Block, line: usize| self.docs.of(line).map_or(b.at.is_doc(), |r| !b.at.is_doc() || r.start != line || r.len() != b.src.len());
@@ -233,7 +235,7 @@ impl Kept {
             let raw = Block::raw(out[i].lines(src, line), &at, self.width);
             self.changed = self.changed.min(i);
             self.touch(i, count);
-            let old = std::mem::replace(&mut out[i], raw);
+            let old = mem::replace(&mut out[i], raw);
             self.put_spare(old, src, line);
         }
     }

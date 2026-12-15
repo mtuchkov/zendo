@@ -7,7 +7,7 @@
 //! their sums: the index and the windows of the old part stay (A6W-20, A6W-30, A6W-40, A6W-41). The scan stops
 //! between two chunks when the core cancels it.
 use std::fs::File;
-use std::io::{Read as _, Seek, SeekFrom};
+use std::io::{ErrorKind, Read as _, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
@@ -15,6 +15,8 @@ use super::block_sum::Sum;
 use super::range_read::{failed, grew, stamp};
 use crate::core::docs::large::{Failure, Scan, Stamp};
 use crate::text::windows::LineIndex;
+use std::{fs, mem};
+use std::collections::BTreeSet;
 
 /// The bytes that the scan reads at a time.
 pub const CHUNK: usize = 64 << 10;
@@ -36,7 +38,7 @@ impl Going {
             self.index.push(part);
             self.sum.update(part);
             if self.index.bytes().is_multiple_of(block) {
-                self.sums.push(std::mem::take(&mut self.sum).end());
+                self.sums.push(mem::take(&mut self.sum).end());
             }
             chunk = rest;
         }
@@ -83,12 +85,12 @@ fn scan_open(mut file: File, path: &Path, before: Stamp, (known, held): (Option<
         match file.read(&mut buffer[..want]) {
             Ok(0) => return Err(Failure::Changed),
             Ok(read) => going.push(&buffer[..read]),
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
             Err(error) => return Err(failed(&error)),
         }
     }
     let after = stamp(&file.metadata().map_err(|error| failed(&error))?);
-    let named = std::fs::metadata(path).map(|metadata| stamp(&metadata)).ok();
+    let named = fs::metadata(path).map(|metadata| stamp(&metadata)).ok();
     let fits = |now: &Stamp| *now == before || grew(&before, now);
     if !fits(&after) || !named.as_ref().is_some_and(fits) {
         return Err(Failure::Changed);
@@ -105,7 +107,7 @@ fn resume(file: &mut File, known: Scan, held: &[Range<u64>], now: &Stamp) -> Opt
     }
     let block = known.index.block();
     let whole = old.len / block;
-    let mut checked: std::collections::BTreeSet<u64> = held.iter().flat_map(|bytes| bytes.start / block..bytes.end.div_ceil(block)).filter(|n| *n < whole).collect();
+    let mut checked: BTreeSet<u64> = held.iter().flat_map(|bytes| bytes.start / block..bytes.end.div_ceil(block)).filter(|n| *n < whole).collect();
     checked.extend(whole.checked_sub(1));
     let start = whole * block;
     for n in checked {

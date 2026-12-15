@@ -1,7 +1,9 @@
 //! The blocks of the window that a scroll reaches render before a draw (DOC-25), a resize keeps the
 //! blocks after the limit with their rows (DOC-17), and the words of the blocks that are not
 //! current follow the state before them (DOC-17).
-use super::*;
+use super::{BlockState, Kept, Mark};
+use crate::text::markdown::plain;
+use std::ops::Range;
 
 fn src(text: &str) -> Vec<(String, Mark)> {
     plain(text)
@@ -127,7 +129,7 @@ fn the_words_of_the_tail_are_counted_once() {
 /// The blocks of `k` whose rows meet the rows `rows` and are current are the blocks of a new parse
 /// of `text` at the same lines, and each block before the first one that is not current starts in
 /// the state of a new parse (DOC-16, DOC-17, D16-8).
-fn window_is_whole(k: &Kept, text: &str, rows: std::ops::Range<usize>) {
+fn window_is_whole(k: &Kept, text: &str, rows: Range<usize>) {
     let whole = fresh(text, 40);
     // The blocks up to the first one that is not current, and the blocks of the window after it.
     let window = k.blocks_in(rows.clone()).filter(|i| k.view(*i).is_some_and(|v| rows.contains(&v.row)));
@@ -360,7 +362,7 @@ fn a_wide_change_names_only_the_blocks_after_it_as_kept() {
 // places, and the work does not grow with the length of the note.
 #[test]
 fn a_window_walks_only_its_own_blocks() {
-    let taken = |n: usize, rows: std::ops::Range<usize>| {
+    let taken = |n: usize, rows: Range<usize>| {
         let mut k = Kept::new(true);
         k.update(&src(&paragraphs(n)), 40, Some(100));
         let before = super::walk::blocks_taken();
@@ -374,7 +376,7 @@ fn a_window_walks_only_its_own_blocks() {
 
 /// The blocks and the sums that the window `rows` of a note of `n` paragraphs, opened at its first
 /// screen, looks at, with the paragraphs of the note; the window is checked against a new parse.
-fn window_work(n: usize, rows: impl Fn(usize) -> std::ops::Range<usize>) -> usize {
+fn window_work(n: usize, rows: impl Fn(usize) -> Range<usize>) -> usize {
     let text = opened(&paragraphs(n), "```");
     let mut k = Kept::new(true);
     k.update(&src(&text), 40, Some(100));
@@ -429,7 +431,7 @@ fn the_end_renders_a_last_block_of_no_rows() {
 /// a note of `n` paragraphs with a fence opened after its fourth paragraph, after End: the last
 /// rows render from the states that the count of the words found (D16-8). `key` gets the text and
 /// the rows of the note; the rows that it names are checked against a new parse at `width`.
-fn work_after_end(n: usize, width: usize, key: impl Fn(&mut Kept, &str, usize) -> (String, std::ops::Range<usize>)) -> usize {
+fn work_after_end(n: usize, width: usize, key: impl Fn(&mut Kept, &str, usize) -> (String, Range<usize>)) -> usize {
     let text = opened(&paragraphs(n), "```");
     let mut k = Kept::new(true);
     k.update(&src(&text), 40, Some(100));
@@ -451,7 +453,7 @@ fn work_after_end(n: usize, width: usize, key: impl Fn(&mut Kept, &str, usize) -
 }
 
 /// The work of `key` after End in a short note and in a note ten times as long: the same.
-fn same_work_at_the_end(width: usize, key: impl Fn(&mut Kept, &str, usize) -> (String, std::ops::Range<usize>), what: &str) {
+fn same_work_at_the_end(width: usize, key: impl Fn(&mut Kept, &str, usize) -> (String, Range<usize>), what: &str) {
     let (short, long) = (work_after_end(2_000, width, &key), work_after_end(20_000, width, &key));
     assert!(short <= 400, "{what}: the blocks and the sums of the window: {short}");
     assert_eq!(short, long, "{what}: the same work in a note ten times as long");

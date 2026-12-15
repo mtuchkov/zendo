@@ -1,4 +1,5 @@
-use super::*;
+use super::{Path, gutter, is_code, lang_of, render};
+use crate::core::ui::theme;
 use crate::text::markdown::Rendered;
 
 fn text(r: &Rendered) -> Vec<String> {
@@ -11,7 +12,7 @@ fn text(r: &Rendered) -> Vec<String> {
 // FILES-22: a code file wraps at the column; each row knows its line and char.
 #[test]
 fn a_long_line_wraps_and_each_row_knows_where_it_starts() {
-    let t = crate::core::ui::theme::THEMES[0];
+    let t = theme::THEMES[0];
     let lines = vec![
         "fn main() {".to_string(),
         "    let words = one two three four five six;".to_string(),
@@ -36,7 +37,7 @@ fn a_long_line_wraps_and_each_row_knows_where_it_starts() {
 
 #[test]
 fn a_tab_shows_as_spaces_and_the_gutter_fits_the_numbers() {
-    let t = crate::core::ui::theme::THEMES[0];
+    let t = theme::THEMES[0];
     let r = render(&["\tx".to_string()], "Makefile", 40, &t);
     assert_eq!(text(&r), vec!["    x"]);
     assert_eq!(gutter(9), 2);

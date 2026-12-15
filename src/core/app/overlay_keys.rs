@@ -1,8 +1,10 @@
 //! The keys of the overlays: the top overlay takes every key, and a few global keys work over it
 //! (OVERLAY-2, KEYMAP-3).
 use super::{global_key, global_of, help_pane_now, open_help, quit};
-use super::*;
+use super::{App, Commands, KeyEvent, KeyModifiers, Overlay, overlays};
 use crate::keys::GlobalAct;
+use crate::core::app::{base_pick, chip_keys, conflict, count, files_apply, find, float, music, rekey, tips, undo, watch_limit, worktree};
+use crate::core::app::cli::codex_keys;
 
 /// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the
 /// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
@@ -15,18 +17,18 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
         return;
     }
     match top {
-        Overlay::MusicQuestion => crate::core::app::music::key_music(app, cmds, &k),
-        Overlay::WatchLimit => crate::core::app::watch_limit::key_watch_limit(app, cmds, &k),
-        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => crate::core::app::cli::codex_keys::key(app, cmds, top, &k),
-        Overlay::Tips => crate::core::app::tips::key_tips(app, cmds, &k),
-        Overlay::KeyFloat => crate::core::app::rekey::key_key_float(app, cmds, k),
-        Overlay::ExternalQuestion => crate::core::app::undo::key_external_question(app, cmds, k),
-        Overlay::Conflict => crate::core::app::conflict::key_conflict(app, cmds, k),
+        Overlay::MusicQuestion => music::key_music(app, cmds, &k),
+        Overlay::WatchLimit => watch_limit::key_watch_limit(app, cmds, &k),
+        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => codex_keys::key(app, cmds, top, &k),
+        Overlay::Tips => tips::key_tips(app, cmds, &k),
+        Overlay::KeyFloat => rekey::key_key_float(app, cmds, k),
+        Overlay::ExternalQuestion => undo::key_external_question(app, cmds, k),
+        Overlay::Conflict => conflict::key_conflict(app, cmds, k),
         Overlay::Help => app.overlays.update(overlays::Msg::Close(Overlay::Help)),
-        Overlay::Float => crate::core::app::float::key_float(app, cmds, k),
-        Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),
+        Overlay::Float => float::key_float(app, cmds, k),
+        Overlay::ChipView => chip_keys::key_chip_view(app, cmds, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
-        Overlay::BasePick => crate::core::app::base_pick::key(app, cmds, k),
+        Overlay::BasePick => base_pick::key(app, cmds, k),
     }
 }
 
@@ -42,17 +44,17 @@ fn key_question(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     }
     let global = app.keys.get::<GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
-        crate::core::app::count::did(app, cmds, Pane::Global, "help");
+        count::did(app, cmds, Pane::Global, "help");
         return open_help(app, help_pane_now(app));
     }
     match top {
-        Overlay::WorktreeConfirm => crate::core::app::worktree::key_confirm(app, cmds, k),
-        Overlay::FilePrompt => crate::core::app::files_apply::key_file_prompt(app, cmds, k),
-        _ if global == Some(GlobalAct::Quit) && !crate::core::app::find::pages(app, &k) => {
-            crate::core::app::count::did(app, cmds, Pane::Global, "quit");
+        Overlay::WorktreeConfirm => worktree::key_confirm(app, cmds, k),
+        Overlay::FilePrompt => files_apply::key_file_prompt(app, cmds, k),
+        _ if global == Some(GlobalAct::Quit) && !find::pages(app, &k) => {
+            count::did(app, cmds, Pane::Global, "quit");
             quit(app, cmds);
         }
-        _ => crate::core::app::find::key_find(app, cmds, k),
+        _ => find::key_find(app, cmds, k),
     }
 }
 
@@ -63,7 +65,7 @@ fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -
     use crate::keys::Pane;
     let own: &[Pane] = match top {
         Overlay::KeyFloat | Overlay::Float => return false,
-        Overlay::Find if crate::core::app::find::pages(app, k) => return false,
+        Overlay::Find if find::pages(app, k) => return false,
         Overlay::Find => &[Pane::List, Pane::Field],
         Overlay::FilePrompt => &[Pane::Question, Pane::Field],
         Overlay::BasePick => &[Pane::Question, Pane::Field, Pane::List],

@@ -3,6 +3,8 @@ use super::super::settle::parent::send;
 use crate::core::app::{ChatView, Item, Threads, ViewMsg};
 use crate::core::transcript::{Msg, update};
 use crate::text::ink::{Ink, Row, piece};
+use crate::testing;
+use std::time::Instant;
 
 fn lines(texts: &[&str]) -> Vec<Row> {
     texts.iter().map(|t| Row::of(vec![piece(*t, Ink::default())])).collect()
@@ -15,7 +17,7 @@ fn numbered(n: usize) -> Vec<String> {
 /// The fit of the thread `key` at `width` with the rows `after` after its items, while `hold`;
 /// then the rows that a draw shows, as text, and the number of the rows that wait below them.
 fn view(t: &mut ChatView, threads: &mut Threads, (key, width): (&str, usize), hold: bool, after: &[&str]) -> (Vec<String>, usize) {
-    let now = crate::testing::now();
+    let now = testing::now();
     send(t, ViewMsg::After { rows: lines(after), names: Vec::new() }, threads);
     send(t, ViewMsg::Fit { key: key.into(), width, height: 100, hold, now }, threads);
     let (rows, new) = t.drawn((key, width), hold, threads, now);
@@ -29,7 +31,7 @@ fn on(t: &mut ChatView, threads: &mut Threads) {
 
 fn select(t: &mut ChatView, threads: &mut Threads, (row, col): (usize, usize)) {
     send(t, ViewMsg::Place { row, col }, threads);
-    send(t, ViewMsg::Key { act: "select", page: 1, now: std::time::Instant::now() }, threads);
+    send(t, ViewMsg::Key { act: "select", page: 1, now: Instant::now() }, threads);
 }
 
 fn text(t: &ChatView, threads: &Threads) -> String {
@@ -59,7 +61,7 @@ fn the_rows_stay_while_the_transcript_has_the_keys() {
 #[test]
 fn a_message_that_grows_keeps_its_frozen_rows() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     update(&mut th, Msg::User { key: "a".into(), text: "question".into(), now });
     update(&mut th, Msg::Text { key: "a".into(), text: "the answer starts".into(), now });
     update(&mut th, Msg::Fit { key: "a".into(), width: 80 });
@@ -131,7 +133,7 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
 #[test]
 fn a_freeze_lays_no_rows() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    let now = std::time::Instant::now();
+    let now = Instant::now();
     (0..5000).for_each(|i| th.entry_in_test("a").push(Item::Info(format!("message {i}")), now));
     update(&mut th, Msg::Fit { key: "a".into(), width: 80 });
     view(&mut t, &mut th, ("a", 80), false, &[]);

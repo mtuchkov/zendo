@@ -1,5 +1,5 @@
 //! The help of the keys without an app (ADR 0008).
-use super::*;
+use super::{KeyHelp, Msg, Pane};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
@@ -71,7 +71,7 @@ fn the_footer_tells_the_keymap_file_and_the_version() {
 // the tree, and the global keys; the keys of code come first while code applies in read or write.
 #[test]
 fn the_view_gives_the_sections_of_the_pane() {
-    use Pane::*;
+    use Pane::{Chat, Code, Field, Global, Read, Selected, Tree, Write};
     let sections = |pane, code| {
         let mut h = KeyHelp::default();
         h.update(Msg::Show(pane));

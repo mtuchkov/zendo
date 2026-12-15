@@ -2,13 +2,15 @@
 //! row; the global `/`.
 
 use crate::common;
-use common::*;
+use common::{app, draw, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::fs;
 use std::path::Path;
-use zendo::core::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
 use zendo::core::find::FindMode;
+use zendo::core::{agent, library};
 use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
@@ -76,7 +78,7 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
         )
     );
     assert_eq!(a.docs.find_view().query.text(), "find", "the query stays");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-24: `shift-tab` goes to the previous mode.
@@ -94,7 +96,7 @@ async fn shift_tab_goes_to_the_previous_mode() {
         a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
         assert_eq!(a.docs.find_view().mode, want);
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-25, FIND-26: the modes stand in a row above the query, after `tab`; the active one has the
@@ -130,7 +132,7 @@ async fn the_modes_stand_above_the_query() {
         row.find("Notes").unwrap() < row.find("Docs").unwrap()
             && row.find("Code").unwrap() < row.find("All").unwrap()
     );
-    let t = zendo::core::app::info::theme(&a);
+    let t = info::theme(&a);
     let bg = |word: &str| {
         buf[(
             row[..row.find(word).unwrap()].chars().count() as u16,
@@ -143,7 +145,7 @@ async fn the_modes_stand_above_the_query() {
         (bg("Notes"), bg("Code"), bg("All")),
         (t.acc2, t.acc2, t.acc2)
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-30, FIND-41: `?` asks the agent only in Notes mode.
@@ -155,7 +157,7 @@ async fn notes_mode_keeps_questions() {
     typ(&mut a, "?what is find");
     key(&mut a, KeyCode::Enter);
     assert!(
-        a.overlays.has(zendo::core::app::overlays::Overlay::Find),
+        a.overlays.has(overlays::Overlay::Find),
         "Docs mode does not ask"
     );
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
@@ -166,7 +168,7 @@ async fn notes_mode_keeps_questions() {
         "Notes mode asks the agent"
     );
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-22, FIND-23: `/` opens the panel where the focus takes no text; where it takes text, `/`
@@ -182,9 +184,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         ("transcript", true, |a| {
             a.open_panel();
             a.focus_on(Focus::Claude);
-            a.agent_msg(zendo::core::agent::Msg::View(
-                zendo::core::app::ViewMsg::Focus(true),
-            ));
+            a.agent_msg(agent::Msg::View(ViewMsg::Focus(true)));
         }),
         ("write", false, |a| key(a, KeyCode::Char('i'))),
         ("chat input", false, |a| {
@@ -193,7 +193,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         }),
         ("rename field", false, |a| {
             alt(a, 'b');
-            a.files(zendo::core::library::Msg::FileAct {
+            a.files(library::Msg::FileAct {
                 rel: Some("docs/find.md".into()),
                 what: 'r',
                 works: false,
@@ -209,14 +209,10 @@ async fn slash_opens_find_where_no_text_is_typed() {
         setup(&mut a);
         draw(&mut a, 140, 40);
         key(&mut a, KeyCode::Char('/'));
-        assert_eq!(
-            a.overlays.has(zendo::core::app::overlays::Overlay::Find),
-            opens,
-            "{name}"
-        );
+        assert_eq!(a.overlays.has(overlays::Overlay::Find), opens, "{name}");
         a.stop_all();
     }
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-27: the panel always opens in Docs mode.
@@ -229,7 +225,7 @@ async fn find_opens_in_docs_mode() {
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('/'));
     assert_eq!(a.docs.find_view().mode, FindMode::Docs);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-28: Docs mode lists markdown files that are not notes, by path and by text.
@@ -240,7 +236,7 @@ async fn docs_mode_has_no_notes_and_no_code() {
     alt(&mut a, '/');
     query(&mut a, "find");
     assert_eq!(listed(&a, &root), vec!["docs/find.md", "docs/other.md"]);
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-49 (FIND-29 retired): Code mode lists the code files by path and by text, a text file that
@@ -270,7 +266,7 @@ async fn code_mode_finds_code_by_path_and_text() {
         vec!["src/find.rs", "src/main.rs"],
         "the path first, then the text of main.rs, not of notes.txt"
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FIND-31: All mode lists every kind; with an empty query every recent file.
@@ -298,5 +294,5 @@ async fn all_mode_finds_every_kind() {
             "src/find.rs"
         ]
     );
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

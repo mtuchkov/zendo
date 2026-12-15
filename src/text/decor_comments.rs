@@ -1,6 +1,6 @@
 //! The comments of a line of code, as the cache of the highlight has its kinds (LINK-5): the
 //! search of a link counts a note link in a code file only in a comment.
-use super::*;
+use super::{CHUNK, Decor, Kind, Kinds, Range};
 
 impl Decor {
     /// The chars of the comments of the line `line` of a run in the language `lang`, with every

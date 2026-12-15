@@ -1,5 +1,5 @@
 //! The title of a new note (docs/zendo/float-title.md) without an app (COMP-4).
-use super::*;
+use super::{DateTime, Local, Msg, Out, TitleJob, Titles, body_of, ripe, title_of, with_title};
 
 // FLOAT-19, FLOAT-21: the title of the agent goes in where the note has none, replaces only the
 // title of the agent, and leaves the title of the user.

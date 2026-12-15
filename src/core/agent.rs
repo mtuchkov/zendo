@@ -7,7 +7,17 @@ mod reads;
 mod view;
 pub use cmd::Cmd;
 
-use crate::core::app::{AgentLink, BoardLink, ChatMsg, ChatPane, ChatView, Hold, Terminals, Threads};
+use crate::core::app::{AgentLink, BoardLink, ChatMsg, ChatPane, ChatView, ComposerMsg, ComposerOut, Hold, Terminals, Threads, ViewMsg, ViewOut};
+use crate::agent;
+use crate::agent::api;
+use crate::core::{app, board_link, chat_input, hold, jobs, names, side_chats, terms_io, titles, transcript};
+use crate::core::board_link::BOARD_REQUEST;
+use crate::core::chat_input::window;
+use crate::core::jobs::Jobs;
+use crate::core::side_chats::{FORK_ASK, SideChats};
+use crate::core::terms_io::choice;
+use crate::core::titles::Titles;
+use std::time::Instant;
 
 /// The models of the agent group.
 #[derive(Default)]
@@ -27,38 +37,38 @@ pub struct Agent {
     /// `ctrl-o` while the chat answers: the session view waits for the end of the turn (HANDOFF-1).
     hold: Option<Hold>,
     /// The questions for the names of the agent sessions (NAMES-10).
-    names: crate::core::names::Names,
+    names: names::Names,
     /// The closed floats and the questions for their titles (FLOAT-19).
-    titles: crate::core::titles::Titles,
+    titles: Titles,
     /// The job of the agent in the background, and the recaps, reviews and metadata that wait.
-    jobs: crate::core::jobs::Jobs,
+    jobs: Jobs,
     /// The side chats and the forks of the agent sessions, the second row of tabs (ASIDE, FORK).
-    sides: crate::core::side_chats::SideChats,
+    sides: SideChats,
 }
 
 /// A message of the agent group: the message of one child (COMP-5).
 #[derive(Debug)]
 pub enum Msg {
-    Link(crate::core::app::LinkMsg),
-    Transcript(crate::core::transcript::Msg),
-    Hold(crate::core::hold::Msg),
-    Board(crate::core::board_link::Msg),
-    Terms(crate::core::terms_io::choice::Msg),
-    Names(crate::core::names::Msg),
-    Titles(crate::core::titles::Msg),
-    View(crate::core::app::ViewMsg),
-    TermIo(crate::core::terms_io::Msg),
+    Link(app::LinkMsg),
+    Transcript(transcript::Msg),
+    Hold(hold::Msg),
+    Board(board_link::Msg),
+    Terms(choice::Msg),
+    Names(names::Msg),
+    Titles(titles::Msg),
+    View(ViewMsg),
+    TermIo(terms_io::Msg),
     /// The slash commands of the agent, for the chat inputs.
-    Commands(Vec<crate::agent::Command>),
-    Jobs(crate::core::jobs::Msg),
-    Sides(crate::core::side_chats::Msg),
+    Commands(Vec<agent::Command>),
+    Jobs(jobs::Msg),
+    Sides(side_chats::Msg),
     /// The drafts of the chat inputs: their load, the look at their changes, their save.
-    Chat(crate::core::app::ChatMsg),
+    Chat(ChatMsg),
     /// A message of the chat input of agent session `session`: its changes, its edits, its chip
     /// window.
-    Input { session: usize, msg: crate::core::app::ComposerMsg },
-    Edit { session: usize, msg: crate::core::chat_input::Msg },
-    Window { session: usize, msg: crate::core::chat_input::window::Msg },
+    Input { session: usize, msg: ComposerMsg },
+    Edit { session: usize, msg: chat_input::Msg },
+    Window { session: usize, msg: window::Msg },
 }
 
 /// What the agent group tells the root.
@@ -67,46 +77,46 @@ pub enum Out {
     /// A line for the status bar.
     Flash(String),
     /// What the transcript tells, where the root has to act.
-    Transcript(crate::core::transcript::Out),
+    Transcript(transcript::Out),
     /// A held turn ended: the agent may have changed files.
     Reload,
     /// Start Claude Code for agent session `n`, with the prompt to continue after a stop
     /// (HANDOFF-5, HANDOFF-11).
     StartCli { n: usize, stopped: bool },
     /// What the board, the terminals, the names and the titles tell the root.
-    Board(crate::core::board_link::Out),
-    Terms(crate::core::terms_io::choice::Out),
-    Names(crate::core::names::Out),
-    Titles(crate::core::titles::Out),
-    View(crate::core::app::ViewOut),
-    TermIo(crate::core::terms_io::Out),
-    Jobs(crate::core::jobs::Out),
-    Sides(crate::core::side_chats::Out),
-    Input { session: usize, out: crate::core::app::ComposerOut },
-    Edit { session: usize, out: crate::core::chat_input::Out },
-    Window { session: usize, out: crate::core::chat_input::window::Out },
+    Board(board_link::Out),
+    Terms(choice::Out),
+    Names(names::Out),
+    Titles(titles::Out),
+    View(ViewOut),
+    TermIo(terms_io::Out),
+    Jobs(jobs::Out),
+    Sides(side_chats::Out),
+    Input { session: usize, out: ComposerOut },
+    Edit { session: usize, out: chat_input::Out },
+    Window { session: usize, out: window::Out },
     /// The drafts of the chat inputs are due for their save.
     DraftsDue,
     /// A command of the link for the runtime: it goes after the asks of the library.
-    LinkAsk(crate::core::app::Cmd),
+    LinkAsk(app::Cmd),
     /// A command of the terminals for the runtime: it goes after those of the link.
-    TermsAsk(crate::core::app::Cmd),
+    TermsAsk(app::Cmd),
     /// A command of a child of the group for the runtime, which the root wraps (COMP-6).
     Ask(Cmd),
 }
 
 /// What the choice of a terminal tells: a command goes on to the root.
-fn terms_said(o: crate::core::terms_io::choice::Out) -> Out {
+fn terms_said(o: choice::Out) -> Out {
     match o {
-        crate::core::terms_io::choice::Out::Cmd(cmd) => Out::TermsAsk(crate::core::app::Cmd::Term(cmd)),
+        choice::Out::Cmd(cmd) => Out::TermsAsk(app::Cmd::Term(cmd)),
         o => Out::Terms(o),
     }
 }
 
 /// What the terminals tell: a command goes on to the root.
-fn term_io_said(o: crate::core::terms_io::Out) -> Out {
+fn term_io_said(o: terms_io::Out) -> Out {
     match o {
-        crate::core::terms_io::Out::Cmd(cmd) => Out::TermsAsk(crate::core::app::Cmd::Term(cmd)),
+        terms_io::Out::Cmd(cmd) => Out::TermsAsk(app::Cmd::Term(cmd)),
         o => Out::TermIo(o),
     }
 }
@@ -131,21 +141,21 @@ impl Agent {
 
     /// The message goes to its child; the out-messages that one child gives another stay in the
     /// group (COMP-7, COMP-8), the others go to the root. `now`: the time of the message.
-    pub fn update(&mut self, msg: Msg, now: std::time::Instant) -> Vec<Out> {
+    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
         let mut out = Vec::new();
         self.route(msg, now, &mut out);
         out
     }
 
-    fn route(&mut self, msg: Msg, now: std::time::Instant, out: &mut Vec<Out>) {
+    fn route(&mut self, msg: Msg, now: Instant, out: &mut Vec<Out>) {
         match msg {
             Msg::Link(msg) => self.link.update(msg).into_iter().for_each(|o| self.link_said(o, now, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
-                crate::core::transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, now, out));
+                transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, now, out));
             }
             Msg::Hold(msg) => {
-                let outs = crate::core::hold::update(&mut self.hold, msg);
+                let outs = hold::update(&mut self.hold, msg);
                 self.hold_said(outs, now, out);
             }
             Msg::Board(msg) => out.extend(self.board.update(msg).into_iter().map(Out::Board)),
@@ -167,7 +177,7 @@ impl Agent {
             Msg::Sides(msg) => self.sides_msg(msg, now, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
-            Msg::TermIo(msg) => out.extend(crate::core::terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
+            Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
         }
     }
 
@@ -186,7 +196,7 @@ impl Agent {
     /// the answer to an edit of a fork inside its worktree goes to the agent (FORK-10, ASK-1), and
     /// a question for the runtime goes up as a command of the group (COMP-6); the root hears the
     /// other outs.
-    fn sides_msg(&mut self, msg: crate::core::side_chats::Msg, now: std::time::Instant, out: &mut Vec<Out>) {
+    fn sides_msg(&mut self, msg: side_chats::Msg, now: Instant, out: &mut Vec<Out>) {
         use crate::core::side_chats::Out as SidesOut;
         let outs = self.sides.update(msg);
         for o in &outs {
@@ -196,7 +206,7 @@ impl Agent {
         }
         for o in outs {
             match o {
-                SidesOut::Allow { request, option } => self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Answer { request, option })), now, out),
+                SidesOut::Allow { request, option } => self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Answer { request, option })), now, out),
                 SidesOut::Ask(ask) => out.push(Out::Ask(Cmd::Forks(ask))),
                 o => out.push(Out::Sides(o)),
             }
@@ -204,14 +214,14 @@ impl Agent {
     }
 
     /// The throwaway session of a job that ended goes at the agent; the root routes its answer.
-    fn job_said(&mut self, o: crate::core::jobs::Out, now: std::time::Instant, out: &mut Vec<Out>) {
-        if let crate::core::jobs::Out::Ended { key, .. } = &o {
-            self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Forget { key: key.clone() })), now, out);
+    fn job_said(&mut self, o: jobs::Out, now: Instant, out: &mut Vec<Out>) {
+        if let jobs::Out::Ended { key, .. } = &o {
+            self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })), now, out);
         }
         out.push(Out::Jobs(o));
     }
 
-    fn link_said(&mut self, o: crate::core::app::LinkOut, now: std::time::Instant, out: &mut Vec<Out>) {
+    fn link_said(&mut self, o: app::LinkOut, now: Instant, out: &mut Vec<Out>) {
         use crate::agent::{Attachment, Cmd};
         use crate::core::app::{LinkMsg, LinkOut};
         use crate::core::images::{IMAGE_PROMPT, Out as Images};
@@ -220,7 +230,7 @@ impl Agent {
             LinkOut::Flash(text) => out.push(Out::Flash(text)),
             LinkOut::Cmd(cmd) => out.push(Out::LinkAsk(cmd)),
             LinkOut::Images(Images::AskApi(path)) => {
-                let question = crate::agent::api::Question::Image(path.clone());
+                let question = api::Question::Image(path.clone());
                 self.route(Msg::Link(LinkMsg::AskApi { question, prompt: IMAGE_PROMPT.into(), image: Some(path) }), now, out);
             }
             LinkOut::Images(Images::Ask { key, path }) => {
@@ -235,51 +245,51 @@ impl Agent {
         }
     }
 
-    fn transcript_said(&mut self, o: crate::core::transcript::Out, now: std::time::Instant, out: &mut Vec<Out>) {
+    fn transcript_said(&mut self, o: transcript::Out, now: Instant, out: &mut Vec<Out>) {
         use crate::core::transcript::Out as T;
         match o {
             T::Prompt { key, known, text, attach, reads } => {
-                self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Prompt { key, known, text, attach, reads })), now, out);
+                self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Prompt { key, known, text, attach, reads })), now, out);
             }
             // The answer of the user to an edit of a fork outside its worktree goes to the
             // permission of the agent (FORK-10).
-            T::Reply { request, picks } if (crate::core::side_chats::FORK_ASK..crate::core::board_link::BOARD_REQUEST).contains(&request) => {
+            T::Reply { request, picks } if (FORK_ASK..BOARD_REQUEST).contains(&request) => {
                 let option = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).cloned();
-                self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Answer { request: request - crate::core::side_chats::FORK_ASK, option })), now, out);
+                self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Answer { request: request - FORK_ASK, option })), now, out);
             }
             T::Reply { request, picks } => {
                 let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
                 // The choice of the user goes to the journal with the command of the board.
-                let board = self.board.update(crate::core::board_link::Msg::Reply { request, to });
-                let replied = board.iter().any(|o| matches!(o, crate::core::board_link::Out::Replied));
+                let board = self.board.update(board_link::Msg::Reply { request, to });
+                let replied = board.iter().any(|o| matches!(o, board_link::Out::Replied));
                 out.extend(board.into_iter().map(Out::Board));
                 if !replied {
-                    self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Reply { request, picks })), now, out);
+                    self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Reply { request, picks })), now, out);
                 }
             }
             // The questions of the queue go back into the input of the session of the thread,
             // also while another one is active (CLAUDE-47).
-            T::Queued { key, parts } if session_of(&key) < crate::core::app::SESSIONS => {
+            T::Queued { key, parts } if session_of(&key) < app::SESSIONS => {
                 let session = session_of(&key);
-                self.chat.update(ChatMsg::Input { session, msg: crate::core::app::ComposerMsg::PutBack(parts.join("\n")) });
+                self.chat.update(ChatMsg::Input { session, msg: ComposerMsg::PutBack(parts.join("\n")) });
             }
             T::Held(key) => {
                 out.push(Out::Reload);
                 // The slot of a fork is the one that its terminal has (FORK-20).
-                let n = crate::core::side_chats::fork_id(&key).and_then(|zid| self.cli.slot_of_fork(zid)).unwrap_or_else(|| session_of(&key));
-                self.route(Msg::Hold(crate::core::hold::Msg::TurnEnded(n)), now, out);
+                let n = side_chats::fork_id(&key).and_then(|zid| self.cli.slot_of_fork(zid)).unwrap_or_else(|| session_of(&key));
+                self.route(Msg::Hold(hold::Msg::TurnEnded(n)), now, out);
             }
             other => out.push(Out::Transcript(other)),
         }
     }
 
-    fn hold_said(&mut self, outs: Vec<crate::core::hold::Out>, now: std::time::Instant, out: &mut Vec<Out>) {
+    fn hold_said(&mut self, outs: Vec<hold::Out>, now: Instant, out: &mut Vec<Out>) {
         use crate::core::hold::Out as H;
         use crate::core::transcript::Msg as T;
         let mut late = false;
         for o in outs {
             match o {
-                H::Cancel(n) => self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Cancel { key: self.key_of_slot(n) })), now, out),
+                H::Cancel(n) => self.route(Msg::Link(app::LinkMsg::Send(agent::Cmd::Cancel { key: self.key_of_slot(n) })), now, out),
                 H::Late(n) => {
                     self.route(Msg::Transcript(T::Late { key: self.key_of_slot(n), now }), now, out);
                     late = true;
@@ -301,7 +311,7 @@ impl Agent {
 impl Agent {
     /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
     fn key_of_slot(&self, n: usize) -> String {
-        if n < crate::core::app::SESSIONS { crate::core::app::session_key(n) } else { crate::core::side_chats::fork_key(self.cli.zendo_id(n)) }
+        if n < app::SESSIONS { app::session_key(n) } else { side_chats::fork_key(self.cli.zendo_id(n)) }
     }
 }
 

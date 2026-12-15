@@ -3,13 +3,15 @@
 //! behind it (COMMAND-7). A command of another thread, and an answer to a request of the agent, do
 //! not wait (S72-4).
 use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use tokio::sync::Notify;
 
 use super::writer::Writer;
 use crate::agent::Cmd as AgentCmd;
 use crate::core::app::Cmd;
+use std::path::{Path, PathBuf};
+use std::thread::Builder;
 
 /// The end of the writes that a question waits for: the failure of the first one that failed. A
 /// thread sets it when they end.
@@ -88,27 +90,27 @@ fn key_of(command: &Cmd) -> Option<&str> {
 
 /// The notes that a question reads, which the core names: the files that go with it and the note
 /// that its text names (S72-9).
-fn reads(command: &Cmd) -> impl Iterator<Item = &std::path::Path> {
+fn reads(command: &Cmd) -> impl Iterator<Item = &Path> {
     let reads = match command {
         Cmd::Agent(AgentCmd::Prompt { reads, .. }) => reads.as_slice(),
         _ => &[],
     };
-    reads.iter().map(std::path::PathBuf::as_path)
+    reads.iter().map(PathBuf::as_path)
 }
 
 /// A thread waits for the writes `waits` and sets the outcome; without a thread, the caller waits:
 /// the question is late, not lost.
-fn watch(waits: Vec<(std::path::PathBuf, u64)>, writer: &Writer, wake: Arc<Notify>) -> Outcome {
+fn watch(waits: Vec<(PathBuf, u64)>, writer: &Writer, wake: Arc<Notify>) -> Outcome {
     let (outcome, writer) = (Outcome::default(), writer.clone());
     let set = Arc::clone(&outcome);
     let wait = move || {
         let _ = set.set(waits.iter().try_for_each(|(path, number)| writer.wait_for(path, *number)));
         wake.notify_one();
     };
-    let job = Arc::new(std::sync::Mutex::new(Some(wait)));
+    let job = Arc::new(Mutex::new(Some(wait)));
     let theirs = Arc::clone(&job);
-    let take = |job: &std::sync::Mutex<Option<_>>| job.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let thread = std::thread::Builder::new().name("zendo-ask".into());
+    let take = |job: &Mutex<Option<_>>| job.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let thread = Builder::new().name("zendo-ask".into());
     if thread.spawn(move || take(&theirs).into_iter().for_each(|wait| wait())).is_err() {
         take(&job).into_iter().for_each(|wait| wait());
     }

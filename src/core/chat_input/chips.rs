@@ -8,6 +8,8 @@ use crate::core::shared::Chip;
 use std::path::Path;
 use std::path::PathBuf;
 pub use crate::core::shared::chip_text::{CLOSE, LABEL_END, OPEN, chip_ranges, file_label, label_of, text_label, unescape};
+use crate::keys;
+use std::iter;
 
 /// A paste longer than this, in chars, is a chip even on one line (CLAUDE-42).
 pub const PASTE_CHIP_CHARS: usize = 200;
@@ -35,11 +37,11 @@ fn escape_with(text: &str, end: bool) -> String {
             return (out, run + 1);
         }
         let n = if c == OPEN || c == CLOSE { 2 * run + 1 } else { run };
-        out.extend(std::iter::repeat_n('\\', n));
+        out.extend(iter::repeat_n('\\', n));
         out.push(c);
         (out, 0)
     });
-    out.extend(std::iter::repeat_n('\\', if end { 2 * run } else { run }));
+    out.extend(iter::repeat_n('\\', if end { 2 * run } else { run }));
     out
 }
 
@@ -151,7 +153,7 @@ impl Composer {
     }
 
     /// Left, right, backspace and delete in the chat input: a chip is one unit. True when it was a chip.
-    pub(in crate::core::chat_input) fn chip_key(&mut self, act: crate::keys::ChatAct) -> bool {
+    pub(in crate::core::chat_input) fn chip_key(&mut self, act: keys::ChatAct) -> bool {
         use crate::keys::ChatAct;
         let range = match act {
             ChatAct::Left | ChatAct::Backspace => self.chip_at(true),

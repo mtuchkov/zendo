@@ -1,5 +1,5 @@
 //! The rank of the paths that match a typed name.
-use super::*;
+use super::{PathBuf, distance, rank};
 
 #[test]
 fn distance_counts_edits() {

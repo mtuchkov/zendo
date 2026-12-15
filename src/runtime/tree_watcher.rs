@@ -4,7 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 
-use notify::{RecursiveMode, Watcher as _};
+use notify::{RecursiveMode, Watcher as _, event};
+use std::fs;
+use std::io::ErrorKind;
+use std::sync::mpsc;
 
 /// What the watch of the operating system heard.
 pub(super) enum Heard {
@@ -50,7 +53,7 @@ impl Backend {
 
 /// The limit of the inotify watches of the user; zendo reads the file itself.
 fn limit() -> Option<u64> {
-    std::fs::read_to_string("/proc/sys/fs/inotify/max_user_watches").ok()?.trim().parse().ok()
+    fs::read_to_string("/proc/sys/fs/inotify/max_user_watches").ok()?.trim().parse().ok()
 }
 
 struct Notify {
@@ -99,7 +102,7 @@ fn refused(error: notify::Error) -> Refused {
     match error.kind {
         notify::ErrorKind::MaxFilesWatch => Refused::Limit,
         notify::ErrorKind::PathNotFound => Refused::Gone,
-        notify::ErrorKind::Io(e) if e.kind() == std::io::ErrorKind::NotFound => Refused::Gone,
+        notify::ErrorKind::Io(e) if e.kind() == ErrorKind::NotFound => Refused::Gone,
         _ => Refused::Other(error.to_string()),
     }
 }
@@ -112,11 +115,11 @@ fn drops(kind: &notify::EventKind) -> bool {
 }
 
 fn start() -> Result<Started, String> {
-    let (tell, heard) = std::sync::mpsc::channel();
+    let (tell, heard) = mpsc::channel();
     let inner = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let heard = match event {
             // A read, or a change of the text of a file alone, changes no list of files.
-            Ok(e) if e.kind.is_access() || matches!(e.kind, notify::EventKind::Modify(notify::event::ModifyKind::Data(_))) => None,
+            Ok(e) if e.kind.is_access() || matches!(e.kind, notify::EventKind::Modify(event::ModifyKind::Data(_))) => None,
             Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths { dropped: drops(&e.kind), paths: e.paths }),
             _ => Some(Heard::Lost),
         };

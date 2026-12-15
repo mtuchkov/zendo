@@ -1,7 +1,7 @@
 //! What the question of a backup shows: its words, and the list of the changes of the backup that
 //! the file loses, with the first row that shows (WRITE-20).
 use super::{Conflicts, Out, Row, Waiting, name, question, rows};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What the question of a backup that waits shows on the screen (VIEW-1): the name of its file,
 /// its words, the list of the changes that the file loses with the first row that shows, what the
@@ -37,7 +37,7 @@ impl Conflicts {
     }
 
     /// The backup whose question shows.
-    pub(super) fn asking(&self) -> Option<(&std::path::PathBuf, &Waiting)> {
+    pub(super) fn asking(&self) -> Option<(&PathBuf, &Waiting)> {
         let asks = |w: &&Waiting| {
             !w.later
                 && w.chosen.is_none()

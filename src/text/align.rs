@@ -1,6 +1,8 @@
 //! The same char in two views of a text: the source with its markup, and the text as read mode
 //! shows it. A greedy match: markup in the source and decoration in the view are skipped.
 
+use std::collections::HashMap;
+
 /// How far the match looks ahead in the source for the next shown char.
 const LOOK: usize = 12;
 
@@ -35,7 +37,7 @@ pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
 struct Far<'a> {
     source: &'a [char],
     read: usize,
-    index: Option<std::collections::HashMap<&'a [char], Vec<usize>>>,
+    index: Option<HashMap<&'a [char], Vec<usize>>>,
     /// Chars that the source does not have from a place on: a word that starts with one is not
     /// there (the bar of each row of a long quote).
     absent: Vec<(char, usize)>,
@@ -47,7 +49,7 @@ impl<'a> Far<'a> {
             return None;
         }
         if self.index.is_none() && self.read > 16 * self.source.len() {
-            let mut map: std::collections::HashMap<&'a [char], Vec<usize>> = Default::default();
+            let mut map: HashMap<&'a [char], Vec<usize>> = Default::default();
             self.source.windows(4).enumerate().for_each(|(k, w)| map.entry(w).or_default().push(k));
             self.index = Some(map);
         }

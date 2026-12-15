@@ -4,9 +4,10 @@
 //! waits of a test for another thread or process are in `waits`, which no test of the core names
 //! (`tests/governance/core_source.rs`). The folders of the tests are in `crate::test_folder`.
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::core::app::At;
+use std::future::Future;
 
 /// The time now, for a message of a test.
 pub(crate) fn now() -> At {
@@ -28,7 +29,7 @@ pub(crate) fn identity() -> u64 {
 /// WHERE a test checks a bound on the time of a run, it runs the timed work at most three times
 /// (AGENTS.md, Tests): `run` runs one after the other, and the first run within its bounds counts.
 /// Each run checks what does not hang on time itself, and returns what it found over a bound.
-pub(crate) async fn within_three_runs<F: std::future::Future<Output = Result<(), String>>>(mut run: impl FnMut() -> F) {
+pub(crate) async fn within_three_runs<F: Future<Output = Result<(), String>>>(mut run: impl FnMut() -> F) {
     let mut over = Vec::new();
     for _ in 0..3 {
         match run().await {
@@ -46,7 +47,7 @@ pub(crate) fn within_three_runs_now(mut run: impl FnMut() -> Result<(), String>)
 }
 
 /// The error of a run over the bound `bound`, named `what`: none within it.
-pub(crate) fn over(what: &str, took: std::time::Duration, bound: std::time::Duration) -> Result<(), String> {
+pub(crate) fn over(what: &str, took: Duration, bound: Duration) -> Result<(), String> {
     (took < bound).then_some(()).ok_or_else(|| format!("{what}: {took:?}, the bound {bound:?}"))
 }
 

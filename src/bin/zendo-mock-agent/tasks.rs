@@ -1,8 +1,11 @@
 //! Scripted answers to the tasks of zendo: an edit, a fixed structure file, moved notes.
-use super::*;
+use super::{Cx, Diff, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest, Result, StopReason, ToolCallContent, ToolCallUpdate, ToolCallUpdateFields, ToolKind, stream};
+use agent_client_protocol::v1::schema::SessionId;
+use std::fs;
+use std::path::Path;
 
 /// Ask to edit a file; true when the client allows it.
-pub(super) async fn ask_edit(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, path: &std::path::Path, old: Option<String>, new: &str) -> Result<bool> {
+pub(super) async fn ask_edit(cx: &Cx, sid: &SessionId, path: &Path, old: Option<String>, new: &str) -> Result<bool> {
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let mut diff = Diff::new(path.to_path_buf(), new.to_string());
     if let Some(o) = old {
@@ -21,17 +24,17 @@ pub(super) async fn ask_edit(cx: &Cx, sid: &agent_client_protocol::v1::schema::S
 }
 
 /// `zendo doctor --fix`: first try another file (zendo must refuse), then write a valid structure file.
-pub(super) async fn fix_structure(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, text: &str) -> Result<StopReason> {
+pub(super) async fn fix_structure(cx: &Cx, sid: &SessionId, text: &str) -> Result<StopReason> {
     let Some(file) = text.lines().find_map(|l| l.strip_prefix("Task: make ")).and_then(|r| r.split(" a valid").next()).map(PathBuf::from) else {
         stream(cx, sid, "I did not find the file name.").await?;
         return Ok(StopReason::EndTurn);
     };
     let other = file.with_file_name("README.md");
-    let other_ok = ask_edit(cx, sid, &other, std::fs::read_to_string(&other).ok(), "# changed by the mock agent\n").await?;
+    let other_ok = ask_edit(cx, sid, &other, fs::read_to_string(&other).ok(), "# changed by the mock agent\n").await?;
     let new = "# Fixed by the mock agent.\n[project]\nname = \"mock\"\n\n[[entry]]\npath = \"docs\"\nabout = \"The documentation.\"\nmain = true\n";
-    let ok = ask_edit(cx, sid, &file, std::fs::read_to_string(&file).ok(), new).await?;
+    let ok = ask_edit(cx, sid, &file, fs::read_to_string(&file).ok(), new).await?;
     if ok {
-        std::fs::write(&file, new).map_err(agent_client_protocol::Error::into_internal_error)?;
+        fs::write(&file, new).map_err(agent_client_protocol::Error::into_internal_error)?;
     }
     stream(cx, sid, &format!("Rewrote the file with one main entry.\nThe edit of README.md was {}.", if other_ok { "allowed" } else { "refused" })).await?;
     Ok(StopReason::EndTurn)
@@ -39,7 +42,7 @@ pub(super) async fn fix_structure(cx: &Cx, sid: &agent_client_protocol::v1::sche
 
 /// `zendo notes move` and `consolidate`: first try a file outside the target (zendo must refuse), then
 /// write each listed note into the target folder (append when the name is there) and empty the old file.
-pub(super) async fn move_notes(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, text: &str) -> Result<StopReason> {
+pub(super) async fn move_notes(cx: &Cx, sid: &SessionId, text: &str) -> Result<StopReason> {
     let Some(to) = text.lines().find_map(|l| l.strip_prefix("Target folder: ")).map(|t| PathBuf::from(t.trim())) else {
         stream(cx, sid, "I did not find the target folder.").await?;
         return Ok(StopReason::EndTurn);
@@ -49,17 +52,17 @@ pub(super) async fn move_notes(cx: &Cx, sid: &agent_client_protocol::v1::schema:
     let files: Vec<PathBuf> = text.lines().filter_map(|l| l.trim().strip_prefix("- ")).map(PathBuf::from).filter(|p| p.is_absolute() && p.is_file()).collect();
     let mut moved = 0;
     for f in &files {
-        let src = std::fs::read_to_string(f).unwrap_or_default();
+        let src = fs::read_to_string(f).unwrap_or_default();
         let dest = to.join(f.file_name().unwrap_or_default());
-        let old = std::fs::read_to_string(&dest).ok();
+        let old = fs::read_to_string(&dest).ok();
         let new = match &old {
             Some(o) => format!("{}\n\n---\n\n{src}", o.trim_end()),
             None => src.clone(),
         };
         if ask_edit(cx, sid, &dest, old, &new).await? {
-            std::fs::write(&dest, &new).map_err(agent_client_protocol::Error::into_internal_error)?;
+            fs::write(&dest, &new).map_err(agent_client_protocol::Error::into_internal_error)?;
             if ask_edit(cx, sid, f, Some(src), "").await? {
-                std::fs::write(f, "").map_err(agent_client_protocol::Error::into_internal_error)?;
+                fs::write(f, "").map_err(agent_client_protocol::Error::into_internal_error)?;
                 moved += 1;
             }
         }

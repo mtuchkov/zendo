@@ -6,6 +6,7 @@ use super::trust_save::{Record, insert};
 use super::write::{same, same_table};
 use std::path::Path;
 use toml_edit::{Array, DocumentMut, Item, Value};
+use std::str;
 
 const KEY: &str = "repo_consents";
 const BOM: char = '\u{feff}';
@@ -39,7 +40,7 @@ pub(super) fn save(locks: &Path, path: &Path, a: &Answer) -> Result<(), String> 
     let fields = [("dir", dir)].into_iter().chain(hash).chain([("user", a.user), ("since", since.as_str()), ("answer", a.answer)]).collect();
     let record = Record { key: KEY, fields };
     super::change_in_folder(locks, path, |bytes| {
-        let before = std::str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let before = str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         let unread = || format!("zendo cannot add a record to {} with no other change in what it reads there (the file has an error, or a form that zendo reads in another way), so zendo does not change it", path.display());
         let after = without_mine(before, a).and_then(|text| insert(&text, &record));
         after.filter(|after| same_reading(before, after, a, &record)).map(|t| Some(t.into_bytes())).ok_or_else(unread)

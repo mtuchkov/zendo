@@ -2,17 +2,22 @@
 //! file (FILES-83 to FILES-87), in a real git repository with a worktree for agent session 1.
 
 use crate::common;
-use common::{app, draw, tick_until};
-use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use common::waits::tick_until;
+use common::{app, draw};
+use ratatui::backend::TestBackend;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::style::Modifier;
 use std::path::{Path, PathBuf};
-use zendo::core::app::Target;
+use std::{env, fs, process};
+use zendo::core::app::{FileOp, Focus, Refusal, Target, tree as app_tree};
 use zendo::core::tree::Change;
+use zendo::core::{app as core_app, tree as core_tree};
 use zendo::docs::tree::View;
-use zendo::runtime::Driver as App;
+use zendo::runtime::{Driver as App, test_folder};
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) {
-    let out = std::process::Command::new("git")
+    let out = process::Command::new("git")
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .current_dir(dir)
@@ -26,19 +31,19 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 fn write(p: PathBuf, text: &str) {
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    std::fs::write(p, text).unwrap();
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, text).unwrap();
 }
 
 /// A repository on `main` with `a.md` and `b.md`, and the worktree `.worktrees/1` on its own branch.
 /// The folder of the test is its own, and a run that stopped before leaves nothing behind.
 fn repo(name: &str) -> PathBuf {
-    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!(
+    let d = test_folder::own(env::temp_dir().join(format!(
         "zendo-worktree-moves-{name}-{}",
-        zendo::runtime::test_folder::tag()
+        test_folder::tag()
     )));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     write(d.join("a.md"), "# a\n");
     write(d.join("c.md"), "# c\n");
@@ -70,7 +75,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     if !a.state.tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::WorktreeChanged));
     tick_until(
         &mut a,
         "the answer of git in the worktree changed view",
@@ -119,11 +124,11 @@ fn selected(a: &App) -> PathBuf {
 async fn a_move_leads_to_its_new_place_and_back() {
     let root = repo("back");
     let wt = root.join(".worktrees/1");
-    std::fs::create_dir_all(wt.join("docs")).unwrap();
+    fs::create_dir_all(wt.join("docs")).unwrap();
     git(&wt, &["mv", "b.md", "docs/b.md"]);
     write(wt.join("a.md"), "# a\n\nchanged\n");
     write(wt.join("n.txt"), "new\n");
-    std::fs::remove_file(wt.join("c.md")).unwrap();
+    fs::remove_file(wt.join("c.md")).unwrap();
     let mut a = changed_view(&root);
     let (old, new) = (
         PathBuf::from(".worktrees/1/b.md"),
@@ -158,10 +163,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(new.clone()), "[→]");
     assert_eq!(selected(&a), new, "the new place is selected");
     assert_eq!(
-        a.docs
-            .library_view()
-            .current
-            .map(std::path::PathBuf::as_path),
+        a.docs.library_view().current.map(PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "and its file opens"
     );
@@ -177,7 +179,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(old.clone()), "[←]");
     assert_eq!(selected(&a), old, "the way back selects the old place");
     // The other views show no letters.
-    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Worktree));
+    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Worktree));
     a.settle();
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(
@@ -185,7 +187,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
         "{screen}"
     );
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-86, FILES-87: a move that zendo made pairs its places, though git sees a deleted and a new
@@ -195,15 +197,15 @@ async fn a_move_leads_to_its_new_place_and_back() {
 async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     let root = repo("own");
     let wt = root.join(".worktrees/1");
-    std::fs::rename(wt.join("b.md"), wt.join("e.md")).unwrap();
-    std::fs::rename(wt.join("a.md"), wt.join("a2.md")).unwrap();
-    let moved = zendo::core::app::FileOp::Move {
+    fs::rename(wt.join("b.md"), wt.join("e.md")).unwrap();
+    fs::rename(wt.join("a.md"), wt.join("a2.md")).unwrap();
+    let moved = FileOp::Move {
         old: wt.join("b.md"),
         target: wt.join("e.md"),
         done: None,
     };
     let a = changed_view_with(&root, |a| {
-        a.send(zendo::core::app::Msg::FileDone {
+        a.send(core_app::Msg::FileDone {
             op: moved,
             result: Ok(None),
         })
@@ -230,19 +232,16 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
         tree.changes.get(Path::new(".worktrees/1/a2.md")),
         Some(&change('A', None, None))
     );
-    a.focus_on(zendo::core::app::Focus::Tree);
-    a.tree(zendo::core::tree::Msg::Reveal(old.clone()));
-    common::key(&mut a, ratatui::crossterm::event::KeyCode::Enter);
+    a.focus_on(Focus::Tree);
+    a.tree(core_tree::Msg::Reveal(old.clone()));
+    common::key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs
-            .library_view()
-            .current
-            .map(std::path::PathBuf::as_path),
+        a.docs.library_view().current.map(PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "enter follows the move"
     );
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-84: a long new place gives way from its left, and the button stays on its row in a narrow
@@ -251,7 +250,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
 async fn a_long_new_place_keeps_its_button() {
     let root = repo("long");
     let wt = root.join(".worktrees/1");
-    std::fs::create_dir_all(wt.join("docs/zendo/files/worktree/moves")).unwrap();
+    fs::create_dir_all(wt.join("docs/zendo/files/worktree/moves")).unwrap();
     git(&wt, &["mv", "b.md", "docs/zendo/files/worktree/moves/b.md"]);
     let mut a = changed_view(&root);
     let to = PathBuf::from(".worktrees/1/docs/zendo/files/worktree/moves/b.md");
@@ -271,7 +270,7 @@ async fn a_long_new_place_keeps_its_button() {
         rows[usize::from(r.y)]
     );
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-87: only a move that zendo made counts: a note saved under a free name, and a move that the
@@ -281,26 +280,26 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
     let root = repo("no-moves");
     let wt = root.join(".worktrees/1");
     let mut a = changed_view(&root);
-    a.send(zendo::core::app::Msg::NotePlaced {
+    a.send(core_app::Msg::NotePlaced {
         asked: wt.join("b.md"),
         at: wt.join("b-2.md"),
     });
-    let refused = zendo::core::app::FileOp::Move {
+    let refused = FileOp::Move {
         old: wt.join("a.md"),
         target: wt.join("z.md"),
         done: None,
     };
-    a.send(zendo::core::app::Msg::FileDone {
+    a.send(core_app::Msg::FileDone {
         op: refused,
-        result: Err(zendo::core::app::Refusal::Exists),
+        result: Err(Refusal::Exists),
     });
     // The state keeps the moves of the tree after each move: only the move that the runtime did.
-    let moved = zendo::core::app::FileOp::Move {
+    let moved = FileOp::Move {
         old: wt.join("a.md"),
         target: wt.join("c2.md"),
         done: None,
     };
-    a.send(zendo::core::app::Msg::FileDone {
+    a.send(core_app::Msg::FileDone {
         op: moved,
         result: Ok(None),
     });
@@ -310,7 +309,7 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
     )];
     assert_eq!(a.state.moves, kept);
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }
 
 // FILES-35, FILES-84: the old place of a move is struck, the new place is not (the review of W1,
@@ -321,7 +320,7 @@ async fn the_old_place_of_a_move_is_struck() {
     let wt = root.join(".worktrees/1");
     git(&wt, &["mv", "b.md", "e.md"]);
     let mut a = changed_view(&root);
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     // The cell of `name` on the first row that has `on` too.
@@ -341,12 +340,10 @@ async fn the_old_place_of_a_move_is_struck() {
             .windows(name.len())
             .position(|w| w.iter().collect::<String>() == name)
             .expect("the name") as u16;
-        buf[(x, y)]
-            .modifier
-            .contains(ratatui::style::Modifier::CROSSED_OUT)
+        buf[(x, y)].modifier.contains(Modifier::CROSSED_OUT)
     };
     assert!(struck("b.md", "[→]"), "the old place is struck");
     assert!(!struck("e.md", "[←]"), "the new place is not");
     a.stop_all();
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
 }

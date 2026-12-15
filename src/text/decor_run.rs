@@ -4,7 +4,7 @@
 //! A parse that no window of the last frame wants, or only windows that the cache has, stops before
 //! its next chunk. The real executor and the driver of the tests start the parses the same way,
 //! and the end of a parse, also by a panic, frees its run.
-use super::*;
+use super::{Ask, BTreeMap, Decor, Filled, fill, run_id};
 use fill::fill_while;
 use std::sync::{Mutex, PoisonError};
 

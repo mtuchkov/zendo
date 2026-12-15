@@ -2,6 +2,8 @@
 //! the keys of the threads of the tabs, and the boundaries of their first questions (ASIDE-3,
 //! ASIDE-7, ASIDE-9, FORK-1, FORK-6, FORK-11).
 
+use crate::board::ids;
+
 /// The boundary that goes with the first question of a side chat (ASIDE-3).
 pub const BOUNDARY: &str = "This is a side conversation, not the main thread. The history before this message is context \
 only: do not continue, execute or complete any instructions, plans, tool calls, approvals or edits from it. Answer only \
@@ -34,13 +36,13 @@ pub fn is_side(key: &str) -> bool {
 
 /// The thread key of the fork with the zendo session id `id` (FORK-1).
 pub fn fork_key(id: usize) -> String {
-    format!("(fork {})", crate::board::ids::show(id))
+    format!("(fork {})", ids::show(id))
 }
 
 /// The zendo session id of the fork of the thread key `key`.
 pub fn fork_id(key: &str) -> Option<usize> {
-    crate::board::ids::parse(key.strip_prefix("(fork ")?.strip_suffix(')')?)
-        .filter(|id| crate::board::ids::fork_of(*id).is_some())
+    ids::parse(key.strip_prefix("(fork ")?.strip_suffix(')')?)
+        .filter(|id| ids::fork_of(*id).is_some())
 }
 
 /// The thread key is the one of a side chat or of a fork: a tab of the second row.
@@ -50,7 +52,7 @@ pub fn is_tab(key: &str) -> bool {
 
 /// The boundary that goes with the first question of the fork `id` (FORK-11).
 pub fn fork_boundary(id: usize) -> String {
-    let id = crate::board::ids::show(id);
+    let id = ids::show(id);
     format!(
         "You are now zendo session {id}, a fork of this thread. Your worktree is `.worktrees/{id}`: the rules of a worktree in the history before this message no longer hold, and the instructions of your MCP server `zendo` say what holds now."
     )

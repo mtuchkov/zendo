@@ -1,5 +1,10 @@
 //! `zendo doctor`: check each step of the setup.
-use super::*;
+use super::{BTreeMap, Change, Fix, IsTerminal, Out, Path, Paths, Problem, Source, UserConfig, agent_var, agent_vars, apply, check_adapter, check_claude, check_node, codex_hooks, config, counts, fix_adapter, fix_structure, fonts, handoff_key, handshake, is_tls_error, live_prompt, lsp, notes_repo_check, off, project_changes, structure_problem, user_changes, user_files};
+use crate::{lsp as crate_lsp, music, repo};
+use crate::docs::structure;
+use crate::docs::structure::Structure;
+use crate::runtime::syntax_load;
+use std::{fs, io};
 
 /// The flags of `zendo doctor`.
 #[derive(Clone, Copy, Default)]
@@ -29,7 +34,7 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
     fonts::with_session(&env, |s| fonts::recipe_doctor(&o, s, recipe_agent, &|name| fonts::find_program(&env, name)));
     let mut ask = codex_hooks::ask_in_terminal;
     // A question needs a terminal to answer in and to ask on (CODEXCLI-10, CODEXCLI-11).
-    let fix = match (flags.fix, std::io::stdin().is_terminal() && std::io::stderr().is_terminal()) {
+    let fix = match (flags.fix, io::stdin().is_terminal() && io::stderr().is_terminal()) {
         (false, _) => Fix::No,
         (true, true) => Fix::Ask(&mut ask),
         (true, false) => Fix::NoTerminal,
@@ -41,8 +46,8 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
     }
     println!();
     match structure_problem(&paths.root) {
-        Some(_) if flags.fix => println!("  To give {} to the agent: zendo doctor --fix --agent\n", crate::docs::structure::FILE),
-        Some(_) => println!("  To repair {}: zendo doctor --fix\n", crate::docs::structure::FILE),
+        Some(_) if flags.fix => println!("  To give {} to the agent: zendo doctor --fix --agent\n", structure::FILE),
+        Some(_) => println!("  To repair {}: zendo doctor --fix\n", structure::FILE),
         None if !pending.is_empty() => println!("  To bring these files up to date: zendo doctor --fix\n"),
         None => {}
     }
@@ -61,7 +66,7 @@ async fn repair(paths: &Paths, agent_flag: Option<String>, agent: &str, claude: 
     let adapter = agent_flag.is_some() || fix_adapter(paths, o).await;
     apply(&paths.locks, user_changes(&user_files(&paths.env.vars)), o);
     apply(&paths.locks, project_changes(&paths.root, agent), o);
-    lsp::fix_lsp(place, &crate::lsp::System, o);
+    lsp::fix_lsp(place, &crate_lsp::System, o);
     let structure = match structure_problem(&paths.root) {
         Some(problem) => fix_structure(paths, agent_flag, problem, claude, o).await || !claude,
         None => true,
@@ -77,7 +82,7 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
     off::check_off(paths, o);
     off::check_layer_files(&paths.env, &paths.locks, &config::config_path(), o);
     check_settings(&cfg, o);
-    lsp::check_lsp(place, &crate::lsp::System, o);
+    lsp::check_lsp(place, &crate_lsp::System, o);
     check_music(&cfg, o);
     check_structure(paths, o);
     let (cmd, source) = check_config(&paths.locks, &cfg, agent_flag, o);
@@ -103,7 +108,7 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
 /// The output of the lofi music: a missing one is no failure, zendo works without it (LOFI-3).
 fn check_music(cfg: &UserConfig, o: &mut Out) {
     let start = if cfg.music == Some(false) { "off at the start" } else { "on at the start" };
-    match crate::music::probe() {
+    match music::probe() {
         Ok(out) => o.ok("music", format!("{start}, through {out}")),
         Err(why) => o.warn("music", format!("not available: {why}")),
     }
@@ -112,14 +117,14 @@ fn check_music(cfg: &UserConfig, o: &mut Out) {
 fn check_repo(paths: &Paths, cfg: &UserConfig, quiet_outside_repo: bool, o: &mut Out) {
     // Repo and notes. Setup runs anywhere, e.g. from the installer: skip them outside a repo.
     o.ok("zendo", env!("CARGO_PKG_VERSION"));
-    let in_repo = crate::repo::is_repo(&paths.root);
+    let in_repo = repo::is_repo(&paths.root);
     if in_repo {
         o.ok("repo", paths.root.display().to_string());
     } else if !quiet_outside_repo {
         o.warn("repo", format!("{} (no .git: zendo uses this folder)", paths.root.display()));
     }
     let rel = paths.notes_dir.strip_prefix(&paths.root).unwrap_or(&paths.notes_dir).display().to_string();
-    match std::fs::read_dir(&paths.notes_dir) {
+    match fs::read_dir(&paths.notes_dir) {
         _ if !in_repo && quiet_outside_repo => {}
         // PROFILE-14: with an error in `notes`, no note opens, saves or syncs anywhere.
         _ if paths.env.off.contains_key("notes") => o.warn("notes", "off: no note opens, saves or syncs; see the settings below"),
@@ -135,7 +140,7 @@ fn check_repo(paths: &Paths, cfg: &UserConfig, quiet_outside_repo: bool, o: &mut
 }
 
 fn check_settings(cfg: &UserConfig, o: &mut Out) {
-    let (on, hl_problems) = crate::runtime::syntax_load::problems(cfg.highlight.as_ref());
+    let (on, hl_problems) = syntax_load::problems(cfg.highlight.as_ref());
     o.ok("highlight", on.join(", "));
     for p in hl_problems {
         o.warn("highlight", p);
@@ -155,23 +160,23 @@ fn check_settings(cfg: &UserConfig, o: &mut Out) {
 
 fn check_structure(paths: &Paths, o: &mut Out) {
     // FIND-48: many tag patterns are a warning, not a problem of the file.
-    if let Some(w) = crate::docs::structure::Structure::load(&paths.root).and_then(Result::ok).and_then(|s| s.tag_patterns_warning()) {
+    if let Some(w) = Structure::load(&paths.root).and_then(Result::ok).and_then(|s| s.tag_patterns_warning()) {
         o.warn("tags", w);
     }
     // The project structure file, when the repo has one.
     match structure_problem(&paths.root) {
         None => {
-            if let Some(Ok(st)) = crate::docs::structure::Structure::load(&paths.root) {
-                o.ok("structure", format!("{} · {}", crate::docs::structure::FILE, counts(&st)));
+            if let Some(Ok(st)) = Structure::load(&paths.root) {
+                o.ok("structure", format!("{} · {}", structure::FILE, counts(&st)));
             }
         }
-        Some(Problem::Missing) => o.warn("structure", format!("no {}, but project-structure.md is there", crate::docs::structure::FILE)),
+        Some(Problem::Missing) => o.warn("structure", format!("no {}, but project-structure.md is there", structure::FILE)),
         Some(Problem::Parse(e)) => {
-            o.fail("structure", format!("{} does not parse", crate::docs::structure::FILE));
+            o.fail("structure", format!("{} does not parse", structure::FILE));
             o.more(e.lines().take(6).collect::<Vec<_>>().join("\n"));
         }
         Some(Problem::Issues(list)) => {
-            o.warn("structure", format!("{}: zendo does not understand {} thing{}", crate::docs::structure::FILE, list.len(), if list.len() == 1 { "" } else { "s" }));
+            o.warn("structure", format!("{}: zendo does not understand {} thing{}", structure::FILE, list.len(), if list.len() == 1 { "" } else { "s" }));
             let shown: Vec<String> = list.iter().take(8).map(|i| format!("{}: {}", i.at, i.what)).collect();
             o.more(shown.join("\n"));
             if list.len() > 8 {
@@ -232,7 +237,7 @@ pub(super) fn check_network(env: &BTreeMap<String, String>, o: &mut Out) {
 
 /// Show the agent's own error lines and the fix for the known ones.
 pub(super) fn explain_log(o: &Out, log: &Path) {
-    let text = std::fs::read_to_string(log).unwrap_or_default();
+    let text = fs::read_to_string(log).unwrap_or_default();
     let errs: Vec<&str> = text.lines().filter_map(|l| l.strip_prefix("Stderr ")).filter(|l| !l.trim().is_empty()).collect();
     if !errs.is_empty() {
         let tail: Vec<&str> = errs.iter().rev().take(4).rev().copied().collect();

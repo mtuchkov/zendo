@@ -5,11 +5,13 @@
 //! interactive shell (S81-70, S81-81, S81-100). The group of the program is not killed: it holds what
 //! the user keeps, such as a server that a tool started with `nohup` (C46).
 use super::{Cli, Sessions};
-use rustix::process::{Pid, Signal};
+use rustix::process::{Pid, Signal, getsid, kill_process, kill_process_group};
 use std::os::fd::OwnedFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use rustix::termios::tcgetpgrp;
+use std::thread;
 
 /// A program that a stop asked to end: its pid, which is also its process group and its session,
 /// a copy of the master of its terminal, the group in the foreground at the stop, and whether its
@@ -34,9 +36,9 @@ impl Stopped {
     /// stop when the terminal has no session any more. Only a group of the session of the program
     /// counts: an id that another session took is not ours (S81-81).
     fn foreground(&self) -> Option<Pid> {
-        let now = self.master.as_ref().and_then(|fd| rustix::termios::tcgetpgrp(fd).ok());
+        let now = self.master.as_ref().and_then(|fd| tcgetpgrp(fd).ok());
         let group = now.or_else(|| self.foreground.and_then(Pid::from_raw))?;
-        let ours = rustix::process::getsid(Some(group)).ok().zip(self.pid()).is_some_and(|(sid, pid)| sid == pid);
+        let ours = getsid(Some(group)).ok().zip(self.pid()).is_some_and(|(sid, pid)| sid == pid);
         (ours && Some(group) != self.pid()).then_some(group)
     }
 
@@ -51,10 +53,10 @@ impl Stopped {
     /// waiter has not reaped it, so its pid is still the program's.
     fn kill(&self) {
         if let Some(group) = self.foreground() {
-            let _ = rustix::process::kill_process_group(group, Signal::KILL);
+            let _ = kill_process_group(group, Signal::KILL);
         }
         if let Some(pid) = self.pid().filter(|_| !self.ended()) {
-            let _ = rustix::process::kill_process(pid, Signal::KILL);
+            let _ = kill_process(pid, Signal::KILL);
         }
     }
 }
@@ -76,7 +78,7 @@ impl Sessions {
     pub fn finish(&mut self, until: Instant) {
         self.stop_all();
         while self.stopped.iter().any(|program| !program.ended()) && Instant::now() < until {
-            std::thread::sleep(LOOK);
+            thread::sleep(LOOK);
         }
         self.stopped.retain(Stopped::left);
         self.stopped.drain(..).for_each(|program| program.kill());

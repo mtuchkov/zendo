@@ -1,25 +1,32 @@
-use super::*;
+use super::{Failure, File, LineIndex, Path, Scan, SeekFrom, Sum, scan, scan_open, stamp};
+use std::io::Seek;
 use crate::test_folder;
 use crate::text::windows::BLOCK;
+use crate::testing::waits;
+use std::{fs, slice};
+use std::fs::OpenOptions;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 /// A folder of the test with the file `doc.md` that holds `text`.
-fn file_with(name: &str, text: &[u8]) -> std::path::PathBuf {
+fn file_with(name: &str, text: &[u8]) -> PathBuf {
     let folder = test_folder::temp(name);
-    std::fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).unwrap();
     let path = folder.join("doc.md");
-    std::fs::write(&path, text).unwrap();
+    fs::write(&path, text).unwrap();
     path
 }
 
 fn append(path: &Path, text: &[u8]) {
     use std::io::Write;
-    std::fs::OpenOptions::new().append(true).open(path).unwrap().write_all(text).unwrap();
+    OpenOptions::new().append(true).open(path).unwrap().write_all(text).unwrap();
 }
 
 /// Writes `text` over the bytes of the file from `at`, in place: the inode stays.
 fn write_at(path: &Path, at: u64, text: &[u8]) {
     use std::io::Write;
-    let mut file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    let mut file = OpenOptions::new().write(true).open(path).unwrap();
     file.seek(SeekFrom::Start(at)).unwrap();
     file.write_all(text).unwrap();
 }
@@ -55,7 +62,7 @@ fn an_append_extends_the_scan() {
     let path = file_with("zendo-range-scan-append", &long(1, 100));
     let first = whole(&path);
     append(&path, &long(1, 7));
-    let found = scan(&path, Some(first), std::slice::from_ref(&(0..BLOCK))).unwrap();
+    let found = scan(&path, Some(first), slice::from_ref(&(0..BLOCK))).unwrap();
     assert!(found.grown);
     assert_eq!(found.scan, whole(&path));
 }
@@ -72,11 +79,11 @@ fn a_change_before_the_old_end_scans_the_whole_file() {
     let found = scan(&path, Some(first.clone()), &[]).unwrap();
     assert!(!found.grown);
     assert_eq!(found.scan, whole(&path));
-    std::fs::write(&path, &text).unwrap();
+    fs::write(&path, &text).unwrap();
     assert!(!scan(&path, Some(first.clone()), &[]).unwrap().grown, "a file of the same size");
     let other = path.with_file_name("other.md");
-    std::fs::write(&other, [&text[..], b"more\n"].concat()).unwrap();
-    std::fs::rename(&other, &path).unwrap();
+    fs::write(&other, [&text[..], b"more\n"].concat()).unwrap();
+    fs::rename(&other, &path).unwrap();
     assert!(!scan(&path, Some(first), &[]).unwrap().grown, "another file");
 }
 
@@ -89,10 +96,10 @@ fn a_rewrite_of_a_held_block_and_an_append_scans_the_whole_file() {
     let first = whole(&path);
     write_at(&path, 0, b"YYYY");
     append(&path, &long(1, 0));
-    let found = scan(&path, Some(first.clone()), std::slice::from_ref(&(0..BLOCK / 2))).unwrap();
+    let found = scan(&path, Some(first.clone()), slice::from_ref(&(0..BLOCK / 2))).unwrap();
     assert!(!found.grown);
     assert_eq!(found.scan, whole(&path));
-    assert!(scan(&path, Some(first), std::slice::from_ref(&(BLOCK..2 * BLOCK))).unwrap().grown, "block 0 is checked by its read");
+    assert!(scan(&path, Some(first), slice::from_ref(&(BLOCK..2 * BLOCK))).unwrap().grown, "block 0 is checked by its read");
 }
 
 // A6b draft (read off the loop), A6W-30: when the old length ends on a block edge, the block
@@ -122,9 +129,9 @@ fn a_file_that_grows_during_its_scan_has_more() {
     let file = File::open(&path).unwrap();
     let before = stamp(&file.metadata().unwrap());
     // The rewrite again until the clock of the file system moves the stamp.
-    crate::testing::waits::wait_until("the stamp of the rewritten file moves", || {
+    waits::wait_until("the stamp of the rewritten file moves", || {
         write_at(&path, 0, b"y");
-        stamp(&std::fs::metadata(&path).unwrap()) != before
+        stamp(&fs::metadata(&path).unwrap()) != before
     });
     assert_eq!(scan_open(file, &path, before, (None, &[])).err(), Some(Failure::Changed), "a rewrite is a change");
 }
@@ -133,7 +140,7 @@ fn a_file_that_grows_during_its_scan_has_more() {
 #[test]
 fn a_cancelled_scan_stops() {
     let path = file_with("zendo-range-scan-stop", &long(1, 100));
-    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let flag = Arc::new(AtomicBool::new(true));
     let answer = super::super::abort::running(Some(flag), || scan(&path, None, &[]));
     assert_eq!(answer.err(), Some(Failure::Failed("the scan was cancelled".into())));
 }

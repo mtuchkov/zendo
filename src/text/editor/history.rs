@@ -5,10 +5,12 @@
 //! A document records only what zendo saved: each save is one operation (UNDO-16), and the text
 //! that is not saved yet stays out of the loglet. A change of the file by another writer is
 //! appended as one external operation (UNDO-6).
-use super::*;
+use super::Editor;
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
 use crate::text::shared::Shared;
+use crate::text::merge3;
+use std::mem;
 
 /// The loglet of an editor, the text at its head, and whether the last operation can grow.
 #[derive(Clone, Debug, Default)]
@@ -82,8 +84,8 @@ impl Editor {
     pub fn as_own_document(&mut self) {
         let held = self.history.logged_at == Some(self.version);
         debug_assert!(!held || self.history.logged.split('\n').eq(self.lines.iter().map(String::as_str)), "the loglet holds the text");
-        let logged = if held { std::mem::take(&mut self.history.logged) } else { self.text().into() };
-        let (spare, before) = (std::mem::take(&mut self.history.spare), self.history.mark.filter(|_| held));
+        let logged = if held { mem::take(&mut self.history.logged) } else { self.text().into() };
+        let (spare, before) = (mem::take(&mut self.history.spare), self.history.mark.filter(|_| held));
         self.history = History { document: true, logged, logged_at: Some(self.version), spare, ..Default::default() };
         self.mark_again(before);
     }
@@ -163,7 +165,7 @@ impl Editor {
         let theirs = Op::diff(&self.history.logged, disk);
         // The changes merge by lines where they do not meet (S74-5); else OT moves the text.
         // The editor applies the changes of the merge itself, with no second diff (S74-16).
-        let over = match crate::text::merge3::merge3_edits(&self.history.logged, &self.text(), disk) {
+        let over = match merge3::merge3_edits(&self.history.logged, &self.text(), disk) {
             Some((merged, edits)) => Some(Op::of_line_edits(&self.text(), &edits)).filter(|op| op.apply(&self.text()).as_deref() == Some(merged.as_str())).unwrap_or_else(|| Op::by_lines(&self.text(), &merged)),
             None => Op::transform(&Op::diff(&self.history.logged, &self.text()), &theirs).1,
         };
@@ -205,7 +207,7 @@ impl Editor {
         let fits = own || log.last().is_none_or(|op| op.invert().apply(&head).is_some());
         let log = if fits { log } else { Loglet::default() };
         let now = if own { None } else { Some(self.text()).filter(|now| *now != *head) };
-        let (spare, before) = (std::mem::take(&mut self.history.spare), self.history.mark.filter(|_| own));
+        let (spare, before) = (mem::take(&mut self.history.spare), self.history.mark.filter(|_| own));
         self.history = History { log, logged: head, document: true, logged_at: Some(self.version), spare, ..Default::default() };
         if let Some(now) = now {
             self.history.log.record_external(Op::diff(&self.history.logged, &now));
@@ -236,7 +238,7 @@ impl Editor {
 
     /// A new text: its lines that changed are found by a compare (DOC-7).
     fn set_lines(&mut self, text: &str) {
-        let old = std::mem::replace(&mut self.lines, text.split('\n').map(str::to_string).collect());
+        let old = mem::replace(&mut self.lines, text.split('\n').map(str::to_string).collect());
         self.touch_compared(&old);
     }
 

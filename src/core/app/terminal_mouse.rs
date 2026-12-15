@@ -1,7 +1,9 @@
 //! The mouse over a terminal or a Claude Code session, in the chat pane or on the full screen
 //! (docs/zendo/terminal/terminal-mouse.md).
-use super::*;
+use super::{App, Commands, Focus, MouseButton, MouseEvent, MouseEventKind, Pointed, PointerMsg, Rect, Region, Selection, Under};
 use crate::session::{keys, mouse};
+use crate::core::{agent, terms_io};
+use crate::core::app::{events, pointer, selection};
 
 /// Give the event to the program of the session under the pointer: a program that reports the
 /// mouse gets the event (TERM-43), and the wheel over a program on the alternate screen is
@@ -11,7 +13,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
     // The program that got the press gets the drag and the release, also outside its screen.
     let pressed = app.agent.cli().pressed().filter(|(slot, _)| *slot == n).map(|(_, at)| at);
     if matches!(p.kind, MouseEventKind::Up(_)) {
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(None)));
+        events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Pressed(None)));
     }
     let over = p.region().filter(|(region, _)| *region == Region::Panel).map(|(_, at)| (at.x, at.y, at.width, at.height));
     // The cell of the screen of the program: under the pointer, or as near to it as its
@@ -30,19 +32,19 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
         if matches!(p.kind, MouseEventKind::Down(_)) {
             press_in_session(app, cmds, n, (column, row, size.0, size.1));
         }
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes }));
+        events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Write { n, bytes }));
         return true;
     }
     let key = match p.kind {
-        MouseEventKind::ScrollUp => crate::session::keys::arrow(true),
-        MouseEventKind::ScrollDown => crate::session::keys::arrow(false),
+        MouseEventKind::ScrollUp => keys::arrow(true),
+        MouseEventKind::ScrollDown => keys::arrow(false),
         _ => return false,
     };
     if !alternate || mode != vt100::MouseProtocolMode::None {
         return false;
     }
-    let lines = crate::core::app::pointer::scroll_lines(app, cmds);
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&key, app_cursor).repeat(lines) }));
+    let lines = pointer::scroll_lines(app, cmds);
+    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: keys::encode(&key, app_cursor).repeat(lines) }));
     true
 }
 
@@ -51,15 +53,15 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
 pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointed) {
     match p.kind {
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
-            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up: p.kind == MouseEventKind::ScrollUp }));
+            pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+            events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Scroll { n, up: p.kind == MouseEventKind::ScrollUp }));
         }
         MouseEventKind::Down(MouseButton::Left) => {
             let start = |(region, at): (Region, &Under)| Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y).with(p.mods);
-            crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Press(p.region().map(start)));
+            pointer::pointer_msg(app, cmds, PointerMsg::Press(p.region().map(start)));
         }
-        MouseEventKind::Drag(MouseButton::Left) => crate::core::app::selection::drag_selection(app, cmds, p),
-        MouseEventKind::Up(MouseButton::Left) => crate::core::app::selection::end_selection(app, cmds, p.mods),
+        MouseEventKind::Drag(MouseButton::Left) => selection::drag_selection(app, cmds, p),
+        MouseEventKind::Up(MouseButton::Left) => selection::end_selection(app, cmds, p.mods),
         _ => {}
     }
 }
@@ -68,8 +70,8 @@ pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointe
 /// the size in `at`: it has the mouse until the release, and a terminal in the chat pane gets
 /// the keys, as after a click in the transcript (TERM-47).
 fn press_in_session(app: &mut App, cmds: &mut Commands, n: usize, at: (u16, u16, u16, u16)) {
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(Some((n, at)))));
-    crate::core::app::pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Pressed(Some((n, at)))));
+    pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     if app.agent.cli().view().is_none() && !app.picker.open() {
         app.focus = Focus::Claude;
     }

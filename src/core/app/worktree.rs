@@ -1,6 +1,12 @@
 //! The worktree views of the file tree in the app: a popup before a file action while the agent of the
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
-use super::*;
+use super::{
+    App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, RecapJob, agent, session_key, state,
+};
+use crate::core::app::{LinkMsg, events, library};
+use crate::core::{agent as core_agent, jobs};
+use crate::keys::{Pane, QuestionAct};
+use crate::session;
 
 const PROMPT: &str = "Recap the changes of the worktree below, for me to read at a glance.\n\
     Rules: at most 5 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\
@@ -13,7 +19,7 @@ fn session_works(app: &App, n: usize) -> bool {
         .threads()
         .get(&session_key(n))
         .is_some_and(|t| t.busy.is_some());
-    chat || app.agent.cli().state(n) == Some(crate::session::State::Works)
+    chat || app.agent.cli().state(n) == Some(session::State::Works)
 }
 
 /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
@@ -27,27 +33,27 @@ fn where_now(app: &App) -> (bool, String) {
 /// A new file or folder from the tree (FILES-17).
 pub(crate) fn new_file(app: &mut App, cmds: &mut Commands, folder: bool) {
     let here = where_now(app);
-    crate::core::app::library::new_file(app, cmds, folder, here);
+    library::new_file(app, cmds, folder, here);
 }
 
 /// `d`, `r` or `m` on the file `rel` of the tree (FILES-37).
 pub(crate) fn file_act(app: &mut App, cmds: &mut Commands, rel: Option<PathBuf>, what: char) {
     let here = where_now(app);
-    crate::core::app::library::file_act(app, cmds, (rel, what), here);
+    library::file_act(app, cmds, (rel, what), here);
 }
 
 /// The popup is open: `y` goes on with the action; any other key drops it.
 pub(crate) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    let yes = app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
+    let yes = app.keys.get::<QuestionAct>(&k) == Some(QuestionAct::Yes);
     let at = app.docs.tree_view().folder;
-    crate::core::app::library::confirm(app, cmds, yes, at);
+    library::confirm(app, cmds, yes, at);
 }
 
 /// The text of the popup; it names the key of `yes` from the keymap (KEYMAP-11).
 pub fn confirm_text(app: &App) -> Option<String> {
     let yes = app
         .keys
-        .key(crate::keys::Pane::Question, "yes")
+        .key(Pane::Question, "yes")
         .unwrap_or_else(|| "The key of yes".to_string());
     app.docs.confirm_text(app.state.session, &yes)
 }
@@ -74,7 +80,7 @@ pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
     };
     // The library asks the runtime for the changes at most every `RECAP_EVERY`; the recap starts
     // with their answer.
-    crate::core::app::library::recap(app, cmds, worktree);
+    library::recap(app, cmds, worktree);
 }
 
 /// The changes of the worktree `wt` came: the recap starts when they differ from those of
@@ -100,13 +106,13 @@ pub(crate) fn worktree_diff(
     }
     if !app.agent.jobs().free() || !app.agent.link().ready() {
         // The agent is busy: the next check asks for the changes again.
-        return crate::core::app::library::recap_again(app, cmds);
+        return library::recap_again(app, cmds);
     }
     let text = recap_prompt(&rel, &name, &diff);
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Prompt {
+        core_agent::Msg::Link(LinkMsg::Send(agent::Cmd::Prompt {
             key: format!("{RECAP_PREFIX}{rel}"),
             known: None,
             text,
@@ -114,10 +120,10 @@ pub(crate) fn worktree_diff(
             reads: vec![],
         })),
     );
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob {
+        core_agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
             rel,
             hash,
             text: String::new(),

@@ -2,9 +2,10 @@
 //! chain of the chunks of the run that the cache has, and parses the chunks that it does not have,
 //! or whose kinds it dropped, from the nearest checkpoint before them (DOC-3, TICKET-9). Before
 //! each parse it asks whether a window still wants the run, and stops when none does (TICKET-10).
-use super::*;
+use super::{Arc, Ask, Carry, ChunkKinds, Decor, key, start_in, weight};
 use crate::text::highlight;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use crate::core::ui;
 
 /// What a fill of the cache did.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,7 +118,7 @@ fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, C
             return None;
         };
         // The text of the state names each of its parts: equal states have equal texts.
-        let end = crate::core::ui::stamp(format!("{next:?}"));
+        let end = ui::stamp(format!("{next:?}"));
         let kinds: ChunkKinds = Arc::new(kinds.iter().map(|row| row.iter().map(|(kind, text)| (text.chars().count(), *kind)).collect()).collect());
         let mut d = decor.lock().unwrap_or_else(PoisonError::into_inner);
         d.ends.put(key, Some(end), 1);

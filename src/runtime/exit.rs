@@ -8,7 +8,12 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
-use crate::core::app::{App, Msg};
+use crate::core::app::{App, Msg, cli, info, input, step};
+use crate::core::{app, docs};
+use crate::runtime::{clock, writer};
+use std::{iter, time as std_time};
+use std::path::PathBuf;
+use tokio::time as tokio_time;
 
 /// What the exit did.
 #[derive(Debug, PartialEq, Eq)]
@@ -33,9 +38,9 @@ pub enum Exit {
 /// (S76-6); then `settle`, the steps of the quit, which can keep zendo open too; then the commands
 /// in order get the rest of the one limit (S76-2). `step` gives a message to the core and does its
 /// commands.
-pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, deadline: std::time::Instant, (mut step, mut settle): (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), mut draw: impl FnMut(&mut App, &Executor)) -> Exit {
-    let limit = deadline.saturating_duration_since(std::time::Instant::now());
-    let started = std::time::Instant::now();
+pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, deadline: std_time::Instant, (mut step, mut settle): (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), mut draw: impl FnMut(&mut App, &Executor)) -> Exit {
+    let limit = deadline.saturating_duration_since(std_time::Instant::now());
+    let started = std_time::Instant::now();
     let shared: &Executor = executor;
     let left = leave(app, results, limit, |app: &mut App, msg: Msg| step(app, shared, msg), |app: &mut App| draw(app, shared)).await;
     if left == Left::Stays || !settle(app, executor) {
@@ -47,22 +52,22 @@ pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut Unbounde
 /// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked. The
 /// deadline of the first call of a quit holds across the calls of the loop while the quit stays
 /// asked; a call with no quit clears it, so the next quit has a limit of its own (S76-2).
-pub async fn leaving(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, (deadline, limit): (&mut Option<std::time::Instant>, Duration), steps: (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), draw: impl FnMut(&mut App, &Executor)) -> Option<Exit> {
+pub async fn leaving(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, (deadline, limit): (&mut Option<std_time::Instant>, Duration), steps: (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), draw: impl FnMut(&mut App, &Executor)) -> Option<Exit> {
     if !app.quit {
         *deadline = None;
         return None;
     }
-    let until = *deadline.get_or_insert_with(|| std::time::Instant::now() + limit);
+    let until = *deadline.get_or_insert_with(|| std_time::Instant::now() + limit);
     Some(exit(app, executor, results, until, steps, draw).await)
 }
 
 /// Waits for the writes of the exit, with the limit `limit`: `step` gives a message to the core
 /// and does its commands, `draw` draws the screen, which shows "saving…".
 pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: Duration, mut step: impl FnMut(&mut App, Msg), mut draw: impl FnMut(&mut App)) -> Left {
-    let end = tokio::time::Instant::now() + limit;
+    let end = tokio_time::Instant::now() + limit;
     draw(app);
-    while !crate::core::app::cli::writes_done(app) {
-        match tokio::time::timeout_at(end, results.recv()).await {
+    while !cli::writes_done(app) {
+        match tokio_time::timeout_at(end, results.recv()).await {
             Ok(Some(msg)) => step(app, msg),
             _ => break,
         }
@@ -97,7 +102,7 @@ fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, d
 fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let why = why?;
     // The commands of this step have no executor to go to: it ends.
-    let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, why.clone()));
+    let ((), _late) = step::run(app, |app, _| info::flash(app, why.clone()));
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
     // writer of the frames ended before, so the draw stops before its view (S81-19).
     draw(app, executor);
@@ -108,16 +113,16 @@ fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: i
 /// What the exit gave up: the writes that run, the moves that wait, or else the change of the
 /// command in order that did not end. When the commands in order all ended, a move that went to
 /// the runtime is done and only a held move is not. Only a write leaves a backup (S76-38).
-fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[std::path::PathBuf]) -> Option<String> {
+fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[PathBuf]) -> Option<String> {
     // A write that waits for the answer of a move, or that the end of a way out did not send,
     // never went to the runtime: no backup holds its text, which is not saved (B4B-91, B4B-120).
     let held = app.docs.writes_held_by_moves();
-    let not_sent = |p: &std::path::PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
+    let not_sent = |p: &PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
     let mut names: Vec<String> = app.docs.writes().view().running.iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
     names.sort();
     // Each text is named once: the saves of the names of a note wait under one name (B4B-191).
     let once: Vec<_> = held.iter().enumerate().filter(|(at, (path, _))| !held[..*at].iter().any(|(earlier, _)| earlier == path)).map(|(_, write)| write).collect();
-    let mut unsent: Vec<&std::path::PathBuf> = unsent.iter().filter(|p| !once.iter().any(|(path, _)| path == *p)).collect();
+    let mut unsent: Vec<&PathBuf> = unsent.iter().filter(|p| !once.iter().any(|(path, _)| path == *p)).collect();
     unsent.sort();
     unsent.dedup();
     let mut held: Vec<String> = once.iter().map(|(path, (old, new))| format!("the text of {} is not saved: it waited for the move of {} to {}", path.display(), old.display(), new.display())).collect();
@@ -149,8 +154,8 @@ fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
 
 /// What a way out gave up, and the texts whose write failed or that a backup stopped, which are
 /// not saved (FAIL-2, B4B-40, B4B-60).
-fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[std::path::PathBuf]) -> Option<String> {
-    let names = |paths: Vec<std::path::PathBuf>| {
+fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[PathBuf]) -> Option<String> {
+    let names = |paths: Vec<PathBuf>| {
         let mut names: Vec<String> = paths.iter().map(|path| path.display().to_string()).collect();
         names.sort();
         (!names.is_empty()).then(|| names.join(", "))
@@ -176,10 +181,10 @@ fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, un
 pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, given_up: &mut Option<String>) -> Result<T, E> {
     if result.is_err() {
         if !app.quit {
-            let ((), saves) = crate::core::app::step::run(app, crate::core::app::input::quit);
+            let ((), saves) = step::run(app, input::quit);
             saves.into_iter().for_each(|command| executor.run(command));
         }
-        let end = std::time::Instant::now() + super::EXIT_LIMIT;
+        let end = std_time::Instant::now() + super::EXIT_LIMIT;
         let change = executor.finish(super::EXIT_LIMIT);
         // The moves that wait now: the answer of a move can release a held move, whose command no
         // executor takes any more, so the moves are read before the model takes the answers
@@ -204,8 +209,8 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
 }
 
 /// The answers that wait go to the model; the commands of their steps.
-fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<crate::core::app::Cmd> {
-    std::iter::from_fn(|| results.try_recv().ok()).flat_map(|msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now())).collect()
+fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<app::Cmd> {
+    iter::from_fn(|| results.try_recv().ok()).flat_map(|msg| step::update(app, msg, clock::now())).collect()
 }
 
 /// The commands of the files among `late`, the commands of the steps of the answers after the end
@@ -214,9 +219,9 @@ fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<crate::co
 /// `end`, and their answers go to the model, round after round, so that a chain of moves ends
 /// when there is time; the other commands have no executor to go to. The paths of the writes
 /// that did not go.
-fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiver<Msg>, mut late: Vec<crate::core::app::Cmd>, end: std::time::Instant) -> Vec<std::path::PathBuf> {
+fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiver<Msg>, mut late: Vec<app::Cmd>, end: std_time::Instant) -> Vec<PathBuf> {
     use crate::core::app::{Cmd, FileOp};
-    let of_files = |cmd: &Cmd| matches!(cmd, Cmd::Docs(crate::core::docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } | Cmd::File(FileOp::Move { .. }));
+    let of_files = |cmd: &Cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } | Cmd::File(FileOp::Move { .. }));
     // Each round does what the answers of the round before released; a chain has a round for each
     // of its moves and one for the saves.
     for _ in 0..16 {
@@ -234,7 +239,7 @@ fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiv
         }
         late = drained(app, results);
     }
-    late.iter().filter_map(|cmd| crate::runtime::writer::write_path(cmd).cloned()).collect()
+    late.iter().filter_map(|cmd| writer::write_path(cmd).cloned()).collect()
 }
 
 /// What the terminal shows after an exit that gave up `why`: the notes sync waits for the next

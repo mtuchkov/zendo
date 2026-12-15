@@ -1,8 +1,10 @@
 //! The renders in the colors of a theme: the rows of the layout, which reads no theme (MODEL-7),
 //! styled by the theme.
-use super::*;
+use super::{Inked, Mark, Parse, Rendered, inked, inked_blocks, inked_live, raw_inked, split, wrap_with};
 use crate::core::ui::theme::Theme;
 use ratatui::text::{Line, Span};
+use crate::core::ui::ink;
+use ratatui::style::Style;
 
 /// A row of a render in the colors of a theme.
 pub type StyledLine = Line<'static>;
@@ -10,7 +12,7 @@ pub type StyledLine = Line<'static>;
 impl Inked {
     /// The render in the colors of the theme `t`.
     pub fn themed(self, t: &Theme) -> Rendered {
-        Rendered { lines: crate::core::ui::ink::lines(&self.lines, t), rows: self.rows, words: self.words, starts: self.starts, code: self.code }
+        Rendered { lines: ink::lines(&self.lines, t), rows: self.rows, words: self.words, starts: self.starts, code: self.code }
     }
 }
 
@@ -42,7 +44,7 @@ pub(super) fn render_text(src: &[(String, Mark)], width: usize, t: &Theme, skip_
 
 /// A source line as it is, wrapped as the editor wraps it, so the cursor stands on its char.
 pub fn raw_rows(text: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
-    crate::core::ui::ink::lines(&raw_inked(text, width), t)
+    ink::lines(&raw_inked(text, width), t)
 }
 
 /// Write mode: the render of the block `src` from the state of the parse at its start, with its
@@ -61,7 +63,7 @@ pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title
 /// Word-wrap styled spans to `width` columns.
 pub fn wrap(spans: Vec<Span<'static>>, width: usize, first: &str, rest: &str) -> Vec<Line<'static>> {
     let pieces = spans.into_iter().map(|s| (s.content.into_owned(), s.style)).collect();
-    let line = |row: Vec<(String, ratatui::style::Style)>| Line::from(row.into_iter().map(|(text, style)| Span::styled(text, style)).collect::<Vec<_>>());
+    let line = |row: Vec<(String, Style)>| Line::from(row.into_iter().map(|(text, style)| Span::styled(text, style)).collect::<Vec<_>>());
     wrap_with(pieces, width, first, rest).into_iter().map(line).collect()
 }
 

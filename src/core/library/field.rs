@@ -1,15 +1,12 @@
 //! The name or the folder of a question about a file, a one-line field that the library types in
 //! (TEXT-1, TEXT-3).
 use super::{Library, Out};
+use ratatui::crossterm::event::KeyEvent;
 
 impl Library {
     /// The field of the question takes a key, with its action of `[textbox]` or none for typing;
     /// none: no question with a field is open.
-    pub(super) fn field_key(
-        &mut self,
-        act: Option<&'static str>,
-        key: &ratatui::crossterm::event::KeyEvent,
-    ) -> Option<Out> {
+    pub(super) fn field_key(&mut self, act: Option<&'static str>, key: &KeyEvent) -> Option<Out> {
         let field = self.prompt.as_mut()?.field_mut()?;
         Some(Out::Typed(field.key(act, key)))
     }

@@ -3,7 +3,9 @@
 //! stand for several requests; the runtime counts each request that it ended, and the core knows
 //! that none is out when the counts are equal (S76-21).
 use super::Writes;
+use crate::text::shared;
 use std::collections::HashMap;
+use std::mem;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Default)]
@@ -94,13 +96,11 @@ impl Writes {
             .waiting
             .get_mut(path)
             .filter(|waiting| waiting.via.iter().all(|via| ends.none_out(via)))?;
-        if std::mem::take(&mut waiting.last_failed) {
+        if mem::take(&mut waiting.last_failed) {
             (waiting.failed, waiting.after, waiting.known) = (true, Vec::new(), false);
             return None;
         }
-        if !std::mem::take(&mut waiting.known)
-            || held
-            || waiting.disk.as_ref() == Some(&waiting.latest)
+        if !mem::take(&mut waiting.known) || held || waiting.disk.as_ref() == Some(&waiting.latest)
         {
             return None;
         }
@@ -130,7 +130,7 @@ impl Writes {
 
     /// The texts whose last write failed, by path, and whether the last load found their file
     /// gone (WRITE-7, S76-12, S76-17).
-    pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &crate::text::shared::Shared, bool)> {
+    pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &shared::Shared, bool)> {
         self.waiting
             .iter()
             .filter(|(_, waiting)| waiting.failed)

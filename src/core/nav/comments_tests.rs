@@ -1,5 +1,5 @@
 //! The model of the comments of documentation (FILES-120, FILES-124).
-use super::*;
+use super::{Comments, Msg, Out, PathBuf, Seen, Text};
 
 fn seen(version: u64, served: bool, ready: bool, has: Option<u64>) -> Seen {
     Seen { doc: Some((PathBuf::from("/r/src/store.rs"), version)), served, ready, has, shows: has.is_some() }

@@ -4,6 +4,7 @@
 use super::{picture, render, snapshot};
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::fs;
 
 /// The most snapshots that get pictures in one pull request (EVID-32).
 pub const MAX_SNAPSHOTS: usize = 20;
@@ -17,12 +18,12 @@ pub struct Drawn {
 
 /// The names of the snapshots of `dir`, without `.frames`.
 fn names(dir: &Path) -> BTreeSet<String> {
-    std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.strip_suffix(".frames").map(str::to_string)).collect()
+    fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.strip_suffix(".frames").map(str::to_string)).collect()
 }
 
 /// The text and the frames of the snapshot `name` in `dir`, when the folder has it.
 fn read(dir: &Path, name: &str) -> Result<Option<(String, Vec<snapshot::Frame>)>, String> {
-    let Ok(text) = std::fs::read_to_string(dir.join(format!("{name}.frames"))) else {
+    let Ok(text) = fs::read_to_string(dir.join(format!("{name}.frames"))) else {
         return Ok(None);
     };
     let frames = snapshot::parse(&text).map_err(|e| format!("{name}: {e}"))?;
@@ -69,7 +70,7 @@ pub fn draw(before: &Path, after: &Path, out: &Path) -> Result<Drawn, String> {
         }
     }
     if !drawn.others.is_empty() {
-        std::fs::write(out.join("others.txt"), drawn.others.join("\n") + "\n").map_err(|e| e.to_string())?;
+        fs::write(out.join("others.txt"), drawn.others.join("\n") + "\n").map_err(|e| e.to_string())?;
     }
     Ok(drawn)
 }

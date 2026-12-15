@@ -74,6 +74,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::{env, fs, process};
 
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
@@ -150,8 +151,8 @@ impl Script {
     /// The script of the first argument, or of `ZENDO_MOCK_LSP`; a script that cannot be read
     /// ends the mock with the code 2.
     pub fn load() -> Script {
-        let Some(path) = std::env::args().nth(1).or_else(|| std::env::var("ZENDO_MOCK_LSP").ok()) else { return Script::default() };
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| fail(&format!("{path}: {e}")));
+        let Some(path) = env::args().nth(1).or_else(|| env::var("ZENDO_MOCK_LSP").ok()) else { return Script::default() };
+        let text = fs::read_to_string(&path).unwrap_or_else(|e| fail(&format!("{path}: {e}")));
         serde_json::from_str(&text).unwrap_or_else(|e| fail(&format!("{path}: {e}")))
     }
 
@@ -191,5 +192,5 @@ impl Script {
 
 fn fail(text: &str) -> ! {
     eprintln!("zendo-mock-lsp: {text}");
-    std::process::exit(2)
+    process::exit(2)
 }

@@ -1,13 +1,15 @@
 use std::time::Instant;
 use zendo::docs::tree::{Tree, View};
 use zendo::runtime::tree_git::perform;
+use std::env;
+use std::path::PathBuf;
 
 /// The time of a scan of `SCAN_DIR` and of the rows of its frames (BUDGET-1), by hand:
 /// `SCAN_DIR=<repo> cargo test --release --test zz_scan -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn scan_time() {
-    let root = std::path::PathBuf::from(std::env::var("SCAN_DIR").unwrap());
+    let root = PathBuf::from(env::var("SCAN_DIR").unwrap());
     for (view, find, open) in [(View::Docs, None, false), (View::Text, None, false), (View::Text, None, true), (View::Text, Some("a"), false), (View::Text, Some("main rs"), false)] {
         let mut t = Tree::default();
         t.view = view;

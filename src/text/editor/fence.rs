@@ -1,6 +1,6 @@
 //! Code fences: Enter after an opening fence closes it (TEXT-7), Enter in a code block keeps the
 //! indent, and the code mark on lines puts fences around them (TEXT-6).
-use super::*;
+use super::Editor;
 
 /// The fence at the start of a line, ``` or ~~~ or longer, with its indent: `("  ", "```")`.
 fn fence(line: &str) -> Option<(&str, &str)> {

@@ -5,13 +5,20 @@
 //! `user_locks` for the program, a folder of its own for each test. A lock file stays, so that a
 //! reader can tell a file that zendo never wrote from a file that zendo writes now.
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io;
+use std::{io, thread};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::in_place::{Locked, backup_of};
 use super::target;
+use crate::setup::config;
+#[cfg(test)]
+use crate::testing::waits;
+#[cfg(test)]
+use std::cell;
+#[cfg(test)]
+use std::cell::RefCell;
 
 /// The lock of a file waits this many times this long for a second zendo (WRITE-17).
 const LOCK_TRIES: u32 = 50;
@@ -20,7 +27,7 @@ const LOCK_PAUSE: Duration = Duration::from_millis(20);
 /// The folder of the lock files of the program: `~/.zendo/locks`, one for each zendo of the
 /// user, so that two zendo of two repositories that write one file wait for each other.
 pub fn user_locks() -> PathBuf {
-    crate::setup::config::config_dir().join("locks")
+    config::config_dir().join("locks")
 }
 
 /// The lock file of `path` in `locks`, and the path of the file that a write changes, with its
@@ -237,19 +244,19 @@ fn pause() {
         if let Some(wait) = FIRST.with(|w| w.borrow_mut().take()) {
             return wait();
         }
-        if crate::testing::waits::paused_by_test() {
+        if waits::paused_by_test() {
             return;
         }
     }
-    std::thread::sleep(LOCK_PAUSE);
+    thread::sleep(LOCK_PAUSE);
 }
 
 #[cfg(test)]
 thread_local! {
     /// What the next pause of this thread does in place of its time, once.
-    static FIRST: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+    static FIRST: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
     /// The pauses of this thread between two tries of a lock.
-    static PAUSES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static PAUSES: cell::Cell<u32> = const { cell::Cell::new(0) };
 }
 
 /// The next pause of this thread between two tries of a lock runs `wait` in place of its time:
@@ -262,7 +269,7 @@ pub(crate) fn on_first_pause(wait: impl FnOnce() + 'static) {
 /// The pauses of this thread between two tries of a lock so far.
 #[cfg(test)]
 pub(crate) fn pauses() -> u32 {
-    PAUSES.with(std::cell::Cell::get)
+    PAUSES.with(cell::Cell::get)
 }
 
 #[cfg(test)]

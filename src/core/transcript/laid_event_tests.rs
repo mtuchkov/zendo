@@ -1,11 +1,13 @@
 //! The laid rows of the threads through the messages of the transcript (MODEL-7, VIEW-1, BUDGET-1;
 //! review W52X): an event of the agent lays nothing and costs the same in a long thread and in a
 //! long message; the cycle of the thread that the pane shows lays the items of its window.
-use super::super::*;
+use super::super::{COUNT_BYTES, Work, around, settles};
 use crate::core::shared::{Item, Outgoing, ToolUse};
 use crate::core::transcript::lay::item_inked;
 use crate::core::transcript::{Msg, Threads, update};
 use std::time::Instant;
+use crate::agent::ToolState;
+use crate::core::shared;
 
 const KEY: &str = "(chat)";
 const H: usize = 20;
@@ -14,7 +16,7 @@ fn key() -> String {
     KEY.to_string()
 }
 
-fn tool(id: &str, state: crate::agent::ToolState) -> ToolUse {
+fn tool(id: &str, state: ToolState) -> ToolUse {
     ToolUse { id: id.into(), title: format!("Read {id}.md"), kind: "read".into(), state, ..Default::default() }
 }
 
@@ -117,9 +119,9 @@ fn a_replay_lays_nothing_until_a_cycle() {
 fn an_event_lays_nothing_and_visits_a_bounded_number_of_items() {
     let events = |n: usize| {
         let now = Instant::now();
-        let at = crate::core::shared::At { instant: now, local: chrono::Local::now() };
+        let at = shared::At { instant: now, local: chrono::Local::now() };
         let mut threads = thread(0);
-        let run = |i: usize| Msg::Tool { key: key(), tool: tool(&format!("t{i}"), crate::agent::ToolState::Done), now };
+        let run = |i: usize| Msg::Tool { key: key(), tool: tool(&format!("t{i}"), ToolState::Done), now };
         work_in(&mut threads, KEY, [run(0), Msg::Item { key: key(), item: Item::Agent("An answer.".into()), now }]);
         work_in(&mut threads, KEY, (2..n / 2).map(|i| Msg::Item { key: key(), item: Item::Agent(format!("message {i}")), now }).chain([run(1)]));
         work_in(&mut threads, KEY, (n / 2 + 1..n).map(|i| Msg::Item { key: key(), item: Item::Agent(format!("message {i}")), now }));
@@ -132,8 +134,8 @@ fn an_event_lays_nothing_and_visits_a_bounded_number_of_items() {
             Msg::Send { key: key(), out: question(), known: None, now },
             Msg::Text { key: key(), text: "An answer ".into(), now },
             Msg::Text { key: key(), text: "that **streams**.".into(), now },
-            Msg::Tool { key: key(), tool: tool("t2", crate::agent::ToolState::Running), now },
-            Msg::Tool { key: key(), tool: tool("t2", crate::agent::ToolState::Done), now },
+            Msg::Tool { key: key(), tool: tool("t2", ToolState::Running), now },
+            Msg::Tool { key: key(), tool: tool("t2", ToolState::Done), now },
             Msg::Session { key: key(), id: "s".into(), resumed: true },
             Msg::Replay { key: key(), user: false, text: "An earlier answer.".into() },
             Msg::TurnEnd { key: key(), stop: "end_turn".into(), held: false, now: at },

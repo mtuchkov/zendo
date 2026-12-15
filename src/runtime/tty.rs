@@ -4,14 +4,19 @@
 //! terminal is still the program's. The way back waits for one short write at most, and no byte
 //! of a frame comes after it (S81-1). Where the terminal does not open so, the writer writes to
 //! stdout and holds the lock for each frame.
-use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::fs::{File, OpenOptions};
+use std::io::{BufWriter, ErrorKind, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
+use rustix::fs::{OFlags, fcntl_getfl};
+use rustix::termios::ttyname;
+use std::{io, thread};
+use std::ffi::OsStr;
+use std::path::Path;
 
 /// The terminal of the writer and of the way back to the shell: the writer holds its lock while
 /// it writes; once it went back, the writer writes nothing more (FAIL-8).
@@ -37,7 +42,7 @@ impl Shared {
             match self.lock.try_lock() {
                 Ok(guard) => return Some(guard),
                 Err(TryLockError::Poisoned(guard)) => return Some(guard.into_inner()),
-                Err(TryLockError::WouldBlock) if Instant::now() < until => std::thread::sleep(Duration::from_millis(5)),
+                Err(TryLockError::WouldBlock) if Instant::now() < until => thread::sleep(Duration::from_millis(5)),
                 Err(TryLockError::WouldBlock) => return None,
             }
         }
@@ -90,33 +95,33 @@ const AGAIN: Duration = Duration::from_millis(5);
 impl Tty {
     /// The terminal of stdout, opened again by its name as a new open file whose writes do not
     /// block: the flag does not touch the stdin and the stdout of the shell.
-    pub fn open(given: Given) -> std::io::Result<Tty> {
+    pub fn open(given: Given) -> io::Result<Tty> {
         use rustix::fs::OFlags;
         use std::os::unix::ffi::OsStrExt;
         use std::os::unix::fs::OpenOptionsExt;
-        let name = rustix::termios::ttyname(std::io::stdout(), Vec::new())?;
-        let path = std::path::Path::new(std::ffi::OsStr::from_bytes(name.as_bytes()));
+        let name = ttyname(io::stdout(), Vec::new())?;
+        let path = Path::new(OsStr::from_bytes(name.as_bytes()));
         let flags = OFlags::NONBLOCK | OFlags::NOCTTY;
-        let file = std::fs::OpenOptions::new().write(true).custom_flags(flags.bits().cast_signed()).open(path)?;
+        let file = OpenOptions::new().write(true).custom_flags(flags.bits().cast_signed()).open(path)?;
         Ok(Tty { file: Arc::new(file), given })
     }
 }
 
 impl Write for Tty {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         loop {
-            let held = self.given.hold().ok_or_else(|| std::io::Error::other("the terminal went back to the shell"))?;
+            let held = self.given.hold().ok_or_else(|| io::Error::other("the terminal went back to the shell"))?;
             match (&*self.file).write(bytes) {
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => drop(held),
+                Err(e) if e.kind() == ErrorKind::WouldBlock => drop(held),
                 done => return done,
             }
             #[cfg(test)]
             self.given.waited.store(true, Ordering::SeqCst);
-            std::thread::sleep(AGAIN);
+            thread::sleep(AGAIN);
         }
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
+    fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
@@ -132,25 +137,25 @@ impl Out {
     /// A write of this output can block: the open file has no `O_NONBLOCK`.
     pub fn blocks(&self) -> bool {
         let flags = match self {
-            Out::Tty(tty) => rustix::fs::fcntl_getfl(&*tty.file),
-            Out::Stdout => rustix::fs::fcntl_getfl(std::io::stdout()),
+            Out::Tty(tty) => fcntl_getfl(&*tty.file),
+            Out::Stdout => fcntl_getfl(io::stdout()),
         };
-        flags.is_ok_and(|flags| !flags.contains(rustix::fs::OFlags::NONBLOCK))
+        flags.is_ok_and(|flags| !flags.contains(OFlags::NONBLOCK))
     }
 }
 
 impl Write for Out {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         match self {
             Out::Tty(tty) => tty.write(bytes),
-            Out::Stdout => std::io::stdout().write(bytes),
+            Out::Stdout => io::stdout().write(bytes),
         }
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
+    fn flush(&mut self) -> io::Result<()> {
         match self {
             Out::Tty(tty) => tty.flush(),
-            Out::Stdout => std::io::stdout().flush(),
+            Out::Stdout => io::stdout().flush(),
         }
     }
 }
@@ -160,7 +165,7 @@ pub type FramesTerminal = Terminal<CrosstermBackend<BufWriter<Out>>>;
 
 /// The terminal of the writer of the frames, its output for the bytes between frames, and how the
 /// writer holds them: the terminal opened again, else stdout (S81-1).
-pub fn writer_terminal(given: &Given) -> std::io::Result<(FramesTerminal, Out, Hold)> {
+pub fn writer_terminal(given: &Given) -> io::Result<(FramesTerminal, Out, Hold)> {
     let (out, hold) = match Tty::open(Arc::clone(given)) {
         Ok(tty) => (Out::Tty(tty), Hold::EachWrite),
         Err(_) => (Out::Stdout, Hold::EachFrame),

@@ -1,5 +1,5 @@
 //! The line numbers of the note pane for a code file (FILES-121).
-use super::*;
+use super::gutter_rows;
 
 // FILES-121, FILES-125: the lines of a joined paragraph of a rendered comment share its first row:
 // that row shows the number of the first of them, and the rows that go on with the paragraph show

@@ -24,21 +24,31 @@ pub(crate) use meta::meta_said;
 pub(crate) use names::{name_at, names_said};
 pub(crate) use recap::{job_ended, recap_at, recap_done, recap_input, recap_tick, recaps_said};
 pub(crate) use review::reviews_said;
-pub use review::*;
+pub use review::{
+    REVIEW_CHORD, REVIEW_LINES, Review, Reviews, drop_old_review, parse_review, review_key,
+    review_of,
+};
 pub(crate) use title::{title_on_close, titles_said};
 
 use crate::agent::Cmd;
-use crate::core::app::{App, Commands, Focus, Mode, RecapJob};
+use crate::core::app::{
+    App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Mode, RecapJob, Task, chat, cmd, events,
+    files_apply, fit, info, library, side_info, tree,
+};
+use crate::core::{agent, app, docs, jobs, recaps, ui, work};
 use crate::docs::delta;
 use crate::docs::disk::RecapInput;
+use crate::docs::tree::worktree;
 use crate::setup::state::{self, Recap, Snapshot};
+use crate::text::decor::DeltaText;
 use chrono::Local;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 pub const RECAP_PREFIX: &str = "(recap) ";
 
 /// The text of the note on screen, with unsaved edits.
-pub fn note_text(app: &App, pass: crate::core::app::Pass) -> Option<String> {
+pub fn note_text(app: &App, pass: app::Pass) -> Option<String> {
     if app.docs.writer().seen(pass).mode() == Mode::Write
         && app.docs.writer().seen(pass).path() == app.docs.library_view().current
     {
@@ -47,7 +57,7 @@ pub fn note_text(app: &App, pass: crate::core::app::Pass) -> Option<String> {
             app.docs.writer().seen(pass).editor().text().trim_end()
         ));
     }
-    crate::core::app::info::note(app).map(|n| n.body().to_string())
+    info::note(app).map(|n| n.body().to_string())
 }
 
 // ----- visits ------------------------------------------------------------
@@ -55,12 +65,12 @@ pub fn note_text(app: &App, pass: crate::core::app::Pass) -> Option<String> {
 /// Count scrolls and clicks on the note on screen.
 pub fn interact(app: &mut App, cmds: &mut Commands, n: u32) {
     sync_visit(app, cmds);
-    work_msg(app, cmds, crate::core::work::Msg::Interact(n));
+    work_msg(app, cmds, work::Msg::Interact(n));
 }
 
 pub fn mark_edited(app: &mut App, cmds: &mut Commands) {
     sync_visit(app, cmds);
-    work_msg(app, cmds, crate::core::work::Msg::Edited);
+    work_msg(app, cmds, work::Msg::Edited);
 }
 
 pub fn visit_counts(app: &App) -> bool {
@@ -74,19 +84,19 @@ pub fn sync_visit(app: &mut App, cmds: &mut Commands) {
     use crate::core::app::overlays::Overlay;
     let hidden =
         app.overlays.has(Overlay::Find) && !app.overlays.over(Overlay::Float, Overlay::Find);
-    let here = crate::core::app::info::active_doc(app, crate::core::app::Pass::Front)
+    let here = info::active_doc(app, app::Pass::Front)
         .cloned()
         .filter(|_| !hidden);
     if app.docs.work().visit_path() == here.as_deref() {
         return;
     }
     end_visit(app, cmds);
-    work_msg(app, cmds, crate::core::work::Msg::StartVisit(here));
+    work_msg(app, cmds, work::Msg::StartVisit(here));
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.
 pub fn end_visit(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, crate::core::work::Msg::EndVisit);
+    work_msg(app, cmds, work::Msg::EndVisit);
 }
 
 /// Δ marks for the tree: files whose text differs from the last visit that counted.
@@ -98,13 +108,13 @@ pub fn mark_tree(app: &mut App, cmds: &mut Commands) {
         .filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel.clone(), s.hash.clone())))
         .collect();
     let root = app.cfg.root.clone();
-    crate::core::app::library::mark(app, cmds, root, known);
+    library::mark(app, cmds, root, known);
 }
 
 // ----- delta -------------------------------------------------------------
 
 /// The text the delta starts from, and a label for it.
-pub fn delta_base(app: &App, pass: crate::core::app::Pass) -> (String, String) {
+pub fn delta_base(app: &App, pass: app::Pass) -> (String, String) {
     let (label, text, _) = delta_base_of(app);
     // The runtime reads git, and the text comes with a later message: until then the delta is
     // empty, not the whole document.
@@ -118,7 +128,7 @@ pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
     let Some(path) = app.docs.library_view().current else {
         return ("no note".into(), Some(""), 0);
     };
-    let rel = crate::core::app::info::rel(app, path);
+    let rel = info::rel(app, path);
     let visit = || {
         let seen = app.state.files.get(&rel).and_then(|f| f.seen.as_ref())?;
         Some((
@@ -127,7 +137,7 @@ pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
                 seen.at.format("%a %-d %b %H:%M")
             ),
             Some(seen.text.as_str()),
-            crate::core::ui::stamp(&seen.hash),
+            ui::stamp(&seen.hash),
         ))
     };
     app.docs
@@ -136,9 +146,8 @@ pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
 }
 
 /// The checkout of the file `rel`, from the root: its worktree, or the main checkout (empty).
-fn checkout_of(rel: &str) -> std::path::PathBuf {
-    crate::docs::tree::worktree::split(rel)
-        .map_or_else(std::path::PathBuf::new, |(wt, _)| wt.into())
+fn checkout_of(rel: &str) -> PathBuf {
+    worktree::split(rel).map_or_else(PathBuf::new, |(wt, _)| wt.into())
 }
 
 /// The name of the base of the worktree changed view of the checkout of `rel`: the chosen one, or
@@ -160,12 +169,7 @@ pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
     if !app.docs.work_view().open {
         return;
     }
-    let Some(rel) = app
-        .docs
-        .library_view()
-        .current
-        .map(|p| crate::core::app::info::rel(app, p))
-    else {
+    let Some(rel) = app.docs.library_view().current.map(|p| info::rel(app, p)) else {
         return;
     };
     ask_head_of(app, cmds, rel);
@@ -175,11 +179,11 @@ pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
 /// repository of zendo with the base of the worktree that the user chose for the checkout of the
 /// file (WORK-14).
 pub(crate) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
-    let chosen = crate::core::app::tree::base_of(app, cmds, checkout_of(&rel));
+    let chosen = tree::base_of(app, cmds, checkout_of(&rel));
     work_msg(
         app,
         cmds,
-        crate::core::work::Msg::AskHead {
+        work::Msg::AskHead {
             rel,
             root: app.cfg.root.clone(),
             chosen,
@@ -188,67 +192,65 @@ pub(crate) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
 }
 
 pub fn toggle_delta(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, crate::core::work::Msg::Toggle);
+    work_msg(app, cmds, work::Msg::Toggle);
 }
 
 /// Open the chat with the delta attached to the next question.
 pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
-    let Some(new) = note_text(app, crate::core::app::Pass::Front) else {
+    let Some(new) = note_text(app, app::Pass::Front) else {
         return;
     };
-    let (label, old) = delta_base(app, crate::core::app::Pass::Front);
+    let (label, old) = delta_base(app, app::Pass::Front);
     let rel = app
         .docs
         .library_view()
         .current
-        .map(|p| crate::core::app::info::rel(app, p))
+        .map(|p| info::rel(app, p))
         .unwrap_or_default();
     // The diff is a command (ASYNC-4): the chat gets the changes with its answer.
-    let ask = Box::new(crate::text::decor::DeltaText {
+    let ask = Box::new(DeltaText {
         label,
         rel,
         old,
         new,
     });
-    work_msg(app, cmds, crate::core::work::Msg::AskChanges(ask));
+    work_msg(app, cmds, work::Msg::AskChanges(ask));
 }
 
 /// The text `d` of the changes of the note, against `label`, came: the chat opens with them and
 /// the default question about them (WORK-8).
 fn delta_told(app: &mut App, cmds: &mut Commands, label: &str, d: &str) {
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Input {
-            session: crate::core::app::side_info::input_slot(app),
-            msg: crate::core::app::ComposerMsg::Context(format!(
-                "Changes in this note ({label}):\n{d}"
-            )),
+        agent::Msg::Input {
+            session: side_info::input_slot(app),
+            msg: ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")),
         },
     );
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Input {
-            session: crate::core::app::side_info::input_slot(app),
-            msg: crate::core::app::ComposerMsg::Default {
-                question: crate::core::app::DELTA_QUESTION.into(),
+        agent::Msg::Input {
+            session: side_info::input_slot(app),
+            msg: ComposerMsg::Default {
+                question: DELTA_QUESTION.into(),
                 about: "the changes",
             },
         },
     );
-    crate::core::app::chat::open_panel(app, cmds);
+    chat::open_panel(app, cmds);
 }
 
 /// A look at the disk may have changed the file of the delta in git: the next step asks for its
 /// base again.
 pub(crate) fn head_again(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, crate::core::work::Msg::HeadAgain);
+    work_msg(app, cmds, work::Msg::HeadAgain);
 }
 
 /// The user chose another base of a worktree: the delta reads its base again (WORK-16).
 pub(crate) fn base_moved(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, crate::core::work::Msg::BaseMoved);
+    work_msg(app, cmds, work::Msg::BaseMoved);
 }
 
 /// The model lays the rows of each recap that a head of a note shows, before the fit lays the
@@ -259,15 +261,14 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
     if !app.state.show_recap {
         return;
     }
-    let mut wanted: Vec<(std::path::PathBuf, usize)> = Vec::new();
-    if let Some(note) = crate::core::app::info::note(app) {
+    let mut wanted: Vec<(PathBuf, usize)> = Vec::new();
+    if let Some(note) = info::note(app) {
         for pass in [Pass::Screen, Pass::Front] {
-            let lay = crate::core::ui::layout(app, pass);
-            let read =
-                crate::core::ui::read_area(app, lay.note_area().unwrap_or_else(|| lay.main()))
-                    .1
-                    .width;
-            let written = crate::core::app::fit::written_column(app, pass).width;
+            let lay = ui::layout(app, pass);
+            let read = ui::read_area(app, lay.note_area().unwrap_or_else(|| lay.main()))
+                .1
+                .width;
+            let written = fit::written_column(app, pass).width;
             wanted.extend([read, written].map(|width| (note.path.clone(), usize::from(width))));
         }
     }
@@ -279,43 +280,38 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
         .filter_map(|(path, width)| {
             app.state
                 .files
-                .get(&crate::core::app::info::rel(app, &path))
+                .get(&info::rel(app, &path))
                 .and_then(|f| f.recap.as_ref())
                 .map(|r| (r.text.clone(), width))
         })
         .filter(|(text, width)| app.docs.work().recap_rows(text, *width).is_none())
         .collect();
     for (text, width) in texts {
-        work_msg(app, cmds, crate::core::work::Msg::LayRecap { text, width });
+        work_msg(app, cmds, work::Msg::LayRecap { text, width });
     }
 }
 
 /// A message of the work, through the docs group.
-pub(crate) fn work_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::work::Msg) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(msg));
+pub(crate) fn work_msg(app: &mut App, cmds: &mut Commands, msg: work::Msg) {
+    files_apply::docs_msg(app, cmds, docs::Msg::Work(msg));
 }
 
 /// What the delta and the visit tell the root: the focus follows the pane, a command of the work
 /// goes to the runtime in the order of the step, a visit that counted is kept, and the changes of
 /// the note go to the chat (COMP-3).
-pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: crate::core::work::Out) {
+pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
     use crate::core::work::Out;
     match out {
         Out::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
-        Out::Do(ask) => cmds.push(crate::core::app::Cmd::Docs(crate::core::docs::Cmd::Work(
-            ask,
-        ))),
+        Out::Do(ask) => cmds.push(app::Cmd::docs(ask)),
         Out::Ended {
             path,
             interactions,
             edited,
         } => visit_ended(app, cmds, &path, (interactions, edited)),
-        Out::Cancel(ticket) => cmds.push(crate::core::app::Cmd::Cancel(
-            crate::core::app::Task::Head,
-            ticket,
-        )),
+        Out::Cancel(ticket) => cmds.push(app::Cmd::Cancel(Task::Head, ticket)),
         Out::Changes { label, diff } => delta_told(app, cmds, &label, &diff),
-        Out::NoChanges => crate::core::app::info::flash(app, "no changes to ask about"),
+        Out::NoChanges => info::flash(app, "no changes to ask about"),
     }
 }
 
@@ -324,10 +320,10 @@ pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: crate::core::wo
 fn visit_ended(
     app: &mut App,
     cmds: &mut Commands,
-    path: &std::path::Path,
+    path: &Path,
     (interactions, edited): (u32, bool),
 ) {
-    let rel = crate::core::app::info::rel(app, path);
+    let rel = info::rel(app, path);
     // The text of the document as the model has it: the file has it, or gets it with a
     // write that waits. A document that is gone, as after a delete, keeps no visit.
     let Some(text) = app.docs.body_of(path).map(str::to_string) else {
@@ -345,14 +341,12 @@ fn visit_ended(
         text,
         at: app.now.local,
     });
-    crate::core::app::cmd::save_state(app, cmds);
+    cmd::save_state(app, cmds);
     mark_tree(app, cmds);
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(
-            crate::core::recaps::Msg::Stir,
-        )),
+        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Stir)),
     );
 }
 

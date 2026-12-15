@@ -1,4 +1,4 @@
-use super::*;
+use super::Editor;
 
 fn typed(text: &str, width: usize) -> Editor {
     let mut e = Editor::new(text);

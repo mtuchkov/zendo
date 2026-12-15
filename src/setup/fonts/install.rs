@@ -1,8 +1,9 @@
 //! `zendo setup fonts`: download the files of each font, check them, and write them in the font
 //! folder of the user (FONT-1 to FONT-4, FONT-7 to FONT-11).
-use super::*;
+use super::{Font, Net, Origin, Part, Path, PathBuf, Zip, names_in, on_machine};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::fs;
 
 /// What happened to one font.
 #[derive(Debug, PartialEq, Eq)]
@@ -61,10 +62,10 @@ fn checked<'a>(p: &Part<'a>, bytes: Vec<u8>) -> Result<(&'a str, Vec<u8>), Strin
 
 /// Write the files: each first under a temporary name, so that no half file stays.
 fn write_all(dir: &Path, files: &[(&str, Vec<u8>)]) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     files.iter().try_for_each(|(name, bytes)| {
         let (part, file) = (dir.join(format!(".{name}.part")), dir.join(name));
-        std::fs::write(&part, bytes).and_then(|()| std::fs::rename(&part, &file)).map_err(|e| format!("{}: {e}", file.display()))
+        fs::write(&part, bytes).and_then(|()| fs::rename(&part, &file)).map_err(|e| format!("{}: {e}", file.display()))
     })
 }
 

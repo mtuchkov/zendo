@@ -3,6 +3,8 @@
 //! counts on `main` and in a pull request to `main`, where `cargo test` runs for each push.
 
 use std::path::Path;
+use std::{env, fs, process};
+use zendo::runtime::test_folder;
 
 /// The check counts: the base of the pull request is `main`, the pushed branch is `main`, or
 /// the checkout is on `main`.
@@ -12,7 +14,7 @@ fn for_main(base: Option<&str>, pushed: Option<&str>, branch: Option<&str>) -> b
 
 /// The files of the handoffs folder `dir`, without the file that keeps the folder in git.
 fn handoffs(dir: &Path) -> Vec<String> {
-    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let entries = fs::read_dir(dir).into_iter().flatten().flatten();
     let mut names: Vec<String> = entries.map(|entry| entry.file_name().to_string_lossy().into_owned()).filter(|name| name != ".gitkeep").collect();
     names.sort();
     names
@@ -20,7 +22,7 @@ fn handoffs(dir: &Path) -> Vec<String> {
 
 /// The branch of the checkout, as git names it; a detached head has none.
 fn branch_of(root: &Path) -> Option<String> {
-    let out = std::process::Command::new("git").arg("-C").arg(root).args(["rev-parse", "--abbrev-ref", "HEAD"]).output().ok()?;
+    let out = process::Command::new("git").arg("-C").arg(root).args(["rev-parse", "--abbrev-ref", "HEAD"]).output().ok()?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|name| out.status.success() && !name.is_empty() && name != "HEAD")
 }
 
@@ -36,21 +38,21 @@ fn the_check_counts_for_main_and_for_a_pull_request_to_main() {
 
 #[test]
 fn a_folder_with_only_its_keep_file_has_no_handoff() {
-    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-handoffs-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-handoffs-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
     assert!(handoffs(&dir).is_empty(), "no folder: no handoff");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(".gitkeep"), "").unwrap();
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(".gitkeep"), "").unwrap();
     assert!(handoffs(&dir).is_empty());
-    std::fs::write(dir.join("work.md"), "# Handoff\n").unwrap();
+    fs::write(dir.join("work.md"), "# Handoff\n").unwrap();
     assert_eq!(handoffs(&dir), ["work.md"]);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn main_has_no_handoff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let (base, pushed) = (std::env::var("GITHUB_BASE_REF").ok(), std::env::var("GITHUB_REF").ok());
+    let (base, pushed) = (env::var("GITHUB_BASE_REF").ok(), env::var("GITHUB_REF").ok());
     if !for_main(base.as_deref(), pushed.as_deref(), branch_of(root).as_deref()) {
         return;
     }

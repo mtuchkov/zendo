@@ -1,6 +1,6 @@
 //! The progress of a server: its title and its percentage while it reads the code (part of NAV-4).
 
-use super::*;
+use super::{Progress, Works};
 use serde_json::json;
 
 fn step(token: serde_json::Value, value: serde_json::Value) -> serde_json::Value {

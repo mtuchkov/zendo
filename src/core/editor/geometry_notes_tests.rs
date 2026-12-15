@@ -1,10 +1,11 @@
 //! The annotations of the document of the read view (DOC-19, DOC-20).
 use super::super::{Change, Document};
-use super::*;
+use super::Annotation;
 use crate::text::ink::{Ink, Row};
+use crate::text::markdown;
 
 fn read(text: &str, key: u64) -> Change {
-    let src = text.lines().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
+    let src = text.lines().map(|l| (l.to_string(), markdown::Mark::None)).collect();
     Change { key, path: "/r/src/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None }
 }
 

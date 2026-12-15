@@ -2,6 +2,7 @@
 //! name. Every field has the same keys, from `[textbox]` of the keymap (TEXT-1, TEXT-2, TEXT-11).
 use super::editor::{Editor, char_width};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::ops::Deref;
 
 /// A one-line text: the editor with one line.
 #[derive(Clone, Debug)]
@@ -41,7 +42,7 @@ impl PartialEq for Field {
 impl Eq for Field {}
 
 /// A field reads as its text: `field.trim()`, `field.starts_with('?')`.
-impl std::ops::Deref for Field {
+impl Deref for Field {
     type Target = str;
     fn deref(&self) -> &str {
         self.text()

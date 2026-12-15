@@ -3,6 +3,8 @@
 
 use super::entry::Language;
 use std::path::Path;
+use std::mem;
+use std::ffi::OsStr;
 
 /// The folders of git and of the worktrees of zendo: each worktree is a checkout of its own.
 const SKIPPED: [&str; 2] = [".git", ".worktrees"];
@@ -53,7 +55,7 @@ fn look<'a>(root: &Path, bound: Bound, left: &mut Vec<&'a Language>, found: &mut
         .git_global(true)
         .require_git(false)
         .max_depth(Some(bound.depth))
-        .sort_by_file_name(std::ffi::OsStr::cmp)
+        .sort_by_file_name(OsStr::cmp)
         .filter_entry(move |e| !skipped(e))
         .build();
     let files = walk.take(bound.entries).flatten().filter(|e| e.file_type().is_some_and(|t| t.is_file()));
@@ -61,7 +63,7 @@ fn look<'a>(root: &Path, bound: Bound, left: &mut Vec<&'a Language>, found: &mut
     for e in files {
         let name = e.file_name().to_string_lossy();
         let hit = |l: &&Language| names.iter().any(|(lang, n)| *lang == l.name && n.matches(&name));
-        let (here, rest): (Vec<&Language>, Vec<&Language>) = std::mem::take(left).into_iter().partition(hit);
+        let (here, rest): (Vec<&Language>, Vec<&Language>) = mem::take(left).into_iter().partition(hit);
         found.extend(here);
         *left = rest;
         if left.is_empty() {

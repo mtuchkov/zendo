@@ -1,5 +1,10 @@
 //! Git for the notes repo: no prompts, a time limit, pull and push.
-use super::*;
+use super::{Command, Duration, Instant, OsStr, Path, Stdio};
+use crate::atomic;
+use std::{env, thread};
+use std::io::{Read, Write};
+use std::thread::JoinHandle;
+use std::time::SystemTime;
 
 pub fn is_work_tree(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--is-inside-work-tree"], Duration::from_secs(5)).is_ok_and(|o| o == "true")
@@ -25,7 +30,7 @@ pub(super) fn fed<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8
 
 /// As `fed`, with the environment variables `env` for git: an index of its own, for example.
 pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, env: &[(&str, &OsStr)], limit: Duration) -> Result<Vec<u8>, String> {
-    let started = std::time::SystemTime::now();
+    let started = SystemTime::now();
     let name = command(args);
     // Only a git of zendo that takes the lock of the index, which no lock holds now, may leave a
     // lock that zendo removes (`killed.rs`, B4B-201).
@@ -36,14 +41,14 @@ pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
         .args(args)
         .envs(env.iter().copied())
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_SSH_COMMAND", std::env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| "ssh -o BatchMode=yes -o ConnectTimeout=5".into()))
+        .env("GIT_SSH_COMMAND", env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| "ssh -o BatchMode=yes -o ConnectTimeout=5".into()))
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("git: {e}"))?;
     if let (Some(bytes), Some(mut pipe)) = (input, child.stdin.take()) {
-        std::thread::spawn(move || std::io::Write::write_all(&mut pipe, &bytes));
+        thread::spawn(move || Write::write_all(&mut pipe, &bytes));
     }
     let (stdout, stderr) = (drain(child.stdout.take()), drain(child.stderr.take()));
     let end = Instant::now() + limit;
@@ -58,11 +63,11 @@ pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
                 }
                 return Err(format!("git {name} took more than {} s", limit.as_secs()));
             }
-            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            Ok(None) => thread::sleep(Duration::from_millis(10)),
             Err(e) => return Err(e.to_string()),
         }
     };
-    let bytes = |h: std::thread::JoinHandle<Vec<u8>>| h.join().unwrap_or_default();
+    let bytes = |h: JoinHandle<Vec<u8>>| h.join().unwrap_or_default();
     if status.success() {
         return Ok(bytes(stdout));
     }
@@ -80,8 +85,8 @@ fn command<S: AsRef<OsStr>>(args: &[S]) -> String {
 }
 
 /// A thread that reads `pipe` to its end.
-fn drain(pipe: Option<impl std::io::Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
-    std::thread::spawn(move || {
+fn drain(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
         let mut buf = Vec::new();
         if let Some(mut p) = pipe {
             let _ = p.read_to_end(&mut buf);
@@ -129,7 +134,7 @@ impl State {
 
 /// Pull, then push, with the lock files of zendo of the user (`atomic::user_locks`).
 pub fn pull_push(repo: &Path) -> State {
-    pull_push_in(repo, &crate::atomic::user_locks())
+    pull_push_in(repo, &atomic::user_locks())
 }
 
 /// Pull, then push. Zendo lands what the pull brought in the notes under the lock files

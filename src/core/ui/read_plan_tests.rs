@@ -1,5 +1,9 @@
 //! The key of the rows of the read view in the model (DOC-2).
-use super::*;
+use super::{App, Note, read_key};
+use crate::core::app::info;
+use crate::core::app::new::tests;
+use crate::core::{docs, editor, work};
+use crate::setup::state::Recap;
 
 fn note(body: &str) -> Note {
     Note::new(
@@ -15,11 +19,11 @@ fn note(body: &str) -> Note {
 // the length: a task that is checked, a recap with another word of the same length.
 #[test]
 fn each_change_of_the_text_or_the_head_gives_another_key() {
-    let mut app = crate::core::app::new::tests::app();
+    let mut app = tests::app();
     let (open, done) = (note("# A\n\n- [ ] tea\n"), note("# A\n\n- [x] tea\n"));
-    let key = |app: &App, n: &Note| read_key(app, crate::core::editor::Pass::Front, n, 60).0;
+    let key = |app: &App, n: &Note| read_key(app, editor::Pass::Front, n, 60).0;
     assert_ne!(key(&app, &open), key(&app, &done), "a checked task");
-    let recap = |text: &str| crate::setup::state::Recap {
+    let recap = |text: &str| Recap {
         text: text.into(),
         of_hash: String::new(),
         of_text: String::new(),
@@ -27,11 +31,11 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
         auto: true,
     };
     app.state.show_recap = true;
-    let rel = crate::core::app::info::rel(&app, &open.path);
+    let rel = info::rel(&app, &open.path);
     // The model lays the rows of each recap before a fit takes the head (S81-121).
     let lay = |app: &mut App, text: &str| {
         drop(app.docs.update(
-            crate::core::docs::Msg::Work(crate::core::work::Msg::LayRecap {
+            docs::Msg::Work(work::Msg::LayRecap {
                 text: text.into(),
                 width: 60,
             }),

@@ -1,6 +1,8 @@
 //! Color themes. Each theme has the same named slots as the design canvas.
 
 use ratatui::style::Color;
+use std::f32::consts::TAU;
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Theme {
@@ -222,12 +224,12 @@ pub fn index_of(name: &str) -> usize {
 }
 
 /// The period of a blinking button: from its color to the accent and back (ATTN-3).
-pub const PULSE: std::time::Duration = std::time::Duration::from_secs(2);
+pub const PULSE: Duration = Duration::from_secs(2);
 
 /// The pulse of a blinking button `t` after it started: 0, then 1 after half the period, then 0
 /// again; smooth at both ends (ATTN-3).
-pub fn pulse(t: std::time::Duration) -> f32 {
-    let x = t.as_secs_f32() / PULSE.as_secs_f32() * std::f32::consts::TAU;
+pub fn pulse(t: Duration) -> f32 {
+    let x = t.as_secs_f32() / PULSE.as_secs_f32() * TAU;
     (1.0 - x.cos()) / 2.0
 }
 

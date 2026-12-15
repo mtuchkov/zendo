@@ -8,6 +8,7 @@ use super::{Column, Geometry};
 use crate::text::markdown::{Kept, Remade};
 use std::ops::Range;
 use std::rc::Rc;
+use std::iter;
 
 /// The geometry of the blocks `kept` under the head rows `head`, with the key `key`, after the
 /// geometry `base` of before. `before` is the key of the rows of before when the change rendered a
@@ -41,8 +42,8 @@ fn reheaded(base: Rc<Geometry>, head: &[String]) -> Rc<Geometry> {
     let mut g = Rc::try_unwrap(base).unwrap_or_else(|b| (*b).clone());
     let (old, now) = (g.head, head.len());
     g.text.splice(0..old, head.iter().cloned());
-    g.code.splice(0..old, std::iter::repeat_n(false, now));
-    g.note.splice(0..old, std::iter::repeat_n(false, now));
+    g.code.splice(0..old, iter::repeat_n(false, now));
+    g.note.splice(0..old, iter::repeat_n(false, now));
     g.rows.iter_mut().for_each(|r| *r = *r - old + now);
     g.head = now;
     Rc::new(g)
@@ -53,8 +54,8 @@ fn whole(kept: &Kept, head: &[String]) -> Rows {
     let (first, all) = (head.len(), 0..kept.block_count());
     let text = head.iter().chain(kept.text_rows()).cloned().collect();
     let rows = kept.rows_in(all.clone()).map(|r| r + first).collect();
-    let code = std::iter::repeat_n(false, first).chain(kept.code_rows_in(all.clone())).collect();
-    let note = std::iter::repeat_n(false, first).chain(kept.note_rows_in(all)).collect();
+    let code = iter::repeat_n(false, first).chain(kept.code_rows_in(all.clone())).collect();
+    let note = iter::repeat_n(false, first).chain(kept.note_rows_in(all)).collect();
     (text, rows, code, note)
 }
 

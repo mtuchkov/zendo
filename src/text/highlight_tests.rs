@@ -1,4 +1,4 @@
-use super::*;
+use super::{Kind, file_pieces, pieces};
 
 fn kinds(lang: &str, code: &str) -> Vec<(Kind, String)> {
     let lines: Vec<String> = code.lines().map(str::to_string).collect();

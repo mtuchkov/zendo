@@ -9,6 +9,18 @@ use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use crate::mcp;
+use crate::setup::exe;
+use rustix::io::fcntl_dupfd_cloexec;
+use std::{fs, io as std_io};
+use std::collections::BTreeMap;
+use std::os::fd::BorrowedFd;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::sync::Notify;
+#[cfg(test)]
+use std::sync::Weak;
+#[cfg(test)]
+use std::sync::atomic::AtomicUsize;
 
 /// Lines of the screen kept after they scroll off it.
 const SCROLLBACK: usize = 2000;
@@ -53,12 +65,12 @@ pub struct Cli {
     state_file: Option<PathBuf>,
     started: Instant,
     /// Text waits for the prompt: the thread of the terminal tells when it is ready.
-    wants: Arc<std::sync::atomic::AtomicBool>,
+    wants: Arc<AtomicBool>,
     /// The model watches the screen: only then does output wake the loop (SUB-2).
-    watched: Arc<std::sync::atomic::AtomicBool>,
+    watched: Arc<AtomicBool>,
     /// The looks of the thread of the looks that ended: a test counts them.
     #[cfg(test)]
-    looks: Arc<std::sync::atomic::AtomicUsize>,
+    looks: Arc<AtomicUsize>,
 }
 
 fn pty_size((rows, cols): (u16, u16)) -> PtySize {
@@ -74,12 +86,12 @@ impl Cli {
     /// `env` (ENV-1). Claude Code gets the hooks, and Codex when its config trusts them; a tool
     /// without them has its state from the activity of its terminal (CODEXCLI-2, CODEXCLI-3,
     /// CODEXCLI-5).
-    pub fn spawn((cmd, env): (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, (cwd, dir): (&Path, &Path), (n, zid): (usize, usize), size: (u16, u16), wakes: (Arc<tokio::sync::Notify>, Tell)) -> std::io::Result<Cli> {
-        std::fs::create_dir_all(dir)?;
+    pub fn spawn((cmd, env): (&Command, &BTreeMap<String, String>), resume: Resume, (cwd, dir): (&Path, &Path), (n, zid): (usize, usize), size: (u16, u16), wakes: (Arc<Notify>, Tell)) -> std_io::Result<Cli> {
+        fs::create_dir_all(dir)?;
         let state_file = dir.join(format!("{}.state", n + 1));
-        let _ = std::fs::remove_file(&state_file);
+        let _ = fs::remove_file(&state_file);
         let messages = dir.join(format!("{}.messages", n + 1));
-        let _ = std::fs::remove_file(&messages);
+        let _ = fs::remove_file(&messages);
         let mut b = CommandBuilder::new(&cmd.program);
         env.iter().for_each(|(k, v)| b.env(k, v));
         if cmd.claude {
@@ -106,7 +118,7 @@ impl Cli {
     /// Start the shell `program` of a terminal in `cwd`, with the variables of the agents `env`
     /// (ENV-1) and with `home` as the home directory if it is given (TERM-12). The shell starts as it
     /// is: zendo gives it no startup file and no variable for its startup files (TERM-77).
-    pub fn spawn_shell((program, env): (&str, &std::collections::BTreeMap<String, String>), cwd: &Path, home: Option<&Path>, size: (u16, u16), wakes: (Arc<tokio::sync::Notify>, Tell)) -> std::io::Result<Cli> {
+    pub fn spawn_shell((program, env): (&str, &BTreeMap<String, String>), cwd: &Path, home: Option<&Path>, size: (u16, u16), wakes: (Arc<Notify>, Tell)) -> std_io::Result<Cli> {
         let mut b = CommandBuilder::new(program);
         agent_env_for_shell(&mut b, env);
         for_terminal(&mut b, cwd, home);
@@ -115,8 +127,8 @@ impl Cli {
 
     /// Start the program of `b` in a terminal of `size`: a session with `hooks`, a shell with
     /// none. Its threads wake the loop with `notify` for its screen, and tell its changes to `tell`.
-    fn start(b: CommandBuilder, size: (u16, u16), (notify, tell): (Arc<tokio::sync::Notify>, Tell), hooks: Option<Hooks>) -> std::io::Result<Cli> {
-        let err = |e: anyhow::Error| std::io::Error::other(e.to_string());
+    fn start(b: CommandBuilder, size: (u16, u16), (notify, tell): (Arc<Notify>, Tell), hooks: Option<Hooks>) -> std_io::Result<Cli> {
+        let err = |e: anyhow::Error| std_io::Error::other(e.to_string());
         let pair = portable_pty::native_pty_system().openpty(pty_size(size)).map_err(err)?;
         let child = pair.slave.spawn_command(b).map_err(err)?;
         drop(pair.slave);
@@ -139,12 +151,12 @@ impl Cli {
 
     /// Text waits for the prompt, or no more: the thread of the terminal tells when it is ready.
     pub fn want_ready(&self, on: bool) {
-        self.wants.store(on, std::sync::atomic::Ordering::SeqCst);
+        self.wants.store(on, Ordering::SeqCst);
     }
 
     /// The model watches the screen of this program, or no more.
     pub fn watch(&self, on: bool) {
-        self.watched.store(on, std::sync::atomic::Ordering::Relaxed);
+        self.watched.store(on, Ordering::Relaxed);
     }
 
     pub fn pid(&self) -> Option<u32> {
@@ -195,10 +207,10 @@ impl Cli {
         let foreground = self.master.process_group_leader();
         // A copy of the master: the end of the exit reads the foreground of the terminal again.
         // SAFETY: `self.master` owns the file and keeps it open during this call.
-        let master = self.master.as_raw_fd().and_then(|raw| rustix::io::fcntl_dupfd_cloexec(unsafe { std::os::fd::BorrowedFd::borrow_raw(raw) }, 0).ok());
+        let master = self.master.as_raw_fd().and_then(|raw| fcntl_dupfd_cloexec(unsafe { BorrowedFd::borrow_raw(raw) }, 0).ok());
         let _ = self.threads.stop.send(());
         if let Some(state) = &self.state_file {
-            let _ = std::fs::remove_file(state);
+            let _ = fs::remove_file(state);
         }
         super::stops::Stopped { pid: self.pid, master, foreground, reaped: Arc::clone(&self.threads.reaped) }
     }
@@ -214,14 +226,14 @@ impl Cli {
 
 /// The options and the variables of Claude Code: the MCP server of this zendo session (SESSIONS-21),
 /// and the hooks that report the state and the messages (CLIMSG-2).
-fn claude_options(b: &mut CommandBuilder, dir: &Path, (n, zid): (usize, usize), state_file: &Path, messages: &Path) -> std::io::Result<()> {
+fn claude_options(b: &mut CommandBuilder, dir: &Path, (n, zid): (usize, usize), state_file: &Path, messages: &Path) -> std_io::Result<()> {
     let settings = dir.join("hooks.json");
-    std::fs::write(&settings, hooks::settings())?;
+    fs::write(&settings, hooks::settings())?;
     // `--mcp-config` takes several files, so the option `--settings` must follow it, not a prompt.
-    if let Some(exe) = crate::setup::exe::exe() {
+    if let Some(exe) = exe::exe() {
         let mcp = dir.join(format!("{}.mcp.json", n + 1));
         // The server of the zendo session of the slot, the same as in the chat (SESSIONS-21).
-        std::fs::write(&mcp, crate::mcp::config_json(&exe, zid))?;
+        fs::write(&mcp, mcp::config_json(&exe, zid))?;
         b.arg("--mcp-config");
         b.arg(&mcp);
     }
@@ -236,21 +248,21 @@ impl Cli {
     /// The flag of the threads of the terminal: each thread and the `Cli` hold it, so its count
     /// tells which of them are there still (S81-48).
     #[cfg(test)]
-    pub(super) fn threads(&self) -> std::sync::Weak<std::sync::atomic::AtomicBool> {
+    pub(super) fn threads(&self) -> Weak<AtomicBool> {
         Arc::downgrade(&self.threads.alive)
     }
 
     /// The looks at the terminal that ended so far, with their changes sent.
     #[cfg(test)]
     pub(super) fn looks(&self) -> usize {
-        self.looks.load(std::sync::atomic::Ordering::SeqCst)
+        self.looks.load(Ordering::SeqCst)
     }
 }
 
 /// The threads of the terminal end with it, also while its program runs on (S81-37).
 impl Drop for Cli {
     fn drop(&mut self) {
-        self.threads.alive.store(false, std::sync::atomic::Ordering::SeqCst);
+        self.threads.alive.store(false, Ordering::SeqCst);
     }
 }
 

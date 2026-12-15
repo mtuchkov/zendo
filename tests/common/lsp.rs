@@ -1,8 +1,16 @@
 //! A repository of a test with the mock language server (ADR 0037): the mock, named
 //! `rust-analyzer` by a link, its script and its log, and the config that names it in `[lsp.rust]`.
-use super::*;
+use super::{
+    App, Config, KeyModifiers, Path, PathBuf, Terminal, TestBackend, config, draw, make_repo, until,
+};
+use crate::common::waits::wait_for_async;
 use serde_json::{Value, json};
+use std::fs as std_fs;
+use std::os::unix::fs as unix_fs;
+use zendo::core::app::{Focus, cursor_map, fit, info, lsp};
 use zendo::core::lsp::State;
+use zendo::core::{app, editor, ui};
+use zendo::runtime::test_folder;
 
 /// The folder of a test: the repository `repo` with `Cargo.toml` and `src/main.rs`, and the mock
 /// server `bin/rust-analyzer` with the script `script`, whose log is `log`.
@@ -13,20 +21,20 @@ pub struct Mock {
 
 impl Mock {
     pub fn new(name: &str, script: Value) -> Mock {
-        let dir = zendo::runtime::test_folder::temp(&format!("zendo-lsp-ui-{name}"));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = test_folder::temp(&format!("zendo-lsp-ui-{name}"));
+        let _ = std_fs::remove_dir_all(&dir);
         let root = dir.join("repo");
         make_repo(&root);
         checkout_files(&root);
-        std::fs::create_dir_all(dir.join("bin")).unwrap();
-        std::os::unix::fs::symlink(
+        std_fs::create_dir_all(dir.join("bin")).unwrap();
+        unix_fs::symlink(
             env!("CARGO_BIN_EXE_zendo-mock-lsp"),
             dir.join("bin/rust-analyzer"),
         )
         .unwrap();
         let mut script = script;
         script["log"] = json!(dir.join("log"));
-        std::fs::write(dir.join("script.json"), script.to_string()).unwrap();
+        std_fs::write(dir.join("script.json"), script.to_string()).unwrap();
         Mock { dir, root }
     }
 
@@ -51,7 +59,7 @@ impl Mock {
     /// The config of the run with the text `text` after `music = false`.
     pub fn config_with(&self, text: &str) -> Config {
         let cfg = config(&self.root);
-        std::fs::write(&cfg.user_config, format!("music = false\n\n{text}")).unwrap();
+        std_fs::write(&cfg.user_config, format!("music = false\n\n{text}")).unwrap();
         cfg
     }
 
@@ -60,7 +68,7 @@ impl Mock {
     }
 
     pub fn log(&self) -> Vec<Value> {
-        let text = std::fs::read_to_string(self.dir.join("log")).unwrap_or_default();
+        let text = std_fs::read_to_string(self.dir.join("log")).unwrap_or_default();
         text.lines()
             .filter_map(|l| serde_json::from_str(l).ok())
             .collect()
@@ -86,9 +94,9 @@ impl Mock {
 
 /// `Cargo.toml` and `src/main.rs` in the checkout `root`.
 pub fn checkout_files(root: &Path) {
-    std::fs::create_dir_all(root.join("src")).unwrap();
-    std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
-    std::fs::write(root.join("src/main.rs"), "fn main() {\n    let x = 1;\n}\n").unwrap();
+    std_fs::create_dir_all(root.join("src")).unwrap();
+    std_fs::write(root.join("Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+    std_fs::write(root.join("src/main.rs"), "fn main() {\n    let x = 1;\n}\n").unwrap();
 }
 
 pub fn uri(path: &Path) -> Value {
@@ -102,7 +110,7 @@ pub fn location(root: &Path, file: &str, line: u32, character: u32) -> Value {
 
 /// The state of the server of `language` in `checkout`.
 pub fn server(a: &App, checkout: &Path, language: &str) -> State {
-    zendo::core::app::lsp::state(a, checkout, language).clone()
+    lsp::state(a, checkout, language).clone()
 }
 
 pub fn rust(a: &App, checkout: &Path) -> State {
@@ -110,7 +118,7 @@ pub fn rust(a: &App, checkout: &Path) -> State {
 }
 
 /// The row of tabs of a frame at `at`, 120 by 30.
-pub fn tab_row(a: &mut App, at: zendo::core::app::At) -> String {
+pub fn tab_row(a: &mut App, at: app::At) -> String {
     let mut term = Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw_at(f, at)).unwrap();
     let buf = term.backend().buffer().clone();
@@ -158,11 +166,11 @@ pub fn current(a: &App, root: &Path) -> String {
 /// The source line and char, from 0, of the read cursor.
 pub fn read_cursor(a: &mut App) -> (usize, usize) {
     draw(a, 120, 30);
-    let pass = zendo::core::editor::Pass::Front;
-    let note = zendo::core::app::info::note(a).expect("a document shows");
-    let src = zendo::core::ui::doc_lines(a, pass, note);
-    let shown = zendo::core::app::fit::shown(a, pass);
-    zendo::core::app::cursor_map::shown_to_source_in(
+    let pass = editor::Pass::Front;
+    let note = info::note(a).expect("a document shows");
+    let src = ui::doc_lines(a, pass, note);
+    let shown = fit::shown(a, pass);
+    cursor_map::shown_to_source_in(
         &shown.text,
         &shown.rows,
         (&shown.code, &shown.note),
@@ -184,9 +192,9 @@ pub fn mock(name: &str, answers: impl Fn(&Path) -> Vec<(&'static str, Value)>) -
     let p = Mock::new(name, json!({}));
     let fixed: Vec<Value> = answers(&p.root).into_iter().map(|(method, result)| json!({"method": method, "file": "src/main.rs", "line": NAME.0, "character": NAME.1 + 2, "result": result})).collect();
     let script = json!({"answers": fixed, "log": p.dir.join("log")});
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
-    std::fs::write(p.root.join("src/store.rs"), STORE).unwrap();
+    std_fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    std_fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
+    std_fs::write(p.root.join("src/store.rs"), STORE).unwrap();
     p
 }
 
@@ -204,7 +212,7 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
     })
     .await;
     a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     a.tick();
     a
 }

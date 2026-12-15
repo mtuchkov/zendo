@@ -1,10 +1,12 @@
 //! The names of the agent sessions, joined with the app: the parent of the names component
 //! (`crate::core::names`) asks the agent or its API, and keeps the names in the state of the
 //! repository (COMP-7, NAMES-3).
-use super::*;
+use super::{App, Cmd, Instant, RECAP_PREFIX, RecapJob, title};
 use crate::agent::api::Question;
-use crate::core::app::{SESSIONS, session_key};
+use crate::core::app::{Commands, LinkMsg, SESSIONS, cmd, conflict, events, session_key};
 use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
+use crate::core::titles::TitleJob;
+use crate::core::{agent, app, images, jobs, transcript};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
 pub fn session_name(app: &App, n: usize) -> Option<String> {
@@ -13,7 +15,7 @@ pub fn session_name(app: &App, n: usize) -> Option<String> {
 
 /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
 /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
-pub(crate) fn api_tick(app: &mut App, cmds: &mut crate::core::app::Commands) {
+pub(crate) fn api_tick(app: &mut App, cmds: &mut Commands) {
     if app.agent.link().api().is_some() && !title::title_tick(app, cmds) {
         name_tick(app, cmds);
     }
@@ -23,41 +25,35 @@ pub(crate) fn api_tick(app: &mut App, cmds: &mut crate::core::app::Commands) {
 /// (NAMES-19).
 pub(crate) fn api_answer(
     app: &mut App,
-    cmds: &mut crate::core::app::Commands,
+    cmds: &mut Commands,
     question: Question,
     answer: Result<String, String>,
 ) {
     if let Question::Lost(ticket) = question {
-        return crate::core::app::conflict::explained(app, cmds, ticket, answer);
+        return conflict::explained(app, cmds, ticket, answer);
     }
     let (text, error) = match answer {
         Ok(text) => (text, None),
         Err(e) => (String::new(), Some(e)),
     };
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Answered {
+        agent::Msg::Link(LinkMsg::Answered {
             question: question.clone(),
             error,
         }),
     );
     match question {
         Question::Name { n, id } => named(app, cmds, n, id, &text),
-        Question::Image(path) => crate::core::app::events::agent_msg(
+        Question::Image(path) => events::agent_msg(
             app,
             cmds,
-            crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Images(
-                crate::core::images::Msg::Answer { path, answer: text },
-            )),
+            agent::Msg::Link(LinkMsg::Images(images::Msg::Answer { path, answer: text })),
         ),
-        Question::Title { opened, old } => title::titled(
-            app,
-            cmds,
-            crate::core::titles::TitleJob { opened, old },
-            &text,
-            None,
-        ),
+        Question::Title { opened, old } => {
+            title::titled(app, cmds, TitleJob { opened, old }, &text, None)
+        }
         Question::Keys(_) | Question::Lost(_) => {}
     }
 }
@@ -67,7 +63,7 @@ pub(crate) fn api_answer(
 /// NAMES-7). The agent session continues the new session ID afterwards.
 pub(crate) fn claude_session_started(
     app: &mut App,
-    cmds: &mut crate::core::app::Commands,
+    cmds: &mut Commands,
     n: usize,
     id: String,
     clear: bool,
@@ -85,15 +81,11 @@ pub(crate) fn claude_session_started(
     }
     app.state
         .set_session(&app.cfg.threads_key(), &key, id.clone());
-    crate::core::app::cmd::save_state(app, cmds);
-    crate::core::app::events::agent_msg(
+    cmd::save_state(app, cmds);
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Started {
-            key,
-            id,
-            clear,
-        }),
+        agent::Msg::Transcript(transcript::Msg::Started { key, id, clear }),
     );
 }
 
@@ -111,11 +103,7 @@ fn taken_names(app: &App, n: usize) -> Vec<String> {
 }
 
 /// What the names tell the root: ask for a name, or keep it (COMP-3). True when it asked.
-pub(crate) fn names_said(
-    app: &mut App,
-    cmds: &mut crate::core::app::Commands,
-    out: NamesOut,
-) -> bool {
+pub(crate) fn names_said(app: &mut App, cmds: &mut Commands, out: NamesOut) -> bool {
     match out {
         NamesOut::Ask { n, id } => {
             ask_name(app, cmds, n, id);
@@ -123,7 +111,7 @@ pub(crate) fn names_said(
         }
         NamesOut::Named { id, name } => {
             app.state.names.insert(id, name);
-            crate::core::app::cmd::save_state(app, cmds);
+            cmd::save_state(app, cmds);
             false
         }
     }
@@ -147,7 +135,7 @@ pub(crate) fn name_at(app: &App) -> Option<Instant> {
 
 /// Ask for the name of the first agent session that is due: it has none, and its conversation
 /// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
-pub(super) fn name_tick(app: &mut App, cmds: &mut crate::core::app::Commands) -> bool {
+pub(super) fn name_tick(app: &mut App, cmds: &mut Commands) -> bool {
     if app.agent.link().api_pending() || app.agent.link().naming_off() {
         return false;
     }
@@ -171,12 +159,12 @@ pub(super) fn name_tick(app: &mut App, cmds: &mut crate::core::app::Commands) ->
         .collect();
     checks
         .into_iter()
-        .any(|msg| crate::core::app::agent_step(app, cmds, crate::core::agent::Msg::Names(msg)))
+        .any(|msg| app::agent_step(app, cmds, agent::Msg::Names(msg)))
 }
 
 /// Ask for the name of agent session `n` now: through the API of the agent, else in a throwaway
 /// session (NAMES-15, NAMES-16).
-fn ask_name(app: &mut App, cmds: &mut crate::core::app::Commands, n: usize, id: String) {
+fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     let Some(t) = app.agent.threads().get(&session_key(n)) else {
         return;
     };
@@ -185,39 +173,39 @@ fn ask_name(app: &mut App, cmds: &mut crate::core::app::Commands, n: usize, id: 
         .replace("{{TAKEN}}", &taken_names(app, n).join(", "))
         .replace("{{MESSAGES}}", &messages);
     if app.agent.link().api().is_some() {
-        return crate::core::app::events::agent_msg(
+        return events::agent_msg(
             app,
             cmds,
-            crate::core::agent::Msg::Link(crate::core::app::LinkMsg::AskApi {
+            agent::Msg::Link(LinkMsg::AskApi {
                 question: Question::Name { n, id },
                 prompt,
                 image: None,
             }),
         );
     }
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob {
+        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
             name: Some((n, id)),
             ..RecapJob::default()
         }))),
     );
     let key = format!("{RECAP_PREFIX}name {}", n + 1);
     if let Some(model) = app.agent.link().name_model() {
-        crate::core::app::events::agent_msg(
+        events::agent_msg(
             app,
             cmds,
-            crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Model {
+            agent::Msg::Link(LinkMsg::Send(Cmd::Model {
                 key: key.clone(),
                 model,
             })),
         );
     }
-    crate::core::app::events::agent_msg(
+    events::agent_msg(
         app,
         cmds,
-        crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt {
+        agent::Msg::Link(LinkMsg::Send(Cmd::Prompt {
             key,
             known: None,
             text: prompt,
@@ -229,13 +217,7 @@ fn ask_name(app: &mut App, cmds: &mut crate::core::app::Commands, n: usize, id: 
 
 /// The answer for the name of agent session `n`: its first free word names the session, while
 /// its Claude session is still `id` and has no name yet (NAMES-2, NAMES-10, NAMES-17).
-pub(super) fn named(
-    app: &mut App,
-    cmds: &mut crate::core::app::Commands,
-    n: usize,
-    id: String,
-    answer: &str,
-) {
+pub(super) fn named(app: &mut App, cmds: &mut Commands, n: usize, id: String, answer: &str) {
     let open = claude_session(app, n).as_ref() == Some(&id) && !app.state.names.contains_key(&id);
     let msg = NamesMsg::Answer {
         id,
@@ -243,5 +225,5 @@ pub(super) fn named(
         taken: taken_names(app, n),
         answer: answer.to_string(),
     };
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Names(msg));
+    events::agent_msg(app, cmds, agent::Msg::Names(msg));
 }

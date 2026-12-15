@@ -1,5 +1,5 @@
 //! The threads without an app (ADR 0008).
-use super::*;
+use super::Threads;
 use std::time::Instant;
 
 // ADR 0008: a thread comes with its first use, and keeps its items under a new key.

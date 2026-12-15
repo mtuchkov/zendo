@@ -1,7 +1,8 @@
 //! The rows after the items with no theme, and what fills their places at the draw (MODEL-7,
 //! VIEW-8, KEYMAP-11).
-use super::*;
+use super::{Duration, Instant, Place, Thread, fill, queue, session, status};
 use crate::core::shared::Outgoing;
+use crate::session as crate_session;
 
 fn at(t0: Instant, ms: u64) -> Option<Instant> {
     Some(t0 + Duration::from_millis(ms))
@@ -34,7 +35,7 @@ fn a_place_of_a_key_shows_the_key_of_the_keymap() {
     let key = |action: &str| (action == "handoff").then(|| "ctrl-o".to_string());
     assert_eq!(fill(Place::Key("handoff"), None, key), "ctrl-o");
     assert_eq!(fill(Place::Key("other"), None, key), "");
-    let row = session("claude", crate::session::State::Idle, None, Some("handoff")).with_places(|p| fill(p, None, key));
+    let row = session("claude", crate_session::State::Idle, None, Some("handoff")).with_places(|p| fill(p, None, key));
     assert_eq!(row.text, "claude is idle · ctrl-o shows it");
 }
 

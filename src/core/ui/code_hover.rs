@@ -2,8 +2,9 @@
 //! it where the room below is too small; at most as wide as the text column and half as high as the
 //! note pane; its rows, which the model lays with no theme, in the colors of the theme (NAV-11,
 //! NAV-13, NAV-17). Its text is a region of the mouse: a drag selects in it.
-use super::*;
+use super::{App, Block, Cache, Clear, Focus, Frame, Paragraph, Rect, Region, Style, Theme};
 use ratatui::widgets::Padding;
+use crate::core::app::code_nav::hover;
 
 /// The cells of the border and of the padding of the hover, on each axis.
 const FRAME: (usize, usize) = (4, 2);
@@ -28,7 +29,7 @@ pub(super) fn place(col: Rect, pane: Rect, at: (u16, u16), size: (usize, usize))
 
 /// The hover that shows, over the text column `col` of the note pane `pane`: its area.
 fn area(app: &App, col: Rect, pane: Rect) -> Option<Rect> {
-    let h = crate::core::app::code_nav::hover::shown(app)?;
+    let h = hover::shown(app)?;
     let y = h.row.checked_sub(app.docs.writer().view().scroll()).filter(|y| *y < usize::from(col.height))?;
     place(col, pane, (col.x + h.x, col.y + y as u16), (h.width + FRAME.0, h.rows.len() + FRAME.1))
 }
@@ -38,7 +39,7 @@ fn area(app: &App, col: Rect, pane: Rect) -> Option<Rect> {
 pub(super) fn draw_hover(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     let col = fr.regions.iter().find(|(r, _)| *r == Region::Note).map(|(_, a)| *a);
     let pane = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, a)| *a);
-    let (Some(area), Some(h)) = (col.zip(pane).and_then(|(col, pane)| area(app, col, pane)), crate::core::app::code_nav::hover::shown(app)) else { return };
+    let (Some(area), Some(h)) = (col.zip(pane).and_then(|(col, pane)| area(app, col, pane)), hover::shown(app)) else { return };
     let block = Block::bordered().border_style(Style::new().fg(t.acc2)).style(Style::new().bg(t.panel).fg(t.fg)).padding(Padding::horizontal(1));
     let inner = block.inner(area);
     let scroll = h.scroll.min(h.rows.len().saturating_sub(usize::from(inner.height)));
