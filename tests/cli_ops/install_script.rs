@@ -4,11 +4,11 @@
 //! `PATH`, so the script never reaches GitHub, never builds, and never writes outside the folder.
 //! The script comes on stdin, as in `curl … | sh`.
 use sha2::Digest;
+use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::{env, fs};
-use std::fs::Permissions;
 use zendo::runtime::test_folder;
 
 const VERSION: &str = "9.8.7";
@@ -32,29 +32,48 @@ fn write_exe(path: &Path, text: &str) {
 
 fn sha256(path: &Path) -> String {
     let bytes = fs::read(path).unwrap();
-    sha2::Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect()
+    sha2::Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 impl Machine {
     /// A machine whose `uname -s` is `os` and `uname -m` is `arch`; `translated` is what
     /// `sysctl -n sysctl.proc_translated` prints (1 under Rosetta).
     fn new(case: &str, os: &str, arch: &str, translated: &str) -> Machine {
-        let dir = test_folder::own(env::temp_dir().join(format!("zendo-install-script-{case}-{}", test_folder::tag())));
+        let dir = test_folder::own(env::temp_dir().join(format!(
+            "zendo-install-script-{case}-{}",
+            test_folder::tag()
+        )));
         for sub in ["home", "cargo", "tmp", "releases"] {
             fs::create_dir_all(dir.join(sub)).unwrap();
         }
         let stubs = dir.join("stubs");
-        write_exe(&stubs.join("uname"), &format!("#!/bin/sh\ncase \"$1\" in -m) echo {arch} ;; *) echo {os} ;; esac\n"));
-        write_exe(&stubs.join("sysctl"), &format!("#!/bin/sh\necho {translated}\n"));
+        write_exe(
+            &stubs.join("uname"),
+            &format!("#!/bin/sh\ncase \"$1\" in -m) echo {arch} ;; *) echo {os} ;; esac\n"),
+        );
+        write_exe(
+            &stubs.join("sysctl"),
+            &format!("#!/bin/sh\necho {translated}\n"),
+        );
         write_exe(&stubs.join("git"), "#!/bin/sh\nexit 1\n");
-        write_exe(&stubs.join("rustc"), "#!/bin/sh\necho \"rustc 1.95.0 (stub)\"\n");
+        write_exe(
+            &stubs.join("rustc"),
+            "#!/bin/sh\necho \"rustc 1.95.0 (stub)\"\n",
+        );
         let cargo = format!(
             "#!/bin/sh\necho \"$*\" > {}\nmkdir -p \"$CARGO_HOME/bin\"\nprintf '#!/bin/sh\\necho \"zendo 9.8.7 (source)\"\\n' > \"$CARGO_HOME/bin/zendo\"\nchmod 755 \"$CARGO_HOME/bin/zendo\"\n",
             dir.join("cargo-called").display()
         );
         write_exe(&stubs.join("cargo"), &cargo);
         // The page that GitHub's `releases/latest` leads to; the script reads its tag the same way.
-        fs::write(dir.join("releases/latest"), format!("https://github.com/mtuchkov/zendo/releases/tag/v{VERSION}\n")).unwrap();
+        fs::write(
+            dir.join("releases/latest"),
+            format!("https://github.com/mtuchkov/zendo/releases/tag/v{VERSION}\n"),
+        )
+        .unwrap();
         Machine { dir }
     }
 
@@ -70,7 +89,14 @@ impl Machine {
         write_exe(&pack.join("zendo-mock-agent"), MOCK_BIN);
         let name = format!("zendo-{VERSION}-{target}.tar.gz");
         fs::create_dir_all(self.release()).unwrap();
-        let tar = Command::new("tar").arg("-czf").arg(self.release().join(&name)).arg("-C").arg(&pack).args(["zendo", "zendo-mock-agent"]).status().unwrap();
+        let tar = Command::new("tar")
+            .arg("-czf")
+            .arg(self.release().join(&name))
+            .arg("-C")
+            .arg(&pack)
+            .args(["zendo", "zendo-mock-agent"])
+            .status()
+            .unwrap();
         assert!(tar.success(), "tar packs the fake archive");
         let sum = sha256(&self.release().join(&name));
         (name, sum)
@@ -78,7 +104,11 @@ impl Machine {
 
     /// Writes `lines` as the `SHA256SUMS` of the release.
     fn sums(&self, lines: &[String]) {
-        fs::write(self.release().join("SHA256SUMS"), lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+        fs::write(
+            self.release().join("SHA256SUMS"),
+            lines.iter().map(|l| format!("{l}\n")).collect::<String>(),
+        )
+        .unwrap();
     }
 
     /// A release with the archive of `target` and its right line in `SHA256SUMS`.
@@ -102,14 +132,18 @@ impl Machine {
     /// Runs install.sh as the line does: `sh` reads the script from stdin, with no terminal.
     fn install(&self) -> Output {
         let path = format!("{}:/usr/bin:/bin", self.dir.join("stubs").display());
-        let script = fs::File::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("install.sh")).unwrap();
+        let script =
+            fs::File::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("install.sh")).unwrap();
         Command::new("sh")
             .env_clear()
             .env("PATH", path)
             .env("HOME", self.dir.join("home"))
             .env("CARGO_HOME", self.dir.join("cargo"))
             .env("TMPDIR", self.dir.join("tmp"))
-            .env("ZENDO_RELEASES", format!("file://{}", self.dir.join("releases").display()))
+            .env(
+                "ZENDO_RELEASES",
+                format!("file://{}", self.dir.join("releases").display()),
+            )
             .env("ZENDO_NO_SETUP", "1")
             .stdin(Stdio::from(script))
             .output()
@@ -119,17 +153,44 @@ impl Machine {
     /// Asserts the stop of CMD-37: an error, the old zendo as it was, and no build.
     fn stopped_with_the_old_zendo(&self, out: &Output) {
         assert!(!out.status.success(), "the install fails: {}", text(out));
-        assert_eq!(fs::read_to_string(self.installed()).unwrap(), OLD_BIN, "the old zendo stays: {}", text(out));
-        assert!(!self.installed_mock().exists(), "no program of the archive is installed: {}", text(out));
-        assert!(String::from_utf8_lossy(&out.stderr).contains("sum"), "the error names the sum: {}", text(out));
-        assert_eq!(self.cargo_called(), None, "the stop does not build from source: {}", text(out));
-        let left: Vec<_> = fs::read_dir(self.dir.join("tmp")).unwrap().flatten().map(|e| e.path()).collect();
+        assert_eq!(
+            fs::read_to_string(self.installed()).unwrap(),
+            OLD_BIN,
+            "the old zendo stays: {}",
+            text(out)
+        );
+        assert!(
+            !self.installed_mock().exists(),
+            "no program of the archive is installed: {}",
+            text(out)
+        );
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("sum"),
+            "the error names the sum: {}",
+            text(out)
+        );
+        assert_eq!(
+            self.cargo_called(),
+            None,
+            "the stop does not build from source: {}",
+            text(out)
+        );
+        let left: Vec<_> = fs::read_dir(self.dir.join("tmp"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
         assert!(left.is_empty(), "the download folder is removed: {left:?}");
     }
 }
 
 fn text(out: &Output) -> String {
-    format!("status {:?}\nstdout:\n{}\nstderr:\n{}", out.status, String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+    format!(
+        "status {:?}\nstdout:\n{}\nstderr:\n{}",
+        out.status,
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
 }
 
 // CMD-36: a release with the checked archive of the machine installs that program, with no build.
@@ -137,11 +198,34 @@ fn a_good_archive_installs_it() {
     let m = Machine::new("good", "Linux", "x86_64", "0");
     m.good_release(LINUX_X64, RELEASE_BIN);
     let out = m.install();
-    assert!(out.status.success(), "the install of a good archive succeeds: {}", text(&out));
-    assert_eq!(fs::read_to_string(m.installed()).unwrap(), RELEASE_BIN, "the program of the archive is installed: {}", text(&out));
-    assert_eq!(fs::read_to_string(m.installed_mock()).unwrap(), MOCK_BIN, "the mock agent of the archive is installed: {}", text(&out));
-    assert!(String::from_utf8_lossy(&out.stdout).contains("installed zendo 9.8.7 (release)"), "{}", text(&out));
-    assert_eq!(m.cargo_called(), None, "a release install does not build: {}", text(&out));
+    assert!(
+        out.status.success(),
+        "the install of a good archive succeeds: {}",
+        text(&out)
+    );
+    assert_eq!(
+        fs::read_to_string(m.installed()).unwrap(),
+        RELEASE_BIN,
+        "the program of the archive is installed: {}",
+        text(&out)
+    );
+    assert_eq!(
+        fs::read_to_string(m.installed_mock()).unwrap(),
+        MOCK_BIN,
+        "the mock agent of the archive is installed: {}",
+        text(&out)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("installed zendo 9.8.7 (release)"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        m.cargo_called(),
+        None,
+        "a release install does not build: {}",
+        text(&out)
+    );
 }
 
 // CMD-37: a wrong sum stops the install with an error, and the old zendo stays as it was.
@@ -159,10 +243,25 @@ fn no_archive_for_the_machine_builds_from_source() {
     let m = Machine::new("no-archive", "Linux", "aarch64", "0");
     m.good_release(LINUX_X64, RELEASE_BIN);
     let out = m.install();
-    assert!(out.status.success(), "the source build succeeds: {}", text(&out));
-    let called = m.cargo_called().unwrap_or_else(|| panic!("cargo builds from source: {}", text(&out)));
-    assert!(called.starts_with("install --git https://github.com/mtuchkov/zendo.git"), "{called}");
-    assert!(fs::read_to_string(m.installed()).unwrap().contains("(source)"), "{}", text(&out));
+    assert!(
+        out.status.success(),
+        "the source build succeeds: {}",
+        text(&out)
+    );
+    let called = m
+        .cargo_called()
+        .unwrap_or_else(|| panic!("cargo builds from source: {}", text(&out)));
+    assert!(
+        called.starts_with("install --git https://github.com/mtuchkov/zendo.git"),
+        "{called}"
+    );
+    assert!(
+        fs::read_to_string(m.installed())
+            .unwrap()
+            .contains("(source)"),
+        "{}",
+        text(&out)
+    );
 }
 
 // CMD-3, CMD-36, CMD-37, CMD-38: the installer, piped with no terminal, finishes or fails with a
@@ -182,9 +281,23 @@ fn rosetta_counts_as_arm64() {
     let m = Machine::new("rosetta", "Darwin", "x86_64", "1");
     m.good_release(DARWIN_ARM, RELEASE_BIN);
     let out = m.install();
-    assert!(out.status.success(), "the arm64 archive installs under Rosetta: {}", text(&out));
-    assert_eq!(fs::read_to_string(m.installed()).unwrap(), RELEASE_BIN, "{}", text(&out));
-    assert_eq!(fs::read_to_string(m.installed_mock()).unwrap(), MOCK_BIN, "{}", text(&out));
+    assert!(
+        out.status.success(),
+        "the arm64 archive installs under Rosetta: {}",
+        text(&out)
+    );
+    assert_eq!(
+        fs::read_to_string(m.installed()).unwrap(),
+        RELEASE_BIN,
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        fs::read_to_string(m.installed_mock()).unwrap(),
+        MOCK_BIN,
+        "{}",
+        text(&out)
+    );
     assert_eq!(m.cargo_called(), None, "{}", text(&out));
 }
 
@@ -195,9 +308,23 @@ fn a_program_that_does_not_start_builds_from_source() {
     let m = Machine::new("no-start", "Linux", "x86_64", "0");
     m.good_release(LINUX_X64, "#!/bin/sh\nexit 3\n");
     let out = m.install();
-    assert!(out.status.success(), "the source build succeeds: {}", text(&out));
-    assert!(m.cargo_called().is_some(), "cargo builds from source: {}", text(&out));
-    assert!(fs::read_to_string(m.installed()).unwrap().contains("(source)"), "{}", text(&out));
+    assert!(
+        out.status.success(),
+        "the source build succeeds: {}",
+        text(&out)
+    );
+    assert!(
+        m.cargo_called().is_some(),
+        "cargo builds from source: {}",
+        text(&out)
+    );
+    assert!(
+        fs::read_to_string(m.installed())
+            .unwrap()
+            .contains("(source)"),
+        "{}",
+        text(&out)
+    );
 }
 
 // CMD-37: a `SHA256SUMS` with no line of the archive, only lines of other files whose names hold
@@ -219,15 +346,42 @@ fn a_sum_file_without_the_line_of_the_archive_stops() {
 // no program of the release.
 #[test]
 fn a_latest_page_without_a_safe_tag_builds_from_source() {
-    let pages = [("no-tag", "https://github.com/mtuchkov/zendo/releases".to_string()), ("unsafe-tag", format!("https://github.com/mtuchkov/zendo/releases/tag/v{VERSION}/../../x"))];
+    let pages = [
+        (
+            "no-tag",
+            "https://github.com/mtuchkov/zendo/releases".to_string(),
+        ),
+        (
+            "unsafe-tag",
+            format!("https://github.com/mtuchkov/zendo/releases/tag/v{VERSION}/../../x"),
+        ),
+    ];
     for (case, page) in pages {
         let m = Machine::new(&format!("page-{case}"), "Linux", "x86_64", "0");
         m.good_release(LINUX_X64, RELEASE_BIN);
         fs::write(m.dir.join("releases/latest"), format!("{page}\n")).unwrap();
         let out = m.install();
-        assert!(out.status.success(), "the source build succeeds: {}", text(&out));
-        assert!(m.cargo_called().is_some(), "cargo builds from source: {}", text(&out));
-        assert!(fs::read_to_string(m.installed()).unwrap().contains("(source)"), "{}", text(&out));
-        assert!(!m.installed_mock().exists(), "no program of the release is installed: {}", text(&out));
+        assert!(
+            out.status.success(),
+            "the source build succeeds: {}",
+            text(&out)
+        );
+        assert!(
+            m.cargo_called().is_some(),
+            "cargo builds from source: {}",
+            text(&out)
+        );
+        assert!(
+            fs::read_to_string(m.installed())
+                .unwrap()
+                .contains("(source)"),
+            "{}",
+            text(&out)
+        );
+        assert!(
+            !m.installed_mock().exists(),
+            "no program of the release is installed: {}",
+            text(&out)
+        );
     }
 }

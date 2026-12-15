@@ -21,7 +21,10 @@ fn the_dev_scripts_are_posix_sh() {
     for script in ["install-dev.sh", "run-dev.sh"] {
         let path = root().join(script);
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("#!/bin/sh\n"), "{script} is a POSIX sh script");
+        assert!(
+            text.starts_with("#!/bin/sh\n"),
+            "{script} is a POSIX sh script"
+        );
         let check = Command::new("sh").arg("-n").arg(&path).status().unwrap();
         assert!(check.success(), "{script} parses with sh -n");
     }
@@ -32,8 +35,19 @@ fn run_dev_starts_the_dev_build_with_its_arguments_and_no_upgrade_offer() {
     let dir = folder("run");
     let fake = dir.join("zendo-dev");
     let out = dir.join("out");
-    fs::write(&fake, format!("#!/bin/sh\necho \"$ZENDO_NO_UPDATE_CHECK|$*\" > {}\n", out.display())).unwrap();
-    Command::new("chmod").arg("755").arg(&fake).status().unwrap();
+    fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\necho \"$ZENDO_NO_UPDATE_CHECK|$*\" > {}\n",
+            out.display()
+        ),
+    )
+    .unwrap();
+    Command::new("chmod")
+        .arg("755")
+        .arg(&fake)
+        .status()
+        .unwrap();
     let status = Command::new("sh")
         .arg(root().join("run-dev.sh"))
         .args(["doctor", "--x"])
@@ -76,7 +90,11 @@ fn install_dev_marks_the_build_as_a_dev_build() {
         seen.display()
     );
     fs::write(&cargo, fake).unwrap();
-    Command::new("chmod").arg("755").arg(&cargo).status().unwrap();
+    Command::new("chmod")
+        .arg("755")
+        .arg(&cargo)
+        .status()
+        .unwrap();
     let installed = dir.join("installed/zendo-dev");
     let path = format!("{}:/usr/bin:/bin", bin.display());
     let out = Command::new("sh")
@@ -88,7 +106,11 @@ fn install_dev_marks_the_build_as_a_dev_build() {
         .stdin(Stdio::null())
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert_eq!(fs::read_to_string(&seen).unwrap(), "1|build\n");
     assert!(installed.is_file());
     let _ = fs::remove_dir_all(&dir);

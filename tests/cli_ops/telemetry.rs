@@ -6,10 +6,10 @@ use common::{ahead, draw, measured_app, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use zendo::telemetry::Telemetry;
 use std::{env, fs, process};
-use zendo::telemetry;
 use zendo::runtime::test_folder;
+use zendo::telemetry;
+use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
 
@@ -17,8 +17,13 @@ const NOTE: &str = "docs/notes/2026-11-19-a.md";
 // time that the user waited for its result.
 #[tokio::test]
 async fn an_action_becomes_one_event() {
-    let root = repo("telemetry-event", &[(NOTE, "# A\n\nBefore the table there is text.\n")]);
-    let data = test_folder::own(env::temp_dir().join(format!("zendo-telemetry-data-event-{}", test_folder::tag())));
+    let root = repo(
+        "telemetry-event",
+        &[(NOTE, "# A\n\nBefore the table there is text.\n")],
+    );
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-telemetry-data-event-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&data);
     let mut a = measured_app(&root);
     a.set_telemetry(Telemetry::start(&data, process::id()));
@@ -34,13 +39,29 @@ async fn an_action_becomes_one_event() {
     let events = telemetry::read_when(&data, Duration::from_secs(30), |events| !events.is_empty());
     assert_eq!(events.len(), 1, "{events:?}");
     let e = &events[0];
-    assert_eq!((e["pane"].as_str(), e["action"].as_str(), e["trigger"].as_str(), e["wait_ms"].as_u64()), (Some("read"), Some("add_to_chat"), Some("key"), Some(10)), "{e}");
+    assert_eq!(
+        (
+            e["pane"].as_str(),
+            e["action"].as_str(),
+            e["trigger"].as_str(),
+            e["wait_ms"].as_u64()
+        ),
+        (Some("read"), Some("add_to_chat"), Some("key"), Some(10)),
+        "{e}"
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&data);
 }
 
 /// The calls that open a connection to another machine.
-const SENDS: [&str; 6] = ["TcpStream", "UdpSocket", "reqwest", "ureq", "hyper", "http://"];
+const SENDS: [&str; 6] = [
+    "TcpStream",
+    "UdpSocket",
+    "reqwest",
+    "ureq",
+    "hyper",
+    "http://",
+];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).unwrap().flatten() {
@@ -65,8 +86,15 @@ fn nothing_leaves_the_machine_without_the_agreement() {
         .iter()
         .flat_map(|f| {
             let text = fs::read_to_string(f).unwrap();
-            SENDS.iter().filter(|w| text.contains(*w)).map(|w| format!("{}: {w}", f.display())).collect::<Vec<_>>()
+            SENDS
+                .iter()
+                .filter(|w| text.contains(*w))
+                .map(|w| format!("{}: {w}", f.display()))
+                .collect::<Vec<_>>()
         })
         .collect();
-    assert!(sends.is_empty(), "the log goes out only after the agreement of the user (TELEM-13):\n{sends:#?}");
+    assert!(
+        sends.is_empty(),
+        "the log goes out only after the agreement of the user (TELEM-13):\n{sends:#?}"
+    );
 }

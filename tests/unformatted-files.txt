@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/chat/transcript_frames.rs
-tests/chat/transcript_selection.rs
-tests/cli_ops/dev_scripts.rs
-tests/cli_ops/doctor_fix.rs
-tests/cli_ops/install_script.rs
-tests/cli_ops/mcp.rs
-tests/cli_ops/telemetry.rs
-tests/cli_ops/usage.rs
-tests/cli_ops/user_config.rs
-tests/code_nav/code_comments.rs
 tests/code_nav/code_keys.rs
 tests/code_nav/code_navigation.rs
 tests/code_nav/code_search.rs

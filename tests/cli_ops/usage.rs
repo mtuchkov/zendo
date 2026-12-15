@@ -4,22 +4,32 @@
 
 use crate::common;
 use common::{draw, key, measured_app, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use zendo::runtime::{Driver as App, test_folder};
-use zendo::keys::Pane;
-use zendo::telemetry::{Telemetry, Trigger};
 use std::{env, fs, process};
-use zendo::telemetry;
 use zendo::core::app::{Mode, input};
+use zendo::keys::Pane;
+use zendo::runtime::{Driver as App, test_folder};
+use zendo::telemetry;
+use zendo::telemetry::{Telemetry, Trigger};
 
 const NOTE: &str = "docs/notes/2026-11-14-a.md";
 
 /// An app that records into a data folder of this test; what an earlier run left there is removed.
 fn counting(name: &str) -> (PathBuf, PathBuf, App) {
-    let root = repo(name, &[(NOTE, "# A\n\nBefore the table there is text.\n\nMore text here.\n")]);
-    let data = test_folder::own(env::temp_dir().join(format!("zendo-usage-data-{name}-{}", test_folder::tag())));
+    let root = repo(
+        name,
+        &[(
+            NOTE,
+            "# A\n\nBefore the table there is text.\n\nMore text here.\n",
+        )],
+    );
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-usage-data-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&data);
     let mut a = measured_app(&root);
     a.set_telemetry(Telemetry::start(&data, process::id()));
@@ -30,7 +40,11 @@ fn counting(name: &str) -> (PathBuf, PathBuf, App) {
 /// screen: an action gets its event when its screen is drawn (RESP-1).
 fn count(a: &mut App, pane: Pane, action: &str, trigger: Trigger) -> usize {
     a.drawn_at(a.now().instant);
-    a.telemetry().waiting().iter().filter(|e| e.pane == pane && e.action == action && e.trigger == trigger).count()
+    a.telemetry()
+        .waiting()
+        .iter()
+        .filter(|e| e.pane == pane && e.action == action && e.trigger == trigger)
+        .count()
 }
 
 fn alt(a: &mut App, c: char) {
@@ -38,7 +52,12 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn mouse(a: &mut App, kind: MouseEventKind, x: usize, y: usize, modifiers: KeyModifiers) {
-    a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers });
+    a.on_mouse(MouseEvent {
+        kind,
+        column: x as u16,
+        row: y as u16,
+        modifiers,
+    });
 }
 
 fn clean(dirs: &[&PathBuf]) {
@@ -57,16 +76,50 @@ async fn an_action_counts_under_its_pane_name_and_trigger() {
     draw(&mut a, 140, 30);
     alt(&mut a, 'a');
     key(&mut a, KeyCode::Esc);
-    let screen = if input::key_pane(&a) == Pane::Read { draw(&mut a, 140, 30) } else { screen };
-    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "pane {:?}", input::key_pane(&a));
+    let screen = if input::key_pane(&a) == Pane::Read {
+        draw(&mut a, 140, 30)
+    } else {
+        screen
+    };
+    assert_eq!(
+        count(&mut a, Pane::Read, "add_to_chat", Trigger::Key),
+        2,
+        "pane {:?}",
+        input::key_pane(&a)
+    );
     // The mouse: alt and a drag put the selection into the chat (PANES-44).
-    let y = screen.iter().position(|r| r.contains("Before the table")).expect("the text");
+    let y = screen
+        .iter()
+        .position(|r| r.contains("Before the table"))
+        .expect("the text");
     let x = screen[y].chars().take_while(|c| *c != 'B').count();
-    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
-    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 9, y, KeyModifiers::NONE);
-    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 9, y, KeyModifiers::ALT);
+    mouse(
+        &mut a,
+        MouseEventKind::Down(MouseButton::Left),
+        x,
+        y,
+        KeyModifiers::NONE,
+    );
+    mouse(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        x + 9,
+        y,
+        KeyModifiers::NONE,
+    );
+    mouse(
+        &mut a,
+        MouseEventKind::Up(MouseButton::Left),
+        x + 9,
+        y,
+        KeyModifiers::ALT,
+    );
     assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Mouse), 1);
-    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "the mouse is another trigger");
+    assert_eq!(
+        count(&mut a, Pane::Read, "add_to_chat", Trigger::Key),
+        2,
+        "the mouse is another trigger"
+    );
     // A global key in a pane counts under `global`.
     let before = a.state.tree;
     alt(&mut a, 'b');
@@ -88,9 +141,19 @@ async fn typed_text_is_not_counted() {
     let events = telemetry::read_when(&data, Duration::from_secs(30), |events| !events.is_empty());
     let text = format!("{events:?}");
     let of = |pane: &str| events.iter().filter(|e| e["pane"] == pane).count();
-    assert_eq!((of("read"), events.iter().filter(|e| e["action"] == "write").count()), (1, 1), "{text}");
+    assert_eq!(
+        (
+            of("read"),
+            events.iter().filter(|e| e["action"] == "write").count()
+        ),
+        (1, 1),
+        "{text}"
+    );
     assert_eq!(of("write"), 0, "typing counts nothing: {text}");
-    assert!(!text.contains("some") && !text.contains("2026-11-14-a"), "no text and no file name: {text}");
+    assert!(
+        !text.contains("some") && !text.contains("2026-11-14-a"),
+        "no text and no file name: {text}"
+    );
     clean(&[&root, &data]);
 }
 
@@ -99,15 +162,48 @@ async fn typed_text_is_not_counted() {
 async fn a_mouse_selection_counts_as_a_copy() {
     let (root, data, mut a) = counting("mouse");
     let screen = draw(&mut a, 140, 30);
-    let y = screen.iter().position(|r| r.contains("Before the table")).expect("the text");
+    let y = screen
+        .iter()
+        .position(|r| r.contains("Before the table"))
+        .expect("the text");
     let x = screen[y].chars().take_while(|c| *c != 'B').count();
-    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
-    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 9, y, KeyModifiers::NONE);
-    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 9, y, KeyModifiers::NONE);
+    mouse(
+        &mut a,
+        MouseEventKind::Down(MouseButton::Left),
+        x,
+        y,
+        KeyModifiers::NONE,
+    );
+    mouse(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        x + 9,
+        y,
+        KeyModifiers::NONE,
+    );
+    mouse(
+        &mut a,
+        MouseEventKind::Up(MouseButton::Left),
+        x + 9,
+        y,
+        KeyModifiers::NONE,
+    );
     assert_eq!(count(&mut a, Pane::Read, "copy", Trigger::Mouse), 1);
     // A click with no drag selects nothing and copies nothing.
-    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
-    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x, y, KeyModifiers::NONE);
+    mouse(
+        &mut a,
+        MouseEventKind::Down(MouseButton::Left),
+        x,
+        y,
+        KeyModifiers::NONE,
+    );
+    mouse(
+        &mut a,
+        MouseEventKind::Up(MouseButton::Left),
+        x,
+        y,
+        KeyModifiers::NONE,
+    );
     assert_eq!(count(&mut a, Pane::Read, "copy", Trigger::Mouse), 1);
     clean(&[&root, &data]);
 }
@@ -123,11 +219,16 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
     alt(&mut a, 'b');
     // The screen of the two actions is drawn: their events are there for the write.
     a.drawn_at(a.now().instant);
-    a.telemetry_mut().tick(Instant::now() + Duration::from_secs(16));
+    a.telemetry_mut()
+        .tick(Instant::now() + Duration::from_secs(16));
     assert_eq!(a.status.view().said, None, "no message");
     assert_eq!(draw(&mut a, 120, 40), before, "the screen is as before");
     alt(&mut a, 'b');
-    assert_eq!(count(&mut a, Pane::Global, "toggle_tree", Trigger::Key), 1, "the next action works and counts");
+    assert_eq!(
+        count(&mut a, Pane::Global, "toggle_tree", Trigger::Key),
+        1,
+        "the next action works and counts"
+    );
     a.end_telemetry();
     assert_eq!(a.status.view().said, None, "no message at the exit");
     let _ = fs::remove_file(&data);
@@ -144,12 +245,25 @@ async fn the_hints_do_not_depend_on_the_counts() {
         alt(&mut b, 'b');
     }
     b.end_telemetry();
-    assert_eq!(telemetry::read_when(&data2, Duration::from_secs(30), |events| events.len() >= 250).len(), 250, "the log of b");
+    assert_eq!(
+        telemetry::read_when(&data2, Duration::from_secs(30), |events| events.len()
+            >= 250)
+        .len(),
+        250,
+        "the log of b"
+    );
     let (sa, sb) = (draw(&mut a, 120, 40), draw(&mut b, 120, 40));
     assert_eq!(sa.last(), sb.last(), "the status bar");
     key(&mut a, KeyCode::F(1));
     key(&mut b, KeyCode::F(1));
-    let name = |s: Vec<String>, root: &PathBuf| s.join("\n").replace(root.file_name().unwrap().to_str().unwrap(), "repo");
-    assert_eq!(name(draw(&mut a, 120, 40), &root), name(draw(&mut b, 120, 40), &root2), "the help");
+    let name = |s: Vec<String>, root: &PathBuf| {
+        s.join("\n")
+            .replace(root.file_name().unwrap().to_str().unwrap(), "repo")
+    };
+    assert_eq!(
+        name(draw(&mut a, 120, 40), &root),
+        name(draw(&mut b, 120, 40), &root2),
+        "the help"
+    );
     clean(&[&root, &data, &root2, &data2]);
 }

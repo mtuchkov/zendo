@@ -4,19 +4,19 @@
 use crate::common;
 use common::lsp::{Mock, location, read_cursor, ready, shows};
 use common::{key, rekey, typ, until};
+use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
+use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::style::Modifier;
 use serde_json::json;
+use std::fs;
+use zendo::core::app::code_nav::hover;
 use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg, fit};
+use zendo::core::editor::read;
+use zendo::core::{app, editor};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, clock};
-use ratatui::backend::TestBackend;
-use ratatui::crossterm::event;
-use std::fs;
-use zendo::core::{app, editor};
-use zendo::core::app::code_nav::hover;
-use zendo::core::editor::read;
 use zendo::text::select::Region;
 
 /// The file of the example of the specification, with a plain comment in the body.
@@ -47,13 +47,24 @@ fn frame(a: &mut App) -> (Vec<String>, Buffer) {
     let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    ((0..30).map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect(), buf)
+    (
+        (0..30)
+            .map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect())
+            .collect(),
+        buf,
+    )
 }
 
 /// The cell of the first char of `text` on the frame.
 fn cell(rows: &[String], text: &str) -> (u16, u16) {
-    let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
-    (rows[y][..rows[y].find(text).unwrap()].chars().count() as u16, y as u16)
+    let y = rows
+        .iter()
+        .position(|r| r.contains(text))
+        .unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    (
+        rows[y][..rows[y].find(text).unwrap()].chars().count() as u16,
+        y as u16,
+    )
 }
 
 /// The action `name` of the pane `pane`, by its first key.
@@ -68,7 +79,13 @@ async fn rendered(p: &Mock) -> App {
     let mut a = ready(p, "").await;
     a.open_file(p.root.join("src/store.rs"));
     shows(&mut a, &p.root, "src/store.rs").await;
-    until(&mut a, "the comments of the code document", |a| a.docs.writer().document().is_some_and(|d| !d.kept().comments().0.is_empty())).await;
+    until(&mut a, "the comments of the code document", |a| {
+        a.docs
+            .writer()
+            .document()
+            .is_some_and(|d| !d.kept().comments().0.is_empty())
+    })
+    .await;
     a.focus_on(Focus::Note);
     a
 }
@@ -82,18 +99,37 @@ async fn a_doc_comment_renders_as_markdown_in_read_mode() {
     let mut a = rendered(&p).await;
     let (rows, buf) = frame(&mut a);
     assert!(rows.iter().all(|r| !r.contains("///")), "{rows:#?}");
-    assert!(rows.iter().any(|r| r.contains("// a * b * c")), "the plain comment stays: {rows:#?}");
-    let each = rows.iter().find(|r| r.contains("│ Each note")).expect("the row of Each note");
-    assert!(each.contains(" 3 │ Each note"), "the number of its line: {each}");
+    assert!(
+        rows.iter().any(|r| r.contains("// a * b * c")),
+        "the plain comment stays: {rows:#?}"
+    );
+    let each = rows
+        .iter()
+        .find(|r| r.contains("│ Each note"))
+        .expect("the row of Each note");
+    assert!(
+        each.contains(" 3 │ Each note"),
+        "the number of its line: {each}"
+    );
     let (x, y) = cell(&rows, "file;");
-    assert!(buf[(x, y)].modifier.contains(Modifier::BOLD), "file in bold");
+    assert!(
+        buf[(x, y)].modifier.contains(Modifier::BOLD),
+        "file in bold"
+    );
     let (x, y) = cell(&rows, "let s = ");
     let keyword = &buf[(x, y)];
     let plain = &buf[cell(&rows, "Each note")];
-    assert!(keyword.fg != plain.fg && !keyword.modifier.contains(Modifier::ITALIC), "let in the colors of Rust: {keyword:?} {plain:?}");
+    assert!(
+        keyword.fg != plain.fg && !keyword.modifier.contains(Modifier::ITALIC),
+        "let in the colors of Rust: {keyword:?} {plain:?}"
+    );
     act(&mut a, Pane::Read, "write");
     let (rows, _) = frame(&mut a);
-    assert_eq!(rows.iter().filter(|r| r.contains("///")).count(), 8, "{rows:#?}");
+    assert_eq!(
+        rows.iter().filter(|r| r.contains("///")).count(),
+        8,
+        "{rows:#?}"
+    );
     let _ = fs::remove_dir_all(&p.dir);
 }
 
@@ -116,7 +152,13 @@ async fn with_the_server_off_comments_stay_as_they_are() {
 /// The text that `y` copies in read mode.
 fn copied(a: &mut App) -> Option<String> {
     let y = Msg::Key(KeyEvent::new(KeyCode::Char('y'), event::KeyModifiers::NONE));
-    a.commands_of(y, clock::now()).into_iter().find_map(|c| if let Cmd::Copy(text) = c { Some(text) } else { None })
+    a.commands_of(y, clock::now()).into_iter().find_map(|c| {
+        if let Cmd::Copy(text) = c {
+            Some(text)
+        } else {
+            None
+        }
+    })
 }
 
 /// The read cursor on the char `col` of the first row of the source line `line`.
@@ -140,14 +182,26 @@ async fn a_copy_in_a_rendered_comment_gives_the_source() {
     place(&mut a, 7, 4);
     key(&mut a, KeyCode::Char('v'));
     place(&mut a, 9, 4);
-    assert_eq!(copied(&mut a), Some(format!("struct Store {{\n{}\n{}", lines[8], lines[9])), "the end of a line of code, and the comment whole");
+    assert_eq!(
+        copied(&mut a),
+        Some(format!("struct Store {{\n{}\n{}", lines[8], lines[9])),
+        "the end of a line of code, and the comment whole"
+    );
     place(&mut a, 6, 0);
     key(&mut a, KeyCode::Char('v'));
     place(&mut a, 7, 5);
-    assert_eq!(copied(&mut a).as_deref(), Some("/// ```\npub st"), "the start of a line of code");
+    assert_eq!(
+        copied(&mut a).as_deref(),
+        Some("/// ```\npub st"),
+        "the start of a line of code"
+    );
     key(&mut a, KeyCode::Esc);
     place(&mut a, 2, 8);
-    assert_eq!(copied(&mut a).as_deref(), Some(lines[2]), "the line under the cursor");
+    assert_eq!(
+        copied(&mut a).as_deref(),
+        Some(lines[2]),
+        "the line under the cursor"
+    );
     let _ = fs::remove_dir_all(&p.dir);
 }
 
@@ -160,12 +214,25 @@ async fn a_link_to_a_name_opens_its_definition() {
     let shown = fit::shown(&a, editor::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
-    let col = text.find("Note").map(|b| text[..b].chars().count()).unwrap_or_else(|| panic!("{text}"));
+    let col = text
+        .find("Note")
+        .map(|b| text[..b].chars().count())
+        .unwrap_or_else(|| panic!("{text}"));
     a.reader(read::Msg::Place { row, col });
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("Note`]").unwrap() as u64;
-    let asked = p.logged("the request of the definition", |m| m["method"] == "textDocument/definition").await;
-    assert_eq!((asked["params"]["position"]["line"].as_u64(), asked["params"]["position"]["character"].as_u64()), (Some(2), Some(name)));
+    let asked = p
+        .logged("the request of the definition", |m| {
+            m["method"] == "textDocument/definition"
+        })
+        .await;
+    assert_eq!(
+        (
+            asked["params"]["position"]["line"].as_u64(),
+            asked["params"]["position"]["character"].as_u64()
+        ),
+        (Some(2), Some(name))
+    );
     let _ = fs::remove_dir_all(&p.dir);
 }
 
@@ -178,7 +245,11 @@ async fn the_cursor_keeps_its_line_across_modes() {
     let row = fit::shown(&a, editor::Pass::Front).rows[5];
     a.reader(read::Msg::Place { row, col: 4 });
     act(&mut a, Pane::Read, "write");
-    assert_eq!(a.docs.writer().editor().row, 5, "write mode on the line of the example");
+    assert_eq!(
+        a.docs.writer().editor().row,
+        5,
+        "write mode on the line of the example"
+    );
     key(&mut a, KeyCode::Esc);
     a.tick();
     assert_eq!(read_cursor(&mut a).0, 5, "read mode on the same line");
@@ -194,12 +265,25 @@ async fn a_markdown_link_to_a_name_opens_its_definition() {
     let shown = fit::shown(&a, editor::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
-    let col = text.find("the note").map(|b| text[..b].chars().count() + 1).unwrap_or_else(|| panic!("{text}"));
+    let col = text
+        .find("the note")
+        .map(|b| text[..b].chars().count() + 1)
+        .unwrap_or_else(|| panic!("{text}"));
     a.reader(read::Msg::Place { row, col });
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("crate::Note").unwrap() as u64;
-    let asked = p.logged("the request of the definition", |m| m["method"] == "textDocument/definition").await;
-    assert_eq!((asked["params"]["position"]["line"].as_u64(), asked["params"]["position"]["character"].as_u64()), (Some(2), Some(name)));
+    let asked = p
+        .logged("the request of the definition", |m| {
+            m["method"] == "textDocument/definition"
+        })
+        .await;
+    assert_eq!(
+        (
+            asked["params"]["position"]["line"].as_u64(),
+            asked["params"]["position"]["character"].as_u64()
+        ),
+        (Some(2), Some(name))
+    );
     let _ = fs::remove_dir_all(&p.dir);
 }
 
@@ -212,13 +296,30 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
     let mut a = rendered(&p).await;
     let (rows, _) = frame(&mut a);
     let (from, to) = (cell(&rows, "let s = "), cell(&rows, "pub struct"));
-    let mouse = |kind, (x, y): (u16, u16)| MouseEvent { kind, column: x, row: y, modifiers: event::KeyModifiers::NONE };
-    a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), (from.0 + 2, from.1)));
-    a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), (to.0 + 5, to.1)));
-    a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), (to.0 + 5, to.1)));
+    let mouse = |kind, (x, y): (u16, u16)| MouseEvent {
+        kind,
+        column: x,
+        row: y,
+        modifiers: event::KeyModifiers::NONE,
+    };
+    a.on_mouse(mouse(
+        MouseEventKind::Down(MouseButton::Left),
+        (from.0 + 2, from.1),
+    ));
+    a.on_mouse(mouse(
+        MouseEventKind::Drag(MouseButton::Left),
+        (to.0 + 5, to.1),
+    ));
+    a.on_mouse(mouse(
+        MouseEventKind::Up(MouseButton::Left),
+        (to.0 + 5, to.1),
+    ));
     a.tick();
     let lines: Vec<&str> = STORE.lines().collect();
-    assert_eq!(a.clip().map(str::to_string), Some(format!("{}\n{}\npub st", lines[5], lines[6])));
+    assert_eq!(
+        a.clip().map(str::to_string),
+        Some(format!("{}\n{}\npub st", lines[5], lines[6]))
+    );
     let _ = fs::remove_dir_all(&p.dir);
 }
 
@@ -230,7 +331,8 @@ async fn a_selection_in_the_hover_copies_what_it_shows() {
     use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     let p = store_mock("comments-hover");
     let path = p.dir.join("script.json");
-    let mut script: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let mut script: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     script["hover"] = json!("plain words of the hover");
     fs::write(&path, script.to_string()).unwrap();
     let mut a = rendered(&p).await;
@@ -238,14 +340,36 @@ async fn a_selection_in_the_hover_copies_what_it_shows() {
     a.on_key(KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT));
     until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     frame(&mut a);
-    let hover = a.screen().regions().into_iter().find(|(r, _)| *r == Region::Hover);
+    let hover = a
+        .screen()
+        .regions()
+        .into_iter()
+        .find(|(r, _)| *r == Region::Hover);
     let (_, area) = hover.expect("the hover shows");
-    let mouse = |kind, (x, y): (u16, u16)| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
-    a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), (area.x, area.y)));
-    a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), (area.x + 10, area.y)));
-    a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), (area.x + 10, area.y)));
+    let mouse = |kind, (x, y): (u16, u16)| MouseEvent {
+        kind,
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    };
+    a.on_mouse(mouse(
+        MouseEventKind::Down(MouseButton::Left),
+        (area.x, area.y),
+    ));
+    a.on_mouse(mouse(
+        MouseEventKind::Drag(MouseButton::Left),
+        (area.x + 10, area.y),
+    ));
+    a.on_mouse(mouse(
+        MouseEventKind::Up(MouseButton::Left),
+        (area.x + 10, area.y),
+    ));
     a.tick();
-    assert_eq!(a.clip(), Some("plain words"), "the text of the hover, not the source of the note");
+    assert_eq!(
+        a.clip(),
+        Some("plain words"),
+        "the text of the hover, not the source of the note"
+    );
     let _ = fs::remove_dir_all(&p.dir);
 }
 
@@ -253,7 +377,8 @@ async fn a_selection_in_the_hover_copies_what_it_shows() {
 const GRID: &str = "The keys:\n\n+------+------+\n|Key   |Pane  |\n+======+======+\n|g d   |code  |\n+------+------+\n";
 
 /// A code file with a simple table in a comment of documentation.
-const TABLE: &str = "/// The keys:\n///\n/// Key   Pane\n/// ----- ------\n/// g d   code\n///\npub struct Keys;\n";
+const TABLE: &str =
+    "/// The keys:\n///\n/// Key   Pane\n/// ----- ------\n/// g d   code\n///\npub struct Keys;\n";
 
 // NOTE-46, FILES-125: an answer of the agent with a grid table shows with solid borders in the
 // transcript, and a simple table in a `///` comment of `src/a.rs` shows with solid borders in read
@@ -262,30 +387,65 @@ const TABLE: &str = "/// The keys:\n///\n/// Key   Pane\n/// ----- ------\n/// g
 async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     let p = Mock::new("comments-table", json!({}));
     let mut cfg = p.config_with("");
-    cfg.agent_env.vars.insert("ZENDO_MOCK_REPLY".into(), GRID.into());
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_REPLY".into(), GRID.into());
     let mut a = App::new(cfg).unwrap();
     a.open_panel();
     a.focus_on(Focus::Claude);
     typ(&mut a, "the keys");
     key(&mut a, KeyCode::Enter);
     let key = CHAT_KEY;
-    until(&mut a, "the answer of the agent with the grid table", |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(s) if s.contains("+==="))))).await;
+    until(&mut a, "the answer of the agent with the grid table", |a| {
+        a.agent.threads().get(key).is_some_and(|t| {
+            t.busy.is_none()
+                && t.items
+                    .iter()
+                    .any(|i| matches!(i, app::Item::Agent(s) if s.contains("+===")))
+        })
+    })
+    .await;
     let (rows, _) = frame(&mut a);
-    let top = rows.iter().position(|r| r.contains("┌─────┬──────┐")).unwrap_or_else(|| panic!("the grid table in the transcript: {rows:#?}"));
-    assert!(rows[top + 1].contains("│ Key │ Pane │") && rows[top + 3].contains("│ g d │ code │") && rows[top + 4].contains("└─────┴──────┘"), "{rows:#?}");
+    let top = rows
+        .iter()
+        .position(|r| r.contains("┌─────┬──────┐"))
+        .unwrap_or_else(|| panic!("the grid table in the transcript: {rows:#?}"));
+    assert!(
+        rows[top + 1].contains("│ Key │ Pane │")
+            && rows[top + 3].contains("│ g d │ code │")
+            && rows[top + 4].contains("└─────┴──────┘"),
+        "{rows:#?}"
+    );
     drop(a);
     let lines: Vec<&str> = TABLE.lines().collect();
-    let doc: Vec<u32> = (0..6).flat_map(|i| [u32::from(i > 0), 0, lines[i].len() as u32, 5, 2]).collect();
+    let doc: Vec<u32> = (0..6)
+        .flat_map(|i| [u32::from(i > 0), 0, lines[i].len() as u32, 5, 2])
+        .collect();
     let script = json!({"tokens": [{"file": "src/a.rs", "data": doc}], "log": p.dir.join("log")});
     fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
     fs::write(p.root.join("src/a.rs"), TABLE).unwrap();
     let mut a = ready(&p, "").await;
     a.open_file(p.root.join("src/a.rs"));
     shows(&mut a, &p.root, "src/a.rs").await;
-    until(&mut a, "the comments of src/a.rs", |a| a.docs.writer().document().is_some_and(|d| !d.kept().comments().0.is_empty())).await;
+    until(&mut a, "the comments of src/a.rs", |a| {
+        a.docs
+            .writer()
+            .document()
+            .is_some_and(|d| !d.kept().comments().0.is_empty())
+    })
+    .await;
     let (rows, _) = frame(&mut a);
-    let top = rows.iter().position(|r| r.contains("│ ┌")).unwrap_or_else(|| panic!("the table in the comment: {rows:#?}"));
-    assert!(rows[top..].iter().any(|r| r.contains("│ g d") && r.contains("│ code")) && rows[top..].iter().any(|r| r.contains("│ └")), "{rows:#?}");
+    let top = rows
+        .iter()
+        .position(|r| r.contains("│ ┌"))
+        .unwrap_or_else(|| panic!("the table in the comment: {rows:#?}"));
+    assert!(
+        rows[top..]
+            .iter()
+            .any(|r| r.contains("│ g d") && r.contains("│ code"))
+            && rows[top..].iter().any(|r| r.contains("│ └")),
+        "{rows:#?}"
+    );
     assert!(rows.iter().all(|r| !r.contains("/// -----")), "{rows:#?}");
     let _ = fs::remove_dir_all(&p.dir);
 }
