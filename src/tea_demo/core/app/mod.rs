@@ -101,9 +101,21 @@ impl Msg {
 /// The first model and the first commands. The saved state comes later, through a command, so
 /// the first frame waits for nothing (CORE-7).
 pub fn init(config: Config) -> (Model, Vec<Cmd>) {
-    let Config { size, keymap, backup } = config;
+    let Config {
+        size,
+        keymap,
+        backup,
+    } = config;
     let (store, read) = Store::init();
-    let model = Model { size, keymap, backup, board: Board::default(), store, status: StatusBar::default(), overlays: Vec::new() };
+    let model = Model {
+        size,
+        keymap,
+        backup,
+        board: Board::default(),
+        store,
+        status: StatusBar::default(),
+        overlays: Vec::new(),
+    };
     (model, read.into_iter().map(Cmd::Store).collect())
 }
 
@@ -121,7 +133,12 @@ pub fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
 }
 
 pub fn subscriptions(model: &Model) -> Vec<Sub> {
-    model.store.subscriptions().into_iter().map(Sub::Store).collect()
+    model
+        .store
+        .subscriptions()
+        .into_iter()
+        .map(Sub::Store)
+        .collect()
 }
 
 #[cfg(test)]

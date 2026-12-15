@@ -28,12 +28,20 @@ pub struct Save {
 /// the change that is saved.
 pub fn unsaved(model: &Model) -> Option<Unsaved<'_>> {
     let (version, base) = model.store.pending()?;
-    Some(Unsaved { version, base, state: model.board.snapshot()? })
+    Some(Unsaved {
+        version,
+        base,
+        state: model.board.snapshot()?,
+    })
 }
 
 impl Unsaved<'_> {
     pub fn save(&self) -> Save {
-        Save { version: self.version, text: self.state.text(), base: self.base }
+        Save {
+            version: self.version,
+            text: self.state.text(),
+            base: self.base,
+        }
     }
 }
 
@@ -41,15 +49,24 @@ impl Unsaved<'_> {
 /// (COMP-6), and the runtime only reports what the disk did.
 impl Save {
     pub fn written(&self, hash: Hash) -> Msg {
-        Msg::Store(store::Msg::Written { version: self.version, hash })
+        Msg::Store(store::Msg::Written {
+            version: self.version,
+            hash,
+        })
     }
 
     /// The file holds `disk`, which is not the base: nothing was written (WRITE-10).
     pub fn conflict(self, disk: FileText) -> Msg {
-        Msg::Store(store::Msg::Conflict { mine: self.text, disk })
+        Msg::Store(store::Msg::Conflict {
+            mine: self.text,
+            disk,
+        })
     }
 
     pub fn failed(&self, error: String) -> Msg {
-        Msg::Store(store::Msg::WriteFailed { version: self.version, error })
+        Msg::Store(store::Msg::WriteFailed {
+            version: self.version,
+            error,
+        })
     }
 }

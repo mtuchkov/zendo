@@ -43,12 +43,19 @@ pub(super) fn store(model: &mut Model, msg: store::Msg) -> Vec<Cmd> {
 }
 
 pub(super) fn status(model: &mut Model, msg: status_bar::Msg) -> Vec<Cmd> {
-    model.status.update(msg).into_iter().map(Cmd::Status).collect()
+    model
+        .status
+        .update(msg)
+        .into_iter()
+        .map(Cmd::Status)
+        .collect()
 }
 
 /// The choice of the user goes to the store, which knows the two versions.
 pub(super) fn dialog(model: &mut Model, msg: conflict_dialog::Msg) -> Vec<Cmd> {
-    let Some(open) = open_dialog(model) else { return Vec::new() };
+    let Some(open) = open_dialog(model) else {
+        return Vec::new();
+    };
     let mut cmds = Vec::new();
     for out in open.update(msg) {
         let choice = match out {
@@ -65,7 +72,11 @@ fn store_fact(model: &mut Model, out: store::Out<board::Saved>) -> Vec<Cmd> {
     use store::Out;
     match out {
         Out::Loaded { state, outside } => {
-            let mut cmds = if outside { show(model, Notice::Reloaded) } else { Vec::new() };
+            let mut cmds = if outside {
+                show(model, Notice::Reloaded)
+            } else {
+                Vec::new()
+            };
             cmds.extend(board(model, board::Msg::Restore(state)));
             cmds
         }
@@ -90,11 +101,18 @@ fn store_fact(model: &mut Model, out: store::Out<board::Saved>) -> Vec<Cmd> {
         }
         Out::WriteFailed(error) => show(model, Notice::WriteFailed(error)),
         Out::WatchFailed(error) => show(model, Notice::WatchFailed(error)),
-        Out::Conflict { mine_valid, disk_valid } => conflict(model, mine_valid, disk(disk_valid)),
-        Out::DiskChanged { disk_valid } => dialog(model, conflict_dialog::Msg::DiskChanged(disk(disk_valid))),
+        Out::Conflict {
+            mine_valid,
+            disk_valid,
+        } => conflict(model, mine_valid, disk(disk_valid)),
+        Out::DiskChanged { disk_valid } => {
+            dialog(model, conflict_dialog::Msg::DiskChanged(disk(disk_valid)))
+        }
         Out::ResolveFailed(error) => dialog(model, conflict_dialog::Msg::Failed(error)),
         Out::ConflictEnded => {
-            model.overlays.retain(|overlay| !matches!(overlay, Overlay::Conflict(_)));
+            model
+                .overlays
+                .retain(|overlay| !matches!(overlay, Overlay::Conflict(_)));
             Vec::new()
         }
     }
@@ -104,7 +122,9 @@ fn store_fact(model: &mut Model, out: store::Out<board::Saved>) -> Vec<Cmd> {
 /// offers that file and asks again.
 fn conflict(model: &mut Model, mine_valid: bool, disk: Disk) -> Vec<Cmd> {
     if open_dialog(model).is_none() {
-        model.overlays.push(Overlay::Conflict(ConflictDialog::new(mine_valid, disk)));
+        model
+            .overlays
+            .push(Overlay::Conflict(ConflictDialog::new(mine_valid, disk)));
         return Vec::new();
     }
     let again = "the state file changed again; choose once more".to_owned();
@@ -116,7 +136,11 @@ fn conflict(model: &mut Model, mine_valid: bool, disk: Disk) -> Vec<Cmd> {
 /// The dialog of the conflict, where it is in the stack: no link relies on an order of the
 /// overlays (OVERLAY-5).
 fn open_dialog(model: &mut Model) -> Option<&mut ConflictDialog> {
-    model.overlays.iter_mut().map(|Overlay::Conflict(dialog)| dialog).next_back()
+    model
+        .overlays
+        .iter_mut()
+        .map(|Overlay::Conflict(dialog)| dialog)
+        .next_back()
 }
 
 /// The version from outside as the dialog names it; the store says `None` for a file that is gone.
