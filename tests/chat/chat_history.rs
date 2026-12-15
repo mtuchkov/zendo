@@ -4,13 +4,13 @@
 use crate::common;
 use common::{app, ctrl, key, repo, typ, until};
 use ratatui::crossterm::event::KeyCode;
-use zendo::core::app::{ComposerMsg, Focus, Item, info, session_key};
-use zendo::runtime::Driver as App;
 use std::fs;
 use std::path::Path;
-use zendo::session;
-use zendo::core::{agent, app as core_app, transcript};
+use zendo::core::app::{ComposerMsg, Focus, Item, info, session_key};
 use zendo::core::terms_io::choice;
+use zendo::core::{agent, app as core_app, transcript};
+use zendo::runtime::Driver as App;
+use zendo::session;
 
 const A: &str = "docs/notes/2026-11-18-a.md";
 
@@ -19,7 +19,10 @@ async fn send(a: &mut App, q: &str) {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, "the end of each turn", |a| a.agent.threads().values().all(|t| t.busy.is_none())).await;
+    until(a, "the end of each turn", |a| {
+        a.agent.threads().values().all(|t| t.busy.is_none())
+    })
+    .await;
 }
 
 fn input(a: &App) -> String {
@@ -66,7 +69,11 @@ async fn ctrl_n_merges_the_session_into_the_common_history_by_time() {
     key(&mut a, KeyCode::Up);
     assert_eq!(input(&a), "b two");
     key(&mut a, KeyCode::Up);
-    assert_eq!(input(&a), "b two", "the thread of session 2 started before the merge");
+    assert_eq!(
+        input(&a),
+        "b two",
+        "the thread of session 2 started before the merge"
+    );
     key(&mut a, KeyCode::Down);
     ctrl(&mut a, 'n');
     let mut seen = Vec::new();
@@ -74,7 +81,11 @@ async fn ctrl_n_merges_the_session_into_the_common_history_by_time() {
         key(&mut a, KeyCode::Up);
         seen.push(input(&a));
     }
-    assert_eq!(seen, ["a three", "b two", "a one"], "the new thread sees the common history, by time");
+    assert_eq!(
+        seen,
+        ["a three", "b two", "a one"],
+        "the new thread sees the common history, by time"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -86,7 +97,11 @@ async fn the_history_comes_back_after_a_restart() {
     a.switch_session(2);
     send(&mut a, "kept for later").await;
     drop(a);
-    assert!(fs::read_to_string(root.join(".zendo/db.json")).unwrap().contains("kept for later"));
+    assert!(
+        fs::read_to_string(root.join(".zendo/db.json"))
+            .unwrap()
+            .contains("kept for later")
+    );
     let mut b = app(&root);
     b.open_panel();
     b.focus_on(Focus::Claude);
@@ -112,7 +127,13 @@ async fn up_brings_a_text_chip_back_as_a_chip() {
     assert_eq!(input(&a), format!("why {label} now"));
     let chips = info::composer(&a).chips();
     assert_eq!(chips.len(), 1, "the chip is a chip again");
-    assert!(chips[0].context.as_deref().is_some_and(|c| c.contains("    panic!(\"no\");")), "{chips:?}");
+    assert!(
+        chips[0]
+            .context
+            .as_deref()
+            .is_some_and(|c| c.contains("    panic!(\"no\");")),
+        "{chips:?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -137,12 +158,24 @@ async fn clear_merges_the_session_into_the_common_history() {
 /// questions of the name model have no `Question:` line, and can come at any time.
 fn prompts(root: &Path) -> Vec<(String, String)> {
     let text = fs::read_to_string(root.join(".zendo/agent.log")).unwrap_or_default();
-    let sent = text.lines().filter_map(|l| l.split_once(" Stdin ")).filter_map(|(_, json)| serde_json::from_str::<serde_json::Value>(json).ok());
+    let sent = text
+        .lines()
+        .filter_map(|l| l.split_once(" Stdin "))
+        .filter_map(|(_, json)| serde_json::from_str::<serde_json::Value>(json).ok());
     sent.filter(|m| m["method"] == "session/prompt")
         .map(|m| {
-            let blocks = m["params"]["prompt"].as_array().cloned().unwrap_or_default();
-            let text: Vec<String> = blocks.iter().filter_map(|b| b["text"].as_str().map(str::to_string)).collect();
-            (m["params"]["sessionId"].as_str().unwrap_or("").to_string(), text.join("\n"))
+            let blocks = m["params"]["prompt"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let text: Vec<String> = blocks
+                .iter()
+                .filter_map(|b| b["text"].as_str().map(str::to_string))
+                .collect();
+            (
+                m["params"]["sessionId"].as_str().unwrap_or("").to_string(),
+                text.join("\n"),
+            )
         })
         .filter(|(_, text)| text.contains("Question: "))
         .collect()
@@ -150,7 +183,10 @@ fn prompts(root: &Path) -> Vec<(String, String)> {
 
 /// The session ID of the thread of the active agent session.
 fn session_id(a: &App) -> Option<String> {
-    a.agent.threads().get(&info::key(a)).and_then(|t| t.session.clone())
+    a.agent
+        .threads()
+        .get(&info::key(a))
+        .and_then(|t| t.session.clone())
 }
 
 // HISTORY-8, HISTORY-9: `/new <text>` starts a new thread and sends the text to it with the context
@@ -169,12 +205,23 @@ async fn new_starts_a_thread_and_sends_its_text() {
     let p = prompts(&root);
     let last = p.last().expect("a prompt");
     assert_eq!(last.0, new);
-    assert!(last.1.ends_with("Question: second question") && last.1.contains("CONTEXT OF THE TASK"), "{}", last.1);
-    assert!(!p.iter().any(|(_, t)| t.contains("/new")), "zendo does `/new` itself: {p:?}");
+    assert!(
+        last.1.ends_with("Question: second question") && last.1.contains("CONTEXT OF THE TASK"),
+        "{}",
+        last.1
+    );
+    assert!(
+        !p.iter().any(|(_, t)| t.contains("/new")),
+        "zendo does `/new` itself: {p:?}"
+    );
     let before = prompts(&root).len();
     send(&mut a, "/new").await;
     assert_eq!(prompts(&root).len(), before, "`/new` alone sends nothing");
-    assert_ne!(session_id(&a), Some(new), "`/new` alone starts a new thread");
+    assert_ne!(
+        session_id(&a),
+        Some(new),
+        "`/new` alone starts a new thread"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -188,9 +235,21 @@ async fn new_waits_for_the_turn_end() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let kept = a.agent.threads().get(&info::key(&a)).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
+    let kept = a.agent.threads().get(&info::key(&a)).is_some_and(|t| {
+        t.busy.is_some()
+            && t.queue.len() == 1
+            && t.items
+                .iter()
+                .any(|i| matches!(i, Item::User(q) if q == "first question"))
+    });
     assert!(kept, "the turn keeps its thread, and `/new` waits");
-    until(&mut a, "the end of each turn and queue", |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, "the end of each turn and queue", |a| {
+        a.agent
+            .threads()
+            .values()
+            .all(|t| t.busy.is_none() && t.queue.is_empty())
+    })
+    .await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: after the turn"), "{}", last.1);
@@ -206,7 +265,13 @@ fn answering(a: &mut App) {
     a.focus_on(Focus::Claude);
     typ(a, "first question");
     key(a, KeyCode::Enter);
-    assert!(a.agent.threads().get(&info::key(a)).is_some_and(|t| t.busy.is_some()), "the turn runs");
+    assert!(
+        a.agent
+            .threads()
+            .get(&info::key(a))
+            .is_some_and(|t| t.busy.is_some()),
+        "the turn runs"
+    );
 }
 
 // HISTORY-10: a question in the queue behind `/new` is the first question of the new thread: it
@@ -221,13 +286,23 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "what next?");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the end of each turn and queue", |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, "the end of each turn and queue", |a| {
+        a.agent
+            .threads()
+            .values()
+            .all(|t| t.busy.is_none() && t.queue.is_empty())
+    })
+    .await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: what next?"), "{}", last.1);
     assert_ne!(last.0, first.0, "the question goes to the new thread");
     let prime = first.1.lines().next().expect("the prompt of zendo");
-    assert!(last.1.starts_with(prime), "the new thread gets the prompt of zendo:\n{}", last.1);
+    assert!(
+        last.1.starts_with(prime),
+        "the new thread gets the prompt of zendo:\n{}",
+        last.1
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -241,8 +316,18 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let queued: Vec<String> = a.agent.threads().get(&info::key(&a)).map_or(Vec::new(), |t| t.queue.iter().map(|o| o.question.clone()).collect());
-    assert_eq!(queued, ["/new after the turn"], "the queue shows the command");
+    let queued: Vec<String> = a
+        .agent
+        .threads()
+        .get(&info::key(&a))
+        .map_or(Vec::new(), |t| {
+            t.queue.iter().map(|o| o.question.clone()).collect()
+        });
+    assert_eq!(
+        queued,
+        ["/new after the turn"],
+        "the queue shows the command"
+    );
     key(&mut a, KeyCode::Esc);
     assert_eq!(input(&a), "/new after the turn");
     a.stop_all();
@@ -254,8 +339,24 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
 #[tokio::test]
 async fn new_does_not_go_to_claude_code() {
     let root = repo("history-new-cli", &[(A, "# A\n")]);
-    let mut a = App::new(core_app::Config { programs: core_app::Programs { handoff: Some(session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
-    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let mut a = App::new(core_app::Config {
+        programs: core_app::Programs {
+            handoff: Some(session::Command {
+                program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(),
+                args: vec![],
+                claude: true,
+                codex: None,
+            }),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
+    a.transcript(transcript::Msg::Session {
+        key: session_key(0),
+        id: "s1".into(),
+        resumed: false,
+    });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
@@ -264,9 +365,17 @@ async fn new_does_not_go_to_claude_code() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(input(&a), "/new a task", "the command stays in the chat input");
+    assert_eq!(
+        input(&a),
+        "/new a task",
+        "the command stays in the chat input"
+    );
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
-    let said = a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli"))));
+    let said = a.agent.threads().get(&session_key(0)).is_some_and(|t| {
+        t.items
+            .iter()
+            .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
+    });
     assert!(said, "zendo says why");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);

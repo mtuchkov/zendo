@@ -3,34 +3,52 @@
 //! worktree whose `.envrc` git ignores.
 
 use crate::common;
-use common::{ask_slow, ctrl, make_repo, rekey, repo};
 use common::waits::{tick_until_told, wait_until};
+use common::{ask_slow, ctrl, make_repo, rekey, repo};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::time::Duration;
+use std::{env, fs, process};
+use zendo::agent::api;
 use zendo::agent::api::Api;
 use zendo::core::app::{Config, Focus, info, session_key};
+use zendo::core::{app, transcript};
 use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
-use std::{env, fs, process};
-use std::os::unix::fs::PermissionsExt;
-use std::process::Stdio;
-use zendo::{agent, session};
-use zendo::agent::api;
-use zendo::core::{app, transcript};
 use zendo::setup::state;
+use zendo::{agent, session};
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-agent-env-it-{name}-{}", test_folder::tag())));
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-agent-env-it-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     fs::canonicalize(&dir).unwrap()
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    let out = process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "init.defaultBranch=main",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 /// A program at `path` that writes the probe line of its environment to `<path>.env`, answers
@@ -54,7 +72,17 @@ fn app_in(wt: &Path, env: AgentEnv) -> App {
 
 /// The app of `app_in`, with the programs of the terminals of the test.
 fn app_with(wt: &Path, env: AgentEnv, programs: app::Programs) -> App {
-    let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, notes_off: None, user_config: wt.join("zendo-config.toml"), programs };
+    let cfg = Config {
+        root: wt.to_path_buf(),
+        notes_dir: wt.join("docs/notes"),
+        agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(),
+        agent_env: env,
+        offline: false,
+        notes_repo: None,
+        notes_off: None,
+        user_config: wt.join("zendo-config.toml"),
+        programs,
+    };
     App::new(cfg).unwrap()
 }
 
@@ -82,41 +110,106 @@ fn worktree_of_a_checkout_with_envrc(base: &Path) -> PathBuf {
     git(&main, &["add", ".gitignore"]);
     git(&main, &["commit", "-q", "-m", "init"]);
     git(&main, &["worktree", "add", "-q", "-b", "wt", "../wt"]);
-    fs::write(main.join(".envrc"), "export CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n").unwrap();
+    fs::write(
+        main.join(".envrc"),
+        "export CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n",
+    )
+    .unwrap();
     base.join("wt")
 }
 
 /// The agent environment of the profile `work` in the worktree `wt`, as `main` builds it: in a
 /// trusted folder, without a terminal. Without a profile, the variables of `.envrc` hold.
 fn work_profile_env(base: &Path, wt: &Path, home: &str) -> AgentEnv {
-    let config_file = write(&base.join("config.toml"), &format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n\n[profiles.work]\nCLAUDE_CONFIG_DIR = \"B\"\n", base.display()));
+    let config_file = write(
+        &base.join("config.toml"),
+        &format!(
+            "trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n\n[profiles.work]\nCLAUDE_CONFIG_DIR = \"B\"\n",
+            base.display()
+        ),
+    );
     let (cfg, _) = UserConfig::read_from(&config_file);
-    let run = config::trust::Command { checks: false, saves: true };
-    let env_of = |flag| config::trust::run_env(&cfg, config::trust::Owner { config: &config_file, locks: &base.join("locks"), home: Some(Path::new(home)), user: Some("tester") }, wt, flag, run, None).unwrap();
-    assert!(env_of(None).vars.get("CLAUDE_CONFIG_DIR").is_some_and(|v| v == "A"), "without a profile, .envrc");
+    let run = config::trust::Command {
+        checks: false,
+        saves: true,
+    };
+    let env_of = |flag| {
+        config::trust::run_env(
+            &cfg,
+            config::trust::Owner {
+                config: &config_file,
+                locks: &base.join("locks"),
+                home: Some(Path::new(home)),
+                user: Some("tester"),
+            },
+            wt,
+            flag,
+            run,
+            None,
+        )
+        .unwrap()
+    };
+    assert!(
+        env_of(None)
+            .vars
+            .get("CLAUDE_CONFIG_DIR")
+            .is_some_and(|v| v == "A"),
+        "without a profile, .envrc"
+    );
     env_of(Some("work"))
 }
 
 /// A Claude Code session in a terminal of zendo, in the worktree: it prints the probe line `want`
 /// and runs until its terminal closes.
 fn a_session_gets(wt: &Path, env: &AgentEnv, want: &str) {
-    let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; read -r _".to_string();
-    let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false, codex: None });
-    let mut a = app_with(wt, env.clone(), app::Programs { handoff, ..Default::default() });
-    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let script =
+        "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; read -r _"
+            .to_string();
+    let handoff = Some(Command {
+        program: "/bin/sh".into(),
+        args: vec!["-c".into(), script],
+        claude: false,
+        codex: None,
+    });
+    let mut a = app_with(
+        wt,
+        env.clone(),
+        app::Programs {
+            handoff,
+            ..Default::default()
+        },
+    );
+    a.transcript(transcript::Msg::Session {
+        key: session_key(0),
+        id: "s1".into(),
+        resumed: false,
+    });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    tick_until_told(&mut a, "the variables of the profile in the session", |a| a.terminal_text(0).contains(want), |a| a.terminal_text(0));
+    tick_until_told(
+        &mut a,
+        "the variables of the profile in the session",
+        |a| a.terminal_text(0).contains(want),
+        |a| a.terminal_text(0),
+    );
     a.stop_all();
 }
 
 /// The light model: its login check and a question (`claude -p`) each write the probe line `want`.
 fn the_light_model_gets(base: &Path, env: &AgentEnv, want: &str) {
     let light = probe(&base.join("claude"));
-    let api = Api { path: base.join("claude"), model: "m".into(), effort: None, env: env.vars.clone() };
+    let api = Api {
+        path: base.join("claude"),
+        model: "m".into(),
+        effort: None,
+        env: env.vars.clone(),
+    };
     assert!(api.usable());
-    assert_eq!(api::ask(&api, &api::Question::Keys(1), "q", None).as_deref(), Ok("ok"));
+    assert_eq!(
+        api::ask(&api, &api::Question::Keys(1), "q", None).as_deref(),
+        Ok("ok")
+    );
     let lines = fs::read_to_string(&light).unwrap();
     assert_eq!(lines.lines().collect::<Vec<_>>(), [want, want], "{lines}");
 }
@@ -124,8 +217,16 @@ fn the_light_model_gets(base: &Path, env: &AgentEnv, want: &str) {
 /// The agent of the chat (ACP): the program starts with the variables, then stops.
 fn the_chat_agent_gets(base: &Path, wt: &Path, env: &AgentEnv, want: &str) {
     let acp = probe(&base.join("acp"));
-    let (_h, _rx) = agent::spawn(base.join("acp").display().to_string(), env.vars.clone(), wt.to_path_buf(), None);
-    wait_until("the variables of the profile in the agent of the chat", || fs::read_to_string(&acp).is_ok_and(|t| t.contains(want)));
+    let (_h, _rx) = agent::spawn(
+        base.join("acp").display().to_string(),
+        env.vars.clone(),
+        wt.to_path_buf(),
+        None,
+    );
+    wait_until(
+        "the variables of the profile in the agent of the chat",
+        || fs::read_to_string(&acp).is_ok_and(|t| t.contains(want)),
+    );
 }
 
 fn write(path: &Path, text: &str) -> PathBuf {
@@ -144,7 +245,11 @@ fn save(a: &App, root: &Path) {
 fn session_told(a: &mut App, key: &str, id: &str) {
     a.open_panel();
     ask_slow(a);
-    a.on_agent(agent::Event::Session { key: key.into(), id: id.into(), resumed: false });
+    a.on_agent(agent::Event::Session {
+        key: key.into(),
+        id: id.into(),
+        resumed: false,
+    });
 }
 
 // PROFILE-4, PROFILE-6: `threads are kept per profile`: the thread of a profile resumes only with
@@ -153,18 +258,36 @@ fn session_told(a: &mut App, key: &str, id: &str) {
 async fn threads_are_kept_per_profile() {
     let root = repo("agent-env-threads", &[("docs/notes/a.md", "# A\n")]);
     let key = session_key(0);
-    let with = |profile: Option<&str>| app_in(&root, AgentEnv { profile: profile.map(str::to_string), ..Default::default() });
+    let with = |profile: Option<&str>| {
+        app_in(
+            &root,
+            AgentEnv {
+                profile: profile.map(str::to_string),
+                ..Default::default()
+            },
+        )
+    };
     let mut old = with(None);
     session_told(&mut old, &key, "before-profiles");
     save(&old, &root);
     let mut work = with(Some("work"));
-    assert_eq!(work.state.session(&work.cfg.threads_key(), &key), None, "the thread without a profile is not the one of work");
+    assert_eq!(
+        work.state.session(&work.cfg.threads_key(), &key),
+        None,
+        "the thread without a profile is not the one of work"
+    );
     session_told(&mut work, &key, "of-work");
     save(&work, &root);
     let none = with(None);
-    assert_eq!(none.state.session(&none.cfg.threads_key(), &key).as_deref(), Some("before-profiles"));
+    assert_eq!(
+        none.state.session(&none.cfg.threads_key(), &key).as_deref(),
+        Some("before-profiles")
+    );
     let work = with(Some("work"));
-    assert_eq!(work.state.session(&work.cfg.threads_key(), &key).as_deref(), Some("of-work"));
+    assert_eq!(
+        work.state.session(&work.cfg.threads_key(), &key).as_deref(),
+        Some("of-work")
+    );
 }
 
 // ENV-1, ENV-5, TERM-77: the shell of a terminal of zendo gets the agent environment, so a
@@ -174,15 +297,46 @@ async fn threads_are_kept_per_profile() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_shell_gets_the_agent_env() {
     let root = repo("agent-env-shell", &[("docs/notes/a.md", "# A\n")]);
-    let vars = [("FROM_ENVRC", "1"), ("ZDOTDIR", "/zendo-no-such"), ("BASH_ENV", "/zendo-no-such"), ("NODE_OPTIONS", "--trace --use-system-ca")];
-    let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
-    let mut a = app_with(&root, env, app::Programs { shell: Some("/bin/sh".into()), ..Default::default() });
+    let vars = [
+        ("FROM_ENVRC", "1"),
+        ("ZDOTDIR", "/zendo-no-such"),
+        ("BASH_ENV", "/zendo-no-such"),
+        ("NODE_OPTIONS", "--trace --use-system-ca"),
+    ];
+    let env = AgentEnv {
+        vars: vars
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+        node_before_ca: Some(Some("--trace".into())),
+        ..Default::default()
+    };
+    let mut a = app_with(
+        &root,
+        env,
+        app::Programs {
+            shell: Some("/bin/sh".into()),
+            ..Default::default()
+        },
+    );
     a.open_shell(0, &root);
     let n = session::shell(0);
-    a.term_write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
+    a.term_write(
+        n,
+        b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r",
+    );
     a.settle();
-    let want = format!("got=1:{}:{}:--trace=", env::var("ZDOTDIR").unwrap_or_default(), env::var("BASH_ENV").unwrap_or_default());
-    tick_until_told(&mut a, &format!("the variables {want} in the shell"), |a| a.terminal_text(n).contains(&want), |a| a.terminal_text(n));
+    let want = format!(
+        "got=1:{}:{}:--trace=",
+        env::var("ZDOTDIR").unwrap_or_default(),
+        env::var("BASH_ENV").unwrap_or_default()
+    );
+    tick_until_told(
+        &mut a,
+        &format!("the variables {want} in the shell"),
+        |a| a.terminal_text(n).contains(&want),
+        |a| a.terminal_text(n),
+    );
 }
 
 // PROFILE-8: the name of the profile stands at the left end of the top line, before the path, as a
@@ -191,20 +345,38 @@ async fn a_terminal_shell_gets_the_agent_env() {
 #[test]
 fn the_profile_shows_at_the_top() {
     let root = repo("agent-env-top", &[("docs/notes/a.md", "# A\n")]);
-    let mut a = app_in(&root, AgentEnv { profile: Some("work".into()), ..Default::default() });
+    let mut a = app_in(
+        &root,
+        AgentEnv {
+            profile: Some("work".into()),
+            ..Default::default()
+        },
+    );
     let buf = rekey::frame(&mut a);
     let (blue, ink) = (info::theme(&a).ext.doc, info::theme(&a).bg);
     let (x, _) = rekey::find(&buf, " work ", Some(0)).expect("the profile in the top line");
-    let path = rekey::find(&buf, "docs/notes", Some(0)).expect("the path in the top line").0;
-    assert!(x == 2 && x < path, "the badge is first: {x}, the path at {path}");
+    let path = rekey::find(&buf, "docs/notes", Some(0))
+        .expect("the path in the top line")
+        .0;
+    assert!(
+        x == 2 && x < path,
+        "the badge is first: {x}, the path at {path}"
+    );
     for dx in 0..6 {
         let cell = &buf[(x + dx, 0)];
         assert_eq!((cell.bg, cell.fg), (blue, ink), "cell {dx} of the badge");
     }
     let mut plain = app_in(&root, AgentEnv::default());
     let buf = rekey::frame(&mut plain);
-    assert!((0..buf.area.width).all(|x| buf[(x, 0)].bg != blue), "no badge without a profile");
-    assert_eq!(rekey::find(&buf, "main · docs/notes", Some(0)).map(|p| p.0), Some(2), "the branch and the path stay at the left end");
+    assert!(
+        (0..buf.area.width).all(|x| buf[(x, 0)].bg != blue),
+        "no badge without a profile"
+    );
+    assert_eq!(
+        rekey::find(&buf, "main · docs/notes", Some(0)).map(|p| p.0),
+        Some(2),
+        "the branch and the path stay at the left end"
+    );
 }
 
 /// Run `zendo doctor` with the agent command `agent` in `root`, with `home` as the home folder and
@@ -224,7 +396,11 @@ fn doctor(root: &Path, home: &Path, agent: &Path) -> String {
         .stdin(Stdio::null())
         .output()
         .unwrap();
-    format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
 }
 
 // TRUST-1, TRUST-3, TRUST-6: `an untrusted repository gives nothing to the agents`: without a
@@ -241,27 +417,62 @@ fn an_untrusted_repository_gives_nothing_to_the_agents() {
     // An agent that writes where it started and what it got, and ends.
     let agent = base.join("agent");
     let seen = base.join("seen");
-    fs::write(&agent, format!("#!/bin/sh\nprintf '%s|%s' \"$PWD\" \"$FROM_ENVRC\" > '{}'\n", seen.display())).unwrap();
+    fs::write(
+        &agent,
+        format!(
+            "#!/bin/sh\nprintf '%s|%s' \"$PWD\" \"$FROM_ENVRC\" > '{}'\n",
+            seen.display()
+        ),
+    )
+    .unwrap();
     let mut p = fs::metadata(&agent).unwrap().permissions();
     PermissionsExt::set_mode(&mut p, 0o755);
     fs::set_permissions(&agent, p).unwrap();
 
     let out = doctor(&root, &home, &agent);
-    assert!(out.contains("is not trusted") && out.contains(&root.display().to_string()) && out.contains("trusted_dirs"), "{out}");
-    let (cwd, var) = fs::read_to_string(&seen).unwrap().split_once('|').map(|(a, b)| (PathBuf::from(a), b.to_string())).unwrap();
-    assert!(!cwd.starts_with(&root) && var.is_empty(), "the agent started in {} with FROM_ENVRC={var}", cwd.display());
+    assert!(
+        out.contains("is not trusted")
+            && out.contains(&root.display().to_string())
+            && out.contains("trusted_dirs"),
+        "{out}"
+    );
+    let (cwd, var) = fs::read_to_string(&seen)
+        .unwrap()
+        .split_once('|')
+        .map(|(a, b)| (PathBuf::from(a), b.to_string()))
+        .unwrap();
+    assert!(
+        !cwd.starts_with(&root) && var.is_empty(),
+        "the agent started in {} with FROM_ENVRC={var}",
+        cwd.display()
+    );
 
     // TRUST-9: a record of another user is no trust of this one.
-    let record = |user: &str| format!("trusted_dirs = [{{ dir = \"{}\", user = \"{user}\", since = \"2026-11-30T10:00:00+00:00\" }}]\n", base.join("src").display());
+    let record = |user: &str| {
+        format!(
+            "trusted_dirs = [{{ dir = \"{}\", user = \"{user}\", since = \"2026-11-30T10:00:00+00:00\" }}]\n",
+            base.join("src").display()
+        )
+    };
     fs::write(home.join(".zendo/config.toml"), record("other")).unwrap();
-    assert!(doctor(&root, &home, &agent).contains("is not trusted"), "the record of another user");
+    assert!(
+        doctor(&root, &home, &agent).contains("is not trusted"),
+        "the record of another user"
+    );
     fs::write(home.join(".zendo/config.toml"), record("tester")).unwrap();
     let out = doctor(&root, &home, &agent);
     assert!(!out.contains("is not trusted"), "{out}");
     // TRUST-10: zendo says which record it found.
-    let found = format!("{} is trusted by tester, since 2026-11-30T10:00:00+00:00, the record of {}", root.display(), base.join("src").display());
+    let found = format!(
+        "{} is trusted by tester, since 2026-11-30T10:00:00+00:00, the record of {}",
+        root.display(),
+        base.join("src").display()
+    );
     assert!(out.contains(&found), "{out}");
-    assert_eq!(fs::read_to_string(&seen).unwrap(), format!("{}|1", root.display()));
+    assert_eq!(
+        fs::read_to_string(&seen).unwrap(),
+        format!("{}|1", root.display())
+    );
 }
 
 // ENV-7: the messages of the start show one after another, each for its time, so that no message
@@ -275,10 +486,21 @@ fn the_messages_of_the_start_show_one_after_another() {
         let over = a.status.ends_at().unwrap() + Duration::from_secs(1);
         a.send_at(app::Msg::Tick, clock::at(over));
     };
-    a.step(|app, _| info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
+    a.step(|app, _| {
+        info::flash_each(
+            app,
+            [
+                "[keys] 1 problem(s)".to_string(),
+                ".envrc: zendo skipped line 5".to_string(),
+            ],
+        )
+    });
     assert_eq!(a.status.view().said.as_deref(), Some("[keys] 1 problem(s)"));
     ends(&mut a);
-    assert_eq!(a.status.view().said.as_deref(), Some(".envrc: zendo skipped line 5"));
+    assert_eq!(
+        a.status.view().said.as_deref(),
+        Some(".envrc: zendo skipped line 5")
+    );
     ends(&mut a);
     assert!(a.status.view().said.is_none());
 }
@@ -289,7 +511,13 @@ fn the_messages_of_the_start_show_one_after_another() {
 fn the_found_trust_goes_to_the_log() {
     let base = fresh("trustlog");
     let line = "/r is trusted by u, since 2026-11-30T10:00:00+00:00";
-    let _app = app_in(&base, AgentEnv { trusted: vec![line.into()], ..Default::default() });
+    let _app = app_in(
+        &base,
+        AgentEnv {
+            trusted: vec![line.into()],
+            ..Default::default()
+        },
+    );
     let log = fs::read_to_string(base.join(".zendo/agent.log")).unwrap_or_default();
     assert!(log.contains(&format!("zendo: {line}")), "{log}");
 }
@@ -309,21 +537,47 @@ fn zendo_needs_a_home_folder() {
     let mut p = fs::metadata(&agent).unwrap().permissions();
     PermissionsExt::set_mode(&mut p, 0o755);
     fs::set_permissions(&agent, p).unwrap();
-    let config = format!("agent = \"{}\"\ntrusted_dirs = [{{ dir = \"/\", user = \"tester\" }}]\n", agent.display());
+    let config = format!(
+        "agent = \"{}\"\ntrusted_dirs = [{{ dir = \"/\", user = \"tester\" }}]\n",
+        agent.display()
+    );
     fs::write(root.join(".zendo/config.toml"), config).unwrap();
     // An older config of the repository must not move into its `.zendo` folder either.
     fs::create_dir_all(root.join(".config/zendo")).unwrap();
     let old = root.join(".config/zendo/config.json");
     fs::write(&old, "{}").unwrap();
-    for (home, sub) in [(None, "doctor"), (Some(""), "doctor"), (Some("."), "doctor"), (Some("../app"), "doctor"), (None, "init"), (Some("."), "upgrade"), (None, "setup")] {
+    for (home, sub) in [
+        (None, "doctor"),
+        (Some(""), "doctor"),
+        (Some("."), "doctor"),
+        (Some("../app"), "doctor"),
+        (None, "init"),
+        (Some("."), "upgrade"),
+        (None, "setup"),
+    ] {
         let mut cmd = process::Command::new(env!("CARGO_BIN_EXE_zendo"));
-        cmd.arg(sub).current_dir(&root).env("USER", "tester").env("ZENDO_NO_UPDATE_CHECK", "1").env_remove("HOME").env_remove("XDG_CONFIG_HOME").env_remove("XDG_DATA_HOME");
+        cmd.arg(sub)
+            .current_dir(&root)
+            .env("USER", "tester")
+            .env("ZENDO_NO_UPDATE_CHECK", "1")
+            .env_remove("HOME")
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME");
         cmd.stdin(Stdio::null());
         home.map(|h| cmd.env("HOME", h));
         let out = cmd.output().unwrap();
         let said = String::from_utf8_lossy(&out.stderr);
-        assert!(!out.status.success() && said.contains("HOME"), "HOME={home:?} {sub}: {said}");
-        assert!(!marker.exists(), "HOME={home:?} {sub}: zendo started the agent of the config of the repository");
-        assert!(old.exists(), "HOME={home:?} {sub}: zendo moved a config of the repository");
+        assert!(
+            !out.status.success() && said.contains("HOME"),
+            "HOME={home:?} {sub}: {said}"
+        );
+        assert!(
+            !marker.exists(),
+            "HOME={home:?} {sub}: zendo started the agent of the config of the repository"
+        );
+        assert!(
+            old.exists(),
+            "HOME={home:?} {sub}: zendo moved a config of the repository"
+        );
     }
 }

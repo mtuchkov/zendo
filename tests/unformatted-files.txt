@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/chat/acp_mock.rs
-tests/chat/agent_env.rs
-tests/chat/agent_names.rs
-tests/chat/chat_flows.rs
-tests/chat/chat_history.rs
-tests/chat/chat_queue.rs
-tests/chat/chip_view.rs
-tests/chat/codex_hooks.rs
-tests/chat/side_chats.rs
-tests/chat/transcript_follow.rs
 tests/chat/transcript_frames.rs
 tests/chat/transcript_selection.rs
 tests/cli_ops/dev_scripts.rs
