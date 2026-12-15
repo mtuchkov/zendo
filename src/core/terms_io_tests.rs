@@ -13,10 +13,12 @@ fn command() -> Command {
     }
 }
 
-// COMP-4, COMMAND-1, SESSIONS-6, SESSIONS-7: the terminals change by their messages; a session
-// runs from its start, takes the keys, and goes with the stop of all.
+// COMP-4, COMMAND-1, SESSIONS-6, SESSIONS-7, MSG-3: the terminals change by their messages; a
+// session runs from its start, takes the keys, and goes with the stop of all; the first quit takes
+// the time that `update` gets.
 #[test]
 fn the_terminals_change_by_their_messages() {
+    let now = Instant::now();
     let mut t = Terminals::default();
     let mut outs = update(
         &mut t,
@@ -24,6 +26,7 @@ fn the_terminals_change_by_their_messages() {
             n: 0,
             bytes: b"x".to_vec(),
         },
+        now,
     );
     outs.extend(update(
         &mut t,
@@ -34,6 +37,7 @@ fn the_terminals_change_by_their_messages() {
             prompt: None,
             root: "/repo".into(),
         },
+        now,
     ));
     outs.extend(update(
         &mut t,
@@ -41,12 +45,12 @@ fn the_terminals_change_by_their_messages() {
             n: 0,
             bytes: b"y".to_vec(),
         },
+        now,
     ));
-    outs.extend(update(&mut t, Msg::Pressed(Some((0, (1, 2, 3, 4))))));
-    let at = Instant::now();
-    outs.extend(update(&mut t, Msg::QuitAsked(at)));
-    assert!(t.running(0) && t.pressed.is_some() && t.quit_asked == Some(at));
-    outs.extend(update(&mut t, Msg::StopAll));
+    outs.extend(update(&mut t, Msg::Pressed(Some((0, (1, 2, 3, 4)))), now));
+    outs.extend(update(&mut t, Msg::QuitAsked, now));
+    assert!(t.running(0) && t.pressed.is_some() && t.quit_asked == Some(now));
+    outs.extend(update(&mut t, Msg::StopAll, now));
     assert!(!t.running(0));
     let asked: Vec<TermCmd> = outs
         .into_iter()
@@ -58,7 +62,8 @@ fn the_terminals_change_by_their_messages() {
     );
     let quiet = News::Terms(Box::default());
     assert!(
-        update(&mut t, Msg::News(quiet)).is_empty() && update(&mut t, Msg::Finished).is_empty()
+        update(&mut t, Msg::News(quiet), now).is_empty()
+            && update(&mut t, Msg::Finished, now).is_empty()
     );
 }
 
@@ -67,6 +72,7 @@ fn the_terminals_change_by_their_messages() {
 // tick.
 #[test]
 fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
+    let now = Instant::now();
     let mut t = Terminals::default();
     let open = Msg::Open {
         n: 0,
@@ -75,14 +81,14 @@ fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
         prompt: None,
         root: "/repo".into(),
     };
-    update(&mut t, open);
+    update(&mut t, open, now);
     let news = session::News {
         facts: Vec::new(),
         ended: vec![0],
         finished: Vec::new(),
         messages: vec![(0, Message::Text("the parser".into()))],
     };
-    let outs = update(&mut t, Msg::News(News::Terms(Box::new(news))));
+    let outs = update(&mut t, Msg::News(News::Terms(Box::new(news))), now);
     assert_eq!(
         outs,
         [
@@ -90,18 +96,19 @@ fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
             Out::Said(Said::Ended(0))
         ]
     );
-    assert!(update(&mut t, Msg::News(News::Terms(Box::default()))).is_empty());
+    assert!(update(&mut t, Msg::News(News::Terms(Box::default())), now).is_empty());
 }
 
 // COMP-4, COMP-6, SUB-3: the screens that the runtime told show in their slots.
 #[test]
 fn the_screens_of_the_runtime_show_in_their_slots() {
+    let now = Instant::now();
     let mut t = Terminals::default();
     let open = Msg::OpenShell {
         i: 0,
         root: "/repo".into(),
     };
-    update(&mut t, open);
+    update(&mut t, open, now);
     let n = session::shell(0);
     let (rows, cols) = (
         NonZero::new(5).expect("rows"),
@@ -110,7 +117,7 @@ fn the_screens_of_the_runtime_show_in_their_slots() {
     let mut printed = vt100::Parser::new(rows, cols, 0);
     printed.process(b"one output");
     let snaps = vec![(n, Snap::of(printed.screen()))];
-    assert!(update(&mut t, Msg::News(News::Screens(snaps))).is_empty());
+    assert!(update(&mut t, Msg::News(News::Screens(snaps)), now).is_empty());
     assert_eq!(t.text(n), "one output");
 }
 
@@ -118,19 +125,20 @@ fn the_screens_of_the_runtime_show_in_their_slots() {
 // goes up for the status bar.
 #[test]
 fn a_program_that_did_not_start_goes_up_with_its_error() {
+    let now = Instant::now();
     let mut t = Terminals::default();
     let open = Msg::OpenShell {
         i: 0,
         root: "/repo".into(),
     };
-    update(&mut t, open);
+    update(&mut t, open, now);
     let n = session::shell(0);
     assert!(t.running(n), "the model waits for the shell");
     let failed = News::Failed {
         n,
         error: "No such file or directory".into(),
     };
-    let outs = update(&mut t, Msg::News(failed));
+    let outs = update(&mut t, Msg::News(failed), now);
     assert!(!t.running(n), "no terminal in the slot");
     let error = "No such file or directory".to_string();
     assert_eq!(outs, [Out::Said(Said::Failed { n, error })]);

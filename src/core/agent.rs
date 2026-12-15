@@ -221,7 +221,7 @@ impl Agent {
             Msg::Sides(msg) => self.sides_msg(msg, now, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
-            Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
+            Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg, now).into_iter().map(term_io_said)),
         }
     }
 

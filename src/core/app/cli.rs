@@ -184,7 +184,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
         return quit_now(app, cmds);
     }
     app.quit = false;
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitAsked(app.now.instant)));
+    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitAsked));
     let n = app.agent.cli().count();
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));

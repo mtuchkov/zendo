@@ -130,10 +130,10 @@ pub enum Msg {
     News(News),
     /// Each tick: the turns and the commands that ended (ATTN-1).
     Finished,
-    /// The quit: the runtime told the terminals as they are; the first quit asked at this time;
-    /// stop each session.
+    /// The quit: the runtime told the terminals as they are; the first quit asked, at the time of
+    /// the message; stop each session.
     QuitDecided,
-    QuitAsked(Instant),
+    QuitAsked,
     /// The quit asks whether the terminals are known as they are now: with no session, or once
     /// the runtime told them; else the runtime is asked to tell them.
     CheckQuit,
@@ -179,15 +179,16 @@ pub enum Said {
     Failed { n: usize, error: String },
 }
 
-/// The terminals after the message: what they tell, and the commands for their service.
-pub fn update(t: &mut Terminals, msg: Msg) -> Vec<Out> {
+/// The terminals after the message at the time `now` (MSG-3): what they tell, and the commands for
+/// their service.
+pub fn update(t: &mut Terminals, msg: Msg, now: Instant) -> Vec<Out> {
     let mut asks = Vec::new();
-    let told = said(t, msg, &mut asks);
+    let told = said(t, msg, now, &mut asks);
     let cmds = asks.into_iter().map(Out::Cmd);
     told.into_iter().map(Out::Said).chain(cmds).collect()
 }
 
-fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Said> {
+fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> Vec<Said> {
     match msg {
         Msg::Open {
             n,
@@ -213,7 +214,7 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Said> {
         Msg::News(news) => return told(t, news),
         Msg::Finished => return t.finished().into_iter().map(Said::Finished).collect(),
         Msg::QuitDecided => t.quit_decided(),
-        Msg::QuitAsked(at) => t.quit_asked = Some(at),
+        Msg::QuitAsked => t.quit_asked = Some(now),
         Msg::CheckQuit => return vec![Said::QuitReady(t.fresh_for_quit(asks))],
         Msg::StopAll => t.stop_all(asks),
     }
