@@ -73,7 +73,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         );
     }
     if let Some(row) = say_row_write(app, pass, &shown, (vrow, title)) {
-        say_arrow(f, app, pass, t, area, col, row);
+        say_arrow(f, t, (area, col), (row, scroll));
     }
     // The float has the keys, also while the focus of the screen behind is on the chat.
     if app.docs.writer().seen(pass).float().is_some()
@@ -160,7 +160,8 @@ fn draw_spec_buttons(
         })
         .map(|fl| float_date_label(fl.opened))
     {
-        spec_button_on(f, app, fr, t, col, &date, head_rows);
+        let scroll = app.docs.writer().seen(pass).view().scroll();
+        spec_button_on(f, fr, t, col, (&date, head_rows), scroll);
     }
 }
 
