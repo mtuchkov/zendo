@@ -22,7 +22,6 @@ pub mod sub;
 mod task;
 pub(crate) mod terminal;
 mod terminal_mouse;
-mod unhandled;
 pub mod wake;
 use crate::core::agent::Agent;
 use crate::core::base_pick::BasePick;

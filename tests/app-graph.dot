@@ -700,10 +700,6 @@ digraph app {
     label="core::app::undo";
     "core::app::undo::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::app::unhandled" {
-    label="core::app::unhandled";
-    "core::app::unhandled::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_core::app::upgrade" {
     label="core::app::upgrade";
     "core::app::upgrade::fn" [label="fn", shape=note];
@@ -5779,10 +5775,8 @@ digraph app {
   "core::app::lsp::fn" -> "core::app::lsp::Asked" [label="uses"];
   "core::app::lsp::fn" -> "core::app::App" [label="reads"];
   "core::app::lsp::fn" -> "core::app::App" [label="uses"];
-  "core::app::lsp::fn" -> "core::app::msg::Msg" [label="uses"];
   "core::app::lsp::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::sub::Sub" [label="uses"];
-  "core::app::lsp::fn" -> "core::app::unhandled::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::lsp::fn" -> "core::lsp::msgs::News" [label="uses"];
   "core::app::lsp::fn" -> "core::lsp::msgs::Seen" [label="uses"];
@@ -6154,9 +6148,7 @@ digraph app {
   "core::app::pointer::fn" -> "core::app::App" [label="reads"];
   "core::app::pointer::fn" -> "core::app::App" [label="uses"];
   "core::app::pointer::fn" -> "core::app::mouse::fn" [label="uses"];
-  "core::app::pointer::fn" -> "core::app::msg::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::app::selection::fn" [label="uses"];
-  "core::app::pointer::fn" -> "core::app::unhandled::fn" [label="uses"];
   "core::app::pointer::fn" -> "core::app::wake::fn" [label="uses"];
   "core::app::pointer::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::pointer::msg::Out" [label="uses"];
@@ -6487,7 +6479,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::tips::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::undo::fn" [label="uses"];
-  "core::app::step::fn" -> "core::app::unhandled::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::upgrade::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::wake::fn" [label="uses"];
@@ -6831,11 +6822,6 @@ digraph app {
   "core::app::undo::fn" -> "core::writes::msg::Out" [label="uses"];
   "core::app::undo::fn" -> "keys::Keymap" [label="reads"];
   "core::app::undo::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::unhandled::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "core::app::unhandled::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::unhandled::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::unhandled::fn" -> "core::app::App" [label="uses"];
-  "core::app::unhandled::fn" -> "core::app::msg::Msg" [label="uses"];
   "core::app::upgrade::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::upgrade::fn" -> "core::app::conflict::fn" [label="uses"];
   "core::app::upgrade::fn" -> "core::app::info::fn" [label="uses"];

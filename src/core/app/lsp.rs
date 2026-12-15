@@ -7,9 +7,9 @@
 //! request, navigation drops that answer quietly, with no word in the flash line.
 use super::{App, Cmd, Commands, Instant, Path, PathBuf, Sub};
 use crate::core::app::code_nav::{comments, hover, occurrences};
-use crate::core::app::{code_nav, info, new, unhandled};
+use crate::core::app::{code_nav, info, new};
+use crate::core::lsp as core_lsp;
 use crate::core::lsp::{Held, Lsp, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
-use crate::core::{app, lsp as core_lsp};
 use crate::lsp as crate_lsp;
 use crate::lsp::client::Kind;
 use crate::setup::config::UserConfig;
@@ -71,15 +71,14 @@ fn seen(app: &App) -> Seen {
     }
 }
 
-/// News of the runtime about the servers. No news makes a request go, so no `Asked` comes back;
-/// if one ever did, no root function waits for it, and the fallback tells it
-/// (docs/milestones/structural-refactor.md).
+/// News of the runtime about the servers. No news makes a request go, so no `Asked` comes back.
 pub(crate) fn lsp_news(app: &mut App, cmds: &mut Commands, news: News) {
     let outs = app.lsp.update(LspMsg::News(news, app.now.instant));
-    if apply(app, cmds, outs).is_some() {
-        // The kind of `Msg::Lsp`: a copy of the news would cost a clone of each answer.
-        unhandled::unhandled_kind(app, cmds, app::Msg::LSP_KIND);
-    }
+    let asked = apply(app, cmds, outs);
+    debug_assert!(
+        asked.is_none(),
+        "news of the servers sends no request: no function waits for an answer of the servers here"
+    );
 }
 
 /// What the servers ask of the app. The answer that a request went (`Asked`) goes back to the

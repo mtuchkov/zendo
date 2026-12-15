@@ -6,7 +6,7 @@ version: "0.163.12"
 parent: "tea-architecture.md"
 spec: "../zendo/internals/internals.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #179 and the plan v12 of issue #177. The numbers are from main at 0.163.8 (31f37065). On 2026-12-12 the user approved the document with the plan of issue #177, and the default of each open item. The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes."
+note: "From issue #179 and the plan v12 of issue #177. The numbers are from main at 0.163.8 (31f37065). On 2026-12-12 the user approved the document with the plan of issue #177, and the default of each open item. The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes. The fallback of the temporary behavior ended with the last pull request of issue #187, as its plan had it: step.rs and perform.rs are each one exhaustive match."
 ---
 
 # Milestone: the structural refactor
@@ -69,17 +69,11 @@ grouping by owner applies ADR 0028.
 
 ## Temporary behavior
 
-Today `step.rs` drops a message without a handler in a release build, and a `debug_assert!` stops
-the program in a debug build. From Refactor 2.0, the core gets this fallback:
-
-| ID | Pattern | Requirement | Source |
-| -- | ------- | ----------- | ------ |
-| None | Unwanted | If a message has no handler, then the core shall show a warning in the status bar and shall return a command that writes a line to the log. | Issue #179 |
-| None | Unwanted | If a message has no handler, then the core shall not panic, in a debug build and in a release build, so that unsaved edits stay. | Issue #179 |
-
-The fallback ends when `src/core/app/step.rs` is one exhaustive `match`: the compiler then refuses a
-message without a handler. [The failure default](../zendo/failures.md) gets no new requirement and
-stays at FAIL-8.
+Ended. From Refactor 2.0 to the last pull request of issue #187, the core had a fallback for a
+message without a handler: a warning in the status bar and a command that wrote a line to the log,
+with no panic (issue #179). Its two temporary requirements had no ID. The fallback ended when
+`src/core/app/step.rs` became one exhaustive `match`: the compiler now refuses a message without a
+handler. [The failure default](../zendo/failures.md) gets no new requirement and stays at FAIL-8.
 
 These lists exist only during the milestone:
 
@@ -96,7 +90,8 @@ The milestone is accepted when:
 - each phase of the scope is complete, with the acceptance of its issue;
 - the source check of Refactor 2.0 finds each variant of `Msg` in one arm of `step.rs` and each
   variant of `Cmd` in one arm of `perform.rs`, with no guard;
-- a unit test of the fallback shows the warning, the command of the log and no panic;
+- ended with the fallback: a unit test of the fallback shows the warning, the command of the log
+  and no panic;
 - the test functions before and after phase 1 are the same set of pairs of the old file and the
   name;
 - `tests/unformatted-files.txt` is gone;
@@ -116,7 +111,8 @@ None. On 2026-12-12 the user chose the default of each item:
 
 - The grouping of `Msg` and `Cmd` by owner needs no decision record of its own: this document names
   the difference and points to ADR 0028.
-- The two temporary requirements get no ID: the test of the fallback names this document.
+- The two temporary requirements get no ID: the test of the fallback names this document. Both
+  ended with the fallback.
 - The list of the top-level files of `tests/` stays until the condition of the table holds.
 - `tests/` builds 13 test programs, with `lsp_end_all` alone.
 

@@ -121,7 +121,6 @@ src/core/app/transcript_mouse.rs
 src/core/app/transcript_places.rs
 src/core/app/transcript_rows_tests.rs
 src/core/app/transcript_tests.rs
-src/core/app/unhandled_tests.rs
 src/core/app/upgrade.rs
 src/core/app/write_large_props_tests.rs
 src/core/app/write_rows.rs
@@ -859,7 +858,6 @@ tests/governance/doc_limits.rs
 tests/governance/external_programs.rs
 tests/governance/handoffs.rs
 tests/governance/old_name.rs
-tests/governance/one_arm.rs
 tests/governance/release.rs
 tests/governance/tea_demo_source.rs
 tests/governance/test_binaries.rs
