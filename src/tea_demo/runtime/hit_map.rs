@@ -13,7 +13,11 @@ pub struct HitMap {
 
 impl HitMap {
     pub fn new(area: Rect, hits: Vec<Hit<Msg>>) -> Self {
-        let mut map = Self { area, cells: vec![None; usize::from(area.width) * usize::from(area.height)], hits: Vec::new() };
+        let mut map = Self {
+            area,
+            cells: vec![None; usize::from(area.width) * usize::from(area.height)],
+            hits: Vec::new(),
+        };
         for (index, hit) in hits.iter().enumerate() {
             for cell in hit.area.intersection(area).positions() {
                 let at = map.index(cell);
@@ -25,7 +29,8 @@ impl HitMap {
     }
 
     fn index(&self, at: Position) -> usize {
-        usize::from(at.y - self.area.y) * usize::from(self.area.width) + usize::from(at.x - self.area.x)
+        usize::from(at.y - self.area.y) * usize::from(self.area.width)
+            + usize::from(at.x - self.area.x)
     }
 
     /// The message of the element at `at`, with the position inside the element (MOUSE-6), or
@@ -35,7 +40,10 @@ impl HitMap {
             return None;
         }
         let hit = &self.hits[self.cells[self.index(at)]?];
-        Some((hit.click)(Position::new(at.x - hit.area.x, at.y - hit.area.y)))
+        Some((hit.click)(Position::new(
+            at.x - hit.area.x,
+            at.y - hit.area.y,
+        )))
     }
 }
 

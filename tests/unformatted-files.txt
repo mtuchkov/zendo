@@ -588,16 +588,6 @@ src/setup/sync/mod_tests.rs
 src/setup/sync/pull.rs
 src/setup/sync/stage.rs
 src/setup/sync/syncer.rs
-src/tea_demo/runtime/frames.rs
-src/tea_demo/runtime/frames_tests.rs
-src/tea_demo/runtime/hit_map.rs
-src/tea_demo/runtime/hit_map_tests.rs
-src/tea_demo/runtime/input.rs
-src/tea_demo/runtime/keys.rs
-src/tea_demo/runtime/keys_tests.rs
-src/tea_demo/runtime/mod.rs
-src/tea_demo/runtime/run_loop.rs
-src/tea_demo/runtime/run_loop_tests.rs
 src/tea_demo/runtime/safe_file.rs
 src/tea_demo/runtime/safe_file_tests.rs
 src/tea_demo/runtime/saver.rs

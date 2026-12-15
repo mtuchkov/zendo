@@ -6,7 +6,14 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use crate::tea_demo::core::keymap::{Action, Binding, Chord, Keymap, Panel};
 
 pub fn keymap() -> Keymap {
-    let bind = |c: char, mods: KeyModifiers, label: &str, action: Action| Binding { chord: Chord { code: KeyCode::Char(c), mods }, action, label: label.to_owned() };
+    let bind = |c: char, mods: KeyModifiers, label: &str, action: Action| Binding {
+        chord: Chord {
+            code: KeyCode::Char(c),
+            mods,
+        },
+        action,
+        label: label.to_owned(),
+    };
     let plain = |c: char, action: Action| bind(c, KeyModifiers::NONE, &c.to_string(), action);
     Keymap {
         global: vec![bind('c', KeyModifiers::CONTROL, "ctrl-c", Action::Quit)],

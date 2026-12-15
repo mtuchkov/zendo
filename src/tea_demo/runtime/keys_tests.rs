@@ -9,11 +9,24 @@ fn the_default_keys() {
     let keys = keymap();
     let plain = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
     let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
-    assert!([Panel::Board, Panel::Conflict, Panel::Notice].iter().all(|panel| keys.action(*panel, &ctrl_c) == Some(Action::Quit)));
+    assert!(
+        [Panel::Board, Panel::Conflict, Panel::Notice]
+            .iter()
+            .all(|panel| keys.action(*panel, &ctrl_c) == Some(Action::Quit))
+    );
     assert_eq!(keys.action(Panel::Board, &plain('q')), Some(Action::Quit));
-    assert_eq!(keys.action(Panel::Board, &plain('n')), Some(Action::NewSeed));
-    assert_eq!(keys.action(Panel::Conflict, &plain('k')), Some(Action::KeepMine));
-    assert_eq!(keys.action(Panel::Conflict, &plain('t')), Some(Action::TakeDisk));
+    assert_eq!(
+        keys.action(Panel::Board, &plain('n')),
+        Some(Action::NewSeed)
+    );
+    assert_eq!(
+        keys.action(Panel::Conflict, &plain('k')),
+        Some(Action::KeepMine)
+    );
+    assert_eq!(
+        keys.action(Panel::Conflict, &plain('t')),
+        Some(Action::TakeDisk)
+    );
     assert_eq!(keys.action(Panel::Conflict, &plain('n')), None);
 }
 
