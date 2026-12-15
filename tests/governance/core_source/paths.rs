@@ -2,42 +2,66 @@
 //! their groups and renames, and the paths in the code, with `super` and `self` resolved from the
 //! module of the file.
 use std::path::{Path, PathBuf};
-use syn::visit::Visit;
 use std::{fs, iter};
 use syn::visit;
+use syn::visit::Visit;
 
 /// The module of a file of the core: `src/core/editor/read.rs` is `crate::core::editor::read`, and
 /// a file that a sibling includes with `#[path]` is the module that the sibling declares
 /// (`transcript_ask.rs` is `crate::core::transcript::ask`).
 pub fn module_of(file: &Path) -> Vec<String> {
     if let Some((includer, name)) = included_by(file) {
-        return module_of(&includer).into_iter().chain(iter::once(name)).collect();
+        return module_of(&includer)
+            .into_iter()
+            .chain(iter::once(name))
+            .collect();
     }
     let rest = file.strip_prefix("src").unwrap().with_extension("");
-    iter::once("crate".to_string()).chain(rest.iter().map(|part| part.to_string_lossy().into_owned())).filter(|part| part != "mod").collect()
+    iter::once("crate".to_string())
+        .chain(rest.iter().map(|part| part.to_string_lossy().into_owned()))
+        .filter(|part| part != "mod")
+        .collect()
 }
 
 /// The sibling file that includes `file` with `#[path = "<name>"]`, and the name of the module
 /// that it declares there.
 fn included_by(file: &Path) -> Option<(PathBuf, String)> {
-    let (dir, name) = (file.parent()?, file.file_name()?.to_string_lossy().into_owned());
+    let (dir, name) = (
+        file.parent()?,
+        file.file_name()?.to_string_lossy().into_owned(),
+    );
     let mark = format!("#[path = \"{name}\"]");
-    let siblings = fs::read_dir(dir).ok()?.flatten().map(|entry| entry.path()).filter(|path| path != file && path.extension().is_some_and(|x| x == "rs"));
+    let siblings = fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path != file && path.extension().is_some_and(|x| x == "rs"));
     siblings.into_iter().find_map(|sibling| {
         let text = fs::read_to_string(&sibling).ok()?;
         let after = &text[text.find(&mark)? + mark.len()..];
         let line = after.lines().map(str::trim).find(|line| !line.is_empty())?;
-        let module = line.split("mod ").nth(1)?.trim_end_matches(';').trim().to_string();
+        let module = line
+            .split("mod ")
+            .nth(1)?
+            .trim_end_matches(';')
+            .trim()
+            .to_string();
         Some((sibling, module))
     })
 }
 
 /// Each path that `text` names, from `crate`, when it starts with `crate`, `super` or `self`.
 pub fn named(text: &str, module: &[String]) -> Vec<Vec<String>> {
-    let Ok(file) = syn::parse_file(text) else { return Vec::new() };
+    let Ok(file) = syn::parse_file(text) else {
+        return Vec::new();
+    };
     let mut paths = Paths(Vec::new());
     paths.visit_file(&file);
-    paths.0.into_iter().filter_map(|path| resolve(&path, module)).collect()
+    paths
+        .0
+        .into_iter()
+        .filter_map(|path| resolve(&path, module))
+        .collect()
 }
 
 fn resolve(path: &[String], module: &[String]) -> Option<Vec<String>> {
@@ -57,7 +81,13 @@ struct Paths(Vec<Vec<String>>);
 
 impl Paths {
     fn tree(&mut self, prefix: &[String], tree: &syn::UseTree) {
-        let at = |name: &syn::Ident| prefix.iter().cloned().chain(iter::once(name.to_string())).collect::<Vec<_>>();
+        let at = |name: &syn::Ident| {
+            prefix
+                .iter()
+                .cloned()
+                .chain(iter::once(name.to_string()))
+                .collect::<Vec<_>>()
+        };
         match tree {
             syn::UseTree::Path(p) => self.tree(&at(&p.ident), &p.tree),
             syn::UseTree::Name(n) => self.0.push(at(&n.ident)),
@@ -74,7 +104,12 @@ impl<'ast> Visit<'ast> for Paths {
     }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
-        self.0.push(path.segments.iter().map(|segment| segment.ident.to_string()).collect());
+        self.0.push(
+            path.segments
+                .iter()
+                .map(|segment| segment.ident.to_string())
+                .collect(),
+        );
         visit::visit_path(self, path);
     }
 
@@ -82,13 +117,20 @@ impl<'ast> Visit<'ast> for Paths {
     // their tokens, `a :: b :: c`.
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         // A group prints with no space after its bracket: `(crate :: core`.
-        let text = mac.tokens.to_string().replace(['(', ')', '[', ']', '{', '}', ','], " ");
+        let text = mac
+            .tokens
+            .to_string()
+            .replace(['(', ')', '[', ']', '{', '}', ','], " ");
         let tokens: Vec<&str> = text.split_whitespace().collect();
         let ident = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_alphanumeric() || c == '_');
         let mut i = 0;
         while i < tokens.len() {
             let mut path = vec![tokens[i].to_string()];
-            while ident(tokens[i]) && i + 2 < tokens.len() && tokens[i + 1] == "::" && ident(tokens[i + 2]) {
+            while ident(tokens[i])
+                && i + 2 < tokens.len()
+                && tokens[i + 1] == "::"
+                && ident(tokens[i + 2])
+            {
                 path.push(tokens[i + 2].to_string());
                 i += 2;
             }

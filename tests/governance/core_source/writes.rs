@@ -9,10 +9,10 @@ use std::collections::BTreeSet;
 
 use proc_macro2::{Spacing, TokenStream, TokenTree};
 
-use syn::visit::Visit;
-use syn::visit;
-use syn::parse::{ParseStream, Parser};
 use std::mem;
+use syn::parse::{ParseStream, Parser};
+use syn::visit;
+use syn::visit::Visit;
 
 /// The methods of the driver that change the model with no message.
 const STEPS: [&str; 3] = ["step", "alone", "arrange"];
@@ -129,7 +129,9 @@ impl Declared {
         let tokens: Vec<TokenTree> = stream.into_iter().collect();
         let mut in_use = false;
         for (at, token) in tokens.iter().enumerate() {
-            let called = at >= 2 && matches!(&tokens[at - 1], TokenTree::Punct(p) if p.as_char() == '!') && matches!(&tokens[at - 2], TokenTree::Ident(_));
+            let called = at >= 2
+                && matches!(&tokens[at - 1], TokenTree::Punct(p) if p.as_char() == '!')
+                && matches!(&tokens[at - 2], TokenTree::Ident(_));
             match token {
                 TokenTree::Group(group) => {
                     if called {
@@ -142,7 +144,9 @@ impl Declared {
                 }
                 TokenTree::Ident(word) if word == "use" => in_use = true,
                 TokenTree::Ident(word) if KEYWORDS.contains(&word.to_string().as_str()) => {
-                    let name = tokens[at + 1..].iter().find(|t| !matches!(t, TokenTree::Ident(w) if w == "mut"));
+                    let name = tokens[at + 1..]
+                        .iter()
+                        .find(|t| !matches!(t, TokenTree::Ident(w) if w == "mut"));
                     if let Some(TokenTree::Ident(name)) = name {
                         self.add(name);
                     }
@@ -167,7 +171,9 @@ impl Declared {
 
     /// Each argument of `tokens`, between commas or semicolons, that is one name.
     fn arguments(&mut self, tokens: &[TokenTree]) {
-        let parts = tokens.split(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ',' || p.as_char() == ';'));
+        let parts = tokens.split(
+            |t| matches!(t, TokenTree::Punct(p) if p.as_char() == ',' || p.as_char() == ';'),
+        );
         for part in parts {
             if let [TokenTree::Ident(name)] = part {
                 self.add(name);
@@ -177,7 +183,9 @@ impl Declared {
 }
 
 /// The keywords after which a macro declares or binds a name.
-const KEYWORDS: [&str; 11] = ["fn", "const", "static", "struct", "enum", "union", "type", "trait", "mod", "let", "as"];
+const KEYWORDS: [&str; 11] = [
+    "fn", "const", "static", "struct", "enum", "union", "type", "trait", "mod", "let", "as",
+];
 
 /// Whether a name before the token `next` is bound in a macro: before a single `=` (not `==` or
 /// `=>`), a single `:` (not `::`), or `in`.
@@ -250,7 +258,9 @@ impl<'ast> Visit<'ast> for Declared {
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         self.arguments(&mac.tokens.clone().into_iter().collect::<Vec<_>>());
         self.tokens(mac.tokens.clone());
-        macro_exprs(mac).iter().for_each(|expr| self.visit_expr(expr));
+        macro_exprs(mac)
+            .iter()
+            .for_each(|expr| self.visit_expr(expr));
     }
 }
 
@@ -279,7 +289,14 @@ fn plain(expr: &syn::Expr) -> bool {
     impl<'ast> Visit<'ast> for Finds {
         fn visit_expr(&mut self, e: &'ast syn::Expr) {
             let compound = matches!(e, syn::Expr::Binary(b) if matches!(b.op, syn::BinOp::AddAssign(_) | syn::BinOp::SubAssign(_) | syn::BinOp::MulAssign(_) | syn::BinOp::DivAssign(_) | syn::BinOp::RemAssign(_) | syn::BinOp::BitXorAssign(_) | syn::BinOp::BitAndAssign(_) | syn::BinOp::BitOrAssign(_) | syn::BinOp::ShlAssign(_) | syn::BinOp::ShrAssign(_)));
-            self.0 |= compound || matches!(e, syn::Expr::Assign(_) | syn::Expr::Block(_) | syn::Expr::Unsafe(_) | syn::Expr::Macro(_));
+            self.0 |= compound
+                || matches!(
+                    e,
+                    syn::Expr::Assign(_)
+                        | syn::Expr::Block(_)
+                        | syn::Expr::Unsafe(_)
+                        | syn::Expr::Macro(_)
+                );
             visit::visit_expr(self, e);
         }
     }
@@ -292,10 +309,12 @@ fn plain(expr: &syn::Expr) -> bool {
 /// is that expression.
 fn body(closure: &syn::ExprClosure) -> &syn::Expr {
     match &*closure.body {
-        syn::Expr::Block(b) if b.label.is_none() && b.attrs.is_empty() => match b.block.stmts.as_slice() {
-            [syn::Stmt::Expr(only, None)] => only,
-            _ => &closure.body,
-        },
+        syn::Expr::Block(b) if b.label.is_none() && b.attrs.is_empty() => {
+            match b.block.stmts.as_slice() {
+                [syn::Stmt::Expr(only, None)] => only,
+                _ => &closure.body,
+            }
+        }
         other => other,
     }
 }
@@ -349,9 +368,16 @@ fn macro_exprs(mac: &syn::Macro) -> Vec<syn::Expr> {
 
 /// A world: a closure of `app` whose body is one write of a path of `app`.
 fn a_world(arg: Option<&syn::Expr>) -> bool {
-    let Some(syn::Expr::Closure(c)) = arg else { return false };
-    let syn::Expr::Assign(write) = body(c) else { return false };
-    c.inputs.len() == 1 && starts_with(&write.left, "app") && plain(&write.left) && plain(&write.right)
+    let Some(syn::Expr::Closure(c)) = arg else {
+        return false;
+    };
+    let syn::Expr::Assign(write) = body(c) else {
+        return false;
+    };
+    c.inputs.len() == 1
+        && starts_with(&write.left, "app")
+        && plain(&write.left)
+        && plain(&write.right)
 }
 
 impl Writes {
@@ -376,7 +402,12 @@ impl Writes {
 impl<'ast> Visit<'ast> for Writes {
     /// An inline module sees no `use` item of the file: only `zendo` is a name of zendo in it.
     fn visit_item_mod(&mut self, module: &'ast syn::ItemMod) {
-        let inner = self.zendo.iter().filter(|name| *name == "zendo").cloned().collect();
+        let inner = self
+            .zendo
+            .iter()
+            .filter(|name| *name == "zendo")
+            .cloned()
+            .collect();
         let outer = mem::replace(&mut self.zendo, inner);
         visit::visit_item_mod(self, module);
         self.zendo = outer;
@@ -405,10 +436,19 @@ impl<'ast> Visit<'ast> for Writes {
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
         // `step::run(&mut core, f)`: the step is its second argument.
         if let syn::Expr::Path(p) = &*call.func {
-            let names: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            let names: Vec<String> = p
+                .path
+                .segments
+                .iter()
+                .map(|s| s.ident.to_string())
+                .collect();
             if names.ends_with(&["step".to_string(), "run".to_string()]) {
                 let step = a_step(call.args.iter().nth(1), &self.zendo);
-                self.check(step, "a step that is no call of zendo", &p.path.segments.last().unwrap().ident);
+                self.check(
+                    step,
+                    "a step that is no call of zendo",
+                    &p.path.segments.last().unwrap().ident,
+                );
             }
         }
         visit::visit_expr_call(self, call);
@@ -418,7 +458,12 @@ impl<'ast> Visit<'ast> for Writes {
     // type (`<Driver>::arrange`, `<Driver as Trait>::step`), or as a value.
     fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
         let qualified = path.qself.is_some() || path.path.segments.len() > 1;
-        if let Some(last) = path.path.segments.last().filter(|last| qualified && STEPS.contains(&last.ident.to_string().as_str())) {
+        if let Some(last) = path
+            .path
+            .segments
+            .last()
+            .filter(|last| qualified && STEPS.contains(&last.ident.to_string().as_str()))
+        {
             self.refuse("a step or a world as a path", &last.ident);
         }
         visit::visit_expr_path(self, path);
@@ -427,7 +472,9 @@ impl<'ast> Visit<'ast> for Writes {
     // syn does not read the tokens of a macro: each part between its commas that is an
     // expression is read as one.
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        macro_exprs(mac).iter().for_each(|expr| self.visit_expr(expr));
+        macro_exprs(mac)
+            .iter()
+            .for_each(|expr| self.visit_expr(expr));
         visit::visit_macro(self, mac);
     }
 }
@@ -455,8 +502,20 @@ fn each_form_of_a_write_into_the_model_counts() {
         <zendo::runtime::Driver as Steps>::step(&mut a, |app, _| zendo::x(app));
     }"#;
     let writes = of(code);
-    let lines: Vec<&str> = writes.bad.iter().map(|b| b.split(':').next().unwrap()).collect();
-    assert_eq!(lines, ["line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 15", "line 16", "line 17"], "{:#?}", writes.bad);
+    let lines: Vec<&str> = writes
+        .bad
+        .iter()
+        .map(|b| b.split(':').next().unwrap())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 15",
+            "line 16", "line 17"
+        ],
+        "{:#?}",
+        writes.bad
+    );
     assert_eq!(writes.arranges, 3);
 }
 
@@ -465,7 +524,11 @@ const USES: &str = "use zendo::core::app::{fit, helper, show, files::finish_writ
 
 /// The steps of `cases` that pass, each after `USES` in a file of its own.
 fn passing<'a>(cases: &[&'a str]) -> Vec<&'a str> {
-    cases.iter().filter(|case| of(&format!("{USES}{case}")).bad.is_empty()).copied().collect()
+    cases
+        .iter()
+        .filter(|case| of(&format!("{USES}{case}")).bad.is_empty())
+        .copied()
+        .collect()
 }
 
 #[test]
@@ -520,7 +583,11 @@ fn a_name_of_zendo_bound_anywhere_in_the_file_is_no_step() {
         "extern \"C\" { fn helper(); static editor: u8; }\nfn t(mut a: App) { a.step(helper); }",
         "extern \"C\" { static editor: u8; }\nfn t(mut a: App) { a.step(editor); }",
     ];
-    assert!(passing(&refused).is_empty(), "these steps pass: {:#?}", passing(&refused));
+    assert!(
+        passing(&refused).is_empty(),
+        "these steps pass: {:#?}",
+        passing(&refused)
+    );
 }
 
 #[test]
@@ -538,7 +605,11 @@ fn a_name_of_zendo_that_nothing_else_binds_is_a_step() {
         "mod inner { fn t(mut a: App) { a.step(zendo::core::app::show); } }",
         "use {zendo::core::app::open, other::y};\nfn t(mut a: App) { a.step(open); }",
     ];
-    let refused: Vec<&str> = passed.iter().filter(|case| !passing(&[case]).contains(case)).copied().collect();
+    let refused: Vec<&str> = passed
+        .iter()
+        .filter(|case| !passing(&[case]).contains(case))
+        .copied()
+        .collect();
     assert!(refused.is_empty(), "these steps are refused: {refused:#?}");
 }
 
@@ -546,12 +617,39 @@ fn a_name_of_zendo_that_nothing_else_binds_is_a_step() {
 fn a_refusal_names_the_first_name_of_the_step() {
     // MODEL-3, issue #304: a refused step names its first name, and says whether the file binds it
     // elsewhere or no `use` of zendo at the top of the file brings it.
-    let bound = of(&format!("{USES}fn t(mut a: App) {{ let editor = 1; a.step(editor); }}"));
-    assert!(bound.bad.iter().any(|b| b.contains("first name `editor` the file binds elsewhere")), "{:?}", bound.bad);
-    let foreign = of(&format!("{USES}fn t(mut a: App) {{ a.step(other::draw); }}"));
-    assert!(foreign.bad.iter().any(|b| b.contains("first name `other` no `use zendo::…` at the top of the file brings")), "{:?}", foreign.bad);
-    let inner = of(&format!("{USES}mod inner {{ fn t(mut a: App) {{ a.step(fit::draw); }} }}"));
-    assert!(inner.bad.iter().any(|b| b.contains("first name `fit` an inline module does not see: it sees no `use` of the file")), "{:?}", inner.bad);
+    let bound = of(&format!(
+        "{USES}fn t(mut a: App) {{ let editor = 1; a.step(editor); }}"
+    ));
+    assert!(
+        bound
+            .bad
+            .iter()
+            .any(|b| b.contains("first name `editor` the file binds elsewhere")),
+        "{:?}",
+        bound.bad
+    );
+    let foreign = of(&format!(
+        "{USES}fn t(mut a: App) {{ a.step(other::draw); }}"
+    ));
+    assert!(
+        foreign
+            .bad
+            .iter()
+            .any(|b| b
+                .contains("first name `other` no `use zendo::…` at the top of the file brings")),
+        "{:?}",
+        foreign.bad
+    );
+    let inner = of(&format!(
+        "{USES}mod inner {{ fn t(mut a: App) {{ a.step(fit::draw); }} }}"
+    ));
+    assert!(
+        inner.bad.iter().any(|b| b.contains(
+            "first name `fit` an inline module does not see: it sees no `use` of the file"
+        )),
+        "{:?}",
+        inner.bad
+    );
 }
 
 #[test]
@@ -560,6 +658,10 @@ fn a_body_in_braces_is_the_same_step() {
     // only one expression is that expression.
     let code = "fn t(mut a: App) {\n    a.alone(|app, cmds| {\n        zendo::x(app, cmds)\n    });\n    a.arrange(|app| {\n        app.state.tree = true\n    });\n    a.step(|app, _| {\n        app.quit = true\n    });\n}\n";
     let writes = of(code);
-    let lines: Vec<&str> = writes.bad.iter().map(|b| b.split(':').next().unwrap()).collect();
+    let lines: Vec<&str> = writes
+        .bad
+        .iter()
+        .map(|b| b.split(':').next().unwrap())
+        .collect();
     assert_eq!(lines, ["line 8"], "{:#?}", writes.bad);
 }

@@ -6,11 +6,11 @@
 
 use std::path::{Path, PathBuf};
 
-use syn::visit::Visit;
 use crate::exceptions;
-use std::fs;
 use std::fmt::Debug;
+use std::fs;
 use syn::visit;
+use syn::visit::Visit;
 use zendo::core::app;
 use zendo::core::app::{App, step};
 
@@ -49,18 +49,80 @@ const MODELS: [&str; 10] = [
 /// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
 /// the environment, the clipboard, and the functions of the services that read or write.
 const IO: [&str; 46] = [
-    "std::fs", "fs::", "File::", "read_to_string", "std::process", "Command::new", "std::thread", "thread::spawn", "tokio::", "std::env",
-    "env::var", "crate::atomic", "notes::load", "load_all", "UserConfig::load", "load_from(", ".exists()", ".is_file()", ".is_dir()", "metadata(",
-    "read_dir", "git_branch", "select::copy", "select::paste", "paste_image(", "procs::list", "procs::stop", "group_exists", "Journal", "now_ms",
-    "proc_alive", "repo_of(", "State::load", "Logs::load", "Structure::load", "worktree::of(", "tree_git::diff", "agent::spawn", "disk::look(", "disk::read(",
-    "search_dirs", "current_terminal", "::on_path", "stdout()", "println!", "try_recv",
+    "std::fs",
+    "fs::",
+    "File::",
+    "read_to_string",
+    "std::process",
+    "Command::new",
+    "std::thread",
+    "thread::spawn",
+    "tokio::",
+    "std::env",
+    "env::var",
+    "crate::atomic",
+    "notes::load",
+    "load_all",
+    "UserConfig::load",
+    "load_from(",
+    ".exists()",
+    ".is_file()",
+    ".is_dir()",
+    "metadata(",
+    "read_dir",
+    "git_branch",
+    "select::copy",
+    "select::paste",
+    "paste_image(",
+    "procs::list",
+    "procs::stop",
+    "group_exists",
+    "Journal",
+    "now_ms",
+    "proc_alive",
+    "repo_of(",
+    "State::load",
+    "Logs::load",
+    "Structure::load",
+    "worktree::of(",
+    "tree_git::diff",
+    "agent::spawn",
+    "disk::look(",
+    "disk::read(",
+    "search_dirs",
+    "current_terminal",
+    "::on_path",
+    "stdout()",
+    "println!",
+    "try_recv",
 ];
 
 /// Reads of a clock (CORE-1, MSG-3).
-const CLOCK: [&str; 7] = ["Instant::now", "Local::now", "SystemTime::now", "Utc::now", ".elapsed()", "::elapsed(", "At::default()"];
+const CLOCK: [&str; 7] = [
+    "Instant::now",
+    "Local::now",
+    "SystemTime::now",
+    "Utc::now",
+    ".elapsed()",
+    "::elapsed(",
+    "At::default()",
+];
 
 /// Types that hold a channel, a thread, a process or shared memory of another thread (MODEL-2).
-const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex", "RwLock", "AtomicBool", "AtomicU", "Notify", "mpsc", "oneshot", "Child"];
+const HANDLES: [&str; 12] = [
+    "Receiver",
+    "Sender<",
+    "JoinHandle",
+    "Arc<",
+    "Mutex",
+    "RwLock",
+    "AtomicBool",
+    "AtomicU",
+    "Notify",
+    "mpsc",
+    "oneshot",
+    "Child",
+];
 
 /// What the code of the core, its unit tests and `#[cfg(test)]` helpers too, does not name
 /// (CORE-4): the waits of a test for another thread or process, `testing::waits`, also behind a
@@ -69,7 +131,16 @@ const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex
 /// asynchronous runtime. The clock stays allowed: a test reads it for the time of its messages,
 /// and times a pure function with `testing::within_three_runs_now` and `testing::over`. A bare
 /// `thread::` is no mark: the core has modules named `thread`.
-const TEST_WAITS: [&str; 8] = ["testing::waits", "waits::", "thread::sleep", "thread::spawn", "std::thread", "recv_timeout", "mpsc", "tokio"];
+const TEST_WAITS: [&str; 8] = [
+    "testing::waits",
+    "waits::",
+    "thread::sleep",
+    "thread::spawn",
+    "std::thread",
+    "recv_timeout",
+    "mpsc",
+    "tokio",
+];
 
 pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     files(dir, false, out);
@@ -81,7 +152,9 @@ fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         if path.is_dir() {
             files(&path, tests, out);
-        } else if path.extension().is_some_and(|x| x == "rs") && (tests || !path.to_string_lossy().ends_with("_tests.rs")) {
+        } else if path.extension().is_some_and(|x| x == "rs")
+            && (tests || !path.to_string_lossy().ends_with("_tests.rs"))
+        {
             out.push(path);
         }
     }
@@ -96,17 +169,41 @@ fn code(folders: &[&str]) -> Vec<(PathBuf, String)> {
 /// of `folders` can be a file.
 fn code_of(folders: &[&str], tests: bool) -> Vec<(PathBuf, String)> {
     let mut paths = Vec::new();
-    let add = |paths: &mut Vec<PathBuf>, path: &Path| if path.is_file() { paths.push(path.to_path_buf()) } else { files(path, tests, paths) };
-    folders.iter().for_each(|folder| add(&mut paths, Path::new(folder)));
+    let add = |paths: &mut Vec<PathBuf>, path: &Path| {
+        if path.is_file() {
+            paths.push(path.to_path_buf())
+        } else {
+            files(path, tests, paths)
+        }
+    };
+    folders
+        .iter()
+        .for_each(|folder| add(&mut paths, Path::new(folder)));
     paths.sort();
-    let lines = |text: String| text.lines().filter(|line| !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
-    paths.into_iter().map(|path| (path.clone(), lines(fs::read_to_string(path).unwrap()))).collect()
+    let lines = |text: String| {
+        text.lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    paths
+        .into_iter()
+        .map(|path| (path.clone(), lines(fs::read_to_string(path).unwrap())))
+        .collect()
 }
 
 /// The lines that hold one of `marks`, for each file that has one.
 fn lines_with(files: &[(PathBuf, String)], marks: &[&str]) -> Vec<(String, usize)> {
-    let count = |text: &String| text.lines().filter(|line| marks.iter().any(|mark| line.contains(mark))).count();
-    files.iter().map(|(path, text)| (path.display().to_string(), count(text))).filter(|(_, n)| *n > 0).collect()
+    let count = |text: &String| {
+        text.lines()
+            .filter(|line| marks.iter().any(|mark| line.contains(mark)))
+            .count()
+    };
+    files
+        .iter()
+        .map(|(path, text)| (path.display().to_string(), count(text)))
+        .filter(|(_, n)| *n > 0)
+        .collect()
 }
 
 /// The methods of `impl App` blocks of one file.
@@ -117,7 +214,11 @@ impl<'ast> Visit<'ast> for AppMethods {
     fn visit_item_impl(&mut self, block: &'ast syn::ItemImpl) {
         let of_app = matches!(&*block.self_ty, syn::Type::Path(path) if path.path.is_ident("App"));
         if of_app && block.trait_.is_none() {
-            self.0 += block.items.iter().filter(|item| matches!(item, syn::ImplItem::Fn(_))).count();
+            self.0 += block
+                .items
+                .iter()
+                .filter(|item| matches!(item, syn::ImplItem::Fn(_)))
+                .count();
         }
     }
 }
@@ -128,7 +229,11 @@ fn app_methods(files: &[(PathBuf, String)]) -> Vec<(String, usize)> {
         methods.visit_file(&syn::parse_file(text).expect("a source file of the core parses"));
         methods.0
     };
-    files.iter().map(|(path, text)| (path.display().to_string(), count(text))).filter(|(_, n)| *n > 0).collect()
+    files
+        .iter()
+        .map(|(path, text)| (path.display().to_string(), count(text)))
+        .filter(|(_, n)| *n > 0)
+        .collect()
 }
 
 fn check(key: &str, found: &[(String, usize)]) {
@@ -141,29 +246,54 @@ pub(crate) fn check_in(baseline_file: &str, key: &str, found: &[(String, usize)]
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table[key].as_integer().unwrap()).unwrap();
     let total: usize = found.iter().map(|(_, n)| n).sum();
-    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
-    assert_eq!(total, baseline, "`{key}` in {baseline_file} is {baseline}, the code has {total}:\n{}", list.join("\n"));
+    let list: Vec<String> = found
+        .iter()
+        .map(|(path, n)| format!("{n:4} {path}"))
+        .collect();
+    assert_eq!(
+        total,
+        baseline,
+        "`{key}` in {baseline_file} is {baseline}, the code has {total}:\n{}",
+        list.join("\n")
+    );
 }
 
 /// The files with a line for each path of their `use` items, so that a mark finds a path of a
 /// group (issue #304).
 fn with_uses(files: Vec<(PathBuf, String)>) -> Vec<(PathBuf, String)> {
-    files.into_iter().map(|(path, text)| (path, use_paths::expanded(&text))).collect()
+    files
+        .into_iter()
+        .map(|(path, text)| (path, use_paths::expanded(&text)))
+        .collect()
 }
 
 /// No line of the core has one of `marks`, also in a group of a `use`.
 fn none(what: &str, marks: &[&str]) {
     let found = lines_with(&with_uses(code(&CORE)), marks);
-    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
-    assert!(found.is_empty(), "the code of the core {what}:\n{}", list.join("\n"));
+    let list: Vec<String> = found
+        .iter()
+        .map(|(path, n)| format!("{n:4} {path}"))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "the code of the core {what}:\n{}",
+        list.join("\n")
+    );
 }
 
 // CORE-1, issue #304: a mark of IO finds a path that a group of a `use` brings, as
 // `use std::{env, process};`, whose code then writes only `process::exit`.
 #[test]
 fn a_mark_finds_a_path_in_a_group_of_a_use() {
-    let file = (PathBuf::from("src/core/a.rs"), "use std::{env, process};\nfn f() { process::exit(1); }\n".to_string());
-    assert_eq!(lines_with(&with_uses(vec![file]), &IO), [("src/core/a.rs".to_string(), 2)], "`use std::env;` and `use std::process;`");
+    let file = (
+        PathBuf::from("src/core/a.rs"),
+        "use std::{env, process};\nfn f() { process::exit(1); }\n".to_string(),
+    );
+    assert_eq!(
+        lines_with(&with_uses(vec![file]), &IO),
+        [("src/core/a.rs".to_string(), 2)],
+        "`use std::env;` and `use std::process;`"
+    );
 }
 
 // CORE-1: the core does no IO: it uses no file system, no network, no process and no thread.
@@ -179,12 +309,33 @@ fn the_core_uses_no_io() {
 #[test]
 fn text_does_no_io_outside_the_clipboard() {
     // A mark that starts with a letter starts a word: `syntax_refs::` is no `fs::`.
-    let word = |line: &str, mark: &str| line.match_indices(mark).any(|(at, _)| !mark.starts_with(|c: char| c.is_alphanumeric()) || !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_'));
-    let marked = |text: &String| text.lines().filter(|line| IO.iter().chain(&CLOCK).any(|mark| word(line, mark))).count();
-    let files = with_uses(code(&["src/text"])).into_iter().filter(|(path, _)| !path.ends_with("src/text/clipboard.rs"));
-    let found: Vec<(String, usize)> = files.map(|(path, text)| (path.display().to_string(), marked(&text))).filter(|(_, n)| *n > 0).collect();
-    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
-    assert!(found.is_empty(), "these files of src/text do IO: move the IO into the runtime, which gives its result to the code of text:\n{}", list.join("\n"));
+    let word = |line: &str, mark: &str| {
+        line.match_indices(mark).any(|(at, _)| {
+            !mark.starts_with(|c: char| c.is_alphanumeric())
+                || !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+        })
+    };
+    let marked = |text: &String| {
+        text.lines()
+            .filter(|line| IO.iter().chain(&CLOCK).any(|mark| word(line, mark)))
+            .count()
+    };
+    let files = with_uses(code(&["src/text"]))
+        .into_iter()
+        .filter(|(path, _)| !path.ends_with("src/text/clipboard.rs"));
+    let found: Vec<(String, usize)> = files
+        .map(|(path, text)| (path.display().to_string(), marked(&text)))
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    let list: Vec<String> = found
+        .iter()
+        .map(|(path, n)| format!("{n:4} {path}"))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "these files of src/text do IO: move the IO into the runtime, which gives its result to the code of text:\n{}",
+        list.join("\n")
+    );
 }
 
 // CORE-1, MSG-3, CORE-6: the core reads no clock: the time comes with each message, and `init`
@@ -207,19 +358,40 @@ fn the_model_holds_no_handle() {
 #[test]
 fn the_tests_of_the_core_wait_for_nothing() {
     let code = code_of(&CORE, true);
-    assert!(code.iter().any(|(path, _)| path.to_string_lossy().ends_with("_tests.rs")), "the unit tests of the core");
+    assert!(
+        code.iter()
+            .any(|(path, _)| path.to_string_lossy().ends_with("_tests.rs")),
+        "the unit tests of the core"
+    );
     let mut found = lines_with(&with_uses(code.clone()), &TEST_WAITS);
-    found.extend(code.iter().map(|(path, text)| (path.display().to_string(), wrapped::waits_renamed(text))).filter(|(_, n)| *n > 0));
-    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
-    assert!(found.is_empty(), "a unit test of the core waits for a thread, a process or a channel:\n{}", list.join("\n"));
+    found.extend(
+        code.iter()
+            .map(|(path, text)| (path.display().to_string(), wrapped::waits_renamed(text)))
+            .filter(|(_, n)| *n > 0),
+    );
+    let list: Vec<String> = found
+        .iter()
+        .map(|(path, n)| format!("{n:4} {path}"))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a unit test of the core waits for a thread, a process or a channel:\n{}",
+        list.join("\n")
+    );
 }
 
 // A6b draft (windows), A6W-8: the model of the windows of a large document does no IO, reads no
 // clock and holds no handle: it says which bytes to read, and the runtime reads them.
 #[test]
 fn the_models_outside_the_core_are_pure() {
-    let found = lines_with(&with_uses(code(&MODELS)), &[&IO[..], &CLOCK, &HANDLES].concat());
-    assert!(!code(&MODELS).is_empty() && found.is_empty(), "a model outside the core does IO, reads a clock or holds a handle: {found:?}");
+    let found = lines_with(
+        &with_uses(code(&MODELS)),
+        &[&IO[..], &CLOCK, &HANDLES].concat(),
+    );
+    assert!(
+        !code(&MODELS).is_empty() && found.is_empty(),
+        "a model outside the core does IO, reads a clock or holds a handle: {found:?}"
+    );
 }
 
 /// The fields that hold commands and the functions that take them out, in one file: a command
@@ -234,13 +406,22 @@ struct Waiting {
 /// (issue #229).
 fn queues() -> Vec<(String, String)> {
     let entries = exceptions::list("tests/core-baseline.toml", "long_queues");
-    let split = |name: &str| name.rsplit_once(':').map(|(file, item)| (file.to_string(), item.to_string()));
-    entries.iter().map(|e| split(&e.name).unwrap_or_else(|| panic!("{} is no `<file>:<item>`", e.name))).collect()
+    let split = |name: &str| {
+        name.rsplit_once(':')
+            .map(|(file, item)| (file.to_string(), item.to_string()))
+    };
+    entries
+        .iter()
+        .map(|e| split(&e.name).unwrap_or_else(|| panic!("{} is no `<file>:<item>`", e.name)))
+        .collect()
 }
 
 impl Waiting {
     fn found(&mut self, kind: &str, name: String) {
-        if !queues().iter().any(|(file, item)| self.path.ends_with(file) && name == *item) {
+        if !queues()
+            .iter()
+            .any(|(file, item)| self.path.ends_with(file) && name == *item)
+        {
             self.found.push(format!("{kind} {name}"));
         }
     }
@@ -267,16 +448,24 @@ impl<'ast> Visit<'ast> for Waiting {
 
     fn visit_field(&mut self, field: &'ast syn::Field) {
         // A command in any type of the field: a list, a queue, an option, a tuple.
-        let mut names = CommandTypes { in_music: self.path.starts_with("src/music"), found: false };
+        let mut names = CommandTypes {
+            in_music: self.path.starts_with("src/music"),
+            found: false,
+        };
         names.visit_type(&field.ty);
         if names.found {
-            self.found("field", field.ident.as_ref().map_or("_".into(), ToString::to_string));
+            self.found(
+                "field",
+                field.ident.as_ref().map_or("_".into(), ToString::to_string),
+            );
         }
         visit::visit_field(self, field);
     }
 
     fn visit_signature(&mut self, sig: &'ast syn::Signature) {
-        if ["take_out", "take_asks", "take_clip", "take_command"].contains(&sig.ident.to_string().as_str()) {
+        if ["take_out", "take_asks", "take_clip", "take_command"]
+            .contains(&sig.ident.to_string().as_str())
+        {
             self.found("fn", sig.ident.to_string());
         }
     }
@@ -294,7 +483,8 @@ impl<'ast> Visit<'ast> for CommandTypes {
         let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
         let last = names.last().map_or("", String::as_str);
         let music = self.in_music || names.iter().any(|n| n == "music");
-        self.found |= ["Cmd", "TermCmd", "FindCmd", "BoardAsk"].contains(&last) || (last == "Ask" && music);
+        self.found |=
+            ["Cmd", "TermCmd", "FindCmd", "BoardAsk"].contains(&last) || (last == "Ask" && music);
         visit::visit_path(self, path);
     }
 }
@@ -306,12 +496,22 @@ fn the_model_holds_no_command() {
     let found: Vec<String> = code(&["src/core", "src/music"])
         .iter()
         .flat_map(|(path, text)| {
-            let mut waiting = Waiting { path: path.clone(), found: vec![] };
+            let mut waiting = Waiting {
+                path: path.clone(),
+                found: vec![],
+            };
             waiting.visit_file(&syn::parse_file(text).expect("a source file of the core parses"));
-            waiting.found.into_iter().map(move |what| format!("{}: {what}", path.display()))
+            waiting
+                .found
+                .into_iter()
+                .map(move |what| format!("{}: {what}", path.display()))
         })
         .collect();
-    assert!(found.is_empty(), "the model keeps commands:\n{}", found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "the model keeps commands:\n{}",
+        found.join("\n")
+    );
 }
 
 #[test]
@@ -322,10 +522,28 @@ fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
     let mut files = Vec::new();
     sources(Path::new("tests"), &mut files);
     files.sort();
-    let writes: Vec<(String, writes::Writes)> = files.iter().map(|path| (path.display().to_string(), writes::of(&fs::read_to_string(path).unwrap()))).collect();
-    let blocks: Vec<String> = writes.iter().flat_map(|(path, w)| w.bad.iter().map(move |bad| format!("{path}: {bad}"))).collect();
-    assert!(blocks.is_empty(), "a step that is no call of zendo, or an `arrange` that is no write of one path: {blocks:#?}");
-    let arranges: Vec<(String, usize)> = writes.iter().filter(|(_, w)| w.arranges > 0).map(|(path, w)| (path.clone(), w.arranges)).collect();
+    let writes: Vec<(String, writes::Writes)> = files
+        .iter()
+        .map(|path| {
+            (
+                path.display().to_string(),
+                writes::of(&fs::read_to_string(path).unwrap()),
+            )
+        })
+        .collect();
+    let blocks: Vec<String> = writes
+        .iter()
+        .flat_map(|(path, w)| w.bad.iter().map(move |bad| format!("{path}: {bad}")))
+        .collect();
+    assert!(
+        blocks.is_empty(),
+        "a step that is no call of zendo, or an `arrange` that is no write of one path: {blocks:#?}"
+    );
+    let arranges: Vec<(String, usize)> = writes
+        .iter()
+        .filter(|(_, w)| w.arranges > 0)
+        .map(|(path, w)| (path.clone(), w.arranges))
+        .collect();
     check("test_arrange", &arranges);
 }
 
@@ -335,9 +553,20 @@ fn the_core_does_not_name_the_runtime() {
     // tests of the core count too: they take their time and their folders from `crate::testing`
     // and `crate::test_folder`, and a test of the seam with the runtime lives in the runtime.
     let mut paths = Vec::new();
-    CORE.iter().for_each(|folder| files(Path::new(folder), true, &mut paths));
-    let found: Vec<String> = paths.iter().flat_map(|path| runtime_paths::of(&fs::read_to_string(path).unwrap()).into_iter().map(move |reach| format!("{}: {reach}", path.display()))).collect();
-    assert!(found.is_empty(), "the core or its tests name the runtime:\n{found:#?}");
+    CORE.iter()
+        .for_each(|folder| files(Path::new(folder), true, &mut paths));
+    let found: Vec<String> = paths
+        .iter()
+        .flat_map(|path| {
+            runtime_paths::of(&fs::read_to_string(path).unwrap())
+                .into_iter()
+                .map(move |reach| format!("{}: {reach}", path.display()))
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "the core or its tests name the runtime:\n{found:#?}"
+    );
 }
 
 #[test]
@@ -346,8 +575,21 @@ fn the_draw_functions_that_change_state_are_the_baseline() {
     // `src/core/app` is a draw function too: a draw function of the core, in any of its folders,
     // that takes `&mut App` counts, also with a signature on several lines.
     let mut found = lines_with(&code(&["src/core/ui"]), &["&mut App"]);
-    let outside: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| !path.starts_with("src/core/ui")).collect();
-    found.extend(outside.iter().map(|(path, text)| (path.display().to_string(), wrapped::draws_with_mut_app(text))).filter(|(_, n)| *n > 0));
+    let outside: Vec<(PathBuf, String)> = code(&CORE)
+        .into_iter()
+        .filter(|(path, _)| !path.starts_with("src/core/ui"))
+        .collect();
+    found.extend(
+        outside
+            .iter()
+            .map(|(path, text)| {
+                (
+                    path.display().to_string(),
+                    wrapped::draws_with_mut_app(text),
+                )
+            })
+            .filter(|(_, n)| *n > 0),
+    );
     check("view_takes_mut_app", &found);
 }
 
@@ -355,8 +597,20 @@ fn the_draw_functions_that_change_state_are_the_baseline() {
 /// of a draw, also through a group of a `use` (issue #304); a method chain on several lines is
 /// one line.
 fn frame_reads(files: Vec<(PathBuf, String)>) -> Vec<(String, usize)> {
-    let marks = ["self.frame.", ".frame.", "ui::Frame", "ratatui::Frame", ".hits()", "ui::Cache", "&mut Cache", "&Cache"];
-    let files: Vec<(PathBuf, String)> = with_uses(files).into_iter().map(|(path, text)| (path, wrapped::chains_joined(&text))).collect();
+    let marks = [
+        "self.frame.",
+        ".frame.",
+        "ui::Frame",
+        "ratatui::Frame",
+        ".hits()",
+        "ui::Cache",
+        "&mut Cache",
+        "&Cache",
+    ];
+    let files: Vec<(PathBuf, String)> = with_uses(files)
+        .into_iter()
+        .map(|(path, text)| (path, wrapped::chains_joined(&text)))
+        .collect();
     lines_with(&files, &marks)
 }
 
@@ -372,8 +626,14 @@ fn the_reads_of_the_last_frame_are_the_baseline() {
 // MOUSE-2, issue #304: a frame or a cache of the view that a group of a `use` brings counts.
 #[test]
 fn a_frame_from_a_group_of_a_use_is_a_read() {
-    let file = (PathBuf::from("src/core/app/a.rs"), "use crate::core::ui::{Cache, Frame};\nfn f(fr: Frame, c: Cache) {}\n".to_string());
-    assert_eq!(frame_reads(vec![file]), [("src/core/app/a.rs".to_string(), 2)]);
+    let file = (
+        PathBuf::from("src/core/app/a.rs"),
+        "use crate::core::ui::{Cache, Frame};\nfn f(fr: Frame, c: Cache) {}\n".to_string(),
+    );
+    assert_eq!(
+        frame_reads(vec![file]),
+        [("src/core/app/a.rs".to_string(), 2)]
+    );
 }
 
 #[test]
@@ -381,7 +641,10 @@ fn the_keys_in_the_code_are_the_baseline() {
     // KEYMAP-5: the single key that the core may name is `esc`.
     // The whole core: the components are files and folders of `src/core` since stage 5.
     let files = code(&CORE);
-    let keys: Vec<(PathBuf, String)> = files.into_iter().map(|(path, text)| (path, text.replace("KeyCode::Esc", ""))).collect();
+    let keys: Vec<(PathBuf, String)> = files
+        .into_iter()
+        .map(|(path, text)| (path, text.replace("KeyCode::Esc", "")))
+        .collect();
     check("key_literals", &lines_with(&keys, &["KeyCode::"]));
 }
 
@@ -390,11 +653,33 @@ fn a_message_and_a_command_hold_data_only() {
     // MSG-6, COMMAND-4: a message and a command hold data only: their enums name no function,
     // no handle and no channel, and each is a value that goes to another thread and prints.
     // COMMAND-3: the commands are one enum, the one that `update` returns.
-    let files: Vec<(PathBuf, String)> = code(&["src/core/app"]).into_iter().filter(|(path, _)| path.ends_with("msg.rs") || path.ends_with("cmd.rs")).collect();
+    let files: Vec<(PathBuf, String)> = code(&["src/core/app"])
+        .into_iter()
+        .filter(|(path, _)| path.ends_with("msg.rs") || path.ends_with("cmd.rs"))
+        .collect();
     assert_eq!(files.len(), 2, "the message and the command of the core");
-    let marks = ["fn(", "Fn(", "FnOnce(", "FnMut(", "dyn ", "Sender", "Receiver", "JoinHandle", "Arc<", "Rc<", "Mutex", "RefCell", "Notify", "Child", "File>"];
+    let marks = [
+        "fn(",
+        "Fn(",
+        "FnOnce(",
+        "FnMut(",
+        "dyn ",
+        "Sender",
+        "Receiver",
+        "JoinHandle",
+        "Arc<",
+        "Rc<",
+        "Mutex",
+        "RefCell",
+        "Notify",
+        "Child",
+        "File>",
+    ];
     let found = lines_with(&files, &marks);
-    assert!(found.is_empty(), "a message or a command holds more than data: {found:?}");
+    assert!(
+        found.is_empty(),
+        "a message or a command holds more than data: {found:?}"
+    );
     fn data<T: Send + Debug + 'static>() {}
     data::<app::Msg>();
     data::<app::Cmd>();
@@ -411,10 +696,37 @@ fn the_methods_of_the_one_large_state_are_the_baseline() {
 fn each_event_goes_through_update() {
     // MSG-2: the loop gives each event to `update` as a message, and calls no handler itself.
     // A call of a handler, with a path or imported by `use`: the name at a word boundary.
-    let handlers = ["on_key", "on_paste", "on_mouse", "on_focus", "on_agent", "edge_scroll"];
-    let calls = |line: &str| handlers.iter().any(|name| line.match_indices(&format!("{name}(")).any(|(at, _)| !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')));
-    let direct: Vec<(String, usize)> = code(&["src/runtime"]).into_iter().filter(|(path, _)| path.to_string_lossy().contains("src/runtime/terminal")).collect::<Vec<_>>().iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| calls(line)).count())).filter(|(_, n)| *n > 0).collect();
-    assert!(direct.is_empty(), "the loop calls a handler of the state directly: {direct:?}");
+    let handlers = [
+        "on_key",
+        "on_paste",
+        "on_mouse",
+        "on_focus",
+        "on_agent",
+        "edge_scroll",
+    ];
+    let calls = |line: &str| {
+        handlers.iter().any(|name| {
+            line.match_indices(&format!("{name}("))
+                .any(|(at, _)| !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_'))
+        })
+    };
+    let direct: Vec<(String, usize)> = code(&["src/runtime"])
+        .into_iter()
+        .filter(|(path, _)| path.to_string_lossy().contains("src/runtime/terminal"))
+        .collect::<Vec<_>>()
+        .iter()
+        .map(|(path, text)| {
+            (
+                path.display().to_string(),
+                text.lines().filter(|line| calls(line)).count(),
+            )
+        })
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    assert!(
+        direct.is_empty(),
+        "the loop calls a handler of the state directly: {direct:?}"
+    );
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
@@ -430,7 +742,13 @@ fn neighbors() -> Vec<(String, usize)> {
             // The component of a file is the one of its module: a file that a component includes
             // with `#[path]` is a part of it.
             let me = paths::module_of(path).get(2).cloned().unwrap_or_default();
-            (path.display().to_string(), paths::named(&text, &paths::module_of(path)).iter().filter(|p| names_a_neighbor(&me, p, &components, &aliases)).count())
+            (
+                path.display().to_string(),
+                paths::named(&text, &paths::module_of(path))
+                    .iter()
+                    .filter(|p| names_a_neighbor(&me, p, &components, &aliases))
+                    .count(),
+            )
         })
         .filter(|(_, n)| *n > 0)
         .collect()
@@ -439,25 +757,76 @@ fn neighbors() -> Vec<(String, usize)> {
 /// The files of the components of `src/core`, and the names of the components.
 fn component_files() -> (Vec<PathBuf>, Vec<String>) {
     let core = Path::new("src/core");
-    let top: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| path.parent() == Some(core)).collect();
+    let top: Vec<(PathBuf, String)> = code(&CORE)
+        .into_iter()
+        .filter(|(path, _)| path.parent() == Some(core))
+        .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
     let parents = ["mod", "agent", "docs", "jobs", "shared"];
-    let components: Vec<String> = top.iter().map(|(path, _)| stem(path)).filter(|s| !parents.contains(&s.as_str())).collect();
+    let components: Vec<String> = top
+        .iter()
+        .map(|(path, _)| stem(path))
+        .filter(|s| !parents.contains(&s.as_str()))
+        .collect();
     // A file in the folder of a component (`src/core/terms_io/terminals.rs`) is a part of it.
-    let inner: Vec<(PathBuf, String)> = components.iter().flat_map(|c| if core.join(c).is_dir() { code(&[&format!("src/core/{c}")]) } else { Vec::new() }).collect();
-    let owner = |path: &Path| path.strip_prefix(core).ok().and_then(|rest| rest.iter().next()).map(|first| Path::new(first).file_stem().unwrap().to_string_lossy().into_owned()).unwrap_or_default();
-    let files: Vec<PathBuf> = top.into_iter().chain(inner).map(|(path, _)| path).filter(|path| components.contains(&owner(path))).collect();
+    let inner: Vec<(PathBuf, String)> = components
+        .iter()
+        .flat_map(|c| {
+            if core.join(c).is_dir() {
+                code(&[&format!("src/core/{c}")])
+            } else {
+                Vec::new()
+            }
+        })
+        .collect();
+    let owner = |path: &Path| {
+        path.strip_prefix(core)
+            .ok()
+            .and_then(|rest| rest.iter().next())
+            .map(|first| {
+                Path::new(first)
+                    .file_stem()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .unwrap_or_default()
+    };
+    let files: Vec<PathBuf> = top
+        .into_iter()
+        .chain(inner)
+        .map(|(path, _)| path)
+        .filter(|path| components.contains(&owner(path)))
+        .collect();
     (files, components)
 }
 
 /// Whether the `path` that the component `me` names is its parent, the root, or a sibling, with
 /// the `aliases` of `src/core/mod.rs`.
-fn names_a_neighbor(me: &str, path: &[String], components: &[String], aliases: &[(String, String)]) -> bool {
-    let part = |name: &str| aliases.iter().find(|(alias, _)| alias == name).map_or(name.to_string(), |(_, of)| of.clone());
-    let (root, first) = (path.get(1).map(String::as_str), path.get(2).map(|name| part(name)));
+fn names_a_neighbor(
+    me: &str,
+    path: &[String],
+    components: &[String],
+    aliases: &[(String, String)],
+) -> bool {
+    let part = |name: &str| {
+        aliases
+            .iter()
+            .find(|(alias, _)| alias == name)
+            .map_or(name.to_string(), |(_, of)| of.clone())
+    };
+    let (root, first) = (
+        path.get(1).map(String::as_str),
+        path.get(2).map(|name| part(name)),
+    );
     match (root, first.as_deref()) {
         (Some("app"), _) => true,
-        (Some("core"), Some(name)) => ["app", "agent", "docs", "jobs"].contains(&name) || (components.iter().any(|c| c == name) && name != me && !name.starts_with(&format!("{me}_"))),
+        (Some("core"), Some(name)) => {
+            ["app", "agent", "docs", "jobs"].contains(&name)
+                || (components.iter().any(|c| c == name)
+                    && name != me
+                    && !name.starts_with(&format!("{me}_")))
+        }
         _ => false,
     }
 }
@@ -485,11 +854,22 @@ fn the_shared_types_name_no_component() {
         .iter()
         .flat_map(|path| {
             let text = fs::read_to_string(path).unwrap();
-            let found = paths::named(&text, &paths::module_of(path)).into_iter().filter(|p| p.get(1).is_some_and(|r| r == "app") || (p.get(1).is_some_and(|r| r == "core") && p.get(2).is_some_and(|c| c != "shared")));
-            found.map(|p| format!("{}: {}", path.display(), p.join("::"))).collect::<Vec<_>>()
+            let found = paths::named(&text, &paths::module_of(path))
+                .into_iter()
+                .filter(|p| {
+                    p.get(1).is_some_and(|r| r == "app")
+                        || (p.get(1).is_some_and(|r| r == "core")
+                            && p.get(2).is_some_and(|c| c != "shared"))
+                });
+            found
+                .map(|p| format!("{}: {}", path.display(), p.join("::")))
+                .collect::<Vec<_>>()
         })
         .collect();
-    assert!(named.is_empty(), "a shared type of the core names a part of the core: {named:#?}");
+    assert!(
+        named.is_empty(),
+        "a shared type of the core names a part of the core: {named:#?}"
+    );
 }
 
 #[test]
@@ -506,6 +886,16 @@ fn the_view_names_no_renderer() {
     sources(Path::new("src/core/ui"), &mut files);
     files.sort();
     let module = renderers::Uses::of(&fs::read_to_string("src/core/ui/mod.rs").unwrap());
-    let found: Vec<String> = files.iter().flat_map(|path| renderers::named(&fs::read_to_string(path).unwrap(), &module).into_iter().map(move |what| format!("{}: {what}", path.display()))).collect();
-    assert!(found.is_empty(), "a file of the view names a renderer: {found:#?}");
+    let found: Vec<String> = files
+        .iter()
+        .flat_map(|path| {
+            renderers::named(&fs::read_to_string(path).unwrap(), &module)
+                .into_iter()
+                .map(move |what| format!("{}: {what}", path.display()))
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a file of the view names a renderer: {found:#?}"
+    );
 }

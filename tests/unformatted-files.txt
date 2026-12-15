@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/governance/boyscout.rs
-tests/governance/code_size.rs
-tests/governance/core_source.rs
-tests/governance/core_source/paths.rs
-tests/governance/core_source/renderers.rs
-tests/governance/core_source/runtime_paths.rs
-tests/governance/core_source/writes.rs
-tests/governance/core_update.rs
-tests/governance/core_update/cells.rs
-tests/governance/core_update/doors.rs
 tests/governance/core_update/root.rs
 tests/governance/doc_limits.rs
 tests/governance/external_programs.rs
