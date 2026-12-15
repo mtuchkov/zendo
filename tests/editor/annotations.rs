@@ -310,7 +310,7 @@ fn click_on(a: &Driver, row: usize) -> Msg {
 
 // DOC-22: a click on an annotation, or on a place that the structure reserved, keeps the cursor
 // out of it; the message of the annotation goes up to the root with the click (DOC-23,
-// `a_click_on_an_annotation_asks_for_its_message`), and no command goes to the runtime: no source
+// `a_click_on_an_annotation_tells_its_message`), and no command goes to the runtime: no source
 // of annotations runs.
 #[tokio::test]
 async fn a_click_on_an_annotation_keeps_the_cursor_out() {

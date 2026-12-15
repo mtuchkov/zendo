@@ -64,7 +64,7 @@ fn annotated() -> Writer {
 // the cursor does not go into it, with the message of the annotation; a reserved place with no
 // content yet gives no message, and a click on text tells nothing.
 #[test]
-fn a_click_on_an_annotation_asks_for_its_message() {
+fn a_click_on_an_annotation_tells_its_message() {
     let mut w = annotated();
     let rows = w.document().expect("a document").geometry().rows.clone();
     assert_eq!(update(&mut w, Msg::Click(rows[1] - 1)), [Out::OnAnnotation { click: Some(7) }], "the author row of line 1");

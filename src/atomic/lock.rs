@@ -70,10 +70,13 @@ pub fn backup_for(path: &Path) -> PathBuf {
 
 /// The refusal of a change of the file `path` while its backup `name~~` waits (WRITE-26): a move,
 /// a delete or a new file; none when no backup is there. The message names the backup with its
-/// folder when it is not beside `path` (FAIL-6, S73-1).
+/// folder when it is not beside `path` (FAIL-6, S73-1). A `name~~` that links to nothing is no
+/// backup, as the look of the backups reads it; a backup that zendo cannot look at waits.
 pub fn backup_waits(path: &Path) -> Option<io::Error> {
     let backup = backup_for(path);
-    fs::symlink_metadata(&backup).ok()?;
+    if fs::metadata(&backup).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+        return None;
+    }
     let folder = |p: &Path| p.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
     let shown = if folder(path) == backup.parent().map(Path::to_path_buf) { super::name(&backup) } else { backup.display().to_string() };
     Some(super::in_place::waits(&shown))
