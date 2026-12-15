@@ -45,7 +45,10 @@ impl Slot {
     /// Waits for a frame; `None` after `close`.
     pub fn take(&self) -> Option<Frame> {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut state = self.ready.wait_while(state, |(frame, closed)| frame.is_none() && !*closed).unwrap_or_else(PoisonError::into_inner);
+        let mut state = self
+            .ready
+            .wait_while(state, |(frame, closed)| frame.is_none() && !*closed)
+            .unwrap_or_else(PoisonError::into_inner);
         state.0.take()
     }
 
@@ -78,7 +81,11 @@ impl<B: Backend + Send + 'static> Writer<B> {
             }
             terminal
         });
-        Self { slot, next: 1, thread: Some(thread) }
+        Self {
+            slot,
+            next: 1,
+            thread: Some(thread),
+        }
     }
 
     /// Writes the frame that waits, and gives the terminal back.
@@ -90,7 +97,10 @@ impl<B: Backend + Send + 'static> Writer<B> {
 
 impl<B: Backend> Screen for Writer<B> {
     fn show(&mut self, buffer: Buffer) {
-        self.slot.put(Frame { number: self.next, buffer });
+        self.slot.put(Frame {
+            number: self.next,
+            buffer,
+        });
         self.next += 1;
     }
 }
@@ -108,7 +118,9 @@ impl<B: Backend> Drop for Writer<B> {
 /// The terminal keeps the last frame and sends only the difference (FRAME-4). A frame of an old
 /// size is skipped: the frame of the new size is on its way.
 fn write<B: Backend>(terminal: &mut Terminal<B>, buffer: Buffer) {
-    let fits = terminal.size().is_ok_and(|size| size == buffer.area.as_size());
+    let fits = terminal
+        .size()
+        .is_ok_and(|size| size == buffer.area.as_size());
     if fits {
         // A failed write shows as an old frame; the next frame tries again.
         let _ = terminal.draw(|frame| *frame.buffer_mut() = buffer);

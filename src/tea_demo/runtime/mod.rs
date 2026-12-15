@@ -17,10 +17,10 @@ mod telemetry;
 mod test_folder;
 mod watch;
 
-use std::{env, fs, io, panic, process};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use std::{env, fs, io, panic, process};
 
 use anyhow::Context;
 use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture, KeyEvent};
@@ -32,8 +32,8 @@ use frames::Writer;
 use run_loop::{Services, run_loop};
 use safe_file::SafeFile;
 use telemetry::Telemetry;
-use watch::FolderWatch;
 use tokio::sync::mpsc;
+use watch::FolderWatch;
 
 const SEED_DELAY: Duration = Duration::from_millis(400);
 
@@ -63,17 +63,34 @@ pub async fn run() -> anyhow::Result<()> {
     let restore = Restore::arm();
     execute!(io::stdout(), EnableMouseCapture)?;
     // A seam for the test of FAIL-8: a panic while the demo holds the terminal.
-    assert!(env::var_os("ZENDO_TEA_DEMO_PANIC").is_none(), "a panic for the test of the terminal");
+    assert!(
+        env::var_os("ZENDO_TEA_DEMO_PANIC").is_none(),
+        "a panic for the test of the terminal"
+    );
     let size = terminal.size()?;
     let (sender, mut events) = mpsc::unbounded_channel();
     input::spawn(sender.clone());
     let mut screen = Writer::spawn(terminal, telemetry.clone());
     let disk = SafeFile::new(file.clone());
     // The core shows the name of the backup, and only the disk knows it.
-    let backup = disk.backup().file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let services = Services { disk: Arc::new(disk), seed_delay: SEED_DELAY, telemetry, watch: Some(Arc::new(FolderWatch::new(file))) };
+    let backup = disk
+        .backup()
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let services = Services {
+        disk: Arc::new(disk),
+        seed_delay: SEED_DELAY,
+        telemetry,
+        watch: Some(Arc::new(FolderWatch::new(file))),
+    };
 
-    let (model, cmds) = core::init(Config { size, keymap: keys::keymap(), backup });
+    let (model, cmds) = core::init(Config {
+        size,
+        keymap: keys::keymap(),
+        backup,
+    });
     run_loop(model, cmds, &mut events, sender, services, &mut screen).await;
     // The last frame reaches the terminal before the terminal goes back to the shell.
     screen.finish();
@@ -110,7 +127,12 @@ impl Drop for Restore {
 
 /// `$XDG_DATA_HOME/zendo/tea-demo`, by default `~/.local/share/zendo/tea-demo`.
 fn folder() -> Option<PathBuf> {
-    let var = |name| env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let data = var("XDG_DATA_HOME").or_else(|| var("HOME").map(|home| home.join(".local/share")))?;
+    let var = |name| {
+        env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let data =
+        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|home| home.join(".local/share")))?;
     Some(data.join("zendo/tea-demo"))
 }

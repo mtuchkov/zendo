@@ -47,11 +47,17 @@ pub async fn run_loop(
     runtime.draw(Cycle::start());
     loop {
         let first = match runtime.wake() {
-            Some(at) => time::timeout_at(at.into(), events.recv()).await.ok().flatten(),
+            Some(at) => time::timeout_at(at.into(), events.recv())
+                .await
+                .ok()
+                .flatten(),
             None => events.recv().await,
         };
         let mut cycle = Cycle::start();
-        for event in first.into_iter().chain(iter::from_fn(|| events.try_recv().ok())) {
+        for event in first
+            .into_iter()
+            .chain(iter::from_fn(|| events.try_recv().ok()))
+        {
             runtime.apply(event, &mut cycle);
         }
         let now = Instant::now();
@@ -75,7 +81,12 @@ struct Runtime<'s, S> {
 }
 
 impl<'s, S: Screen> Runtime<'s, S> {
-    fn new(model: Model, sender: UnboundedSender<Event>, services: Services, screen: &'s mut S) -> Self {
+    fn new(
+        model: Model,
+        sender: UnboundedSender<Event>,
+        services: Services,
+        screen: &'s mut S,
+    ) -> Self {
         Self {
             model,
             executor: Executor::new(services.disk, services.seed_delay, sender.clone()),
@@ -129,7 +140,8 @@ impl<'s, S: Screen> Runtime<'s, S> {
     fn settle(&mut self, now: Instant) {
         self.sources.sync(&core::subscriptions(&self.model));
         let unsaved = core::unsaved(&self.model);
-        self.saver.note(unsaved.as_ref().map(|unsaved| unsaved.version), now);
+        self.saver
+            .note(unsaved.as_ref().map(|unsaved| unsaved.version), now);
         if let Some(unsaved) = unsaved
             && self.saver.start(now)
         {
@@ -147,7 +159,10 @@ impl<'s, S: Screen> Runtime<'s, S> {
     }
 
     fn wake(&self) -> Option<Instant> {
-        [self.saver.wake(), self.quit_by].into_iter().flatten().min()
+        [self.saver.wake(), self.quit_by]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// The exit waits for the writes, up to its limit (WRITE-7): the saved state, and a choice

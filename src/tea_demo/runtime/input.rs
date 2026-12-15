@@ -13,7 +13,9 @@ pub fn spawn(events: UnboundedSender<Event>) {
         while let Ok(term) = event::read() {
             let input = match term {
                 Term::Key(key) if key.kind == KeyEventKind::Press => Input::Key(key),
-                Term::Mouse(m) if m.kind == MouseEventKind::Down(MouseButton::Left) => Input::Click(Position::new(m.column, m.row)),
+                Term::Mouse(m) if m.kind == MouseEventKind::Down(MouseButton::Left) => {
+                    Input::Click(Position::new(m.column, m.row))
+                }
                 Term::Resize(width, height) => Input::Resize(Size::new(width, height)),
                 _ => continue,
             };

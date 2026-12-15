@@ -20,8 +20,8 @@ use crate::tea_demo::runtime::disk::{Disk, Taken, Written};
 use crate::tea_demo::runtime::frames::Screen;
 use crate::tea_demo::runtime::safe_file::{SafeFile, hash};
 use crate::tea_demo::runtime::telemetry::Telemetry;
-use crate::tea_demo::runtime::watch::{Tell, Watch};
 use crate::tea_demo::runtime::test_folder::{WITHIN, wait_until};
+use crate::tea_demo::runtime::watch::{Tell, Watch};
 use crate::tea_demo::runtime::{Event, Input, keys, test_folder};
 use std::sync::mpsc::Receiver;
 use tokio::time;
@@ -68,7 +68,14 @@ enum Wait {
 
 impl Recorder {
     fn showed(&self, text: &str) -> bool {
-        let shows = |frame: &Buffer| frame.content().iter().map(|cell| cell.symbol()).collect::<String>().contains(text);
+        let shows = |frame: &Buffer| {
+            frame
+                .content()
+                .iter()
+                .map(|cell| cell.symbol())
+                .collect::<String>()
+                .contains(text)
+        };
         self.frames.lock().unwrap().iter().any(shows)
     }
 
@@ -89,7 +96,10 @@ impl Recorder {
     async fn wait_for(&self, step: usize, wait: &Wait, before: Option<&Buffer>) {
         let end = Instant::now() + WITHIN;
         while !self.ready(wait, before) {
-            assert!(Instant::now() < end, "not within {WITHIN:?}: the step {step} of the script waits for {wait:?}");
+            assert!(
+                Instant::now() < end,
+                "not within {WITHIN:?}: the step {step} of the script waits for {wait:?}"
+            );
             time::sleep(Duration::from_millis(10)).await;
         }
     }
@@ -97,7 +107,11 @@ impl Recorder {
 
 /// True when the loop drew a frame of the size `size`.
 fn drew(frames: &Frames, size: Size) -> bool {
-    frames.lock().unwrap().iter().any(|frame| frame.area.as_size() == size)
+    frames
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|frame| frame.area.as_size() == size)
 }
 
 impl Screen for Recorder {
@@ -115,9 +129,15 @@ struct SlowDisk {
 impl Disk for SlowDisk {
     fn read(&self) -> io::Result<Stored> {
         if let Some((frames, size)) = &self.until {
-            wait_until(&format!("a frame of the size {size:?} while the read runs"), || drew(frames, *size));
+            wait_until(
+                &format!("a frame of the size {size:?} while the read runs"),
+                || drew(frames, *size),
+            );
         }
-        Ok(Stored { file: None, backup: None })
+        Ok(Stored {
+            file: None,
+            backup: None,
+        })
     }
     fn write(&self, text: &str, _: Option<Hash>) -> io::Result<Written> {
         Ok(Written::Done(hash(text)))
@@ -141,7 +161,10 @@ fn folder(name: &str) -> PathBuf {
 }
 
 fn quit() -> Event {
-    Event::Input(Input::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE)))
+    Event::Input(Input::Key(KeyEvent::new(
+        KeyCode::Char('q'),
+        KeyModifiers::NONE,
+    )))
 }
 
 /// Sends `script`, each event when the screen is as its step waits for, as a user would.
@@ -163,7 +186,12 @@ fn resize(size: Size) -> Event {
 
 /// A click on the tile `id`, as the hit map would send it.
 fn click(id: u8) -> Event {
-    Event::Msg(Msg::Board(board::Msg::Tile { id: TileId(id), msg: board::tile::Msg::Clicked { at: Position::new(1, 1) } }))
+    Event::Msg(Msg::Board(board::Msg::Tile {
+        id: TileId(id),
+        msg: board::tile::Msg::Clicked {
+            at: Position::new(1, 1),
+        },
+    }))
 }
 
 async fn run(disk: Arc<dyn Disk>, script: Vec<(Wait, Event)>, screen: Recorder) -> Model {
@@ -174,18 +202,37 @@ async fn run(disk: Arc<dyn Disk>, script: Vec<(Wait, Event)>, screen: Recorder) 
 /// - a run that does not end fails the test after `RUN_LIMIT`, and does not hang the tests;
 /// - the loop does not wait at the exit for a read that still runs, so this waits until no task
 ///   of the run holds the disk: nothing touches the folder of the test after it.
-async fn run_with(disk: Arc<dyn Disk>, watch: Option<Arc<dyn Watch>>, script: Vec<(Wait, Event)>, mut screen: Recorder) -> Model {
+async fn run_with(
+    disk: Arc<dyn Disk>,
+    watch: Option<Arc<dyn Watch>>,
+    script: Vec<(Wait, Event)>,
+    mut screen: Recorder,
+) -> Model {
     let (sender, mut events) = unbounded_channel();
     play(&sender, script, screen.clone());
     let in_use = Arc::downgrade(&disk);
-    let services = Services { disk, seed_delay: Duration::ZERO, telemetry: Telemetry::off(), watch };
-    let (model, cmds) = core::init(Config { size: BIG, keymap: keys::keymap(), backup: "state.toml~".to_owned() });
+    let services = Services {
+        disk,
+        seed_delay: Duration::ZERO,
+        telemetry: Telemetry::off(),
+        watch,
+    };
+    let (model, cmds) = core::init(Config {
+        size: BIG,
+        keymap: keys::keymap(),
+        backup: "state.toml~".to_owned(),
+    });
     let run = run_loop(model, cmds, &mut events, sender, services, &mut screen);
-    let model = time::timeout(RUN_LIMIT, run).await.expect("the run did not end");
+    let model = time::timeout(RUN_LIMIT, run)
+        .await
+        .expect("the run did not end");
     screen.ended.store(true, Ordering::SeqCst);
     let end = Instant::now() + WITHIN;
     while in_use.strong_count() > 0 {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: a task of the run still holds the disk");
+        assert!(
+            Instant::now() < end,
+            "not within {WITHIN:?}: a task of the run still holds the disk"
+        );
         time::sleep(Duration::from_millis(5)).await;
     }
     model
@@ -197,11 +244,26 @@ async fn a_slow_disk_does_not_stop_the_screen() {
     // status row of that frame shows that the read still runs.
     let screen = Recorder::default();
     let small = Size::new(150, 90);
-    let disk = Arc::new(SlowDisk { until: Some((Arc::clone(&screen.frames), small)) });
-    run(disk, vec![(Wait::Shows("loading…"), resize(small)), (Wait::Shows(SEEDED), quit())], screen.clone()).await;
+    let disk = Arc::new(SlowDisk {
+        until: Some((Arc::clone(&screen.frames), small)),
+    });
+    run(
+        disk,
+        vec![
+            (Wait::Shows("loading…"), resize(small)),
+            (Wait::Shows(SEEDED), quit()),
+        ],
+        screen.clone(),
+    )
+    .await;
     let frames = screen.frames.lock().unwrap();
-    let frame = frames.iter().find(|f| f.area.as_size() == small).expect("the resize was drawn");
-    let status: String = (0..small.width).map(|x| frame[(x, small.height - 1)].symbol().to_owned()).collect();
+    let frame = frames
+        .iter()
+        .find(|f| f.area.as_size() == small)
+        .expect("the resize was drawn");
+    let status: String = (0..small.width)
+        .map(|x| frame[(x, small.height - 1)].symbol().to_owned())
+        .collect();
     assert!(status.starts_with("loading…"), "{status}");
 }
 
@@ -210,9 +272,22 @@ async fn the_state_survives_a_restart() {
     // TEA-7, WRITE-7: a click, a quit at once, and the next start shows the same screen.
     let dir = folder("restart");
     let disk = || Arc::new(SafeFile::new(dir.join("state.toml"))) as Arc<dyn Disk>;
-    let first = run(disk(), vec![(Wait::Shows(SEEDED), click(0)), (Wait::Now, quit())], Recorder::default()).await;
-    assert!(core::unsaved(&first).is_none(), "the exit did not wait for the write of the click");
-    let second = run(disk(), vec![(Wait::Shows(SEEDED), quit())], Recorder::default()).await;
+    let first = run(
+        disk(),
+        vec![(Wait::Shows(SEEDED), click(0)), (Wait::Now, quit())],
+        Recorder::default(),
+    )
+    .await;
+    assert!(
+        core::unsaved(&first).is_none(),
+        "the exit did not wait for the write of the click"
+    );
+    let second = run(
+        disk(),
+        vec![(Wait::Shows(SEEDED), quit())],
+        Recorder::default(),
+    )
+    .await;
     assert_eq!(core::view(&first).buffer, core::view(&second).buffer);
     fs::remove_dir_all(dir).unwrap();
 }
@@ -235,9 +310,13 @@ impl Disk for SlowKeep {
         self.file.write(text, base)
     }
     fn keep(&self, text: &str, base: Option<Hash>) -> io::Result<Written> {
-        wait_until("a frame of the size after the quit while the write runs", || drew(&self.frames, MARK));
+        wait_until(
+            "a frame of the size after the quit while the write runs",
+            || drew(&self.frames, MARK),
+        );
         let written = self.file.keep(text, base);
-        self.kept.store(!self.ended.load(Ordering::SeqCst), Ordering::SeqCst);
+        self.kept
+            .store(!self.ended.load(Ordering::SeqCst), Ordering::SeqCst);
         written
     }
     fn take_disk(&self, mine: &str, base: Option<Hash>) -> io::Result<Taken> {
@@ -263,10 +342,22 @@ async fn the_exit_waits_for_the_write_of_a_choice() {
     fs::write(dir.join("state.toml~"), &mine).unwrap();
     let kept = Arc::new(AtomicBool::new(false));
     let screen = Recorder::default();
-    let disk = Arc::new(SlowKeep { file: SafeFile::new(path.clone()), frames: Arc::clone(&screen.frames), kept: Arc::clone(&kept), ended: Arc::clone(&screen.ended) });
-    let script = vec![(Wait::Shows(DIALOG), key('k', KeyModifiers::NONE)), (Wait::Now, key('c', KeyModifiers::CONTROL)), (Wait::Now, resize(MARK))];
+    let disk = Arc::new(SlowKeep {
+        file: SafeFile::new(path.clone()),
+        frames: Arc::clone(&screen.frames),
+        kept: Arc::clone(&kept),
+        ended: Arc::clone(&screen.ended),
+    });
+    let script = vec![
+        (Wait::Shows(DIALOG), key('k', KeyModifiers::NONE)),
+        (Wait::Now, key('c', KeyModifiers::CONTROL)),
+        (Wait::Now, resize(MARK)),
+    ];
     run(disk, script, screen).await;
-    assert!(kept.load(Ordering::SeqCst), "the exit did not wait for the write");
+    assert!(
+        kept.load(Ordering::SeqCst),
+        "the exit did not wait for the write"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), mine);
     assert!(!dir.join("state.toml~").exists());
     fs::remove_dir_all(dir).unwrap();
@@ -290,7 +381,8 @@ impl Disk for FailsOnce {
             return Err(io::Error::other("the disk is full"));
         }
         let written = self.file.write(text, base);
-        self.again.store(!self.ended.load(Ordering::SeqCst), Ordering::SeqCst);
+        self.again
+            .store(!self.ended.load(Ordering::SeqCst), Ordering::SeqCst);
         written
     }
     fn keep(&self, text: &str, base: Option<Hash>) -> io::Result<Written> {
@@ -309,9 +401,17 @@ async fn the_exit_tries_a_failed_write_again() {
     let path = dir.join("state.toml");
     let (screen, again) = (Recorder::default(), Arc::new(AtomicBool::new(false)));
     let file = SafeFile::new(path.clone());
-    let disk = Arc::new(FailsOnce { file, failed: AtomicBool::new(false), again: Arc::clone(&again), ended: Arc::clone(&screen.ended) });
+    let disk = Arc::new(FailsOnce {
+        file,
+        failed: AtomicBool::new(false),
+        again: Arc::clone(&again),
+        ended: Arc::clone(&screen.ended),
+    });
     run(disk, vec![(Wait::Shows("save failed"), quit())], screen).await;
-    assert!(again.load(Ordering::SeqCst) && path.exists(), "the exit did not try the write again, or did not wait for it");
+    assert!(
+        again.load(Ordering::SeqCst) && path.exists(),
+        "the exit did not try the write again, or did not wait for it"
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -351,23 +451,54 @@ async fn a_slow_watch_does_not_stop_the_screen() {
     // while it still waits.
     let (go, gate) = mpsc::channel();
     let started = Arc::new(AtomicBool::new(false));
-    let watch = Arc::new(SlowWatch { go: Mutex::new(gate), started: Arc::clone(&started) });
-    let mut screen = BeforeTheWatch { started, sizes: Vec::new(), all: Recorder::default() };
+    let watch = Arc::new(SlowWatch {
+        go: Mutex::new(gate),
+        started: Arc::clone(&started),
+    });
+    let mut screen = BeforeTheWatch {
+        started,
+        sizes: Vec::new(),
+        all: Recorder::default(),
+    };
     let small = Size::new(150, 90);
     let (sender, mut events) = unbounded_channel();
-    play(&sender, vec![(Wait::Now, resize(small)), (Wait::Sized(small), quit())], screen.all.clone());
+    play(
+        &sender,
+        vec![(Wait::Now, resize(small)), (Wait::Sized(small), quit())],
+        screen.all.clone(),
+    );
     let disk = quick_disk();
-    let services = Services { disk, seed_delay: Duration::ZERO, telemetry: Telemetry::off(), watch: Some(watch) };
-    let (model, cmds) = core::init(Config { size: BIG, keymap: keys::keymap(), backup: "state.toml~".to_owned() });
-    let run = time::timeout(RUN_LIMIT, run_loop(model, cmds, &mut events, sender, services, &mut screen)).await;
+    let services = Services {
+        disk,
+        seed_delay: Duration::ZERO,
+        telemetry: Telemetry::off(),
+        watch: Some(watch),
+    };
+    let (model, cmds) = core::init(Config {
+        size: BIG,
+        keymap: keys::keymap(),
+        backup: "state.toml~".to_owned(),
+    });
+    let run = time::timeout(
+        RUN_LIMIT,
+        run_loop(model, cmds, &mut events, sender, services, &mut screen),
+    )
+    .await;
     drop(go);
     run.expect("the run did not end");
-    assert!(screen.sizes.contains(&small), "the loop waited for the start of the watch");
+    assert!(
+        screen.sizes.contains(&small),
+        "the loop waited for the start of the watch"
+    );
 }
 
 /// The text of the status row of each frame.
 fn status_rows(screen: &Recorder) -> Vec<String> {
-    let row = |frame: &Buffer| (0..frame.area.width).map(|x| frame[(x, frame.area.height - 1)].symbol()).collect::<String>();
+    let row = |frame: &Buffer| {
+        (0..frame.area.width)
+            .map(|x| frame[(x, frame.area.height - 1)].symbol())
+            .collect::<String>()
+    };
     screen.frames.lock().unwrap().iter().map(row).collect()
 }
 
@@ -388,15 +519,28 @@ async fn a_watch_that_does_not_start_shows_its_failure_once() {
     // MSG-7, FAIL-1, SUB-2: the failure comes to the core as a message and shows in the status
     // row; the source is not started again with each cycle.
     let tries = Arc::new(AtomicUsize::new(0));
-    let watch = Arc::new(NoWatch { tries: Arc::clone(&tries) });
+    let watch = Arc::new(NoWatch {
+        tries: Arc::clone(&tries),
+    });
     let screen = Recorder::default();
     let disk = quick_disk();
     // The cycles of the resizes come after the failure, and the quit after them.
     let (one, two) = (Size::new(150, 90), Size::new(160, 90));
-    let script = vec![(Wait::Shows("changes from outside are not seen"), resize(one)), (Wait::Sized(one), resize(two)), (Wait::Sized(two), quit())];
+    let script = vec![
+        (
+            Wait::Shows("changes from outside are not seen"),
+            resize(one),
+        ),
+        (Wait::Sized(one), resize(two)),
+        (Wait::Sized(two), quit()),
+    ];
     run_with(disk, Some(watch), script, screen.clone()).await;
     let rows = status_rows(&screen);
-    assert!(rows.iter().any(|row| row.contains("changes from outside are not seen: no events in this folder")), "{rows:#?}");
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("changes from outside are not seen: no events in this folder")),
+        "{rows:#?}"
+    );
     assert_eq!(tries.load(Ordering::SeqCst), 1);
 }
 
@@ -424,12 +568,27 @@ impl Watch for EndingWatch {
 #[tokio::test]
 async fn the_watch_ends_with_the_loop() {
     // SUB-2, SUB-8: the runtime keeps the source, and stops it when nothing listens any more.
-    let (started, ended) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-    let watch = Arc::new(EndingWatch { started: Arc::clone(&started), ended: Arc::clone(&ended) });
-    run_with(quick_disk(), Some(watch), vec![(Wait::Set(started), quit())], Recorder::default()).await;
+    let (started, ended) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let watch = Arc::new(EndingWatch {
+        started: Arc::clone(&started),
+        ended: Arc::clone(&ended),
+    });
+    run_with(
+        quick_disk(),
+        Some(watch),
+        vec![(Wait::Set(started), quit())],
+        Recorder::default(),
+    )
+    .await;
     let end = Instant::now() + WITHIN;
     while !ended.load(Ordering::SeqCst) {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: the watch still runs after the loop");
+        assert!(
+            Instant::now() < end,
+            "not within {WITHIN:?}: the watch still runs after the loop"
+        );
         time::sleep(Duration::from_millis(10)).await;
     }
 }
@@ -465,14 +624,39 @@ async fn choose_on_a_changed_file(name: &str, choice: char) -> (String, String, 
     let path = dir.join("state.toml");
     let third = test_board::text(&test_board::saved(9));
     fs::write(&path, test_board::text(&test_board::saved(7))).unwrap();
-    fs::write(dir.join("state.toml~"), test_board::text(&test_board::saved(1))).unwrap();
-    let disk = Arc::new(ChangesAtTheChoice { file: SafeFile::new(path.clone()), path: path.clone(), third });
+    fs::write(
+        dir.join("state.toml~"),
+        test_board::text(&test_board::saved(1)),
+    )
+    .unwrap();
+    let disk = Arc::new(ChangesAtTheChoice {
+        file: SafeFile::new(path.clone()),
+        path: path.clone(),
+        third,
+    });
     let screen = Recorder::default();
-    let script = vec![(Wait::Shows(DIALOG), key(choice, KeyModifiers::NONE)), (Wait::Shows("choose once more"), key('c', KeyModifiers::CONTROL))];
+    let script = vec![
+        (Wait::Shows(DIALOG), key(choice, KeyModifiers::NONE)),
+        (
+            Wait::Shows("choose once more"),
+            key('c', KeyModifiers::CONTROL),
+        ),
+    ];
     run(disk, script, screen.clone()).await;
-    let asks_again = |frame: &Buffer| frame.content().iter().map(|cell| cell.symbol()).collect::<String>().contains("choose once more");
+    let asks_again = |frame: &Buffer| {
+        frame
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect::<String>()
+            .contains("choose once more")
+    };
     let asked = screen.frames.lock().unwrap().iter().any(asks_again);
-    let left = (fs::read_to_string(dir.join("state.toml~")).unwrap(), fs::read_to_string(&path).unwrap(), asked);
+    let left = (
+        fs::read_to_string(dir.join("state.toml~")).unwrap(),
+        fs::read_to_string(&path).unwrap(),
+        asked,
+    );
     fs::remove_dir_all(dir).unwrap();
     left
 }
@@ -483,7 +667,11 @@ async fn take_disk_on_a_file_that_changed_asks_again() {
     // disk comes to the store as a new conflict: the dialog stays and asks again, and the version
     // of the demo stays in the backup.
     let (backup, file, asked) = choose_on_a_changed_file("take-changed", 't').await;
-    assert_eq!(backup, test_board::text(&test_board::saved(1)), "the version of the demo is gone");
+    assert_eq!(
+        backup,
+        test_board::text(&test_board::saved(1)),
+        "the version of the demo is gone"
+    );
     assert_eq!(file, test_board::text(&test_board::saved(9)));
     assert!(asked, "the dialog did not ask again");
 }
@@ -494,7 +682,11 @@ async fn keep_mine_on_a_file_that_changed_asks_again() {
     // see; the dialog stays and asks again.
     let (backup, file, asked) = choose_on_a_changed_file("keep-changed", 'k').await;
     assert_eq!(backup, test_board::text(&test_board::saved(1)));
-    assert_eq!(file, test_board::text(&test_board::saved(9)), "keep mine wrote over a file that the user did not see");
+    assert_eq!(
+        file,
+        test_board::text(&test_board::saved(9)),
+        "keep mine wrote over a file that the user did not see"
+    );
     assert!(asked, "the dialog did not ask again");
 }
 
@@ -517,14 +709,35 @@ async fn no_valid_version_beside_a_backup_leaves_both_files() {
     // writes what waits, so the end state tells whether a write waited.
     let screen = Recorder::default();
     let small = Size::new(150, 90);
-    let script = vec![(Wait::Shows(TILES), key('n', KeyModifiers::NONE)), (Wait::Changed, click(0)), (Wait::Now, resize(small)), (Wait::Sized(small), quit())];
-    let model = run(Arc::new(SafeFile::new(path.clone())), script, screen.clone()).await;
-    assert!(core::unsaved(&model).is_none(), "the backup waits: nothing is there to write");
+    let script = vec![
+        (Wait::Shows(TILES), key('n', KeyModifiers::NONE)),
+        (Wait::Changed, click(0)),
+        (Wait::Now, resize(small)),
+        (Wait::Sized(small), quit()),
+    ];
+    let model = run(
+        Arc::new(SafeFile::new(path.clone())),
+        script,
+        screen.clone(),
+    )
+    .await;
+    assert!(
+        core::unsaved(&model).is_none(),
+        "the backup waits: nothing is there to write"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "not a state");
     assert_eq!(fs::read_to_string(&backup).unwrap(), "not a state either");
     let rows = status_rows(&screen);
-    assert!(rows.last().is_some_and(|row| row.starts_with(BLOCKED)), "{rows:#?}");
-    assert!(!rows.iter().any(|row| row.contains("save failed") || row.contains("writes a new one")), "{rows:#?}");
+    assert!(
+        rows.last().is_some_and(|row| row.starts_with(BLOCKED)),
+        "{rows:#?}"
+    );
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.contains("save failed") || row.contains("writes a new one")),
+        "{rows:#?}"
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -562,13 +775,31 @@ async fn a_file_repaired_beside_its_backup_gives_the_conflict() {
     let (dir, path, backup) = no_valid_version("repaired");
     let repaired = test_board::text(&test_board::saved(7));
     let texts = vec!["not a state".to_owned(), repaired.clone()];
-    let disk = Arc::new(EditedByHand { file: SafeFile::new(path.clone()), path: path.clone(), texts, reads: AtomicUsize::new(0) });
+    let disk = Arc::new(EditedByHand {
+        file: SafeFile::new(path.clone()),
+        path: path.clone(),
+        texts,
+        reads: AtomicUsize::new(0),
+    });
     let changed = Event::Msg(Msg::Store(core::store::Msg::Changed));
-    let script = vec![(Wait::Shows(BLOCKED), changed), (Wait::Shows(DIALOG), key('t', KeyModifiers::NONE)), (Wait::Shows("seed 0000000000000007 · saved"), key('c', KeyModifiers::CONTROL))];
+    let script = vec![
+        (Wait::Shows(BLOCKED), changed),
+        (Wait::Shows(DIALOG), key('t', KeyModifiers::NONE)),
+        (
+            Wait::Shows("seed 0000000000000007 · saved"),
+            key('c', KeyModifiers::CONTROL),
+        ),
+    ];
     let screen = Recorder::default();
     run(disk, script, screen.clone()).await;
-    assert!(screen.showed(BLOCKED) && screen.showed("[k] keep mine (not valid)"), "the conflict did not show after the failure");
-    assert!(screen.showed("seed 0000000000000007 · saved"), "the conflict did not end");
+    assert!(
+        screen.showed(BLOCKED) && screen.showed("[k] keep mine (not valid)"),
+        "the conflict did not show after the failure"
+    );
+    assert!(
+        screen.showed("seed 0000000000000007 · saved"),
+        "the conflict did not end"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), repaired);
     assert!(!backup.exists(), "the choice did not drop the backup");
     fs::remove_dir_all(dir).unwrap();
@@ -580,16 +811,36 @@ async fn a_file_broken_again_in_the_conflict_ends_the_dialog() {
     // valid. No version is left to choose: the dialog closes, the row names the next step, and
     // both files stay.
     let (dir, path, backup) = no_valid_version("broken-again");
-    let texts = vec![test_board::text(&test_board::saved(7)), "broken again".to_owned()];
-    let disk = Arc::new(EditedByHand { file: SafeFile::new(path.clone()), path: path.clone(), texts, reads: AtomicUsize::new(0) });
+    let texts = vec![
+        test_board::text(&test_board::saved(7)),
+        "broken again".to_owned(),
+    ];
+    let disk = Arc::new(EditedByHand {
+        file: SafeFile::new(path.clone()),
+        path: path.clone(),
+        texts,
+        reads: AtomicUsize::new(0),
+    });
     let changed = Event::Msg(Msg::Store(core::store::Msg::Changed));
     // The exit is `ctrl-c`: it also ends a run in which the dialog stays, and the test then fails.
     // The quit comes after the answer to the new seed: the block stays with it.
-    let script = vec![(Wait::Shows(DIALOG), changed), (Wait::Shows(BLOCKED), key('n', KeyModifiers::NONE)), (Wait::Changed, key('c', KeyModifiers::CONTROL))];
+    let script = vec![
+        (Wait::Shows(DIALOG), changed),
+        (Wait::Shows(BLOCKED), key('n', KeyModifiers::NONE)),
+        (Wait::Changed, key('c', KeyModifiers::CONTROL)),
+    ];
     let screen = Recorder::default();
     let model = run(disk, script, screen.clone()).await;
-    let shown: String = core::view(&model).buffer.content().iter().map(|cell| cell.symbol()).collect();
-    assert!(shown.contains(BLOCKED) && !shown.contains(DIALOG), "a dialog with no choice stays on the screen");
+    let shown: String = core::view(&model)
+        .buffer
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect();
+    assert!(
+        shown.contains(BLOCKED) && !shown.contains(DIALOG),
+        "a dialog with no choice stays on the screen"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "broken again");
     assert_eq!(fs::read_to_string(&backup).unwrap(), "not a state either");
     fs::remove_dir_all(dir).unwrap();
@@ -607,12 +858,30 @@ async fn a_backup_that_cannot_be_read_leaves_both_files() {
     // The new seed comes on the tiles of the seed of the failed read, the click on its tiles; the
     // exit writes what waits, so the end state tells whether a write waited.
     let screen = Recorder::default();
-    let script = vec![(Wait::Shows(TILES), key('n', KeyModifiers::NONE)), (Wait::Changed, click(0)), (Wait::Now, quit())];
-    let model = run(Arc::new(SafeFile::new(path.clone())), script, screen.clone()).await;
+    let script = vec![
+        (Wait::Shows(TILES), key('n', KeyModifiers::NONE)),
+        (Wait::Changed, click(0)),
+        (Wait::Now, quit()),
+    ];
+    let model = run(
+        Arc::new(SafeFile::new(path.clone())),
+        script,
+        screen.clone(),
+    )
+    .await;
     assert!(core::unsaved(&model).is_none());
     assert_eq!(fs::read_to_string(&path).unwrap(), saved);
     let rows = status_rows(&screen);
-    assert!(rows.iter().any(|row| row.contains("the state cannot be read")), "{rows:#?}");
-    assert!(!rows.iter().any(|row| row.contains("save failed") || row.contains("writes a new one")), "{rows:#?}");
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("the state cannot be read")),
+        "{rows:#?}"
+    );
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.contains("save failed") || row.contains("writes a new one")),
+        "{rows:#?}"
+    );
     fs::remove_dir_all(dir).unwrap();
 }
