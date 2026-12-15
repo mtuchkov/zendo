@@ -4,6 +4,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
+use std::path::PathBuf;
 
 fn bg(pgid: u32, key: &str, at: Instant) -> Bg {
     Bg {
@@ -166,6 +167,23 @@ fn a_stop_that_does_not_end_goes_by_force() {
     let text = "zendo did not stop job 8: its group 8 is not a background process";
     assert_eq!(refused, [Out::Flash(text.into())]);
     assert_eq!(b.list.iter().map(|b| b.pgid).collect::<Vec<_>>(), [7]);
+}
+
+// COMMAND-8, FAIL-1, #354: the log of a stop that zendo cannot append shows once in a run, with
+// the log file; the stop itself went on.
+#[test]
+fn a_log_of_the_stops_that_fails_shows_once() {
+    let (mut b, at) = (Background::default(), Instant::now());
+    let failed = || Msg::LogFailed {
+        file: PathBuf::from("/repo/.zendo/agent.log"),
+        error: "Not a directory".into(),
+    };
+    let text = "zendo cannot write the stops into its log /repo/.zendo/agent.log: Not a directory";
+    assert_eq!(b.update(failed(), at, &[]), [Out::Flash(text.into())]);
+    assert!(
+        b.update(failed(), at, &[]).is_empty(),
+        "a second failure shows nothing new"
+    );
 }
 
 type Places = (Option<Rect>, Vec<(Rect, u32, bool)>);

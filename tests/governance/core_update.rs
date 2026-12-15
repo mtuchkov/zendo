@@ -1117,7 +1117,7 @@ const NAMED: [(&str, &str); 33] = [
     ),
     (
         "Background",
-        "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once",
+        "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, a refused stop is applied once, and a line of a stop that did not go into the log shows once in a run (COMMAND-8)",
     ),
     (
         "Base",
@@ -1164,7 +1164,7 @@ const NAMED: [(&str, &str); 33] = [
     ("StateLoaded", WHY_ONCE),
     (
         "Status",
-        "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once",
+        "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, the news of the source of the disk or of the tree that a watch does not start, told once, and the failure of a line of the log or of a copy, each kind shown once in a run (COMMAND-8)",
     ),
     (
         "Syntax",

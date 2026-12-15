@@ -1,5 +1,6 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
-//! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
+//! result as messages (COMMAND-2), or only its failure where a success tells the core nothing
+//! (COMMAND-8). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, SafeCmd, Setting};
 use crate::setup::config::{self, UserConfig};
@@ -7,7 +8,7 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, conflicts, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, conflicts, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, status, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
 use crate::text::{clipboard, select, shared, windows};
@@ -89,17 +90,15 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
         // failure the guard gives to the core (COMMAND-2).
         Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
-        // The loop wrote the sequence of the copy to the terminal; the tool of the system is left.
-        Cmd::Copy(text) => {
-            select::copy_outside(&text);
-            Vec::new()
-        }
+        // The loop wrote the sequence of the copy to the terminal; the tool of the system is left,
+        // on a thread of its own that the executor starts (COMMAND-8).
+        Cmd::Copy(text) => copied(&text, &clipboard::COPY_TOOLS),
         Cmd::ReadClipboard { into } => vec![read_clipboard(into)],
         Cmd::Background(ask) => background(&context.root, ask),
-        Cmd::Log(lines) => {
-            lines.iter().for_each(|line| log_line(&context.root, line));
-            Vec::new()
-        }
+        Cmd::Log(lines) => match lines.iter().try_for_each(|line| log_line(&context.root, line)) {
+            Ok(()) => Vec::new(),
+            Err(error) => vec![Msg::Status(status::Msg::LogFailed { file: agent_log(&context.root), error: error.to_string() })],
+        },
         Cmd::Agent(ask) => agent_group(ask, context),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
@@ -322,18 +321,34 @@ fn background(root: &Path, ask: core_background::Cmd) -> Vec<Msg> {
     let core_background::Cmd::Stop { pgid, force, label } = ask;
     let sent = procs::stop(pgid, force);
     let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
-    log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", process::id()));
-    if sent { Vec::new() } else { vec![Msg::Background(core_background::Msg::Refused { pgid, label })] }
+    let logged = log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", process::id()));
+    let refused = (!sent).then_some(core_background::Msg::Refused { pgid, label });
+    let failed = logged.err().map(|error| core_background::Msg::LogFailed { file: agent_log(root), error: error.to_string() });
+    refused.into_iter().chain(failed).map(Msg::Background).collect()
 }
 
 /// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.
-fn log_line(root: &Path, line: &str) {
+/// The error goes to the owner of the command (COMMAND-8, #354).
+fn log_line(root: &Path, line: &str) -> io::Result<()> {
     use std::io::Write;
-    let dir = state::dir(root);
-    let _ = fs::create_dir_all(&dir);
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(dir.join("agent.log")) {
-        let _ = writeln!(file, "{line}");
+    fs::create_dir_all(state::dir(root))?;
+    let mut file = OpenOptions::new().create(true).append(true).open(agent_log(root))?;
+    writeln!(file, "{line}")
+}
+
+/// The log of the agent of the repository `root` (TRUST-10).
+fn agent_log(root: &Path) -> PathBuf {
+    state::dir(root).join("agent.log")
+}
+
+/// The copy of `text` with the first of the clipboard `tools` that takes it. A success gives no
+/// message; when no tool takes it, the failure names the tools: the copy went only to the
+/// clipboard of the terminal (COMMAND-8, FAIL-6).
+fn copied(text: &str, tools: &[(&str, &[&str])]) -> Vec<Msg> {
+    if clipboard::copy_outside(text, tools) {
+        return Vec::new();
     }
+    vec![Msg::Status(status::Msg::CopyFailed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })]
 }
 
 /// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7).

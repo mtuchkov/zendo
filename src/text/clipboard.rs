@@ -28,34 +28,36 @@ pub fn osc52(text: &str) -> String {
     format!("\x1b]52;c;{}\x07", base64(text.as_bytes()))
 }
 
-/// Copy with the system tool if there is one. It writes nothing to the terminal.
-pub fn copy_outside(text: &str) {
+/// The tools of the system that take a copy, each with its arguments, in the order that zendo
+/// tries them.
+pub const COPY_TOOLS: [(&str, &[&str]); 4] = [
+    ("pbcopy", &[]),
+    ("wl-copy", &[]),
+    ("xclip", &["-selection", "clipboard"]),
+    ("xsel", &["--clipboard", "--input"]),
+];
+
+/// Copy `text` with the first of `tools` that takes it: false when none does. It writes nothing
+/// to the terminal, and it waits for the tool: the caller chooses its thread (ASYNC-3).
+pub fn copy_outside(text: &str, tools: &[(&str, &[&str])]) -> bool {
+    tools.iter().any(|(tool, args)| took(text, tool, args))
+}
+
+/// Whether the tool `tool` with `args` took `text`: it started, read the text and ended well.
+fn took(text: &str, tool: &str, args: &[&str]) -> bool {
     use std::io::Write;
-    let text = text.to_string();
-    thread::spawn(move || {
-        let tools: [(&str, &[&str]); 4] = [
-            ("pbcopy", &[]),
-            ("wl-copy", &[]),
-            ("xclip", &["-selection", "clipboard"]),
-            ("xsel", &["--clipboard", "--input"]),
-        ];
-        for (cmd, args) in tools {
-            let child = process::Command::new(cmd)
-                .args(args)
-                .stdin(process::Stdio::piped())
-                .stdout(process::Stdio::null())
-                .stderr(process::Stdio::null())
-                .spawn();
-            if let Ok(mut child) = child {
-                if let Some(mut stdin) = child.stdin.take() {
-                    let _ = stdin.write_all(text.as_bytes());
-                }
-                if child.wait().is_ok_and(|s| s.success()) {
-                    return;
-                }
-            }
-        }
-    });
+    let child = process::Command::new(tool)
+        .args(args)
+        .stdin(process::Stdio::piped())
+        .stdout(process::Stdio::null())
+        .stderr(process::Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else { return false };
+    // The input closes before the wait: the tool reads to its end.
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(text.as_bytes());
+    }
+    child.wait().is_ok_and(|s| s.success())
 }
 
 /// Read the system clipboard with the system tool. None over SSH or without a tool.

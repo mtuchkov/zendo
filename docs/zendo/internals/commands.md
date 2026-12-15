@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-15"
 revision: "2"
 date: "2026-11-21"
@@ -7,7 +7,7 @@ parent: "internals.md"
 prev: "messages.md"
 next: "model.md"
 level: "the command as the one output of the core to the outer world, and the way of its result back into the core"
-note: "From the chapter Commands (Cmd) of the zendo book, the target architecture (User, 2026-11-20). Revision 2: COMMAND-2 is split by the owner of the work into COMMAND-2, COMMAND-8, COMMAND-9 and COMMAND-10; the user approved the four sentences and the whole revision on 2026-12-15 (ADR 0042). The status goes back to implemented with the commit that adds the last acceptance test."
+note: "From the chapter Commands (Cmd) of the zendo book, the target architecture (User, 2026-11-20). Revision 2: COMMAND-2 is split by the owner of the work into COMMAND-2, COMMAND-8, COMMAND-9 and COMMAND-10; the user approved the four sentences and the whole revision on 2026-12-15 (ADR 0042)."
 ---
 
 # Commands

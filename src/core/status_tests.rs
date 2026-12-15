@@ -1,5 +1,6 @@
 //! The status bar alone (COMP-4).
 use super::{Duration, FLASH, Instant, Msg, Shown, Status};
+use std::path::PathBuf;
 
 /// The message that shows.
 fn said(s: &Status) -> Option<String> {
@@ -114,4 +115,30 @@ fn the_view_gives_the_message_that_shows() {
         }
     );
     assert_eq!(s, before, "the view changes nothing");
+}
+
+// COMMAND-8, FAIL-1, FAIL-6, #354: a failure of a command whose success tells nothing shows once
+// in a run, with the dependency that it names: the log file, or the tools of the clipboard and
+// the copy that went only to the terminal. A second failure of the same kind shows nothing new.
+#[test]
+fn a_failure_of_each_kind_shows_once() {
+    let (mut s, at) = (Status::default(), Instant::now());
+    let log = || Msg::LogFailed {
+        file: PathBuf::from("/repo/.zendo/agent.log"),
+        error: "Not a directory".into(),
+    };
+    s.update(log(), at);
+    let text = "zendo cannot write its log /repo/.zendo/agent.log: Not a directory";
+    assert_eq!(said(&s).as_deref(), Some(text));
+    let copy = || Msg::CopyFailed {
+        tools: vec!["pbcopy".into(), "xsel".into()],
+    };
+    s.update(copy(), at);
+    let text = "the copy went only to the terminal: no clipboard tool took it (pbcopy, xsel)";
+    assert_eq!(said(&s).as_deref(), Some(text));
+    s.update(Msg::Say("one".into()), at);
+    s.update(copy(), at);
+    s.update(log(), at);
+    assert_eq!(said(&s).as_deref(), Some("one"), "nothing new shows");
+    assert!(s.later.is_empty(), "and nothing waits");
 }

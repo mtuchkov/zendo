@@ -1521,3 +1521,67 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
         "{answer:?}"
     );
 }
+
+#[test]
+fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
+    // COMMAND-8, FAIL-1, FAIL-6, #354: a line of the log that zendo cannot append gives one
+    // failure that names the log file; a line that it appends gives no message.
+    use crate::core::status;
+    let broken = folder("log-broken");
+    fs::write(broken.join(".zendo"), "a file in the place of the folder").unwrap();
+    let lines = vec!["zendo: one".to_string(), "zendo: two".to_string()];
+    let answers = perform(Cmd::Log(lines.clone()), &Context::new(broken.clone()));
+    let log = broken.join(".zendo").join("agent.log");
+    assert!(
+        matches!(&answers[..], [Msg::Status(status::Msg::LogFailed { file, error })] if *file == log && !error.is_empty()),
+        "one failure that names the log file: {answers:?}"
+    );
+    let fine = folder("log-fine");
+    let answers = perform(Cmd::Log(lines), &Context::new(fine.clone()));
+    assert!(
+        answers.is_empty(),
+        "a line that zendo appends gives no message: {answers:?}"
+    );
+    let written = fs::read_to_string(fine.join(".zendo").join("agent.log")).unwrap();
+    assert_eq!(written, "zendo: one\nzendo: two\n");
+    fs::remove_dir_all(broken).unwrap();
+    fs::remove_dir_all(fine).unwrap();
+}
+
+#[test]
+fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
+    // COMMAND-8, FAIL-1, #354: the log of a stop is a message of the background processes when
+    // zendo cannot append it; the group 1 gets no signal (BG-3).
+    use crate::core::background::{Cmd as BgCmd, Msg as BgMsg};
+    let dir = folder("stop-log-broken");
+    fs::write(dir.join(".zendo"), "a file in the place of the folder").unwrap();
+    let stop = BgCmd::Stop {
+        pgid: 1,
+        force: false,
+        label: "npm run dev".into(),
+    };
+    let answers = perform(Cmd::Background(stop), &Context::new(dir.clone()));
+    let log = dir.join(".zendo").join("agent.log");
+    assert!(
+        matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, .. }), Msg::Background(BgMsg::LogFailed { file, error })] if *file == log && !error.is_empty()),
+        "{answers:?}"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_copy_that_no_tool_takes_tells_its_failure_once() {
+    // COMMAND-8, FAIL-6: when no tool of the clipboard takes the text, one failure names the
+    // tools that zendo tried; the copy went only to the terminal. The tools are a parameter: the
+    // test changes no variable of the process.
+    use crate::core::status;
+    let tools: [(&str, &[&str]); 2] = [
+        ("zendo-no-such-copy-tool", &[]),
+        ("zendo-no-such-copy-tool-2", &["--in"]),
+    ];
+    let answers = super::copied("hello", &tools);
+    assert!(
+        matches!(&answers[..], [Msg::Status(status::Msg::CopyFailed { tools })] if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
+        "one failure that names the tools: {answers:?}"
+    );
+}

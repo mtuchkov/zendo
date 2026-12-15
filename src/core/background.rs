@@ -6,6 +6,7 @@
 use crate::procs::{self, Proc};
 use crate::session::QUIT_AGAIN;
 use std::mem;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 mod view;
@@ -32,6 +33,9 @@ pub struct Background {
     quit_open: bool,
     /// The list of the background processes is open under `⏷` (BG-11).
     open: bool,
+    /// A line of a stop did not go into the log of the agent in this run: the failure showed, and
+    /// no success comes to end it (COMMAND-8, FAIL-1).
+    log_failed: bool,
 }
 
 /// A message of the background processes; the parent gives beside it the time of its step
@@ -53,6 +57,8 @@ pub enum Msg {
     Show(u32),
     /// The runtime did not signal the group: it is not a background process (BG-3).
     Refused { pgid: u32, label: String },
+    /// The line of a stop did not go into the log `file` of the agent, with `error` (COMMAND-8).
+    LogFailed { file: PathBuf, error: String },
     /// The quit: the first one asks while processes run (BG-4).
     /// `ok`: the key of `ok` in the keymap, which the question names (KEYMAP-11).
     Quit { ok: Option<String> },
@@ -160,6 +166,16 @@ impl Background {
                 self.list.retain(|b| b.pgid != pgid);
                 let why = format!("its group {pgid} is not a background process");
                 vec![Out::Flash(format!("zendo did not stop {label}: {why}"))]
+            }
+            Msg::LogFailed { file, error } => {
+                let text = format!(
+                    "zendo cannot write the stops into its log {}: {error}",
+                    file.display()
+                );
+                (!mem::replace(&mut self.log_failed, true))
+                    .then_some(Out::Flash(text))
+                    .into_iter()
+                    .collect()
             }
             Msg::Quit { ok } => self.quit(at, ok),
             Msg::Answer { ok, esc } => self.answer(ok, esc, at),
