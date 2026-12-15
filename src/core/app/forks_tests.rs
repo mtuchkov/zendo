@@ -1,4 +1,4 @@
-use super::{AgentMsg, App, Question, Then, close_fork, ids, io, open_tab, session_key, sides_msg};
+use super::{App, Question, Then, close_fork, ids, io, open_tab, session_key, sides_msg};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
@@ -22,10 +22,7 @@ fn number_asked(cmds: &[Cmd]) -> Option<u64> {
 /// The answer of the runtime with the number `n` for the question `ticket`, as the runtime gives
 /// it: in the messages of the agent group and of the side chats (COMP-6).
 fn number_told(n: usize, ticket: u64) -> Msg {
-    Msg::Agent(AgentMsg::Sides(SidesMsg::Told(Told::Number {
-        n: Some(n),
-        ticket,
-    })))
+    Msg::agent(Told::Number { n: Some(n), ticket })
 }
 
 // FORK-6, FORK-7, COMP-6, TICKET-1: `/fork` asks the runtime for the number of the fork through the
@@ -93,11 +90,7 @@ fn dirty_asked(cmds: &[Cmd]) -> Option<u64> {
 
 /// The answer `told` of the runtime about the checkouts, as the runtime gives it (COMP-6).
 fn told(app: &mut App, told: Told) {
-    step::update(
-        app,
-        Msg::Agent(AgentMsg::Sides(SidesMsg::Told(told))),
-        testing::now(),
-    );
+    step::update(app, Msg::agent(told), testing::now());
 }
 
 // FORK-8, FORK-19, TICKET-1: the close of a fork waits for the look at its checkout; an answer of
