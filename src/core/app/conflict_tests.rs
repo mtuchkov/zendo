@@ -62,7 +62,7 @@ fn asking_at(
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path: path.clone(),
             found: Found::Both(versions),
         }),
@@ -210,7 +210,7 @@ fn the_answer_of_claude_shows_in_the_question() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("The heading loses the word mine.".into()),
         }),
@@ -240,7 +240,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -248,7 +248,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path: path.clone(),
             found: Found::Chosen(Side::File),
         }),
@@ -260,7 +260,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -292,7 +292,7 @@ fn an_answer_about_older_versions_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -300,7 +300,7 @@ fn an_answer_about_older_versions_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -329,7 +329,7 @@ fn with_no_light_model_the_question_says_so() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Err("claude: no answer in 60 s".into()),
         }),
@@ -360,7 +360,7 @@ fn the_question_with_its_button_and_answer_fits_80_by_24() {
     let answer = "The note loses three long paragraphs. ".repeat(30);
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok(answer),
         }),
@@ -388,7 +388,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -396,7 +396,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Failed("the disk is full".into()),
         }),
@@ -420,7 +420,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
 fn answer(app: &mut App, at: At, ticket: u64, result: Result<String, String>) {
     step::update(
         app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: result,
         }),
@@ -446,7 +446,7 @@ fn the_answer_of_an_old_ticket_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Both(versions),
         }),

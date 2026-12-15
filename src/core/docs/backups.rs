@@ -7,7 +7,7 @@ use super::{Docs, Out};
 use super::Cmd;
 use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
 use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
-use crate::core::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
+use crate::core::conflicts::{Found, Msg as ConflictsMsg, News as ConflictsNews, Out as ConflictsOut};
 use std::path::PathBuf;
 use crate::core::{editor, shared as core_shared};
 use crate::text::{merge3, shared as text_shared};
@@ -16,6 +16,18 @@ use crate::text::{merge3, shared as text_shared};
 /// functions of its own module; no code outside it reaches the children this way (COMP-11).
 pub(super) fn conflicts_msg(docs: &mut Docs, msg: ConflictsMsg, at: core_shared::At) -> Vec<Out> {
     docs.conflicts_msg(msg, at)
+}
+
+/// What the runtime tells the backups goes to them as their own message (COMP-5); a command of the
+/// backup of a file that failed is told to the root too, which keeps the words of a quit (WRITE-7).
+pub(super) fn conflicts_news(docs: &mut Docs, news: ConflictsNews, at: core_shared::At) -> Vec<Out> {
+    let failed = match &news {
+        ConflictsNews::Found { path, found: Found::Failed(_) } => Some(path.clone()),
+        _ => None,
+    };
+    let mut outs = docs.conflicts_msg(ConflictsMsg::News(news), at);
+    outs.extend(failed.map(Out::BackupFailed));
+    outs
 }
 
 /// The newest load came: the editors take the changes, or keep both versions (WRITE-12, WRITE-18).

@@ -7,10 +7,10 @@ use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
-    at_keys, attention, background, base_pick, conflict, count, decor_ask, delta, events,
-    field_keys, files, files_apply, fit, fonts, info, library, link_open as app_link_open, lsp,
-    music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree, undo,
-    upgrade, version, wake, watch_limit, work, write_large,
+    at_keys, attention, background, base_pick, count, decor_ask, delta, events, field_keys, files,
+    files_apply, fit, fonts, info, library, link_open as app_link_open, lsp, music, new, note_tabs,
+    pointer, rekey, selection, steps, syntax_question, tips, tree, undo, upgrade, version, wake,
+    watch_limit, work, write_large,
 };
 use crate::core::{agent, docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
@@ -197,12 +197,11 @@ fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
 fn docs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
     match news {
         docs::News::Large(news) => write_large::answer(app, cmds, news),
-        docs::News::Backup { path, found } => conflict::backup_found(app, cmds, path, found),
         news @ docs::News::Tabs(_) => colors::whose_found(app, cmds, news),
         news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
         docs::News::Library(news) => files::library_news(app, cmds, news),
         news @ (docs::News::Work(_)
-        | docs::News::Explained { .. }
+        | docs::News::Conflicts(_)
         | docs::News::Editor(_)
         | docs::News::Find(_)
         | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),

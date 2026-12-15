@@ -12,20 +12,18 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
     files_apply::docs_msg(app, cmds, docs::Msg::Conflicts(msg));
 }
 
-/// What the runtime found at the file `path` and its backup, or did with them.
+/// What a save of a large document found at the file `path` and its backup that waits (WRITE-26,
+/// A6W-110).
 pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
-    let failed = matches!(found, Found::Failed(_));
-    let news = docs::News::Backup {
-        path: path.clone(),
-        found,
-    };
-    files_apply::docs_msg(app, cmds, docs::Msg::News(news));
-    // A keep that fails after the quit stayed for its text: the message keeps the words of the
-    // quit (WRITE-7, S74-26).
-    if failed
-        && !app.quit
-        && app.docs.writes().stopped_for(&path)
-        && app.docs.texts_in_no_file().contains(&path)
+    conflicts_msg(app, cmds, ConflictsMsg::Waits { path, found });
+}
+
+/// A command of the backup of `path` failed. A keep that fails after the quit stayed for its text:
+/// the message keeps the words of the quit (WRITE-7, S74-26).
+pub(crate) fn backup_failed(app: &mut App, path: &PathBuf) {
+    if !app.quit
+        && app.docs.writes().stopped_for(path)
+        && app.docs.texts_in_no_file().contains(path)
     {
         app.status.update(
             status::Msg::Append("zendo stays open: quit again to leave without it".into()),

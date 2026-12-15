@@ -91,7 +91,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         stopped if stopped.contains("backup") => {
             use crate::core::conflicts::{Found, Version, Versions};
             let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
-            return vec![Msg::docs(docs::News::Backup { path, found: Found::Both(versions) })];
+            return vec![Msg::docs(conflicts::News::Found { path, found: Found::Both(versions) })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}
@@ -1140,7 +1140,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     quit(&mut app, &executor);
     assert!(!app.quit);
     let found = conflicts::Found::Failed("no room".into());
-    drop(step::update(&mut app, Msg::docs(docs::News::Backup { path: PathBuf::from("/exit/p15-bk-2.md"), found }), clock::now()));
+    drop(step::update(&mut app, Msg::docs(conflicts::News::Found { path: PathBuf::from("/exit/p15-bk-2.md"), found }), clock::now()));
     let said = app.status.view().said.unwrap_or_default();
     assert!(said.contains("p15-bk-2.md") && said.contains("zendo stays open"), "{said}");
 }

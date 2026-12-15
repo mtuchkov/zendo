@@ -41,6 +41,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
         // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
         docs::Out::Tabs(_) => {}
+        docs::Out::BackupFailed(path) => super::conflict::backup_failed(app, &path),
         docs::Out::TabsCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::TabsWhose(session), ticket)),
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         docs::Out::Cmd(cmd) => cmds.files.push(cmd),

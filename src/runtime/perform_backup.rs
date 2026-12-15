@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use super::perform::Context;
 use crate::atomic;
 use crate::atomic::Locked;
+use crate::core::app;
 use crate::core::app::{BaseHash, Msg};
-use crate::core::conflicts::{Cmd, Found, Side, Version, Versions};
-use crate::core::{app, docs};
+use crate::core::conflicts::{Cmd, Found, News, Side, Version, Versions};
 use crate::text::windows;
 use std::io;
 
@@ -54,7 +54,7 @@ pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
 /// The answer of a command of a backup, which the root gives to the backups through the docs group
 /// (COMP-6).
 fn told(path: PathBuf, found: Found) -> Msg {
-    Msg::docs(docs::News::Backup { path, found })
+    Msg::docs(News::Found { path, found })
 }
 
 /// The answer as the core gets it: a version larger than `large`, the budget of the windows of a

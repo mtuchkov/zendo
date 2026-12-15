@@ -5,8 +5,8 @@ use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
 use crate::core::terms_io::TermCmd;
 use crate::core::{
-    agent, app, attention, docs, fonts, jobs, library, pointer, recaps, status, tabs, tips, tree,
-    work, writes,
+    agent, app, attention, conflicts, docs, fonts, jobs, library, pointer, recaps, status, tabs,
+    tips, tree, work, writes,
 };
 use crate::docs::disk::Opened;
 use crate::docs::tree::base::AtBase;
@@ -355,7 +355,7 @@ fn a_command_of_a_backup_that_panics_answers_its_failure() {
     let answers = failed(look);
     let failure = |found: &Found| matches!(found, Found::Failed(error) if error.contains("a defect in a command"));
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Backup { path, found })] if path.ends_with("a.md") && failure(found)),
+        matches!(&answers[..], [Msg::Docs(docs::News::Conflicts(conflicts::News::Found { path, found }))] if path.ends_with("a.md") && failure(found)),
         "{answers:?}"
     );
 }
@@ -446,7 +446,7 @@ fn a_question_of_a_backup_to_the_light_model_that_panics_answers_its_ticket() {
     assert_eq!(name_of(&ask), "AskApi");
     let answers = failed(ask);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Explained { ticket: 3, answer: Err(error) })] if error.contains("a defect in a command")),
+        matches!(&answers[..], [Msg::Docs(docs::News::Conflicts(conflicts::News::Explained { ticket: 3, answer: Err(error) }))] if error.contains("a defect in a command")),
         "{answers:?}"
     );
 }

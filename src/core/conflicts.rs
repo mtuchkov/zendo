@@ -113,7 +113,7 @@ pub enum Cmd {
         backup: Option<BaseHash>,
     },
     /// Ask the light model `api` `prompt`, the question with `ticket` about the lost changes; its
-    /// answer comes back in `Msg::Explained` (WRITE-20, TICKET-1).
+    /// answer comes back in `News::Explained` (WRITE-20, TICKET-1).
     Explain {
         api: Api,
         ticket: u64,
@@ -191,36 +191,33 @@ pub enum Msg {
     },
     /// The backups that a look found (WRITE-23, WRITE-28).
     Seen(BTreeMap<PathBuf, Stamp>),
-    Found {
-        path: PathBuf,
-        found: Found,
-    },
+    /// What a save of a large document found at the file `path` and its backup that waits
+    /// (WRITE-26, A6W-110).
+    Waits { path: PathBuf, found: Found },
+    /// What the runtime tells of a command of the backups (COMP-6).
+    News(News),
     /// The answer of the user to the question that shows: a side, or later.
     Answer(Option<Side>),
     /// A write of `text` to `path` waits for the choice: the question comes again (WRITE-26).
-    Again {
-        path: PathBuf,
-        text: String,
-    },
+    Again { path: PathBuf, text: String },
     /// A change of the file `path` waits for the choice: the question comes again (S74-7).
     Show(PathBuf),
     /// The list of the changes of the question that shows moves by `by` rows; it shows in `room`
     /// rows of the screen (WRITE-20, S77-1).
-    Scroll {
-        by: isize,
-        room: usize,
-    },
+    Scroll { by: isize, room: usize },
     /// The list moves by a page, `up` or down, in `room` rows of the screen (S77-3, S77-9).
-    Page {
-        up: bool,
-        room: usize,
-    },
+    Page { up: bool, room: usize },
     /// The user asks the agent `agent` to explain the lost changes of the question that shows;
     /// `light`: the light model that asks (WRITE-20).
-    Explain {
-        light: Light,
-        agent: String,
-    },
+    Explain { light: Light, agent: String },
+}
+
+/// What the runtime tells the backups: the answer of a command of theirs, which the root gives on
+/// through the docs group (COMP-6).
+#[derive(Debug)]
+pub enum News {
+    /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
+    Found { path: PathBuf, found: Found },
     /// The answer of the model to the question with `ticket`, or why there is none (TICKET-1).
     Explained {
         ticket: u64,
@@ -273,13 +270,15 @@ impl Conflicts {
                 ]
             }
             Msg::Seen(seen) => self.seen(seen),
-            Msg::Found { path, found } => self.found(path, found),
+            Msg::Waits { path, found } | Msg::News(News::Found { path, found }) => {
+                self.found(path, found)
+            }
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),
             Msg::Scroll { by, room } => self.scroll(by, room),
             Msg::Page { up, room } => self.page(up, room),
             Msg::Explain { light, agent } => self.explain(light, agent),
-            Msg::Explained { ticket, answer } => self.explained(ticket, answer),
+            Msg::News(News::Explained { ticket, answer }) => self.explained(ticket, answer),
             Msg::Show(path) => {
                 self.waiting
                     .get_mut(&path)

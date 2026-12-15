@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::core::app::{BaseHash, Cmd, Msg};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side, Version, Versions};
-use crate::core::{app, docs, writes};
+use crate::core::{app, conflicts, docs, writes};
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::test_folder;
 use std::fs;
@@ -32,7 +32,11 @@ fn found(context: &Context, r: BackupCmd) -> Found {
         .cloned()
         .expect("a command of a backup names its file");
     match &perform(Cmd::docs(r), context)[..] {
-        [Msg::Docs(docs::News::Backup { path: told, found })] if *told == path => found.clone(),
+        [Msg::Docs(docs::News::Conflicts(conflicts::News::Found { path: told, found }))]
+            if *told == path =>
+        {
+            found.clone()
+        }
         other => panic!("not the answer of a backup: {other:?}"),
     }
 }
@@ -161,7 +165,7 @@ fn a_write_over_a_backup_that_waits_tells_the_versions() {
         backup: text("zendo\n"),
     });
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Backup { found, .. })] if *found == both),
+        matches!(&answers[..], [Msg::Docs(docs::News::Conflicts(conflicts::News::Found { found, .. }))] if *found == both),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
@@ -192,7 +196,7 @@ fn a_move_or_a_delete_waits_for_the_backup() {
     ] {
         let answers = file_op(&context, op);
         assert!(
-            matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Backup { found: Found::Both(_), .. })] if why.contains("a.md~~") && why.contains("open a.md")),
+            matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Conflicts(conflicts::News::Found { found: Found::Both(_), .. }))] if why.contains("a.md~~") && why.contains("open a.md")),
             "{answers:?}"
         );
         assert_eq!(
@@ -227,7 +231,7 @@ fn a_new_file_over_an_orphan_backup_asks_for_it() {
         backup: text("before\n"),
     });
     assert!(
-        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(_)), .. }, Msg::Docs(docs::News::Backup { found, .. })] if *found == both),
+        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(_)), .. }, Msg::Docs(docs::News::Conflicts(conflicts::News::Found { found, .. }))] if *found == both),
         "{answers:?}"
     );
     assert!(!path.exists());
@@ -277,7 +281,7 @@ fn a_move_onto_an_orphan_backup_waits_for_it() {
         backup: text("before\n"),
     });
     assert!(
-        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Backup { path: p, found })] if why.contains("b.md~~") && *p == target && *found == both),
+        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Conflicts(conflicts::News::Found { path: p, found }))] if why.contains("b.md~~") && *p == target && *found == both),
         "{answers:?}"
     );
     assert!(path.exists() && !target.exists());

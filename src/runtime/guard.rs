@@ -143,7 +143,7 @@ impl Asked {
         let answer = match self {
             Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
             Asked::Note(path) => Msg::docs(writes::News::Written { path, result: Err(error) }),
-            Asked::Backup(path) => Msg::docs(docs::News::Backup { path, found: conflicts::Found::Failed(error) }),
+            Asked::Backup(path) => Msg::docs(conflicts::News::Found { path, found: conflicts::Found::Failed(error) }),
             Asked::Notes(ticket) => Msg::docs(library::News::LoadFailed { ticket, error }),
             Asked::Large(command) => super::range_read::told(command.failed(error)),
             Asked::Font(family, name) => Msg::Fonts(fonts::Msg::Set { family, name, result: Err(error) }),
@@ -159,7 +159,7 @@ impl Asked {
                 Msg::docs(work::News::Read { rel, ticket, read })
             }
             Asked::Api(question) => Msg::agent(link::News::Answer { question, result: Err(error) }),
-            Asked::Lost(ticket) => Msg::docs(docs::News::Explained { ticket, answer: Err(error) }),
+            Asked::Lost(ticket) => Msg::docs(conflicts::News::Explained { ticket, answer: Err(error) }),
             Asked::Chip(session, ticket, label) => Msg::agent(News::ChipOpened { session, ticket, label, opened: disk::Opened::Failed(error) }),
             // The structure file with a reason why it does not read (FAIL-1).
             Asked::Structure => Msg::docs(core_tree::News::Structure(Box::new(StructureNow { structure: Some(Err(error)), ..Default::default() }))),

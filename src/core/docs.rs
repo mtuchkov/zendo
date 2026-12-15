@@ -97,11 +97,9 @@ pub enum News {
     Editor(editor::News),
     /// The answer of a scan, a read or a save of a large document (A6b draft).
     Large(large::News),
-    /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
-    Backup { path: PathBuf, found: conflicts::Found },
-    /// The answer of the light model to the question of a backup with `ticket` about its lost
-    /// changes, or its error (WRITE-20, TICKET-1).
-    Explained { ticket: u64, answer: Result<String, String> },
+    /// What the runtime tells the backups: what it found at a file and its backup, or did with
+    /// them, and the answer of the light model about the lost changes (WRITE-23, WRITE-20).
+    Conflicts(conflicts::News),
     /// What the runtime tells the tabs (TABS-21, TABS-22).
     Tabs(tabs::News),
     /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
@@ -163,6 +161,9 @@ pub enum Out {
     /// Cancel the question `ticket` of the tabs of agent session `session`, which a newer one
     /// makes old (TICKET-6).
     TabsCancel { session: usize, ticket: core_shared::Ticket },
+    /// A command of the backup of `path` failed: a quit that waits for its text keeps its words
+    /// (WRITE-7, S74-26).
+    BackupFailed(PathBuf),
 }
 
 /// What the tabs of agent session `session` tell: a question goes on as a command of the group,
@@ -367,8 +368,7 @@ impl Docs {
             Msg::Large(msg) => self.large.update(msg).into_iter().map(Out::Large).collect(),
             Msg::News(News::Large(news)) => self.update(Msg::Large(large::Msg::News(news)), at),
             Msg::News(News::Editor(news)) => self.update(Msg::Editor(editor::Msg::News(news)), at),
-            Msg::News(News::Backup { path, found }) => self.update(Msg::Conflicts(conflicts::Msg::Found { path, found }), at),
-            Msg::News(News::Explained { ticket, answer }) => self.update(Msg::Conflicts(conflicts::Msg::Explained { ticket, answer }), at),
+            Msg::News(News::Conflicts(news)) => backups::conflicts_news(self, news, at),
             Msg::News(News::Tabs(news)) => self.update(Msg::Tabs(tabs::Msg::News(news)), at),
             Msg::News(News::Writes(news)) => loads::writes_news(self, news, at),
             Msg::News(News::Work(news)) => self.update(Msg::Work(work::Msg::News(news)), at),

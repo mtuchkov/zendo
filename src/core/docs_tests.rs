@@ -347,18 +347,18 @@ fn the_group_says_when_the_undo_history_changes() {
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
     use crate::agent::api::Api;
-    use crate::core::conflicts::{Found, Light, Msg as BackupMsg, Version, Versions};
+    use crate::core::conflicts::{Found, Light, Msg as BackupMsg, News as BackupNews, Version, Versions};
     let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
     let stamp = disk::Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, 4)) };
     let asked = d.update(Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into())), news_at(at));
     assert!(matches!(&asked[..], [Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p }))] if *p == path), "{asked:?}");
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("zendo\n".into()) };
-    d.update(Msg::News(News::Backup { path: path.clone(), found: Found::Both(versions) }), news_at(at));
+    d.update(Msg::News(BackupNews::Found { path: path.clone(), found: Found::Both(versions) }.into()), news_at(at));
     assert!(d.backup_holds(&path) && d.conflicts_view().shows, "the question of the backup shows");
     let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
     let explain = d.update(Msg::Conflicts(BackupMsg::Explain { light: Light::Ready(api), agent: "claude".into() }), news_at(at));
     assert!(matches!(&explain[..], [Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Explain { ticket: 1, prompt, .. }))] if prompt.contains("zendo")), "{explain:?}");
-    d.update(Msg::News(News::Explained { ticket: 1, answer: Ok("The heading loses a word.".into()) }), news_at(at));
+    d.update(Msg::News(BackupNews::Explained { ticket: 1, answer: Ok("The heading loses a word.".into()) }.into()), news_at(at));
     assert_eq!(d.conflicts_view().explanation.as_deref(), Some("claude: The heading loses a word."));
 }
 

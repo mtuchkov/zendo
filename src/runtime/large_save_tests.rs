@@ -11,7 +11,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Commands, Focus, Msg, files, step};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::docs::large::Scan;
-use crate::core::{docs, library};
+use crate::core::{conflicts, docs, library};
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::range_scan::scan;
 use crate::{test_folder, testing};
@@ -249,10 +249,10 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
     };
     match &perform(Cmd::docs(choose), &context)[..] {
         [
-            Msg::Docs(docs::News::Backup {
+            Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
                 found: Found::Chosen(Side::Backup),
                 ..
-            }),
+            })),
         ] => {}
         other => panic!("the choice is not on the disk: {other:?}"),
     }

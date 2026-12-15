@@ -558,10 +558,10 @@ fn write_after_a_failed_restore_is_refused() {
     assert!(
         matches!(
             &answer,
-            Msg::Docs(docs::News::Backup {
+            Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
                 found: conflicts::Found::Both(_),
                 ..
-            })
+            }))
         ),
         "{answer:?}"
     );

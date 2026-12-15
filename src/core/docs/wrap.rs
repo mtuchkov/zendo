@@ -53,6 +53,12 @@ impl From<library::News> for News {
     }
 }
 
+impl From<conflicts::News> for News {
+    fn from(news: conflicts::News) -> Self {
+        News::Conflicts(news)
+    }
+}
+
 impl From<conflicts::Cmd> for Cmd {
     fn from(cmd: conflicts::Cmd) -> Self {
         Cmd::Conflicts(cmd)

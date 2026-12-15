@@ -7,7 +7,7 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::{agent, app, background as core_background, chat_input as core_chat_input, conflicts, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
 use crate::text::{clipboard, select, shared, windows};
@@ -370,7 +370,7 @@ fn rekey(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, 
 /// COMP-6).
 pub(super) fn explained(api: &api::Api, ticket: u64, prompt: &str) -> Msg {
     let answer = api::ask(api, &api::Question::Lost(ticket), prompt, None);
-    Msg::docs(docs::News::Explained { ticket, answer })
+    Msg::docs(conflicts::News::Explained { ticket, answer })
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

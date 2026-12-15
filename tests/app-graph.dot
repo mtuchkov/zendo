@@ -913,6 +913,7 @@ digraph app {
     "core::conflicts::Waiting" [label="Waiting"];
     "core::conflicts::Conflicts" [label="Conflicts"];
     "core::conflicts::Msg" [label="Msg"];
+    "core::conflicts::News" [label="News"];
     "core::conflicts::Out" [label="Out"];
   }
   subgraph "cluster_core::conflicts::explain" {
@@ -4991,7 +4992,6 @@ digraph app {
   "core::app::conflict::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::Msg" [label="uses"];
-  "core::app::conflict::fn" -> "core::docs::News" [label="uses"];
   "core::app::conflict::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::At" [label="reads"];
@@ -6507,7 +6507,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::cli::codex_hooks::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::step::fn" -> "core::app::conflict::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::decor_ask::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::delta::fn" [label="uses"];
@@ -7479,6 +7478,7 @@ digraph app {
   "core::conflicts::Conflicts" -> "core::conflicts::Waiting" [label="has"];
   "core::conflicts::Conflicts" -> "core::conflicts::Waiting" [label="uses"];
   "core::conflicts::Conflicts" -> "core::conflicts::Msg" [label="uses"];
+  "core::conflicts::Conflicts" -> "core::conflicts::News" [label="uses"];
   "core::conflicts::Conflicts" -> "core::conflicts::Out" [label="uses"];
   "core::conflicts::Conflicts" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "core::conflicts::Conflicts" -> "docs::disk::Stamp" [label="has"];
@@ -7486,11 +7486,15 @@ digraph app {
   "core::conflicts::Msg" -> "core::conflicts::explain::Light" [label="has"];
   "core::conflicts::Msg" -> "core::conflicts::Side" [label="has"];
   "core::conflicts::Msg" -> "core::conflicts::Found" [label="has"];
+  "core::conflicts::Msg" -> "core::conflicts::News" [label="has"];
   "core::conflicts::Msg" -> "docs::disk::Stamp" [label="has"];
+  "core::conflicts::News" -> "core::conflicts::Found" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Side" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Versions" [label="has"];
   "core::conflicts::Out" -> "core::conflicts::Cmd" [label="has"];
+  "core::docs::backups::fn" -> "core::conflicts::Found" [label="uses"];
   "core::docs::backups::fn" -> "core::conflicts::Msg" [label="uses"];
+  "core::docs::backups::fn" -> "core::conflicts::News" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::At" [label="uses"];
@@ -7798,7 +7802,8 @@ digraph app {
   "core::docs::Msg" -> "core::work::msg::Msg" [label="has"];
   "core::docs::Msg" -> "core::writes::msg::Msg" [label="has"];
   "core::docs::Msg" -> "text::shared::Shared" [label="has"];
-  "core::docs::News" -> "core::conflicts::Found" [label="has"];
+  "core::docs::News" -> "core::conflicts::News" [label="has"];
+  "core::docs::News" -> "core::conflicts::News" [label="uses"];
   "core::docs::News" -> "core::docs::large::News" [label="has"];
   "core::docs::News" -> "core::docs::large::News" [label="uses"];
   "core::docs::News" -> "core::editor::News" [label="has"];
@@ -10854,9 +10859,9 @@ digraph app {
   "runtime::guard::Asked" -> "core::chat_input::cmd::News" [label="uses"];
   "runtime::guard::Asked" -> "core::conflicts::Found" [label="uses"];
   "runtime::guard::Asked" -> "core::conflicts::Cmd" [label="uses"];
+  "runtime::guard::Asked" -> "core::conflicts::News" [label="uses"];
   "runtime::guard::Asked" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::docs::large::LargeCmd" [label="has"];
-  "runtime::guard::Asked" -> "core::docs::News" [label="uses"];
   "runtime::guard::Asked" -> "core::find::cmd::Cmd" [label="uses"];
   "runtime::guard::Asked" -> "core::find::msg::News" [label="uses"];
   "runtime::guard::Asked" -> "core::fonts::Msg" [label="uses"];
@@ -10986,8 +10991,8 @@ digraph app {
   "runtime::perform::fn" -> "core::background::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::background::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::chat_input::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::conflicts::News" [label="uses"];
   "runtime::perform::fn" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::perform::fn" -> "core::docs::News" [label="uses"];
   "runtime::perform::fn" -> "core::editor::News" [label="uses"];
   "runtime::perform::fn" -> "core::editor::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::find::cmd::Cmd" [label="uses"];
@@ -11051,7 +11056,7 @@ digraph app {
   "runtime::perform_backup::fn" -> "core::conflicts::Versions" [label="uses"];
   "runtime::perform_backup::fn" -> "core::conflicts::Found" [label="uses"];
   "runtime::perform_backup::fn" -> "core::conflicts::Cmd" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::News" [label="uses"];
+  "runtime::perform_backup::fn" -> "core::conflicts::News" [label="uses"];
   "runtime::perform_backup::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "runtime::perform_backup::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
@@ -11513,6 +11518,7 @@ digraph app {
   "runtime::writer::Queue" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::writer::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::writer::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::writer::fn" -> "core::conflicts::News" [label="uses"];
   "runtime::writer::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::writer::fn" -> "core::docs::News" [label="uses"];
   "runtime::writer::fn" -> "core::writes::msg::Cmd" [label="uses"];

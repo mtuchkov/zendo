@@ -1,8 +1,8 @@
 //! The backups that wait, alone (COMP-4).
 use super::view::{Window, last_scroll};
 use super::{
-    BTreeMap, BaseHash, Cmd, Conflicts, Found, Light, Lost, Msg, Out, PathBuf, Row, Side, Stamp,
-    Version, Versions, View, lost, window,
+    BTreeMap, BaseHash, Cmd, Conflicts, Found, Light, Lost, Msg, News, Out, PathBuf, Row, Side,
+    Stamp, Version, Versions, View, lost, window,
 };
 use crate::agent::api::Api;
 use std::time::{Duration, SystemTime};
@@ -37,10 +37,10 @@ fn kept() -> Conflicts {
         text: "zendo\nmine\n".into(),
         chosen: false,
     });
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\noutside\n"), text("zendo\nmine\n")),
-    });
+    }));
     c
 }
 
@@ -76,10 +76,10 @@ fn a_conflict_keeps_the_text_of_zendo_and_asks() {
         c.shown().is_none(),
         "no question before the backup is there"
     );
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\noutside\n"), text("zendo\nmine\n")),
-    });
+    }));
     let (shown, question) = c.shown().expect("the question");
     assert_eq!(shown, path());
     assert!(
@@ -111,10 +111,10 @@ fn the_answer_goes_with_what_the_question_showed() {
         c.shown().is_none(),
         "the question goes while the choice runs"
     );
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: Found::Chosen(Side::Backup),
-    });
+    }));
     let versions = Versions {
         file: text("zendo\noutside\n"),
         backup: text("zendo\nmine\n"),
@@ -137,10 +137,10 @@ fn the_answer_goes_with_what_the_question_showed() {
 fn a_changed_file_shows_the_conflict_again() {
     let mut c = kept();
     c.update(Msg::Answer(Some(Side::File)));
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\nagain\n"), text("zendo\nmine\n")),
-    });
+    }));
     assert_eq!(outs, vec![Out::Hold(path())]);
     assert!(c.shown().is_some(), "the question again");
     assert!(
@@ -161,10 +161,10 @@ fn a_changed_file_shows_the_conflict_again() {
 #[test]
 fn no_valid_version_is_a_failure() {
     let mut c = Conflicts::default();
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: both(Version::Missing, Version::Bytes(BaseHash::of("x"))),
-    });
+    }));
     assert!(
         matches!(&outs[..], [Out::Hold(_), Out::Flash(f)] if f.contains("a.md~~") && f.contains("delete")),
         "{outs:?}"
@@ -187,10 +187,10 @@ fn a_look_asks_for_a_new_or_changed_backup() {
         c.update(Msg::Seen(BTreeMap::from([(path(), stamp(1))]))),
         look()
     );
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(Version::Missing, Version::Missing),
-    });
+    }));
     assert_eq!(
         c.update(Msg::Seen(BTreeMap::from([(path(), stamp(1))]))),
         vec![],
@@ -201,10 +201,10 @@ fn a_look_asks_for_a_new_or_changed_backup() {
         look(),
         "the file changed"
     );
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: Found::Busy,
-    });
+    }));
     assert_eq!(
         c.update(Msg::Seen(BTreeMap::from([(path(), stamp(2))]))),
         look(),
@@ -217,19 +217,19 @@ fn a_look_asks_for_a_new_or_changed_backup() {
 fn a_backup_that_went_ends_the_wait() {
     let mut c = kept();
     c.update(Msg::Seen(BTreeMap::from([(path(), stamp(1))])));
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\noutside\n"), text("zendo\nmine\n")),
-    });
+    }));
     assert_eq!(
         c.update(Msg::Seen(BTreeMap::new())),
         vec![Out::Ask(Cmd::Look { path: path() })],
         "S74-13 (m6): the look of a backup that went"
     );
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: Found::None,
-    });
+    }));
     assert!(
         matches!(
             &outs[..],
@@ -263,10 +263,10 @@ fn a_question_put_off_comes_again_at_a_write() {
 #[test]
 fn a_backup_like_the_file_goes_with_no_question() {
     let mut c = Conflicts::default();
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("same\n"), text("same\n")),
-    });
+    }));
     let hash = Some(BaseHash::of("same\n"));
     assert_eq!(
         outs,
@@ -287,10 +287,10 @@ fn a_backup_like_the_file_goes_with_no_question() {
 #[test]
 fn the_question_of_a_stopped_write_says_so() {
     let mut c = Conflicts::default();
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("half"), text("before\n")),
-    });
+    }));
     let (_, question) = c.shown().expect("the question");
     assert!(
         question.contains("did not end") && question.contains("before"),
@@ -307,10 +307,10 @@ fn the_question_of_a_stopped_write_says_so() {
 fn a_failure_is_told_and_the_backup_waits() {
     let mut c = kept();
     c.update(Msg::Answer(Some(Side::Backup)));
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: Found::Failed("the disk is full".into()),
-    });
+    }));
     assert!(
         matches!(&outs[..], [Out::Flash(f)] if f.contains("a.md") && f.contains("the disk is full")),
         "{outs:?}"
@@ -329,10 +329,10 @@ fn a_failed_keep_is_told_and_tried_again() {
         text: "zendo\nmine\n".into(),
         chosen: false,
     });
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: Found::Failed("Permission denied".into()),
-    });
+    }));
     assert!(
         matches!(&outs[..], [Out::Flash(f), Out::Unsaved(p)] if f.contains("only in the editor") && f.contains("Permission denied") && *p == path()),
         "{outs:?}"
@@ -368,10 +368,10 @@ fn a_held_write_leaves_the_backup_as_it_is() {
 #[test]
 fn a_held_write_with_no_valid_version_shows_the_failure_again() {
     let mut c = Conflicts::default();
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(Version::Missing, Version::Bytes(BaseHash::of("x"))),
-    });
+    }));
     let outs = c.update(Msg::Again {
         path: path(),
         text: "t".into(),
@@ -388,10 +388,10 @@ fn a_held_write_with_no_valid_version_shows_the_failure_again() {
 fn a_long_lost_line_stays_out_of_the_question() {
     let mut c = Conflicts::default();
     let long = "word ".repeat(100);
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("file\n"), text(&format!("{long}\n"))),
-    });
+    }));
     let (_, question) = c.shown().expect("the question");
     assert!(
         !question.contains("word word") && question.len() < 400,
@@ -410,15 +410,15 @@ fn a_long_lost_line_stays_out_of_the_question() {
 fn a_choice_that_met_other_files_shows_the_question_put_off() {
     let mut c = kept();
     c.update(Msg::Answer(None));
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("same\n"), text("same\n")),
-    });
+    }));
     assert!(c.shown().is_none(), "two equal files go with no question");
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("other\n"), text("same\n")),
-    });
+    }));
     assert!(c.shown().is_some());
 }
 
@@ -428,13 +428,13 @@ fn a_choice_that_met_other_files_shows_the_question_put_off() {
 fn the_question_shows_each_lost_change() {
     let mut c = Conflicts::default();
     let backup = "# A\n\nfirst mine\n\nkept\n\nlast mine\n";
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(
             text("# A\n\nfirst\n\nkept\n\nnew from outside\n"),
             text(backup),
         ),
-    });
+    }));
     let (_, question) = c.shown().expect("the question");
     assert!(question.contains("2 changes of a.md~~"), "{question}");
     let rows: Vec<String> = c
@@ -478,10 +478,10 @@ fn the_list_of_the_changes_scrolls() {
     c.update(Msg::Scroll { by: 1, room: 3 });
     assert_eq!(c.lost_scroll(), 0, "the whole list fits: no scroll");
     c.update(Msg::Scroll { by: 1, room: 2 });
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\nagain\n"), text("zendo\nmine\n")),
-    });
+    }));
     assert_eq!(c.lost_scroll(), 0);
 }
 
@@ -591,10 +591,10 @@ fn a_blank_line_is_no_lost_change() {
         }]
     );
     let mut c = Conflicts::default();
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("# A\nfirst\n"), text("# A\n\nfirst\n")),
-    });
+    }));
     assert!(
         c.shown()
             .unwrap()
@@ -629,18 +629,18 @@ fn a_keep_again_with_a_later_text_is_the_text_of_zendo() {
         text: "zendo\nmine\n".into(),
         chosen: false,
     });
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: Found::Failed("Permission denied".into()),
-    });
+    }));
     c.update(Msg::Again {
         path: path(),
         text: "zendo\nmine more\n".into(),
     });
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\noutside\n"), text("zendo\nmine more\n")),
-    });
+    }));
     assert_eq!(
         outs,
         vec![Out::Hold(path())],
@@ -660,10 +660,10 @@ fn the_words_fit_the_case() {
         text: "zendo\nmine\n".into(),
         chosen: false,
     });
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("same\n"), text("same\n")),
-    });
+    }));
     assert!(
         !outs
             .iter()
@@ -672,10 +672,10 @@ fn the_words_fit_the_case() {
     );
 
     let mut c = kept();
-    let outs = c.update(Msg::Found {
+    let outs = c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\noutside\n"), text("zendo\nmerged by hand\n")),
-    });
+    }));
     assert!(
         outs.iter()
             .any(|o| matches!(o, Out::Flash(f) if f.contains("changed since zendo wrote it"))),
@@ -694,10 +694,10 @@ fn the_words_fit_the_case() {
         text: "zendo\nmine\n".into(),
         chosen: true,
     });
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text("zendo\nchosen\n"), text("zendo\nmine\n")),
-    });
+    }));
     assert!(
         c.shown().unwrap().1.contains("the version that you chose"),
         "{}",
@@ -816,10 +816,10 @@ fn a_page_moves_the_list_by_the_rows_that_show() {
     let mut c = Conflicts::default();
     let backup: String = (1..=12).map(|n| format!("mine {n}\n\n")).collect();
     let file: String = (1..=12).map(|n| format!("theirs {n}\n\n")).collect();
-    c.update(Msg::Found {
+    c.update(Msg::News(News::Found {
         path: path(),
         found: both(text(&file), text(&backup)),
-    });
+    }));
     assert_eq!(c.view().rows.len(), 36, "12 changes of 3 rows");
     c.update(Msg::Page { up: false, room: 6 });
     assert_eq!(
@@ -851,5 +851,38 @@ fn a_page_moves_the_list_by_the_rows_that_show() {
         c.view().scroll,
         27,
         "up from the bottom by 4, not by the 5 rows that showed there"
+    );
+}
+
+// COMP-6, TICKET-1, WRITE-20: the answer of the light model comes back as news of the backups
+// with the ticket of their question; the answer of an older ticket goes.
+#[test]
+fn the_answer_of_the_model_is_news_of_the_backups_with_its_ticket() {
+    let mut c = kept();
+    let asked = c.update(Msg::Explain {
+        light: Light::Ready(api()),
+        agent: "claude".into(),
+    });
+    let [Out::Ask(Cmd::Explain { ticket, .. })] = &asked[..] else {
+        panic!("the question goes to the model: {asked:?}");
+    };
+    let old = Msg::News(News::Explained {
+        ticket: ticket + 1,
+        answer: Ok("not this one".into()),
+    });
+    assert_eq!(c.update(old), []);
+    assert_eq!(
+        c.view().explanation.as_deref(),
+        Some("claude explains the lost changes…"),
+        "an answer of another ticket goes"
+    );
+    let answer = Msg::News(News::Explained {
+        ticket: *ticket,
+        answer: Ok("The heading loses a word.".into()),
+    });
+    assert_eq!(c.update(answer), []);
+    assert_eq!(
+        c.view().explanation.as_deref(),
+        Some("claude: The heading loses a word.")
     );
 }
