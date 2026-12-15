@@ -25,13 +25,36 @@ pub struct Labels<'a> {
 pub fn view(dialog: &ConflictDialog, areas: &Areas, labels: &Labels, ui: &mut Ui<Msg>) {
     veil(areas.veil, ui);
     Clear.render(areas.frame, &mut ui.buffer);
-    Block::bordered().title(" the state file changed outside ").render(areas.frame, &mut ui.buffer);
-    let text = vec![Line::from(format!("The demo keeps its version in {}.", labels.backup)), Line::from("Which version stays?")];
+    Block::bordered()
+        .title(" the state file changed outside ")
+        .render(areas.frame, &mut ui.buffer);
+    let text = vec![
+        Line::from(format!("The demo keeps its version in {}.", labels.backup)),
+        Line::from("Which version stays?"),
+    ];
     Paragraph::new(text).render(areas.text, &mut ui.buffer);
 
-    let disk_note = if dialog.disk == Disk::Gone { "no file" } else { "not valid" };
-    let keep = choice(areas.keep, labels.keep_key, "keep mine", dialog.offers(Choice::KeepMine), "not valid", ui);
-    let take = choice(areas.take, labels.take_key, "take disk", dialog.offers(Choice::TakeDisk), disk_note, ui);
+    let disk_note = if dialog.disk == Disk::Gone {
+        "no file"
+    } else {
+        "not valid"
+    };
+    let keep = choice(
+        areas.keep,
+        labels.keep_key,
+        "keep mine",
+        dialog.offers(Choice::KeepMine),
+        "not valid",
+        ui,
+    );
+    let take = choice(
+        areas.take,
+        labels.take_key,
+        "take disk",
+        dialog.offers(Choice::TakeDisk),
+        disk_note,
+        ui,
+    );
     if keep {
         ui.on_click(areas.keep, |_| Msg::Choose(Choice::KeepMine));
     }
@@ -39,7 +62,9 @@ pub fn view(dialog: &ConflictDialog, areas: &Areas, labels: &Labels, ui: &mut Ui
         ui.on_click(areas.take, |_| Msg::Choose(Choice::TakeDisk));
     }
     if let Phase::Failed(error) = &dialog.phase {
-        Paragraph::new(error.as_str().red()).wrap(Wrap { trim: true }).render(areas.error, &mut ui.buffer);
+        Paragraph::new(error.as_str().red())
+            .wrap(Wrap { trim: true })
+            .render(areas.error, &mut ui.buffer);
     }
 }
 
@@ -50,9 +75,20 @@ fn veil(area: Rect, ui: &mut Ui<Msg>) {
 }
 
 /// One line of a choice, with its key when the keymap has one. True when the user can take it.
-fn choice(area: Rect, key: Option<&str>, name: &str, available: bool, why_not: &str, ui: &mut Ui<Msg>) -> bool {
+fn choice(
+    area: Rect,
+    key: Option<&str>,
+    name: &str,
+    available: bool,
+    why_not: &str,
+    ui: &mut Ui<Msg>,
+) -> bool {
     let label = key.map_or_else(|| name.to_owned(), |key| format!("[{key}] {name}"));
-    let line = if available { Line::from(label.bold()) } else { Line::from(format!("{label} ({why_not})").dark_gray()) };
+    let line = if available {
+        Line::from(label.bold())
+    } else {
+        Line::from(format!("{label} ({why_not})").dark_gray())
+    };
     line.render(area, &mut ui.buffer);
     available
 }

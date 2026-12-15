@@ -15,6 +15,10 @@ fn same_seed_same_numbers() {
 fn within_stays_in_its_range() {
     // TEA-5: the sides and the places of the rectangles are drawn from a range, its ends too.
     let mut rng = Rng::new(Seed(1));
-    assert!((0..1000).map(|_| rng.within(10..=12)).all(|n| (10..=12).contains(&n)));
+    assert!(
+        (0..1000)
+            .map(|_| rng.within(10..=12))
+            .all(|n| (10..=12).contains(&n))
+    );
     assert_eq!(rng.within(5..=5), 5);
 }

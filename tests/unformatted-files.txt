@@ -588,16 +588,6 @@ src/setup/sync/mod_tests.rs
 src/setup/sync/pull.rs
 src/setup/sync/stage.rs
 src/setup/sync/syncer.rs
-src/tea_demo/core/conflict_dialog/layout.rs
-src/tea_demo/core/conflict_dialog/mod.rs
-src/tea_demo/core/conflict_dialog/mod_tests.rs
-src/tea_demo/core/conflict_dialog/view.rs
-src/tea_demo/core/keymap.rs
-src/tea_demo/core/keymap_tests.rs
-src/tea_demo/core/latest.rs
-src/tea_demo/core/rng_tests.rs
-src/tea_demo/core/sizes.rs
-src/tea_demo/core/sizes_tests.rs
 src/tea_demo/core/status_bar/mod.rs
 src/tea_demo/core/status_bar/mod_tests.rs
 src/tea_demo/core/status_bar/view.rs

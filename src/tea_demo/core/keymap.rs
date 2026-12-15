@@ -29,7 +29,10 @@ pub struct Chord {
 
 impl From<&KeyEvent> for Chord {
     fn from(key: &KeyEvent) -> Self {
-        Self { code: key.code, mods: key.modifiers }
+        Self {
+            code: key.code,
+            mods: key.modifiers,
+        }
     }
 }
 
@@ -51,16 +54,24 @@ impl Keymap {
     /// The keymap of `panel` first, then the global keymap (KEYMAP-2, KEYMAP-6).
     pub fn action(&self, panel: Panel, key: &KeyEvent) -> Option<Action> {
         let chord = Chord::from(key);
-        self.bindings(panel).find(|binding| binding.chord == chord).map(|binding| binding.action)
+        self.bindings(panel)
+            .find(|binding| binding.chord == chord)
+            .map(|binding| binding.action)
     }
 
     /// The name of the key that does `action` in `panel`, for a hint; `None` when no key does.
     pub fn hint(&self, panel: Panel, action: Action) -> Option<&str> {
-        self.bindings(panel).find(|binding| binding.action == action).map(|binding| binding.label.as_str())
+        self.bindings(panel)
+            .find(|binding| binding.action == action)
+            .map(|binding| binding.label.as_str())
     }
 
     fn bindings(&self, panel: Panel) -> impl Iterator<Item = &Binding> {
-        let local = self.panels.iter().filter(move |(p, _)| *p == panel).map(|(_, binding)| binding);
+        let local = self
+            .panels
+            .iter()
+            .filter(move |(p, _)| *p == panel)
+            .map(|(_, binding)| binding);
         local.chain(&self.global)
     }
 }
