@@ -85,7 +85,7 @@ impl Music {
     /// config (LOFI-12).
     fn answer(&mut self, keep: bool, asks: &mut Vec<Cmd>) -> Vec<Out> {
         let closed = self.asking.then_some(Out::QuestionClosed);
-        (self.asking, self.asked) = (false, true);
+        (self.asking, self.ask_pending, self.asked) = (false, false, true);
         self.set(keep, asks);
         let word = if keep {
             "music on at each start"

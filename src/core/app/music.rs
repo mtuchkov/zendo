@@ -12,9 +12,9 @@ pub fn music_msg(app: &mut App, cmds: &mut Commands, msg: MusicMsg) {
     for out in app.music.update(msg) {
         match out {
             MusicOut::Flash(text) => info::flash(app, text),
-            // Only the line of the setting changes in the config (CMD-19).
             // A call that the music does not chime rings the bell (LOFI-13).
             MusicOut::Ring => app_attention::attention_msg(app, cmds, core_attention::Msg::Ring),
+            // Only the line of the setting changes in the config (CMD-19).
             MusicOut::Save { config, on, word, how } => {
                 // The key that plays the music again comes from the keymap (KEYMAP-11).
                 let again = how.then(|| format!("; {}[music] plays it", app.keys.hint(Pane::Global, "music", " or ")));

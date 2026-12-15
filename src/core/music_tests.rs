@@ -191,3 +191,18 @@ fn the_button_is_lit_while_the_music_plays() {
     m.update(Msg::Toggle);
     assert_eq!(m.view(), Shown { lit: false });
 }
+
+// LOFI-12: an answer that comes while the question still waits for the output, as a test or a
+// script can send it, settles the question: the output that opens later asks nothing.
+#[test]
+fn an_answer_before_the_output_settles_the_question() {
+    let mut m = music(None);
+    m.update(Msg::Start(Output::System));
+    m.update(Msg::Answer(true));
+    assert_eq!(
+        told(m.update(Msg::Output(true))),
+        [],
+        "no question after the answer"
+    );
+    assert_eq!(m.state(), State::Plays);
+}

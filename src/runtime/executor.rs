@@ -300,6 +300,12 @@ impl Executor {
         self.services.borrow_mut().walk = walk;
     }
 
+    /// Each look of the core waits until the gate that comes back opens (`Sources::hold_looks`).
+    #[cfg(test)]
+    pub(crate) fn hold_looks(&self) -> Arc<super::sources::HeldLooks> {
+        self.sources.borrow_mut().hold_looks()
+    }
+
     /// The budget of the cycles, for a test that makes each cycle slow.
     pub fn set_budget(&self, budget: super::budget::Budget) {
         *self.budget.borrow_mut() = budget;

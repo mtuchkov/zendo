@@ -306,6 +306,57 @@ fn a_look_of_the_core_that_panics_tells_its_failure() {
     );
 }
 
+/// A look that finds nothing: its fact is only its number.
+fn numbered(look: &Look) -> Seen {
+    Seen {
+        number: look.number,
+        ..Seen::default()
+    }
+}
+
+/// The number of the fact of the disk in `msg`.
+fn number_of(msg: Option<Msg>) -> Option<u64> {
+    match msg {
+        Some(Msg::Docs(docs::News::Library(library::News::Seen(seen)))) => Some(seen.number),
+        _ => None,
+    }
+}
+
+// SUB-3, TICKET-1: a look of the core that the source of the disk told already, with its number,
+// as the source of a subscription to the same look that looks first, sends no second fact; a
+// look of the core with a new number tells its fact also when the disk did not change.
+#[test]
+fn a_fact_of_the_disk_goes_to_the_core_once() {
+    let (sink, mut inbox) = mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    (sources.look, sources.disk_every) = (numbered, WITHIN * 4);
+    let held = sources.hold_looks();
+    let first = Look {
+        number: 1,
+        ..Look::default()
+    };
+    sources.sync(&[Sub::Disk(first.clone())], &mut Record::default());
+    assert_eq!(
+        number_of(next(&mut inbox, WITHIN)),
+        Some(1),
+        "the source looks first"
+    );
+    sources.look_now(first);
+    held.open();
+    assert_eq!(held.sent(1), [false], "the fact went to the core already");
+    sources.look_now(Look {
+        number: 2,
+        ..Look::default()
+    });
+    assert_eq!(held.sent(2), [false, true], "a new look tells its fact");
+    assert_eq!(number_of(next(&mut inbox, WITHIN)), Some(2));
+    sources.sync(&[], &mut Record::default());
+    assert!(
+        all(&mut inbox).is_empty(),
+        "no second fact of the first look"
+    );
+}
+
 /// The messages that wait in the inbox now.
 fn all(inbox: &mut UnboundedReceiver<Msg>) -> Vec<Msg> {
     iter::from_fn(|| inbox.try_recv().ok()).collect()
