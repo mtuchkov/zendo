@@ -5,23 +5,25 @@
 use crate::common;
 use crate::evidence;
 
-use common::{config, key, repo, saved};
 use common::waits::WITHIN;
+use common::{config, key, repo, saved};
 use evidence::snapshot::Frame;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
-use zendo::core::lsp::{LspCmd, News, Run};
-use zendo::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
-use zendo::runtime::{Driver as App, test_folder};
-use std::{env, fs, process};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
+use std::{env, fs, process};
 use zendo::agent as zendo_agent;
 use zendo::board::ids;
+use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
+use zendo::core::lsp::{LspCmd, News, Run};
 use zendo::core::{agent as core_agent, app, side_chats};
+use zendo::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::lsp::position::Encoding;
+use zendo::runtime::{Driver as App, test_folder};
 use zendo::setup::state;
 use zendo::text::editor::DateFormat;
 
@@ -31,7 +33,8 @@ const TEXT: &str = "# A note\n\nThe first paragraph of the note, with a [link](b
 /// The local time of each file of a scenario: the header of a file shows it to the minute, in the
 /// time zone of the machine, so the scenario fixes the time that it shows, not the instant.
 fn pinned_time() -> SystemTime {
-    let local = chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 30, 0).unwrap();
+    let local =
+        chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 30, 0).unwrap();
     SystemTime::from(local)
 }
 
@@ -39,7 +42,12 @@ fn pinned_time() -> SystemTime {
 fn scene_repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let root = repo(&format!("snap-{name}"), files);
     for (path, _) in files {
-        fs::File::options().write(true).open(root.join(path)).unwrap().set_modified(pinned_time()).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(root.join(path))
+            .unwrap()
+            .set_modified(pinned_time())
+            .unwrap();
     }
     root
 }
@@ -47,7 +55,11 @@ fn scene_repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
 /// The app of `root` on a fixed machine: the help names no version, commit or folder of the build,
 /// and dates take the format of the locale C, whatever the machine has (EVID-6).
 fn scene_app(root: &Path) -> App {
-    let machine = app::Machine { version: "zendo (test)".to_string(), dates: DateFormat::from_locale("C"), ..Default::default() };
+    let machine = app::Machine {
+        version: "zendo (test)".to_string(),
+        dates: DateFormat::from_locale("C"),
+        ..Default::default()
+    };
     App::on_machine(config(root), machine).unwrap()
 }
 
@@ -55,7 +67,10 @@ fn scene_app(root: &Path) -> App {
 fn scene(name: &str, files: &[(&str, &str)], w: u16, h: u16) -> (PathBuf, App) {
     let root = scene_repo(name, files);
     let mut a = scene_app(&root);
-    a.send(Msg::Resize { width: w, height: h });
+    a.send(Msg::Resize {
+        width: w,
+        height: h,
+    });
     (root, a)
 }
 
@@ -75,7 +90,25 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 
 /// The scenarios of EVID-30, by the name of their snapshot.
 const SCENARIOS: [&str; 19] = [
-    "note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small", "code-hover", "code-symbols", "server-tab-row", "doc-comment", "pandoc-table", "tab-colors", "code-occurrences", "fork-blink",
+    "note",
+    "tree",
+    "chat",
+    "delta",
+    "bars",
+    "find",
+    "help",
+    "themes",
+    "empty",
+    "long-line",
+    "small",
+    "code-hover",
+    "code-symbols",
+    "server-tab-row",
+    "doc-comment",
+    "pandoc-table",
+    "tab-colors",
+    "code-occurrences",
+    "fork-blink",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -89,7 +122,12 @@ fn note() {
 // EVID-27, EVID-28, EVID-30: the file tree.
 #[test]
 fn tree() {
-    let files = [(NOTE, TEXT), ("docs/b.md", "# B\n"), ("src/main.rs", "fn main() {}\n"), ("README.md", "# R\n")];
+    let files = [
+        (NOTE, TEXT),
+        ("docs/b.md", "# B\n"),
+        ("src/main.rs", "fn main() {}\n"),
+        ("README.md", "# R\n"),
+    ];
     let (root, mut a) = scene("tree", &files, 100, 30);
     a.open_file(root.join(NOTE));
     a.toggle_tree();
@@ -105,9 +143,21 @@ async fn chat() {
     a.focus_on(Focus::Claude);
     agent_started(&mut a).await;
     let (thread, at) = (info::key(&a), a.now());
-    let replay = |user: bool, text: &str| Msg::agent(zendo_agent::Event::Replay { key: thread.clone(), user, text: text.to_string() });
+    let replay = |user: bool, text: &str| {
+        Msg::agent(zendo_agent::Event::Replay {
+            key: thread.clone(),
+            user,
+            text: text.to_string(),
+        })
+    };
     a.send_at(replay(true, "What does the note say?"), at);
-    a.send_at(replay(false, "The note has **one paragraph**, a list of two items and a block of Rust code."), at);
+    a.send_at(
+        replay(
+            false,
+            "The note has **one paragraph**, a list of two items and a block of Rust code.",
+        ),
+        at,
+    );
     a.send_at(Msg::Tick, at);
     snap("chat", root, &mut a, 120, 30);
 }
@@ -116,8 +166,15 @@ async fn chat() {
 /// the frame does not depend on how fast the machine is.
 async fn agent_started(a: &mut App) {
     let end = Instant::now() + WITHIN;
-    while frame(a, 120, 30).rows().iter().any(|r| r.contains("starting zendo-mock-agent")) {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: the start of the mock agent, while the chat shows \"starting zendo-mock-agent\"");
+    while frame(a, 120, 30)
+        .rows()
+        .iter()
+        .any(|r| r.contains("starting zendo-mock-agent"))
+    {
+        assert!(
+            Instant::now() < end,
+            "not within {WITHIN:?}: the start of the mock agent, while the chat shows \"starting zendo-mock-agent\""
+        );
         a.tick();
         a.next_message(Duration::from_millis(50)).await;
     }
@@ -136,12 +193,22 @@ async fn fork_blink() {
     a.focus_on(Focus::Claude);
     agent_started(&mut a).await;
     let fork = ids::fork(0, 0);
-    a.agent_msg(core_agent::Msg::Sides(side_chats::Msg::OpenFork { session: 0, id: fork, show: false }));
+    a.agent_msg(core_agent::Msg::Sides(side_chats::Msg::OpenFork {
+        session: 0,
+        id: fork,
+        show: false,
+    }));
     a.switch_session(1);
     let at = a.now();
-    let ended = zendo_agent::Event::TurnEnd { key: side_chats::fork_key(fork), stop: "end_turn".into() };
+    let ended = zendo_agent::Event::TurnEnd {
+        key: side_chats::fork_key(fork),
+        stop: "end_turn".into(),
+    };
     a.send_at(Msg::agent(ended), at);
-    let half = app::At { instant: at.instant + Duration::from_millis(500), local: at.local };
+    let half = app::At {
+        instant: at.instant + Duration::from_millis(500),
+        local: at.local,
+    };
     let hidden = frame_at(&mut a, half);
     a.switch_session(0);
     let shown = frame_at(&mut a, half);
@@ -163,11 +230,19 @@ fn delta() {
     let now = "# A note\n\nThe first paragraph, longer now.\n\nA line that comes.\n";
     let root = scene_repo("delta", &[(NOTE, now)]);
     saved(&root, |s| {
-        let at = chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 0, 0).unwrap();
-        s.file(NOTE).seen = Some(state::Snapshot { hash: state::hash(before), text: before.to_string(), at });
+        let at =
+            chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 0, 0).unwrap();
+        s.file(NOTE).seen = Some(state::Snapshot {
+            hash: state::hash(before),
+            text: before.to_string(),
+            at,
+        });
     });
     let mut a = scene_app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
@@ -191,7 +266,12 @@ fn bars() {
 // EVID-27, EVID-28, EVID-30: the find panel.
 #[test]
 fn find() {
-    let (root, mut a) = scene("find", &[(NOTE, TEXT), ("docs/b.md", "# B\n\nthe other file\n")], 100, 30);
+    let (root, mut a) = scene(
+        "find",
+        &[(NOTE, TEXT), ("docs/b.md", "# B\n\nthe other file\n")],
+        100,
+        30,
+    );
     a.open_file(root.join(NOTE));
     a.open_find();
     snap("find", root, &mut a, 100, 30);
@@ -204,9 +284,16 @@ fn help() {
     // One snapshot for each scenario, so the keys of Linux on each system: the default keymaps
     // differ only in the previous session, alt-} on the Mac (TERM-49,
     // `the_mac_and_linux_keymaps_differ_only_in_the_previous_session`).
-    fs::write(config(&root).user_config, "[keys.global]\nprev_session = \"alt-[\"\n").unwrap();
+    fs::write(
+        config(&root).user_config,
+        "[keys.global]\nprev_session = \"alt-[\"\n",
+    )
+    .unwrap();
     let mut a = scene_app(&root);
-    a.send(Msg::Resize { width: 100, height: 30 });
+    a.send(Msg::Resize {
+        width: 100,
+        height: 30,
+    });
     a.open_file(root.join(NOTE));
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(1));
@@ -233,7 +320,11 @@ fn empty() {
 // EVID-27, EVID-28, EVID-30: the edge case of a line longer than its pane.
 #[test]
 fn long_line() {
-    let long = format!("# Long\n\n{}\n\n```\n{}\n```\n", "word ".repeat(80), "x".repeat(200));
+    let long = format!(
+        "# Long\n\n{}\n\n```\n{}\n```\n",
+        "word ".repeat(80),
+        "x".repeat(200)
+    );
     let (root, mut a) = scene("long-line", &[(NOTE, &long)], 80, 24);
     a.open_file(root.join(NOTE));
     snap("long-line", root, &mut a, 80, 24);
@@ -255,15 +346,28 @@ const STORE: &str = "/// The store of the notes.\n///\n/// Each note is a **file
 /// `doc` in read mode on a frozen clock. The core starts the server of the crate; no program runs,
 /// as the test has no runtime of tokio: the scenario gives the events of the server as messages.
 fn code_scene(name: &str, files: &[(&str, &str)], doc: &str, w: u16, h: u16) -> (PathBuf, App) {
-    let files: Vec<(&str, &str)> = [("Cargo.toml", "[package]\nname = \"a\"\n")].into_iter().chain(files.iter().copied()).collect();
+    let files: Vec<(&str, &str)> = [("Cargo.toml", "[package]\nname = \"a\"\n")]
+        .into_iter()
+        .chain(files.iter().copied())
+        .collect();
     let root = scene_repo(name, &files);
     let cfg = config(&root);
-    let lsp = format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\non = [{}]\n", toml::Value::String(root.display().to_string()));
+    let lsp = format!(
+        "[lsp.rust]\ncommand = [\"rust-analyzer\"]\non = [{}]\n",
+        toml::Value::String(root.display().to_string())
+    );
     fs::write(&cfg.user_config, lsp).unwrap();
-    let machine = app::Machine { version: "zendo (test)".to_string(), dates: DateFormat::from_locale("C"), ..Default::default() };
+    let machine = app::Machine {
+        version: "zendo (test)".to_string(),
+        dates: DateFormat::from_locale("C"),
+        ..Default::default()
+    };
     let mut a = App::on_machine(cfg, machine).unwrap();
     a.freeze();
-    a.send(Msg::Resize { width: w, height: h });
+    a.send(Msg::Resize {
+        width: w,
+        height: h,
+    });
     a.open_file(root.join(doc));
     a.focus_on(Focus::Note);
     a.tick();
@@ -272,7 +376,13 @@ fn code_scene(name: &str, files: &[(&str, &str)], doc: &str, w: u16, h: u16) -> 
 
 /// The start of the server of the crate that the core runs now.
 fn run_of(a: &App) -> Run {
-    let wanted = lsp::subs(a).find_map(|sub| if let app::Sub::Lsp(w) = sub { Some(w.run) } else { None });
+    let wanted = lsp::subs(a).find_map(|sub| {
+        if let app::Sub::Lsp(w) = sub {
+            Some(w.run)
+        } else {
+            None
+        }
+    });
     wanted.expect("the core runs the server of the crate")
 }
 
@@ -281,7 +391,16 @@ fn run_of(a: &App) -> Run {
 fn sends(a: &mut App, msg: Msg) -> Vec<client::Cmd> {
     let at = a.now();
     let cmds = a.commands_of(msg, at);
-    let sent = cmds.iter().filter_map(|c| if let Cmd::Lsp(LspCmd::Send(_, s)) = c { Some(s.clone()) } else { None }).collect();
+    let sent = cmds
+        .iter()
+        .filter_map(|c| {
+            if let Cmd::Lsp(LspCmd::Send(_, s)) = c {
+                Some(s.clone())
+            } else {
+                None
+            }
+        })
+        .collect();
     a.perform_now(cmds);
     sent
 }
@@ -289,7 +408,15 @@ fn sends(a: &mut App, msg: Msg) -> Vec<client::Cmd> {
 /// The server of the crate answers `initialize`: the commands that it gets then.
 fn ready(a: &mut App) -> Vec<client::Cmd> {
     let run = run_of(a);
-    sends(a, Msg::Lsp(News::Event(run, Event::Ready { encoding: Encoding::Utf16 })))
+    sends(
+        a,
+        Msg::Lsp(News::Event(
+            run,
+            Event::Ready {
+                encoding: Encoding::Utf16,
+            },
+        )),
+    )
 }
 
 /// The server of the crate gives `answer` to the request `ticket`.
@@ -300,27 +427,65 @@ fn answer(a: &mut App, ticket: u64, answer: Answer) {
 
 /// The ticket of the last request of `sent` that `of` takes.
 fn ticket(sent: &[client::Cmd], of: impl Fn(&client::Cmd) -> Option<u64>) -> u64 {
-    sent.iter().rev().find_map(of).unwrap_or_else(|| panic!("no such request: {sent:?}"))
+    sent.iter()
+        .rev()
+        .find_map(of)
+        .unwrap_or_else(|| panic!("no such request: {sent:?}"))
 }
 
 /// The cell of the char `at` of the first `text` on the frame.
 fn cell_of(app: &mut App, w: u16, h: u16, text: &str, at: usize) -> (u16, u16) {
     let rows = frame(app, w, h).rows();
-    let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
-    ((rows[y][..rows[y].find(text).unwrap()].chars().count() + at) as u16, y as u16)
+    let y = rows
+        .iter()
+        .position(|r| r.contains(text))
+        .unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    (
+        (rows[y][..rows[y].find(text).unwrap()].chars().count() + at) as u16,
+        y as u16,
+    )
 }
 
 // EVID-27, EVID-28, EVID-30, NAV-11: the hover over a name in a code file: the pointer rests on
 // `Store` for half a second, and the signature and the documentation show under the name.
 #[test]
 fn code_hover() {
-    let (root, mut a) = code_scene("code-hover", &[("src/main.rs", MAIN), ("src/store.rs", STORE)], "src/main.rs", 100, 20);
+    let (root, mut a) = code_scene(
+        "code-hover",
+        &[("src/main.rs", MAIN), ("src/store.rs", STORE)],
+        "src/main.rs",
+        100,
+        20,
+    );
     ready(&mut a);
     let (x, y) = cell_of(&mut a, 100, 20, "Store::new", 2);
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Moved, column: x, row: y, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Moved,
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    });
     let sent = sends_after(&mut a, Duration::from_millis(500));
-    let asked = ticket(&sent, |c| if let client::Cmd::Ask { ticket, kind: client::Kind::Hover, .. } = c { Some(*ticket) } else { None });
-    answer(&mut a, asked, Answer::Hover(Some("```rust\npub struct Store\n```\n\nThe store of the notes: each note is a **file**.".into())));
+    let asked = ticket(&sent, |c| {
+        if let client::Cmd::Ask {
+            ticket,
+            kind: client::Kind::Hover,
+            ..
+        } = c
+        {
+            Some(*ticket)
+        } else {
+            None
+        }
+    });
+    answer(
+        &mut a,
+        asked,
+        Answer::Hover(Some(
+            "```rust\npub struct Store\n```\n\nThe store of the notes: each note is a **file**."
+                .into(),
+        )),
+    );
     snap("code-hover", root, &mut a, 100, 20);
 }
 
@@ -328,8 +493,23 @@ fn code_hover() {
 /// takes from the core before the runtime does them.
 fn sends_after(a: &mut App, after: Duration) -> Vec<client::Cmd> {
     let now = a.now();
-    let cmds = a.commands_of(Msg::Tick, app::At { instant: now.instant + after, local: now.local });
-    let sent = cmds.iter().filter_map(|c| if let Cmd::Lsp(LspCmd::Send(_, s)) = c { Some(s.clone()) } else { None }).collect();
+    let cmds = a.commands_of(
+        Msg::Tick,
+        app::At {
+            instant: now.instant + after,
+            local: now.local,
+        },
+    );
+    let sent = cmds
+        .iter()
+        .filter_map(|c| {
+            if let Cmd::Lsp(LspCmd::Send(_, s)) = c {
+                Some(s.clone())
+            } else {
+                None
+            }
+        })
+        .collect();
     a.perform_now(cmds);
     sent
 }
@@ -340,28 +520,84 @@ fn sends_after(a: &mut App, after: Duration) -> Vec<client::Cmd> {
 #[test]
 fn code_occurrences() {
     let main = "fn main() {\n    let x = 1; x += 2; f(x);\n}\n";
-    let (root, mut a) = code_scene("code-occurrences", &[("src/main.rs", main)], "src/main.rs", 100, 10);
+    let (root, mut a) = code_scene(
+        "code-occurrences",
+        &[("src/main.rs", main)],
+        "src/main.rs",
+        100,
+        10,
+    );
     ready(&mut a);
     let (x, y) = cell_of(&mut a, 100, 10, "let x", 4);
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        });
     }
     a.tick();
     let sent = sends_after(&mut a, Duration::from_millis(300));
-    let asked = ticket(&sent, |c| if let client::Cmd::Ask { ticket, kind: client::Kind::Highlights, .. } = c { Some(*ticket) } else { None });
-    let at = |from: usize, access| client::Occurrence { line: 1, from, to: from + 1, access };
-    answer(&mut a, asked, Answer::Occurrences(vec![at(8, client::Access::Write), at(15, client::Access::Write), at(25, client::Access::Read)]));
+    let asked = ticket(&sent, |c| {
+        if let client::Cmd::Ask {
+            ticket,
+            kind: client::Kind::Highlights,
+            ..
+        } = c
+        {
+            Some(*ticket)
+        } else {
+            None
+        }
+    });
+    let at = |from: usize, access| client::Occurrence {
+        line: 1,
+        from,
+        to: from + 1,
+        access,
+    };
+    answer(
+        &mut a,
+        asked,
+        Answer::Occurrences(vec![
+            at(8, client::Access::Write),
+            at(15, client::Access::Write),
+            at(25, client::Access::Read),
+        ]),
+    );
     snap("code-occurrences", root, &mut a, 100, 10);
 }
 
 /// The keys of `text`, typed one after the other: the commands that they send to a server.
 fn typed(a: &mut App, text: &str) -> Vec<client::Cmd> {
-    text.chars().flat_map(|c| sends(a, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)))).collect()
+    text.chars()
+        .flat_map(|c| {
+            sends(
+                a,
+                Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
+            )
+        })
+        .collect()
 }
 
 /// A symbol of the project: a struct at the line `line`, from 0, of `file` in `root`.
 fn symbol(root: &Path, name: &str, container: &str, file: &str, line: usize, text: &str) -> Symbol {
-    Symbol { kind: 'S', name: name.into(), container: container.into(), place: Place { path: root.join(file), line, column: 11, text: text.into() }, item: None }
+    Symbol {
+        kind: 'S',
+        name: name.into(),
+        container: container.into(),
+        place: Place {
+            path: root.join(file),
+            line,
+            column: 11,
+            text: text.into(),
+        },
+        item: None,
+    }
 }
 
 // EVID-27, EVID-28, EVID-30, NAV-29, NAV-37: the Symbols tab of the find panel: `g s` and `sto`
@@ -369,15 +605,56 @@ fn symbol(root: &Path, name: &str, container: &str, file: &str, line: usize, tex
 #[test]
 fn code_symbols() {
     let string = "pub struct String {\n    vec: Vec<u8>,\n}\n";
-    let (root, mut a) = code_scene("code-symbols", &[("src/main.rs", MAIN), ("src/store.rs", STORE), ("vendor/std/string.rs", string)], "src/main.rs", 120, 24);
+    let (root, mut a) = code_scene(
+        "code-symbols",
+        &[
+            ("src/main.rs", MAIN),
+            ("src/store.rs", STORE),
+            ("vendor/std/string.rs", string),
+        ],
+        "src/main.rs",
+        120,
+        24,
+    );
     ready(&mut a);
-    let symbols = |c: &client::Cmd| if let client::Cmd::Symbols { ticket, .. } = c { Some(*ticket) } else { None };
+    let symbols = |c: &client::Cmd| {
+        if let client::Cmd::Symbols { ticket, .. } = c {
+            Some(*ticket)
+        } else {
+            None
+        }
+    };
     let sent = typed(&mut a, "gssto");
-    let store = symbol(&root, "Store", "a::store", "src/store.rs", 6, "pub struct Store {");
-    answer(&mut a, ticket(&sent, symbols), Answer::Symbols(vec![store.clone()]));
-    let sent = sends(&mut a, Msg::Key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT)));
-    let string = symbol(&root, "String", "std::string", "vendor/std/string.rs", 0, "pub struct String {");
-    answer(&mut a, ticket(&sent, symbols), Answer::Symbols(vec![store, string]));
+    let store = symbol(
+        &root,
+        "Store",
+        "a::store",
+        "src/store.rs",
+        6,
+        "pub struct Store {",
+    );
+    answer(
+        &mut a,
+        ticket(&sent, symbols),
+        Answer::Symbols(vec![store.clone()]),
+    );
+    let sent = sends(
+        &mut a,
+        Msg::Key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT)),
+    );
+    let string = symbol(
+        &root,
+        "String",
+        "std::string",
+        "vendor/std/string.rs",
+        0,
+        "pub struct String {",
+    );
+    answer(
+        &mut a,
+        ticket(&sent, symbols),
+        Answer::Symbols(vec![store, string]),
+    );
     snap("code-symbols", root, &mut a, 120, 24);
 }
 
@@ -385,14 +662,37 @@ fn code_symbols() {
 // reads the code, and the time to its next start after it failed twice.
 #[test]
 fn server_tab_row() {
-    let (root, mut a) = code_scene("server-tab-row", &[("src/main.rs", MAIN)], "src/main.rs", 100, 8);
+    let (root, mut a) = code_scene(
+        "server-tab-row",
+        &[("src/main.rs", MAIN)],
+        "src/main.rs",
+        100,
+        8,
+    );
     ready(&mut a);
     let run = run_of(&a);
-    a.send(Msg::Lsp(News::Event(run.clone(), Event::Progress(Progress { open: 1, title: Some("indexing".into()), percent: Some(42) }))));
+    a.send(Msg::Lsp(News::Event(
+        run.clone(),
+        Event::Progress(Progress {
+            open: 1,
+            title: Some("indexing".into()),
+            percent: Some(42),
+        }),
+    )));
     let reading = frame(&mut a, 100, 8);
-    a.send(Msg::Lsp(News::Event(run, Event::Ended { reason: client::End::Failed("the server ended".into()) })));
+    a.send(Msg::Lsp(News::Event(
+        run,
+        Event::Ended {
+            reason: client::End::Failed("the server ended".into()),
+        },
+    )));
     let again = run_of(&a);
-    a.send(Msg::Lsp(News::Event(again, Event::Ended { reason: client::End::Failed("the server ended".into()) })));
+    a.send(Msg::Lsp(News::Event(
+        again,
+        Event::Ended {
+            reason: client::End::Failed("the server ended".into()),
+        },
+    )));
     let waits = frame(&mut a, 100, 8);
     let _ = fs::remove_dir_all(&root);
     evidence::check("server-tab-row", &[reading, waits]);
@@ -402,9 +702,21 @@ fn server_tab_row() {
 // markdown in read mode, once the server marks its lines; a plain comment stays as it is.
 #[test]
 fn doc_comment() {
-    let (root, mut a) = code_scene("doc-comment", &[("src/store.rs", STORE)], "src/store.rs", 100, 24);
+    let (root, mut a) = code_scene(
+        "doc-comment",
+        &[("src/store.rs", STORE)],
+        "src/store.rs",
+        100,
+        24,
+    );
     let sent = ready(&mut a);
-    let tokens = ticket(&sent, |c| if let client::Cmd::Tokens { ticket, .. } = c { Some(*ticket) } else { None });
+    let tokens = ticket(&sent, |c| {
+        if let client::Cmd::Tokens { ticket, .. } = c {
+            Some(*ticket)
+        } else {
+            None
+        }
+    });
     answer(&mut a, tokens, Answer::Comments(vec![0..6, 8..9]));
     snap("doc-comment", root, &mut a, 100, 24);
 }
@@ -425,15 +737,29 @@ fn pandoc_table() {
 #[test]
 fn tab_colors() {
     let a_md = "# A\n\nsee target/gen.md and other/c.md\n";
-    let files = [(".gitignore", "/target\n"), ("docs/a.md", a_md), ("target/gen.md", "# Generated\n"), ("other/.git/HEAD", "ref: refs/heads/main\n"), ("other/c.md", "# C\n")];
+    let files = [
+        (".gitignore", "/target\n"),
+        ("docs/a.md", a_md),
+        ("target/gen.md", "# Generated\n"),
+        ("other/.git/HEAD", "ref: refs/heads/main\n"),
+        ("other/c.md", "# C\n"),
+    ];
     let (root, mut a) = scene("tab-colors", &files, 100, 10);
     a.open_file(root.join("docs/a.md"));
     a.focus_on(Focus::Note);
     a.tick();
     for (text, at) in [("target/gen.md", 2), ("other/c.md", 2)] {
         let (x, y) = cell_of(&mut a, 100, 10, text, at);
-        for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-            a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::CONTROL });
+        for kind in [
+            MouseEventKind::Down(MouseButton::Left),
+            MouseEventKind::Up(MouseButton::Left),
+        ] {
+            a.on_mouse(MouseEvent {
+                kind,
+                column: x,
+                row: y,
+                modifiers: KeyModifiers::CONTROL,
+            });
         }
         a.tick();
         a.on_key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT));
@@ -454,22 +780,57 @@ fn tab_colors() {
 // EVID-30: each panel and each main edge case of the milestone has a scenario and a snapshot.
 #[test]
 fn each_panel_has_a_scenario() {
-    let source = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/evidence/snapshots.rs")).unwrap();
+    let source = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/evidence/snapshots.rs"),
+    )
+    .unwrap();
     for name in SCENARIOS {
-        assert!(source.contains(&format!("snap(\"{name}\"")) || source.contains(&format!("check(\"{name}\"")), "the scenario {name} has a test");
+        assert!(
+            source.contains(&format!("snap(\"{name}\""))
+                || source.contains(&format!("check(\"{name}\"")),
+            "the scenario {name} has a test"
+        );
         // A run that writes the snapshots runs this test beside the scenarios that write them.
         let writing = env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1");
-        assert!(writing || evidence::folder().join(format!("{name}.frames")).exists(), "the scenario {name} has a snapshot");
+        assert!(
+            writing || evidence::folder().join(format!("{name}.frames")).exists(),
+            "the scenario {name} has a snapshot"
+        );
     }
-    let files = fs::read_dir(evidence::folder()).unwrap().filter(|e| e.as_ref().unwrap().path().extension().is_some_and(|x| x == "frames")).count();
+    let files = fs::read_dir(evidence::folder())
+        .unwrap()
+        .filter(|e| {
+            e.as_ref()
+                .unwrap()
+                .path()
+                .extension()
+                .is_some_and(|x| x == "frames")
+        })
+        .count();
     if !env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1") {
-        assert_eq!(files, SCENARIOS.len(), "each snapshot has its scenario in SCENARIOS");
+        assert_eq!(
+            files,
+            SCENARIOS.len(),
+            "each snapshot has its scenario in SCENARIOS"
+        );
     }
 }
 
 /// Run git in `dir`, with a user, and give its success.
 fn git(dir: &Path, args: &[&str]) -> bool {
-    let out = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
+    let out = process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "init.defaultBranch=main",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
     out.status.success()
 }
 
@@ -477,24 +838,44 @@ fn git(dir: &Path, args: &[&str]) -> bool {
 // conflict in the snapshot, by the attributes of the snapshot folder.
 #[test]
 fn two_branches_do_not_merge_a_snapshot() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-snap-merge-{}", test_folder::tag())));
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-snap-merge-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     let snaps = dir.join("tests/snapshots");
     fs::create_dir_all(&snaps).unwrap();
-    fs::copy(evidence::folder().join(".gitattributes"), snaps.join(".gitattributes")).unwrap();
+    fs::copy(
+        evidence::folder().join(".gitattributes"),
+        snaps.join(".gitattributes"),
+    )
+    .unwrap();
     let file = snaps.join("menu.frames");
     // The rows that change lie far apart, so that git merges them by lines without the attributes.
-    let lines = |a: &str, b: &str| format!("zendo snapshot 1\nframe 3 6 cursor -\n|{a}|\n|ccc|\n|ddd|\n|eee|\n|fff|\n|{b}|\nend\n");
+    let lines = |a: &str, b: &str| {
+        format!(
+            "zendo snapshot 1\nframe 3 6 cursor -\n|{a}|\n|ccc|\n|ddd|\n|eee|\n|fff|\n|{b}|\nend\n"
+        )
+    };
     fs::write(&file, lines("aaa", "bbb")).unwrap();
-    assert!(git(&dir, &["init", "-q"]) && git(&dir, &["add", "."]) && git(&dir, &["commit", "-qm", "base"]));
+    assert!(
+        git(&dir, &["init", "-q"])
+            && git(&dir, &["add", "."])
+            && git(&dir, &["commit", "-qm", "base"])
+    );
     assert!(git(&dir, &["checkout", "-qb", "one"]));
     fs::write(&file, lines("AAA", "bbb")).unwrap();
     assert!(git(&dir, &["commit", "-qam", "one"]) && git(&dir, &["checkout", "-q", "main"]));
     fs::write(&file, lines("aaa", "BBB")).unwrap();
     assert!(git(&dir, &["commit", "-qam", "two"]));
     assert!(!git(&dir, &["merge", "-q", "one"]), "the merge stops");
-    let out = process::Command::new("git").args(["diff", "--name-only", "--diff-filter=U"]).current_dir(&dir).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "tests/snapshots/menu.frames");
+    let out = process::Command::new("git")
+        .args(["diff", "--name-only", "--diff-filter=U"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "tests/snapshots/menu.frames"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -509,8 +890,14 @@ fn a_snapshot_holds_no_machine_path() {
     let text = evidence::snapshot::text(&[frame(&mut a, 100, 30)]);
     let _ = fs::remove_dir_all(&root);
     evidence::machine_free(&text).unwrap();
-    assert!(!text.contains(&root.to_string_lossy().into_owned()), "{text}");
+    assert!(
+        !text.contains(&root.to_string_lossy().into_owned()),
+        "{text}"
+    );
     let home = env::var("HOME").unwrap();
     let marked = format!("{text}|{home}/x|");
-    assert!(evidence::machine_free(&marked).is_err(), "the check finds a path of the home folder");
+    assert!(
+        evidence::machine_free(&marked).is_err(),
+        "the check finds a path of the home folder"
+    );
 }

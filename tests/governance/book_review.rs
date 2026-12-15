@@ -4,8 +4,8 @@
 //! this test (AGENTS.md, Book).
 
 use sha2::{Digest, Sha256};
-use std::path::{Path, PathBuf};
 use std::fs;
+use std::path::{Path, PathBuf};
 
 const BOOK: &str = "docs/book";
 
@@ -51,7 +51,13 @@ fn sha256(text: &str) -> String {
 fn without_hash(text: &str) -> String {
     let mut out: String = text
         .lines()
-        .map(|l| if l.starts_with("  hash:") { "  hash: \"\"" } else { l })
+        .map(|l| {
+            if l.starts_with("  hash:") {
+                "  hash: \"\""
+            } else {
+                l
+            }
+        })
         .collect::<Vec<_>>()
         .join("\n");
     if text.ends_with('\n') {
@@ -62,14 +68,22 @@ fn without_hash(text: &str) -> String {
 
 /// What is wrong with the review of one file, or nothing.
 fn problem(text: &str) -> Option<String> {
-    let Some((front, _)) = split(text) else { return Some("no front matter".into()) };
+    let Some((front, _)) = split(text) else {
+        return Some("no front matter".into());
+    };
     if field(front, "reviewer").is_some() {
-        return Some("`review.reviewer` names who did the review: remove it (AGENTS.md, No AI attribution)".into());
+        return Some(
+            "`review.reviewer` names who did the review: remove it (AGENTS.md, No AI attribution)"
+                .into(),
+        );
     }
     if field(front, "date").is_none_or(str::is_empty) {
         return Some("no `review.date`".into());
     }
-    if field(front, "passes").and_then(|p| p.parse::<u32>().ok()).is_none_or(|p| p < 1) {
+    if field(front, "passes")
+        .and_then(|p| p.parse::<u32>().ok())
+        .is_none_or(|p| p < 1)
+    {
         return Some("`review.passes` is not 1 or more".into());
     }
     if field(front, "result") != Some("pass") {
@@ -78,7 +92,9 @@ fn problem(text: &str) -> Option<String> {
     let want = format!("sha256:{}", sha256(&without_hash(text)));
     match field(front, "hash") {
         Some(h) if h == want => None,
-        Some(_) => Some("the file changed after the review: run the zendo-book-reviewer skill".into()),
+        Some(_) => {
+            Some("the file changed after the review: run the zendo-book-reviewer skill".into())
+        }
         None => Some("no `review.hash`".into()),
     }
 }
@@ -104,7 +120,11 @@ fn each_book_file_has_a_review_of_its_current_text() {
             problem(&text).map(|why| format!("{}: {why}", p.display()))
         })
         .collect();
-    assert!(problems.is_empty(), "book files without a valid review:\n{}", problems.join("\n"));
+    assert!(
+        problems.is_empty(),
+        "book files without a valid review:\n{}",
+        problems.join("\n")
+    );
 }
 
 #[test]

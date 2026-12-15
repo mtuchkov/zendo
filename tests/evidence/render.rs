@@ -3,10 +3,10 @@
 
 use super::snapshot::Frame;
 use ab_glyph::{Font, FontRef, PxScale, point};
+use dejavu::sans_mono;
 use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier};
 use unicode_width::UnicodeWidthStr;
-use dejavu::sans_mono;
 
 /// The size of a cell in pixels: 200 columns are 1,600 px (EVID-12).
 pub const CELL_W: u32 = 8;
@@ -43,7 +43,11 @@ pub struct Picture {
 
 impl Picture {
     fn new(width: u32, height: u32) -> Picture {
-        Picture { width, height, pixels: vec![INK_BG; (width * height) as usize] }
+        Picture {
+            width,
+            height,
+            pixels: vec![INK_BG; (width * height) as usize],
+        }
     }
 
     pub fn at(&self, x: u32, y: u32) -> Rgb {
@@ -69,24 +73,40 @@ struct Faces {
 }
 
 fn faces() -> Faces {
-    let load = |bytes: &'static [u8]| FontRef::try_from_slice(bytes).expect("the font of the crate dejavu");
-    let faces = [load(sans_mono::regular()), load(sans_mono::bold()), load(sans_mono::oblique()), load(sans_mono::bold_oblique())];
+    let load = |bytes: &'static [u8]| {
+        FontRef::try_from_slice(bytes).expect("the font of the crate dejavu")
+    };
+    let faces = [
+        load(sans_mono::regular()),
+        load(sans_mono::bold()),
+        load(sans_mono::oblique()),
+        load(sans_mono::bold_oblique()),
+    ];
     let f = &faces[0];
     let advance = f.h_advance_unscaled(f.glyph_id('M'));
     let height = f.ascent_unscaled() - f.descent_unscaled();
     let em = f.units_per_em().expect("units per em");
     // The advance fills the width of a cell and the line fills its height, so that the lines of
     // boxes meet from cell to cell, as in a terminal.
-    let scale = PxScale { x: CELL_W as f32 * em / advance, y: CELL_H as f32 * em / height };
+    let scale = PxScale {
+        x: CELL_W as f32 * em / advance,
+        y: CELL_H as f32 * em / height,
+    };
     let baseline = f.ascent_unscaled() * CELL_H as f32 / height;
-    Faces { faces, scale, baseline }
+    Faces {
+        faces,
+        scale,
+        baseline,
+    }
 }
 
 /// The characters of `text` that a face lacks: regular, bold, oblique and bold oblique, in order
 /// (EVID-9).
 pub fn missing(text: &str, face: usize) -> Vec<char> {
     let f = faces();
-    text.chars().filter(|&c| f.faces[face].glyph_id(c).0 == 0).collect()
+    text.chars()
+        .filter(|&c| f.faces[face].glyph_id(c).0 == 0)
+        .collect()
 }
 
 /// The picture of `frame`, with a red rectangle around `mark` (EVID-16, EVID-17); an error for a
@@ -94,10 +114,16 @@ pub fn missing(text: &str, face: usize) -> Vec<char> {
 pub fn draw(frame: &Frame, mark: Option<Area>) -> Result<Picture, String> {
     let area = frame.buffer.area;
     if area.width > MAX_COLUMNS || area.height > MAX_ROWS {
-        return Err(format!("the frame of {} × {} cells is larger than {MAX_COLUMNS} × {MAX_ROWS} (EVID-15)", area.width, area.height));
+        return Err(format!(
+            "the frame of {} × {} cells is larger than {MAX_COLUMNS} × {MAX_ROWS} (EVID-15)",
+            area.width, area.height
+        ));
     }
     let f = faces();
-    let (cols, rows) = (u32::from(area.width) + 2 * MARGIN, u32::from(area.height) + 2 * MARGIN);
+    let (cols, rows) = (
+        u32::from(area.width) + 2 * MARGIN,
+        u32::from(area.height) + 2 * MARGIN,
+    );
     let mut pic = Picture::new(cols * CELL_W, rows * CELL_H);
     for y in 0..area.height {
         let mut x = 0;
@@ -115,14 +141,24 @@ pub fn draw(frame: &Frame, mark: Option<Area>) -> Result<Picture, String> {
     }
     // The mark of two frames of other sizes covers the larger one: each picture holds its part.
     if let Some(m) = mark.filter(|m| m.x0 < area.width && m.y0 < area.height) {
-        rectangle(&mut pic, Area { x1: m.x1.min(area.width - 1), y1: m.y1.min(area.height - 1), ..m });
+        rectangle(
+            &mut pic,
+            Area {
+                x1: m.x1.min(area.width - 1),
+                y1: m.y1.min(area.height - 1),
+                ..m
+            },
+        );
     }
     Ok(pic)
 }
 
 /// The top left pixel of the cell `(x, y)` of the frame, inside the margin.
 fn origin(x: u16, y: u16) -> (u32, u32) {
-    ((u32::from(x) + MARGIN) * CELL_W, (u32::from(y) + MARGIN) * CELL_H)
+    (
+        (u32::from(x) + MARGIN) * CELL_W,
+        (u32::from(y) + MARGIN) * CELL_H,
+    )
 }
 
 /// The foreground and the background of a cell, after `REVERSED` and `DIM` (EVID-7).
@@ -149,12 +185,19 @@ fn symbol(pic: &mut Picture, f: &Faces, cell: &Cell, x: u16, y: u16, width: u16)
     let (px, py) = origin(x, y);
     let w = u32::from(width) * CELL_W;
     let m = cell.modifier;
-    let face = &f.faces[usize::from(m.contains(Modifier::BOLD)) + 2 * usize::from(m.contains(Modifier::ITALIC))];
-    let chars: Vec<char> = cell.symbol().chars().filter(|c| !matches!(c, '\u{FE00}'..='\u{FE0F}' | '\u{200D}')).collect();
+    let face = &f.faces
+        [usize::from(m.contains(Modifier::BOLD)) + 2 * usize::from(m.contains(Modifier::ITALIC))];
+    let chars: Vec<char> = cell
+        .symbol()
+        .chars()
+        .filter(|c| !matches!(c, '\u{FE00}'..='\u{FE0F}' | '\u{200D}'))
+        .collect();
     match chars.first() {
         Some(' ') | None => {}
         Some(&c) if chars.len() == 1 && super::boxes::draw(pic, c, (px, py), (fg, bg)) => {}
-        Some(_) if chars.iter().any(|&c| face.glyph_id(c).0 == 0) => placeholder(pic, (px, py, w), fg),
+        Some(_) if chars.iter().any(|&c| face.glyph_id(c).0 == 0) => {
+            placeholder(pic, (px, py, w), fg)
+        }
         Some(&c) => glyph(pic, face, f, c, (px, py), fg),
     }
     if m.contains(Modifier::UNDERLINED) {
@@ -165,12 +208,24 @@ fn symbol(pic: &mut Picture, f: &Faces, cell: &Cell, x: u16, y: u16, width: u16)
     }
 }
 
-fn glyph(pic: &mut Picture, face: &FontRef<'static>, f: &Faces, c: char, (px, py): (u32, u32), fg: Rgb) {
-    let g = face.glyph_id(c).with_scale_and_position(f.scale, point(px as f32, py as f32 + f.baseline));
+fn glyph(
+    pic: &mut Picture,
+    face: &FontRef<'static>,
+    f: &Faces,
+    c: char,
+    (px, py): (u32, u32),
+    fg: Rgb,
+) {
+    let g = face
+        .glyph_id(c)
+        .with_scale_and_position(f.scale, point(px as f32, py as f32 + f.baseline));
     if let Some(outline) = face.outline_glyph(g) {
         let b = outline.px_bounds();
         outline.draw(|gx, gy, coverage| {
-            let (x, y) = (b.min.x as i64 + i64::from(gx), b.min.y as i64 + i64::from(gy));
+            let (x, y) = (
+                b.min.x as i64 + i64::from(gx),
+                b.min.y as i64 + i64::from(gy),
+            );
             if let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y))
                 && x < pic.width
                 && y < pic.height
@@ -217,16 +272,29 @@ pub fn changed(before: &Frame, after: &Frame) -> Option<Area> {
     let (a, b) = (before.buffer.area, after.buffer.area);
     if a != b {
         let (w, h) = (a.width.max(b.width), a.height.max(b.height));
-        return Some(Area { x0: 0, y0: 0, x1: w.saturating_sub(1), y1: h.saturating_sub(1) });
+        return Some(Area {
+            x0: 0,
+            y0: 0,
+            x1: w.saturating_sub(1),
+            y1: h.saturating_sub(1),
+        });
     }
     let cursor = |f: &Frame| f.cursor;
-    let mut cells: Vec<(u16, u16)> = (0..a.height).flat_map(|y| (0..a.width).map(move |x| (x, y))).filter(|&p| before.buffer[p] != after.buffer[p]).collect();
+    let mut cells: Vec<(u16, u16)> = (0..a.height)
+        .flat_map(|y| (0..a.width).map(move |x| (x, y)))
+        .filter(|&p| before.buffer[p] != after.buffer[p])
+        .collect();
     if cursor(before) != cursor(after) {
         cells.extend(before.cursor.into_iter().chain(after.cursor));
     }
     let xs = cells.iter().map(|c| c.0);
     let ys = cells.iter().map(|c| c.1);
-    Some(Area { x0: xs.clone().min()?, x1: xs.max()?, y0: ys.clone().min()?, y1: ys.max()? })
+    Some(Area {
+        x0: xs.clone().min()?,
+        x1: xs.max()?,
+        y0: ys.clone().min()?,
+        y1: ys.max()?,
+    })
 }
 
 /// The coverage of a pixel in 4 steps: a cell has few colors, so the PNG keeps a palette and
@@ -251,13 +319,47 @@ pub fn rgb(c: Color, reset: Rgb) -> Rgb {
 }
 
 fn named_index(c: Color) -> u8 {
-    let order = [Color::Black, Color::Red, Color::Green, Color::Yellow, Color::Blue, Color::Magenta, Color::Cyan, Color::Gray, Color::DarkGray, Color::LightRed, Color::LightGreen, Color::LightYellow, Color::LightBlue, Color::LightMagenta, Color::LightCyan, Color::White];
+    let order = [
+        Color::Black,
+        Color::Red,
+        Color::Green,
+        Color::Yellow,
+        Color::Blue,
+        Color::Magenta,
+        Color::Cyan,
+        Color::Gray,
+        Color::DarkGray,
+        Color::LightRed,
+        Color::LightGreen,
+        Color::LightYellow,
+        Color::LightBlue,
+        Color::LightMagenta,
+        Color::LightCyan,
+        Color::White,
+    ];
     order.iter().position(|&o| o == c).map_or(7, |i| i as u8)
 }
 
 /// The colors of xterm: 16 base colors, a cube of 6 × 6 × 6, and 24 grays.
 fn indexed(i: u8) -> Rgb {
-    const BASE: [Rgb; 16] = [[0, 0, 0], [205, 0, 0], [0, 205, 0], [205, 205, 0], [0, 0, 238], [205, 0, 205], [0, 205, 205], [229, 229, 229], [127, 127, 127], [255, 0, 0], [0, 255, 0], [255, 255, 0], [92, 92, 255], [255, 0, 255], [0, 255, 255], [255, 255, 255]];
+    const BASE: [Rgb; 16] = [
+        [0, 0, 0],
+        [205, 0, 0],
+        [0, 205, 0],
+        [205, 205, 0],
+        [0, 0, 238],
+        [205, 0, 205],
+        [0, 205, 205],
+        [229, 229, 229],
+        [127, 127, 127],
+        [255, 0, 0],
+        [0, 255, 0],
+        [255, 255, 0],
+        [92, 92, 255],
+        [255, 0, 255],
+        [0, 255, 255],
+        [255, 255, 255],
+    ];
     let level = |v: u8| if v == 0 { 0 } else { 55 + v * 40 };
     match i {
         0..=15 => BASE[usize::from(i)],

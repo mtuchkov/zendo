@@ -3,9 +3,9 @@
 
 use super::render::{self, Area, Picture};
 use super::snapshot::Frame;
-use std::path::{Path, PathBuf};
-use std::fs;
 use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 /// The largest PNG (EVID-12).
 pub const MAX_PNG: usize = 300 * 1024;
@@ -47,7 +47,10 @@ pub fn save(dir: &Path, name: &str, frame: &Frame, mark: Option<Area>) -> Result
     outside_the_tree(dir)?;
     let bytes = png(&render::draw(frame, mark)?);
     if bytes.len() > MAX_PNG {
-        return Err(format!("the PNG of {name} has {} bytes, more than {MAX_PNG} (EVID-12)", bytes.len()));
+        return Err(format!(
+            "the PNG of {name} has {} bytes, more than {MAX_PNG} (EVID-12)",
+            bytes.len()
+        ));
     }
     let path = dir.join(format!("{name}.png"));
     fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -59,7 +62,10 @@ fn outside_the_tree(dir: &Path) -> Result<(), String> {
     let tree = fs::canonicalize(env!("CARGO_MANIFEST_DIR")).map_err(|e| e.to_string())?;
     let dir = fs::canonicalize(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     if dir.starts_with(&tree) {
-        return Err(format!("{} is in the working tree: a picture goes only outside it (EVID-4)", dir.display()));
+        return Err(format!(
+            "{} is in the working tree: a picture goes only outside it (EVID-4)",
+            dir.display()
+        ));
     }
     Ok(())
 }

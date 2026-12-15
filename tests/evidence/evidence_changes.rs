@@ -14,7 +14,9 @@ use zendo::runtime::test_folder;
 
 /// A folder of the test, empty: an interrupted run left nothing in it.
 fn folder(name: &str) -> PathBuf {
-    let d = test_folder::own(env::temp_dir().join(format!("zendo-changes-{name}-{}", test_folder::tag())));
+    let d = test_folder::own(
+        env::temp_dir().join(format!("zendo-changes-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -24,17 +26,25 @@ fn folder(name: &str) -> PathBuf {
 fn snap(text: &str) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, 12, 2));
     buffer.set_string(0, 0, text, Style::new());
-    snapshot::text(&[Frame { buffer, cursor: None }])
+    snapshot::text(&[Frame {
+        buffer,
+        cursor: None,
+    }])
 }
 
 fn write(dir: &Path, files: &[(&str, &str)]) {
     fs::create_dir_all(dir).unwrap();
-    files.iter().for_each(|(name, text)| fs::write(dir.join(format!("{name}.frames")), snap(text)).unwrap());
+    files.iter().for_each(|(name, text)| {
+        fs::write(dir.join(format!("{name}.frames")), snap(text)).unwrap()
+    });
 }
 
 /// The files of `dir`, sorted.
 fn listed(dir: &Path) -> Vec<String> {
-    let mut v: Vec<String> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let mut v: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     v.sort();
     v
 }
@@ -45,8 +55,14 @@ fn listed(dir: &Path) -> Vec<String> {
 #[test]
 #[ignore = "a step of the workflow of a pull request runs it"]
 fn draw_the_changed_snapshots() {
-    let var = |name: &str| PathBuf::from(env::var(name).unwrap_or_else(|_| panic!("{name} names a folder")));
-    let (before, after, out) = (var("ZENDO_EVIDENCE_BEFORE"), var("ZENDO_EVIDENCE_AFTER"), var("ZENDO_EVIDENCE_OUT"));
+    let var = |name: &str| {
+        PathBuf::from(env::var(name).unwrap_or_else(|_| panic!("{name} names a folder")))
+    };
+    let (before, after, out) = (
+        var("ZENDO_EVIDENCE_BEFORE"),
+        var("ZENDO_EVIDENCE_AFTER"),
+        var("ZENDO_EVIDENCE_OUT"),
+    );
     fs::create_dir_all(&out).unwrap();
     let drawn = changes::draw(&before, &after, &out).unwrap();
     println!("pictures: {}", drawn.pictures.join(" "));
@@ -58,13 +74,35 @@ fn draw_the_changed_snapshots() {
 #[test]
 fn the_pull_request_shows_its_changed_snapshots() {
     let d = folder("shows");
-    write(&d.join("before"), &[("menu", "old"), ("gone", "bye"), ("same", "same")]);
-    write(&d.join("after"), &[("menu", "new"), ("added", "hi"), ("same", "same")]);
+    write(
+        &d.join("before"),
+        &[("menu", "old"), ("gone", "bye"), ("same", "same")],
+    );
+    write(
+        &d.join("after"),
+        &[("menu", "new"), ("added", "hi"), ("same", "same")],
+    );
     let out = d.join("out");
     fs::create_dir_all(&out).unwrap();
     let drawn = changes::draw(&d.join("before"), &d.join("after"), &out).unwrap();
-    assert_eq!(drawn.pictures, ["added-after.png", "gone-before.png", "menu-before.png", "menu-after.png"]);
-    assert_eq!(listed(&out), ["added-after.png", "gone-before.png", "menu-after.png", "menu-before.png"]);
+    assert_eq!(
+        drawn.pictures,
+        [
+            "added-after.png",
+            "gone-before.png",
+            "menu-before.png",
+            "menu-after.png"
+        ]
+    );
+    assert_eq!(
+        listed(&out),
+        [
+            "added-after.png",
+            "gone-before.png",
+            "menu-after.png",
+            "menu-before.png"
+        ]
+    );
     assert!(drawn.others.is_empty());
     let _ = fs::remove_dir_all(&d);
 }
@@ -74,7 +112,10 @@ fn the_pull_request_shows_its_changed_snapshots() {
 fn twenty_snapshots_at_most() {
     let d = folder("twenty");
     let names: Vec<String> = (0..25).map(|i| format!("s{i:02}")).collect();
-    let (old, new): (Vec<_>, Vec<_>) = names.iter().map(|n| ((n.as_str(), "old"), (n.as_str(), "new"))).unzip();
+    let (old, new): (Vec<_>, Vec<_>) = names
+        .iter()
+        .map(|n| ((n.as_str(), "old"), (n.as_str(), "new")))
+        .unzip();
     write(&d.join("before"), &old);
     write(&d.join("after"), &new);
     let out = d.join("out");
@@ -82,13 +123,28 @@ fn twenty_snapshots_at_most() {
     let drawn = changes::draw(&d.join("before"), &d.join("after"), &out).unwrap();
     assert_eq!(drawn.pictures.len(), 40, "before and after of 20 snapshots");
     assert_eq!(drawn.others, ["s20", "s21", "s22", "s23", "s24"]);
-    assert_eq!(fs::read_to_string(out.join("others.txt")).unwrap(), "s20\ns21\ns22\ns23\ns24\n");
+    assert_eq!(
+        fs::read_to_string(out.join("others.txt")).unwrap(),
+        "s20\ns21\ns22\ns23\ns24\n"
+    );
     let _ = fs::remove_dir_all(&d);
 }
 
 /// Run git in `dir`, with a user, and give its success.
 fn git(dir: &Path, args: &[&str]) -> bool {
-    let out = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
+    let out = process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "init.defaultBranch=main",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
     out.status.success()
 }
 
@@ -98,25 +154,59 @@ fn git(dir: &Path, args: &[&str]) -> bool {
 fn the_picture_before_comes_from_the_merge_base() {
     let d = folder("base");
     let (repo, snaps) = (d.join("repo"), d.join("repo/tests/snapshots"));
-    write(&snaps, &[("main-only", "base"), ("panel", "base"), ("deleted", "base")]);
-    assert!(git(&repo, &["init", "-q"]) && git(&repo, &["add", "."]) && git(&repo, &["commit", "-qm", "base"]));
+    write(
+        &snaps,
+        &[
+            ("main-only", "base"),
+            ("panel", "base"),
+            ("deleted", "base"),
+        ],
+    );
+    assert!(
+        git(&repo, &["init", "-q"])
+            && git(&repo, &["add", "."])
+            && git(&repo, &["commit", "-qm", "base"])
+    );
     assert!(git(&repo, &["checkout", "-qb", "pr"]));
     write(&snaps, &[("panel", "pull"), ("new", "pull")]);
     fs::remove_file(snaps.join("deleted.frames")).unwrap();
-    assert!(git(&repo, &["add", "-A"]) && git(&repo, &["commit", "-qm", "pr"]) && git(&repo, &["checkout", "-q", "main"]));
+    assert!(
+        git(&repo, &["add", "-A"])
+            && git(&repo, &["commit", "-qm", "pr"])
+            && git(&repo, &["checkout", "-q", "main"])
+    );
     write(&snaps, &[("main-only", "main"), ("panel", "main")]);
     assert!(git(&repo, &["commit", "-qam", "main"]) && git(&repo, &["checkout", "-q", "pr"]));
 
     // A snapshot of an earlier run in the folder after does not hide the deleted one.
     write(&d.join("after"), &[("deleted", "base")]);
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join(".githooks/evidence-snapshots.sh");
-    let status = process::Command::new("sh").arg(script).args(["main"]).arg(d.join("before")).arg(d.join("after")).current_dir(&repo).status().unwrap();
+    let status = process::Command::new("sh")
+        .arg(script)
+        .args(["main"])
+        .arg(d.join("before"))
+        .arg(d.join("after"))
+        .current_dir(&repo)
+        .status()
+        .unwrap();
     assert!(status.success());
-    assert_eq!(fs::read_to_string(d.join("before/panel.frames")).unwrap(), snap("base"), "before is the merge base, not main");
+    assert_eq!(
+        fs::read_to_string(d.join("before/panel.frames")).unwrap(),
+        snap("base"),
+        "before is the merge base, not main"
+    );
     let out = d.join("out");
     fs::create_dir_all(&out).unwrap();
     let drawn = changes::draw(&d.join("before"), &d.join("after"), &out).unwrap();
-    assert_eq!(drawn.pictures, ["deleted-before.png", "new-after.png", "panel-before.png", "panel-after.png"]);
+    assert_eq!(
+        drawn.pictures,
+        [
+            "deleted-before.png",
+            "new-after.png",
+            "panel-before.png",
+            "panel-after.png"
+        ]
+    );
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -127,7 +217,14 @@ fn the_picture_before_comes_from_the_merge_base() {
 // for a pull request from a fork it attaches none, which the first workflow tells.
 #[test]
 fn the_workflow_draws_and_attaches_the_changed_snapshots() {
-    let read = |name: &str| fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows").join(name)).unwrap();
+    let read = |name: &str| {
+        fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(".github/workflows")
+                .join(name),
+        )
+        .unwrap()
+    };
     let (draws, attaches) = (read("evidence.yml"), read("evidence-attach.yml"));
     for text in [
         "pull_request:",
@@ -143,7 +240,10 @@ fn the_workflow_draws_and_attaches_the_changed_snapshots() {
         assert!(draws.contains(text), "evidence.yml has {text}");
     }
     for text in [": write", "secrets.", "evidence-comment.sh"] {
-        assert!(!draws.contains(text), "evidence.yml, which runs the code of the pull request, has no {text}");
+        assert!(
+            !draws.contains(text),
+            "evidence.yml, which runs the code of the pull request, has no {text}"
+        );
     }
     for text in [
         "workflow_run:",
@@ -162,10 +262,19 @@ fn the_workflow_draws_and_attaches_the_changed_snapshots() {
         assert!(attaches.contains(text), "evidence-attach.yml has {text}");
     }
     for text in ["cargo", "ref:"] {
-        assert!(!attaches.contains(text), "evidence-attach.yml, which holds the token, runs no code of the pull request: {text}");
+        assert!(
+            !attaches.contains(text),
+            "evidence-attach.yml, which holds the token, runs no code of the pull request: {text}"
+        );
     }
     // The job runs only after a successful run for a pull request of the repository.
-    let gate: Vec<&str> = attaches.lines().skip_while(|l| l.trim() != "if: >-").skip(1).take(3).map(str::trim).collect();
+    let gate: Vec<&str> = attaches
+        .lines()
+        .skip_while(|l| l.trim() != "if: >-")
+        .skip(1)
+        .take(3)
+        .map(str::trim)
+        .collect();
     let wanted = [
         "github.event.workflow_run.event == 'pull_request' &&",
         "github.event.workflow_run.conclusion == 'success' &&",
@@ -174,16 +283,37 @@ fn the_workflow_draws_and_attaches_the_changed_snapshots() {
     assert_eq!(gate, wanted, "the gate of the job of evidence-attach.yml");
     // The token of the owner is only in the step that attaches; the steps before it read with the
     // token of the run.
-    assert_eq!(attaches.matches("secrets.").count(), 1, "one use of a secret in evidence-attach.yml");
-    let attach = attaches.find("- name: Attach the pictures").expect("evidence-attach.yml has the step that attaches");
-    assert!(attaches[attach..].contains("GH_TOKEN: ${{ secrets.ZENDO_AUTOMATION_PAT }}"), "the step that attaches has the token of the owner");
-    assert!(attaches[..attach].contains("GH_TOKEN: ${{ github.token }}"), "the steps before it read with the token of the run");
+    assert_eq!(
+        attaches.matches("secrets.").count(),
+        1,
+        "one use of a secret in evidence-attach.yml"
+    );
+    let attach = attaches
+        .find("- name: Attach the pictures")
+        .expect("evidence-attach.yml has the step that attaches");
+    assert!(
+        attaches[attach..].contains("GH_TOKEN: ${{ secrets.ZENDO_AUTOMATION_PAT }}"),
+        "the step that attaches has the token of the owner"
+    );
+    assert!(
+        attaches[..attach].contains("GH_TOKEN: ${{ github.token }}"),
+        "the steps before it read with the token of the run"
+    );
     // The upload runs only for a pull request of the repository, and the notice only for a fork.
     let (own, fork) = ("== github.repository", "!= github.repository");
-    for (step, side) in [("- name: Tell that a pull request from a fork", fork), ("- name: Keep the pictures", own)] {
-        let rest = &draws[draws.find(step).unwrap_or_else(|| panic!("evidence.yml has {step}"))..];
+    for (step, side) in [
+        ("- name: Tell that a pull request from a fork", fork),
+        ("- name: Keep the pictures", own),
+    ] {
+        let rest = &draws[draws
+            .find(step)
+            .unwrap_or_else(|| panic!("evidence.yml has {step}"))..];
         let guard = rest.lines().nth(1).unwrap_or_default().trim();
-        assert_eq!(guard, format!("if: github.event.pull_request.head.repo.full_name {side}"), "{step}");
+        assert_eq!(
+            guard,
+            format!("if: github.event.pull_request.head.repo.full_name {side}"),
+            "{step}"
+        );
     }
 }
 
@@ -194,16 +324,26 @@ fn the_pictures_show_the_first_frame_that_differs() {
     let frame = |text: &str| {
         let mut buffer = Buffer::empty(Rect::new(0, 0, 12, 2));
         buffer.set_string(0, 0, text, Style::new());
-        Frame { buffer, cursor: None }
+        Frame {
+            buffer,
+            cursor: None,
+        }
     };
     for (dir, first) in [("before", "one"), ("after", "two")] {
         fs::create_dir_all(d.join(dir)).unwrap();
-        fs::write(d.join(dir).join("anim.frames"), snapshot::text(&[frame(first), frame("same")])).unwrap();
+        fs::write(
+            d.join(dir).join("anim.frames"),
+            snapshot::text(&[frame(first), frame("same")]),
+        )
+        .unwrap();
     }
     let out = d.join("out");
     fs::create_dir_all(&out).unwrap();
     changes::draw(&d.join("before"), &d.join("after"), &out).unwrap();
-    let (b, a) = (fs::read(out.join("anim-before.png")).unwrap(), fs::read(out.join("anim-after.png")).unwrap());
+    let (b, a) = (
+        fs::read(out.join("anim-before.png")).unwrap(),
+        fs::read(out.join("anim-after.png")).unwrap(),
+    );
     assert_ne!(b, a, "the pictures show the frames that differ");
     let _ = fs::remove_dir_all(&d);
 }
