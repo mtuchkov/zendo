@@ -25,6 +25,8 @@ pub use facts::{Fact, News, Snap};
 pub use messages::{Message, plain};
 pub use pty::Cli;
 pub use shells::{TERMINALS, shell};
+#[cfg(test)]
+pub(crate) use teller::Gate;
 use watch::{Change, Seen};
 use std::{io, mem};
 use std::collections::BTreeMap;
@@ -269,16 +271,33 @@ impl Sessions {
         })
     }
 
-    /// The facts of the slots as they are now, also when nothing is new: the quit asked.
+    /// The facts of the slots as they are now, also when nothing is new: the quit asked. A shell
+    /// tells whether it runs a command from a look at its terminal now, not from the last look of
+    /// its thread, so a command that started a moment ago counts (TERM-18). The next news tells
+    /// the facts of the thread again where they differ.
     pub fn tell(&mut self) -> News {
         let news = self.news().unwrap_or_default();
+        self.told = (0..SLOTS).map(|n| self.fresh(n)).collect();
         News { facts: self.told.clone(), ..news }
+    }
+
+    /// The facts of slot `n`, with whether its shell runs a command now.
+    fn fresh(&self, n: usize) -> Option<Fact> {
+        let fact = self.fact(n)?;
+        let Some(busy) = self.cli(n)?.busy_now() else { return Some(fact) };
+        Some(Fact { state: if busy { State::Works } else { State::Idle }, busy, ..fact })
     }
 
     fn fact(&self, n: usize) -> Option<Fact> {
         let (c, seen) = (self.cli(n)?, self.seen[n].clone()?);
         let pending = self.pending[n].as_ref().map(|(text, _)| text.clone());
         Some(Fact { state: seen.state, pid: c.pid(), busy: seen.busy, pending, result: seen.result })
+    }
+
+    /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.
+    #[cfg(test)]
+    pub(crate) fn looks_gate(&self, n: usize) -> Option<Gate> {
+        self.cli(n).map(Cli::gate)
     }
 }
 

@@ -146,6 +146,9 @@ pub enum News {
     /// What is new in the terminals: their facts, the ones that ended, the turns and the commands
     /// that ended, and the messages of Claude Code.
     Terms(Box<session::News>),
+    /// The answer to `TermCmd::Tell`: the facts of the terminals with a look at each shell at the
+    /// ask, and what else is new (TERM-18).
+    Told(Box<session::News>),
     /// The screens of the terminals that changed.
     Screens(Vec<(usize, Snap)>),
     /// The program of slot `n` did not start, with the error of the system (COMMAND-2).
@@ -222,11 +225,15 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
 }
 
 /// What the runtime told: the news of the terminals, and then the messages of the Claude Code
-/// sessions and the sessions that ended, in the order of one tick (CLIMSG-1, SESSIONS-12); the
-/// screens that changed; a program that did not start (COMMAND-2).
+/// sessions and the sessions that ended, in the order of one tick (CLIMSG-1, SESSIONS-12), also as
+/// the answer to the ask of the quit (TERM-18); the screens that changed; a program that did not
+/// start (COMMAND-2).
 fn told(t: &mut Terminals, news: News) -> Vec<Said> {
+    if matches!(news, News::Told(_)) {
+        t.answered();
+    }
     match news {
-        News::Terms(news) => {
+        News::Terms(news) | News::Told(news) => {
             t.news(*news);
             let messages = t.messages().into_iter().map(|(n, m)| Said::Message(n, m));
             messages

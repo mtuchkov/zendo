@@ -227,9 +227,15 @@ impl Services {
             .map(|snaps| Msg::agent(terms_io::News::Screens(snaps)))
     }
 
-    /// The facts of the terminals as they are now, as a message.
+    /// The facts of the terminals as they are now, as the answer to `TermCmd::Tell`.
     pub fn tell_terms(&mut self) -> Msg {
-        Msg::agent(terms_io::News::Terms(Box::new(self.terms.tell())))
+        Msg::agent(terms_io::News::Told(Box::new(self.terms.tell())))
+    }
+
+    /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.
+    #[cfg(test)]
+    pub(crate) fn looks_gate(&self, n: usize) -> Option<session::Gate> {
+        self.terms.looks_gate(n)
     }
 
     /// What is new in the terminals since the last call, as a message: the terminals tell it with

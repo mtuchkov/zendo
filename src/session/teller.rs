@@ -19,9 +19,15 @@ use tokio::sync::Notify;
 use std::sync::mpsc;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
+#[cfg(test)]
+use std::sync::{Mutex, PoisonError};
 
 /// The id of a terminal: a change goes to the terminal of its id, not to a later one in its slot.
 pub type Id = u64;
+
+/// The gate of the looks of a terminal: while a test holds it, no look runs.
+#[cfg(test)]
+pub type Gate = Arc<Mutex<()>>;
 
 /// The least time between two looks.
 const LOOK: Duration = Duration::from_millis(100);
@@ -80,18 +86,27 @@ pub struct Teller {
     /// The looks that ended, with their changes sent: a test counts them.
     #[cfg(test)]
     done: Arc<AtomicUsize>,
+    /// The gate of the looks: while a test holds it, no look runs, and the next one waits.
+    #[cfg(test)]
+    gate: Gate,
 }
 
 impl Teller {
     pub fn new((shell, started): (bool, Instant), tell: Tell, hooks: Option<Hooks>, pid: Option<u32>, wants: Arc<AtomicBool>) -> Teller {
         let hooks = hooks.map(|hooks| (Stamp::default(), hooks));
-        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None), #[cfg(test)] done: Arc::default() }
+        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None), #[cfg(test)] done: Arc::default(), #[cfg(test)] gate: Arc::default() }
     }
 
     /// The count of the looks that ended, with their changes sent.
     #[cfg(test)]
     pub fn looks(&self) -> Arc<AtomicUsize> {
         Arc::clone(&self.done)
+    }
+
+    /// The gate of the looks, for a test that holds them.
+    #[cfg(test)]
+    pub fn gate(&self) -> Gate {
+        Arc::clone(&self.gate)
     }
 
     /// The program printed at `at`.
@@ -107,6 +122,10 @@ impl Teller {
 
     /// A look at `now`, when `LOOK` passed since the last one: the changes go to the loop.
     pub fn look(&mut self, file: &OwnedFd, screen: &Shared, now: Instant) {
+        #[cfg(test)]
+        let gate = self.gate();
+        #[cfg(test)]
+        let _held = gate.lock().unwrap_or_else(PoisonError::into_inner);
         if self.looked.is_some_and(|at| now.saturating_duration_since(at) < LOOK) {
             return;
         }

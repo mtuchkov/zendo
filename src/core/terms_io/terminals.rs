@@ -236,7 +236,6 @@ impl Terminals {
     /// The service told what is new: the facts of each slot. A screen stays until its next
     /// snapshot; the screen of a program that ended goes.
     pub(in crate::core::terms_io) fn news(&mut self, news: News) {
-        self.told = self.told.map(|_| true);
         for (n, fact) in news.facts.into_iter().enumerate().take(SLOTS) {
             let screen = self.slots[n].take().and_then(|slot| slot.screen);
             self.slots[n] = fact.map(|fact| Slot { fact, screen });

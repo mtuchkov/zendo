@@ -143,3 +143,41 @@ fn a_program_that_did_not_start_goes_up_with_its_error() {
     let error = "No such file or directory".to_string();
     assert_eq!(outs, [Out::Said(Said::Failed { n, error })]);
 }
+
+// TERM-18, SESSIONS-6, COMP-6, TICKET-1 (issue #233): with a terminal that runs, the quit asks
+// the service for the facts of this moment and waits for that answer. News that the threads of
+// the terminals told on their own can come before the answer: it does not answer the ask.
+#[test]
+fn only_the_answer_to_the_ask_lets_the_quit_decide() {
+    let now = Instant::now();
+    let mut t = Terminals::default();
+    let open = Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    update(&mut t, open, now);
+    let check = |t: &mut Terminals| update(t, Msg::CheckQuit, now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(false)), Out::Cmd(TermCmd::Tell)],
+        "the quit asks once"
+    );
+    update(&mut t, Msg::News(News::Terms(Box::default())), now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(false))],
+        "the news of a look is no answer, and the quit does not ask again"
+    );
+    update(&mut t, Msg::News(News::Told(Box::default())), now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(true))],
+        "the answer came"
+    );
+    update(&mut t, Msg::QuitDecided, now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(false)), Out::Cmd(TermCmd::Tell)],
+        "the next quit asks again"
+    );
+}

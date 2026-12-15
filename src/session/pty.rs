@@ -71,6 +71,9 @@ pub struct Cli {
     /// The looks of the thread of the looks that ended: a test counts them.
     #[cfg(test)]
     looks: Arc<AtomicUsize>,
+    /// The gate of the looks of the thread of the looks: a test holds it.
+    #[cfg(test)]
+    gate: super::teller::Gate,
 }
 
 fn pty_size((rows, cols): (u16, u16)) -> PtySize {
@@ -139,9 +142,9 @@ impl Cli {
         let state_file = hooks.as_ref().map(|hooks| hooks.state.clone());
         let teller = Teller::new((state_file.is_none(), started), tell, hooks, pid, Arc::clone(&wants));
         #[cfg(test)]
-        let looks = teller.looks();
+        let (looks, gate) = (teller.looks(), teller.gate());
         let threads = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)), (child, teller))?;
-        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched, #[cfg(test)] looks })
+        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched, #[cfg(test)] looks, #[cfg(test)] gate })
     }
 
     /// The terminal among the ones that ran.
@@ -161,6 +164,14 @@ impl Cli {
 
     pub fn pid(&self) -> Option<u32> {
         self.pid
+    }
+
+    /// Whether a shell runs a command now, from a look at its terminal at this moment: the
+    /// foreground process group of the terminal is not the shell. None for the program of an
+    /// agent session (TERM-18).
+    pub fn busy_now(&self) -> Option<bool> {
+        let shell = self.state_file.is_none();
+        shell.then(|| self.master.process_group_leader().zip(self.pid).is_some_and(|(group, pid)| i64::from(group) != i64::from(pid)))
     }
 
     /// Run `f` with the recorder of the results of the commands.
@@ -256,6 +267,12 @@ impl Cli {
     #[cfg(test)]
     pub(super) fn looks(&self) -> usize {
         self.looks.load(Ordering::SeqCst)
+    }
+
+    /// The gate of the looks at the terminal: while a test holds it, no look runs.
+    #[cfg(test)]
+    pub(super) fn gate(&self) -> super::teller::Gate {
+        Arc::clone(&self.gate)
     }
 }
 
