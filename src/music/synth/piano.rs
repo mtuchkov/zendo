@@ -1,7 +1,7 @@
 //! The tonal voices of the synth (ADR 0006, LOFI-5): the old electric piano, the soft bass, and the
 //! bell of the chime (LOFI-13).
 
-use super::dsp::{cents, mtof, samples, sine, triangle, Env, Osc, Rng, Svf, Voice, FLOOR, Q_SOFT};
+use super::dsp::{Env, FLOOR, Osc, Q_SOFT, Rng, Svf, Voice, cents, mtof, samples, sine, triangle};
 
 /// The filter of the piano moves to a new frequency every so many samples.
 const RETUNE: u32 = 16;
@@ -67,7 +67,8 @@ impl Voice for Piano {
             return 0.0;
         }
         self.close_filter();
-        let x = triangle(self.tri.step()) + sine(self.sine.step()) + 0.12 * sine(self.octave.step());
+        let x =
+            triangle(self.tri.step()) + sine(self.sine.step()) + 0.12 * sine(self.octave.step());
         self.filter.tick(x).low * e
     }
 
@@ -132,7 +133,11 @@ impl Chime {
         let f = mtof(f32::from(note));
         self.base = Osc::new(f, rate);
         self.partial = Osc::new(2.76 * f, rate);
-        let ramps = [(CHIME, samples(0.005, rate)), (CHIME, 1), (FLOOR, samples(1.8, rate))];
+        let ramps = [
+            (CHIME, samples(0.005, rate)),
+            (CHIME, 1),
+            (FLOOR, samples(1.8, rate)),
+        ];
         self.env.start(wait, ramps);
     }
 }

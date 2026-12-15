@@ -3,7 +3,7 @@
 //! and no other plucked melody (LOFI-6).
 
 use super::drums::{Hit, Kick, Vinyl};
-use super::dsp::{samples, Pool, Rng};
+use super::dsp::{Pool, Rng, samples};
 use super::piano::{Bass, Chime, Piano};
 use super::room::Room;
 use std::f32::consts::TAU;
@@ -22,10 +22,22 @@ pub(crate) struct Chord {
 
 /// One chord per bar, in a loop: Fmaj9, Em9, Dm9, Cmaj9.
 pub(crate) const CHORDS: [Chord; 4] = [
-    Chord { bass: 41, keys: [53, 57, 60, 64, 67] },
-    Chord { bass: 40, keys: [52, 55, 59, 62, 66] },
-    Chord { bass: 38, keys: [50, 53, 57, 60, 64] },
-    Chord { bass: 36, keys: [48, 52, 55, 59, 62] },
+    Chord {
+        bass: 41,
+        keys: [53, 57, 60, 64, 67],
+    },
+    Chord {
+        bass: 40,
+        keys: [52, 55, 59, 62, 66],
+    },
+    Chord {
+        bass: 38,
+        keys: [50, 53, 57, 60, 64],
+    },
+    Chord {
+        bass: 36,
+        keys: [48, 52, 55, 59, 62],
+    },
 ];
 
 /// The chord of a bar.
@@ -107,7 +119,11 @@ impl Band {
 
     /// Play the notes of the sixteenth `beat`; odd sixteenths swing.
     pub(crate) fn play(&mut self, beat: &Beat, rng: &mut Rng) {
-        let swing = if beat.step % 2 == 1 { samples(SWING * STEP, self.rate) } else { 0 };
+        let swing = if beat.step % 2 == 1 {
+            samples(SWING * STEP, self.rate)
+        } else {
+            0
+        };
         self.keys(beat, swing, rng);
         self.bass_line(beat, swing, rng);
         self.drums(beat, swing, rng);

@@ -375,16 +375,6 @@ src/main_args.rs
 src/main_tests.rs
 src/mcp/mod.rs
 src/mcp/mod_tests.rs
-src/music/output.rs
-src/music/synth.rs
-src/music/synth/band.rs
-src/music/synth/drums.rs
-src/music/synth/dsp.rs
-src/music/synth/master.rs
-src/music/synth/piano.rs
-src/music/synth/room.rs
-src/music/synth_tests.rs
-src/music/tell.rs
 src/procs/linux.rs
 src/procs/linux_tests.rs
 src/procs/macos.rs
