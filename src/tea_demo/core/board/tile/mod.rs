@@ -105,7 +105,12 @@ fn nudge(tile: Rect, click: Position, field: Rect) -> Option<Rect> {
     [up, right, down, left]
         .into_iter()
         .filter_map(|(nx, ny)| {
-            let moved = Rect::new(u16::try_from(nx).ok()?, u16::try_from(ny).ok()?, tile.width, tile.height);
+            let moved = Rect::new(
+                u16::try_from(nx).ok()?,
+                u16::try_from(ny).ok()?,
+                tile.width,
+                tile.height,
+            );
             (field.intersection(moved) == moved).then_some((moved, (nx - x).abs() + (ny - y).abs()))
         })
         .min_by_key(|&(_, shift)| shift)

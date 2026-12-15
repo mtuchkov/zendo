@@ -21,14 +21,24 @@ use crate::tea_demo::core::{board, conflict_dialog};
 pub fn view(model: &Model) -> Ui<Msg> {
     let mut ui = Ui::new(Rect::from((Position::ORIGIN, model.size)));
     match layout(model) {
-        Layout::TooSmall { needed, notice, .. } => draw_notice(model.size, needed, notice, &mut ui.buffer),
-        Layout::Fits { board: areas, status, overlays } => {
+        Layout::TooSmall { needed, notice, .. } => {
+            draw_notice(model.size, needed, notice, &mut ui.buffer)
+        }
+        Layout::Fits {
+            board: areas,
+            status,
+            overlays,
+        } => {
             ui.child(Msg::Board, |ui| board::view(&model.board, &areas, ui));
-            ui.child(Msg::Status, |ui| status_bar::view(&model.status, &status_line(model), status, ui));
+            ui.child(Msg::Status, |ui| {
+                status_bar::view(&model.status, &status_line(model), status, ui)
+            });
             for (layer, overlay) in overlays.iter().zip(&model.overlays) {
                 match (layer, overlay) {
                     (Layer::Conflict(areas), Overlay::Conflict(dialog)) => {
-                        ui.child(Msg::Dialog, |ui| conflict_dialog::view(dialog, areas, &dialog_labels(model), ui));
+                        ui.child(Msg::Dialog, |ui| {
+                            conflict_dialog::view(dialog, areas, &dialog_labels(model), ui)
+                        });
                     }
                 }
             }
@@ -73,7 +83,10 @@ fn dialog_labels(model: &Model) -> conflict_dialog::Labels<'_> {
 fn draw_notice(size: Size, needed: Size, area: Rect, buffer: &mut Buffer) {
     let text = vec![
         Line::from("screen is too small".bold()),
-        Line::from(format!("{} × {} now, the demo needs {} × {}", size.width, size.height, needed.width, needed.height)),
+        Line::from(format!(
+            "{} × {} now, the demo needs {} × {}",
+            size.width, size.height, needed.width, needed.height
+        )),
     ];
     Paragraph::new(text).centered().render(area, buffer);
 }
