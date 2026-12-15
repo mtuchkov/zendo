@@ -244,8 +244,7 @@ fn name_of(command: &Cmd) -> String {
         // The commands of the work keep the names that they had before the docs group: `Diff`,
         // `DeltaText`, and `Read` for the text of a base.
         Cmd::Docs(docs::Cmd::Work(inner)) => write!(name, "{inner:?}"),
-        // The commands of the editor keep the names that they had before the docs group: `Spare`
-        // and `Annotation`.
+        // The command of the editor keeps the name that it had before the docs group: `Spare`.
         Cmd::Docs(docs::Cmd::Editor(inner)) => write!(name, "{inner:?}"),
         // The commands of the file tree keep the names that they had before the docs group:
         // `ScanTree` and `LoadStructure`.

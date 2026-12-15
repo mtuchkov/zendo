@@ -482,13 +482,6 @@ fn the_commands_of_the_editor_keep_their_names() {
         matches!(&spare[..], [Msg::Status(status::Msg::CommandFailed { command, .. })] if command == "Spare"),
         "{spare:?}"
     );
-    assert_eq!(
-        name_of(&Cmd::docs(EditorCmd::Annotation {
-            path: "/r/a.rs".into(),
-            click: 7
-        })),
-        "Annotation"
-    );
 }
 
 // COMMAND-2, FAIL-1, COMP-6, TICKET-1: the commands of the find panel keep the names that they had

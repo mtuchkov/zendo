@@ -207,12 +207,10 @@ fn find(ask: core_find::Cmd, context: &Context) -> Vec<Msg> {
 }
 
 /// A command of the editor: the room for the text of a save, made off the loop, comes back in the
-/// news of the docs group (BUDGET-1); the message of an annotation has no source yet (DOC-23).
+/// news of the docs group (BUDGET-1).
 fn editor(ask: core_editor::Cmd) -> Vec<Msg> {
-    match ask {
-        core_editor::Cmd::Spare { bytes } => vec![Msg::docs(core_editor::News::Spare(shared::spare(bytes)))],
-        core_editor::Cmd::Annotation { .. } => Vec::new(),
-    }
+    let core_editor::Cmd::Spare { bytes } = ask;
+    vec![Msg::docs(core_editor::News::Spare(shared::spare(bytes)))]
 }
 
 /// A command of a child of the agent group, for the one function of its owner, which answers with

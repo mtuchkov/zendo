@@ -1509,7 +1509,7 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
 fn the_room_for_a_save_answers_through_the_docs_group() {
     // BUDGET-1, COMP-6: the room for the text of the next save comes back in the news of the docs
     // group for the editor, which the group gives to it; the runtime does not know where the
-    // editor is. The message of an annotation has no source yet, and no answer (DOC-23).
+    // editor is.
     use crate::core::editor::{Cmd as EditorCmd, News};
     let answer = perform(
         Cmd::docs(EditorCmd::Spare { bytes: 64 }),
@@ -1519,12 +1519,4 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
         matches!(&answer[..], [Msg::Docs(docs::News::Editor(News::Spare(room)))] if room.capacity() >= 64),
         "{answer:?}"
     );
-    let click = perform(
-        Cmd::docs(EditorCmd::Annotation {
-            path: "/r/a.rs".into(),
-            click: 7,
-        }),
-        &Context::default(),
-    );
-    assert!(click.is_empty(), "{click:?}");
 }

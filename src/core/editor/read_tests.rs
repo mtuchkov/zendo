@@ -60,16 +60,15 @@ fn annotated() -> Writer {
     w
 }
 
-// DOC-22, DOC-23, COMP-6: a click on an annotation asks its source to take the message of the
-// annotation, and tells that it was on an annotation, so that the cursor does not go into it; a
-// reserved place with no content yet gives no message, and a click on text tells nothing.
+// DOC-22, DOC-23: a click on an annotation tells the parent that it was on an annotation, so that
+// the cursor does not go into it, with the message of the annotation; a reserved place with no
+// content yet gives no message, and a click on text tells nothing.
 #[test]
 fn a_click_on_an_annotation_asks_for_its_message() {
     let mut w = annotated();
     let rows = w.document().expect("a document").geometry().rows.clone();
-    let annotation = Out::Do(editor::Cmd::Annotation { path: "/r/a.rs".into(), click: 7 });
-    assert_eq!(update(&mut w, Msg::Click(rows[1] - 1)), [annotation, Out::OnAnnotation], "the author row of line 1");
-    assert_eq!(update(&mut w, Msg::Click(rows[2] - 1)), [Out::OnAnnotation], "the reserved place");
+    assert_eq!(update(&mut w, Msg::Click(rows[1] - 1)), [Out::OnAnnotation { click: Some(7) }], "the author row of line 1");
+    assert_eq!(update(&mut w, Msg::Click(rows[2] - 1)), [Out::OnAnnotation { click: None }], "the reserved place");
     assert_eq!(update(&mut w, Msg::Click(rows[1])), [], "the text of line 1");
     assert_eq!(update(&mut Writer::default(), Msg::Click(0)), [], "no document");
 }

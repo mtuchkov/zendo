@@ -438,9 +438,9 @@ fn the_news_of_the_work_go_to_the_work() {
     assert_eq!(d.work().diffed(Path::new("/r/a.md")), Some(&diffed));
 }
 
-// COMP-6, BUDGET-1, DOC-23: what the editor asks the runtime for goes up as a command of the
-// group, the room of a first save and the message of an annotation alike, and what the runtime
-// tells the editor comes to the group as its news, which the group gives to the editor.
+// COMP-6, BUDGET-1, DOC-23: what the editor asks the runtime for, the room of a first save, goes up
+// as a command of the group, and what the runtime tells the editor comes to the group as its news,
+// which the group gives to the editor; the message of a click on an annotation goes up to the root.
 #[test]
 fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     use crate::core::editor::{Cmd as EditorCmd, Msg as EditorMsg, News as EditorNews};
@@ -460,8 +460,8 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     assert!(d.update(Msg::News(News::Editor(EditorNews::Annotated(Box::new(answer)))), news_at(at)).is_empty());
     let author = d.writer().document().expect("a document").geometry().rows[1] - 1;
     let clicked = d.update(Msg::Reader(read::Msg::Click(author)), testing::now());
-    let on = editor::Out::OnAnnotation;
-    assert!(matches!(&clicked[..], [Out::Do(super::Cmd::Editor(EditorCmd::Annotation { click: 7, .. })), Out::Editor(out)] if *out == on), "{clicked:?}");
+    let on = editor::Out::OnAnnotation { click: Some(7) };
+    assert!(matches!(&clicked[..], [Out::Editor(out)] if *out == on), "{clicked:?}");
 }
 
 // COMP-6, FIND-36, FIND-3, TEXT-3: what the find panel asks the runtime for goes up as a command of

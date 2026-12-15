@@ -28,7 +28,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::Editor(editor::Out::History { .. } | editor::Out::SaveText(_)) => {}
         // A move by words counts as work where the read keys move (`read::move_word`), and a click
         // keeps the cursor out of an annotation where the click is (`read::click_annotation`).
-        docs::Out::Editor(editor::Out::Steps(_) | editor::Out::OnAnnotation) => {}
+        docs::Out::Editor(editor::Out::Steps(_) | editor::Out::OnAnnotation { .. }) => {}
         docs::Out::Find(out) => super::find::find_said(app, cmds, out),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
         docs::Out::Work(out) => work::work_said(app, cmds, out),
