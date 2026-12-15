@@ -138,7 +138,18 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
     );
 }
 
-// CLAUDE-53, CLAUDE-22, CLAUDE-16: the answers of the runtime come back as the news of the pane:
+/// A click on the image chip of a message in the chat of slot 1.
+fn image_click(at: Instant) -> Msg {
+    Msg::Window {
+        session: 1,
+        msg: window::Msg::ClickMessage {
+            content: "@/repo/a.png".into(),
+            at,
+        },
+    }
+}
+
+// CLAUDE-53, CLAUDE-52, CLAUDE-22, CLAUDE-16: the answers of the runtime come back as the news of the pane:
 // the text of a chip goes into the window of its slot, an open in the program of the system
 // says so in the status bar, and the files of the repository and of a paste go up to the root,
 // which adds the templates and the input that waited.
@@ -146,22 +157,8 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
 fn the_answers_of_the_runtime_go_to_the_input_or_up() {
     let mut p = ChatPane::default();
     let at = Instant::now();
-    let click = Msg::Window {
-        session: 1,
-        msg: window::Msg::ClickMessage {
-            content: "@/repo/a.png".into(),
-            at,
-        },
-    };
-    let click_again = Msg::Window {
-        session: 1,
-        msg: window::Msg::ClickMessage {
-            content: "@/repo/a.png".into(),
-            at,
-        },
-    };
-    p.update(click);
-    let asked = p.update(click_again);
+    p.update(image_click(at));
+    let asked = p.update(image_click(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &asked[..] else {
         panic!("the chip asks for its file: {asked:?}")
     };
@@ -183,6 +180,21 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
         session: 1,
         msg: window::Msg::Close,
     });
+    p.update(image_click(at));
+    let again = p.update(image_click(at));
+    let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &again[..] else {
+        panic!("the chip asks for its file again: {again:?}")
+    };
+    let outside = p.update(Msg::News(News::ChipOpened {
+        session: 1,
+        ticket: *ticket,
+        label: label.clone(),
+        opened: Opened::Outside,
+    }));
+    assert!(
+        matches!(&outside[..], [Out::Flash(text)] if text.contains("opens in the program of the system")),
+        "{outside:?}"
+    );
     let files = vec![PathBuf::from("a.md")];
     let listed = p.update(Msg::News(News::FilesListed {
         session: 4,

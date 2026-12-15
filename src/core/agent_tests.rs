@@ -2,20 +2,34 @@
 //! gives another stay in the group.
 use super::{Agent, Msg, Out};
 use crate::agent::Attachment;
-use crate::core::{app, hold, images, jobs, transcript};
-use std::time::{Duration, Instant};
-use crate::{agent, testing};
 use crate::core::app::{ChatMsg, ComposerMsg, LinkMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
+use crate::core::{app, hold, images, jobs, transcript};
+use crate::{agent, testing};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 // COMP-7, CLAUDE-37, CLAUDE-38: the name of a pasted image goes from the link to the chip of the
 // chat input, with no message to the root.
 #[test]
 fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     let (mut g, path) = (Agent::default(), PathBuf::from("/tmp/a.png"));
-    g.chat.update(ChatMsg::Input { session: 0, msg: ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(path.clone())), at_end: false } });
-    let out = g.update(Msg::Link(LinkMsg::Images(images::Msg::Answer { path, answer: "red car".into() })), Instant::now());
+    g.chat.update(ChatMsg::Input {
+        session: 0,
+        msg: ComposerMsg::AddChip {
+            base: "Image #1".into(),
+            context: None,
+            attach: Some(Attachment::Image(path.clone())),
+            at_end: false,
+        },
+    });
+    let out = g.update(
+        Msg::Link(LinkMsg::Images(images::Msg::Answer {
+            path,
+            answer: "red car".into(),
+        })),
+        Instant::now(),
+    );
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
 }
@@ -28,35 +42,118 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     let (mut g, t0) = (Agent::default(), Instant::now());
     let key = app::session_key(0);
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
-    let out = g.update(Msg::Transcript(transcript::Msg::TurnEnd { key: key.clone(), stop: "end_turn".into(), held: true, now: app::At { instant: t0, local: chrono::Local::now() } }), t0);
-    assert!(matches!(&out[..], [Out::Reload, Out::StartCli { n: 0, stopped: false }]), "{out:?}");
+    let out = g.update(
+        Msg::Transcript(transcript::Msg::TurnEnd {
+            key: key.clone(),
+            stop: "end_turn".into(),
+            held: true,
+            now: app::At {
+                instant: t0,
+                local: chrono::Local::now(),
+            },
+        }),
+        t0,
+    );
+    assert!(
+        matches!(
+            &out[..],
+            [
+                Out::Reload,
+                Out::StartCli {
+                    n: 0,
+                    stopped: false
+                }
+            ]
+        ),
+        "{out:?}"
+    );
     assert!(g.hold.is_none());
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     hold::update(&mut g.hold, hold::Msg::Again(t0));
-    transcript::update(&mut g.threads, transcript::Msg::Send { key: key.clone(), out: Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: t0 });
+    transcript::update(
+        &mut g.threads,
+        transcript::Msg::Send {
+            key: key.clone(),
+            out: Outgoing {
+                question: "q".into(),
+                text: String::new(),
+                attach: Vec::new(),
+                reads: Vec::new(),
+                sent: None,
+                command: false,
+                n: 1,
+                fresh: false,
+            },
+            known: None,
+            now: t0,
+        },
+    );
     let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + Duration::from_secs(6))), t0);
-    assert!(matches!(&out[..], [Out::StartCli { n: 0, stopped: true }, Out::Flash(_)]), "{out:?}");
-    assert!(g.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.dropped));
+    assert!(
+        matches!(
+            &out[..],
+            [
+                Out::StartCli {
+                    n: 0,
+                    stopped: true
+                },
+                Out::Flash(_)
+            ]
+        ),
+        "{out:?}"
+    );
+    assert!(
+        g.threads
+            .get(&key)
+            .is_some_and(|t| t.busy.is_none() && t.dropped)
+    );
 }
 
 /// A group whose agent runs.
 fn running() -> Agent {
     let mut g = Agent::default();
-    let start = LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: Instant::now() };
+    let start = LinkMsg::Start {
+        command: "agent".into(),
+        env: Default::default(),
+        root: "/r".into(),
+        log: "/r/log".into(),
+        now: Instant::now(),
+    };
     g.update(Msg::Link(start), Instant::now());
     g
 }
 
 /// The commands for the agent among the outs of the group.
 fn agent_commands(outs: Vec<Out>) -> Vec<agent::Cmd> {
-    outs.into_iter().filter_map(|o| if let Out::LinkAsk(app::Cmd::Agent(c)) = o { Some(c) } else { None }).collect()
+    outs.into_iter()
+        .filter_map(|o| {
+            if let Out::LinkAsk(app::Cmd::Agent(c)) = o {
+                Some(c)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// A question of the agent, or of the board, with `request`, in the thread of session 0.
 fn asked(g: &mut Agent, request: u64) {
-    let q = agent::Question { field: "f".into(), text: "which".into(), choices: vec![("1".into(), "one".into())], many: false, other: None };
+    let q = agent::Question {
+        field: "f".into(),
+        text: "which".into(),
+        choices: vec![("1".into(), "one".into())],
+        many: false,
+        other: None,
+    };
     let item = app::Item::Question(Box::new(app::Ask::new(request, vec![q])));
-    g.update(Msg::Transcript(transcript::Msg::Item { key: app::session_key(0), item, now: Instant::now() }), Instant::now());
+    g.update(
+        Msg::Transcript(transcript::Msg::Item {
+            key: app::session_key(0),
+            item,
+            now: Instant::now(),
+        }),
+        Instant::now(),
+    );
 }
 
 // COMP-7, ACT-4, BOARD-10: the answer to a question of the board goes to the board alone; the
@@ -64,11 +161,28 @@ fn asked(g: &mut Agent, request: u64) {
 #[test]
 fn an_answer_goes_to_the_board_or_to_the_agent() {
     let mut g = running();
-    let answer = |g: &mut Agent| g.update(Msg::Transcript(transcript::Msg::Choose { key: app::session_key(0), choice: transcript::Choice::Answer(String::new()) }), Instant::now());
+    let answer = |g: &mut Agent| {
+        g.update(
+            Msg::Transcript(transcript::Msg::Choose {
+                key: app::session_key(0),
+                choice: transcript::Choice::Answer(String::new()),
+            }),
+            Instant::now(),
+        )
+    };
     asked(&mut g, BOARD_REQUEST + 1);
-    assert!(agent_commands(answer(&mut g)).is_empty(), "the board took it");
+    assert!(
+        agent_commands(answer(&mut g)).is_empty(),
+        "the board took it"
+    );
     asked(&mut g, 7);
-    assert!(matches!(&agent_commands(answer(&mut g))[..], [agent::Cmd::Reply { request: 7, picks: Some(_) }]));
+    assert!(matches!(
+        &agent_commands(answer(&mut g))[..],
+        [agent::Cmd::Reply {
+            request: 7,
+            picks: Some(_)
+        }]
+    ));
 }
 
 // COMP-7, HANDOFF-4, NAMES-12, CLAUDE-37: the hold stops the turn through the link; the name model
@@ -79,11 +193,26 @@ fn the_group_asks_the_agent_in_order() {
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
     assert!(matches!(&sent[..], [agent::Cmd::Cancel { key }] if *key == app::session_key(0)));
-    let images = LinkMsg::Ready { name: "claude".into(), images: true, fork: true };
+    let images = LinkMsg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork: true,
+    };
     let mut sent = agent_commands(g.update(Msg::Link(images), t0));
-    sent.extend(agent_commands(g.update(Msg::Link(LinkMsg::NameModel(Some("light".into()))), t0)));
-    sent.extend(agent_commands(g.update(Msg::Link(LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0)));
-    assert!(matches!(&sent[..], [agent::Cmd::Model { model, .. }, agent::Cmd::Prompt { .. }] if model == "light"));
+    sent.extend(agent_commands(
+        g.update(Msg::Link(LinkMsg::NameModel(Some("light".into()))), t0),
+    ));
+    sent.extend(agent_commands(g.update(
+        Msg::Link(LinkMsg::Images(images::Msg::Pasted {
+            path: "/tmp/a.png".into(),
+            api: false,
+            sessions: true,
+        })),
+        t0,
+    )));
+    assert!(
+        matches!(&sent[..], [agent::Cmd::Model { model, .. }, agent::Cmd::Prompt { .. }] if model == "light")
+    );
 }
 
 // COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root
@@ -91,12 +220,23 @@ fn the_group_asks_the_agent_in_order() {
 #[test]
 fn a_job_that_ended_forgets_its_session() {
     let mut g = running();
-    let job = RecapJob { rel: "a.md".into(), ..Default::default() };
+    let job = RecapJob {
+        rel: "a.md".into(),
+        ..Default::default()
+    };
     g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), Instant::now());
-    let out = g.update(Msg::Jobs(jobs::Msg::Ended("(recap) a.md".into())), Instant::now());
+    let out = g.update(
+        Msg::Jobs(jobs::Msg::Ended("(recap) a.md".into())),
+        Instant::now(),
+    );
     let ended = |o: &Out| matches!(o, Out::Jobs(jobs::Out::Ended { .. }));
-    assert!(matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)), "{out:?}");
-    assert!(matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md"));
+    assert!(
+        matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)),
+        "{out:?}"
+    );
+    assert!(
+        matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
+    );
 }
 
 // COMP-3, COMP-7, MODEL-7: the group lays in the transcript the rows that the view asks for, and
@@ -107,21 +247,53 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     // Wide chars: the count has fewer rows than the guess by bytes, so a round that lays the
     // window lets in items above it that the round did not lay.
     let text = "字".repeat(300);
-    (0..30).for_each(|_| g.threads_mut().entry_in_test("a").push(app::Item::Agent(text.clone()), now));
-    g.update(Msg::Transcript(transcript::Msg::Budget { key: "a".into(), bytes: 0 }), now);
-    g.update(Msg::Transcript(transcript::Msg::Fit { key: "a".into(), width: 40 }), now);
+    (0..30).for_each(|_| {
+        g.threads_mut()
+            .entry_in_test("a")
+            .push(app::Item::Agent(text.clone()), now)
+    });
+    g.update(
+        Msg::Transcript(transcript::Msg::Budget {
+            key: "a".into(),
+            bytes: 0,
+        }),
+        now,
+    );
+    g.update(
+        Msg::Transcript(transcript::Msg::Fit {
+            key: "a".into(),
+            width: 40,
+        }),
+        now,
+    );
     let moves = |g: &Agent| g.threads().get("a").map(|t| t.laid().moves());
     let before = moves(&g);
-    let fit = ViewMsg::Fit { key: "a".into(), width: 40, height: 20, hold: false, now: testing::now() };
+    let fit = ViewMsg::Fit {
+        key: "a".into(),
+        width: 40,
+        height: 20,
+        hold: false,
+        now: testing::now(),
+    };
     let out = g.update(Msg::View(fit), now);
     assert!(out.is_empty(), "{out:?}");
     assert_ne!(moves(&g), before, "the rows of the view are laid");
     // The view got `Settled` after each round and laid its window to the end: the same fit again
     // lays nothing.
     let laid = moves(&g);
-    let fit = ViewMsg::Fit { key: "a".into(), width: 40, height: 20, hold: false, now: testing::now() };
+    let fit = ViewMsg::Fit {
+        key: "a".into(),
+        width: 40,
+        height: 20,
+        hold: false,
+        now: testing::now(),
+    };
     g.update(Msg::View(fit), now);
-    assert_eq!(moves(&g), laid, "the rounds of the first fit were all answered");
+    assert_eq!(
+        moves(&g),
+        laid,
+        "the rounds of the first fit were all answered"
+    );
 }
 
 // COMP-7, FORK-10, ASK-1: an edit of a fork inside its worktree goes from the side chats to the
@@ -130,9 +302,66 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
 fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
     use crate::core::side_chats::{ForkEdit, Msg as Sides, Told};
     let mut g = running();
-    let choice = |id: &str, always| agent::Choice { id: id.into(), name: id.into(), allow: true, always };
-    let edit = ForkEdit { key: "(fork 0-1)".into(), request: 4, title: "Edit".into(), choices: vec![choice("always", true), choice("once", false)], tree: "/r/.worktrees/0-1".into(), paths: Vec::new(), blind: false };
-    let out = g.update(Msg::Sides(Sides::Told(Told::Edit { edit: Box::new(edit), outside: false })), Instant::now());
+    let choice = |id: &str, always| agent::Choice {
+        id: id.into(),
+        name: id.into(),
+        allow: true,
+        always,
+    };
+    let edit = ForkEdit {
+        key: "(fork 0-1)".into(),
+        request: 4,
+        title: "Edit".into(),
+        choices: vec![choice("always", true), choice("once", false)],
+        tree: "/r/.worktrees/0-1".into(),
+        paths: Vec::new(),
+        blind: false,
+    };
+    let out = g.update(
+        Msg::Sides(Sides::Told(Told::Edit {
+            edit: Box::new(edit),
+            outside: false,
+        })),
+        Instant::now(),
+    );
     assert!(!out.iter().any(|o| matches!(o, Out::Sides(_))), "{out:?}");
-    assert!(matches!(&agent_commands(out)[..], [agent::Cmd::Answer { request: 4, option: Some(o) }] if o == "once"));
+    assert!(
+        matches!(&agent_commands(out)[..], [agent::Cmd::Answer { request: 4, option: Some(o) }] if o == "once")
+    );
+}
+
+// COMP-7, CLAUDE-52: the line of the chip window of an input, that its file opens in the program
+// of the system, goes from the chat input up to the root as a line of the group, as it is.
+#[test]
+fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
+    use crate::core::chat_input::{Cmd as ChatCmd, News, window};
+    use crate::docs::disk::Opened;
+    let (mut g, at) = (Agent::default(), Instant::now());
+    let click = || Msg::Window {
+        session: 0,
+        msg: window::Msg::ClickMessage {
+            content: "@/repo/a.png".into(),
+            at,
+        },
+    };
+    g.update(click(), at);
+    let asked = g.update(click(), at);
+    let Some(Out::Ask(super::Cmd::ChatInput(ChatCmd::OpenChip { ticket, label, .. }))) =
+        asked.into_iter().next()
+    else {
+        panic!("the chip asks for its file")
+    };
+    let out = g.update(
+        Msg::from(News::ChipOpened {
+            session: 0,
+            ticket,
+            label,
+            opened: Opened::Outside,
+        }),
+        at,
+    );
+    assert!(
+        matches!(&out[..], [Out::ChipFlash(text)] if text.contains("opens in the program of the system")),
+        "{out:?}"
+    );
 }

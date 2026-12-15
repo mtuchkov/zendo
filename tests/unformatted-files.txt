@@ -53,7 +53,6 @@ src/board/watch.rs
 src/board/watch_tests.rs
 src/core/agent.rs
 src/core/agent/view.rs
-src/core/agent_tests.rs
 src/core/app/after.rs
 src/core/app/after_tests.rs
 src/core/app/board_deliver_tests.rs
