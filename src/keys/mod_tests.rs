@@ -7,25 +7,32 @@ fn ev(code: KeyCode, m: KeyModifiers) -> KeyEvent {
 #[test]
 fn keys_parse_and_match_events() {
     let k = Keymap::defaults();
-    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('J'), KeyModifiers::SHIFT)), Some("select_down"));
-    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('J'), KeyModifiers::NONE)), Some("select_down"));
-    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Down, KeyModifiers::SHIFT)), Some("select_down"));
-    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('+'), KeyModifiers::SHIFT)), Some("add_to_chat"));
-    // ctrl-b is bold in write; ctrl-shift-b is the tree in both modes.
-    assert_eq!(k.action(Pane::Write, &ev(KeyCode::Char('b'), KeyModifiers::CONTROL)), Some("bold"));
-    let ctrl_shift = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
-    assert_eq!(k.action(Pane::Write, &ev(KeyCode::Char('B'), ctrl_shift)), Some("toggle_tree"));
-    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('b'), ctrl_shift)), Some("toggle_tree"));
-    // ctrl-shift-hjkl select in both modes.
-    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('J'), ctrl_shift)), Some("select_down"));
-    assert_eq!(k.action(Pane::Write, &ev(KeyCode::Char('h'), ctrl_shift)), Some("select_left"));
-    assert_eq!(k.action(Pane::Write, &ev(KeyCode::Char('c'), KeyModifiers::CONTROL)), Some("copy"));
-    assert_eq!(k.action(Pane::Tree, &ev(KeyCode::Char('q'), KeyModifiers::CONTROL)), Some("quit"));
-    // ctrl-shift and an arrow selects a char, as ctrl-shift-h j k l; alt-shift and an arrow, a word.
-    assert_eq!(k.action(Pane::Write, &ev(KeyCode::Left, KeyModifiers::CONTROL | KeyModifiers::SHIFT)), Some("select_left"));
-    assert_eq!(k.action(Pane::Chat, &ev(KeyCode::Enter, KeyModifiers::ALT)), Some("send_now"));
-    assert_eq!(k.action(Pane::Chat, &ev(KeyCode::Enter, KeyModifiers::SHIFT)), Some("newline"));
-    assert_eq!(k.action(Pane::Write, &ev(KeyCode::Char('x'), KeyModifiers::NONE)), None, "a letter in write mode is text");
+    let (none, shift, ctrl, alt) = (KeyModifiers::NONE, KeyModifiers::SHIFT, KeyModifiers::CONTROL, KeyModifiers::ALT);
+    let cs = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
+    let cases = [
+        (Pane::Read, KeyCode::Char('J'), shift, Some("select_down")),
+        (Pane::Read, KeyCode::Char('J'), none, Some("select_down")),
+        (Pane::Read, KeyCode::Down, shift, Some("select_down")),
+        (Pane::Read, KeyCode::Char('+'), shift, Some("add_to_chat")),
+        // ctrl-b is bold in write; ctrl-shift-b is the tree in both modes.
+        (Pane::Write, KeyCode::Char('b'), ctrl, Some("bold")),
+        (Pane::Write, KeyCode::Char('B'), cs, Some("toggle_tree")),
+        (Pane::Read, KeyCode::Char('b'), cs, Some("toggle_tree")),
+        // ctrl-shift-hjkl select in both modes.
+        (Pane::Read, KeyCode::Char('J'), cs, Some("select_down")),
+        (Pane::Write, KeyCode::Char('h'), cs, Some("select_left")),
+        (Pane::Write, KeyCode::Char('c'), ctrl, Some("copy")),
+        (Pane::Tree, KeyCode::Char('q'), ctrl, Some("quit")),
+        // ctrl-shift and an arrow selects a char, as ctrl-shift-h j k l; alt-shift and an arrow, a word.
+        (Pane::Write, KeyCode::Left, cs, Some("select_left")),
+        (Pane::Chat, KeyCode::Enter, alt, Some("send_now")),
+        (Pane::Chat, KeyCode::Enter, shift, Some("newline")),
+        // A letter in write mode is text.
+        (Pane::Write, KeyCode::Char('x'), none, None),
+    ];
+    for (pane, code, m, want) in cases {
+        assert_eq!(k.action(pane, &ev(code, m)), want, "{pane:?} {code:?} {m:?}");
+    }
     for s in ["ctrl-b", "alt-i", "shift-down", "ctrl-shift-left", "f5", "space", "J", "+", "pageup"] {
         assert!(Key::parse(s).is_ok(), "{s}");
     }

@@ -37,10 +37,27 @@ impl Key {
 
     pub fn parse(s: &str) -> Result<Key, String> {
         let mut k = Key { code: KeyCode::Null, ctrl: false, alt: false, shift: false };
-        let mut rest = s.trim();
+        let rest = s.trim();
         if rest.is_empty() {
             return Err("an empty key".into());
         }
+        let rest = k.take_modifiers(rest);
+        k.code = match named_code(&rest.to_ascii_lowercase()) {
+            Some(code) => code,
+            None => {
+                let mut cs = rest.chars();
+                let (Some(c), None) = (cs.next(), cs.next()) else {
+                    return Err(format!("unknown key \"{s}\""));
+                };
+                k.char_code(c)
+            }
+        };
+        Ok(k)
+    }
+
+    /// Sets the modifiers that `rest` starts with (`ctrl-`, `alt-`, `shift-`), and gives the text
+    /// after them. A modifier with nothing after it is the key itself.
+    fn take_modifiers<'a>(&mut self, mut rest: &'a str) -> &'a str {
         loop {
             let lower = rest.to_ascii_lowercase();
             let (strip, flag) = if lower.starts_with("ctrl-") {
@@ -56,47 +73,27 @@ impl Key {
                 break; // "ctrl-" alone: not a modifier
             }
             match flag {
-                0 => k.ctrl = true,
-                1 => k.alt = true,
-                _ => k.shift = true,
+                0 => self.ctrl = true,
+                1 => self.alt = true,
+                _ => self.shift = true,
             }
             rest = &rest[strip..];
         }
-        k.code = match rest.to_ascii_lowercase().as_str() {
-            "enter" | "return" => KeyCode::Enter,
-            "esc" | "escape" => KeyCode::Esc,
-            "tab" => KeyCode::Tab,
-            "space" => KeyCode::Char(' '),
-            "backspace" => KeyCode::Backspace,
-            "delete" | "del" => KeyCode::Delete,
-            "up" => KeyCode::Up,
-            "down" => KeyCode::Down,
-            "left" => KeyCode::Left,
-            "right" => KeyCode::Right,
-            "home" => KeyCode::Home,
-            "end" => KeyCode::End,
-            "pageup" => KeyCode::PageUp,
-            "pagedown" => KeyCode::PageDown,
-            f if f.len() > 1 && f.starts_with('f') && f[1..].parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)) => KeyCode::F(f[1..].parse().expect("checked")),
-            _ => {
-                let mut cs = rest.chars();
-                match (cs.next(), cs.next()) {
-                    (Some(c), None) => {
-                        if k.shift && k.ctrl && c.is_ascii_alphabetic() {
-                            KeyCode::Char(c.to_ascii_lowercase())
-                        } else if k.shift && c.is_ascii_alphabetic() {
-                            k.shift = false;
-                            KeyCode::Char(c.to_ascii_uppercase())
-                        } else {
-                            k.shift = false;
-                            KeyCode::Char(if k.ctrl { c.to_ascii_lowercase() } else { c })
-                        }
-                    }
-                    _ => return Err(format!("unknown key \"{s}\"")),
-                }
-            }
-        };
-        Ok(k)
+        rest
+    }
+
+    /// The code of the one character `c`: Shift goes into the character, except with Ctrl and a
+    /// letter.
+    fn char_code(&mut self, c: char) -> KeyCode {
+        if self.shift && self.ctrl && c.is_ascii_alphabetic() {
+            KeyCode::Char(c.to_ascii_lowercase())
+        } else if self.shift && c.is_ascii_alphabetic() {
+            self.shift = false;
+            KeyCode::Char(c.to_ascii_uppercase())
+        } else {
+            self.shift = false;
+            KeyCode::Char(if self.ctrl { c.to_ascii_lowercase() } else { c })
+        }
     }
 
     /// The key as the keymap file writes it, so that `parse` gives it back: `alt-b`,
@@ -156,6 +153,28 @@ impl Key {
         }
         s + &name
     }
+}
+
+/// The code of a key with a name in the keymap file, as `enter` or `f5`, in lower case.
+fn named_code(name: &str) -> Option<KeyCode> {
+    Some(match name {
+        "enter" | "return" => KeyCode::Enter,
+        "esc" | "escape" => KeyCode::Esc,
+        "tab" => KeyCode::Tab,
+        "space" => KeyCode::Char(' '),
+        "backspace" => KeyCode::Backspace,
+        "delete" | "del" => KeyCode::Delete,
+        "up" => KeyCode::Up,
+        "down" => KeyCode::Down,
+        "left" => KeyCode::Left,
+        "right" => KeyCode::Right,
+        "home" => KeyCode::Home,
+        "end" => KeyCode::End,
+        "pageup" => KeyCode::PageUp,
+        "pagedown" => KeyCode::PageDown,
+        f if f.len() > 1 && f.starts_with('f') && f[1..].parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)) => KeyCode::F(f[1..].parse().expect("checked")),
+        _ => return None,
+    })
 }
 
 /// The character that Shift gives on a US keyboard: `]` gives `}`. Other characters stay.
