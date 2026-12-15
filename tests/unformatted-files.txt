@@ -26,13 +26,6 @@ src/atomic/lock_tests.rs
 src/atomic/update.rs
 src/atomic/update_tests.rs
 src/atomic_tests.rs
-src/bin/zendo-mock-agent/tasks.rs
-src/bin/zendo-mock-agent/turn.rs
-src/bin/zendo-mock-cli/main.rs
-src/bin/zendo-mock-lsp/main.rs
-src/bin/zendo-mock-lsp/mock.rs
-src/bin/zendo-mock-lsp/script.rs
-src/bin/zendo-mock-panic/main.rs
 src/core/agent.rs
 src/core/agent/view.rs
 src/core/app/chat.rs
@@ -219,9 +212,6 @@ src/core/transcript_cli.rs
 src/core/transcript_life.rs
 src/core/transcript_tests.rs
 src/core/transcript_tools.rs
-src/core/ui/back_button.rs
-src/core/ui/base_pick.rs
-src/core/ui/base_pick_tests.rs
 src/core/ui/caret.rs
 src/core/ui/caret_tests.rs
 src/core/ui/chat.rs

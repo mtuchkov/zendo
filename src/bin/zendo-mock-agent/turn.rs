@@ -1,11 +1,18 @@
 //! One turn of the mock agent: the scripted tasks, a blocked shell command, or an answer that
 //! proposes one line for the note.
-use super::{ContentBlock, Cx, Diff, Duration, NEXT, Ordering, PathBuf, PermissionOption, PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, Result, SessionNotification, SessionUpdate, StopReason, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind, fix_structure, model_of, move_notes, prompt_text, propose, setting_of, stream};
+use super::tasks::scripted;
+use super::{
+    ContentBlock, Cx, Diff, Duration, NEXT, Ordering, PathBuf, PermissionOption,
+    PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
+    Result, SessionNotification, SessionUpdate, StopReason, ToolCall, ToolCallContent,
+    ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind, model_of, prompt_text, propose,
+    setting_of, stream,
+};
 use agent_client_protocol::v1::schema::SessionId;
-use std::{env, fs, path, process as std_process, time as std_time};
 use std::os::unix::process as unix_process;
 use std::path::Path;
 use std::process::Stdio;
+use std::{env, fs, path, process as std_process, time as std_time};
 use tokio::time as tokio_time;
 
 pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
@@ -15,7 +22,12 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
         .lines()
         .find_map(|l| l.trim().strip_prefix("Note file: "))
         .map(|s| PathBuf::from(s.trim()));
-    let question = text.rsplit("Question:").next().unwrap_or("").trim().to_string();
+    let question = text
+        .rsplit("Question:")
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if text.starts_with('/') {
         stream(&cx, &sid, &format!("ran the command: {text}")).await?;
         return Ok(StopReason::EndTurn);
@@ -26,7 +38,10 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
         return Ok(StopReason::EndTurn);
     }
     if question == "which settings" {
-        let (model, effort) = (model_of(&sid.0).unwrap_or_else(|| "default".into()), setting_of(&sid.0, "reasoning_effort").unwrap_or_else(|| "medium".into()));
+        let (model, effort) = (
+            model_of(&sid.0).unwrap_or_else(|| "default".into()),
+            setting_of(&sid.0, "reasoning_effort").unwrap_or_else(|| "medium".into()),
+        );
         stream(&cx, &sid, &format!("model {model}, effort {effort}")).await?;
         return Ok(StopReason::EndTurn);
     }
@@ -38,7 +53,11 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
         let id = format!("read-{n}");
         cx.send_notification(SessionNotification::new(
             sid.clone(),
-            SessionUpdate::ToolCall(ToolCall::new(id, format!("Read {}", path.display())).kind(ToolKind::Read).status(ToolCallStatus::Completed)),
+            SessionUpdate::ToolCall(
+                ToolCall::new(id, format!("Read {}", path.display()))
+                    .kind(ToolKind::Read)
+                    .status(ToolCallStatus::Completed),
+            ),
         ))?;
         tokio_time::sleep(Duration::from_millis(150)).await;
     }
@@ -50,7 +69,11 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
     }
     if let Some(secs) = question.strip_prefix("background ") {
         background(&cx, &sid, n, secs).await?;
-        return if question.contains("slow") { slow(&cx, &sid, n).await } else { Ok(StopReason::EndTurn) };
+        return if question.contains("slow") {
+            slow(&cx, &sid, n).await
+        } else {
+            Ok(StopReason::EndTurn)
+        };
     }
     if question.contains("slow") {
         return slow(&cx, &sid, n).await;
@@ -63,62 +86,16 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
     propose_edit(&cx, &sid, &path, n).await
 }
 
-/// The tasks of zendo that need no note: fix the structure, metadata, a session name, move notes,
-/// a recap.
-async fn scripted(cx: &Cx, sid: &SessionId, text: &str) -> Result<Option<StopReason>> {
-    if text.contains("You are fixing the project structure file") {
-        return fix_structure(cx, sid, text).await.map(Some);
-    }
-    if text.contains("Write metadata for the markdown document") {
-        let mut out = String::new();
-        if text.contains("TITLE: <the title>") {
-            out.push_str(&format!("TITLE: Mock title of {} lines\n", text_lines(text)));
-        }
-        if text.contains("FRONT MATTER:") {
-            out.push_str("FRONT MATTER:\nstatus: draft\ndate: 2026-11-12\nlevel: what the mock agent can see\n");
-        }
-        out.push_str("END");
-        stream(cx, sid, &out).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.starts_with("Name this conversation") {
-        let light = model_of(&sid.0).as_deref() == Some("mock-light");
-        stream(cx, sid, if light { "light, stub, fake" } else { "mock, stub, fake" }).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.contains("You are moving the notes") || text.contains("You are consolidating the notes") {
-        return move_notes(cx, sid, text).await.map(Some);
-    }
-    if text.contains("that a reader will find confusing") {
-        let line = text.lines().find(|l| l.contains("| ") && l.contains("soon")).and_then(|l| l.split('|').next()).map_or("1", str::trim).to_string();
-        stream(cx, sid, &format!("SUMMARY: The mock agent read the file.\nLINE {line}: \"soon\" says no time.\nEND")).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.contains("Recap the changes of the worktree") {
-        let n = text.lines().filter(|l| l.starts_with("diff --git ") || l.starts_with("--- new file ")).count();
-        stream(cx, sid, &format!("- The worktree changes {n} file{}.", if n == 1 { "" } else { "s" })).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    if text.contains("Write a recap") {
-        let title = text.lines().find_map(|l| l.strip_prefix("# ")).unwrap_or("this note").trim().to_string();
-        let commit = text.lines().skip_while(|l| !l.starts_with("--- no changes against git HEAD")).nth(1);
-        let changed = match commit {
-            _ if text.contains("--- changes against git HEAD") => "Changes against git HEAD: one new requirement.".to_string(),
-            Some(c) => format!("Last commit: {}.", c.split_whitespace().skip(2).collect::<Vec<_>>().join(" ")),
-            None => "The file is not in git yet.".to_string(),
-        };
-        stream(cx, sid, &format!("- Decides: {title}.\n- {changed}")).await?;
-        return Ok(Some(StopReason::EndTurn));
-    }
-    Ok(None)
-}
-
 /// A slow question: one message, a tool call, and seconds of work before the end of the turn.
 async fn slow(cx: &Cx, sid: &SessionId, n: u64) -> Result<StopReason> {
     stream(cx, sid, "I start with the parser of the project. ").await?;
     cx.send_notification(SessionNotification::new(
         sid.clone(),
-        SessionUpdate::ToolCall(ToolCall::new(format!("slow-{n}"), "Read src/parser.rs").kind(ToolKind::Read).status(ToolCallStatus::InProgress)),
+        SessionUpdate::ToolCall(
+            ToolCall::new(format!("slow-{n}"), "Read src/parser.rs")
+                .kind(ToolKind::Read)
+                .status(ToolCallStatus::InProgress),
+        ),
     ))?;
     work().await;
     stream(cx, sid, "Done.").await?;
@@ -129,7 +106,9 @@ async fn slow(cx: &Cx, sid: &SessionId, n: u64) -> Result<StopReason> {
 /// test ends the turn when it lets it. The wait also ends when the folder of the file is gone or
 /// the process that started the agent ended, so that a failed test leaves no agent behind.
 async fn work() {
-    let Some(go) = env::var_os("ZENDO_MOCK_SLOW_UNTIL") else { return tokio_time::sleep(Duration::from_secs(8)).await };
+    let Some(go) = env::var_os("ZENDO_MOCK_SLOW_UNTIL") else {
+        return tokio_time::sleep(Duration::from_secs(8)).await;
+    };
     let (go, parent) = (path::PathBuf::from(go), unix_process::parent_id());
     let folder = go.parent().map(Path::to_path_buf).unwrap_or_default();
     while !go.exists() && folder.is_dir() && unix_process::parent_id() == parent {
@@ -141,10 +120,23 @@ async fn work() {
 /// its own and leaves it running, as Claude Code does with a command in the background (BG-1).
 async fn background(cx: &Cx, sid: &SessionId, n: u64, secs: &str) -> Result<()> {
     use std::os::unix::process::CommandExt;
-    for (i, s) in secs.split_whitespace().filter(|s| s.parse::<u32>().is_ok()).enumerate() {
-        let _ = std_process::Command::new("sh").args(["-c", &format!("sleep {s}; :")]).process_group(0).stdout(Stdio::null()).spawn();
-        let call = ToolCall::new(format!("bg-{n}-{i}"), format!("sleep {s}")).kind(ToolKind::Execute).status(ToolCallStatus::Completed);
-        cx.send_notification(SessionNotification::new(sid.clone(), SessionUpdate::ToolCall(call)))?;
+    for (i, s) in secs
+        .split_whitespace()
+        .filter(|s| s.parse::<u32>().is_ok())
+        .enumerate()
+    {
+        let _ = std_process::Command::new("sh")
+            .args(["-c", &format!("sleep {s}; :")])
+            .process_group(0)
+            .stdout(Stdio::null())
+            .spawn();
+        let call = ToolCall::new(format!("bg-{n}-{i}"), format!("sleep {s}"))
+            .kind(ToolKind::Execute)
+            .status(ToolCallStatus::Completed);
+        cx.send_notification(SessionNotification::new(
+            sid.clone(),
+            SessionUpdate::ToolCall(call),
+        ))?;
     }
     stream(cx, sid, "It runs in the background. ").await
 }
@@ -152,7 +144,9 @@ async fn background(cx: &Cx, sid: &SessionId, n: u64, secs: &str) -> Result<()> 
 /// `ask me`: the mock asks the user to choose `yes` or `no`, as the Claude adapter asks a question
 /// of Claude (ACT-4), and says what came back.
 async fn ask_user(cx: &Cx, sid: &SessionId) -> Result<StopReason> {
-    use agent_client_protocol::v1::schema::{CreateElicitationRequest, ElicitationAction, ElicitationFormMode, ElicitationSessionScope};
+    use agent_client_protocol::v1::schema::{
+        CreateElicitationRequest, ElicitationAction, ElicitationFormMode, ElicitationSessionScope,
+    };
     let schema = serde_json::from_value(serde_json::json!({
         "type": "object",
         "properties": {
@@ -162,7 +156,10 @@ async fn ask_user(cx: &Cx, sid: &SessionId) -> Result<StopReason> {
     }))
     .expect("a valid form");
     let form = ElicitationFormMode::new(ElicitationSessionScope::new(sid.clone()), schema);
-    let r = cx.send_request(CreateElicitationRequest::new(form, "Shall I go on?")).block_task().await?;
+    let r = cx
+        .send_request(CreateElicitationRequest::new(form, "Shall I go on?"))
+        .block_task()
+        .await?;
     let said = match r.action {
         ElicitationAction::Accept(a) => serde_json::to_string(&a.content).unwrap_or_default(),
         other => format!("{other:?}"),
@@ -174,14 +171,31 @@ async fn ask_user(cx: &Cx, sid: &SessionId) -> Result<StopReason> {
 /// A question about the shell: the mock asks to run a command, and zendo must reject it.
 async fn ask_shell(cx: &Cx, sid: &SessionId, n: u64) -> Result<StopReason> {
     stream(cx, sid, "I want to check the git log first. ").await?;
-    let call = ToolCallUpdate::new(format!("bash-{n}"), ToolCallUpdateFields::new().title("git log --oneline -5".to_string()).kind(ToolKind::Execute));
+    let call = ToolCallUpdate::new(
+        format!("bash-{n}"),
+        ToolCallUpdateFields::new()
+            .title("git log --oneline -5".to_string())
+            .kind(ToolKind::Execute),
+    );
     let options = vec![
         PermissionOption::new("allow", "Allow", PermissionOptionKind::AllowOnce),
         PermissionOption::new("reject", "Reject", PermissionOptionKind::RejectOnce),
     ];
-    let r = cx.send_request(RequestPermissionRequest::new(sid.clone(), call, options)).block_task().await?;
+    let r = cx
+        .send_request(RequestPermissionRequest::new(sid.clone(), call, options))
+        .block_task()
+        .await?;
     let allowed = matches!(&r.outcome, RequestPermissionOutcome::Selected(s) if s.option_id.0.as_ref() == "allow");
-    stream(cx, sid, if allowed { "The command ran." } else { "The command was blocked, so I will answer from the note only." }).await?;
+    stream(
+        cx,
+        sid,
+        if allowed {
+            "The command ran."
+        } else {
+            "The command was blocked, so I will answer from the note only."
+        },
+    )
+    .await?;
     Ok(StopReason::EndTurn)
 }
 
@@ -191,7 +205,11 @@ async fn answer(cx: &Cx, sid: &SessionId, p: &PromptRequest, question: &str) -> 
         .prompt
         .iter()
         .filter_map(|b| match b {
-            ContentBlock::Image(i) => Some(format!("an image ({}, {} bytes of base64)", i.mime_type, i.data.len())),
+            ContentBlock::Image(i) => Some(format!(
+                "an image ({}, {} bytes of base64)",
+                i.mime_type,
+                i.data.len()
+            )),
             ContentBlock::ResourceLink(r) => Some(format!("a file link ({})", r.uri)),
             _ => None,
         })
@@ -220,9 +238,13 @@ async fn propose_edit(cx: &Cx, sid: &SessionId, path: &Path, n: u64) -> Result<S
         stream(cx, sid, "I propose one line for the note:").await?;
     }
     let id = format!("edit-{n}");
-    let diff = ToolCallContent::Diff(Diff::new(path.to_path_buf(), new.clone()).old_text(old.clone()));
+    let diff =
+        ToolCallContent::Diff(Diff::new(path.to_path_buf(), new.clone()).old_text(old.clone()));
     let fields = ToolCallUpdateFields::new()
-        .title(format!("Edit {}", path.file_name().unwrap_or_default().to_string_lossy()))
+        .title(format!(
+            "Edit {}",
+            path.file_name().unwrap_or_default().to_string_lossy()
+        ))
         .kind(ToolKind::Edit)
         .status(ToolCallStatus::Pending)
         .content(vec![diff]);
@@ -231,7 +253,11 @@ async fn propose_edit(cx: &Cx, sid: &SessionId, path: &Path, n: u64) -> Result<S
         PermissionOption::new("reject", "Reject", PermissionOptionKind::RejectOnce),
     ];
     let r = cx
-        .send_request(RequestPermissionRequest::new(sid.clone(), ToolCallUpdate::new(id.clone(), fields), options))
+        .send_request(RequestPermissionRequest::new(
+            sid.clone(),
+            ToolCallUpdate::new(id.clone(), fields),
+            options,
+        ))
         .block_task()
         .await?;
     let allowed = matches!(&r.outcome, RequestPermissionOutcome::Selected(s) if s.option_id.0.as_ref() == "allow");
@@ -239,17 +265,14 @@ async fn propose_edit(cx: &Cx, sid: &SessionId, path: &Path, n: u64) -> Result<S
         fs::write(path, &new).map_err(agent_client_protocol::Error::into_internal_error)?;
         cx.send_notification(SessionNotification::new(
             sid.clone(),
-            SessionUpdate::ToolCallUpdate(ToolCallUpdate::new(id, ToolCallUpdateFields::new().status(ToolCallStatus::Completed))),
+            SessionUpdate::ToolCallUpdate(ToolCallUpdate::new(
+                id,
+                ToolCallUpdateFields::new().status(ToolCallStatus::Completed),
+            )),
         ))?;
         stream(cx, sid, "\n\nDone. The line is in the note now.").await?;
     } else {
         stream(cx, sid, "\n\nOK, I left the note as it is.").await?;
     }
     Ok(StopReason::EndTurn)
-}
-
-/// The lines of the document in a question for metadata that have text and are no title.
-fn text_lines(text: &str) -> usize {
-    let doc = text.split_once("\nDocument ").map_or("", |(_, d)| d);
-    doc.lines().skip(1).filter(|l| !l.trim().is_empty() && !l.starts_with("# ")).count()
 }
