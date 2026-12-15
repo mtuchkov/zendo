@@ -1,13 +1,14 @@
 //! The find panel: the query field, the list, and the preview of the selected file beside the list,
 //! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13); the Symbols tab has its own
 //! query line and rows (`find_symbols.rs`); the query line of the other modes is `find_query.rs`.
-use super::{App, Block, Cache, Frame, Line, Local, Modifier, Paragraph, Pass, ReadOf, Rect, Span, Style, Theme, UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows};
+use super::{App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, ReadOf, Rect, Span, Style, Theme, UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows};
 use crate::core::find::Row;
 pub(crate) use super::find_query::draw_regex_button;
 use crate::core::app;
 use crate::core::app::{info, overlays};
 use crate::keys::Pane;
 use crate::text::decor::Decor;
+use super::find_marks::{match_cols, path_spans, snippet_line, when_label};
 
 /// A panel narrower than this shows the preview under the list (FIND-13).
 const SIDE_BY_SIDE: u16 = 100;
@@ -110,23 +111,6 @@ fn list_lines(app: &App, t: &Theme, w: u16, now: app::At) -> Vec<(Line<'static>,
     lines
 }
 
-/// A line with a match: its text, with the byte ranges `hits` in the accent color.
-fn snippet_line(text: &str, hits: &[(usize, usize)], t: &Theme) -> Line<'static> {
-    let dim = Style::new().fg(t.dim);
-    let mut spans = vec![Span::raw("      ")];
-    let mut at = 0;
-    for &(a, b) in hits {
-        if a < at || b > text.len() {
-            continue;
-        }
-        spans.push(Span::styled(text[at..a].to_string(), dim));
-        spans.push(Span::styled(text[a..b].to_string(), Style::new().fg(t.acc).add_modifier(Modifier::BOLD)));
-        at = b;
-    }
-    spans.push(Span::styled(text[at..].to_string(), dim));
-    Line::from(spans)
-}
-
 /// A row: the title, the path with its match marked in dir, and when the user opened the file
 /// (FIND-5, FIND-68).
 fn item_row(app: &App, t: &Theme, row: &Row<'_>, sel: bool, w: usize, now: app::At) -> Line<'static> {
@@ -142,34 +126,6 @@ fn item_row(app: &App, t: &Theme, row: &Row<'_>, sel: bool, w: usize, now: app::
     line.extend([Span::raw(" ".repeat(pad)), Span::styled(when, Style::new().fg(t.dim))]);
     let line = Line::from(line);
     if sel { line.style(Style::new().bg(t.sel)) } else { line }
-}
-
-/// The path, dim, with the byte ranges `hits` in the accent color (FIND-68).
-fn path_spans(path: &str, hits: &[(usize, usize)], t: &Theme) -> Vec<Span<'static>> {
-    let (dim, mark) = (Style::new().fg(t.dim), Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
-    let mut spans = Vec::new();
-    let mut at = 0;
-    for &(a, b) in hits.iter().filter(|(a, b)| a < b && *b <= path.len() && path.is_char_boundary(*a) && path.is_char_boundary(*b)) {
-        if a < at {
-            continue;
-        }
-        spans.push(Span::styled(path[at..a].to_string(), dim));
-        spans.push(Span::styled(path[a..b].to_string(), mark));
-        at = b;
-    }
-    spans.push(Span::styled(path[at..].to_string(), dim));
-    spans
-}
-
-/// The time today, the day this week, the date before.
-fn when_label(at: chrono::DateTime<Local>, today: chrono::NaiveDate) -> String {
-    let days = (today - at.date_naive()).num_days();
-    let fmt = match days {
-        0 => "%H:%M",
-        1..=6 => "%a",
-        _ => "%-d %b",
-    };
-    at.format(fmt).to_string()
 }
 
 /// The list around the selection; each item row takes a click, and the list the wheel.
@@ -219,12 +175,4 @@ fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &The
         };
     }
     f.render_widget(Paragraph::new(lines), inner);
-}
-
-/// The columns of the first match in a row, without regard to letter case.
-fn match_cols(l: &Line, mark: Option<&regex::Regex>) -> Option<(usize, usize)> {
-    let text: String = l.spans.iter().map(|s| s.content.as_ref()).collect();
-    let m = mark?.find(&text).filter(|m| !m.is_empty())?;
-    let a = text[..m.start()].chars().count();
-    Some((a, a + m.as_str().chars().count()))
 }

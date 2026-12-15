@@ -45,26 +45,13 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let (head, sub, body) = (plan.head, plan.sub, plan.body);
     let w = plan.inner.width as usize;
     let dim = Style::new().fg(t.dim);
-    let focused = app.focus == Focus::Delta;
-
-    let name = app.docs.library_view().current.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    f.render_widget(Paragraph::new(Line::styled(name, Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), head);
-    let ask = format!("{} ask", app.keys.first(Pane::Delta, "ask"));
-    f.render_widget(Paragraph::new(Line::styled(ask.clone(), Style::new().fg(if focused { t.acc } else { t.dim }))), Rect { x: head.right().saturating_sub(ask.width() as u16), width: ask.width() as u16, ..head });
+    draw_delta_head(f, app, t, head);
 
     // The diff of the cache: until the first one comes, the label of the model and no rows.
     let diff = plan.key.and_then(|key| fr.decor().diff(key));
     let label = diff.map_or_else(|| work::delta_base_of(app).0, |d| d.label.clone());
     let stats = diff.map(|d| format!(" · +{} −{}", d.added, d.removed)).unwrap_or_default();
-    // WORK-15: the label names the base of now; the button names the next one.
-    let base_btn = format!("{} vs {}", app.keys.first(Pane::Delta, "base"), app.docs.work_view().base.next().name());
-    let room = w.saturating_sub(base_btn.width() + 1);
-    let mut sub_text = format!("{label}{stats}");
-    if sub_text.width() > room {
-        sub_text = sub_text.chars().take(room.saturating_sub(1)).collect::<String>() + "…";
-    }
-    f.render_widget(Paragraph::new(Line::styled(sub_text, dim)), sub);
-    f.render_widget(Paragraph::new(Line::styled(base_btn.clone(), dim)), Rect { x: sub.right().saturating_sub(base_btn.width() as u16), width: base_btn.width() as u16, ..sub });
+    draw_delta_base(f, app, t, sub, (format!("{label}{stats}"), w));
 
     fr.regions.push((Region::Delta, body));
     let Some(diff) = diff else { return };
@@ -81,4 +68,28 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let start = app.docs.work_view().scroll.min(rows.len().saturating_sub(body.height as usize));
     let view: Vec<Line> = rows.iter().skip(start).take(body.height as usize).map(|row| row.line(t)).collect();
     f.render_widget(Paragraph::new(view), body);
+}
+
+/// The head of the delta: the name of the file, and the key that asks about the delta, lit while
+/// the delta has the focus.
+fn draw_delta_head(f: &mut Frame, app: &App, t: &Theme, head: Rect) {
+    let focused = app.focus == Focus::Delta;
+    let name = app.docs.library_view().current.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    f.render_widget(Paragraph::new(Line::styled(name, Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), head);
+    let ask = format!("{} ask", app.keys.first(Pane::Delta, "ask"));
+    f.render_widget(Paragraph::new(Line::styled(ask.clone(), Style::new().fg(if focused { t.acc } else { t.dim }))), Rect { x: head.right().saturating_sub(ask.width() as u16), width: ask.width() as u16, ..head });
+}
+
+/// The row under the head: the base of the diff with its counts, cut to the `w` columns that the
+/// button of the next base leaves, and that button.
+fn draw_delta_base(f: &mut Frame, app: &App, t: &Theme, sub: Rect, (mut sub_text, w): (String, usize)) {
+    let dim = Style::new().fg(t.dim);
+    // WORK-15: the label names the base of now; the button names the next one.
+    let base_btn = format!("{} vs {}", app.keys.first(Pane::Delta, "base"), app.docs.work_view().base.next().name());
+    let room = w.saturating_sub(base_btn.width() + 1);
+    if sub_text.width() > room {
+        sub_text = sub_text.chars().take(room.saturating_sub(1)).collect::<String>() + "…";
+    }
+    f.render_widget(Paragraph::new(Line::styled(sub_text, dim)), sub);
+    f.render_widget(Paragraph::new(Line::styled(base_btn.clone(), dim)), Rect { x: sub.right().saturating_sub(base_btn.width() as u16), width: base_btn.width() as u16, ..sub });
 }

@@ -18,6 +18,7 @@ pub(crate) mod code_hover;
 mod delta_pane;
 mod field;
 mod find;
+mod find_marks;
 mod find_query;
 mod find_symbols;
 mod float;
