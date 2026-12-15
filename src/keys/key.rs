@@ -13,7 +13,11 @@ pub struct Key {
 impl Key {
     pub fn from_event(k: &KeyEvent) -> Key {
         let m = k.modifiers;
-        let (ctrl, alt, mut shift) = (m.contains(KeyModifiers::CONTROL), m.contains(KeyModifiers::ALT), m.contains(KeyModifiers::SHIFT));
+        let (ctrl, alt, mut shift) = (
+            m.contains(KeyModifiers::CONTROL),
+            m.contains(KeyModifiers::ALT),
+            m.contains(KeyModifiers::SHIFT),
+        );
         let code = match k.code {
             KeyCode::BackTab => {
                 shift = true;
@@ -32,11 +36,21 @@ impl Key {
             }
             c => c,
         };
-        Key { code, ctrl, alt, shift }
+        Key {
+            code,
+            ctrl,
+            alt,
+            shift,
+        }
     }
 
     pub fn parse(s: &str) -> Result<Key, String> {
-        let mut k = Key { code: KeyCode::Null, ctrl: false, alt: false, shift: false };
+        let mut k = Key {
+            code: KeyCode::Null,
+            ctrl: false,
+            alt: false,
+            shift: false,
+        };
         let rest = s.trim();
         if rest.is_empty() {
             return Err("an empty key".into());
@@ -112,8 +126,16 @@ impl Key {
             KeyCode::Char(c) => c.to_string(),
             c => format!("{c:?}").to_lowercase(),
         };
-        let mods = [(self.ctrl, "ctrl-"), (self.alt, "alt-"), (self.shift, "shift-")];
-        mods.iter().filter(|(on, _)| *on).map(|(_, m)| *m).collect::<String>() + &name
+        let mods = [
+            (self.ctrl, "ctrl-"),
+            (self.alt, "alt-"),
+            (self.shift, "shift-"),
+        ];
+        mods.iter()
+            .filter(|(on, _)| *on)
+            .map(|(_, m)| *m)
+            .collect::<String>()
+            + &name
     }
 
     /// A short label for the help and the status bar: `^b`, `⇧↓`, `alt-i`, `J`.
@@ -172,7 +194,12 @@ fn named_code(name: &str) -> Option<KeyCode> {
         "end" => KeyCode::End,
         "pageup" => KeyCode::PageUp,
         "pagedown" => KeyCode::PageDown,
-        f if f.len() > 1 && f.starts_with('f') && f[1..].parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)) => KeyCode::F(f[1..].parse().expect("checked")),
+        f if f.len() > 1
+            && f.starts_with('f')
+            && f[1..].parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)) =>
+        {
+            KeyCode::F(f[1..].parse().expect("checked"))
+        }
         _ => return None,
     })
 }
@@ -180,8 +207,26 @@ fn named_code(name: &str) -> Option<KeyCode> {
 /// The character that Shift gives on a US keyboard: `]` gives `}`. Other characters stay.
 fn us_shifted(c: char) -> char {
     const PAIRS: [(char, char); 21] = [
-        ('`', '~'), ('1', '!'), ('2', '@'), ('3', '#'), ('4', '$'), ('5', '%'), ('6', '^'), ('7', '&'), ('8', '*'), ('9', '('),
-        ('0', ')'), ('-', '_'), ('=', '+'), ('[', '{'), (']', '}'), ('\\', '|'), (';', ':'), ('\'', '"'), (',', '<'), ('.', '>'),
+        ('`', '~'),
+        ('1', '!'),
+        ('2', '@'),
+        ('3', '#'),
+        ('4', '$'),
+        ('5', '%'),
+        ('6', '^'),
+        ('7', '&'),
+        ('8', '*'),
+        ('9', '('),
+        ('0', ')'),
+        ('-', '_'),
+        ('=', '+'),
+        ('[', '{'),
+        (']', '}'),
+        ('\\', '|'),
+        (';', ':'),
+        ('\'', '"'),
+        (',', '<'),
+        ('.', '>'),
         ('/', '?'),
     ];
     PAIRS.iter().find(|(k, _)| *k == c).map_or(c, |(_, s)| *s)

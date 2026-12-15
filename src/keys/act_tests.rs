@@ -1,9 +1,9 @@
 //! The typed actions and the way of a key to the input of a panel.
 use super::super::{ACTIONS, KeyConfig, Keymap, Pane};
+use super::Input;
+use crate::keys::act::Act;
 use crate::keys::act::GlobalAct;
 use crate::keys::act::WriteAct;
-use crate::keys::act::Act;
-use super::Input;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn key(code: KeyCode, mods: KeyModifiers) -> KeyEvent {
@@ -15,7 +15,10 @@ fn the_types_name_each_action_of_the_keymap() {
     // KEYMAP-1, KEYMAP-5: each action of the keymap files is a variant of the enum of its pane,
     // with the same name, and no variant is without an action.
     let typed: Vec<(Pane, &str)> = Act::all().map(|act| (act.pane(), act.name())).collect();
-    let listed: Vec<(Pane, &str)> = ACTIONS.iter().map(|action| (action.pane, action.name)).collect();
+    let listed: Vec<(Pane, &str)> = ACTIONS
+        .iter()
+        .map(|action| (action.pane, action.name))
+        .collect();
     assert_eq!(typed, listed);
     assert!(Act::all().all(|act| Act::of(act.pane(), act.name()) == Some(act)));
 }
@@ -29,8 +32,22 @@ fn a_changed_key_changes_no_component() {
     let (changed, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
     let bold = Some(Input::Act(Act::Write(WriteAct::Bold)));
-    assert_eq!(defaults.resolve(Pane::Write, &key(KeyCode::Char('b'), KeyModifiers::CONTROL), true), bold);
-    assert_eq!(changed.resolve(Pane::Write, &key(KeyCode::Char('w'), KeyModifiers::ALT), true), bold);
+    assert_eq!(
+        defaults.resolve(
+            Pane::Write,
+            &key(KeyCode::Char('b'), KeyModifiers::CONTROL),
+            true
+        ),
+        bold
+    );
+    assert_eq!(
+        changed.resolve(
+            Pane::Write,
+            &key(KeyCode::Char('w'), KeyModifiers::ALT),
+            true
+        ),
+        bold
+    );
 }
 
 #[test]
@@ -42,8 +59,32 @@ fn a_printable_global_key_needs_ctrl_or_alt_where_text_goes() {
     let (keys, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
     let help = Some(Input::Act(Act::Global(GlobalAct::Help)));
-    assert_eq!(keys.resolve(Pane::Tree, &key(KeyCode::Char('?'), KeyModifiers::NONE), false), help);
-    assert_eq!(keys.resolve(Pane::Write, &key(KeyCode::Char('?'), KeyModifiers::NONE), true), Some(Input::Text('?')));
-    assert_eq!(keys.resolve(Pane::Write, &key(KeyCode::Char('?'), KeyModifiers::ALT), true), help);
-    assert_eq!(keys.resolve(Pane::Tree, &key(KeyCode::F(12), KeyModifiers::NONE), false), None);
+    assert_eq!(
+        keys.resolve(
+            Pane::Tree,
+            &key(KeyCode::Char('?'), KeyModifiers::NONE),
+            false
+        ),
+        help
+    );
+    assert_eq!(
+        keys.resolve(
+            Pane::Write,
+            &key(KeyCode::Char('?'), KeyModifiers::NONE),
+            true
+        ),
+        Some(Input::Text('?'))
+    );
+    assert_eq!(
+        keys.resolve(
+            Pane::Write,
+            &key(KeyCode::Char('?'), KeyModifiers::ALT),
+            true
+        ),
+        help
+    );
+    assert_eq!(
+        keys.resolve(Pane::Tree, &key(KeyCode::F(12), KeyModifiers::NONE), false),
+        None
+    );
 }

@@ -15,12 +15,16 @@
 mod act;
 mod actions;
 mod free;
-mod legacy;
 mod key;
+mod legacy;
 mod pane;
 mod seq;
 
-pub use act::{Act, ChatAct, ChipAct, CodeAct, DateAct, DeltaAct, FieldAct, GlobalAct, ListAct, QuestionAct, ReadAct, SelectedAct, SessionAct, ThemeAct, TipAct, ToolsAct, TranscriptAct, TreeAct, WriteAct, Input, PaneAct, may_type, plain, typed, types_text};
+pub use act::{
+    Act, ChatAct, ChipAct, CodeAct, DateAct, DeltaAct, FieldAct, GlobalAct, Input, ListAct,
+    PaneAct, QuestionAct, ReadAct, SelectedAct, SessionAct, ThemeAct, TipAct, ToolsAct,
+    TranscriptAct, TreeAct, WriteAct, may_type, plain, typed, types_text,
+};
 pub use actions::ACTIONS;
 pub use free::{Clash, begins, checked, clash, frequent, suggest};
 pub use key::Key;
@@ -33,19 +37,28 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 /// The default keys on Linux.
-pub const LINUX_KEYMAP: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/keymap-linux.toml"));
+pub const LINUX_KEYMAP: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/resources/keymap-linux.toml"
+));
 /// The default keys on the Mac: alt-} for the previous session, because Apple Terminal sends alt-[
 /// as ESC [, the start of a CSI sequence (TERM-49).
-pub const MAC_KEYMAP: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/keymap-mac.toml"));
+pub const MAC_KEYMAP: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/resources/keymap-mac.toml"
+));
 /// The default keys of this system, as zendo ships them: `zendo keymap` prints the file.
-pub const DEFAULT_KEYMAP: &str = if cfg!(target_os = "macos") { MAC_KEYMAP } else { LINUX_KEYMAP };
+pub const DEFAULT_KEYMAP: &str = if cfg!(target_os = "macos") {
+    MAC_KEYMAP
+} else {
+    LINUX_KEYMAP
+};
 
 /// The default keys, read once.
 fn default_keys() -> &'static KeyConfig {
     static KEYS: OnceLock<KeyConfig> = OnceLock::new();
     KEYS.get_or_init(|| toml::from_str(DEFAULT_KEYMAP).expect("the default keymap parses"))
 }
-
 
 /// One key or a list of keys in the config.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -80,12 +93,20 @@ impl Keymap {
     /// config; a later layer gives an action other keys. Also the problems of the user's layers:
     /// unknown panes, actions and keys. The keys of the layer before stay for those.
     pub fn new(file: Option<&KeyConfig>, cfg: &KeyConfig) -> (Keymap, Vec<String>) {
-        let layers: Vec<(&str, &KeyConfig)> = file.map(|f| ("keymap", f)).into_iter().chain([("keys", cfg)]).collect();
-        let mut problems: Vec<String> = layers.iter().flat_map(|(name, l)| unknown(name, l)).collect();
+        let layers: Vec<(&str, &KeyConfig)> = file
+            .map(|f| ("keymap", f))
+            .into_iter()
+            .chain([("keys", cfg)])
+            .collect();
+        let mut problems: Vec<String> = layers
+            .iter()
+            .flat_map(|(name, l)| unknown(name, l))
+            .collect();
         let mut map = Keymap::default();
         let mut custom = HashSet::new();
         for act in ACTIONS {
-            let mut keys = parse_keys(default_keys(), act, "default", &mut Vec::new()).unwrap_or_default();
+            let mut keys =
+                parse_keys(default_keys(), act, "default", &mut Vec::new()).unwrap_or_default();
             for (name, l) in &layers {
                 if let Some(mine) = parse_keys(l, act, name, &mut problems) {
                     keys = mine;
@@ -98,7 +119,9 @@ impl Keymap {
         map.over_read(&custom, &mut problems);
         // An action lists only the keys that do it: the help and the hints show no dead key.
         let by_key = &map.by_key;
-        map.keys.iter_mut().for_each(|((pane, name), keys)| keys.retain(|k| by_key.get(&(*pane, *k)) == Some(name)));
+        map.keys.iter_mut().for_each(|((pane, name), keys)| {
+            keys.retain(|k| by_key.get(&(*pane, *k)) == Some(name))
+        });
         (map, problems)
     }
 
@@ -109,20 +132,38 @@ impl Keymap {
     /// The action of this key in this pane; else the global action.
     pub fn action(&self, pane: Pane, k: &KeyEvent) -> Option<&'static str> {
         let key = Key::from_event(k);
-        let exact = self.by_key.get(&(pane, key.into())).or_else(|| self.by_key.get(&(Pane::Global, key.into()))).copied();
-        exact.or_else(|| self.shifted(pane, key)).or_else(|| self.shifted(Pane::Global, key))
+        let exact = self
+            .by_key
+            .get(&(pane, key.into()))
+            .or_else(|| self.by_key.get(&(Pane::Global, key.into())))
+            .copied();
+        exact
+            .or_else(|| self.shifted(pane, key))
+            .or_else(|| self.shifted(Pane::Global, key))
     }
 
     /// The action of this key in this pane only.
     pub fn local(&self, pane: Pane, k: &KeyEvent) -> Option<&'static str> {
         let key = Key::from_event(k);
-        self.by_key.get(&(pane, key.into())).copied().or_else(|| self.shifted(pane, key))
+        self.by_key
+            .get(&(pane, key.into()))
+            .copied()
+            .or_else(|| self.shifted(pane, key))
     }
 
     /// The keys of an action, for the help: `j · ↓`; a space stands only inside a sequence, as
     /// `g g · home` (NAV-19).
     pub fn label(&self, pane: Pane, name: &str) -> String {
-        self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).map(|(_, ks)| ks.iter().map(KeySeq::label).collect::<Vec<_>>().join(KEYS_APART)).unwrap_or_default()
+        self.keys
+            .iter()
+            .find(|((p, n), _)| *p == pane && *n == name)
+            .map(|(_, ks)| {
+                ks.iter()
+                    .map(KeySeq::label)
+                    .collect::<Vec<_>>()
+                    .join(KEYS_APART)
+            })
+            .unwrap_or_default()
     }
 
     /// The first key of an action, for a hint or a message; `None` when the action has no key
@@ -133,7 +174,9 @@ impl Keymap {
 
     /// A hint: the first key of an action and `text`; empty when the action has no key (PANES-29).
     pub fn hint(&self, pane: Pane, name: &str, text: &str) -> String {
-        self.key(pane, name).map(|k| format!("{k}{text}")).unwrap_or_default()
+        self.key(pane, name)
+            .map(|k| format!("{k}{text}"))
+            .unwrap_or_default()
     }
 
     /// The action has the first key that zendo ships for it.
@@ -151,7 +194,12 @@ impl Keymap {
     /// that is the first key of the sequence `key`, or a sequence that starts with the key `key`
     /// (NAV-19).
     pub fn colliding(&self, pane: Pane, key: KeySeq) -> Vec<(KeySeq, &'static str)> {
-        let mut all: Vec<(KeySeq, &'static str)> = self.by_key.iter().filter(|((p, k), _)| *p == pane && k.collides(&key)).map(|((_, k), n)| (*k, *n)).collect();
+        let mut all: Vec<(KeySeq, &'static str)> = self
+            .by_key
+            .iter()
+            .filter(|((p, k), _)| *p == pane && k.collides(&key))
+            .map(|((_, k), n)| (*k, *n))
+            .collect();
         // The same key first, then in the order of the labels: the same answer each time.
         all.sort_by_key(|(k, _)| (*k != key, k.label()));
         all
@@ -159,12 +207,21 @@ impl Keymap {
 
     /// All keys of an action, the first first.
     pub fn keys_of(&self, pane: Pane, name: &str) -> Vec<KeySeq> {
-        self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).map(|(_, ks)| ks.clone()).unwrap_or_default()
+        self.keys
+            .iter()
+            .find(|((p, n), _)| *p == pane && *n == name)
+            .map(|(_, ks)| ks.clone())
+            .unwrap_or_default()
     }
 
     /// The first key of an action, for the status bar.
     pub fn first(&self, pane: Pane, name: &str) -> String {
-        self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).and_then(|(_, ks)| ks.first()).map(KeySeq::label).unwrap_or_default()
+        self.keys
+            .iter()
+            .find(|((p, n), _)| *p == pane && *n == name)
+            .and_then(|(_, ks)| ks.first())
+            .map(KeySeq::label)
+            .unwrap_or_default()
     }
 }
 
@@ -174,14 +231,18 @@ const RETIRED_PANES: [&str; 1] = ["notes"];
 
 /// The panes and actions of a layer that zendo does not know.
 fn unknown(layer: &str, cfg: &KeyConfig) -> Vec<String> {
-    old_sessions(layer, cfg).into_iter().chain(unknown_actions(layer, cfg)).collect()
+    old_sessions(layer, cfg)
+        .into_iter()
+        .chain(unknown_actions(layer, cfg))
+        .collect()
 }
 
 /// SESSIONS-23: the agent sessions count from 0 now. A layer with `session_1` and no `session_0` is
 /// from before: its keys go to the next session.
 fn old_sessions(layer: &str, cfg: &KeyConfig) -> Option<String> {
     let global = cfg.get("global")?;
-    let old = global.contains_key("session_5") || global.keys().any(|k| k.starts_with("session_")) && !global.contains_key("session_0");
+    let old = global.contains_key("session_5")
+        || global.keys().any(|k| k.starts_with("session_")) && !global.contains_key("session_0");
     old.then(|| format!("[{layer}.global]: the agent sessions count from 0 now: session_0 is the main checkout, and session_5 is session_4; check the session_ keys"))
 }
 
@@ -190,19 +251,41 @@ fn unknown_actions(layer: &str, cfg: &KeyConfig) -> Vec<String> {
     cfg.iter()
         .filter(|(pane, _)| !RETIRED_PANES.contains(&pane.as_str()))
         .flat_map(|(pane, actions)| match Pane::from_name(pane) {
-            None => vec![format!("[{layer}.{pane}]: no such pane (panes: {})", Pane::ALL.map(Pane::name).join(", "))],
-            Some(p) => actions.keys().filter(|n| !ACTIONS.iter().any(|a| a.pane == p && a.name == *n)).map(|n| format!("[{layer}.{pane}] {n}: no such action")).collect(),
+            None => vec![format!(
+                "[{layer}.{pane}]: no such pane (panes: {})",
+                Pane::ALL.map(Pane::name).join(", ")
+            )],
+            Some(p) => actions
+                .keys()
+                .filter(|n| !ACTIONS.iter().any(|a| a.pane == p && a.name == *n))
+                .map(|n| format!("[{layer}.{pane}] {n}: no such action"))
+                .collect(),
         })
         .collect()
 }
 
 /// The keys that a layer gives an action: None when it gives none, or none that parse; an empty
 /// list is no key (REKEY-29).
-fn parse_keys(cfg: &KeyConfig, act: &Action, layer: &str, problems: &mut Vec<String>) -> Option<Vec<KeySeq>> {
-    let list = cfg.get(act.pane.name()).and_then(|m| m.get(act.name))?.list();
+fn parse_keys(
+    cfg: &KeyConfig,
+    act: &Action,
+    layer: &str,
+    problems: &mut Vec<String>,
+) -> Option<Vec<KeySeq>> {
+    let list = cfg
+        .get(act.pane.name())
+        .and_then(|m| m.get(act.name))?
+        .list();
     let keys: Vec<KeySeq> = list
         .iter()
-        .filter_map(|s| KeySeq::parse(s).and_then(|k| sequence_in(act.pane, k)).map_err(|e| problems.push(format!("[{layer}.{}] {}: {e}", act.pane.name(), act.name))).ok())
+        .filter_map(|s| {
+            KeySeq::parse(s)
+                .and_then(|k| sequence_in(act.pane, k))
+                .map_err(|e| {
+                    problems.push(format!("[{layer}.{}] {}: {e}", act.pane.name(), act.name))
+                })
+                .ok()
+        })
         .collect();
     (list.is_empty() || !keys.is_empty()).then_some(keys)
 }
@@ -210,12 +293,20 @@ fn parse_keys(cfg: &KeyConfig, act: &Action, layer: &str, problems: &mut Vec<Str
 /// Which action a key does in each pane. A key goes to the first action that has it; a key that the
 /// user set goes to the user's action. Two actions of one layer with one key are a problem, and so
 /// are a key alone and a sequence that starts with it (NAV-19).
-fn owners(map: &Keymap, custom: &HashSet<(Pane, &'static str)>, problems: &mut Vec<String>) -> HashMap<(Pane, KeySeq), &'static str> {
+fn owners(
+    map: &Keymap,
+    custom: &HashSet<(Pane, &'static str)>,
+    problems: &mut Vec<String>,
+) -> HashMap<(Pane, KeySeq), &'static str> {
     let mut owner: HashMap<(Pane, KeySeq), (&'static str, bool)> = HashMap::new();
     for act in ACTIONS {
         let mine = custom.contains(&(act.pane, act.name));
         for k in &map.keys[&(act.pane, act.name)] {
-            let others: Vec<(KeySeq, &'static str, bool)> = owner.iter().filter(|((p, o), _)| *p == act.pane && o.collides(k)).map(|((_, o), (n, m))| (*o, *n, *m)).collect();
+            let others: Vec<(KeySeq, &'static str, bool)> = owner
+                .iter()
+                .filter(|((p, o), _)| *p == act.pane && o.collides(k))
+                .map(|((_, o), (n, m))| (*o, *n, *m))
+                .collect();
             // The keys of the user win over the defaults; else the first action keeps its key.
             if others.iter().all(|(_, _, other_mine)| mine && !other_mine) {
                 for (o, _, _) in &others {
@@ -224,8 +315,19 @@ fn owners(map: &Keymap, custom: &HashSet<(Pane, &'static str)>, problems: &mut V
                 owner.insert((act.pane, *k), (act.name, mine));
                 continue;
             }
-            for (o, other, _) in others.iter().filter(|(_, _, other_mine)| *other_mine == mine) {
-                let why = if o == k { format!("{} is also the key of {other}", k.label()) } else { format!("{} and {} of {other} start with the same key", k.label(), o.label()) };
+            for (o, other, _) in others
+                .iter()
+                .filter(|(_, _, other_mine)| *other_mine == mine)
+            {
+                let why = if o == k {
+                    format!("{} is also the key of {other}", k.label())
+                } else {
+                    format!(
+                        "{} and {} of {other} start with the same key",
+                        k.label(),
+                        o.label()
+                    )
+                };
                 problems.push(format!("[{}] {}: {why}", act.pane.name(), act.name));
             }
         }
