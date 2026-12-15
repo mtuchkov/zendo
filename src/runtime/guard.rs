@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use super::executor::Perform;
 use super::perform::Context;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
-use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, library, link, rekey, side_chats, status, tree as core_tree, work, writes};
+use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, jobs, library, link, recaps, rekey, side_chats, status, tree as core_tree, work, writes};
 use crate::core::chat_input::News;
 use crate::core::docs::large::LargeCmd;
 use crate::core::side_chats::ForkEdit;
@@ -112,7 +112,7 @@ impl Asked {
             Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { session })) => Asked::Files(*session),
             Cmd::Docs(docs::Cmd::Library(library::Cmd::ListFolders { parent, .. })) => Asked::Folders(parent.clone()),
             Cmd::Base(ask) => Asked::Base(ask.clone()),
-            Cmd::RecapInput { auto, .. } => Asked::Recap(*auto),
+            Cmd::AgentGroup(agent::Cmd::Jobs(jobs::Cmd::Recaps(recaps::Cmd::Input { auto, .. }))) => Asked::Recap(*auto),
             Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::FindApi(_))) => Asked::Apis,
             Cmd::AgentGroup(agent::Cmd::Link(link::Cmd::CheckApi(_))) => Asked::ApiCheck,
             Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { text })) => Asked::Dropped(text.clone()),
@@ -181,7 +181,7 @@ impl Asked {
             Asked::Hashes(ticket) => Msg::docs(library::News::Marked { ticket, marks: Default::default() }),
             Asked::Files(session) => Msg::agent(News::FilesListed { session, files: Vec::new() }),
             Asked::Folders(parent) => Msg::docs(library::News::Folders { parent, names: Vec::new() }),
-            Asked::Recap(auto) => Msg::RecapInput { auto, input: None },
+            Asked::Recap(auto) => Msg::agent(jobs::Msg::Read(recaps::News::Input { auto, input: None })),
             Asked::Apis => Msg::agent(link::News::ApiFound { names: None, hints: None }),
             Asked::ApiCheck => Msg::agent(link::News::ApiChecked(None)),
             Asked::Dropped(text) => Msg::agent(News::Dropped { text, files: None }),
@@ -227,6 +227,9 @@ fn name_of(command: &Cmd) -> String {
         // The commands of the link keep the names that they had before the agent group:
         // `StartAgent`, `Agent`, `FindApi`, `CheckApi` and `AskApi`.
         Cmd::AgentGroup(agent::Cmd::Link(inner)) => write!(name, "{inner:?}"),
+        // The read of the input of a recap keeps the name of the command that it was before the
+        // agent group.
+        Cmd::AgentGroup(agent::Cmd::Jobs(jobs::Cmd::Recaps(recaps::Cmd::Input { .. }))) => name.write_str("RecapInput"),
         Cmd::AgentGroup(inner) => write!(name, "{inner:?}"),
         // The question to the light model about the lost changes of a backup keeps the name of
         // the command that it was before the backups asked it.

@@ -235,7 +235,7 @@ impl Agent {
             Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, out),
             Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, out),
             Msg::Chat(msg) => self.chat_msg(msg, out),
-            Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
+            Msg::Jobs(msg) => self.jobs.update(msg, now).into_iter().for_each(|o| self.job_said(o, now, out)),
             Msg::Sides(msg) => self.sides_msg(msg, now, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
@@ -290,6 +290,8 @@ impl Agent {
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
             link::Out::Titled { opened, old, answer } => out.push(Out::Titled { opened, old, answer }),
             link::Out::ImageAnswer { path, answer } => self.route(Msg::Images(images::Msg::Answer { path, answer }), now, out),
+            // The jobs start a recap only while the agent is up (WORK-9).
+            link::Out::Up(up) => self.route(Msg::Jobs(jobs::Msg::AgentUp(up)), now, out),
         }
     }
 

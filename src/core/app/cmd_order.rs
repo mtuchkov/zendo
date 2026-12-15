@@ -27,7 +27,7 @@ impl Cmd {
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::Docs(docs::Cmd::Editor(_))
             | Cmd::Read { .. }
-            | Cmd::RecapInput { .. }
+            | Cmd::AgentGroup(agent::Cmd::Jobs(_))
             | Cmd::AgentGroup(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { .. }))
             | Cmd::Large(_)
             | Cmd::Docs(docs::Cmd::Tabs { .. }) => false,

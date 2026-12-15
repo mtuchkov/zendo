@@ -5,7 +5,8 @@ use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
 use crate::core::terms_io::TermCmd;
 use crate::core::{
-    agent, app, attention, docs, fonts, library, pointer, status, tabs, tips, tree, work, writes,
+    agent, app, attention, docs, fonts, jobs, library, pointer, recaps, status, tabs, tips, tree,
+    work, writes,
 };
 use crate::docs::disk::Opened;
 use crate::docs::tree::base::AtBase;
@@ -173,19 +174,22 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
             && told(&files),
         "{files:?}"
     );
-    let recap = failed(Cmd::RecapInput {
-        root: "/r".into(),
-        candidates: Vec::new(),
-        auto: true,
-    });
+    let read = || {
+        Cmd::agent(jobs::Cmd::Recaps(recaps::Cmd::Input {
+            candidates: Vec::new(),
+            auto: true,
+        }))
+    };
+    assert_eq!(name_of(&read()), "RecapInput");
+    let recap = failed(read());
     assert!(
         matches!(
             &recap[..],
             [
-                Msg::RecapInput {
+                Msg::AgentGroup(agent::Msg::Jobs(jobs::Msg::Read(recaps::News::Input {
                     auto: true,
                     input: None
-                },
+                }))),
                 _
             ]
         ) && told(&recap),

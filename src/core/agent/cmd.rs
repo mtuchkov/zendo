@@ -1,7 +1,7 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
 use crate::core::terms_io::TermCmd;
-use crate::core::{board_link, chat_input, link, side_chats};
+use crate::core::{board_link, chat_input, jobs, link, side_chats};
 
 /// A command of a child of the agent group. The root wraps it in one variant of its `Cmd`, and
 /// the runtime answers with the message of the child in the message of the group, so it does not
@@ -22,4 +22,7 @@ pub enum Cmd {
     /// of the runtime take, and the search, the check and the questions of the light model, which
     /// the link hears back in its `News` (ADR 0010, NAMES-15, NAMES-21).
     Link(link::Cmd),
+    /// A command of the jobs of the agent: the read of the input of a recap, which the jobs hear
+    /// back in their `News` (WORK-12).
+    Jobs(jobs::Cmd),
 }

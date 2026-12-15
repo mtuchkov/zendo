@@ -6,6 +6,8 @@ use crate::core::app::RecapJob;
 use crate::core::meta::{self, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
+use crate::core::shared::RecapInput;
+use std::time::Instant;
 
 /// The job of the agent, and the components that wait for it.
 #[derive(Default)]
@@ -15,6 +17,8 @@ pub struct Jobs {
     recaps: Recaps,
     reviews: Reviews,
     meta: Metadata,
+    /// The agent runs and told its name, as its link tells (ADR 0008).
+    agent_up: bool,
 }
 
 /// A message of the jobs.
@@ -30,9 +34,20 @@ pub enum Msg {
     Ended(String),
     /// The agent went down: its job goes.
     Drop,
+    /// The agent runs and told its name, or it does not any more.
+    AgentUp(bool),
     Recaps(recaps::Msg),
     Reviews(reviews::Msg),
     Meta(meta::Msg),
+    /// The runtime read the input of a recap, the answer to the command of the recaps (COMP-6).
+    Read(recaps::News),
+}
+
+/// A command of a child of the jobs for the runtime (COMP-6).
+#[derive(Debug)]
+pub enum Cmd {
+    /// The read of the input of a recap (WORK-12).
+    Recaps(recaps::Cmd),
 }
 
 /// What the jobs tell their parent.
@@ -43,13 +58,57 @@ pub enum Out {
         key: String,
         job: Box<RecapJob>,
     },
-    Recaps(recaps::Out),
+    /// What the recaps tell (COMP-3): the recap of the file waits, and the agent has to run;
+    /// find the files for an automatic recap; ask the agent for the recap of `input`; keep `text`
+    /// as the recap of `rel`, of the text `of_text` with the hash `of_hash`; a line for the status
+    /// bar.
+    RecapAsked,
+    RecapAuto,
+    RecapStart {
+        input: RecapInput,
+        auto: bool,
+    },
+    RecapKeep {
+        rel: String,
+        text: String,
+        of_hash: String,
+        of_text: String,
+        auto: bool,
+    },
+    RecapFlash(String),
     Reviews(reviews::Out),
     Meta(meta::Out),
+    /// A command of the jobs for the runtime, which the parent passes up (COMP-6).
+    Do(Cmd),
+}
+
+/// What the recaps tell goes up, and their command goes up as a command of the jobs.
+fn recap_said(o: recaps::Out) -> Out {
+    match o {
+        recaps::Out::Asked => Out::RecapAsked,
+        recaps::Out::Auto => Out::RecapAuto,
+        recaps::Out::Do(cmd) => Out::Do(Cmd::Recaps(cmd)),
+        recaps::Out::Start { input, auto } => Out::RecapStart { input, auto },
+        recaps::Out::Keep {
+            rel,
+            text,
+            of_hash,
+            of_text,
+            auto,
+        } => Out::RecapKeep {
+            rel,
+            text,
+            of_hash,
+            of_text,
+            auto,
+        },
+        recaps::Out::Flash(text) => Out::RecapFlash(text),
+    }
 }
 
 impl Jobs {
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The message changes the jobs; `now`: the time of the message (MSG-3).
+    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
         match msg {
             Msg::Start(job) => self.job = Some(*job),
             Msg::Text(text) => self.job.iter_mut().for_each(|j| j.buf.push_str(&text)),
@@ -69,14 +128,8 @@ impl Jobs {
                     .collect();
             }
             Msg::Drop => self.job = None,
-            Msg::Recaps(msg) => {
-                return self
-                    .recaps
-                    .update(msg)
-                    .into_iter()
-                    .map(Out::Recaps)
-                    .collect();
-            }
+            Msg::AgentUp(up) => self.agent_up = up,
+            Msg::Recaps(msg) => return self.recap_msg(msg),
             Msg::Reviews(msg) => {
                 return self
                     .reviews
@@ -86,8 +139,22 @@ impl Jobs {
                     .collect();
             }
             Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(Out::Meta).collect(),
+            Msg::Read(news) => {
+                // The input that comes ends the read: the agent is free when it runs and has no
+                // job.
+                let free = self.agent_up && self.job.is_none();
+                return self.recap_msg(recaps::Msg::Read { news, free, now });
+            }
         }
         Vec::new()
+    }
+
+    fn recap_msg(&mut self, msg: recaps::Msg) -> Vec<Out> {
+        self.recaps
+            .update(msg)
+            .into_iter()
+            .map(recap_said)
+            .collect()
     }
 
     /// The job of the agent in the background.

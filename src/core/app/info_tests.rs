@@ -1,9 +1,8 @@
 //! The names of the agent in the texts of the UI (CODEXCLI-4).
 use super::App;
 use crate::core::app::new::tests;
-use crate::core::app::work::recap;
 use crate::core::app::{Commands, events};
-use crate::core::{agent, recaps};
+use crate::core::{agent, jobs};
 
 fn flash_of(app: &App) -> String {
     app.status.view().said.unwrap_or_default()
@@ -22,11 +21,8 @@ fn the_root_fills_the_names_in_what_the_components_say() {
         vec![agent::Out::Flash("{cli} started anyway".into())],
     );
     assert_eq!(flash_of(&app), "Claude Code started anyway");
-    recap::recaps_said(
-        &mut app,
-        &mut cmds,
-        recaps::Out::Flash("use {agent}".into()),
-    );
+    let flash = jobs::Out::RecapFlash("use {agent}".into());
+    events::agent_said(&mut app, &mut cmds, vec![agent::Out::Jobs(flash)]);
     assert_eq!(flash_of(&app), "use Claude");
 }
 

@@ -199,9 +199,15 @@ fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
     match out {
         // The group told the agent to forget the throwaway session already.
         Out::Ended { job, .. } => work::job_ended(app, cmds, *job),
-        Out::Recaps(out) => work::recaps_said(app, cmds, out),
+        Out::RecapAsked => work::recap_asked(app, cmds),
+        Out::RecapAuto => work::recap_auto(app, cmds),
+        Out::RecapStart { input, auto } => work::start_recap(app, cmds, input, auto),
+        Out::RecapKeep { rel, text, of_hash, of_text, auto } => work::keep_recap(app, cmds, rel, text, of_hash, of_text, auto),
+        Out::RecapFlash(text) => info::flash(app, info::names(app).fill(&text)),
         Out::Reviews(out) => return work::reviews_said(app, cmds, out),
         Out::Meta(out) => return work::meta_said(app, cmds, out),
+        // The runtime reads the file and git; the recap starts when the input comes.
+        Out::Do(cmd) => cmds.push(Cmd::agent(cmd)),
     }
     false
 }

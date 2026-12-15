@@ -34,6 +34,8 @@ pub mod place;
 pub mod question;
 pub mod rank;
 pub use place::{Place, StepOutput};
+pub mod recap_input;
+pub use recap_input::RecapInput;
 pub mod wrap;
 pub use wrap::{Visible, Wrap};
 

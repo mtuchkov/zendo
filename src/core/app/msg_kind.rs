@@ -46,7 +46,6 @@ impl Msg {
             Msg::Base(_) => "Base",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::Mouse(_) => "Mouse",
-            Msg::RecapInput { .. } => "RecapInput",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::Rekey(_) => "Rekey",

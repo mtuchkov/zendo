@@ -1,5 +1,15 @@
 //! The recaps without an app (COMP-4).
-use super::{AUTO_PER_HOUR, AUTO_REST, Duration, IDLE, Instant, Msg, Out, RecapInput, Recaps};
+use super::{
+    AUTO_PER_HOUR, AUTO_REST, Cmd, Duration, IDLE, Instant, Msg, News, Out, RecapInput, Recaps,
+};
+
+/// The input of a recap that the runtime read, or none.
+fn news(auto: bool, input: Option<RecapInput>) -> News {
+    News::Input {
+        auto,
+        input: input.map(Box::new),
+    }
+}
 
 fn input(rel: &str) -> RecapInput {
     RecapInput {
@@ -48,16 +58,15 @@ fn a_recap_on_request_waits_once_and_goes_first() {
     assert!(!r.waits("b.md"));
     assert_eq!(
         r.update(Msg::Next(t0)),
-        [Out::Read {
+        [Out::Do(Cmd::Input {
             candidates: vec![("a.md".into(), None)],
             auto: false
-        }]
+        })]
     );
     assert!(r.reads() && r.waits("a.md"));
     assert_eq!(
         r.update(Msg::Read {
-            auto: false,
-            input: Some(input("a.md")),
+            news: news(false, Some(input("a.md"))),
             free: false,
             now: t0
         }),
@@ -70,8 +79,7 @@ fn a_recap_on_request_waits_once_and_goes_first() {
     r.update(Msg::Next(t0));
     assert_eq!(
         r.update(Msg::Read {
-            auto: false,
-            input: Some(input("a.md")),
+            news: news(false, Some(input("a.md"))),
             free: true,
             now: t0
         }),
@@ -95,15 +103,14 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
     assert_eq!(r.update(Msg::Auto(vec![])), [], "no file");
     assert_eq!(
         r.update(Msg::Auto(vec![("a.md".into(), None)])),
-        [Out::Read {
+        [Out::Do(Cmd::Input {
             candidates: vec![("a.md".into(), None)],
             auto: true
-        }]
+        })]
     );
     assert_eq!(
         r.update(Msg::Read {
-            auto: true,
-            input: None,
+            news: news(true, None),
             free: true,
             now: later
         }),
@@ -120,8 +127,7 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
     for _ in 0..AUTO_PER_HOUR {
         r.update(Msg::Auto(vec![("a.md".into(), None)]));
         r.update(Msg::Read {
-            auto: true,
-            input: Some(input("a.md")),
+            news: news(true, Some(input("a.md"))),
             free: true,
             now: later,
         });
@@ -177,15 +183,14 @@ fn auto_recaps_off_keep_the_recap_on_request() {
     );
     assert_eq!(
         r.update(Msg::Next(t0)),
-        [Out::Read {
+        [Out::Do(Cmd::Input {
             candidates: vec![("a.md".into(), None)],
             auto: false
-        }]
+        })]
     );
     assert_eq!(
         r.update(Msg::Read {
-            auto: false,
-            input: Some(input("a.md")),
+            news: news(false, Some(input("a.md"))),
             free: true,
             now: t0
         }),

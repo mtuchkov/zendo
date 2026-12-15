@@ -5,8 +5,9 @@ use crate::agent::Attachment;
 use crate::agent::api::Api;
 use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
+use crate::core::shared::RecapInput;
 use crate::core::terms_io::{TermCmd, choice};
-use crate::core::{app, hold, images, jobs, link, terms_io, transcript};
+use crate::core::{app, hold, images, jobs, link, recaps, terms_io, transcript};
 use crate::session::TERMINALS;
 use crate::setup::config::Kind;
 use crate::{agent, testing};
@@ -349,6 +350,54 @@ fn a_job_that_ended_forgets_its_session() {
     );
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
+    );
+}
+
+// COMP-6, COMP-7, WORK-9, ADR 0008: the group gives the jobs what its link tells of the agent, so
+// the input of a recap starts the recap only while the agent runs with its name told; the read of
+// the input goes up as the command of the jobs, which the root wraps.
+#[test]
+fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
+    let (mut g, now) = (running(), Instant::now());
+    let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next(now)));
+    let ask = recaps::Msg::Ask {
+        rel: "a.md".into(),
+        in_work: false,
+        offline: false,
+    };
+    g.update(Msg::Jobs(jobs::Msg::Recaps(ask)), now);
+    let read = g.update(next(), now);
+    assert!(
+        matches!(
+            &read[..],
+            [Out::Jobs(jobs::Out::Do(jobs::Cmd::Recaps(
+                recaps::Cmd::Input { auto: false, .. }
+            )))]
+        ),
+        "{read:?}"
+    );
+    let came = || {
+        let input = RecapInput {
+            rel: "a.md".into(),
+            ..Default::default()
+        };
+        Msg::from(jobs::Msg::Read(recaps::News::Input {
+            auto: false,
+            input: Some(Box::new(input)),
+        }))
+    };
+    assert!(g.update(came(), now).is_empty(), "no name told yet");
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: false,
+        fork: false,
+    };
+    g.update(Msg::Link(ready), now);
+    g.update(next(), now);
+    let start = g.update(came(), now);
+    assert!(
+        matches!(&start[..], [Out::Jobs(jobs::Out::RecapStart { input, auto: false })] if input.rel == "a.md"),
+        "{start:?}"
     );
 }
 

@@ -174,9 +174,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Syntax(msg) => syntax_question::syntax_msg(app, cmds, msg),
         Msg::Base(msg) => base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => codex_hooks::trust_msg(app, cmds, msg),
-        Msg::RecapInput { auto, input } => {
-            work::recap_input(app, cmds, auto, input.map(|input| *input))
-        }
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
         Msg::Docs(news) => match news {
             docs::News::Large(news) => write_large::answer(app, cmds, news),

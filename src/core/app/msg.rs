@@ -9,7 +9,6 @@ use crate::core::{
     agent, attention, background, base_pick, codex_trust, docs, fonts, link_open, lsp, music,
     pointer, rekey, status, syntax_ask, tips, version, watch_limit,
 };
-use crate::docs::disk::RecapInput;
 
 /// What can change the state. A message holds data only (MSG-6).
 #[derive(Debug)]
@@ -85,7 +84,7 @@ pub enum Msg {
     /// the files of the `@` suggestions, the file of a chip, the files that a paste names, the
     /// news of the terminals: what is new in them, their screens, a program that did not start,
     /// and the news of the link: the light models, the check of the login, an answer of the light
-    /// model (COMP-6).
+    /// model, and the news of the jobs: the input of a recap (COMP-6).
     AgentGroup(agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
@@ -132,11 +131,6 @@ pub enum Msg {
     /// timer of a drag at the edge of the transcript, and the text of a mouse selection as the
     /// last frame showed it.
     Mouse(pointer::Msg),
-    /// The input of a recap; none: no file needs one, or its file is not there.
-    RecapInput {
-        auto: bool,
-        input: Option<Box<RecapInput>>,
-    },
     /// What the runtime tells the docs group, which the root passes on to the group (COMP-5,
     /// COMP-6): room for the text of the next save (BUDGET-1), the answer of a scan, a read or a
     /// save of a large document (A6b draft), and the answer of a scan of the file tree and

@@ -1,9 +1,10 @@
 //! The recaps as a component (COMP-1, COMP-4; docs/zendo/work.md): the agent writes a recap of a
 //! file on request, and by itself while the user is idle, at most `AUTO_PER_HOUR` an hour
 //! (WORK-10, WORK-12). The component keeps the files that wait, the times of the automatic recaps
-//! and of the last input; the parent reads the input of a recap, asks the agent and keeps the
-//! recap in the state (COMP-7).
-use crate::docs::disk::RecapInput;
+//! and of the last input; the recaps read the input of a recap with their own command and hear
+//! back in their `News` (COMP-6); the parent asks the agent and keeps the recap in the state
+//! (COMP-7).
+use crate::core::shared::RecapInput;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -55,8 +56,7 @@ pub enum Msg {
     Auto(Vec<(String, Option<String>)>),
     /// The input of a recap came, or no file needs one. `free`: the agent still has time.
     Read {
-        auto: bool,
-        input: Option<RecapInput>,
+        news: News,
         free: bool,
         now: Instant,
     },
@@ -79,11 +79,8 @@ pub enum Out {
     Asked,
     /// Find the files for an automatic recap.
     Auto,
-    /// Read the input of a recap of one of `candidates`.
-    Read {
-        candidates: Vec<(String, Option<String>)>,
-        auto: bool,
-    },
+    /// A command of the recaps for the runtime, which the parents pass up (COMP-6).
+    Do(Cmd),
     /// Ask the agent for the recap of `input`.
     Start { input: RecapInput, auto: bool },
     /// Keep `text` as the recap of `rel`, of the text `of_text` with the hash `of_hash`.
@@ -96,6 +93,28 @@ pub enum Out {
     },
     /// A line for the status bar.
     Flash(String),
+}
+
+/// A command of the recaps for the runtime (COMP-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    /// Read what the recap of the first file of `candidates` that needs one takes: its text,
+    /// and what git has of it. A candidate: the path from the root of the repository, and the
+    /// hash of the text that its recap is of. `auto`: a recap that the user did not ask for.
+    Input {
+        candidates: Vec<(String, Option<String>)>,
+        auto: bool,
+    },
+}
+
+/// What the runtime tells the recaps, the answer to their command (COMP-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum News {
+    /// The input of a recap; none: no file needs one, or its file is not there.
+    Input {
+        auto: bool,
+        input: Option<Box<RecapInput>>,
+    },
 }
 
 impl Recaps {
@@ -127,17 +146,16 @@ impl Recaps {
             Msg::Auto(candidates) if candidates.is_empty() => None,
             Msg::Auto(candidates) => {
                 self.input = Some(None);
-                Some(Out::Read {
+                Some(Out::Do(Cmd::Input {
                     candidates,
                     auto: true,
-                })
+                }))
             }
             Msg::Read {
-                auto,
-                input,
+                news: News::Input { auto, input },
                 free,
                 now,
-            } => self.read(auto, input, free, now),
+            } => self.read(auto, input.map(|input| *input), free, now),
             Msg::Done {
                 rel,
                 answer,
@@ -184,10 +202,10 @@ impl Recaps {
     fn next(&mut self, now: Instant) -> Option<Out> {
         if let Some(rel) = self.queue.pop_front() {
             self.input = Some(Some(rel.clone()));
-            return Some(Out::Read {
+            return Some(Out::Do(Cmd::Input {
                 candidates: vec![(rel, None)],
                 auto: false,
-            });
+            }));
         }
         self.auto
             .retain(|t| now.saturating_duration_since(*t) < Duration::from_secs(3600));

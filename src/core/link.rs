@@ -135,6 +135,8 @@ pub enum Out {
     },
     /// The answer for the name of the pasted image at `path`; empty after an error (CLAUDE-37).
     ImageAnswer { path: PathBuf, answer: String },
+    /// The agent came up, running with its name told, or went down (ADR 0008).
+    Up(bool),
 }
 
 impl AgentLink {
@@ -147,8 +149,23 @@ impl AgentLink {
         }
     }
 
-    /// The message changes the link; `now`: the time of the message (MSG-3).
+    /// The message changes the link; `now`: the time of the message (MSG-3). When the agent comes
+    /// up or goes down, the link tells it last.
     pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
+        let was = self.up();
+        let mut outs = self.apply(msg, now);
+        if self.up() != was {
+            outs.push(Out::Up(self.up()));
+        }
+        outs
+    }
+
+    /// The agent runs, as far as the model knows, and told its name.
+    fn up(&self) -> bool {
+        self.running && self.name.is_some()
+    }
+
+    fn apply(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
         match msg {
             Msg::Send(cmd) => self.send(cmd).into_iter().collect(),
             Msg::Start {

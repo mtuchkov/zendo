@@ -40,8 +40,9 @@ pub enum Cmd {
     /// asks of its journal, the questions about the checkouts of the forks (FORK-7, FORK-10,
     /// FORK-19, HISTORY-12), what the chat inputs ask: the files of the `@` suggestions, the
     /// file of a chip, the files that a paste names (CLAUDE-16, CLAUDE-49, CLAUDE-52), the commands
-    /// of the terminals, and those of the link: the start of the agent, the commands for it, and
-    /// the search, the check and the questions of the light model (NAMES-15, NAMES-21).
+    /// of the terminals, those of the link: the start of the agent, the commands for it, and
+    /// the search, the check and the questions of the light model (NAMES-15, NAMES-21), and the
+    /// read of the input of a recap of the jobs (WORK-12).
     AgentGroup(core_agent::Cmd),
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), set a font by the recipe (FONT-35), or write the escape sequence
@@ -94,14 +95,6 @@ pub enum Cmd {
     Pointer(pointer::Cmd),
     /// Read the clipboard of the system for a paste into `into`.
     ReadClipboard { into: PasteInto },
-    /// Read what the recap of the first file of `candidates` that needs one takes: its text,
-    /// and what git has of it. A candidate: the path from `root`, and the hash of the text that
-    /// its recap is of. `auto`: a recap that the user did not ask for.
-    RecapInput {
-        root: PathBuf,
-        candidates: Vec<(String, Option<String>)>,
-        auto: bool,
-    },
     /// A scan or a read of a byte range of a large document, off the loop (A6b draft).
     Large(LargeCmd),
     /// One operation on a file of the repository; the answer gives the operation back.
