@@ -6,10 +6,10 @@
 //! rows of the model as plain text. The words come from the sums of the blocks. In a code file a
 //! block is a line (DOC-8).
 use super::{Line, Style, Theme};
+use crate::core::app::cursor_map;
 use crate::text::decor::{Decor, Lit};
 use crate::text::markdown::{BlockState, BlockView, Kept};
 use std::ops::Range;
-use crate::core::app::cursor_map;
 
 /// The rows of a window of read mode.
 #[derive(Default)]
@@ -35,7 +35,10 @@ pub struct ReadShown {
 impl ReadShown {
     /// The row `row` of the view as plain text; empty outside the head and the window.
     pub fn text_of(&self, row: usize) -> &str {
-        let found = self.head.get(row).or_else(|| row.checked_sub(self.first).and_then(|k| self.text.get(k)));
+        let found = self
+            .head
+            .get(row)
+            .or_else(|| row.checked_sub(self.first).and_then(|k| self.text.get(k)));
         found.map_or("", String::as_str)
     }
 
@@ -74,7 +77,14 @@ pub(crate) fn window(of: &ReadOf, t: &Theme) -> ReadShown {
     let (rows, words) = kept.totals();
     let view = window_rows(of.scroll, of.height, head + rows);
     let over_limit = over_limit_row(kept, head, of.word_limit);
-    let mut out = ReadShown { head: of.head.iter().map(plain_of).collect(), first: view.start, total: head + rows, words, over_limit, ..ReadShown::default() };
+    let mut out = ReadShown {
+        head: of.head.iter().map(plain_of).collect(),
+        first: view.start,
+        total: head + rows,
+        words,
+        over_limit,
+        ..ReadShown::default()
+    };
     for line in &of.head[view.start.min(head)..view.end.min(head)] {
         out.text.push(plain_of(line));
         out.lines.push(line.clone());
@@ -87,7 +97,8 @@ pub(crate) fn window(of: &ReadOf, t: &Theme) -> ReadShown {
     out.end = head + kept.view(lines.end).map_or(rows, |v| v.row);
     let lit = (!of.decor.is_empty()).then(|| Lit::of(kept, of.decor, body.clone()));
     for v in lines.filter_map(|i| kept.view(i)) {
-        out.line_rows.extend(v.line_rows.iter().map(|r| head + v.row + v.above + r));
+        out.line_rows
+            .extend(v.line_rows.iter().map(|r| head + v.row + v.above + r));
         let part = part_of(&v, &body);
         if !part.is_empty() {
             push_rows(&mut out, &v, part, (t, lit.as_ref()));
@@ -107,7 +118,10 @@ pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Ve
     let end = rows.end.min(head.len() + kept.totals().0);
     let rows = rows.start.min(end)..end;
     let body = rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
-    let mut out = head.get(rows.start..rows.end.min(head.len())).unwrap_or_default().to_vec();
+    let mut out = head
+        .get(rows.start..rows.end.min(head.len()))
+        .unwrap_or_default()
+        .to_vec();
     for v in kept.blocks_in(body.clone()).filter_map(|i| kept.view(i)) {
         out.extend(v.row_texts(part_of(&v, &body)).map(str::to_string));
     }
@@ -117,18 +131,40 @@ pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Ve
 /// The rows `part` of the block `v`: the rows of its annotations (DOC-19), then the rows of the
 /// model in the colors of the theme when the block is current, with the highlight of code that
 /// the cache has (DOC-3, DOC-6), else as plain text (DOC-17).
-fn push_rows(out: &mut ReadShown, v: &BlockView, part: Range<usize>, (t, lit): (&Theme, Option<&Lit>)) {
-    let notes: Vec<_> = v.note_rows().skip(part.start).take(part.end.min(v.above).saturating_sub(part.start)).cloned().collect();
+fn push_rows(
+    out: &mut ReadShown,
+    v: &BlockView,
+    part: Range<usize>,
+    (t, lit): (&Theme, Option<&Lit>),
+) {
+    let notes: Vec<_> = v
+        .note_rows()
+        .skip(part.start)
+        .take(part.end.min(v.above).saturating_sub(part.start))
+        .cloned()
+        .collect();
     out.lines.extend(super::ink::lines(&notes, t));
     out.text.extend(notes.into_iter().map(|row| row.text));
     let part = part.start.max(v.above) - v.above..part.end.max(v.above) - v.above;
-    let v = &BlockView { notes: &[], above: 0, ..*v };
+    let v = &BlockView {
+        notes: &[],
+        above: 0,
+        ..*v
+    };
     match v.state {
         BlockState::Current => match lit {
-            Some(lit) => out.lines.extend(super::ink::lines(&lit.rows((v.text, v.starts, v.code), part.clone(), (v.line, v.src)), t)),
-            None => out.lines.extend(super::ink::lines(&v.text[part.clone()], t)),
+            Some(lit) => out.lines.extend(super::ink::lines(
+                &lit.rows((v.text, v.starts, v.code), part.clone(), (v.line, v.src)),
+                t,
+            )),
+            None => out
+                .lines
+                .extend(super::ink::lines(&v.text[part.clone()], t)),
         },
-        _ => out.lines.extend(v.row_texts(part.clone()).map(|text| Line::styled(text.to_string(), Style::new().fg(t.fg)))),
+        _ => out.lines.extend(
+            v.row_texts(part.clone())
+                .map(|text| Line::styled(text.to_string(), Style::new().fg(t.fg))),
+        ),
     }
     out.text.extend(v.row_texts(part).map(str::to_string));
 }
@@ -150,11 +186,23 @@ fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<usize> {
 /// The row of the view of the source line and char `at`, through the block of its line; a line
 /// after the text is its last line.
 pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> usize {
-    let Some(v) = kept.block_of_line(line).or(kept.block_count().checked_sub(1)).and_then(|i| kept.view(i)) else { return 0 };
+    let Some(v) = kept
+        .block_of_line(line)
+        .or(kept.block_count().checked_sub(1))
+        .and_then(|i| kept.view(i))
+    else {
+        return 0;
+    };
     let src: Vec<&str> = v.src.iter().map(|(l, _)| l.as_str()).collect();
     // The rows of its text, under the rows of its annotations (DOC-19).
     let text: Vec<String> = v.row_texts(v.above..v.rows).map(str::to_string).collect();
-    let (row, _) = cursor_map::source_to_shown_in(&text, v.line_rows, (v.code, &[]), &src, (line - v.line, col));
+    let (row, _) = cursor_map::source_to_shown_in(
+        &text,
+        v.line_rows,
+        (v.code, &[]),
+        &src,
+        (line - v.line, col),
+    );
     head + v.row + v.above + row
 }
 

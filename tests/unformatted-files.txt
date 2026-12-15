@@ -213,15 +213,7 @@ src/core/transcript_life.rs
 src/core/transcript_tests.rs
 src/core/transcript_tools.rs
 src/core/ui/read.rs
-src/core/ui/read_large.rs
-src/core/ui/read_window.rs
-src/core/ui/read_window_tests.rs
-src/core/ui/review.rs
-src/core/ui/screen.rs
-src/core/ui/screen_tests.rs
 src/core/ui/status.rs
-src/core/ui/status_seq.rs
-src/core/ui/tab_row.rs
 src/core/ui/tab_row_tests.rs
 src/core/ui/theme.rs
 src/core/ui/theme_tests.rs

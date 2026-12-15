@@ -1,7 +1,9 @@
 //! The geometry of the screen: a pure function of the model (chapter 6 of the zendo book).
 //! `update` corrects the model with it, and the view draws into it, so the two cannot have
 //! different sizes (LAYOUT-1, LAYOUT-2).
-use super::{App, Constraint, Focus, Layout, Pass, Rect, float_text_area, shown_sides, side_widths};
+use super::{
+    App, Constraint, Focus, Layout, Pass, Rect, float_text_area, shown_sides, side_widths,
+};
 use crate::core::app::overlays;
 
 /// Where each part of the screen is.
@@ -54,21 +56,45 @@ pub fn layout(app: &App, pass: Pass) -> ScreenLayout {
         (false, Some(n)) => Base::Terminal(n),
         (false, None) => Base::Rows(rows(app, area)),
     };
-    let layers = super::layers::layers(app, pass, area, match &base {
-        Base::Rows(rows) => Some(rows),
-        Base::Hold | Base::Terminal(_) => None,
-    });
-    ScreenLayout { area, base, float: app.docs.writer().seen(pass).float().map(|float| float.rect), layers }
+    let layers = super::layers::layers(
+        app,
+        pass,
+        area,
+        match &base {
+            Base::Rows(rows) => Some(rows),
+            Base::Hold | Base::Terminal(_) => None,
+        },
+    );
+    ScreenLayout {
+        area,
+        base,
+        float: app.docs.writer().seen(pass).float().map(|float| float.rect),
+        layers,
+    }
 }
 
 /// The root rows: the top line, the panes, the rule and the one line of the status bar. No
 /// pane, mode or message changes the height of the status bar (PANES-49). An overlay does not
 /// change it (LAYOUT-6).
 fn rows(app: &App, area: Rect) -> Rows {
-    let heights = [Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(1), Constraint::Length(1)];
+    let heights = [
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Min(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ];
     let [top, tabs, main, rule, status] = Layout::vertical(heights).areas(area);
     let (panes, themes) = pane_rects(app, main);
-    Rows { top, tabs, main, rule, status, body: Body::Panes(panes), themes }
+    Rows {
+        top,
+        tabs,
+        main,
+        rule,
+        status,
+        body: Body::Panes(panes),
+        themes,
+    }
 }
 
 /// The panes side by side, and the theme picker at their right: the note fills what the side
@@ -76,10 +102,17 @@ fn rows(app: &App, area: Rect) -> Rows {
 fn pane_rects(app: &App, main: Rect) -> (Vec<(Focus, Rect)>, Option<Rect>) {
     use crate::core::side::Side;
     let sides = shown_sides(app, main.width);
-    let note = sides.iter().position(|side| !side.left()).unwrap_or(sides.len());
+    let note = sides
+        .iter()
+        .position(|side| !side.left())
+        .unwrap_or(sides.len());
     let widths = side_widths(app, &sides, main.width);
     let width = |i: Option<usize>| i.map_or(Constraint::Fill(1), |i| Constraint::Length(widths[i]));
-    let order: Vec<Option<usize>> = (0..note).map(Some).chain([None]).chain((note..sides.len()).map(Some)).collect();
+    let order: Vec<Option<usize>> = (0..note)
+        .map(Some)
+        .chain([None])
+        .chain((note..sides.len()).map(Some))
+        .collect();
     let items: Vec<Option<&Side>> = order.iter().map(|i| i.map(|i| &sides[i])).collect();
     let areas = Layout::horizontal(order.iter().map(|i| width(*i))).split(main);
     let mut panes = Vec::new();
@@ -119,19 +152,28 @@ impl ScreenLayout {
     /// The area of the note pane, while it is on the screen.
     pub fn note_area(&self) -> Option<Rect> {
         match self.rows().map(|rows| &rows.body) {
-            Some(Body::Panes(panes)) => panes.iter().find(|(pane, _)| *pane == Focus::Note).map(|(_, area)| *area),
+            Some(Body::Panes(panes)) => panes
+                .iter()
+                .find(|(pane, _)| *pane == Focus::Note)
+                .map(|(_, area)| *area),
             _ => None,
         }
     }
 
     /// The layer of `overlay`, while it is open.
     pub fn layer(&self, overlay: overlays::Overlay) -> Option<Rect> {
-        self.layers.iter().find(|layer| layer.overlay == overlay).map(|layer| layer.area)
+        self.layers
+            .iter()
+            .find(|layer| layer.overlay == overlay)
+            .map(|layer| layer.area)
     }
 
     /// The area of the pane `pane`, while it is on the screen.
     pub fn pane(&self, pane: Focus) -> Option<Rect> {
-        self.panes().iter().find(|(shown, _)| *shown == pane).map(|(_, area)| *area)
+        self.panes()
+            .iter()
+            .find(|(shown, _)| *shown == pane)
+            .map(|(_, area)| *area)
     }
 
     /// The area of the text of the editor: in the float while one is open, else the note pane.
