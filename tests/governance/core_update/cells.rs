@@ -192,37 +192,42 @@ fn field_types(file: &str, text: &str) -> Vec<(syn::Ident, Vec<Named>)> {
     // The modules outside the core whose glob the file has: a name alone can be a type of one of
     // them, also when the core declares the name (B4D-10).
     let globs: Vec<Vec<String>> = uses.iter().filter(|(name, _)| name == "*").filter_map(|(_, module)| module.clone()).filter(|module| module.first().is_none_or(|first| first != "core")).collect();
-    // A path of several names through a glob: `use crate::text::*;` and `markdown::Live`.
-    let from_globs = |path: &[String]| -> Vec<Named> {
-        let Some((name, middle)) = path.split_last() else { return Vec::new() };
-        let at = |glob: &Vec<String>| Named { module: Some(glob.iter().chain(middle).cloned().collect()), name: name.clone() };
-        globs.iter().map(at).collect()
-    };
-    let resolve = |path: Vec<String>| -> Option<Named> {
-        let (name, middle) = path.split_last()?;
-        let named = |module| Some(Named { module, name: name.clone() });
-        if let Some((_, full)) = uses.iter().find(|(alias, _)| Some(alias) == path.first()) {
-            // A name of another crate, or a path through a module that a `use` names.
-            let full = full.clone()?;
-            return if middle.is_empty() { named(Some(full[..full.len().saturating_sub(1)].to_vec())) } else { named(Some(full.into_iter().chain(middle[1..].iter().cloned()).collect())) };
-        }
-        match from_crate(&path, &module) {
-            Some(full) => named(Some(full[..full.len() - 1].to_vec())),
-            None if middle.is_empty() => named(None),
-            // A path of another crate: `std::cell::Cell`.
-            None => None,
-        }
-    };
     let names = |fields: &mut dyn Iterator<Item = &syn::Field>| {
         let mut found = Paths(Vec::new());
         fields.for_each(|field| found.visit_type(&field.ty));
-        found.0.into_iter().flat_map(|path| from_globs(&path).into_iter().chain(resolve(path))).collect::<Vec<_>>()
+        found.0.into_iter().flat_map(|path| from_globs(&path, &globs).into_iter().chain(resolve(path, &uses, &module))).collect::<Vec<_>>()
     };
     parsed.items.iter().filter_map(|item| match item {
         syn::Item::Struct(s) => Some((s.ident.clone(), names(&mut s.fields.iter()))),
         syn::Item::Enum(e) => Some((e.ident.clone(), names(&mut e.variants.iter().flat_map(|v| v.fields.iter())))),
         _ => None,
     }).collect()
+}
+
+/// A path of several names through one of the `globs`: `use crate::text::*;` and
+/// `markdown::Live`.
+fn from_globs(path: &[String], globs: &[Vec<String>]) -> Vec<Named> {
+    let Some((name, middle)) = path.split_last() else { return Vec::new() };
+    let at = |glob: &Vec<String>| Named { module: Some(glob.iter().chain(middle).cloned().collect()), name: name.clone() };
+    globs.iter().map(at).collect()
+}
+
+/// The type that the type `path` in the file of `module` names, by its `use` items `uses`; none
+/// for a path of another crate.
+fn resolve(path: Vec<String>, uses: &[(String, Option<Vec<String>>)], module: &[String]) -> Option<Named> {
+    let (name, middle) = path.split_last()?;
+    let named = |module| Some(Named { module, name: name.clone() });
+    if let Some((_, full)) = uses.iter().find(|(alias, _)| Some(alias) == path.first()) {
+        // A name of another crate, or a path through a module that a `use` names.
+        let full = full.clone()?;
+        return if middle.is_empty() { named(Some(full[..full.len().saturating_sub(1)].to_vec())) } else { named(Some(full.into_iter().chain(middle[1..].iter().cloned()).collect())) };
+    }
+    match from_crate(&path, module) {
+        Some(full) => named(Some(full[..full.len() - 1].to_vec())),
+        None if middle.is_empty() => named(None),
+        // A path of another crate: `std::cell::Cell`.
+        None => None,
+    }
 }
 
 /// The cells in the fields of the types of `outside` (file, text) that the model holds: a type
@@ -252,11 +257,17 @@ fn held_outside(core: &[(&str, &str)], outside: &[(&str, &str)]) -> Vec<String> 
         }
         more.into_iter().for_each(|i| held[i] = true);
     }
+    cells_of_held(outside, &types, &held)
+}
+
+/// The cells in the fields of the types of `outside` (file, text) whose entry of `types` (file,
+/// module, name, the types of the fields) the model holds by `held`.
+fn cells_of_held(outside: &[(&str, &str)], types: &[(&str, Vec<String>, syn::Ident, Vec<Named>)], held: &[bool]) -> Vec<String> {
     outside
         .iter()
         .flat_map(|(file, text)| {
             let mut cells = Held::default();
-            let held_here = |ident: &syn::Ident| types.iter().zip(&held).any(|((f, _, owner, _), held)| *held && f == file && owner == ident);
+            let held_here = |ident: &syn::Ident| types.iter().zip(held).any(|((f, _, owner, _), held)| *held && f == file && owner == ident);
             for item in &syn::parse_file(text).unwrap().items {
                 match item {
                     syn::Item::Struct(s) if held_here(&s.ident) => cells.fields(&s.ident, &s.fields),

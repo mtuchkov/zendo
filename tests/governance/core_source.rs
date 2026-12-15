@@ -420,6 +420,24 @@ fn each_event_goes_through_update() {
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
 /// parents (`agent`, `docs`, `jobs`) and the modules of the root (`app`, `ui`, `work`) are not components.
 fn neighbors() -> Vec<(String, usize)> {
+    let (files, components) = component_files();
+    // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
+    let aliases = aliases();
+    files
+        .iter()
+        .map(|path| {
+            let text = fs::read_to_string(path).unwrap();
+            // The component of a file is the one of its module: a file that a component includes
+            // with `#[path]` is a part of it.
+            let me = paths::module_of(path).get(2).cloned().unwrap_or_default();
+            (path.display().to_string(), paths::named(&text, &paths::module_of(path)).iter().filter(|p| names_a_neighbor(&me, p, &components, &aliases)).count())
+        })
+        .filter(|(_, n)| *n > 0)
+        .collect()
+}
+
+/// The files of the components of `src/core`, and the names of the components.
+fn component_files() -> (Vec<PathBuf>, Vec<String>) {
     let core = Path::new("src/core");
     let top: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| path.parent() == Some(core)).collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
@@ -429,28 +447,19 @@ fn neighbors() -> Vec<(String, usize)> {
     let inner: Vec<(PathBuf, String)> = components.iter().flat_map(|c| if core.join(c).is_dir() { code(&[&format!("src/core/{c}")]) } else { Vec::new() }).collect();
     let owner = |path: &Path| path.strip_prefix(core).ok().and_then(|rest| rest.iter().next()).map(|first| Path::new(first).file_stem().unwrap().to_string_lossy().into_owned()).unwrap_or_default();
     let files: Vec<PathBuf> = top.into_iter().chain(inner).map(|(path, _)| path).filter(|path| components.contains(&owner(path))).collect();
-    // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
-    let aliases = aliases();
+    (files, components)
+}
+
+/// Whether the `path` that the component `me` names is its parent, the root, or a sibling, with
+/// the `aliases` of `src/core/mod.rs`.
+fn names_a_neighbor(me: &str, path: &[String], components: &[String], aliases: &[(String, String)]) -> bool {
     let part = |name: &str| aliases.iter().find(|(alias, _)| alias == name).map_or(name.to_string(), |(_, of)| of.clone());
-    let named = |me: &str, path: &[String]| {
-        let (root, first) = (path.get(1).map(String::as_str), path.get(2).map(|name| part(name)));
-        match (root, first.as_deref()) {
-            (Some("app"), _) => true,
-            (Some("core"), Some(name)) => ["app", "agent", "docs", "jobs"].contains(&name) || (components.iter().any(|c| c == name) && name != me && !name.starts_with(&format!("{me}_"))),
-            _ => false,
-        }
-    };
-    files
-        .iter()
-        .map(|path| {
-            let text = fs::read_to_string(path).unwrap();
-            // The component of a file is the one of its module: a file that a component includes
-            // with `#[path]` is a part of it.
-            let me = paths::module_of(path).get(2).cloned().unwrap_or_default();
-            (path.display().to_string(), paths::named(&text, &paths::module_of(path)).iter().filter(|p| named(&me, p)).count())
-        })
-        .filter(|(_, n)| *n > 0)
-        .collect()
+    let (root, first) = (path.get(1).map(String::as_str), path.get(2).map(|name| part(name)));
+    match (root, first.as_deref()) {
+        (Some("app"), _) => true,
+        (Some("core"), Some(name)) => ["app", "agent", "docs", "jobs"].contains(&name) || (components.iter().any(|c| c == name) && name != me && !name.starts_with(&format!("{me}_"))),
+        _ => false,
+    }
 }
 
 /// The aliases of `src/core/mod.rs`: the alias, and the component that it names.
