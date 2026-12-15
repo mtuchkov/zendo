@@ -49,11 +49,16 @@ fn a_file_from_outside_becomes_the_board() {
     assert!(screen(&model).contains("seed 0000000000000007"));
 }
 
-#[test]
-fn no_valid_version_beside_a_backup_waits_for_the_user() {
-    // WRITE-27, WRITE-26: the demo draws from a new seed and shows the failure in the line, at
-    // once, with the backup and the next step. No dialog opens, because it would offer no
-    // choice, and `[ new seed ]` and a click write over neither file.
+/// The store sees a change of the file and reads `found`; the commands of the root for it.
+fn changed_to(model: &mut Model, found: Stored) -> Vec<Cmd> {
+    let Some(Cmd::Store(store::Cmd::Read(ticket))) = update(model, Msg::Store(store::Msg::Changed)).pop() else { panic!("no read after a change") };
+    update(model, Msg::Store(store::Msg::Read { ticket, result: Ok(found) }))
+}
+
+/// WRITE-27, WRITE-26: the start with no valid version beside a backup. The demo draws from a new
+/// seed and shows the failure in the line, at once, with the backup and the next step. No dialog
+/// opens, because it would offer no choice, and `[ new seed ]` and a click write over neither file.
+fn started_without_a_valid_version() -> Model {
     let (mut model, start) = init(config(BIG));
     let [Cmd::Store(store::Cmd::Read(ticket))] = start[..] else { panic!() };
     let not_valid = FileText { text: "seed = 3".into(), hash: Hash([1; 32]) };
@@ -68,24 +73,26 @@ fn no_valid_version_beside_a_backup_waits_for_the_user() {
     update(&mut model, click(0));
     update(&mut model, Msg::Resize(Size::new(150, 90)));
     assert!(unsaved(&model).is_none(), "the backup waits, so nothing is written");
+    model
+}
+
+#[test]
+fn no_valid_version_beside_a_backup_waits_for_the_user() {
+    // WRITE-27, WRITE-26: the demo waits for the user and writes nothing.
+    let mut model = started_without_a_valid_version();
     // The file changes and is still not valid: the board keeps what the user sees.
-    let Some(Cmd::Store(store::Cmd::Read(ticket))) = update(&mut model, Msg::Store(store::Msg::Changed)).pop() else { panic!() };
     let found = Stored { file: Some(FileText { text: "seed = 9".into(), hash: Hash([9; 32]) }), backup: Some("seed = 4".into()) };
-    assert_eq!(update(&mut model, Msg::Store(store::Msg::Read { ticket, result: Ok(found) })), vec![]);
+    assert_eq!(changed_to(&mut model, found), vec![]);
     // TEA-13: the user repairs the file while the demo runs. The conflict shows, with the one
     // version that the user can take, and the board shows that version.
-    let Some(Cmd::Store(store::Cmd::Read(ticket))) = update(&mut model, Msg::Store(store::Msg::Changed)).pop() else { panic!() };
-    let found = Stored { file: Some(file(7, 7)), backup: Some("seed = 4".into()) };
-    update(&mut model, Msg::Store(store::Msg::Read { ticket, result: Ok(found) }));
+    changed_to(&mut model, Stored { file: Some(file(7, 7)), backup: Some("seed = 4".into()) });
     let shown = screen(&model);
     assert!(shown.contains("[k] keep mine (not valid)") && shown.contains("[t] take disk"), "{shown}");
     assert!(unsaved(&model).is_none(), "the conflict waits for the choice");
     // WRITE-27: the user breaks the file again. The dialog would offer no choice, so it closes,
     // the demo draws from a new seed, and the line names the next step again.
-    let Some(Cmd::Store(store::Cmd::Read(ticket))) = update(&mut model, Msg::Store(store::Msg::Changed)).pop() else { panic!() };
     let broken = FileText { text: "seed = 5".into(), hash: Hash([2; 32]) };
-    let found = Stored { file: Some(broken), backup: Some("seed = 4".into()) };
-    let cmds = update(&mut model, Msg::Store(store::Msg::Read { ticket, result: Ok(found) }));
+    let cmds = changed_to(&mut model, Stored { file: Some(broken), backup: Some("seed = 4".into()) });
     assert!(matches!(cmds[..], [Cmd::Board(board::Cmd::NewSeed(_))]), "{cmds:?}");
     assert!(model.overlays.is_empty(), "a dialog with no choice stays");
     assert!(screen(&model).contains("no valid state file or backup · repair or remove state.toml~, then restart"));
