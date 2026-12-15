@@ -50,7 +50,7 @@ order: see [Tickets and cancellations](tickets-and-cancellations.md).
 
 Retired: COMMAND-10 (the failure of the guard for a safe command that panics), because a panic stops
 zendo: FAIL-9 of the [failure default](../failures.md) and
-[ADR 0044](../../architecture/decisions/0044-a-panic-stops-zendo-and-the-unsaved-text-goes-to-a-backup.md)
+[ADR 0044](../../architecture/decisions/0044-a-panic-stops-zendo-at-once.md)
 (User, 2026-12-15). Retired identifiers are never reused.
 
 The answer of a command depends on who owns the result of its work
