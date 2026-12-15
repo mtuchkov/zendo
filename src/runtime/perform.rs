@@ -58,55 +58,19 @@ impl Default for Context {
     }
 }
 
-/// Does one command: each group takes its commands and gives the others back.
+/// Does one command: one arm for each command, to the function of its owner; the compiler
+/// refuses a command without an arm.
 pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
-    writes(command, context).or_else(|command| reads(*command, context)).or_else(|command| system(*command, context)).unwrap_or_else(|command| unreachable!("unhandled command: {command:?}"))
-}
-
-/// The commands that change a file: of zendo itself, a document, the config.
-fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
-    Ok(match command {
-        Cmd::Write { file, text } => {
-            let failure = write_own(&context.root, file, &text.made()).err().map(|error| error.to_string());
-            vec![Msg::Wrote { file, failure }]
-        }
+    match command {
+        // The commands that change a file: of zendo itself, a document, the config.
+        Cmd::Write { file, text } => vec![Msg::Wrote { file, failure: write_own(&context.root, file, &text.made()).err().map(|error| error.to_string()) }],
         Cmd::Docs(command) => docs_group(command, context),
-        Cmd::NoteFollowed { asked } => {
-            context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked);
-            Vec::new()
-        }
-        Cmd::File(op) => {
-            let real = files::in_place(context, op.clone());
-            if let Some(answers) = super::perform_backup::file_op_waits(context, &op, &real) {
-                return Ok(answers);
-            }
-            let result = files::file_op(&context.locks, &real);
-            // The commands that wait in the queue still name the file as it was: they go to the
-            // file under its new name until the core follows it (FILES-13), from the name that
-            // the file left (B4B-190).
-            if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (&op, &real, &result) {
-                context.placed.lock().unwrap_or_else(|e| e.into_inner()).moved(asked.clone(), old.clone(), target.clone());
-            }
-            vec![Msg::FileDone { op, result }]
-        }
-        Cmd::SetConfig { config, layers, setting } => {
-            let file = config::layers::file_for_in(&context.locks, &config, &layers, setting.key());
-            let written = match &setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, &config, &layers, exts)), other => other.clone() };
-            let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
-            vec![Msg::ConfigSet { setting, failure }]
-        }
+        Cmd::NoteFollowed { asked } => note_followed(context, &asked),
+        Cmd::File(op) => file(context, op),
+        Cmd::SetConfig { config, layers, setting } => vec![set_config(context, &config, &layers, setting)],
         Cmd::Rekey { ask, layers } => rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context),
-        other => return Err(Box::new(other)),
-    })
-}
-
-/// The commands that read the disk or git.
-fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
-    Ok(match command {
-        Cmd::LoadState { root } => {
-            let (state, logs) = (state::State::load(&root), logs::load(&root));
-            vec![Msg::StateLoaded(app::Saved { state: Box::new(state), logs: Box::new(logs) })]
-        }
+        // The commands that read the disk or git.
+        Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved { state: Box::new(state::State::load(&root)), logs: Box::new(logs::load(&root)) })],
         Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Tips { ask, layers } => tips(ask, &layers, context),
@@ -115,15 +79,9 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
         Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
-        other => return Err(Box::new(other)),
-    })
-}
-
-/// The commands for the system around zendo: the clipboard, the bell, the light model, the
-/// signals. The commands of the services have no answer here: the services of the runtime take
-/// them before.
-fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
-    Ok(match command {
+        // The commands for the system around zendo: the clipboard, the bell, the light model, the
+        // signals. The commands of the services have no answer here: the services of the runtime
+        // take them before.
         Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
         // The runtime takes these before `perform`: the loop writes the first two to its
         // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
@@ -135,12 +93,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             select::copy_outside(&text);
             Vec::new()
         }
-        Cmd::ReadClipboard { into } => {
-            let image = (into == PasteInto::Chat).then(select::paste_image).flatten();
-            let text = image.is_none().then(select::paste).flatten();
-            let files = text.as_deref().filter(|_| into == PasteInto::Chat).and_then(select::dropped_files);
-            vec![Msg::Clipboard { into, image, text, files }]
-        }
+        Cmd::ReadClipboard { into } => vec![read_clipboard(into)],
         Cmd::Background(ask) => background(&context.root, ask),
         Cmd::Log(lines) => {
             lines.iter().for_each(|line| log_line(&context.root, line));
@@ -149,8 +102,47 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Agent(ask) => agent_group(ask, context),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
-        other => return Err(Box::new(other)),
-    })
+    }
+}
+
+/// A new note that the core follows now under the name of its file: the name of the core leaves
+/// the names that the queue still uses (NOTE-35).
+fn note_followed(context: &Context, asked: &Path) -> Vec<Msg> {
+    context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(asked);
+    Vec::new()
+}
+
+/// A change of a file of the user: a move, a copy, a delete, after a backup that waits.
+fn file(context: &Context, op: FileOp) -> Vec<Msg> {
+    let real = files::in_place(context, op.clone());
+    if let Some(answers) = super::perform_backup::file_op_waits(context, &op, &real) {
+        return answers;
+    }
+    let result = files::file_op(&context.locks, &real);
+    // The commands that wait in the queue still name the file as it was: they go to the
+    // file under its new name until the core follows it (FILES-13), from the name that
+    // the file left (B4B-190).
+    if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (&op, &real, &result) {
+        context.placed.lock().unwrap_or_else(|e| e.into_inner()).moved(asked.clone(), old.clone(), target.clone());
+    }
+    vec![Msg::FileDone { op, result }]
+}
+
+/// A setting that a button changed, into the file of the config over the `layers` of the run.
+fn set_config(context: &Context, config: &Path, layers: &config::layers::Sources, setting: Setting) -> Msg {
+    let file = config::layers::file_for_in(&context.locks, config, layers, setting.key());
+    let written = match &setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, config, layers, exts)), other => other.clone() };
+    let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
+    Msg::ConfigSet { setting, failure }
+}
+
+/// The clipboard of the system for a paste into `into`: an image for the chat first, else the
+/// text, and the files that the text of a paste into the chat names.
+fn read_clipboard(into: PasteInto) -> Msg {
+    let image = (into == PasteInto::Chat).then(select::paste_image).flatten();
+    let text = image.is_none().then(select::paste).flatten();
+    let files = text.as_deref().filter(|_| into == PasteInto::Chat).and_then(select::dropped_files);
+    Msg::Clipboard { into, image, text, files }
 }
 
 /// A command of a child of the docs group, for the one function of its owner (COMP-6): a command

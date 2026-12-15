@@ -2,9 +2,6 @@
 use super::Msg;
 
 impl Msg {
-    /// The kind of `Msg::Lsp`, which `lsp_news` names without a copy of the news.
-    pub(crate) const LSP_KIND: &'static str = "Lsp";
-
     /// The type of the message, for the records of the time budget (BUDGET-3).
     pub fn kind(&self) -> &'static str {
         match self {
@@ -48,7 +45,7 @@ impl Msg {
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::Rekey(_) => "Rekey",
             Msg::Docs(_) => "Docs",
-            Msg::Lsp(_) => Self::LSP_KIND,
+            Msg::Lsp(_) => "Lsp",
             // The messages that `kind` names itself.
             Msg::Key(_)
             | Msg::Paste(_)

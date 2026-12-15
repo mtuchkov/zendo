@@ -1,8 +1,8 @@
 //! One step of the core (chapter 2 of the zendo book): a message changes the state, and the
-//! commands that the state asks for go back to the runtime (MSG-2, COMMAND-6). The messages are
-//! in three groups: the input and the clock, the answers of the disk, the answers of the
+//! commands that the state asks for go back to the runtime (MSG-2, COMMAND-6). One `match` gives
+//! each message to its owner: the input and the clock, the answers of the disk, the agent, the
 //! services.
-use super::{App, At, Cmd, Commands, Msg, Own, Pass, Setting, Why, held, overlays};
+use super::{App, At, Cmd, Commands, KeyEvent, Msg, Own, Pass, Setting, Why, held, overlays};
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
@@ -10,7 +10,7 @@ use crate::core::app::{
     at_keys, attention, background, base_pick, conflict, count, decor_ask, delta, events,
     field_keys, files, files_apply, fit, fonts, info, library, link_open as app_link_open, lsp,
     music, new, note_tabs, pointer, rekey, selection, steps, syntax_question, tips, tree, undo,
-    unhandled, upgrade, version, wake, watch_limit, work, write_large,
+    upgrade, version, wake, watch_limit, work, write_large,
 };
 use crate::core::{agent, docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
@@ -56,14 +56,8 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     }
     let event = matches!(msg, Msg::Agent(agent::Msg::Event(_)));
     let before = event.then(|| ui::layout(app, Pass::Front));
-    // Each group takes its messages and gives the others back.
     let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_));
-    let rest = on_input(app, cmds, msg)
-        .and_then(|msg| on_disk(app, cmds, msg))
-        .and_then(|msg| on_service(app, cmds, msg));
-    if let Some(msg) = rest {
-        unhandled::unhandled(app, cmds, &msg);
-    }
+    on_msg(app, cmds, msg);
     // The fit and the draw read the rows of the tree as the message left them (BUDGET-1).
     settle_tree(app, cmds);
     syntax_question::after_step(app, cmds, input);
@@ -115,8 +109,9 @@ fn settle_tree(app: &mut App, cmds: &mut Commands) {
     tree::settle(app, cmds);
 }
 
-/// The input of the user, the clock, and the events of the agent.
-fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
+/// Each message to its owner, in one arm for each variant: the compiler refuses a message
+/// without a handler. An input marks its time before its actions run (RESP-1).
+fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
     if matches!(
         msg,
         Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_)
@@ -124,25 +119,14 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         count::input_read(app);
     }
     match msg {
+        // The input of the user, the clock, and the events of the agent.
         Msg::Drawn { frame } => count::drawn(app, cmds, frame),
-        // `step` lays the window of the thread that shows; the code of the documents that show
-        // is asked for (DOC-3).
-        Msg::Frame => {
-            count::framed(app);
-            decor_ask::ask(app, cmds);
-            delta::ask_diff(app, cmds);
-        }
+        Msg::Frame => framed(app, cmds),
         Msg::Highlighted => {}
-        Msg::Key(key) => {
-            base_pick::disarm(app);
-            undo::on_key(app, cmds, key);
-        }
+        Msg::Key(key) => on_key(app, cmds, key),
         Msg::Paste(text) => undo::on_paste(app, cmds, text),
         Msg::Pointer(pointed) => undo::on_mouse(app, cmds, pointed),
-        Msg::Focus(focused) => {
-            hover::focus(app, cmds, focused);
-            attention::on_focus(app, cmds, focused);
-        }
+        Msg::Focus(focused) => on_focus(app, cmds, focused),
         Msg::Resize { width, height } => (app.screen, app.sized) = (Size::new(width, height), true),
         Msg::Keyboard { legacy } => app.keys.legacy = legacy,
         // A timer message: `after` runs what the time changes.
@@ -154,14 +138,8 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
             files,
         } => field_keys::clipboard(app, cmds, into, image, text, files),
         Msg::Mouse(msg) => pointer::outside_msg(app, cmds, msg),
-        other => return Some(other),
-    }
-    None
-}
-
-/// The answers to the commands that read or write the disk and git.
-fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
-    match msg {
+        Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
+        // The answers to the commands that read or write the disk and git.
         Msg::Wrote { file, failure } => wrote(app, file, failure),
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
@@ -173,48 +151,62 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Syntax(msg) => syntax_question::syntax_msg(app, cmds, msg),
         Msg::Base(msg) => base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => codex_hooks::trust_msg(app, cmds, msg),
-        // A6b draft: the answers of the large documents go to their owners (A6W-26).
-        Msg::Docs(news) => match news {
-            docs::News::Large(news) => write_large::answer(app, cmds, news),
-            docs::News::Backup { path, found } => conflict::backup_found(app, cmds, path, found),
-            news @ docs::News::Tabs(_) => colors::whose_found(app, cmds, news),
-            news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
-            docs::News::Library(news) => files::library_news(app, cmds, news),
-            news @ (docs::News::Work(_)
-            | docs::News::Explained { .. }
-            | docs::News::Editor(_)
-            | docs::News::Find(_)
-            | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
-        },
+        Msg::Docs(news) => docs_news(app, cmds, news),
         Msg::FileDone { op, result } => files_apply::file_done(app, cmds, op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::Rekey(msg) => rekey::rekey_msg(app, cmds, msg),
         Msg::StateLoaded(saved) => new::state_loaded(app, cmds, saved),
-        Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
         Msg::Tips(msg) => tips::tips_msg(app, cmds, msg),
         Msg::Attention(msg) => attention::attention_msg(app, cmds, msg),
         Msg::Fonts(msg) => {
             fonts::fonts_msg(app, cmds, msg);
         }
-        other => return Some(other),
-    }
-    None
-}
-
-/// What the services of the runtime tell: the find worker, the terminals, the light model,
-/// the scanner of the processes, the check for a newer zendo.
-fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
-    match msg {
-        // CMD-11: the message names no commit and no key; the top line has the button.
+        // What the services of the runtime tell: the check for a newer zendo (CMD-11: the
+        // message names no commit and no key; the top line has the button), the music, the
+        // scanner of the processes, the language servers.
         Msg::Version(msg) => upgrade::version_msg(app, cmds, msg),
         Msg::Music(msg) => music::music_msg(app, cmds, msg),
         Msg::Background(msg) => {
             background::background_msg(app, cmds, msg);
         }
         Msg::Lsp(news) => lsp::lsp_news(app, cmds, news),
-        other => return Some(other),
     }
-    None
+}
+
+/// The end of a draw of the runtime: `step` lays the window of the thread that shows; the code of
+/// the documents that show is asked for (DOC-3).
+fn framed(app: &mut App, cmds: &mut Commands) {
+    count::framed(app);
+    decor_ask::ask(app, cmds);
+    delta::ask_diff(app, cmds);
+}
+
+/// A key: it disarms the pick of a base, and goes to the undo of its action.
+fn on_key(app: &mut App, cmds: &mut Commands, key: KeyEvent) {
+    base_pick::disarm(app);
+    undo::on_key(app, cmds, key);
+}
+
+/// The focus of the terminal changed: the hover and the attention follow it.
+fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
+    hover::focus(app, cmds, focused);
+    attention::on_focus(app, cmds, focused);
+}
+
+/// A6b draft: the answers of the docs group go to their owners (A6W-26).
+fn docs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
+    match news {
+        docs::News::Large(news) => write_large::answer(app, cmds, news),
+        docs::News::Backup { path, found } => conflict::backup_found(app, cmds, path, found),
+        news @ docs::News::Tabs(_) => colors::whose_found(app, cmds, news),
+        news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
+        docs::News::Library(news) => files::library_news(app, cmds, news),
+        news @ (docs::News::Work(_)
+        | docs::News::Explained { .. }
+        | docs::News::Editor(_)
+        | docs::News::Find(_)
+        | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
+    }
 }
 
 /// The text of a read, to what it was read for.

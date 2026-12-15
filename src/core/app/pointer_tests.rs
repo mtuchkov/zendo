@@ -1,6 +1,7 @@
 //! The pointer in the app: the root gives it its messages and does what it tells (COMP-3,
 //! COMP-5, COMP-6).
-use super::{App, Cmd, Commands, Msg, PointerMsg, paste_text, pointer_msg};
+use super::{App, Cmd, Commands, PointerMsg, paste_text, pointer_msg};
+use crate::core::app::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{selection, step, wake};
 use crate::core::pointer;
@@ -170,14 +171,24 @@ fn a_key_during_a_drag_at_the_edge_stops_its_timer() {
     assert!(edge_timer(&app).is_none(), "no edge scroll after a key");
 }
 
-// COMP-3: an answer of the pointer to a message from outside has no root function that waits
-// for it: the fallback tells it, and it is not lost without a word.
+// COMP-3: only the root asks the pointer for an answer, in its own call; a message of the
+// runtime (the pulse of the edge scroll, the read of the screen and its text) gets none, also
+// during a drag at the edge, so the step that gives it to the pointer loses no answer.
 #[test]
-fn an_answer_that_no_step_asked_for_goes_to_the_fallback() {
+fn a_message_from_outside_gets_no_answer() {
     let mut app = tests::app();
+    let mut cmds = Commands::default();
+    edge_drag(&mut app, &mut cmds);
+    let text = PointerMsg::ScreenText {
+        text: "a".into(),
+        chat: false,
+    };
+    for msg in [PointerMsg::Pulse, PointerMsg::ReadScreen, text] {
+        let shown = format!("{msg:?}");
+        let answers = pointer_msg(&mut app, &mut cmds, msg);
+        assert!(answers.is_empty(), "{shown}: {answers:?}");
+    }
+    // The step of a pulse passes the check of `outside_msg` in a debug build.
     let at = app.now;
-    let msg = Msg::Mouse(PointerMsg::Scrolled(at.instant));
-    let cmds = step::update(&mut app, msg, at);
-    let logs = cmds.iter().filter(|c| matches!(c, Cmd::Log(_))).count();
-    assert_eq!(logs, 1, "one line for the log: {cmds:?}");
+    step::update(&mut app, Msg::Mouse(PointerMsg::Pulse), at);
 }

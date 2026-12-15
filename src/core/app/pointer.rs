@@ -1,8 +1,8 @@
 //! The pointer in the app: the root gives it its messages and does what it tells (COMP-3,
 //! COMP-5, COMP-6).
-use super::{App, Cmd, Commands, Msg, PointerMsg, PointerOut, ViewMsg};
+use super::{App, Cmd, Commands, PointerMsg, PointerOut, ViewMsg};
 use crate::core::agent;
-use crate::core::app::{cmd, events, link_open, mouse, selection, unhandled, wake};
+use crate::core::app::{cmd, events, link_open, mouse, selection, wake};
 
 /// A message of the pointer: the root does what it tells, and gives back the answers that the
 /// caller asked for (`Lines`, `Paste`, `Dragging`).
@@ -34,13 +34,14 @@ pub(crate) fn pointer_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) -
 }
 
 /// A message of the pointer from the runtime or from a test, such as the timer of the edge
-/// scroll and the text of the screen: an answer has no root function that waits for it, so the
-/// fallback tells it (docs/milestones/structural-refactor.md).
+/// scroll and the text of the screen. Only the root asks the pointer for an answer (`Scrolled`,
+/// `Wheel`, `PasteText`), and it waits for it in its own call: a message from outside gets none.
 pub(crate) fn outside_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) {
-    let told = Msg::Mouse(msg.clone());
-    if !pointer_msg(app, cmds, msg).is_empty() {
-        unhandled::unhandled(app, cmds, &told);
-    }
+    let answers = pointer_msg(app, cmds, msg);
+    debug_assert!(
+        answers.is_empty(),
+        "a message of the pointer from outside asks for no answer: no function waits for it"
+    );
 }
 
 fn view_msg(app: &mut App, cmds: &mut Commands, msg: ViewMsg) {
