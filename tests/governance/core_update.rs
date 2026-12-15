@@ -7,12 +7,12 @@
 
 use std::path::{Path, PathBuf};
 
-use syn::ext::IdentExt;
-use syn::visit::Visit;
 use crate::core_source::paths;
-use std::fs;
 use std::collections::BTreeMap;
+use std::fs;
+use syn::ext::IdentExt;
 use syn::visit;
+use syn::visit::Visit;
 
 #[path = "core_update/cells.rs"]
 pub(crate) mod cells;
@@ -35,7 +35,9 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         if path.is_dir() {
             sources(&path, out);
-        } else if path.extension().is_some_and(|x| x == "rs") && !path.to_string_lossy().ends_with("_tests.rs") {
+        } else if path.extension().is_some_and(|x| x == "rs")
+            && !path.to_string_lossy().ends_with("_tests.rs")
+        {
             out.push(path);
         }
     }
@@ -55,14 +57,34 @@ fn components() -> Vec<(String, Vec<PathBuf>)> {
     names.sort();
     // A file that a component includes with `#[path]` (`transcript_ask.rs` of `transcript`) is a
     // part of it, not a component of its own.
-    let included = |name: &String| names.iter().any(|other| other != name && fs::read_to_string(core.join(format!("{other}.rs"))).unwrap().contains(&format!("#[path = \"{name}.rs\"]")));
-    let parts: Vec<String> = names.iter().filter(|name| included(name)).cloned().collect();
+    let included = |name: &String| {
+        names.iter().any(|other| {
+            other != name
+                && fs::read_to_string(core.join(format!("{other}.rs")))
+                    .unwrap()
+                    .contains(&format!("#[path = \"{name}.rs\"]"))
+        })
+    };
+    let parts: Vec<String> = names
+        .iter()
+        .filter(|name| included(name))
+        .cloned()
+        .collect();
     names
         .iter()
         .filter(|name| !parts.contains(name))
         .map(|name| {
             let mut files = vec![core.join(format!("{name}.rs"))];
-            files.extend(parts.iter().filter(|part| fs::read_to_string(core.join(format!("{name}.rs"))).unwrap().contains(&format!("#[path = \"{part}.rs\"]"))).map(|part| core.join(format!("{part}.rs"))));
+            files.extend(
+                parts
+                    .iter()
+                    .filter(|part| {
+                        fs::read_to_string(core.join(format!("{name}.rs")))
+                            .unwrap()
+                            .contains(&format!("#[path = \"{part}.rs\"]"))
+                    })
+                    .map(|part| core.join(format!("{part}.rs"))),
+            );
             if core.join(name).is_dir() {
                 sources(&core.join(name), &mut files);
             }
@@ -74,7 +96,12 @@ fn components() -> Vec<(String, Vec<PathBuf>)> {
 /// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a
 /// model of the program (MODEL-3, COMP-11; plan 8.3).
 pub(crate) fn of_tests(attrs: &[syn::Attribute]) -> bool {
-    attrs.iter().any(|attr| attr.path().is_ident("cfg") && attr.parse_args::<syn::Ident>().is_ok_and(|arg| arg == "test"))
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("cfg")
+            && attr
+                .parse_args::<syn::Ident>()
+                .is_ok_and(|arg| arg == "test")
+    })
 }
 
 pub(crate) fn parse(file: &Path) -> syn::File {
@@ -83,17 +110,33 @@ pub(crate) fn parse(file: &Path) -> syn::File {
 
 pub(crate) fn type_name(ty: &syn::Type) -> Option<String> {
     match ty {
-        syn::Type::Path(named) => named.path.segments.last().map(|segment| segment.ident.unraw().to_string()),
+        syn::Type::Path(named) => named
+            .path
+            .segments
+            .last()
+            .map(|segment| segment.ident.unraw().to_string()),
         _ => None,
     }
 }
 
 /// The model in a parameter of a free `update`: `Option<Hold>` and `Box<Hold>` hold `Hold`.
 fn model_name(ty: &syn::Type) -> Option<String> {
-    let syn::Type::Path(named) = ty else { return None };
+    let syn::Type::Path(named) = ty else {
+        return None;
+    };
     let last = named.path.segments.last()?;
     let inner = match &last.arguments {
-        syn::PathArguments::AngleBracketed(args) if ["Option", "Box"].contains(&last.ident.to_string().as_str()) => args.args.iter().find_map(|a| if let syn::GenericArgument::Type(t) = a { Some(t) } else { None }),
+        syn::PathArguments::AngleBracketed(args)
+            if ["Option", "Box"].contains(&last.ident.to_string().as_str()) =>
+        {
+            args.args.iter().find_map(|a| {
+                if let syn::GenericArgument::Type(t) = a {
+                    Some(t)
+                } else {
+                    None
+                }
+            })
+        }
         _ => None,
     };
     inner.map_or_else(|| type_name(ty), model_name)
@@ -117,13 +160,20 @@ pub(crate) struct Models {
 
 impl<'ast> Visit<'ast> for Models {
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
-        let has_update = item.items.iter().any(|inner| matches!(inner, syn::ImplItem::Fn(function) if function.sig.ident == "update"));
-        self.found.extend(type_name(&item.self_ty).filter(|_| item.trait_.is_none() && has_update));
+        let has_update = item.items.iter().any(
+            |inner| matches!(inner, syn::ImplItem::Fn(function) if function.sig.ident == "update"),
+        );
+        self.found
+            .extend(type_name(&item.self_ty).filter(|_| item.trait_.is_none() && has_update));
     }
 
     // A free `update(model: &mut Model, msg)` names its model in its first parameter.
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
-        let first = function.sig.inputs.first().filter(|_| function.sig.ident == "update");
+        let first = function
+            .sig
+            .inputs
+            .first()
+            .filter(|_| function.sig.ident == "update");
         if let Some(syn::FnArg::Typed(typed)) = first
             && let syn::Type::Reference(reference) = &*typed.ty
             && reference.mutability.is_some()
@@ -152,7 +202,11 @@ impl<'ast> Visit<'ast> for ToAModel<'_> {
     }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
-        let name = path.segments.last().map(|segment| segment.ident.unraw().to_string()).unwrap_or_default();
+        let name = path
+            .segments
+            .last()
+            .map(|segment| segment.ident.unraw().to_string())
+            .unwrap_or_default();
         let is_a_model = self.models.contains(&name) || (name == "Self" && self.self_is_a_model);
         self.found |= self.behind_mut > 0 && is_a_model;
         visit::visit_path(self, path);
@@ -181,7 +235,12 @@ struct Changers<'m> {
 
 impl Changers<'_> {
     fn changes_a_model(&self, signature: &syn::Signature) -> bool {
-        let mut to_a_model = ToAModel { models: self.models, self_is_a_model: self.self_is_a_model, behind_mut: 0, found: false };
+        let mut to_a_model = ToAModel {
+            models: self.models,
+            self_is_a_model: self.self_is_a_model,
+            behind_mut: 0,
+            found: false,
+        };
         for input in &signature.inputs {
             match input {
                 syn::FnArg::Receiver(receiver) => to_a_model.visit_type(&receiver.ty),
@@ -201,11 +260,20 @@ impl Changers<'_> {
     fn outside(&self, visibility: &syn::Visibility) -> bool {
         match visibility {
             syn::Visibility::Inherited => false,
-            syn::Visibility::Restricted(r) if self.in_folder && (r.path.is_ident("super") || r.path.is_ident("self")) => false,
+            syn::Visibility::Restricted(r)
+                if self.in_folder && (r.path.is_ident("super") || r.path.is_ident("self")) =>
+            {
+                false
+            }
             // `pub(in crate::core::<component>)`: only the component sees it, unless the root
             // functions of its files see it too.
             syn::Visibility::Restricted(r) => {
-                let path: Vec<String> = r.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+                let path: Vec<String> = r
+                    .path
+                    .segments
+                    .iter()
+                    .map(|segment| segment.ident.to_string())
+                    .collect();
                 !path.starts_with(&self.home) || (self.open_home && path == self.home)
             }
             _ => true,
@@ -217,7 +285,8 @@ impl Changers<'_> {
         // The `update` of a model, as a method or as a free function of its component: the name
         // is the convention, and a function with any other name counts, whatever it takes. A
         // free `update` takes the message of the model as well (S13C-6).
-        let is_the_update = signature.ident == "update" && (self.in_a_model || (!self.in_an_impl && takes_a_message(signature)));
+        let is_the_update = signature.ident == "update"
+            && (self.in_a_model || (!self.in_an_impl && takes_a_message(signature)));
         if reachable && !is_the_update && self.changes_a_model(signature) {
             self.found.push(format!("fn {}", signature.ident));
         }
@@ -227,10 +296,30 @@ impl Changers<'_> {
 impl<'ast> Visit<'ast> for Changers<'_> {
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
         let of_a_model = type_name(&item.self_ty).is_some_and(|name| self.models.contains(&name));
-        let outer = (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl);
-        (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl) = (item.trait_.is_some(), item.trait_.is_none() && of_a_model, of_a_model, true);
+        let outer = (
+            self.in_a_trait,
+            self.in_a_model,
+            self.self_is_a_model,
+            self.in_an_impl,
+        );
+        (
+            self.in_a_trait,
+            self.in_a_model,
+            self.self_is_a_model,
+            self.in_an_impl,
+        ) = (
+            item.trait_.is_some(),
+            item.trait_.is_none() && of_a_model,
+            of_a_model,
+            true,
+        );
         visit::visit_item_impl(self, item);
-        (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl) = outer;
+        (
+            self.in_a_trait,
+            self.in_a_model,
+            self.self_is_a_model,
+            self.in_an_impl,
+        ) = outer;
     }
 
     fn visit_item_trait(&mut self, item: &'ast syn::ItemTrait) {
@@ -257,16 +346,38 @@ impl<'ast> Visit<'ast> for Changers<'_> {
     }
 
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        let open: Vec<&syn::Field> = item.fields.iter().filter(|field| self.outside(&field.vis)).collect();
+        let open: Vec<&syn::Field> = item
+            .fields
+            .iter()
+            .filter(|field| self.outside(&field.vis))
+            .collect();
         if self.models.iter().any(|model| item.ident == model) {
-            self.found.extend(open.iter().map(|_| format!("a field of {} that is not private", item.ident)));
+            self.found.extend(
+                open.iter()
+                    .map(|_| format!("a field of {} that is not private", item.ident)),
+            );
         }
     }
 }
 
 /// The functions and the fields in `file` that let code outside its component change a model.
-fn changers_of(file: &Path, models: &[String], (home, open_home): (Vec<String>, bool), in_folder: bool) -> Vec<String> {
-    let mut changers = Changers { models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder, home, open_home, self_is_a_model: false };
+fn changers_of(
+    file: &Path,
+    models: &[String],
+    (home, open_home): (Vec<String>, bool),
+    in_folder: bool,
+) -> Vec<String> {
+    let mut changers = Changers {
+        models,
+        found: Vec::new(),
+        in_a_trait: false,
+        in_a_model: false,
+        in_an_impl: false,
+        in_folder,
+        home,
+        open_home,
+        self_is_a_model: false,
+    };
     changers.visit_file(&parse(file));
     changers.found
 }
@@ -278,31 +389,71 @@ fn only_update_changes_the_model() {
     // A file that a module includes is inside it, and `pub(super)` or `pub(in <home>)` there stays
     // in the module: but not when the module holds root functions, which are the code outside
     // (S13B-3).
-    let inside = |files: &[PathBuf]| !files.iter().any(|file| !root::root_functions(&fs::read_to_string(file).unwrap()).is_empty());
+    let inside = |files: &[PathBuf]| {
+        !files
+            .iter()
+            .any(|file| !root::root_functions(&fs::read_to_string(file).unwrap()).is_empty())
+    };
     for (component, files) in components() {
         let mut models = Models::default();
-        files.iter().for_each(|file| models.visit_file(&parse(file)));
-        let inner = root::changed_in(&files).into_iter().filter(|name| INNER_MODELS.contains(&name.as_str()) && !models.found.contains(name));
+        files
+            .iter()
+            .for_each(|file| models.visit_file(&parse(file)));
+        let inner = root::changed_in(&files)
+            .into_iter()
+            .filter(|name| INNER_MODELS.contains(&name.as_str()) && !models.found.contains(name));
         models.found.extend(inner.collect::<Vec<_>>());
-        let home = (vec!["crate".to_string(), "core".to_string(), component.clone()], !inside(&files));
-        found.extend(files.iter().map(|file| (file.display().to_string(), changers_of(file, &models.found, home.clone(), file != &Path::new("src/core").join(format!("{component}.rs"))))));
+        let home = (
+            vec!["crate".to_string(), "core".to_string(), component.clone()],
+            !inside(&files),
+        );
+        found.extend(files.iter().map(|file| {
+            (
+                file.display().to_string(),
+                changers_of(
+                    file,
+                    &models.found,
+                    home.clone(),
+                    file != &Path::new("src/core").join(format!("{component}.rs")),
+                ),
+            )
+        }));
         of_the_components.extend(models.found);
     }
     // The models of the root (`src/core/app`) are no components of their own
     // files: the root functions around them are the code outside.
-    let models: Vec<String> = root::models().into_iter().chain(of_the_components).collect();
+    let models: Vec<String> = root::models()
+        .into_iter()
+        .chain(of_the_components)
+        .collect();
     let of_the_root = root::modules().into_iter().flat_map(|(home, files)| {
         let inside = inside(&files);
-        files.into_iter().enumerate().map(move |(n, file)| ((home.clone(), !inside), n > 0 && inside, file))
+        files
+            .into_iter()
+            .enumerate()
+            .map(move |(n, file)| ((home.clone(), !inside), n > 0 && inside, file))
     });
-    found.extend(of_the_root.map(|(home, in_folder, file)| (file.display().to_string(), changers_of(&file, &models, home, in_folder))));
+    found.extend(of_the_root.map(|(home, in_folder, file)| {
+        (
+            file.display().to_string(),
+            changers_of(&file, &models, home, in_folder),
+        )
+    }));
     found.retain(|(_, what)| !what.is_empty());
     let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["model_changers"].as_integer().unwrap()).unwrap();
     let total: usize = found.iter().map(|(_, what)| what.len()).sum();
-    let list: Vec<String> = found.iter().map(|(path, what)| format!("{:4} {path}: {}", what.len(), what.join(", "))).collect();
-    assert_eq!(total, baseline, "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
+    let list: Vec<String> = found
+        .iter()
+        .map(|(path, what)| format!("{:4} {path}: {}", what.len(), what.join(", ")))
+        .collect();
+    assert_eq!(
+        total,
+        baseline,
+        "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}",
+        list.join("\n")
+    );
 }
 
 #[test]
@@ -314,11 +465,20 @@ fn the_parents_open_no_door_into_their_children() {
     // of tests/core-baseline.toml; it only goes down.
     // Each file of the core is read for each parent: an `impl` of a parent can be in any file of
     // its module tree (S13C-1).
-    let found: Vec<String> = ["App", "Agent", "Docs", "Jobs", "ChatPane"].into_iter().flat_map(|parent| doors::of_the_files(Path::new("src/core"), parent)).collect();
+    let found: Vec<String> = ["App", "Agent", "Docs", "Jobs", "ChatPane"]
+        .into_iter()
+        .flat_map(|parent| doors::of_the_files(Path::new("src/core"), parent))
+        .collect();
     let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["parent_doors"].as_integer().unwrap()).unwrap();
-    assert_eq!(found.len(), baseline, "`parent_doors` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
+    assert_eq!(
+        found.len(),
+        baseline,
+        "`parent_doors` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 #[test]
@@ -327,7 +487,22 @@ fn a_function_of_a_model_with_another_name_than_update_is_a_changer() {
     // does, on the model and as a free function of its module.
     let code = "pub struct Pointer; pub enum Msg {} impl Pointer { pub fn update(&mut self, _m: Msg) {} pub fn m8_sneak(&mut self, _m: Msg) {} pub fn tree_update(&mut self, _m: Msg) {} fn own(&mut self) {} } pub fn update(_p: &mut Pointer, _m: Msg) {}";
     let models = vec!["Pointer".to_string()];
-    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], open_home: false, self_is_a_model: false };
+    let mut changers = Changers {
+        models: &models,
+        found: Vec::new(),
+        in_a_trait: false,
+        in_a_model: false,
+        in_an_impl: false,
+        in_folder: false,
+        home: vec![
+            "crate".into(),
+            "core".into(),
+            "app".into(),
+            "pointer".into(),
+        ],
+        open_home: false,
+        self_is_a_model: false,
+    };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn m8_sneak", "fn tree_update"]);
 }
@@ -338,11 +513,29 @@ fn a_function_of_the_unit_tests_is_no_changer_and_no_door() {
     // no way into a model of the program; the same function in the program is one.
     let code = "pub struct Pointer; impl Pointer { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
     let models = vec!["Pointer".to_string()];
-    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], open_home: false, self_is_a_model: false };
+    let mut changers = Changers {
+        models: &models,
+        found: Vec::new(),
+        in_a_trait: false,
+        in_a_model: false,
+        in_an_impl: false,
+        in_folder: false,
+        home: vec![
+            "crate".into(),
+            "core".into(),
+            "app".into(),
+            "pointer".into(),
+        ],
+        open_home: false,
+        self_is_a_model: false,
+    };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn sneak"]);
     let code = "pub struct Agent; impl Agent { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
-    assert_eq!(doors::of(&syn::parse_file(code).unwrap(), "Agent"), ["fn sneak"]);
+    assert_eq!(
+        doors::of(&syn::parse_file(code).unwrap(), "Agent"),
+        ["fn sneak"]
+    );
 }
 
 #[test]
@@ -351,7 +544,22 @@ fn a_free_update_with_no_message_is_a_changer() {
     // that takes the model and no message.
     let code = "pub struct Pointer; impl Pointer { pub fn update(&mut self, _m: Msg) {} } pub fn update(p: &mut Pointer) {} pub mod tree { pub fn update(p: &mut super::Pointer, m: &TreeMsg) {} }";
     let models = vec!["Pointer".to_string()];
-    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], open_home: false, self_is_a_model: false };
+    let mut changers = Changers {
+        models: &models,
+        found: Vec::new(),
+        in_a_trait: false,
+        in_a_model: false,
+        in_an_impl: false,
+        in_folder: false,
+        home: vec![
+            "crate".into(),
+            "core".into(),
+            "app".into(),
+            "pointer".into(),
+        ],
+        open_home: false,
+        self_is_a_model: false,
+    };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn update"]);
 }
@@ -363,7 +571,17 @@ fn a_pub_in_a_home_with_root_functions_is_a_changer() {
     let code = "pub struct Find; impl Find { pub(in crate::core::app::find) fn sort(&mut self) {} pub(in crate::core::app::find::model) fn again(&mut self) {} }";
     let models = vec!["Find".to_string()];
     let found = |open_home: bool| {
-        let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "find".into()], open_home, self_is_a_model: false };
+        let mut changers = Changers {
+            models: &models,
+            found: Vec::new(),
+            in_a_trait: false,
+            in_a_model: false,
+            in_an_impl: false,
+            in_folder: false,
+            home: vec!["crate".into(), "core".into(), "app".into(), "find".into()],
+            open_home,
+            self_is_a_model: false,
+        };
         changers.visit_file(&syn::parse_file(code).unwrap());
         changers.found
     };
@@ -380,7 +598,13 @@ fn the_models_of_the_core_hold_no_cell() {
     let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["model_cells"].as_integer().unwrap()).unwrap();
-    assert_eq!(found.len(), baseline, "`model_cells` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
+    assert_eq!(
+        found.len(),
+        baseline,
+        "`model_cells` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 #[test]
@@ -389,7 +613,11 @@ fn a_file_of_a_model_of_the_root_holds_no_root_function() {
     // declares it and to the modules under it. A function that takes `&mut App` there can change
     // the model past its `update`, and no counter sees it: no such function is there.
     let found = root::beside_a_model();
-    assert!(found.is_empty(), "a root function in the module of a model of the root:\n{}", found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "a root function in the module of a model of the root:\n{}",
+        found.join("\n")
+    );
 }
 
 /// The fields of a struct of the core that keep a `Ticket` outside a `Latest`, as `file: Struct.field`.
@@ -397,9 +625,14 @@ fn tickets_outside_a_latest(file: &Path) -> Vec<String> {
     struct Fields<'a>(&'a Path, Vec<String>);
     impl<'ast> Visit<'ast> for Fields<'_> {
         fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-            for field in item.fields.iter().filter(|field| item.ident != "Latest" && names_a_ticket(&field.ty)) {
+            for field in item
+                .fields
+                .iter()
+                .filter(|field| item.ident != "Latest" && names_a_ticket(&field.ty))
+            {
                 let name = field.ident.as_ref().map_or("_".into(), ToString::to_string);
-                self.1.push(format!("{}: {}.{name}", self.0.display(), item.ident));
+                self.1
+                    .push(format!("{}: {}.{name}", self.0.display(), item.ident));
             }
         }
     }
@@ -415,28 +648,69 @@ fn each_answer_of_a_command_goes_into_a_latest() {
     // here by name, with its reason; the tree keeps no ticket: its scans are matched by
     // `pending` and `watched` (TICKET-1).
     let named = [
-        ("src/core/docs/loads.rs: Loads._", "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old"),
-        ("src/core/editor/geometry_notes.rs: Annotated.ticket", "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it"),
-        ("src/core/editor/writer_notes.rs: Asks.asked", "the ask that waits beside its `Latest<()>`, with the version of the text it is for"),
+        (
+            "src/core/docs/loads.rs: Loads._",
+            "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old",
+        ),
+        (
+            "src/core/editor/geometry_notes.rs: Annotated.ticket",
+            "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it",
+        ),
+        (
+            "src/core/editor/writer_notes.rs: Asks.asked",
+            "the ask that waits beside its `Latest<()>`, with the version of the text it is for",
+        ),
     ];
     let mut files = Vec::new();
     sources(Path::new("src/core"), &mut files);
     files.sort();
-    let found: Vec<String> = files.iter().filter(|file| !file.to_string_lossy().ends_with("_tests.rs")).flat_map(|file| tickets_outside_a_latest(file)).collect();
-    let listed: Vec<String> = named.iter().map(|(field, _)| (*field).to_string()).collect();
-    assert_eq!(found, listed, "a field with a `Ticket` outside a `Latest` needs its reason in this list");
+    let found: Vec<String> = files
+        .iter()
+        .filter(|file| !file.to_string_lossy().ends_with("_tests.rs"))
+        .flat_map(|file| tickets_outside_a_latest(file))
+        .collect();
+    let listed: Vec<String> = named
+        .iter()
+        .map(|(field, _)| (*field).to_string())
+        .collect();
+    assert_eq!(
+        found, listed,
+        "a field with a `Ticket` outside a `Latest` needs its reason in this list"
+    );
 }
 
 /// The messages that the runtime sends to the core: each `Msg::Name` in each file of
 /// `src/runtime` that is not a test, that names a variant of `Msg` of the core (S81-120). A new
 /// file of the runtime is read by default.
 fn answers_of_the_runtime() -> Vec<String> {
-    let variants: Vec<String> = parse(Path::new("src/core/app/msg.rs")).items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter().map(|v| v.ident.to_string())).collect();
+    let variants: Vec<String> = parse(Path::new("src/core/app/msg.rs"))
+        .items
+        .iter()
+        .filter_map(|item| {
+            if let syn::Item::Enum(e) = item {
+                Some(e)
+            } else {
+                None
+            }
+        })
+        .filter(|e| e.ident == "Msg")
+        .flat_map(|e| e.variants.iter().map(|v| v.ident.to_string()))
+        .collect();
     let mut files = Vec::new();
     sources(Path::new("src/runtime"), &mut files);
     // `zendo::core::library::Msg::` is no `Msg::`: the char before the name ends a word.
     let named = |text: &str| -> Vec<String> {
-        text.match_indices("Msg::").filter(|(at, _)| !text[..*at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')).filter_map(|(at, _)| text[at + 5..].split(|c: char| !c.is_ascii_alphanumeric()).next().map(str::to_string)).collect()
+        text.match_indices("Msg::")
+            .filter(|(at, _)| {
+                !text[..*at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+            })
+            .filter_map(|(at, _)| {
+                text[at + 5..]
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .next()
+                    .map(str::to_string)
+            })
+            .collect()
     };
     // The runtime builds the message of a group of the root with its constructor (#304, #187).
     let built = |name: String| match name.as_str() {
@@ -444,7 +718,12 @@ fn answers_of_the_runtime() -> Vec<String> {
         "agent" => "Agent".to_string(),
         _ => name,
     };
-    let mut names: Vec<String> = files.iter().flat_map(|file| named(&fs::read_to_string(file).unwrap())).map(built).filter(|name| variants.contains(name)).collect();
+    let mut names: Vec<String> = files
+        .iter()
+        .flat_map(|file| named(&fs::read_to_string(file).unwrap()))
+        .map(built)
+        .filter(|name| variants.contains(name))
+        .collect();
     names.sort();
     names.dedup();
     names
@@ -481,13 +760,22 @@ fn type_names(ty: &syn::Type, uses: &BTreeMap<String, Vec<String>>) -> Vec<Strin
     struct Names<'a>(Vec<String>, &'a BTreeMap<String, Vec<String>>);
     impl<'ast> Visit<'ast> for Names<'_> {
         fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
-            let mut segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            let mut segments: Vec<String> = path
+                .path
+                .segments
+                .iter()
+                .map(|s| s.ident.to_string())
+                .collect();
             if let Some(used) = self.1.get(&segments[0]).filter(|_| segments.len() > 1) {
                 segments = used.iter().chain(&segments[1..]).cloned().collect();
             }
             match segments.split_first() {
                 Some((_, [])) => self.0.extend(segments.last().cloned()),
-                Some((first, rest)) if first == "crate" && rest.first().is_some_and(|s| s == "core") => self.0.push(rest.join("::")),
+                Some((first, rest))
+                    if first == "crate" && rest.first().is_some_and(|s| s == "core") =>
+                {
+                    self.0.push(rest.join("::"))
+                }
                 _ => {}
             }
             visit::visit_type_path(self, path);
@@ -500,8 +788,18 @@ fn type_names(ty: &syn::Type, uses: &BTreeMap<String, Vec<String>>) -> Vec<Strin
 
 /// The path of each name that a `use` item at the top of `file` brings.
 fn uses_of(file: &syn::File) -> BTreeMap<String, Vec<String>> {
-    fn walk(prefix: &mut Vec<String>, tree: &syn::UseTree, out: &mut BTreeMap<String, Vec<String>>) {
-        let path = |prefix: &[String], name: &syn::Ident| prefix.iter().cloned().chain((name != "self").then(|| name.to_string())).collect::<Vec<_>>();
+    fn walk(
+        prefix: &mut Vec<String>,
+        tree: &syn::UseTree,
+        out: &mut BTreeMap<String, Vec<String>>,
+    ) {
+        let path = |prefix: &[String], name: &syn::Ident| {
+            prefix
+                .iter()
+                .cloned()
+                .chain((name != "self").then(|| name.to_string()))
+                .collect::<Vec<_>>()
+        };
         match tree {
             syn::UseTree::Path(p) => {
                 prefix.push(p.ident.to_string());
@@ -543,7 +841,12 @@ struct Defined {
 /// `core::app::forks::io`).
 fn module_of(file: &Path) -> String {
     let module = paths::module_of(file);
-    module.iter().skip(1).cloned().collect::<Vec<_>>().join("::")
+    module
+        .iter()
+        .skip(1)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("::")
 }
 
 /// The structs and the enums of the files of the core, in the order of their paths.
@@ -559,12 +862,23 @@ fn types_of_the_core() -> Vec<Defined> {
             let (name, parts) = match item {
                 syn::Item::Struct(s) => (s.ident.to_string(), holds(&s.fields).then(Vec::new)),
                 syn::Item::Enum(e) => {
-                    let parts: Vec<(String, bool)> = e.variants.iter().map(|v| (v.ident.to_string(), holds(&v.fields))).collect();
-                    (e.ident.to_string(), parts.iter().any(|(_, holds)| *holds).then_some(parts))
+                    let parts: Vec<(String, bool)> = e
+                        .variants
+                        .iter()
+                        .map(|v| (v.ident.to_string(), holds(&v.fields)))
+                        .collect();
+                    (
+                        e.ident.to_string(),
+                        parts.iter().any(|(_, holds)| *holds).then_some(parts),
+                    )
                 }
                 _ => continue,
             };
-            types.push(Defined { module: module.clone(), name, parts });
+            types.push(Defined {
+                module: module.clone(),
+                name,
+                parts,
+            });
         }
     }
     types
@@ -575,19 +889,36 @@ fn types_of_the_core() -> Vec<Defined> {
 /// it, which the module gives on (`crate::core::app::Why` is the `Why` of `core::app::cmd`); a
 /// name alone names the one type of that name that holds a ticket. Two candidates fail: the check
 /// does not guess.
-fn ticket_parts<'a>(types: &'a [Defined], name: &str) -> Option<(&'a str, &'a Vec<(String, bool)>)> {
-    let (module, bare) = name.rsplit_once("::").map_or((None, name), |(module, bare)| (Some(module), bare));
+fn ticket_parts<'a>(
+    types: &'a [Defined],
+    name: &str,
+) -> Option<(&'a str, &'a Vec<(String, bool)>)> {
+    let (module, bare) = name
+        .rsplit_once("::")
+        .map_or((None, name), |(module, bare)| (Some(module), bare));
     let named = types.iter().filter(|t| t.name == bare);
     let found: Vec<&Defined> = match module {
         None => named.filter(|t| t.parts.is_some()).collect(),
         Some(m) => {
-            let (own, under): (Vec<&Defined>, Vec<&Defined>) = named.filter(|t| t.module == m || t.module.strip_prefix(m).is_some_and(|rest| rest.starts_with("::"))).partition(|t| t.module == m);
+            let (own, under): (Vec<&Defined>, Vec<&Defined>) = named
+                .filter(|t| {
+                    t.module == m
+                        || t.module
+                            .strip_prefix(m)
+                            .is_some_and(|rest| rest.starts_with("::"))
+                })
+                .partition(|t| t.module == m);
             if own.is_empty() { under } else { own }
         }
     };
     let modules: Vec<&str> = found.iter().map(|t| t.module.as_str()).collect();
-    assert!(found.len() <= 1, "`{name}` names a type in more than one module of the core: {modules:?}");
-    found.first().and_then(|t| t.parts.as_ref().map(|parts| (t.name.as_str(), parts)))
+    assert!(
+        found.len() <= 1,
+        "`{name}` names a type in more than one module of the core: {modules:?}"
+    );
+    found
+        .first()
+        .and_then(|t| t.parts.as_ref().map(|parts| (t.name.as_str(), parts)))
 }
 
 /// The parts of each variant of `Msg` that carry no ticket, by the name of the variant: none for
@@ -595,22 +926,53 @@ fn ticket_parts<'a>(types: &'a [Defined], name: &str) -> Option<(&'a str, &'a Ve
 /// `WasRead`; `Variant(Type::Part)` for each part with no ticket of a field whose enum has other
 /// parts with one; the variant alone for a variant with no ticket (TICKET-1, TICKET-2).
 fn parts_without_a_ticket() -> BTreeMap<String, Vec<String>> {
-    parts_of(&parse(Path::new("src/core/app/msg.rs")), &types_of_the_core())
+    parts_of(
+        &parse(Path::new("src/core/app/msg.rs")),
+        &types_of_the_core(),
+    )
 }
 
 /// `parts_without_a_ticket` of the `Msg` of `file`, with the types of the core `types`.
 fn parts_of(file: &syn::File, types: &[Defined]) -> BTreeMap<String, Vec<String>> {
     let uses = uses_of(file);
-    let variants = file.items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter());
+    let variants = file
+        .items
+        .iter()
+        .filter_map(|item| {
+            if let syn::Item::Enum(e) = item {
+                Some(e)
+            } else {
+                None
+            }
+        })
+        .filter(|e| e.ident == "Msg")
+        .flat_map(|e| e.variants.iter());
     variants
         .map(|v| {
             let name = v.ident.to_string();
-            let direct = v.fields.iter().any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket") || names_a_ticket(&f.ty));
-            let inner: Vec<(&str, &Vec<(String, bool)>)> = v.fields.iter().flat_map(|f| type_names(&f.ty, &uses)).filter_map(|t| ticket_parts(types, &t)).collect();
+            let direct = v
+                .fields
+                .iter()
+                .any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket") || names_a_ticket(&f.ty));
+            let inner: Vec<(&str, &Vec<(String, bool)>)> = v
+                .fields
+                .iter()
+                .flat_map(|f| type_names(&f.ty, &uses))
+                .filter_map(|t| ticket_parts(types, &t))
+                .collect();
             let parts = match () {
                 () if direct || inner.iter().any(|(_, parts)| parts.is_empty()) => Vec::new(),
                 () if inner.is_empty() => vec![name.clone()],
-                () => inner.iter().flat_map(|(ty, parts)| parts.iter().filter(|(_, holds)| !holds).map(|(part, _)| format!("{name}({ty}::{part})")).collect::<Vec<_>>()).collect(),
+                () => inner
+                    .iter()
+                    .flat_map(|(ty, parts)| {
+                        parts
+                            .iter()
+                            .filter(|(_, holds)| !holds)
+                            .map(|(part, _)| format!("{name}({ty}::{part})"))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect(),
             };
             (name, parts)
         })
@@ -624,30 +986,80 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
     // not a `Msg` of another component that holds a ticket. A path names a type of its module or
     // of a module under it, as `crate::core::app::Why` names the `Why` of `core::app::cmd`.
     let types = types_of_the_core();
-    let parts = |ty: syn::Type| type_names(&ty, &BTreeMap::new()).iter().filter_map(|name| ticket_parts(&types, name)).count();
-    assert_eq!(parts(syn::parse_quote!(crate::core::music::Msg)), 0, "the music has no message with a ticket");
-    assert_eq!(parts(syn::parse_quote!(crate::core::tabs::whose::Msg)), 1, "the message of the colors of the tabs, which `tabs` mounts with `#[path]`, holds a ticket");
-    assert_eq!(parts(syn::parse_quote!(crate::core::app::Why)), 1, "`Why` is in a module under `core::app`");
-    assert_eq!(parts(syn::parse_quote!(Box<Why>)), 1, "a name alone, which `msg.rs` takes from the core");
-    let uses = BTreeMap::from([("link_open".to_string(), ["crate", "core", "link_open"].map(String::from).to_vec())]);
-    assert_eq!(type_names(&syn::parse_quote!(link_open::News), &uses), ["core::link_open::News"], "a path from the name of a `use` (issue #304)");
-    assert!(types.iter().any(|t| t.module == "core::app::forks::io" && t.name == "Then"), "a file that a sibling mounts with `#[path]` is the module that the sibling declares");
+    let parts = |ty: syn::Type| {
+        type_names(&ty, &BTreeMap::new())
+            .iter()
+            .filter_map(|name| ticket_parts(&types, name))
+            .count()
+    };
+    assert_eq!(
+        parts(syn::parse_quote!(crate::core::music::Msg)),
+        0,
+        "the music has no message with a ticket"
+    );
+    assert_eq!(
+        parts(syn::parse_quote!(crate::core::tabs::whose::Msg)),
+        1,
+        "the message of the colors of the tabs, which `tabs` mounts with `#[path]`, holds a ticket"
+    );
+    assert_eq!(
+        parts(syn::parse_quote!(crate::core::app::Why)),
+        1,
+        "`Why` is in a module under `core::app`"
+    );
+    assert_eq!(
+        parts(syn::parse_quote!(Box<Why>)),
+        1,
+        "a name alone, which `msg.rs` takes from the core"
+    );
+    let uses = BTreeMap::from([(
+        "link_open".to_string(),
+        ["crate", "core", "link_open"].map(String::from).to_vec(),
+    )]);
+    assert_eq!(
+        type_names(&syn::parse_quote!(link_open::News), &uses),
+        ["core::link_open::News"],
+        "a path from the name of a `use` (issue #304)"
+    );
+    assert!(
+        types
+            .iter()
+            .any(|t| t.module == "core::app::forks::io" && t.name == "Then"),
+        "a file that a sibling mounts with `#[path]` is the module that the sibling declares"
+    );
 }
 
 /// A type of the module `module` named `name`, with a ticket or without one.
 fn defined(module: &str, name: &str, ticket: bool) -> Defined {
-    Defined { module: module.into(), name: name.into(), parts: ticket.then(|| vec![("Asked".to_string(), true)]) }
+    Defined {
+        module: module.into(),
+        name: name.into(),
+        parts: ticket.then(|| vec![("Asked".to_string(), true)]),
+    }
 }
 
 #[test]
 fn a_path_names_its_own_module_before_a_module_under_it() {
     // TICKET-1, COMP-5: `crate::core::nav::Msg` is the `Msg` of `nav`, also where the modules
     // under it define a `Msg` too, in any order of the files.
-    let types = [defined("core::nav::hover", "Msg", true), defined("core::nav", "Msg", false), defined("core::nav::occ", "Msg", true)];
-    assert!(ticket_parts(&types, "core::nav::Msg").is_none(), "the `Msg` of `nav` holds no ticket");
+    let types = [
+        defined("core::nav::hover", "Msg", true),
+        defined("core::nav", "Msg", false),
+        defined("core::nav::occ", "Msg", true),
+    ];
+    assert!(
+        ticket_parts(&types, "core::nav::Msg").is_none(),
+        "the `Msg` of `nav` holds no ticket"
+    );
     assert!(ticket_parts(&types, "core::nav::hover::Msg").is_some());
-    let types = [defined("core::app::cmd", "Why", true), defined("core::app", "App", false)];
-    assert!(ticket_parts(&types, "core::app::Why").is_some(), "the one `Why` under `core::app`");
+    let types = [
+        defined("core::app::cmd", "Why", true),
+        defined("core::app", "App", false),
+    ];
+    assert!(
+        ticket_parts(&types, "core::app::Why").is_some(),
+        "the one `Why` under `core::app`"
+    );
 }
 
 #[test]
@@ -655,7 +1067,10 @@ fn a_path_names_its_own_module_before_a_module_under_it() {
 fn a_path_that_two_modules_under_it_answer_fails() {
     // TICKET-1: with no type of its own module, a path that names a type of two modules under it
     // fails: the check does not guess which one the module gives on.
-    let types = [defined("core::nav::hover", "Msg", true), defined("core::nav::occ", "Msg", false)];
+    let types = [
+        defined("core::nav::hover", "Msg", true),
+        defined("core::nav::occ", "Msg", false),
+    ];
     let _ = ticket_parts(&types, "core::nav::Msg");
 }
 
@@ -679,45 +1094,119 @@ fn a_ticket_inside_the_type_of_a_field_counts() {
     assert_eq!(parts["Tick"], ["Tick"]);
 }
 
+// The reasons that several answers of `NAMED` share.
+const WHY_EVENT: &str = "the news of a service, not the answer of a request";
+const WHY_CHANGE: &str = "the end of a change that the core asked for: each is applied once";
+const WHY_ONCE: &str = "asked once, at the start or by one key: no second request overtakes it";
+const WHY_KEYED: &str =
+    "matched by the key that it names: an answer for another key does not fill the field";
+const WHY_INPUT: &str = "an input of the terminal or of the loop, not the answer of a request";
+
+/// The answers of the runtime with no ticket, or the parts of them with none, each with the reason
+/// why no older answer can take the place of a newer one, or as an exception to TICKET-2 that
+/// waits for the user (`each_answer_of_the_runtime_has_a_ticket_or_a_reason`). The list stays in
+/// alphabetical order.
+const NAMED: [(&str, &str); 34] = [
+    (
+        "Agent",
+        "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the journal worker sends the lines of the journal in their order and the answer of each ask with its ticket, which the board link takes only while it waits for it (TICKET-1); the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1); and the answers to the chat inputs: the files of the repository for the suggestions, matched by the slot that they name, the file of a chip with the ticket of its open, which the chip window takes only while it waits for it (TICKET-1), and the files of a paste, asked once by the paste, which the held input waits for; and the news of the terminals: what is new in them and the screens that changed, the news of a service and not the answer of a request, and a program that did not start, the end of a change that the core asked for, applied once; and the news of the link: the light models on the machine and the check of the login of the light model, each asked once, at the start, and the answer of the light model to one question, matched by the question that it names, which the link keeps open until its answer comes; and the news of the jobs: the input of a recap, matched by the key that it names: an answer for another key does not fill the field; and the events of the agent, the news of a service and not the answer of a request, and a question that did not go to the agent, the end of a change that the core asked for, applied once",
+    ),
+    (
+        "Attention",
+        "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it",
+    ),
+    (
+        "Background",
+        "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once",
+    ),
+    (
+        "Base",
+        "the answer of git for the base window: matched by the checkout and the name that it names, a list of branches by the ticket of the open of the window, and a fetch by the last choice of the user (TICKET-1)",
+    ),
+    ("Clipboard", WHY_ONCE),
+    (
+        "Codex",
+        "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)",
+    ),
+    ("ConfigSet", WHY_CHANGE),
+    (
+        "Docs",
+        "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answer of a source of annotations, with the ticket of its ask and the version of the text, which the editor takes only while it waits for it (TICKET-1, DOC-24); the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; the answer of the light model to the question of a backup about its lost changes, with the ticket of the question, which the backups take only while it waits for it (TICKET-1); and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names; the answers of the work: a diff of the delta pane or its failure, matched by the key of the input that it names, the text of the changes of the note, the answer of one press of the key, which adds its own text to the question once, and the text of a base, with the ticket of its read, which the work takes only while it waits for it (TICKET-1); the answers of the find panel: the file of its preview, with the ticket of its read, which the panel takes only while it waits for it (TICKET-1); the titles of files, which add to a cache with the path as its key, where the panel asks for a path once while it is open (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier; and what its worker found, an exception to TICKET-2 that waits for the user (S81-74): the panel takes the matches by the `seq` of its search and the files by the number of its open (TICKET-1), in fields that are not a `Latest`; the answers of the file tree: `project-structure.toml`, a whole state that the next one replaces, in the order of the lane, and the answer of a scan, an exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`; the answers of the library: the documents of a load, the end of a load that failed, an open and the marks of the tree, each with the ticket of its request, which the library takes only while it waits for it (TICKET-1); what a look found, a whole state that the next one replaces, in the order of the lane, with the number of its look; the hash of a text, matched by the text that it names: a note of another text does not take the hash; the folders of a question and the changes of a worktree, matched by the folder and the worktree that they name; and the label of the sync of the notes, the news of a service",
+    ),
+    ("Drawn", WHY_INPUT),
+    ("FileDone", WHY_CHANGE),
+    ("Focus", WHY_INPUT),
+    (
+        "Fonts",
+        "the answer of a look at the fonts, which one open of the theme picker asks for: a late older look read the same machine; and the end of a set of a font by the recipe, applied once",
+    ),
+    ("Frame", WHY_INPUT),
+    ("Highlighted", WHY_KEYED),
+    ("Key", WHY_INPUT),
+    ("Keyboard", WHY_INPUT),
+    ("LinkOpen(News::Opened)", WHY_CHANGE),
+    (
+        "Lsp",
+        "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks",
+    ),
+    (
+        "Mouse",
+        "the short timer of a drag at the edge of the transcript, an input of the loop, and the answer of a read of the last frame: the loop does each read itself, in the order of the asks",
+    ),
+    ("Music", WHY_EVENT),
+    ("NotePlaced", WHY_CHANGE),
+    ("Paste", WHY_INPUT),
+    ("Pointer", WHY_INPUT),
+    (
+        "Rekey",
+        "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)",
+    ),
+    ("Resize", WHY_INPUT),
+    ("StateLoaded", WHY_ONCE),
+    (
+        "Status",
+        "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once",
+    ),
+    (
+        "Syntax",
+        "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1); the news of the source of the plugin folder, which asks for a load (SYNTAX-5); and the end of a load, which changes nothing in the model",
+    ),
+    ("Tick", WHY_INPUT),
+    ("Tips", WHY_ONCE),
+    (
+        "Version",
+        "asked once, at the start: the check for a newer zendo",
+    ),
+    (
+        "WasRead(Why::Tab)",
+        "matched by the key that it names: it counts only while the active tab is its file",
+    ),
+    (
+        "WatchLimit",
+        "the news of the source of the tree: the limit of the watches stopped the watch; the question asks once in a run (FILES-104)",
+    ),
+    ("Wrote", WHY_CHANGE),
+];
+
 #[test]
 fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     // TICKET-1, TICKET-2 (S81-74, S81-103): an answer that a newer request can overtake carries a
     // ticket, and its field takes only the latest one; each other answer of the runtime, or the
-    // part of it with no ticket, is named here with the reason why no older answer can take the
-    // place of a newer one, or as an exception to TICKET-2 that waits for the user.
-    let event = "the news of a service, not the answer of a request";
-    let change = "the end of a change that the core asked for: each is applied once";
-    let once = "asked once, at the start or by one key: no second request overtakes it";
-    let keyed = "matched by the key that it names: an answer for another key does not fill the field";
-    let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 34] = [
-        ("Agent", "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the journal worker sends the lines of the journal in their order and the answer of each ask with its ticket, which the board link takes only while it waits for it (TICKET-1); the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1); and the answers to the chat inputs: the files of the repository for the suggestions, matched by the slot that they name, the file of a chip with the ticket of its open, which the chip window takes only while it waits for it (TICKET-1), and the files of a paste, asked once by the paste, which the held input waits for; and the news of the terminals: what is new in them and the screens that changed, the news of a service and not the answer of a request, and a program that did not start, the end of a change that the core asked for, applied once; and the news of the link: the light models on the machine and the check of the login of the light model, each asked once, at the start, and the answer of the light model to one question, matched by the question that it names, which the link keeps open until its answer comes; and the news of the jobs: the input of a recap, matched by the key that it names: an answer for another key does not fill the field; and the events of the agent, the news of a service and not the answer of a request, and a question that did not go to the agent, the end of a change that the core asked for, applied once"),
-        ("Attention", "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it"),
-        ("Background", "the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once"),
-        ("Base", "the answer of git for the base window: matched by the checkout and the name that it names, a list of branches by the ticket of the open of the window, and a fetch by the last choice of the user (TICKET-1)"),
-        ("Clipboard", once),
-        ("Codex", "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)"),
-        ("ConfigSet", change),
-        ("Docs", "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answer of a source of annotations, with the ticket of its ask and the version of the text, which the editor takes only while it waits for it (TICKET-1, DOC-24); the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; the answer of the light model to the question of a backup about its lost changes, with the ticket of the question, which the backups take only while it waits for it (TICKET-1); and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names; the answers of the work: a diff of the delta pane or its failure, matched by the key of the input that it names, the text of the changes of the note, the answer of one press of the key, which adds its own text to the question once, and the text of a base, with the ticket of its read, which the work takes only while it waits for it (TICKET-1); the answers of the find panel: the file of its preview, with the ticket of its read, which the panel takes only while it waits for it (TICKET-1); the titles of files, which add to a cache with the path as its key, where the panel asks for a path once while it is open (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier; and what its worker found, an exception to TICKET-2 that waits for the user (S81-74): the panel takes the matches by the `seq` of its search and the files by the number of its open (TICKET-1), in fields that are not a `Latest`; the answers of the file tree: `project-structure.toml`, a whole state that the next one replaces, in the order of the lane, and the answer of a scan, an exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`; the answers of the library: the documents of a load, the end of a load that failed, an open and the marks of the tree, each with the ticket of its request, which the library takes only while it waits for it (TICKET-1); what a look found, a whole state that the next one replaces, in the order of the lane, with the number of its look; the hash of a text, matched by the text that it names: a note of another text does not take the hash; the folders of a question and the changes of a worktree, matched by the folder and the worktree that they name; and the label of the sync of the notes, the news of a service"),
-        ("Drawn", input), ("FileDone", change),
-        ("Focus", input),
-        ("Fonts", "the answer of a look at the fonts, which one open of the theme picker asks for: a late older look read the same machine; and the end of a set of a font by the recipe, applied once"),
-        ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("LinkOpen(News::Opened)", change),
-        ("Lsp", "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks"),
-        ("Mouse", "the short timer of a drag at the edge of the transcript, an input of the loop, and the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
-        ("Music", event), ("NotePlaced", change), ("Paste", input), ("Pointer", input),
-        ("Rekey", "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)"), ("Resize", input),
-        ("StateLoaded", once),
-        ("Status", "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, and the news of the source of the disk or of the tree that a watch does not start, told once"),
-        ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1); the news of the source of the plugin folder, which asks for a load (SYNTAX-5); and the end of a load, which changes nothing in the model"),
-        ("Tick", input), ("Tips", once),
-        ("Version", "asked once, at the start: the check for a newer zendo"),
-        ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
-        ("WatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the question asks once in a run (FILES-104)"),
-        ("Wrote", change),
-    ];
+    // part of it with no ticket, is named in `NAMED` with the reason why no older answer can take
+    // the place of a newer one, or as an exception to TICKET-2 that waits for the user.
     let parts = parts_without_a_ticket();
-    let without: Vec<String> = answers_of_the_runtime().iter().flat_map(|name| parts.get(name).cloned().unwrap_or_else(|| vec![name.clone()])).collect();
-    let listed: Vec<String> = named.iter().map(|(name, _)| (*name).to_string()).collect();
-    assert_eq!(without, listed, "an answer of the runtime with no ticket needs its reason in this list");
+    let without: Vec<String> = answers_of_the_runtime()
+        .iter()
+        .flat_map(|name| {
+            parts
+                .get(name)
+                .cloned()
+                .unwrap_or_else(|| vec![name.clone()])
+        })
+        .collect();
+    let listed: Vec<String> = NAMED.iter().map(|(name, _)| (*name).to_string()).collect();
+    assert_eq!(
+        without, listed,
+        "an answer of the runtime with no ticket needs its reason in this list"
+    );
 }

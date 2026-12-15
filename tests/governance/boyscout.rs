@@ -15,8 +15,18 @@ const PR: &str = "7";
 const DECISION: &str = "docs/architecture/decisions/0001-a.md";
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git").arg("-C").arg(dir).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
@@ -29,7 +39,9 @@ fn write(dir: &Path, rel: &str, text: &str) {
 /// A repository of its own: `main` with code and the evidence of an earlier pull request, and the
 /// branch `work` with a change of code.
 fn repo(name: &str) -> PathBuf {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-boyscout-{name}-{}", test_folder::tag())));
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-boyscout-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
@@ -37,9 +49,21 @@ fn repo(name: &str) -> PathBuf {
     write(&dir, "src/b.rs", "b\n");
     write(&dir, ".boyscout/.gitkeep", "");
     write(&dir, ".boyscout/pr-1.boyscout", "pr = 1\n");
-    write(&dir, "AGENTS.md", "# Rules\n\nThe agent shall test first.\n");
-    write(&dir, "docs/zendo/internals/core.md", "# Core\n\nThe core shall do no IO.\n");
-    write(&dir, DECISION, "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n");
+    write(
+        &dir,
+        "AGENTS.md",
+        "# Rules\n\nThe agent shall test first.\n",
+    );
+    write(
+        &dir,
+        "docs/zendo/internals/core.md",
+        "# Core\n\nThe core shall do no IO.\n",
+    );
+    write(
+        &dir,
+        DECISION,
+        "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n",
+    );
     write(&dir, "docs/zendo/x.md", "# X\n\nThe system shall show x.\n");
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "base"]);
@@ -63,12 +87,20 @@ fn evidence(dir: &Path, reviewed: &str, critic: &str, rest: &str) {
 
 fn check(dir: &Path) -> Output {
     let head = git(dir, &["rev-parse", "HEAD"]);
-    Command::new("sh").arg(SCRIPT).args([PR, &head, "main"]).current_dir(dir).output().unwrap()
+    Command::new("sh")
+        .arg(SCRIPT)
+        .args([PR, &head, "main"])
+        .current_dir(dir)
+        .output()
+        .unwrap()
 }
 
 fn fails_with(out: &Output, text: &str) {
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(!out.status.success() && err.contains(text), "the check should fail with {text:?}: {err}");
+    assert!(
+        !out.status.success() && err.contains(text),
+        "the check should fail with {text:?}: {err}"
+    );
 }
 
 #[test]
@@ -81,9 +113,18 @@ fn a_pull_request_without_its_evidence_fails() {
 fn the_evidence_of_an_agreed_review_passes() {
     let dir = repo("agreed");
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
-    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\nseverity = \"low\"\noutcome = \"fixed\"\n");
+    evidence(
+        &dir,
+        &reviewed,
+        "agreed",
+        "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\nseverity = \"low\"\noutcome = \"fixed\"\n",
+    );
     let out = check(&dir);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
@@ -98,7 +139,12 @@ fn a_critic_that_did_not_agree_fails() {
 fn a_finding_without_a_part_fails() {
     let dir = repo("part");
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
-    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\nseverity = \"low\"\noutcome = \"fixed\"\n");
+    evidence(
+        &dir,
+        &reviewed,
+        "agreed",
+        "\n[[finding]]\nid = \"B-1\"\nseverity = \"low\"\noutcome = \"fixed\"\n",
+    );
     fails_with(&check(&dir), "with a part");
 }
 
@@ -106,7 +152,12 @@ fn a_finding_without_a_part_fails() {
 fn a_finding_without_an_outcome_fails() {
     let dir = repo("outcome");
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
-    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\nseverity = \"low\"\noutcome = \"fixed\"\n\n[[finding]]\nid = \"B-2\"\npart = \"requirements\"\nseverity = \"low\"\n");
+    evidence(
+        &dir,
+        &reviewed,
+        "agreed",
+        "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\nseverity = \"low\"\noutcome = \"fixed\"\n\n[[finding]]\nid = \"B-2\"\npart = \"requirements\"\nseverity = \"low\"\n",
+    );
     fails_with(&check(&dir), "2 findings");
 }
 
@@ -125,7 +176,11 @@ fn a_change_of_docs_after_the_review_fails() {
     let dir = repo("docs");
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
     evidence(&dir, &reviewed, "agreed", "");
-    write(&dir, "docs/zendo/a.md", "a requirement, written after the review\n");
+    write(
+        &dir,
+        "docs/zendo/a.md",
+        "a requirement, written after the review\n",
+    );
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "late docs"]);
     fails_with(&check(&dir), "docs/zendo/a.md");
@@ -157,7 +212,11 @@ fn a_file_that_a_merge_of_main_brings_unchanged_does_not_count() {
     git(&dir, &["switch", "-q", "work"]);
     git(&dir, &["merge", "-q", "--no-edit", "main"]);
     let out = check(&dir);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
@@ -208,7 +267,11 @@ fn a_reviewed_commit_that_is_empty_unknown_or_not_an_ancestor_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, &reviewed, "");
     fails_with(&check(&dir), "names no reviewed commit");
-    altered(&dir, "reviewed = \"\"", "reviewed = \"0123456789abcdef0123456789abcdef01234567\"");
+    altered(
+        &dir,
+        "reviewed = \"\"",
+        "reviewed = \"0123456789abcdef0123456789abcdef01234567\"",
+    );
     fails_with(&check(&dir), "is not in the history");
     git(&dir, &["switch", "-q", "-c", "elsewhere", "main"]);
     write(&dir, "src/b.rs", "b elsewhere\n");
@@ -223,7 +286,12 @@ fn a_reviewed_commit_that_is_empty_unknown_or_not_an_ancestor_fails() {
 fn a_finding_without_a_severity_fails() {
     let dir = repo("severity");
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
-    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\noutcome = \"fixed\"\n");
+    evidence(
+        &dir,
+        &reviewed,
+        "agreed",
+        "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\noutcome = \"fixed\"\n",
+    );
     fails_with(&check(&dir), "with a severity");
 }
 
@@ -247,7 +315,21 @@ fn a_merge_of_main_that_changes_a_file_of_the_pull_request_fails() {
     write(&dir, "src/a.rs", "a of main\n");
     git(&dir, &["commit", "-q", "-a", "-m", "main changes a"]);
     git(&dir, &["switch", "-q", "work"]);
-    let merged = Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-edit", "main"]).output().unwrap();
+    let merged = Command::new("git")
+        .arg("-C")
+        .arg(&dir)
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "merge",
+            "-q",
+            "--no-edit",
+            "main",
+        ])
+        .output()
+        .unwrap();
     assert!(!merged.status.success(), "the merge has a conflict");
     write(&dir, "src/a.rs", "a of the pull request and of main\n");
     git(&dir, &["commit", "-q", "-a", "-m", "merge main"]);
@@ -279,16 +361,32 @@ fn reviewed_repo(name: &str) -> PathBuf {
 }
 
 fn passes(out: &Output) {
-    assert!(out.status.success(), "the check should pass: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "the check should pass: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
 fn a_rule_file_that_main_modifies_after_the_review_drops_it() {
     // ADR 0041: AGENTS.md, a file of docs/zendo/internals/ and the text of a decision record.
     for (name, rel, text) in [
-        ("rule-agents", "AGENTS.md", "# Rules\n\nThe agent shall test first, always.\n"),
-        ("rule-internals", "docs/zendo/internals/core.md", "# Core\n\nThe core shall do no IO at all.\n"),
-        ("rule-decision", DECISION, "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall keep a review.\n"),
+        (
+            "rule-agents",
+            "AGENTS.md",
+            "# Rules\n\nThe agent shall test first, always.\n",
+        ),
+        (
+            "rule-internals",
+            "docs/zendo/internals/core.md",
+            "# Core\n\nThe core shall do no IO at all.\n",
+        ),
+        (
+            "rule-decision",
+            DECISION,
+            "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall keep a review.\n",
+        ),
     ] {
         let dir = reviewed_repo(name);
         let commit = main_changes(&dir, rel, Some(text));
@@ -312,22 +410,40 @@ fn a_decision_record_that_main_adds_after_the_review_keeps_it() {
     // ADR 0041: a new file changes no rule that the review saw, also when main edits it again.
     let dir = reviewed_repo("rule-new");
     let rel = "docs/architecture/decisions/0002-b.md";
-    main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 B\n\nThe system shall b.\n"));
-    main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 B\n\nThe system shall do b.\n"));
+    main_changes(
+        &dir,
+        rel,
+        Some("---\nstatus: draft\n---\n\n# 0002 B\n\nThe system shall b.\n"),
+    );
+    main_changes(
+        &dir,
+        rel,
+        Some("---\nstatus: draft\n---\n\n# 0002 B\n\nThe system shall do b.\n"),
+    );
     passes(&check(&dir));
 }
 
 #[test]
 fn a_change_of_only_the_front_matter_of_a_decision_record_keeps_the_review() {
     let dir = reviewed_repo("rule-front-matter");
-    main_changes(&dir, DECISION, Some("---\nstatus: approved\napproved: 2026-12-12\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n"));
+    main_changes(
+        &dir,
+        DECISION,
+        Some(
+            "---\nstatus: approved\napproved: 2026-12-12\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n",
+        ),
+    );
     passes(&check(&dir));
 }
 
 #[test]
 fn a_change_of_another_file_of_docs_on_main_keeps_the_review() {
     let dir = reviewed_repo("rule-other-docs");
-    main_changes(&dir, "docs/zendo/x.md", Some("# X\n\nThe system shall show x and y.\n"));
+    main_changes(
+        &dir,
+        "docs/zendo/x.md",
+        Some("# X\n\nThe system shall show x and y.\n"),
+    );
     passes(&check(&dir));
 }
 
@@ -342,9 +458,17 @@ fn a_rule_file_with_a_name_out_of_ascii_that_main_modifies_drops_the_review() {
     // git quotes such a name in its output (core.quotePath); the check reads it unquoted.
     let dir = repo("rule-non-ascii");
     let rel = "docs/architecture/decisions/0002-é.md";
-    main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 É\n\nThe system shall é.\n"));
+    main_changes(
+        &dir,
+        rel,
+        Some("---\nstatus: draft\n---\n\n# 0002 É\n\nThe system shall é.\n"),
+    );
     review(&dir);
-    let commit = main_changes(&dir, rel, Some("---\nstatus: draft\n---\n\n# 0002 É\n\nThe system shall do é.\n"));
+    let commit = main_changes(
+        &dir,
+        rel,
+        Some("---\nstatus: draft\n---\n\n# 0002 É\n\nThe system shall do é.\n"),
+    );
     let out = check(&dir);
     fails_with(&out, rel);
     fails_with(&out, &commit);
@@ -355,8 +479,14 @@ fn a_rule_file_that_main_renames_after_the_review_drops_it() {
     // ADR 0041 counts a rename: the file of the reviewed commit is gone.
     let dir = reviewed_repo("rule-renamed");
     git(&dir, &["switch", "-q", "main"]);
-    git(&dir, &["mv", DECISION, "docs/architecture/decisions/0001-b.md"]);
-    git(&dir, &["commit", "-q", "-m", "main renames a decision record"]);
+    git(
+        &dir,
+        &["mv", DECISION, "docs/architecture/decisions/0001-b.md"],
+    );
+    git(
+        &dir,
+        &["commit", "-q", "-m", "main renames a decision record"],
+    );
     let commit = git(&dir, &["rev-parse", "HEAD"]);
     git(&dir, &["switch", "-q", "work"]);
     git(&dir, &["merge", "-q", "--no-edit", "main"]);
@@ -369,7 +499,11 @@ fn a_rule_file_that_main_renames_after_the_review_drops_it() {
 fn a_rule_change_that_the_branch_merged_before_the_review_keeps_it() {
     // ADR 0041: only a commit of main that the reviewed commit does not hold counts.
     let dir = repo("rule-merged-before");
-    main_changes(&dir, "AGENTS.md", Some("# Rules\n\nThe agent shall test first, always.\n"));
+    main_changes(
+        &dir,
+        "AGENTS.md",
+        Some("# Rules\n\nThe agent shall test first, always.\n"),
+    );
     review(&dir);
     passes(&check(&dir));
 }
@@ -377,7 +511,11 @@ fn a_rule_change_that_the_branch_merged_before_the_review_keeps_it() {
 #[test]
 fn a_docs_file_with_a_name_out_of_ascii_changed_after_the_review_fails() {
     let dir = reviewed_repo("docs-non-ascii");
-    write(&dir, "docs/zendo/é.md", "a requirement, written after the review\n");
+    write(
+        &dir,
+        "docs/zendo/é.md",
+        "a requirement, written after the review\n",
+    );
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "late docs"]);
     fails_with(&check(&dir), "docs/zendo/é.md");
@@ -386,7 +524,11 @@ fn a_docs_file_with_a_name_out_of_ascii_changed_after_the_review_fails() {
 #[test]
 fn a_docs_file_with_a_space_in_its_name_changed_after_the_review_fails() {
     let dir = reviewed_repo("docs-space");
-    write(&dir, "docs/zendo/a b.md", "a requirement, written after the review\n");
+    write(
+        &dir,
+        "docs/zendo/a b.md",
+        "a requirement, written after the review\n",
+    );
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "late docs"]);
     fails_with(&check(&dir), "docs/zendo/a b.md");

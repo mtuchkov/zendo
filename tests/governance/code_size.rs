@@ -3,9 +3,9 @@
 //! `too_many_lines` counts it (ADR 0040, Decision bullet 1).
 
 use std::path::{Path, PathBuf};
-use syn::visit::Visit;
 use std::{fs, iter};
 use syn::visit;
+use syn::visit::Visit;
 
 const FILE_LINES: usize = 300;
 const FN_LINES: usize = 70;
@@ -15,7 +15,9 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
         let p = e.path();
         if p.is_dir() {
             sources(&p, out);
-        } else if p.extension().is_some_and(|x| x == "rs") && !p.to_string_lossy().ends_with("_tests.rs") {
+        } else if p.extension().is_some_and(|x| x == "rs")
+            && !p.to_string_lossy().ends_with("_tests.rs")
+        {
             out.push(p);
         }
     }
@@ -25,7 +27,9 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 /// code outside comments; a `/*`, also in a string, opens a comment up to `*/`.
 fn lines_of_code(text: &str) -> usize {
     let mut in_comment = false;
-    text.lines().filter(|line| has_code(line, &mut in_comment)).count()
+    text.lines()
+        .filter(|line| has_code(line, &mut in_comment))
+        .count()
 }
 
 /// Whether `line` has code outside comments; `in_comment` carries a `/*` comment to the next line.
@@ -37,7 +41,9 @@ fn has_code(mut line: &str, in_comment: &mut bool) -> bool {
             return code;
         }
         if *in_comment {
-            let Some(end) = line.find("*/") else { return code };
+            let Some(end) = line.find("*/") else {
+                return code;
+            };
             line = &line[end + 2..];
             *in_comment = false;
             continue;
@@ -56,16 +62,29 @@ fn has_code(mut line: &str, in_comment: &mut bool) -> bool {
 /// The text of `block` from the lines of its file: between its braces, or with them when `braces`
 /// says so.
 fn body(lines: &[&str], block: &syn::Block, braces: bool) -> String {
-    let (open, close) = (block.brace_token.span.open().start(), block.brace_token.span.close().start());
-    let (from, to) = if braces { (open.column, close.column + 1) } else { (open.column + 1, close.column) };
+    let (open, close) = (
+        block.brace_token.span.open().start(),
+        block.brace_token.span.close().start(),
+    );
+    let (from, to) = if braces {
+        (open.column, close.column + 1)
+    } else {
+        (open.column + 1, close.column)
+    };
     let chars = |line: usize| lines[line - 1].chars();
     if open.line == close.line {
         return chars(open.line).skip(from).take(to - from).collect();
     }
     let first: String = chars(open.line).skip(from).collect();
     let last: String = chars(close.line).take(to).collect();
-    let middle = lines[open.line..close.line - 1].iter().map(|line| (*line).to_string());
-    iter::once(first).chain(middle).chain(iter::once(last)).collect::<Vec<_>>().join("\n")
+    let middle = lines[open.line..close.line - 1]
+        .iter()
+        .map(|line| (*line).to_string());
+    iter::once(first)
+        .chain(middle)
+        .chain(iter::once(last))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The functions of a file, each with the lines of code of its body without its braces, as clippy
@@ -80,9 +99,15 @@ struct Fns<'a> {
 
 impl Fns<'_> {
     fn count(&mut self, attrs: &[syn::Attribute], sig: &syn::Signature, block: &syn::Block) {
-        let made_sync = attrs.iter().any(|a| a.path().segments.last().is_some_and(|last| last.ident == "main" || last.ident == "test"));
+        let made_sync = attrs.iter().any(|a| {
+            a.path()
+                .segments
+                .last()
+                .is_some_and(|last| last.ident == "main" || last.ident == "test")
+        });
         let text = body(&self.lines, block, sig.asyncness.is_some() && !made_sync);
-        self.found.push((sig.ident.to_string(), lines_of_code(&text)));
+        self.found
+            .push((sig.ident.to_string(), lines_of_code(&text)));
     }
 }
 
@@ -102,7 +127,10 @@ impl<'ast> Visit<'ast> for Fns<'_> {
         visit::visit_trait_item_fn(self, f);
     }
     fn visit_item_mod(&mut self, m: &'ast syn::ItemMod) {
-        let test = m.attrs.iter().any(|a| a.path().is_ident("cfg") && quote_of(a).contains("test"));
+        let test = m
+            .attrs
+            .iter()
+            .any(|a| a.path().is_ident("cfg") && quote_of(a).contains("test"));
         if test && m.content.is_some() {
             self.inline_tests.push(m.ident.to_string());
         }
@@ -120,7 +148,11 @@ fn quote_of(a: &syn::Attribute) -> String {
 /// The functions of the source `text` and the modules with inline tests.
 fn functions(text: &str) -> syn::Result<Fns<'_>> {
     let ast = syn::parse_file(text)?;
-    let mut fns = Fns { lines: text.lines().collect(), found: Vec::new(), inline_tests: Vec::new() };
+    let mut fns = Fns {
+        lines: text.lines().collect(),
+        found: Vec::new(),
+        inline_tests: Vec::new(),
+    };
     fns.visit_file(&ast);
     Ok(fns)
 }
@@ -135,24 +167,42 @@ fn problems(rel: &str, text: &str) -> Vec<String> {
     let n = lines_of_code(text);
     let size = (n > FILE_LINES).then(|| format!("{rel}: {n} lines of code"));
     let fns = functions(text).unwrap_or_else(|e| panic!("{rel}: {e}"));
-    let long = fns.found.into_iter().filter(|(_, n)| *n > FN_LINES).map(|(name, n)| format!("{rel}: fn {name} has {n} lines of code"));
-    let inline = fns.inline_tests.into_iter().map(|name| format!("{rel}: mod {name} has its tests inline"));
+    let long = fns
+        .found
+        .into_iter()
+        .filter(|(_, n)| *n > FN_LINES)
+        .map(|(name, n)| format!("{rel}: fn {name} has {n} lines of code"));
+    let inline = fns
+        .inline_tests
+        .into_iter()
+        .map(|name| format!("{rel}: mod {name} has its tests inline"));
     size.into_iter().chain(long).chain(inline).collect()
 }
 
 #[test]
 fn code_files_and_functions_stay_small() {
     let mut files = Vec::new();
-    sources(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").as_path(), &mut files);
+    sources(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src").as_path(),
+        &mut files,
+    );
     files.sort();
     let bad: Vec<String> = files
         .iter()
         .flat_map(|p| {
-            let rel = p.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap().display().to_string();
+            let rel = p
+                .strip_prefix(env!("CARGO_MANIFEST_DIR"))
+                .unwrap()
+                .display()
+                .to_string();
             problems(&rel, &fs::read_to_string(p).unwrap())
         })
         .collect();
-    assert!(bad.is_empty(), "files over {FILE_LINES} lines of code, functions over {FN_LINES} lines of code, inline tests:\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "files over {FILE_LINES} lines of code, functions over {FN_LINES} lines of code, inline tests:\n{}",
+        bad.join("\n")
+    );
 }
 
 // ADR 0040, Decision bullet 1: a line of code is a line with code outside comments, as clippy
@@ -161,7 +211,11 @@ fn code_files_and_functions_stay_small() {
 #[test]
 fn a_text_counts_its_lines_of_code() {
     let text = "use std::fs;\n\n// a comment\n/// a doc comment\nfn f() {\n    let x = 1; // after code\n    /* a block\n       on two lines */\n    /* closed */ let y = 2;\n\n    let s = \"/*\";\n    still in the comment */\n}\n";
-    assert_eq!(lines_of_code(text), 6, "use, fn, let x, let y, let s and the last brace: no comment line and no blank line");
+    assert_eq!(
+        lines_of_code(text),
+        6,
+        "use, fn, let x, let y, let s and the last brace: no comment line and no blank line"
+    );
 }
 
 // ADR 0040, plan of issue #189, D2: a function counts the lines of code of its body without its

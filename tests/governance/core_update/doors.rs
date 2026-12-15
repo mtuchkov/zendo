@@ -1,9 +1,9 @@
 //! COMP-11: the ways into the children of a parent past a message.
 
-use syn::visit::Visit;
 use std::fs;
 use std::path::{Path, PathBuf};
 use syn::visit;
+use syn::visit::Visit;
 
 /// The ways into the children past a message: the fields of a parent that are not private, and
 /// its functions that are not private and give a `&mut`, or take `&mut self` and are not its
@@ -30,10 +30,31 @@ pub fn of_the_files(dir: &Path, parent: &'static str) -> Vec<String> {
     let mut files = Vec::new();
     super::sources(dir, &mut files);
     files.sort();
-    let declares = |file: &&PathBuf| fs::read_to_string(file).unwrap().contains(&format!("pub struct {parent} "));
+    let declares = |file: &&PathBuf| {
+        fs::read_to_string(file)
+            .unwrap()
+            .contains(&format!("pub struct {parent} "))
+    };
     // The folder of the module of the parent: `docs.rs` and `docs/mod.rs` have `docs/`.
-    let folder = files.iter().find(declares).map(|file| if file.ends_with("mod.rs") { file.parent().unwrap().to_path_buf() } else { file.with_extension("") });
-    files.iter().flat_map(|file| of_in(&super::parse(file), parent, folder.as_deref() == file.parent()).into_iter().map(move |what| format!("{}: {what}", file.display()))).collect()
+    let folder = files.iter().find(declares).map(|file| {
+        if file.ends_with("mod.rs") {
+            file.parent().unwrap().to_path_buf()
+        } else {
+            file.with_extension("")
+        }
+    });
+    files
+        .iter()
+        .flat_map(|file| {
+            of_in(
+                &super::parse(file),
+                parent,
+                folder.as_deref() == file.parent(),
+            )
+            .into_iter()
+            .map(move |what| format!("{}: {what}", file.display()))
+        })
+        .collect()
 }
 
 /// The doors of `parent` in `file`.
@@ -43,7 +64,14 @@ pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
 
 /// The doors of `parent` in `file`, a module right under the module of the parent when `home`.
 fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
-    let mut doors = Doors { parent, in_the_parent: None, in_another: None, mut_self: false, home, found: Vec::new() };
+    let mut doors = Doors {
+        parent,
+        in_the_parent: None,
+        in_another: None,
+        mut_self: false,
+        home,
+        found: Vec::new(),
+    };
     doors.visit_file(file);
     doors.found
 }
@@ -51,18 +79,42 @@ fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
 impl<'ast> Visit<'ast> for Doors {
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
         if item.ident == self.parent {
-            let open = item.fields.iter().filter(|field| !matches!(field.vis, syn::Visibility::Inherited));
-            self.found.extend(open.map(|field| format!("field {}", field.ident.as_ref().map_or("_".into(), ToString::to_string))));
+            let open = item
+                .fields
+                .iter()
+                .filter(|field| !matches!(field.vis, syn::Visibility::Inherited));
+            self.found.extend(open.map(|field| {
+                format!(
+                    "field {}",
+                    field.ident.as_ref().map_or("_".into(), ToString::to_string)
+                )
+            }));
         }
     }
 
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
-        let trait_name = item.trait_.as_ref().map_or_else(String::new, |(_, path, _)| path.segments.last().map_or_else(String::new, |s| s.ident.to_string()));
-        let outer = (self.in_the_parent.take(), self.in_another.take(), self.mut_self);
+        let trait_name = item
+            .trait_
+            .as_ref()
+            .map_or_else(String::new, |(_, path, _)| {
+                path.segments
+                    .last()
+                    .map_or_else(String::new, |s| s.ident.to_string())
+            });
+        let outer = (
+            self.in_the_parent.take(),
+            self.in_another.take(),
+            self.mut_self,
+        );
         // An `impl` for `&mut Parent` is an `impl` of the parent too (B4D-13).
         self.mut_self = matches!(&*item.self_ty, syn::Type::Reference(r) if r.mutability.is_some() && super::type_name(&r.elem).as_deref() == Some(self.parent));
-        let of_the_parent = self.mut_self || super::type_name(&item.self_ty).as_deref() == Some(self.parent);
-        (self.in_the_parent, self.in_another) = if of_the_parent { (Some(trait_name), None) } else { (None, Some(trait_name)) };
+        let of_the_parent =
+            self.mut_self || super::type_name(&item.self_ty).as_deref() == Some(self.parent);
+        (self.in_the_parent, self.in_another) = if of_the_parent {
+            (Some(trait_name), None)
+        } else {
+            (None, Some(trait_name))
+        };
         visit::visit_item_impl(self, item);
         (self.in_the_parent, self.in_another, self.mut_self) = outer;
     }
@@ -71,26 +123,48 @@ impl<'ast> Visit<'ast> for Doors {
         if let Some(trait_name) = self.in_another.clone() {
             // A function of another type is a way in as a free function is (B4D-13); the function
             // of a trait is as open as the trait.
-            let of_trait = if trait_name.is_empty() { String::new() } else { format!("impl {trait_name} ") };
+            let of_trait = if trait_name.is_empty() {
+                String::new()
+            } else {
+                format!("impl {trait_name} ")
+            };
             let open = !trait_name.is_empty() || self.open(&function.vis);
             if open && self.takes_the_parent(&function.sig) && !super::of_tests(&function.attrs) {
-                self.found.push(format!("{of_trait}fn {}", function.sig.ident));
+                self.found
+                    .push(format!("{of_trait}fn {}", function.sig.ident));
             }
             return;
         }
-        let Some(trait_name) = &self.in_the_parent else { return };
-        let gives_mut = matches!(&function.sig.output, syn::ReturnType::Type(_, ty) if quote_mut(ty));
-        let changes = function.sig.receiver().is_some_and(|receiver| self.mut_self || (receiver.reference.is_some() && receiver.mutability.is_some()));
+        let Some(trait_name) = &self.in_the_parent else {
+            return;
+        };
+        let gives_mut =
+            matches!(&function.sig.output, syn::ReturnType::Type(_, ty) if quote_mut(ty));
+        let changes = function.sig.receiver().is_some_and(|receiver| {
+            self.mut_self || (receiver.reference.is_some() && receiver.mutability.is_some())
+        });
         // The function of a trait is as open as the trait.
         let open = !trait_name.is_empty() || !matches!(function.vis, syn::Visibility::Inherited);
-        if function.sig.ident != "update" && (gives_mut || changes) && open && !super::of_tests(&function.attrs) {
-            let of_trait = if trait_name.is_empty() { String::new() } else { format!("impl {trait_name} ") };
-            self.found.push(format!("{of_trait}fn {}", function.sig.ident));
+        if function.sig.ident != "update"
+            && (gives_mut || changes)
+            && open
+            && !super::of_tests(&function.attrs)
+        {
+            let of_trait = if trait_name.is_empty() {
+                String::new()
+            } else {
+                format!("impl {trait_name} ")
+            };
+            self.found
+                .push(format!("{of_trait}fn {}", function.sig.ident));
         }
     }
 
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
-        if self.open(&function.vis) && self.takes_the_parent(&function.sig) && !super::of_tests(&function.attrs) {
+        if self.open(&function.vis)
+            && self.takes_the_parent(&function.sig)
+            && !super::of_tests(&function.attrs)
+        {
             self.found.push(format!("fn {}", function.sig.ident));
         }
     }
@@ -131,7 +205,11 @@ impl Doors {
             }
         }
         let mut found = MutOf(self.parent, false);
-        sig.inputs.iter().for_each(|input| if let syn::FnArg::Typed(typed) = input { found.visit_type(&typed.ty) });
+        sig.inputs.iter().for_each(|input| {
+            if let syn::FnArg::Typed(typed) = input {
+                found.visit_type(&typed.ty)
+            }
+        });
         self.parent != "App" && sig.ident != "update" && found.1
     }
 }
@@ -164,7 +242,10 @@ fn a_function_of_a_parent_that_changes_a_child_is_a_door() {
             pub fn writer(&self) -> &Writer { &self.writer }
         }
         impl Other { pub fn poke(&mut self) {} }";
-    assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["field open", "fn m6_poke", "fn m6_crate", "fn writer_mut"]);
+    assert_eq!(
+        of(&syn::parse_file(code).unwrap(), "Docs"),
+        ["field open", "fn m6_poke", "fn m6_crate", "fn writer_mut"]
+    );
 }
 
 #[test]
@@ -176,8 +257,18 @@ fn a_door_in_a_second_impl_of_a_parent_in_another_file_counts() {
     fs::create_dir_all(dir.join("agent")).unwrap();
     fs::write(dir.join("agent.rs"), "pub struct Agent { hold: Option<u8> } impl Agent { pub fn update(&mut self, msg: Msg) {} }").unwrap();
     fs::write(dir.join("agent/reads.rs"), "impl Agent { pub fn hold(&self) -> Option<u8> { self.hold } pub fn m6_door(&mut self) { self.hold = None; } }").unwrap();
-    fs::write(dir.join("jobs.rs"), "impl Jobs { pub fn poke(&mut self) {} }").unwrap();
-    assert_eq!(of_the_files(&dir, "Agent"), [format!("{}: fn m6_door", dir.join("agent/reads.rs").display())]);
+    fs::write(
+        dir.join("jobs.rs"),
+        "impl Jobs { pub fn poke(&mut self) {} }",
+    )
+    .unwrap();
+    assert_eq!(
+        of_the_files(&dir, "Agent"),
+        [format!(
+            "{}: fn m6_door",
+            dir.join("agent/reads.rs").display()
+        )]
+    );
 }
 
 #[test]
@@ -195,14 +286,36 @@ fn a_free_function_or_a_trait_of_a_parent_that_gives_a_child_is_a_door() {
         impl std::ops::DerefMut for Docs { fn deref_mut(&mut self) -> &mut Writer { &mut self.writer } }
         impl Default for Docs { fn default() -> Self { todo!() } }
         impl AsMut<Writer> for Other { fn as_mut(&mut self) -> &mut Writer { todo!() } }";
-    assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["fn b4d_door", "fn b4d_poke", "impl AsMut fn as_mut", "impl DerefMut fn deref_mut"]);
+    assert_eq!(
+        of(&syn::parse_file(code).unwrap(), "Docs"),
+        [
+            "fn b4d_door",
+            "fn b4d_poke",
+            "impl AsMut fn as_mut",
+            "impl DerefMut fn deref_mut"
+        ]
+    );
     // A `pub(super)` function of a module right under the module of the parent stays inside it.
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("doors-free-functions");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("docs")).unwrap();
-    fs::write(dir.join("docs.rs"), "pub struct Docs { writer: Writer } pub(super) fn out(docs: &mut Docs) {}").unwrap();
-    fs::write(dir.join("docs/loads.rs"), "pub(super) fn save(docs: &mut Docs) {} pub(crate) fn b4d(docs: &mut Docs) {}").unwrap();
-    assert_eq!(of_the_files(&dir, "Docs"), [format!("{}: fn b4d", dir.join("docs/loads.rs").display()), format!("{}: fn out", dir.join("docs.rs").display())]);
+    fs::write(
+        dir.join("docs.rs"),
+        "pub struct Docs { writer: Writer } pub(super) fn out(docs: &mut Docs) {}",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("docs/loads.rs"),
+        "pub(super) fn save(docs: &mut Docs) {} pub(crate) fn b4d(docs: &mut Docs) {}",
+    )
+    .unwrap();
+    assert_eq!(
+        of_the_files(&dir, "Docs"),
+        [
+            format!("{}: fn b4d", dir.join("docs/loads.rs").display()),
+            format!("{}: fn out", dir.join("docs.rs").display())
+        ]
+    );
 }
 
 #[test]
@@ -218,7 +331,10 @@ fn a_function_of_another_type_that_takes_the_parent_is_a_door() {
         }
         impl Default for Writer { fn default() -> Self { todo!() } }
         impl From<&mut Docs> for Writer { fn from(docs: &mut Docs) -> Self { todo!() } }";
-    assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["fn b4d_in", "fn b4d_boxed", "impl From fn from"]);
+    assert_eq!(
+        of(&syn::parse_file(code).unwrap(), "Docs"),
+        ["fn b4d_in", "fn b4d_boxed", "impl From fn from"]
+    );
 }
 
 #[test]
@@ -228,5 +344,8 @@ fn a_trait_for_a_mut_reference_of_the_parent_is_a_door() {
     let code = "pub struct Docs { writer: Writer }
         impl<'a> OpenWriter<'a> for &'a mut Docs { fn open_writer(self) -> &'a mut Writer { &mut self.writer } }
         impl<'a> Named for &'a Docs { fn name(self) -> String { todo!() } }";
-    assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["impl OpenWriter fn open_writer"]);
+    assert_eq!(
+        of(&syn::parse_file(code).unwrap(), "Docs"),
+        ["impl OpenWriter fn open_writer"]
+    );
 }

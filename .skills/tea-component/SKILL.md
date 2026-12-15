@@ -126,7 +126,7 @@ function of the core: it sends `Msg::<Name>(…)` with `send`, and the line of
 
 A variant that moves or gets a new name changes these places with it:
 
-- `named` in `each_answer_of_the_runtime_has_a_ticket_or_a_reason` of
+- `NAMED`, beside `each_answer_of_the_runtime_has_a_ticket_or_a_reason` in
   `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
   list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `src/core/app/msg_kind.rs`;
@@ -135,7 +135,7 @@ A variant that moves or gets a new name changes these places with it:
 - each test that sends the old variant: `cargo build --tests` names them.
 
 A variant whose name stays (`Msg::Codex` that wraps `codex_trust::Msg` in place of a flat type)
-needs no edit of `msg_kind.rs`, `cmd_order.rs` or `STARTS`, but its reason in `named` may: the
+needs no edit of `msg_kind.rs`, `cmd_order.rs` or `STARTS`, but its reason in `NAMED` may: the
 reason tells what the answer carries and how it holds back a late one.
 
 ## 9. A test of the component alone
