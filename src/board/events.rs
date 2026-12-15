@@ -1,7 +1,7 @@
 //! The events of the journal of the board, one JSON object on each line (ADR 0021).
 
-use serde::{Deserialize, Serialize};
 use crate::board;
+use serde::{Deserialize, Serialize};
 
 /// The kind of a message (BOARD-5): an initiation is a question or a task, a response is an
 /// answer or a status of a task.
@@ -112,27 +112,68 @@ pub struct Post {
 pub enum Event {
     Msg(Msg),
     /// Recipient `to` took the message `msg`; the first claim of the pair wins (BOARD-1).
-    Claim { msg: String, to: usize, how: How },
+    Claim {
+        msg: String,
+        to: usize,
+        how: How,
+    },
     /// The turn of `to` that took the initiation `msg` ended (BOARD-9).
-    Landed { msg: String, to: usize },
-    Invite { repo: String, channel: String, session: usize },
-    Leave { repo: String, channel: String, session: usize },
+    Landed {
+        msg: String,
+        to: usize,
+    },
+    Invite {
+        repo: String,
+        channel: String,
+        session: usize,
+    },
+    Leave {
+        repo: String,
+        channel: String,
+        session: usize,
+    },
     /// The thread of a session ended: its channels close, its posts go to the history (BOARD-7,
     /// BOARD-15).
-    ThreadEnd { repo: String, session: usize },
+    ThreadEnd {
+        repo: String,
+        session: usize,
+    },
     /// The user chose the session of a task without a target; None: `esc` (BOARD-10).
-    Choice { msg: String, to: Option<usize> },
+    Choice {
+        msg: String,
+        to: Option<usize>,
+    },
     Post(Post),
-    Release { post: String },
-    Expired { post: String },
-    Renewed { post: String },
-    Tombstone { post: String, repo: String, session: usize },
+    Release {
+        post: String,
+    },
+    Expired {
+        post: String,
+    },
+    Renewed {
+        post: String,
+    },
+    Tombstone {
+        post: String,
+        repo: String,
+        session: usize,
+    },
     /// A compaction: the members of an open named channel (ADR 0021).
-    Channel { repo: String, channel: String, members: Vec<usize> },
+    Channel {
+        repo: String,
+        channel: String,
+        members: Vec<usize>,
+    },
     /// A compaction: a channel that is closed.
-    Close { repo: String, channel: String },
+    Close {
+        repo: String,
+        channel: String,
+    },
     /// A compaction: why and when a post in the history ended.
-    Ended { post: String, end: board::End },
+    Ended {
+        post: String,
+        end: board::End,
+    },
 }
 
 /// One line of the journal: the time and the event.

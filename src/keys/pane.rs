@@ -38,7 +38,26 @@ pub enum Pane {
 }
 
 impl Pane {
-    pub const ALL: [Pane; 18] = [Pane::Global, Pane::Read, Pane::Write, Pane::Chat, Pane::Selected, Pane::Field, Pane::Transcript, Pane::Tree, Pane::Delta, Pane::Session, Pane::List, Pane::Theme, Pane::Question, Pane::Date, Pane::Chip, Pane::Tip, Pane::Tools, Pane::Code];
+    pub const ALL: [Pane; 18] = [
+        Pane::Global,
+        Pane::Read,
+        Pane::Write,
+        Pane::Chat,
+        Pane::Selected,
+        Pane::Field,
+        Pane::Transcript,
+        Pane::Tree,
+        Pane::Delta,
+        Pane::Session,
+        Pane::List,
+        Pane::Theme,
+        Pane::Question,
+        Pane::Date,
+        Pane::Chip,
+        Pane::Tip,
+        Pane::Tools,
+        Pane::Code,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -81,7 +100,15 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [Group; 7] = [Group::Navigation, Group::Selection, Group::Editing, Group::Features, Group::Sessions, Group::View, Group::App];
+    pub const ALL: [Group; 7] = [
+        Group::Navigation,
+        Group::Selection,
+        Group::Editing,
+        Group::Features,
+        Group::Sessions,
+        Group::View,
+        Group::App,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -104,4 +131,3 @@ pub struct Action {
     pub name: &'static str,
     pub help: &'static str,
 }
-
