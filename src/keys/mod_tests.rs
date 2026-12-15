@@ -67,6 +67,30 @@ fn keys_parse_and_match_events() {
     assert!(Key::parse("ctrl-nope").is_err());
 }
 
+// A modifier with nothing after it is no key; `ctrl--` is ctrl and `-`; the names of the
+// modifiers have any case, and Shift stays with ctrl and a letter.
+#[test]
+fn a_bare_modifier_a_dash_and_mixed_case_parse() {
+    let key = |code, ctrl, alt, shift| Key {
+        code,
+        ctrl,
+        alt,
+        shift,
+    };
+    for bare in ["ctrl-", "alt-", "shift-"] {
+        assert!(Key::parse(bare).is_err(), "{bare}");
+    }
+    let cases = [
+        ("ctrl--", key(KeyCode::Char('-'), true, false, false)),
+        ("Ctrl-Shift-x", key(KeyCode::Char('x'), true, false, true)),
+        ("CTRL-a", key(KeyCode::Char('a'), true, false, false)),
+        ("Alt-Shift-B", key(KeyCode::Char('B'), false, true, false)),
+    ];
+    for (text, want) in cases {
+        assert_eq!(Key::parse(text), Ok(want), "{text}");
+    }
+}
+
 #[test]
 fn the_config_changes_keys_and_reports_problems() {
     let cfg: KeyConfig = toml::from_str(

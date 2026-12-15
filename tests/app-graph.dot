@@ -2006,6 +2006,17 @@ digraph app {
     "core::ui::tree::TreePlan" [label="TreePlan"];
     "core::ui::tree::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::ui::tree_head" {
+    label="core::ui::tree_head";
+    "core::ui::tree_head::FilterOf" [label="FilterOf"];
+    "core::ui::tree_head::HeadNames" [label="HeadNames"];
+    "core::ui::tree_head::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::ui::tree_rows" {
+    label="core::ui::tree_rows";
+    "core::ui::tree_rows::RowsOf" [label="RowsOf"];
+    "core::ui::tree_rows::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::ui::tree_strip" {
     label="core::ui::tree_strip";
     "core::ui::tree_strip::fn" [label="fn", shape=note];
@@ -9598,6 +9609,7 @@ digraph app {
   "core::ui::status::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::status::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::ui::status::fn" -> "core::app::selection::fn" [label="uses"];
+  "core::ui::status::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::wake::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::ui::status::fn" -> "core::docs::Docs" [label="reads"];
@@ -9606,6 +9618,7 @@ digraph app {
   "core::ui::status::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::ui::status::fn" -> "core::pointer::Pointer" [label="reads"];
   "core::ui::status::fn" -> "core::rekey::Rekey" [label="reads"];
+  "core::ui::status::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::status::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::status::fn" -> "core::shared::At" [label="reads"];
   "core::ui::status::fn" -> "core::shared::At" [label="uses"];
@@ -9624,17 +9637,15 @@ digraph app {
   "core::ui::status::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::ui::status::fn" -> "docs::structure::fn" [label="uses"];
   "core::ui::status::fn" -> "setup::state::State" [label="reads"];
+  "core::ui::status::fn" -> "text::editor::Editor" [label="uses"];
   "core::ui::status_keys::KeysOf" -> "core::ui::status_keys::NoteKeys" [label="has"];
   "core::ui::status_keys::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::status_keys::fn" -> "core::app::App" [label="reads"];
   "core::ui::status_keys::fn" -> "core::app::App" [label="uses"];
   "core::ui::status_keys::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::status_keys::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::ui::status_keys::fn" -> "core::app::terminal::fn" [label="uses"];
-  "core::ui::status_keys::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::status_keys::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::status_keys::fn" -> "core::ui::frame::Frame" [label="uses"];
-  "core::ui::status_keys::fn" -> "core::ui::status::fn" [label="uses"];
   "core::ui::status_keys::fn" -> "core::ui::status_keys::KeysOf" [label="reads"];
   "core::ui::status_keys::fn" -> "core::ui::status_keys::KeysOf" [label="uses"];
   "core::ui::status_keys::fn" -> "core::ui::status_keys::NoteKeys" [label="uses"];
@@ -9702,20 +9713,38 @@ digraph app {
   "core::ui::tree::fn" -> "core::tree::view::View" [label="reads"];
   "core::ui::tree::fn" -> "core::tree::view::View" [label="uses"];
   "core::ui::tree::fn" -> "core::ui::field::fn" [label="uses"];
-  "core::ui::tree::fn" -> "core::ui::find_query::fn" [label="uses"];
   "core::ui::tree::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::tree::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::tree::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::tree::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::tree::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::ui::tree::fn" -> "core::ui::tree::TreePlan" [label="uses"];
+  "core::ui::tree::fn" -> "core::ui::tree_head::FilterOf" [label="uses"];
+  "core::ui::tree::fn" -> "core::ui::tree_head::HeadNames" [label="uses"];
+  "core::ui::tree::fn" -> "core::ui::tree_head::fn" [label="uses"];
+  "core::ui::tree::fn" -> "core::ui::tree_rows::RowsOf" [label="uses"];
+  "core::ui::tree::fn" -> "core::ui::tree_rows::fn" [label="uses"];
   "core::ui::tree::fn" -> "core::ui::tree_strip::fn" [label="uses"];
-  "core::ui::tree::fn" -> "docs::tree::Kind" [label="uses"];
   "core::ui::tree::fn" -> "docs::tree::View" [label="uses"];
-  "core::ui::tree::fn" -> "docs::tree::Row" [label="reads"];
-  "core::ui::tree::fn" -> "docs::tree::Row" [label="uses"];
   "core::ui::tree::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::tree::fn" -> "setup::state::State" [label="reads"];
+  "core::ui::tree_head::fn" -> "core::ui::find_query::fn" [label="uses"];
+  "core::ui::tree_head::fn" -> "core::ui::frame::Frame" [label="reads"];
+  "core::ui::tree_head::fn" -> "core::ui::frame::Frame" [label="uses"];
+  "core::ui::tree_head::fn" -> "core::ui::theme::Theme" [label="reads"];
+  "core::ui::tree_head::fn" -> "core::ui::theme::Theme" [label="uses"];
+  "core::ui::tree_head::fn" -> "core::ui::tree_head::FilterOf" [label="reads"];
+  "core::ui::tree_head::fn" -> "core::ui::tree_head::FilterOf" [label="uses"];
+  "core::ui::tree_head::fn" -> "core::ui::tree_head::HeadNames" [label="uses"];
+  "core::ui::tree_rows::fn" -> "core::ui::frame::Frame" [label="reads"];
+  "core::ui::tree_rows::fn" -> "core::ui::frame::Frame" [label="uses"];
+  "core::ui::tree_rows::fn" -> "core::ui::theme::Theme" [label="reads"];
+  "core::ui::tree_rows::fn" -> "core::ui::theme::Theme" [label="uses"];
+  "core::ui::tree_rows::fn" -> "core::ui::theme::fn" [label="uses"];
+  "core::ui::tree_rows::fn" -> "core::ui::tree_rows::RowsOf" [label="reads"];
+  "core::ui::tree_rows::fn" -> "core::ui::tree_rows::RowsOf" [label="uses"];
+  "core::ui::tree_rows::fn" -> "docs::tree::Kind" [label="uses"];
+  "core::ui::tree_rows::fn" -> "docs::tree::Row" [label="reads"];
+  "core::ui::tree_rows::fn" -> "docs::tree::Row" [label="uses"];
   "core::ui::tree_strip::fn" -> "core::app::App" [label="reads"];
   "core::ui::tree_strip::fn" -> "core::app::App" [label="uses"];
   "core::ui::tree_strip::fn" -> "core::docs::Docs" [label="reads"];

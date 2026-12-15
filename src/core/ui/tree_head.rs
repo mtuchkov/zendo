@@ -1,9 +1,7 @@
 //! The head line and the footer of the file tree.
 use super::{
-    App, Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
-    markdown,
+    Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown,
 };
-use crate::core::app::info;
 
 /// The file name filter in the head, while it is on.
 pub(super) struct FilterOf {
@@ -150,9 +148,10 @@ pub(super) fn draw_head(f: &mut Frame, fr: &mut Cache, t: &Theme, head: Rect, na
     fr.tree_base = changed.then_some(at);
 }
 
-/// The footer: what the selected item is, `about`, and the start of its rules for the agent.
+/// The footer: what the selected item is, `about`, and the start of its rules for the agent
+/// named `agent`.
 pub(super) fn tree_foot(
-    app: &App,
+    agent: &str,
     (about, rules): (Option<&str>, &[&str]),
     t: &Theme,
     w: usize,
@@ -179,7 +178,7 @@ pub(super) fn tree_foot(
         let first = last.trim().split(['\n', '.']).next().unwrap_or("").trim();
         let text = format!(
             "for {}: {first}{}",
-            info::names(app).agent,
+            agent,
             if rules.len() > 1 {
                 format!(" (+{} more)", rules.len() - 1)
             } else {

@@ -53,7 +53,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
             worktree_foot(recap, writing, t, w)
         }
         None if tree.worktree_view => Vec::new(),
-        None => tree_foot(app, (tree.about, &tree.rules), t, w),
+        None => tree_foot(&info::names(app).agent, (tree.about, &tree.rules), t, w),
     };
     let rows = tree.rows;
     let foot_h = if foot.is_empty() {

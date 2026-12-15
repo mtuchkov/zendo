@@ -1,12 +1,17 @@
 //! The badge of the status bar and its key hints, from the keymap: the first key of each action
 //! (PANES-29).
-use super::status::group_label;
 use super::{App, Cache, Color, Theme};
-use crate::core::app::{SESSIONS, info, overlays, terminal};
+use crate::core::app::{info, overlays};
 use crate::keys::Pane;
 
-/// The hints: the key, the text, and the actions of the key, one for each key of a group.
-pub(super) type Hints = Vec<(String, String, Vec<(Pane, &'static str)>)>;
+/// A hint: the key, the text, and the actions of the key.
+type Hint = (String, String, Vec<(Pane, &'static str)>);
+
+/// The hints, one for each key of a group.
+pub(super) type Hints = Vec<Hint>;
+
+/// The badge, its color, and the hints of the status bar.
+type Bar = (&'static str, Color, Hints);
 
 /// What picks the keys of the status bar, read from the model by the status bar.
 pub(super) struct KeysOf {
@@ -18,7 +23,10 @@ pub(super) struct KeysOf {
     pub(super) tree: bool,
     /// The chat pane has the keys.
     pub(super) claude: bool,
-    /// The transcript of the chat has the keys; true while its cursor is in a shell block.
+    /// A shell in the chat pane has the keys (PANES-33, TERM-38).
+    pub(super) shell: bool,
+    /// The transcript of the chat has the keys, and no shell; true while its cursor is in a shell
+    /// block.
     pub(super) transcript: Option<bool>,
     /// The theme list is open.
     pub(super) themes: bool,
@@ -41,12 +49,7 @@ pub(super) enum NoteKeys {
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
 /// screen. An action without a key has no hint (PANES-29).
-pub(super) fn bar_keys(
-    app: &App,
-    fr: &Cache,
-    t: &Theme,
-    of: &KeysOf,
-) -> (&'static str, Color, Hints) {
+pub(super) fn bar_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> Bar {
     let (badge, color, mut keys) = status_keys(app, fr, t, of);
     keys.retain(|(k, v, _)| v != "keys" && !k.is_empty());
     if let Some(help) = app.keys.key(Pane::Global, "help") {
@@ -61,7 +64,7 @@ pub(super) fn question_key(app: &App, action: &str) -> String {
 }
 
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
-fn status_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> (&'static str, Color, Hints) {
+fn status_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> Bar {
     let with_next = |mut v: Hints| {
         v.push(one(app, Pane::Global, "next_pane", "next pane"));
         v
@@ -113,7 +116,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> (&'static str, 
         );
     }
     if of.claude {
-        return chat_keys(app, fr, t, of.transcript)
+        return chat_keys(app, t, of)
             .unwrap_or_else(|| ("CHAT", t.acc, with_next(input_keys(app))));
     }
     if of.themes {
@@ -125,13 +128,8 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> (&'static str, 
 }
 
 /// The keys of the chat pane while a shell or the transcript has them; none for the input.
-fn chat_keys(
-    app: &App,
-    fr: &Cache,
-    t: &Theme,
-    transcript: Option<bool>,
-) -> Option<(&'static str, Color, Hints)> {
-    if terminal::pane_terminal(app, fr.pass).is_some_and(|n| n >= SESSIONS) {
+fn chat_keys(app: &App, t: &Theme, of: &KeysOf) -> Option<Bar> {
+    if of.shell {
         // A shell in the chat pane gets every other key (PANES-33, TERM-38).
         let v = [
             (Pane::Chat, "handoff", "full screen"),
@@ -144,7 +142,7 @@ fn chat_keys(
             v.iter().map(|(p, a, text)| one(app, *p, a, text)).collect(),
         ));
     }
-    let block = transcript?;
+    let block = of.transcript?;
     let mut v = hints(
         app,
         Pane::Transcript,
@@ -185,7 +183,7 @@ fn input_keys(app: &App) -> Hints {
 }
 
 /// The keys of the note pane in its state `note`.
-fn note_keys(app: &App, fr: &Cache, t: &Theme, note: &NoteKeys) -> (&'static str, Color, Hints) {
+fn note_keys(app: &App, fr: &Cache, t: &Theme, note: &NoteKeys) -> Bar {
     match note {
         NoteKeys::Select => (
             "SELECT",
@@ -252,12 +250,7 @@ fn hints(app: &App, p: Pane, list: &[(&'static str, &str)]) -> Hints {
 }
 
 /// The hint of one action: its first key and `text`.
-fn one(
-    app: &App,
-    p: Pane,
-    a: &'static str,
-    text: &str,
-) -> (String, String, Vec<(Pane, &'static str)>) {
+fn one(app: &App, p: Pane, a: &'static str, text: &str) -> Hint {
     (
         app.keys.first(p, a),
         info::names(app).fill(text),
@@ -309,7 +302,7 @@ fn read_hints(app: &App, fr: &Cache) -> Hints {
 }
 
 /// A drag of the mouse: what the release does, and the keys that change it (PANES-45).
-fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
+fn mouse_selection(t: &Theme) -> Bar {
     let v = [
         ("release", "copy"),
         ("alt-release", "to chat"),
@@ -330,4 +323,29 @@ fn list_keys(app: &App, open: &str) -> Hints {
     let mut v = hints(app, Pane::List, &[("down", "move"), ("open", open)]);
     v.push(("esc".into(), "back".into(), Vec::new()));
     v
+}
+
+/// One label for a group of keys: `h j k l` → `h/j/k/l`, `^⇧h ^⇧j` → `^⇧h/j`.
+pub fn group_label(labels: &[&str]) -> String {
+    let first: Vec<char> = labels
+        .first()
+        .map(|l| l.chars().collect())
+        .unwrap_or_default();
+    let prefix = first.len().saturating_sub(1);
+    let same = labels.iter().all(|l| {
+        l.chars().count() == first.len()
+            && l.chars().take(prefix).eq(first[..prefix].iter().copied())
+    });
+    if !same {
+        return labels.join("/");
+    }
+    let tails: Vec<String> = labels
+        .iter()
+        .map(|l| l.chars().skip(prefix).collect())
+        .collect();
+    format!(
+        "{}{}",
+        first[..prefix].iter().collect::<String>(),
+        tails.join("/")
+    )
 }

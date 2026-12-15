@@ -1,7 +1,6 @@
 //! The head of a note: its title rows and its recap.
 use super::{App, Line, Modifier, Span, Style, Theme, markdown};
 
-/// The lines of the read view for a note, and the row of each source line.
 /// The title of a note, bold, wrapped to the width.
 pub(crate) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
     markdown::wrap(

@@ -6,8 +6,11 @@ use super::{
 };
 use crate::core::app;
 use crate::core::app::wake::SHIMMER_AFTER;
-use crate::core::app::{files_apply, info, overlays, selection as app_selection, write_large};
+use crate::core::app::{
+    SESSIONS, files_apply, info, overlays, selection as app_selection, terminal, write_large,
+};
 use crate::docs::structure;
+use crate::text::editor::Editor;
 use std::path::Path;
 use std::time::Duration;
 
@@ -143,10 +146,14 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
         Mode::Read if writer.view().anchor().is_some() => NoteKeys::Select,
         Mode::Read if write_large::writes(app) => NoteKeys::WriteLarge,
         Mode::Read => NoteKeys::Read,
-        Mode::Write => NoteKeys::Write {
-            selected: writer.editor().selection().is_some(),
-        },
+        Mode::Write => {
+            let editor: &Editor = writer.editor();
+            NoteKeys::Write {
+                selected: editor.selection().is_some(),
+            }
+        }
     };
+    let shell = claude && terminal::pane_terminal(app, pass).is_some_and(|n| n >= SESSIONS);
     let view = app.agent.view();
     let block = || {
         view.transcript()
@@ -164,7 +171,8 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
         delta: app.docs.work_view().open && app.focus == Focus::Delta && none_open,
         tree: app.state.tree && app.focus == Focus::Tree && none_open,
         claude,
-        transcript: (claude && view.transcript().on()).then(block),
+        shell,
+        transcript: (claude && !shell && view.transcript().on()).then(block),
         themes: !none_open,
         note,
     }
@@ -290,29 +298,4 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     }
     f.set_cursor_position((area.x + (used + text.cursor_width()) as u16, area.y));
     f.render_widget(Paragraph::new(Line::from(spans)), area);
-}
-
-/// One label for a group of keys: `h j k l` → `h/j/k/l`, `^⇧h ^⇧j` → `^⇧h/j`.
-pub fn group_label(labels: &[&str]) -> String {
-    let first: Vec<char> = labels
-        .first()
-        .map(|l| l.chars().collect())
-        .unwrap_or_default();
-    let prefix = first.len().saturating_sub(1);
-    let same = labels.iter().all(|l| {
-        l.chars().count() == first.len()
-            && l.chars().take(prefix).eq(first[..prefix].iter().copied())
-    });
-    if !same {
-        return labels.join("/");
-    }
-    let tails: Vec<String> = labels
-        .iter()
-        .map(|l| l.chars().skip(prefix).collect())
-        .collect();
-    format!(
-        "{}{}",
-        first[..prefix].iter().collect::<String>(),
-        tails.join("/")
-    )
 }
