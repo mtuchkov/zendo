@@ -7,6 +7,7 @@ use super::{AtPick, Chip, Slash};
 use crate::agent::Attachment;
 use crate::core::shared;
 use crate::core::shared::DELTA_QUESTION;
+use crate::core::shared::question::Question;
 use crate::setup::history::Sent;
 use crate::text::editor::Editor;
 use std::collections::BTreeSet;
@@ -301,18 +302,6 @@ impl Composer {
             ..Question::default()
         }
     }
-}
-
-/// A question from the chat input: as the transcript shows it, and as it goes to the agent.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Question {
-    pub shown: String,
-    pub text: String,
-    /// The file that the question is about, in place of the open document (SPEC-1).
-    pub doc: Option<PathBuf>,
-    /// The open document goes with the question: the user selected the chat tool `open document`
-    /// in the input where the question was written (TOOLS-3).
-    pub with_doc: bool,
 }
 
 /// A chip as the transcript keeps it: its label, then its text, or `@` and its file (CLAUDE-62).

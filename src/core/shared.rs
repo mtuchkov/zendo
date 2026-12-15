@@ -31,6 +31,7 @@ pub use file_op::{FileOp, Refusal};
 pub mod other;
 pub use other::Other;
 pub mod place;
+pub mod question;
 pub mod rank;
 pub use place::{Place, StepOutput};
 pub mod wrap;

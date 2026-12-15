@@ -4,7 +4,7 @@ use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::keys::{Act, ChatAct, CodeAct, DeltaAct, GlobalAct, ReadAct, ToolsAct, TranscriptAct, TreeAct, WriteAct};
 use crate::keys;
 use crate::core::{agent, help, jobs, music as core_music, recaps};
-use crate::core::app::{ComposerMsg, ComposerOut, ViewMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, fit, float, info, modes, mouse, music as app_music, note_tabs, pointer, read, selection, side_info, tab, terminal, transcript_keys, tree, version, write, write_large};
+use crate::core::app::{ComposerMsg, ViewMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, fit, float, info, modes, mouse, music as app_music, note_tabs, pointer, read, selection, side_info, tab, terminal, transcript_keys, tree, version, write, write_large};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io::choice;
 
@@ -154,7 +154,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     }
     let (chat, take) = (app.keys.get_or_plain(&k, |a: &ChatAct| matches!(a, ChatAct::Up | ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
     let slash = info::composer(app).slash().open && key_pane(app) == Pane::Chat;
-    if slash && super::chat::input(app, cmds, ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, ComposerOut::Slash)) {
+    if slash && super::chat::slash_key(app, cmds, k, chat, take) {
         return;
     }
     if app.docs.tree_view().filter.is_some() && key_pane(app) == Pane::Tree {

@@ -11,9 +11,9 @@ use crate::keys::ChatAct;
 use crate::setup::history::Sent;
 use crate::text::edit;
 use crate::text::editor::{DateFormat, Editor};
+pub use composer::Composer;
 pub use composer::at::{AT_ROWS, AtKey, AtPick};
 pub use composer::slash::Slash;
-pub use composer::{Composer, Question};
 pub use composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
 
 /// A message of the chat input.

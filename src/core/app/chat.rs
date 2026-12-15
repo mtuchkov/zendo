@@ -1,10 +1,11 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
-use super::{ALL_KEY, App, Attachment, ChatMsg, Cmd, Commands, Focus, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held, state};
+use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Cmd, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held, state};
 use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
 use crate::core::app::{ComposerMsg, ComposerOut, LinkMsg, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io::choice;
-use crate::keys::Pane;
+use crate::keys::{ChatAct, Pane};
+use crate::text::editor::DateKey;
 
 pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
     if app.agent.link().running() || app.cfg.offline {
@@ -105,7 +106,7 @@ pub(crate) fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scop
     // A slash command goes to the agent as the user typed it.
     let command = question.starts_with('/');
     let (text, (file, named)) = if command || question.is_empty() { (question.clone(), (None, None)) } else { prompt_text(app, cmds, &question, &scope, &key, is_new, (q.doc, q.with_doc)) };
-    let mut attach = input(app, cmds, ComposerMsg::TakeAttach).into_iter().find_map(|o| if let ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default();
+    let mut attach = take_attach(app, cmds);
     if let Some(p) = &file {
         attach.push(Attachment::File(p.clone()));
     }
@@ -266,6 +267,54 @@ pub(crate) fn label_of(outs: Vec<ComposerOut>) -> String {
     outs.into_iter().find_map(|o| if let ComposerOut::Label(l) = o { Some(l) } else { None }).unwrap_or_default()
 }
 
+// The outs of the chat input that the other modules of the root wait for: only this module reads
+// them, each as the plain value that its caller needs.
+
+/// What a key did in the file suggestions of the active input; `take`: the key of the next pane.
+pub(crate) fn at_key(app: &mut App, cmds: &mut Commands, key: KeyEvent, act: Option<ChatAct>, take: bool) -> AtKey {
+    input(app, cmds, ComposerMsg::KeyAt { key, act, take }).into_iter().find_map(|o| if let ComposerOut::At(v) = o { Some(v) } else { None }).unwrap_or(AtKey::Unused)
+}
+
+/// Whether the slash commands of the active input took the key; `take`: the key of the next pane.
+pub(crate) fn slash_key(app: &mut App, cmds: &mut Commands, key: KeyEvent, act: Option<ChatAct>, take: bool) -> bool {
+    input(app, cmds, ComposerMsg::KeySlash { key, act, take }).iter().any(|o| matches!(o, ComposerOut::Slash))
+}
+
+/// Whether the date selector of the active input took the key (TEXT-16, TEXT-17).
+pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, key: DateKey) -> bool {
+    input(app, cmds, ComposerMsg::Date(key)).iter().any(|o| matches!(o, ComposerOut::Took))
+}
+
+/// The selected text of the active input, copied, and cut with `cut` (PANES-37).
+pub(crate) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -> Option<String> {
+    input(app, cmds, ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let ComposerOut::Copied(t) = o { Some(t) } else { None })
+}
+
+/// The next pick of `n` in the active input.
+pub(crate) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
+    input(app, cmds, ComposerMsg::NextPick(n)).into_iter().find_map(|o| if let ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0)
+}
+
+/// The text that leaves the active input.
+pub(crate) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
+    input(app, cmds, ComposerMsg::TakeText).into_iter().find_map(|o| if let ComposerOut::Text(v) = o { Some(v) } else { None }).unwrap_or_default()
+}
+
+/// The context of the next question, which leaves the active input.
+pub(crate) fn take_context(app: &mut App, cmds: &mut Commands) -> Option<String> {
+    input(app, cmds, ComposerMsg::TakeContext).into_iter().find_map(|o| if let ComposerOut::Context(v) = o { Some(v) } else { None }).flatten()
+}
+
+/// The files and images that leave the active input.
+pub(crate) fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment> {
+    input(app, cmds, ComposerMsg::TakeAttach).into_iter().find_map(|o| if let ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default()
+}
+
+/// The message for Claude Code and its chips, which leave the input of slot `slot`.
+pub(crate) fn take_message(app: &mut App, cmds: &mut Commands, slot: usize) -> Option<(String, Vec<Chip>)> {
+    input_of(app, cmds, slot, ComposerMsg::TakeMessage).into_iter().find_map(|o| if let ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None })
+}
+
 #[path = "chat_prompt.rs"]
 mod prompt;
 use prompt::prompt_text;
@@ -282,3 +331,7 @@ pub(crate) fn attach_tree_file(app: &mut App, cmds: &mut Commands, rel: Option<P
         app.focus = back;
     }
 }
+
+#[cfg(test)]
+#[path = "chat_tests.rs"]
+mod tests;

@@ -7,6 +7,7 @@ use super::{AtKey, Composer};
 use crate::agent;
 use crate::agent::Attachment;
 use crate::core::shared::Chip;
+use crate::core::shared::question::Question;
 use crate::keys::ChatAct;
 use crate::setup::state::InputDraft;
 use crate::text::edit;
@@ -112,7 +113,7 @@ pub enum Out {
     At(AtKey),
     Slash,
     /// What a question takes out.
-    Question(super::Question),
+    Question(Question),
     Message(String, Vec<Chip>),
     Context(Option<String>),
     Attach(Vec<Attachment>),

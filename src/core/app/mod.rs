@@ -121,6 +121,7 @@ pub use crate::core::pointer::{
 };
 pub use crate::core::shared::Ask;
 pub use crate::core::shared::Focus;
+pub use crate::core::shared::question::Question;
 pub use crate::core::shared::{At, Programs};
 pub use crate::core::shared::{Chip, Item, Outgoing, ToolUse};
 pub use crate::core::shared::{FileOp, Place, Refusal, StepOutput, Visible, Wrap};
@@ -138,9 +139,9 @@ pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
 pub use cmd::{Cmd, Own, PasteInto, Setting, Why};
 pub use commands::Commands;
+pub use composer::Composer;
 pub use composer::chip_view::{ChipMove, ChipView, context_lines};
 pub use composer::chips;
-pub use composer::{Composer, Question};
 pub(crate) use composer::{at, slash};
 pub use jobs::{AUTO_PER_HOUR, AUTO_REST, IDLE, RecapJob};
 pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};

@@ -13,7 +13,7 @@ use pending::{WaitMsg, WaitOut, Waiting};
 use crate::agent as crate_agent;
 use crate::agent::DiffView;
 use crate::core::{side_chats, transcript};
-use crate::core::app::{ComposerMsg, ComposerOut, chat, cli, cmd, events, info, questions, side_chat};
+use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
 
 #[path = "fork_io.rs"]
 pub mod io;
@@ -63,8 +63,7 @@ fn number_told(app: &mut App, cmds: &mut Commands, parent: usize, n: Option<usiz
     let key = numbers_key(app, parent);
     app.state.fork_numbers.insert(key, n + 1);
     cmd::save_state(app, cmds);
-    let attach = chat::input(app, cmds, ComposerMsg::TakeAttach);
-    let attach = attach.into_iter().find_map(|o| if let ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default();
+    let attach = chat::take_attach(app, cmds);
     let opened = sides_msg(app, cmds, SidesMsg::OpenFork { session: parent, id: ids::fork(parent, n), show: true });
     chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
     if !opened.iter().any(|o| matches!(o, SidesOut::Opened { .. })) {
@@ -201,7 +200,7 @@ fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
     use crate::core::app::ComposerMsg::PutBack;
     match app.fork_waits.update(WaitMsg::Answered(ticket)) {
         Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => drop(chat::input_of(app, cmds, parent, PutBack(q.shown))),
-        Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => drop(side_chat::input_of_key(app, cmds, &key, PutBack(q.shown))),
+        Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => side_chat::input_of_key(app, cmds, &key, PutBack(q.shown)),
         // A new thread by its key and the close of a fork hold no typed text, and `/clear` for
         // Claude Code stays in its input while zendo looks.
         Some(WaitOut::Answered(Waiting::Dirty(Then::NewThread { .. } | Then::CloseFork(_) | Then::CliClear { .. }))) | Some(WaitOut::Asked(_)) | None => {}

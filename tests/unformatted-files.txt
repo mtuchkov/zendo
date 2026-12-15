@@ -85,7 +85,6 @@ src/core/app/commands_tests.rs
 src/core/app/conflict_tests.rs
 src/core/app/cursor_map.rs
 src/core/app/cursor_map_tests.rs
-src/core/app/date_keys.rs
 src/core/app/events.rs
 src/core/app/files.rs
 src/core/app/files_apply.rs
@@ -114,7 +113,6 @@ src/core/app/new.rs
 src/core/app/new_tests.rs
 src/core/app/overlay_keys.rs
 src/core/app/overlays_tests.rs
-src/core/app/questions.rs
 src/core/app/read.rs
 src/core/app/say.rs
 src/core/app/say_tests.rs
@@ -127,7 +125,6 @@ src/core/app/side_chat_keys.rs
 src/core/app/side_info.rs
 src/core/app/spec_tests.rs
 src/core/app/step.rs
-src/core/app/syntax_question.rs
 src/core/app/syntax_question_tests.rs
 src/core/app/tab.rs
 src/core/app/tab_colors_tests.rs
@@ -135,7 +132,6 @@ src/core/app/tab_model.rs
 src/core/app/target.rs
 src/core/app/task_tests.rs
 src/core/app/tasks.rs
-src/core/app/terminal.rs
 src/core/app/terminal_mouse.rs
 src/core/app/tips.rs
 src/core/app/transcript.rs

@@ -2,19 +2,31 @@
 //! agent with the instructions of zendo, no adds them to `[highlight] declined` (SYNTAX-2 to
 //! SYNTAX-4). `esc` gives no answer: the question comes again at the next start.
 use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Pass, PathBuf, Setting};
-use crate::core::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
-use crate::core::app::{chat, info};
 use crate::core::app::target::Pointed;
-use crate::core::chat_input::composer;
+use crate::core::app::{Question, chat, info};
+use crate::core::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
 use crate::setup::config::UserConfig;
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for
 /// them: the start looks only with the agent (SYNTAX-1).
 pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
-    let declined = user.highlight.as_ref().and_then(|h| h.declined.clone()).unwrap_or_default();
+    let declined = user
+        .highlight
+        .as_ref()
+        .and_then(|h| h.declined.clone())
+        .unwrap_or_default();
     // The search names the file of a decline by the key of its setting (REPO-3).
     let key = Setting::Declined(Vec::new()).key();
-    syntax_msg(app, cmds, SyntaxMsg::Start { root: app.cfg.root.clone(), config: app.cfg.user_config.clone(), declined, key });
+    syntax_msg(
+        app,
+        cmds,
+        SyntaxMsg::Start {
+            root: app.cfg.root.clone(),
+            config: app.cfg.user_config.clone(),
+            declined,
+            key,
+        },
+    );
 }
 
 /// A message of the question at the time of the step (MSG-3): its commands go to the runtime, and
@@ -22,9 +34,16 @@ pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
 pub(crate) fn syntax_msg(app: &mut App, cmds: &mut Commands, msg: SyntaxMsg) {
     for out in app.syntaxes.update(msg, app.now.instant) {
         match out {
-            SyntaxOut::Do(ask) => cmds.push(Cmd::Syntax { ask, layers: app.cfg.agent_env.sources() }),
+            SyntaxOut::Do(ask) => cmds.push(Cmd::Syntax {
+                ask,
+                layers: app.cfg.agent_env.sources(),
+            }),
             SyntaxOut::AskAgent { shown, text } => ask_agent(app, cmds, shown, text),
-            SyntaxOut::Decline(exts) => cmds.push(Cmd::SetConfig { config: app.cfg.user_config.clone(), layers: app.cfg.agent_env.sources(), setting: Setting::Declined(exts) }),
+            SyntaxOut::Decline(exts) => cmds.push(Cmd::SetConfig {
+                config: app.cfg.user_config.clone(),
+                layers: app.cfg.agent_env.sources(),
+                setting: Setting::Declined(exts),
+            }),
         }
     }
 }
@@ -66,11 +85,23 @@ pub(crate) fn after_step(app: &mut App, cmds: &mut Commands, input: bool) {
 fn ask_agent(app: &mut App, cmds: &mut Commands, shown: String, text: String) {
     chat::open_panel(app, cmds);
     if !app.agent.view().shown() || app.cfg.offline {
-        return info::flash(app, "syntax colors: the chat of the agent does not open now; the question comes again at the next start");
+        return info::flash(
+            app,
+            "syntax colors: the chat of the agent does not open now; the question comes again at the next start",
+        );
     }
     let (shown, text) = (format!("/new {shown}"), format!("/new {text}"));
     let scope = info::scope(app, Pass::Front);
-    chat::ask_question(app, cmds, composer::Question { shown, text, ..Default::default() }, scope);
+    chat::ask_question(
+        app,
+        cmds,
+        Question {
+            shown,
+            text,
+            ..Default::default()
+        },
+        scope,
+    );
 }
 
 /// A key of the popup: `yes` and `ok` say yes, `no` says no, `esc` closes it with no answer.
@@ -89,7 +120,13 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
 /// A click on an answer of the popup.
 pub(crate) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     use crate::core::app::target::Target;
-    if let Some(yes) = p.find(|t| if let Target::SyntaxAnswer(yes) = t { Some(*yes) } else { None }) {
+    if let Some(yes) = p.find(|t| {
+        if let Target::SyntaxAnswer(yes) = t {
+            Some(*yes)
+        } else {
+            None
+        }
+    }) {
         syntax_msg(app, cmds, SyntaxMsg::Answer(Some(yes)));
     }
 }
