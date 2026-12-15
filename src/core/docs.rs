@@ -161,6 +161,10 @@ pub enum Out {
     /// Cancel the question `ticket` of the tabs of agent session `session`, which a newer one
     /// makes old (TICKET-6).
     TabsCancel { session: usize, ticket: core_shared::Ticket },
+    /// Cancel the request `ticket` of the library, the task `task` of the root, which a newer one
+    /// makes old or the library ended (TICKET-6, TICKET-7): the root wraps it in its own safe
+    /// command, after its own commands (COMP-5, ADR 0042).
+    Cancel { task: app::Task, ticket: core_shared::Ticket },
     /// A command of the backup of `path` failed: a quit that waits for its text keeps its words
     /// (WRITE-7, S74-26).
     BackupFailed(PathBuf),

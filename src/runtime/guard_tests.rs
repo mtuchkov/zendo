@@ -683,3 +683,29 @@ fn the_commands_of_the_chat_inputs_keep_their_names() {
         "{opened:?}"
     );
 }
+
+// COMMAND-10, FAIL-8: a panic that the guard catches on the thread of the loop does not end the
+// TUI: its failure goes to the core, and the hook of the terminal leaves the terminal to the loop,
+// which goes on and draws. The hook is of the whole process: nextest runs each test in a process
+// of its own, and the test takes the hook back at its end.
+#[test]
+fn a_panic_that_the_guard_catches_on_the_loop_keeps_the_terminal() {
+    use crate::runtime::terminal::Restore;
+    use std::{mem, panic};
+    let restore = Restore::arm();
+    let (sink, mut told) = mpsc::unbounded_channel();
+    let ticket = app::Latest::<()>::default().start().0;
+    super::safe(&sink, SafeCmd::Cancel(Task::Step, ticket), |_| {
+        panic!("a defect in a cancel")
+    });
+    let given_back = Restore::given().is_back();
+    drop(panic::take_hook());
+    // The drop of `Restore` gives the terminal of the process back, which a test does not have.
+    mem::forget(restore);
+    let got = told.try_recv();
+    assert!(
+        matches!(&got, Ok(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "Cancel" && error.contains("a defect in a cancel")),
+        "{got:?}"
+    );
+    assert!(!given_back, "the terminal stays with the loop");
+}

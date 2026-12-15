@@ -9,6 +9,7 @@ use std::path::PathBuf;
 
 use super::executor::Perform;
 use super::perform::Context;
+use super::terminal::Restore;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting, Ticket, Why};
 use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, jobs, library, link, recaps, rekey, side_chats, status, tree as core_tree, work, writes};
 use crate::core::chat_input::News;
@@ -18,13 +19,13 @@ use crate::docs::{disk, tree as docs_tree};
 use crate::docs::disk::StructureNow;
 use crate::docs::tree::base::{AtBase, BaseSaid};
 use crate::setup::state;
-use std::fmt;
+use std::{fmt, thread};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// `perform` of `command`; a panic in it gives the failure of the command.
 pub(super) fn guarded(perform: Perform, command: Cmd, context: &Context) -> Vec<Msg> {
     let (name, asked) = (name_of(&command), Asked::of(&command));
-    match catch_unwind(AssertUnwindSafe(|| perform(command, context))) {
+    match catch(|| perform(command, context)) {
         Ok(messages) => messages,
         Err(panic) => asked.failed(name, reason(panic.as_ref())),
     }
@@ -34,7 +35,7 @@ pub(super) fn guarded(perform: Perform, command: Cmd, context: &Context) -> Vec<
 /// source: a panic in it sends the failure of the command to `sink`.
 pub(super) fn caught(sink: &UnboundedSender<Msg>, command: &Cmd, work: impl FnOnce()) {
     let (name, asked) = (name_of(command), Asked::of(command));
-    if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
+    if let Err(panic) = catch(work) {
         asked.failed(name, reason(panic.as_ref())).into_iter().for_each(|msg| drop(sink.send(msg)));
     }
 }
@@ -44,9 +45,15 @@ pub(super) fn caught(sink: &UnboundedSender<Msg>, command: &Cmd, work: impl FnOn
 /// guard to `sink` (COMMAND-10). A safe command has no answer, so the failure is all that comes.
 pub(super) fn safe(sink: &UnboundedSender<Msg>, command: SafeCmd, work: impl FnOnce(SafeCmd)) {
     let name = word(&command);
-    if let Err(panic) = catch_unwind(AssertUnwindSafe(|| work(command))) {
+    if let Err(panic) = catch(|| work(command)) {
         drop(sink.send(Msg::Status(status::Msg::CommandFailed { command: name, error: reason(panic.as_ref()) })));
     }
+}
+
+/// `work`, with its panic caught: the hook of the terminal leaves the terminal to the loop, which
+/// goes on, also where the work runs on the thread of the loop (COMMAND-10, FAIL-8).
+fn catch<R>(work: impl FnOnce() -> R) -> thread::Result<R> {
+    catch_unwind(AssertUnwindSafe(|| Restore::guarded(work)))
 }
 
 /// What the core waits for after a command, with the part of the command that its answer names.

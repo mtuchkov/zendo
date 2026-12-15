@@ -1343,10 +1343,13 @@ async fn a_safe_command_gets_no_answer() {
     assert!(answers.try_recv().is_err(), "no message comes");
 }
 
-// COMMAND-10: the work of a cancel, which the executor does on the thread of the loop before
-// `perform`, runs under the guard: a panic in it sends the failure of the guard to the core.
+// COMMAND-10: `Executor::safely`, which runs the work of a safe command on the thread of the loop
+// before `perform`, runs it under the guard: a panic in it sends the failure of the guard to the
+// core. The abort of a cancel in `Executor::run` calls it, and the take of an event in
+// `Services::take` calls `guard::safe` alike; their work has no place where a test can make it
+// panic.
 #[tokio::test]
-async fn a_panic_in_the_work_of_a_cancel_sends_the_failure_of_the_guard() {
+async fn a_panic_in_the_work_that_the_executor_does_safely_sends_the_failure_of_the_guard() {
     use crate::core::app::SafeCmd;
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::default(), results);

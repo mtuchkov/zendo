@@ -174,6 +174,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
             | docs::Out::Cmd(_)
             | docs::Out::Large(_)
             | docs::Out::TabsCancel { .. }
+            | docs::Out::Cancel { .. }
             | docs::Out::BackupFailed(_)) => files_apply::docs_said(app, cmds, out),
         }
     }

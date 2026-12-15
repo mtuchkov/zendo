@@ -1,7 +1,6 @@
 //! The docs group without the root (COMP-4, COMP-7).
-use crate::core::app::SafeCmd;
 use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
-use crate::core::app::{Cmd, Mode};
+use crate::core::app::Mode;
 use crate::core::library::{Msg as FilesMsg, Out as Effect};
 use crate::core::shared::{BaseHash, Visible};
 use crate::docs::notes::Note;
@@ -296,13 +295,14 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "the mark of the newest load stays");
 }
 
-// TICKET-6 (B4A-2): a load that replaces one that waits gives the cancel of the older one.
+// TICKET-6 (B4A-2), COMP-5: a load that replaces one that waits gives the cancel of the older one,
+// as an out that the root wraps in its own command.
 #[test]
 fn a_new_load_cancels_the_load_that_waits() {
     let mut d = Docs::default();
     let first = load(&mut d);
     let outs = d.update(Msg::Library(FilesMsg::Reload), testing::now());
-    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cmd(Cmd::Safe(SafeCmd::Cancel(app::Task::Notes, t))) = o { Some(*t) } else { None }).collect();
+    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cancel { task: app::Task::Notes, ticket } = o { Some(*ticket) } else { None }).collect();
     assert_eq!(cancelled, [first], "{outs:?}");
     assert!(outs.iter().any(|o| matches!(o, Out::Do(super::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the new load goes");
 }
