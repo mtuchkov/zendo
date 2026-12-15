@@ -190,9 +190,10 @@ pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> disk::Look {
     disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: branch::named_paths(app), stamp: colors::rule_files(app), number: app.docs.last_look() }
 }
 
-/// A path came on the screen that no look has told about, or whose branch none has told:
-/// ask for it. The look has a number of its own, which the source of the disk takes too: the
-/// next look of the source is new to it, so a change after this look still comes (SUB-3).
+/// A path came on the screen that the looks do not ask about yet, or whose branch the library
+/// neither knows nor waits for: ask for it. The look has a number of its own, which the source of
+/// the disk takes too: the next look of the source is new to it, so a change after this look still
+/// comes (SUB-3).
 pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
     let wanted = branch::branch_paths(app);
     let unknown = app_library::branches(app, cmds, wanted);

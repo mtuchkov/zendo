@@ -17,12 +17,14 @@ use crate::core::{docs, library, music as core_music};
 use crate::docs::disk;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
+use crate::runtime::sources::HeldLooks;
 use crate::runtime::{test_folder, tree_watch};
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::style::Color;
+use std::collections::BTreeSet;
 use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -232,10 +234,14 @@ fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
     answers
 }
 
-/// The look at the disk of a test: the facts never change, so the source tells them once.
+/// The look at the disk of a test: the facts never change but for the number of the look, so the
+/// source tells them once for each look.
 fn look(look: &disk::Look) -> disk::Seen {
     lock(&CALLS).push(format!("look {look:?}"));
-    disk::Seen::default()
+    disk::Seen {
+        number: look.number,
+        ..Default::default()
+    }
 }
 
 /// The walk of the find panel of a test: it finds no file.
@@ -399,17 +405,14 @@ async fn each_event_becomes_one_message() {
     one("the answer of the load", &|_, msg| {
         msg.starts_with("Docs(Library(Loaded")
     });
-    let looks = asked_of(&did)
-        .iter()
-        .filter(|cmd| cmd.starts_with("Docs(Library(LookAtDisk"))
-        .count();
     assert_eq!(
         updates
             .iter()
             .filter(|(_, msg)| msg.starts_with("Docs(Library(Seen("))
             .count(),
-        1 + looks,
-        "the source tells its facts once, and each look of the core once: {updates:#?}"
+        looks_of(&did),
+        "one fact of the disk for each look of the record, of the source and of the core: \
+         {updates:#?}"
     );
     // One timer after the last input of the burst. On a loaded machine the loop can take the
     // inputs in two cycles, with the timer of the first part between them, but never a timer
@@ -457,10 +460,10 @@ fn updates_now() -> Vec<(&'static str, String)> {
 const STARTS: [(&str, &str); 1] = [("Music(Start(", "Music")];
 
 /// Each command of the record that gets an answer has it: the source of the disk told its facts
-/// once for each subscription to a look and once for each `LookAtDisk` of the core, as in
-/// `each_event_becomes_one_message`, and each command of `answered` (its name, and the kind of the
-/// message of its answer) got as many answers as the record asked for it. A command that the
-/// services of the test do not answer is not in `answered`.
+/// once for each look of the record (`looks_of`), as in `each_event_becomes_one_message`, and each
+/// command of `answered` (its name, and the kind of the message of its answer) got as many answers
+/// as the record asked for it. A command that the services of the test do not answer is not in
+/// `answered`.
 fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> bool {
     let record = lock(&RECORD);
     let did = record.as_deref().unwrap_or_default();
@@ -475,24 +478,51 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
             .filter(|(k, msg)| *k == kind || msg.starts_with(kind))
             .count()
     };
-    let mut subs: Vec<&String> = did
-        .iter()
-        .filter_map(|did| {
-            if let Did::Subs(subs) = did {
-                Some(subs)
-            } else {
-                None
-            }
-        })
-        .flatten()
-        .filter(|sub| sub.starts_with("Disk("))
-        .collect();
-    subs.sort();
-    subs.dedup();
-    came("Docs(Library(Seen(") >= subs.len() + asked("Docs(Library(LookAtDisk")
+    came("Docs(Library(Seen(") >= looks_of(did)
         && answered
             .iter()
             .all(|(name, kind)| came(kind) >= asked(name))
+}
+
+/// The looks at the disk of the record: of the subscriptions and of the `LookAtDisk` commands of
+/// the core, each once. A fact goes to the core only when it is new and not older (SUB-3,
+/// TICKET-1): a subscription to the look that a `LookAtDisk` asked for, as the first full step of
+/// a start can ask, tells its fact once, whichever of the two looks first.
+///
+/// The count makes two assumptions. It fails where one of them does not hold, and the record then
+/// has fewer facts than looks: the assert of the events fails with the updates, and
+/// `start_answered` never holds, so the wait of the start ends with "the start settles" and the
+/// record.
+///
+/// - Two looks with different texts have different numbers: the fake `look` of these scenarios
+///   answers with a fact that holds only the number of its look. It fails where two looks have the
+///   same number and differ in their text, such as a `LookAtDisk` that names only the unknown
+///   branches and a subscription of the same number that names all of them.
+/// - No look tells after a look with a higher number: a fact with a lower number does not go
+///   (`tell_disk`). It fails, for example, where two looks of the core are in flight, each on its
+///   own thread, and the later one tells first, or where the source of the disk still looks with
+///   the number of the subscription that it read before the step that asked a newer look of the
+///   core, and that look tells first. The scenarios hold it: a start asks at most one
+///   `LookAtDisk`, in a step before the first subscription to the disk, so the source looks with
+///   the same number, and the inputs of the events scenario ask none. The start of the events
+///   scenario asks none either: the look of `init` goes with the commands that `tests::app` drops,
+///   and the steps after it name no new path and no unknown branch.
+fn looks_of(did: &[Did]) -> usize {
+    let subs = did.iter().filter_map(|did| {
+        if let Did::Subs(subs) = did {
+            Some(subs)
+        } else {
+            None
+        }
+    });
+    let watched = subs
+        .flatten()
+        .filter_map(|sub| sub.strip_prefix("Disk(")?.strip_suffix(')'));
+    let asked = asked_of(did).into_iter().filter_map(|cmd| {
+        cmd.strip_prefix("Docs(Library(LookAtDisk(")?
+            .strip_suffix(")))")
+    });
+    watched.chain(asked).collect::<BTreeSet<&str>>().len()
 }
 
 /// The start of the loop settled: each command of the start that gets an answer has it (with the
@@ -527,6 +557,13 @@ fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str]))
         assert!(
             unknown.is_empty(),
             "a command of the start that the test does not know whether its services answer: {unknown:#?}"
+        );
+        let looks = looks_of(lock(&RECORD).as_deref().unwrap_or_default());
+        assert_eq!(
+            seen_in(&got),
+            looks,
+            "one fact of the disk for each look of the start: {}",
+            record_so_far()
         );
     }
     settled
@@ -622,6 +659,69 @@ async fn an_idle_loop_does_not_wake() {
         (2..=4).contains(&woke),
         "the idle loop waited {woke} times for a key: {:#?}",
         updates(&did[at..])
+    );
+}
+
+/// The hold on the looks of the core of the loop of `begin_held_looks`, for its script.
+static HELD_LOOKS: Mutex<Option<Arc<HeldLooks>>> = Mutex::new(None);
+
+/// The executor of `begin_never`, whose looks of the core wait until the script opens their hold.
+/// The first commands of its test ask for no look.
+fn begin_held_looks(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    let executor = begin_never(app, start, results);
+    *lock(&HELD_LOOKS) = Some(executor.hold_looks());
+    executor
+}
+
+/// The facts of the disk that `update` took.
+fn seen_in(got: &[(&'static str, String)]) -> usize {
+    got.iter()
+        .filter(|(_, msg)| msg.starts_with("Docs(Library(Seen("))
+        .count()
+}
+
+// SUB-3, TICKET-1: the start tells each fact of the disk once, also when the source of the disk
+// looks before the look of the core of the same number: the look of the core, which waits until
+// the source told, finds that fact told and sends it not again. A second fact would wake the idle
+// loop after its start.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn the_start_tells_a_fact_of_the_disk_once_whoever_looks_first() {
+    forget_the_waits();
+    let (mut app, mut start) = (two_notes(), Start::default());
+    let (flushes, began) = (Flushes::default(), Instant::now());
+    let shown = Arc::clone(&flushes);
+    let (_, (sent, seen)) = recorded(
+        &mut app,
+        &mut start,
+        (begin_held_looks, &flushes),
+        move |_| {
+            wait_until("the loop holds the looks of the core", || {
+                lock(&HELD_LOOKS).is_some()
+            });
+            let held = lock(&HELD_LOOKS).take().expect("the hold");
+            wait_until_telling(
+                "the source of the disk tells first",
+                || seen_in(&updates_now()) >= 1,
+                record_so_far,
+            );
+            held.open();
+            let sent = held.sent(1);
+            let last = || lock(&shown).last().map_or(began, |(at, ..)| *at);
+            let silent = ["Tips {", "Music(Play(", "Write { file: State", "Highlight("];
+            wait_until_telling(
+                "the start settles",
+                || start_settled(last(), (&STARTS, &silent)),
+                record_so_far,
+            );
+            (sent, seen_in(&updates_now()))
+        },
+    )
+    .await;
+    assert_eq!(sent, [false], "the look of the core finds its fact told");
+    assert_eq!(
+        seen, 1,
+        "one fact of the disk for the one look of the start"
     );
 }
 

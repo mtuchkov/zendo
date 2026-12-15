@@ -620,9 +620,9 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     let (root, mut a) = float_right_of_a_wide_tree("float-music-wide");
     // The first start with no music setting: the question opens once the output plays (LOFI-12).
     a.music_msg(music::Msg::Start(music::Output::Test));
-    assert!(a.music.asking, "the question of the first start");
+    assert!(a.overlays.has(overlays::Overlay::MusicQuestion), "the question of the first start");
     let at = click_on(&mut a, &Target::MusicAnswer(true));
-    assert!(!a.music.asking && a.docs.writer().float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.docs.writer().float().is_some());
+    assert!(!a.overlays.has(overlays::Overlay::MusicQuestion) && a.docs.writer().float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.overlays.has(overlays::Overlay::MusicQuestion), a.docs.writer().float().is_some());
     let _ = fs::remove_dir_all(&root);
     let (root, mut a) = float_right_of_a_wide_tree("float-external-wide");
     a.editor(editor::Msg::AsksExternal(true));

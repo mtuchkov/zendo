@@ -63,7 +63,8 @@ pub enum Out {
     Watched,
     /// What a look changed.
     Seen(shared::Changed),
-    /// The paths whose branch no look has told yet.
+    /// The paths whose branch the library neither knows nor waits for: no look told it, and no
+    /// earlier `Msg::Branches` asked about it.
     Unknown(Vec<PathBuf>),
     /// The read of the other version of the open document has this ticket.
     Peek(Ticket),

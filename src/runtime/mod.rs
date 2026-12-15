@@ -30,6 +30,7 @@ mod perform_files;
 mod perform_fonts;
 mod perform_forks;
 mod perform_link;
+mod perform_music;
 pub mod pointer;
 pub mod range_read;
 pub mod range_scan;

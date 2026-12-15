@@ -336,7 +336,10 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     );
     // The question of the first start of the music, its two answers, and what its answer says.
     a.music_msg(music::Msg::Start(music::Output::Test));
-    assert!(a.music.asking, "the question of the music is open");
+    assert!(
+        a.overlays.has(app::overlays::Overlay::MusicQuestion),
+        "the question of the music is open"
+    );
     let asks = screen(&mut a);
     assert!(
         asks.contains("[ keep on · Y ]") && asks.contains("[ turn off · N ]"),

@@ -11,7 +11,7 @@ use zendo::agent::Event;
 use zendo::core::app::{info, session_key};
 use zendo::runtime::Driver as App;
 use zendo::core::music::Output;
-use zendo::music::State;
+use zendo::core::music::State;
 use zendo::setup::config::UserConfig;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -114,12 +114,12 @@ fn lofi_asks_at_the_first_start() {
     let text = screen(&frame(&mut a));
     assert!(text.contains("lofi music") && text.contains("turn off"), "{text}");
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
-    assert!(!a.music.sounds() && !a.music.asking);
+    assert!(!a.music.sounds() && !a.overlays.has(app::overlays::Overlay::MusicQuestion));
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
     // The next start reads the config again.
     let mut a = App::new(app::Config { user_config: root.join("config.toml"), ..common::config(&root) }).unwrap();
     a.music_msg(music::Msg::Start(Output::Test));
-    assert!(!a.music.asking && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
+    assert!(!a.overlays.has(app::overlays::Overlay::MusicQuestion) && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -130,7 +130,7 @@ fn a_click_keeps_the_music_on() {
     let buf = frame(&mut a);
     let keep = find(&buf, "keep on").expect("the answer to keep it on");
     click(&mut a, keep);
-    assert!(a.music.sounds() && !a.music.asking);
+    assert!(a.music.sounds() && !a.overlays.has(app::overlays::Overlay::MusicQuestion));
     assert!(saved(&root).contains("music = true"), "{}", saved(&root));
     let _ = fs::remove_dir_all(&root);
 }
@@ -183,7 +183,7 @@ fn a_line_with_an_error_stays_when_the_music_is_saved() {
     drop(a);
     let mut a = App::new(app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
     a.music_msg(music::Msg::Start(Output::Test));
-    assert!(a.music.asking, "no setting `music`: the first start");
+    assert!(a.overlays.has(app::overlays::Overlay::MusicQuestion), "no setting `music`: the first start");
     a.music_msg(music::Msg::Answer(false));
     assert_eq!(fs::read_to_string(&config).unwrap(), "width = \"wide\"\nsound = true\nmusic = false\n");
     let _ = fs::remove_dir_all(&root);

@@ -1,9 +1,8 @@
 //! The tips component in the app (docs/zendo/tips.md): the parent gives it its messages, tells it
 //! whether the music question waits, and does what it tells (COMP-3, COMP-7).
-use super::{App, Cmd, Commands, KeyEvent, Pointed, Setting, Target};
+use super::{App, Cmd, Commands, KeyEvent, Overlay, Pointed, Setting, Target};
 pub use crate::core::tips::{TIPS, Tips};
 use crate::core::tips::{Msg as TipsMsg, Out as TipsOut};
-use crate::music;
 
 /// A message of the tips: its out-messages become commands.
 pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
@@ -17,9 +16,10 @@ pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
     app.tips.update(TipsMsg::MusicWaits(music_waits(app)));
 }
 
-/// The question about the music is open, or opens as soon as the output plays (TIPS-1).
+/// The question about the music is open (TIPS-1): the music opens it in the stack of the overlays
+/// as soon as its output plays.
 pub(super) fn music_waits(app: &App) -> bool {
-    app.music.asking || (app.music.ask_pending && app.music.state() != music::State::Unavailable)
+    app.overlays.has(Overlay::MusicQuestion)
 }
 
 /// A key while the tip menu is open: `ok` closes it, `toggle` turns the option on or off, other

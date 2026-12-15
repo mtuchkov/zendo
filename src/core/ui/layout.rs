@@ -1,7 +1,6 @@
 //! The layout: which side panels show, their widths, the top bar.
 use super::{ALL_KEY, App, Cache, Focus, Frame, Line, Mode, Modifier, Note, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled};
 use crate::core::side::Side;
-use crate::music;
 use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
 use crate::docs::notes;
 use crate::docs::tree::worktree;
@@ -190,7 +189,7 @@ fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
     let chips: Vec<usize> = if fr.session_buttons.is_empty() { attention::blinks(app) } else { Vec::new() };
     let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
     let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();
-    pieces.push((MUSIC.into(), switch(t, app.music.state() == music::State::Plays)));
+    pieces.push((MUSIC.into(), switch(t, app.music.view().lit)));
     pieces.push((SOUND.into(), switch(t, app.attention.sound())));
     let width = (pieces.iter().map(|(s, _)| s.width() + 2).sum::<usize>() - 2) as u16;
     let mut x = area.right().saturating_sub(width + 2);

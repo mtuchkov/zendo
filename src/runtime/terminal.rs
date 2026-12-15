@@ -52,12 +52,12 @@ pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc:
 /// The loop on the terminal `term`, whose other bytes go to `out`, which the writer holds as
 /// `hold` says, with the executor of `begin`.
 pub(super) async fn run_on<B: Backend<Error: 'static> + Send + 'static>((term, out, hold): (ratatui::Terminal<B>, impl Write + Send + 'static, frames::Hold), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
-    start.first.extend(started(app, start.music));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     tell_the_sync(start, &results_tx);
     let size = term.size().ok();
     let mut screen = open_screen((term, out, hold));
     let mut executor = begin(app, start, results_tx);
+    started(app, &executor, start.music);
     told_the_terminal(app, &executor, size);
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();

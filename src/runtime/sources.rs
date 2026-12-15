@@ -17,6 +17,8 @@ use crate::core::{background, board_link, library, status, tree};
 use std::{process, thread};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+#[cfg(test)]
+use crate::testing::waits::{self, Signal};
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
 pub(super) type Watched<T> = Arc<Mutex<Option<T>>>;
@@ -49,8 +51,8 @@ impl PtySubs {
 }
 
 /// The last fact of the disk that went to the core, from the source or from a look of the core:
-/// the source tells what is different from it. A look stores its fact and sends it under the
-/// lock, so the order of the facts in the queue is the order of the stores.
+/// each tells only what is different from it and not older. A look stores its fact and sends it
+/// under the lock, so the order of the facts in the queue is the order of the stores.
 type Told = Arc<Mutex<Option<Seen>>>;
 
 /// The last fact of the tree that went to the core, from the source or from a scan of the core,
@@ -75,11 +77,14 @@ pub struct Sources {
     tree_backend: super::tree_watcher::Backend,
     /// The source of the disk looks this often, and at each change of a watched folder.
     disk_every: Duration,
+    /// The hold of a test on the looks of the core: the source of the disk can look first.
+    #[cfg(test)]
+    held: Option<Arc<HeldLooks>>,
 }
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: super::disk_look::look, procs: None, board: None, tree: None, syntaxes: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY }
+        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: super::disk_look::look, procs: None, board: None, tree: None, syntaxes: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY, #[cfg(test)] held: None }
     }
 
     /// The look at the disk is `look`: a slow one of a test.
@@ -88,12 +93,27 @@ impl Sources {
         self.look = look;
     }
 
+    /// Each look of the core waits until the hold that comes back opens (`HeldLooks`).
+    #[cfg(test)]
+    pub(crate) fn hold_looks(&mut self) -> Arc<HeldLooks> {
+        Arc::clone(self.held.insert(Arc::default()))
+    }
+
     /// A look at the disk that the core asked for: its fact is in the sequence of the source of
     /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     pub fn look_now(&self, look: Look) {
         let (told, sink, does) = (Arc::clone(&self.told), self.sink.clone(), self.look);
+        #[cfg(test)]
+        let held = self.held.clone();
         // A panic of the look comes to the core as the failure of its command (FAIL-1).
-        thread::spawn(move || super::guard::caught(&sink, &Cmd::docs(library::Cmd::LookAtDisk(look.clone())), || tell_disk(&told, &sink, (&look, does), true)));
+        thread::spawn(move || {
+            let tell = || tell_disk(&told, &sink, (&look, does));
+            #[cfg(test)]
+            let tell = || held.as_deref().map_or_else(tell, |held| held.around(tell));
+            super::guard::caught(&sink, &Cmd::docs(library::Cmd::LookAtDisk(look.clone())), || {
+                tell();
+            });
+        });
     }
 
     /// A scan of the tree that the core asked for: its fact is in the sequence of the source of
@@ -164,18 +184,67 @@ fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&T
         if let Some(why) = folders.failure() {
             let _ = sink.send(Msg::Status(status::Msg::WatchFailed(why)));
         }
-        tell_disk(told, &sink, (&look, does), false);
+        tell_disk(told, &sink, (&look, does));
         folders.wait(every);
     }
 }
 
-/// One look: its fact goes to the core when `always`, else when it is new.
-fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(&Look) -> Seen), always: bool) {
+/// One look, of the source or of the core: its fact goes to the core when no fact went yet, or
+/// when it differs from the last fact that went and its number is not below the number of that
+/// fact (SUB-3, TICKET-1). True when it went.
+///
+/// - A look of the core has a new number, so its fact goes also when the disk did not change.
+/// - A fact equal to the last one, with its number, does not go again: the core has that answer,
+///   as when a subscription to the look of the core looked first.
+/// - A fact with a lower number does not go: the facts go under the lock, in the order of the
+///   queue, so the core has the newer one already and drops the older one (`number < looked`).
+///   Before that drop, the conflicts component reads the backups of each fact (`before_look`):
+///   from an older fact it would take the stale stamps of the backups over the newer ones, read
+///   again each backup whose stamp differs and each waiting backup that went, and read them once
+///   more at the next fact.
+///
+/// A second fact would only wake the loop.
+fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(&Look) -> Seen)) -> bool {
     let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
     let seen = does(look);
-    if always || last.as_ref() != Some(&seen) {
+    let tells = last.as_ref().is_none_or(|last| seen != *last && seen.number >= last.number);
+    if tells {
         *last = Some(seen.clone());
         let _ = sink.send(Msg::docs(library::News::Seen(Box::new(seen))));
+    }
+    tells
+}
+
+/// The hold of a test on the looks of the core of one `Sources`: each waits until the hold opens,
+/// at most twice `WITHIN`, so that a test that never opens it ends, and fails; then the hold
+/// keeps whether the look sent its fact to the core.
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct HeldLooks {
+    gate: Signal,
+    sent: Mutex<Vec<bool>>,
+}
+
+#[cfg(test)]
+impl HeldLooks {
+    /// The looks of the core go on.
+    pub(crate) fn open(&self) {
+        self.gate.set();
+    }
+
+    /// Whether each of the first `n` looks of the core that ended sent its fact, once they ended.
+    pub(crate) fn sent(&self, n: usize) -> Vec<bool> {
+        let sent = || self.sent.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        waits::wait_until("the looks of the core end", || sent().len() >= n);
+        sent()
+    }
+
+    /// The look `tell` after the hold opens; the hold keeps whether it sent its fact.
+    fn around(&self, tell: impl FnOnce() -> bool) -> bool {
+        let _ = self.gate.set_within(waits::WITHIN * 2);
+        let sent = tell();
+        self.sent.lock().unwrap_or_else(|e| e.into_inner()).push(sent);
+        sent
     }
 }
 

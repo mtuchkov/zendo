@@ -64,10 +64,12 @@ pub fn plugins(app: &App) -> PathBuf {
     app.cfg.user_config.with_file_name("syntaxes")
 }
 
-/// No popup shows: no overlay of a part, and no key float.
+/// No popup shows: no overlay of a part, no key float, and no music question.
 fn free(app: &App) -> bool {
     use crate::core::app::overlays::{Overlay, open_now};
-    !open_now(app).iter().any(|(_, open)| *open) && !app.overlays.has(Overlay::KeyFloat)
+    let by_message = [Overlay::KeyFloat, Overlay::MusicQuestion];
+    !open_now(app).iter().any(|(_, open)| *open)
+        && !by_message.into_iter().any(|o| app.overlays.has(o))
 }
 
 /// After each step: a key, a paste or a click starts the pause again, and the list that waits

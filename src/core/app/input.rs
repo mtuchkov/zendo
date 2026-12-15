@@ -211,7 +211,7 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
     let field = app.docs.library_view().prompt.is_some() || app.docs.library_view().confirm || app.docs.writer().float().is_some() || app.agent.hold().is_some();
     let pane = key_pane(app);
     let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.tree_view().filter.is_some() && pane == Pane::Tree;
-    slash && (field || typing || app.music.asking || app.agent.cli().view().is_some() || terminal::pane_terminal(app, Pass::Front).is_some())
+    slash && (field || typing || app.overlays.has(Overlay::MusicQuestion) || app.agent.cli().view().is_some() || terminal::pane_terminal(app, Pass::Front).is_some())
 }
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pane) -> bool {

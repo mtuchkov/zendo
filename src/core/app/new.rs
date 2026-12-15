@@ -9,12 +9,12 @@ use crate::core::app::{chat, events, files, find, fonts as app_fonts, forks, inf
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::note_tabs::colors;
 use crate::core::codex_trust::CodexTrust;
+use crate::core::music::Music;
 use crate::core::picker::ThemePicker;
 use crate::core::terms_io::Terminals;
 use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
-use crate::music::Music;
 use crate::responsiveness::Responsiveness;
 use crate::setup::{answers, codex_trust, config};
 use crate::setup::answers::CODEX_TRUST;
@@ -98,7 +98,6 @@ pub struct Machine {
 /// The buttons and floats save their settings in the config file (LOFI-8, ATTN-8, TIPS-7); the
 /// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
 fn settings_file(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
-    app.music.config.clone_from(&app.cfg.user_config);
     rekey::rekey_msg(app, cmds, core_rekey::Msg::Config(app.cfg.user_config.clone()));
     find::start_rules(app, cmds, user);
     start_recaps(app, cmds, user, at);
@@ -141,7 +140,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
         attention: Attention::new(user.sound, config_file.clone(), terminal::slots()),
         bg: Background::default(),
-        music: Music::from_config(user),
+        music: Music::new(user.music, config_file.clone()),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
         agent: Agent::of(name_model, naming_off, terminals, root),

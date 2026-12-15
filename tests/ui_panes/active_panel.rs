@@ -285,14 +285,14 @@ async fn the_music_key_works_in_the_float() {
     let mut a = app(&root);
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     assert!(a.docs.writer().float().is_some());
-    let on = a.music.on;
+    let before = a.music.state();
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
     let said = a
         .status
         .view()
         .said
         .is_some_and(|text| text.contains("music"));
-    assert!(a.music.on != on || said, "alt-m in the float");
+    assert!(a.music.state() != before || said, "alt-m in the float");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }

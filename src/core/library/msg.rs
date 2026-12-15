@@ -86,7 +86,8 @@ pub enum Msg {
     Seen(Box<Seen>),
     /// The active agent session is `0` now (SESSIONS-23).
     Session(usize),
-    /// The paths whose branch the screen names: those that no look told count as asked.
+    /// The paths whose branch the screen names: those whose branch the library neither knows nor
+    /// waits for count as asked.
     Branches(Vec<PathBuf>),
     /// The model has the text `body` of `path` since the time of the update, before the disk has
     /// it.
