@@ -4,20 +4,22 @@
 //! `rust-analyzer` by a link, in a repository of their own; the config names the mock and its
 //! script in `[lsp.rust]`.
 use crate::common;
-use common::lsp::{Mock, checkout_files, ctrl_click, current, location, read_cursor, rust, server, tab_row, uri};
-use common::{draw, key, typ, until};
+use common::lsp::{
+    Mock, checkout_files, ctrl_click, current, location, read_cursor, rust, server, tab_row, uri,
+};
 use common::waits::{over, wait_for_async, within_three_runs_async};
+use common::{draw, key, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use serde_json::json;
-use std::time::{Duration, Instant};
-use zendo::core::lsp::State;
-use zendo::runtime::{Driver as App, clock};
 use std::fs;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
-use zendo::procs;
-use zendo::core::{app, lsp as core_lsp};
 use zendo::core::app::{CHAT_KEY, Focus, jumps, lsp as app_lsp, note_tabs, overlays, wake};
+use zendo::core::lsp::State;
+use zendo::core::{app, lsp as core_lsp};
+use zendo::procs;
 use zendo::runtime::lsp_servers::Servers;
+use zendo::runtime::{Driver as App, clock};
 
 /// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {
@@ -31,16 +33,28 @@ fn runs(pid: u32) -> bool {
 async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     let p = Mock::new("start", json!({}));
     let mut a = p.app();
-    let init = p.logged("the initialize", |m| m["method"] == "initialize").await;
+    let init = p
+        .logged("the initialize", |m| m["method"] == "initialize")
+        .await;
     assert_eq!(init["params"]["rootUri"], uri(&p.root));
-    until(&mut a, "the server is ready", |a| rust(a, &a.cfg.root) == State::Ready).await;
+    until(&mut a, "the server is ready", |a| {
+        rust(a, &a.cfg.root) == State::Ready
+    })
+    .await;
     let main = p.root.join("src/main.rs");
     a.open_file(main.clone());
     a.focus_on(Focus::Note);
     a.tick();
-    let open = p.logged("the open of the document", |m| m["method"] == "textDocument/didOpen").await;
+    let open = p
+        .logged("the open of the document", |m| {
+            m["method"] == "textDocument/didOpen"
+        })
+        .await;
     assert_eq!(
-        (&open["params"]["textDocument"]["uri"], &open["params"]["textDocument"]["text"]),
+        (
+            &open["params"]["textDocument"]["uri"],
+            &open["params"]["textDocument"]["text"]
+        ),
         (&uri(&main), &json!("fn main() {\n    let x = 1;\n}\n"))
     );
     // A document that the note pane holds no more closes: its file on disk counts again.
@@ -48,8 +62,14 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     fs::write(&other, "fn other() {}\n").unwrap();
     a.open_file(other.clone());
     a.tick();
-    p.logged("the close of src/main.rs", |m| m["method"] == "textDocument/didClose" && m["params"]["textDocument"]["uri"] == uri(&main)).await;
-    p.logged("the open of src/other.rs", |m| m["method"] == "textDocument/didOpen" && m["params"]["textDocument"]["uri"] == uri(&other)).await;
+    p.logged("the close of src/main.rs", |m| {
+        m["method"] == "textDocument/didClose" && m["params"]["textDocument"]["uri"] == uri(&main)
+    })
+    .await;
+    p.logged("the open of src/other.rs", |m| {
+        m["method"] == "textDocument/didOpen" && m["params"]["textDocument"]["uri"] == uri(&other)
+    })
+    .await;
     a.open_file(main.clone());
     a.tick();
     draw(&mut a, 120, 30);
@@ -57,10 +77,18 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     typ(&mut a, "// ");
     a.tick();
     let change = p
-        .logged("the change with the typed text", |m| m["method"] == "textDocument/didChange" && m["params"]["contentChanges"][0]["text"].as_str().is_some_and(|t| t.contains("// ")))
+        .logged("the change with the typed text", |m| {
+            m["method"] == "textDocument/didChange"
+                && m["params"]["contentChanges"][0]["text"]
+                    .as_str()
+                    .is_some_and(|t| t.contains("// "))
+        })
         .await;
     assert_eq!(change["params"]["textDocument"]["uri"], uri(&main));
-    assert!(!fs::read_to_string(&main).unwrap().contains("// "), "the server got the text before a save");
+    assert!(
+        !fs::read_to_string(&main).unwrap().contains("// "),
+        "the server got the text before a save"
+    );
 }
 
 // LSP-3: while the choice of the repository is not on, no server starts, and a ctrl-click on a
@@ -79,7 +107,11 @@ async fn a_repository_with_the_choice_off_starts_no_server() {
     assert_eq!(app_lsp::subs(&a).count(), 0, "no server is wanted");
     assert_eq!(p.starts(), 0, "the mock did not start");
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
-    assert_eq!(note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
+    assert_eq!(
+        note_tabs::tabs(&a).map(|t| t.docs().len()),
+        Some(1),
+        "no new tab"
+    );
     assert!(!a.overlays.has(overlays::Overlay::Find), "no Symbols tab");
 }
 
@@ -91,19 +123,38 @@ async fn a_new_language_comes_from_the_config() {
     fs::write(p.root.join("toy.json"), "{}\n").unwrap();
     fs::write(p.root.join("a.toy"), "let one = 1\n\nshow one\n").unwrap();
     let answers = json!([{"method": "textDocument/definition", "file": "a.toy", "line": 2, "character": 6, "result": location(&p.root, "a.toy", 0, 4)}]);
-    let mut script: serde_json::Value = serde_json::from_str(&fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
+    let mut script: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(p.dir.join("script.json")).unwrap()).unwrap();
     script["answers"] = answers;
     fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    let toy = format!("[lsp.toy]\ncommand = {}\nextensions = [\"toy\"]\ndetect = [\"toy.json\"]\non = [{}]\n", p.command(), json!(p.root));
+    let toy = format!(
+        "[lsp.toy]\ncommand = {}\nextensions = [\"toy\"]\ndetect = [\"toy.json\"]\non = [{}]\n",
+        p.command(),
+        json!(p.root)
+    );
     let mut a = App::new(p.config_with(&toy)).unwrap();
-    until(&mut a, "the toy server is ready", |a| server(a, &a.cfg.root, "toy") == State::Ready).await;
+    until(&mut a, "the toy server is ready", |a| {
+        server(a, &a.cfg.root, "toy") == State::Ready
+    })
+    .await;
     a.open_file(p.root.join("a.toy"));
     a.focus_on(Focus::Note);
     a.tick();
     ctrl_click(&mut a, "show one", 6);
-    until(&mut a, "the landing of the jump", |a| jumps::landing(a).is_some()).await;
-    assert_eq!(read_cursor(&mut a), (0, 4), "the cursor is on the name that the server gave");
-    assert_eq!(rust(&a, &p.root), State::Off, "rust is off: the repository has no choice of it");
+    until(&mut a, "the landing of the jump", |a| {
+        jumps::landing(a).is_some()
+    })
+    .await;
+    assert_eq!(
+        read_cursor(&mut a),
+        (0, 4),
+        "the cursor is on the name that the server gave"
+    );
+    assert_eq!(
+        rust(&a, &p.root),
+        State::Off,
+        "rust is off: the repository has no choice of it"
+    );
 }
 
 // LSP-4: a server that is missing turns off code navigation only: the flash line says it once, a
@@ -112,12 +163,22 @@ async fn a_new_language_comes_from_the_config() {
 async fn a_failed_server_turns_off_only_navigation() {
     let p = Mock::new("missing", json!({}));
     let missing = json!([p.dir.join("bin/no-such-server")]);
-    let mut a = App::new(p.config_with(&format!("[lsp.rust]\ncommand = {missing}\non = [{}]\n", json!(p.root)))).unwrap();
-    until(&mut a, "the failure of the server", |a| matches!(rust(a, &a.cfg.root), State::Failed { .. })).await;
+    let mut a = App::new(p.config_with(&format!(
+        "[lsp.rust]\ncommand = {missing}\non = [{}]\n",
+        json!(p.root)
+    )))
+    .unwrap();
+    until(&mut a, "the failure of the server", |a| {
+        matches!(rust(a, &a.cfg.root), State::Failed { .. })
+    })
+    .await;
     // The message and the end of its time: a new flash of the same words ends later.
     let first = a.status.view().said.zip(a.status.ends_at());
     let said = first.clone().map(|(text, _)| text).unwrap_or_default();
-    assert!(said.starts_with("no-such-server is missing, so code navigation of rust is off"), "{said}");
+    assert!(
+        said.starts_with("no-such-server is missing, so code navigation of rust is off"),
+        "{said}"
+    );
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(Focus::Note);
     a.tick();
@@ -129,12 +190,28 @@ async fn a_failed_server_turns_off_only_navigation() {
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
     let key = CHAT_KEY;
-    until(&mut a, "the answer of the agent", |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(_))))).await;
-    let user = a.agent.threads()[key].items.iter().any(|i| matches!(i, app::Item::User(q) if q.contains("what is in it")));
-    assert!(user, "the agent got the question: {:?}", a.agent.threads()[key].items.iter().collect::<Vec<_>>());
+    until(&mut a, "the answer of the agent", |a| {
+        a.agent.threads().get(key).is_some_and(|t| {
+            t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(_)))
+        })
+    })
+    .await;
+    let user = a.agent.threads()[key]
+        .items
+        .iter()
+        .any(|i| matches!(i, app::Item::User(q) if q.contains("what is in it")));
+    assert!(
+        user,
+        "the agent got the question: {:?}",
+        a.agent.threads()[key].items.iter().collect::<Vec<_>>()
+    );
     // A second word would be a new flash with a later time.
     let now = a.status.view().said.zip(a.status.ends_at());
-    assert!(now.as_ref().is_none_or(|f| !f.0.contains("is missing") || Some(f) == first.as_ref()), "said once: {now:?}");
+    assert!(
+        now.as_ref()
+            .is_none_or(|f| !f.0.contains("is missing") || Some(f) == first.as_ref()),
+        "said once: {now:?}"
+    );
 }
 
 // LSP-19: in a location that the user does not trust, no server starts.
@@ -163,31 +240,70 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     until(&mut a, "the wait of the server for its next start", waits).await;
     assert_eq!(p.starts(), 2, "the first new start is at once");
     let flash = a.status.view().said.unwrap_or_default();
-    assert!(flash.starts_with("rust-analyzer failed, so code navigation of rust is off"), "{flash}");
+    assert!(
+        flash.starts_with("rust-analyzer failed, so code navigation of rust is off"),
+        "{flash}"
+    );
     // VIEW-11: the model wakes at each second that the tab row shows, then at the new start; the
     // frames draw with the time of the model.
-    let State::Failed { next: second, .. } = rust(&a, &a.cfg.root) else { panic!() };
-    let timer = |a: &App| wake::timers(a).into_iter().find(|(name, _)| *name == "language server").and_then(|(_, at)| at);
+    let State::Failed { next: second, .. } = rust(&a, &a.cfg.root) else {
+        panic!()
+    };
+    let timer = |a: &App| {
+        wake::timers(a)
+            .into_iter()
+            .find(|(name, _)| *name == "language server")
+            .and_then(|(_, at)| at)
+    };
     let now = a.now;
-    assert!(tab_row(&mut a, now).trim_end().ends_with("rust-analyzer: starts again in 60 s"));
+    assert!(
+        tab_row(&mut a, now)
+            .trim_end()
+            .ends_with("rust-analyzer: starts again in 60 s")
+    );
     let mut wakes = 0;
     while let Some(at) = timer(&a).filter(|at| *at <= second) {
-        assert!(wakes < 60, "more wakes than the seconds of the wait and the start");
+        assert!(
+            wakes < 60,
+            "more wakes than the seconds of the wait and the start"
+        );
         let left = second - at;
-        assert_eq!(left.subsec_nanos(), 0, "a wake at a whole second before the start");
+        assert_eq!(
+            left.subsec_nanos(),
+            0,
+            "a wake at a whole second before the start"
+        );
         a.send_at(app::Msg::Tick, clock::at(at));
         wakes += 1;
         if at < second {
             let now = a.now;
             let row = tab_row(&mut a, now);
-            assert!(row.trim_end().ends_with(&format!("rust-analyzer: starts again in {} s", left.as_secs())), "{row}");
+            assert!(
+                row.trim_end().ends_with(&format!(
+                    "rust-analyzer: starts again in {} s",
+                    left.as_secs()
+                )),
+                "{row}"
+            );
         }
     }
     assert_eq!(wakes, 60, "59 seconds and the start");
-    until(&mut a, "the next failure of the server, a minute later", |a| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > second)).await;
+    until(
+        &mut a,
+        "the next failure of the server, a minute later",
+        |a| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > second),
+    )
+    .await;
     assert_eq!(p.starts(), 3, "it started again a minute later");
     // A second word would come with the failure of this step and show for its 4 s.
-    assert!(a.status.view().said.is_none_or(|t| !t.starts_with("rust-analyzer")), "said once: {:?}", a.status.view().said);
+    assert!(
+        a.status
+            .view()
+            .said
+            .is_none_or(|t| !t.starts_with("rust-analyzer")),
+        "said once: {:?}",
+        a.status.view().said
+    );
 }
 
 // LSP-21: the choice of an agent session whose checkout has the language starts its server; the
@@ -198,14 +314,28 @@ async fn choosing_a_session_starts_the_server_of_its_checkout() {
     let wt = p.root.join(".worktrees/1");
     checkout_files(&wt);
     fs::create_dir_all(p.root.join(".git/worktrees/1")).unwrap();
-    fs::write(p.root.join(".git/worktrees/1/HEAD"), "ref: refs/heads/agent\n").unwrap();
+    fs::write(
+        p.root.join(".git/worktrees/1/HEAD"),
+        "ref: refs/heads/agent\n",
+    )
+    .unwrap();
     fs::write(p.root.join(".git/worktrees/1/commondir"), "../..\n").unwrap();
-    fs::write(wt.join(".git"), format!("gitdir: {}\n", p.root.join(".git/worktrees/1").display())).unwrap();
+    fs::write(
+        wt.join(".git"),
+        format!("gitdir: {}\n", p.root.join(".git/worktrees/1").display()),
+    )
+    .unwrap();
     let mut a = p.app();
-    p.logged("the initialize of the root", |m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&p.root)).await;
+    p.logged("the initialize of the root", |m| {
+        m["method"] == "initialize" && m["params"]["rootUri"] == uri(&p.root)
+    })
+    .await;
     a.switch_session(1);
     a.tick();
-    p.logged("the initialize of the checkout of the session", |m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&wt)).await;
+    p.logged("the initialize of the checkout of the session", |m| {
+        m["method"] == "initialize" && m["params"]["rootUri"] == uri(&wt)
+    })
+    .await;
     assert_eq!(app_lsp::subs(&a).count(), 2);
 }
 
@@ -214,7 +344,9 @@ async fn choosing_a_session_starts_the_server_of_its_checkout() {
 async fn the_end_of_zendo_stops_its_servers() {
     let p = Mock::new("quit", json!({}));
     let a = p.app();
-    let pid = p.logged("its pid", |m| m["pid"].is_u64()).await["pid"].as_u64().unwrap() as u32;
+    let pid = p.logged("its pid", |m| m["pid"].is_u64()).await["pid"]
+        .as_u64()
+        .unwrap() as u32;
     assert!(runs(pid));
     drop(a);
     ended(pid).await;
@@ -222,7 +354,14 @@ async fn the_end_of_zendo_stops_its_servers() {
 
 /// Waits until the process `pid` of a mock server ends, at most `WITHIN`.
 async fn ended(pid: u32) {
-    wait_for_async(&format!("the end of the mock server {pid}"), || if runs(pid) { Err(String::new()) } else { Ok(()) }).await;
+    wait_for_async(&format!("the end of the mock server {pid}"), || {
+        if runs(pid) {
+            Err(String::new())
+        } else {
+            Ok(())
+        }
+    })
+    .await;
 }
 
 // B4B-3, WRITE-7: the quit takes no time of the exit for a server that hangs: the writes of the
@@ -244,14 +383,34 @@ async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
     let p = Mock::new(&format!("finish-{run}"), json!({"deaf": true}));
     let (sink, _inbox) = mpsc::unbounded_channel();
     let mut servers = Servers::new(sink);
-    let key = core_lsp::Key { checkout: p.root.clone(), language: "rust".into() };
-    let command = vec![p.dir.join("bin/rust-analyzer").display().to_string(), p.dir.join("script.json").display().to_string()];
-    servers.sync(&[app::Sub::Lsp(core_lsp::Wanted { run: core_lsp::Run { key, start: 1 }, command, options: None, limits: core_lsp::LIMITS })]);
-    p.logged("its deaf start", |m| m["deaf"] == json!(true)).await;
-    let pid = p.log().iter().find_map(|m| m["pid"].as_u64()).expect("the pid of the mock") as u32;
+    let key = core_lsp::Key {
+        checkout: p.root.clone(),
+        language: "rust".into(),
+    };
+    let command = vec![
+        p.dir.join("bin/rust-analyzer").display().to_string(),
+        p.dir.join("script.json").display().to_string(),
+    ];
+    servers.sync(&[app::Sub::Lsp(core_lsp::Wanted {
+        run: core_lsp::Run { key, start: 1 },
+        command,
+        options: None,
+        limits: core_lsp::LIMITS,
+    })]);
+    p.logged("its deaf start", |m| m["deaf"] == json!(true))
+        .await;
+    let pid = p
+        .log()
+        .iter()
+        .find_map(|m| m["pid"].as_u64())
+        .expect("the pid of the mock") as u32;
     let started = Instant::now();
     servers.finish();
     let took = started.elapsed();
     ended(pid).await;
-    over("the quit waits for no server", took, Duration::from_millis(500))
+    over(
+        "the quit waits for no server",
+        took,
+        Duration::from_millis(500),
+    )
 }

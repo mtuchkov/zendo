@@ -1,10 +1,10 @@
 //! A mock `claude` CLI for the questions of zendo to the light model (NAMES-21): `auth status`
 //! reports a login; `-p` keeps its arguments and its input line, and prints a result line.
 
-use std::path::{Path, PathBuf};
-use zendo::agent::api::{Api, api_model};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use zendo::agent::api::{Api, api_model};
 
 /// The mock `claude` at `path`.
 pub struct MockClaude {
@@ -21,7 +21,10 @@ pub struct Asked {
 impl Asked {
     /// The text block of the message: the prompt.
     pub fn prompt(&self) -> String {
-        let blocks = self.message["message"]["content"].as_array().cloned().unwrap_or_default();
+        let blocks = self.message["message"]["content"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         blocks.iter().filter_map(|b| b["text"].as_str()).collect()
     }
 }
@@ -29,14 +32,26 @@ impl Asked {
 impl MockClaude {
     /// The light model at the mock, with the model of the short name `short`.
     pub fn api(&self, short: &str) -> Api {
-        Api { path: self.path.clone(), model: api_model(short), effort: None, env: Default::default() }
+        Api {
+            path: self.path.clone(),
+            model: api_model(short),
+            effort: None,
+            env: Default::default(),
+        }
     }
 
     /// The questions so far, in their order.
     pub fn asked(&self) -> Vec<Asked> {
-        let read = |ext: &str| fs::read_to_string(self.path.with_extension(ext)).unwrap_or_default();
+        let read =
+            |ext: &str| fs::read_to_string(self.path.with_extension(ext)).unwrap_or_default();
         let (args, input) = (read("args"), read("in"));
-        args.lines().zip(input.lines()).map(|(a, i)| Asked { args: a.to_string(), message: serde_json::from_str(i).unwrap_or_default() }).collect()
+        args.lines()
+            .zip(input.lines())
+            .map(|(a, i)| Asked {
+                args: a.to_string(),
+                message: serde_json::from_str(i).unwrap_or_default(),
+            })
+            .collect()
     }
 }
 
@@ -54,7 +69,10 @@ pub fn mock_claude_with(dir: &Path, answer: Result<&str, &str>) -> MockClaude {
 /// A mock `claude` in `dir` that thinks while the test runs: it answers only when the test removed
 /// `dir` or ended, so that it outlives no test (REKEY-4).
 pub fn mock_claude_thinking(dir: &Path, text: &str) -> MockClaude {
-    let wait = format!("while [ -d '{}' ] && kill -0 $PPID 2>/dev/null; do sleep 0.1; done\n", dir.display());
+    let wait = format!(
+        "while [ -d '{}' ] && kill -0 $PPID 2>/dev/null; do sleep 0.1; done\n",
+        dir.display()
+    );
     mock_thinking_until(dir, Ok(text), &wait)
 }
 

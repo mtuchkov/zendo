@@ -15,20 +15,43 @@ use zendo::runtime::Driver;
 // In `notes/a.md` `g` starts a sequence too, and `g g` goes to the top (HIST-5).
 #[tokio::test]
 async fn g_d_opens_the_definition_only_where_the_server_is_on() {
-    let p = mock("code-keys", |root| vec![("textDocument/definition", location(root, "src/store.rs", 6, 11))]);
+    let p = mock("code-keys", |root| {
+        vec![(
+            "textDocument/definition",
+            location(root, "src/store.rs", 6, 11),
+        )]
+    });
     fs::create_dir_all(p.root.join("notes")).unwrap();
-    fs::write(p.root.join("notes/a.md"), "# A\n\nfirst\n\nsecond\n\nthird\n").unwrap();
+    fs::write(
+        p.root.join("notes/a.md"),
+        "# A\n\nfirst\n\nsecond\n\nthird\n",
+    )
+    .unwrap();
     let mut a = ready(&p, "").await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('g'));
     let bar = status_bar(&draw(&mut a, 220, 30));
-    for hint in ["g then", "d definition", "y type definition", "i implementations", "r references", "g top", "esc cancel"] {
+    for hint in [
+        "g then",
+        "d definition",
+        "y type definition",
+        "i implementations",
+        "r references",
+        "g top",
+        "esc cancel",
+    ] {
         assert!(bar.contains(hint), "{hint}: {bar}");
     }
     key(&mut a, KeyCode::Char('d'));
     shows(&mut a, &p.root, "src/store.rs").await;
-    let tab = note_tabs::tabs(&a).and_then(|t| t.active()).map(|d| d.path.clone());
-    assert_eq!((tab.as_deref(), read_cursor(&mut a)), (Some("src/store.rs"), (6, 11)), "a tab of src/store.rs on line 7");
+    let tab = note_tabs::tabs(&a)
+        .and_then(|t| t.active())
+        .map(|d| d.path.clone());
+    assert_eq!(
+        (tab.as_deref(), read_cursor(&mut a)),
+        (Some("src/store.rs"), (6, 11)),
+        "a tab of src/store.rs on line 7"
+    );
     a.open_file(p.root.join("notes/a.md"));
     a.tick();
     shows(&mut a, &p.root, "notes/a.md").await;
@@ -38,14 +61,24 @@ async fn g_d_opens_the_definition_only_where_the_server_is_on() {
     assert_ne!(read_cursor(&mut a).0, 0);
     key(&mut a, KeyCode::Char('g'));
     let bar = status_bar(&draw(&mut a, 220, 30));
-    assert!(bar.contains("g top") && bar.contains("d follow link") && !bar.contains("definition"), "{bar}");
+    assert!(
+        bar.contains("g top") && bar.contains("d follow link") && !bar.contains("definition"),
+        "{bar}"
+    );
     key(&mut a, KeyCode::Char('g'));
     assert_eq!(read_cursor(&mut a).0, 0, "the top");
 }
 
 /// A note with two links, in read mode with the cursor on the link to `docs/b.md`.
 fn on_a_link(name: &str) -> (PathBuf, Driver) {
-    let files = [("docs/a.md", "# A\n\nsee docs/b.md here\n\nand docs/c.md there\n"), ("docs/b.md", "# B\n"), ("docs/c.md", "# C\n")];
+    let files = [
+        (
+            "docs/a.md",
+            "# A\n\nsee docs/b.md here\n\nand docs/c.md there\n",
+        ),
+        ("docs/b.md", "# B\n"),
+        ("docs/c.md", "# C\n"),
+    ];
     let root = repo(&format!("code-keys-{name}"), &files);
     let mut a = app(&root);
     a.open_file(root.join("docs/a.md"));
@@ -59,7 +92,15 @@ fn on_a_link(name: &str) -> (PathBuf, Driver) {
 /// lands (HIST-2).
 fn visited(a: &Driver) -> Vec<String> {
     let tabs = note_tabs::tabs(a);
-    tabs.map(|t| t.history().places().0.iter().map(|v| v.place.path.clone()).collect()).unwrap_or_default()
+    tabs.map(|t| {
+        t.history()
+            .places()
+            .0
+            .iter()
+            .map(|v| v.place.path.clone())
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 // NAV-19: a key that the pane does not take, as the help `F1`, and a press of the mouse drop the
@@ -73,18 +114,28 @@ async fn the_help_and_a_click_drop_the_sequence() {
     assert!(status_bar(&draw(&mut a, 220, 30)).contains("SEQUENCE"));
     key(&mut a, KeyCode::F(1));
     key(&mut a, KeyCode::Esc);
-    assert!(!status_bar(&draw(&mut a, 220, 30)).contains("SEQUENCE"), "F1 dropped it");
+    assert!(
+        !status_bar(&draw(&mut a, 220, 30)).contains("SEQUENCE"),
+        "F1 dropped it"
+    );
     key(&mut a, KeyCode::Char('d'));
     key(&mut a, KeyCode::Char('d'));
     key(&mut a, KeyCode::Char('g'));
     click_on(&mut a, "docs/b.md", 2, KeyModifiers::NONE);
-    assert!(!status_bar(&draw(&mut a, 220, 30)).contains("SEQUENCE"), "the click dropped it");
+    assert!(
+        !status_bar(&draw(&mut a, 220, 30)).contains("SEQUENCE"),
+        "the click dropped it"
+    );
     key(&mut a, KeyCode::Char('d'));
     key(&mut a, KeyCode::Char('d'));
     click_on(&mut a, "docs/c.md", 2, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('g'));
     key(&mut a, KeyCode::Char('d'));
     shows(&mut a, &root, "docs/c.md").await;
-    assert_eq!(visited(&a), ["docs/a.md", "docs/c.md"], "`g d` opened docs/c.md, and no link opened after F1 or the click");
+    assert_eq!(
+        visited(&a),
+        ["docs/a.md", "docs/c.md"],
+        "`g d` opened docs/c.md, and no link opened after F1 or the click"
+    );
     let _ = fs::remove_dir_all(&root);
 }
