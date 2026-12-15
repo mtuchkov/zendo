@@ -20,8 +20,8 @@ use ratatui::layout::Rect;
 use crate::tea_demo::core::latest::{Latest, Ticket};
 use crate::tea_demo::core::rng::{Rng, Seed};
 use crate::tea_demo::core::sizes::{Sides, sides};
-use tile::{Hue, Tile};
 use std::array::from_fn;
+use tile::{Hue, Tile};
 
 const TILES: usize = 4;
 
@@ -91,7 +91,9 @@ pub struct Board {
 
 impl Default for Board {
     fn default() -> Self {
-        Self { seeded: Latest::new(None) }
+        Self {
+            seeded: Latest::new(None),
+        }
     }
 }
 
@@ -110,7 +112,10 @@ impl Board {
 
     /// The state to save, while the board has tiles (TEA-7).
     pub fn snapshot(&self) -> Option<Snapshot<'_>> {
-        Some(Snapshot { seed: self.seed()?, tiles: self.tiles()? })
+        Some(Snapshot {
+            seed: self.seed()?,
+            tiles: self.tiles()?,
+        })
     }
 
     /// `field` comes from the layout of the parent (LAYOUT-2).
@@ -120,7 +125,13 @@ impl Board {
             Msg::NewSeed => (self.ask(), vec![Out::SeedAsked]),
             Msg::Reseed => (self.ask(), Vec::new()),
             Msg::Seeded { ticket, seed } => {
-                let fresh = self.seeded.resolve(ticket, Some(Seeded { seed, tiles: generate(seed, field) }));
+                let fresh = self.seeded.resolve(
+                    ticket,
+                    Some(Seeded {
+                        seed,
+                        tiles: generate(seed, field),
+                    }),
+                );
                 (Vec::new(), if fresh { self.changed() } else { Vec::new() })
             }
             Msg::Restore(saved) => self.restore(saved, field),
@@ -131,7 +142,10 @@ impl Board {
     /// Asks for a new seed; a request that still waits is cancelled (TICKET-6).
     fn ask(&mut self) -> Vec<Cmd> {
         let (ticket, old) = self.seeded.start();
-        old.map(Cmd::Cancel).into_iter().chain([Cmd::NewSeed(ticket)]).collect()
+        old.map(Cmd::Cancel)
+            .into_iter()
+            .chain([Cmd::NewSeed(ticket)])
+            .collect()
     }
 
     /// The saved state is a second source of the seed. It takes a ticket of its own and answers
@@ -143,7 +157,13 @@ impl Board {
     /// reports nothing, so a second demo on a screen of a different shape gets no file to answer.
     fn restore(&mut self, saved: Saved, field: Rect) -> (Vec<Cmd>, Vec<Out>) {
         let (ticket, old) = self.seeded.start();
-        self.seeded.resolve(ticket, Some(Seeded { seed: saved.seed, tiles: Some(saved.tiles) }));
+        self.seeded.resolve(
+            ticket,
+            Some(Seeded {
+                seed: saved.seed,
+                tiles: Some(saved.tiles),
+            }),
+        );
         self.fit(field);
         (old.map(Cmd::Cancel).into_iter().collect(), Vec::new())
     }
@@ -151,9 +171,16 @@ impl Board {
     /// New tiles from the same seed when a tile breaks the rules of the field (TEA-10). While
     /// the field is too small, the tiles wait, because nobody sees them (TEA-6).
     fn fit(&mut self, field: Rect) -> Vec<Out> {
-        let Some(seeded) = self.seeded.edit() else { return Vec::new() };
+        let Some(seeded) = self.seeded.edit() else {
+            return Vec::new();
+        };
         let waits = sides(field).is_none();
-        if waits || seeded.tiles.as_ref().is_some_and(|tiles| tiles.iter().all(|t| fits(t.area(), field))) {
+        if waits
+            || seeded
+                .tiles
+                .as_ref()
+                .is_some_and(|tiles| tiles.iter().all(|t| fits(t.area(), field)))
+        {
             return Vec::new();
         }
         seeded.tiles = generate(seeded.seed, field);
@@ -167,8 +194,17 @@ impl Board {
 
     /// The tile answers the click, and the board puts it where it asks to be (TEA-4).
     fn update_tile(&mut self, id: TileId, msg: tile::Msg, field: Rect) -> Vec<Out> {
-        let Some(tiles) = self.seeded.edit().as_mut().and_then(|seeded| seeded.tiles.as_mut()) else { return Vec::new() };
-        let Some(index) = tiles.iter().position(|t| t.id() == id) else { return Vec::new() };
+        let Some(tiles) = self
+            .seeded
+            .edit()
+            .as_mut()
+            .and_then(|seeded| seeded.tiles.as_mut())
+        else {
+            return Vec::new();
+        };
+        let Some(index) = tiles.iter().position(|t| t.id() == id) else {
+            return Vec::new();
+        };
         for out in tiles[index].update(msg, field) {
             match out {
                 tile::Out::Sink => tiles[..=index].rotate_right(1),
@@ -176,7 +212,6 @@ impl Board {
         }
         vec![Out::Changed]
     }
-
 }
 
 /// The tiles of `seed`. A field that is too small gives no tiles now; `fit` makes them when the
@@ -193,7 +228,8 @@ fn generate(seed: Seed, field: Rect) -> Option<Tiles> {
 
 /// A tile is inside the field, and its sides are allowed for this field (TEA-5, TEA-10).
 fn fits(area: Rect, field: Rect) -> bool {
-    let size_ok = sides(field).is_some_and(|s| s.width.contains(&area.width) && s.height.contains(&area.height));
+    let size_ok = sides(field)
+        .is_some_and(|s| s.width.contains(&area.width) && s.height.contains(&area.height));
     field.intersection(area) == area && size_ok
 }
 

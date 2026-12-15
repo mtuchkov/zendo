@@ -12,7 +12,9 @@ use crate::tea_demo::core::ui::Ui;
 const BACKGROUND: Color = Color::Rgb(0x2e, 0x34, 0x40);
 
 pub fn view(board: &Board, areas: &Areas, ui: &mut Ui<Msg>) {
-    Block::new().style(Style::new().bg(BACKGROUND)).render(areas.field, &mut ui.buffer);
+    Block::new()
+        .style(Style::new().bg(BACKGROUND))
+        .render(areas.field, &mut ui.buffer);
     Line::from(BUTTON.bold()).render(areas.button, &mut ui.buffer);
     ui.on_click(areas.button, |_| Msg::NewSeed);
 

@@ -15,5 +15,8 @@ pub struct Areas {
 
 pub fn areas(field: Rect) -> Areas {
     let width = u16::try_from(BUTTON.len()).expect("a short label");
-    Areas { field, button: Rect::new(field.x + 1, field.y + 1, width, 1).intersection(field) }
+    Areas {
+        field,
+        button: Rect::new(field.x + 1, field.y + 1, width, 1).intersection(field),
+    }
 }
