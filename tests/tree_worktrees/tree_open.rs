@@ -3,48 +3,107 @@
 use crate::common;
 use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyCode;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, fit};
-use std::fs;
-use zendo::core::{editor, tree};
 use zendo::core::editor::read;
+use zendo::core::{editor, tree};
+use zendo::runtime::Driver as App;
 
 const DESIGN: &str = "docs/design.md";
 
 // FILES-3: a file from the tree opens like a note; the user writes in it and asks Claude about it.
 #[tokio::test]
 async fn file_from_the_tree_works_like_a_note() {
-    let root = repo("tree-open-like-a-note", &[(DESIGN, "# Design\n\nThe first line of the design.\n"), ("docs/notes/.keep", "")]);
+    let root = repo(
+        "tree-open-like-a-note",
+        &[
+            (DESIGN, "# Design\n\nThe first line of the design.\n"),
+            ("docs/notes/.keep", ""),
+        ],
+    );
     let mut a = app(&root);
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
     a.tree(tree::Msg::Reveal(PathBuf::from(Path::new(DESIGN))));
-    assert_eq!(a.docs.tree_view().file.as_deref(), Some(Path::new(DESIGN)), "the row of the file");
+    assert_eq!(
+        a.docs.tree_view().file.as_deref(),
+        Some(Path::new(DESIGN)),
+        "the row of the file"
+    );
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.library_view().current, Some(&root.join(DESIGN)), "the file opens");
+    assert_eq!(
+        a.docs.library_view().current,
+        Some(&root.join(DESIGN)),
+        "the file opens"
+    );
 
-    draw(&mut a, 120, 30);
-    let row = fit::shown(&a, editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
+    the_user_writes_in_the_file(&mut a, &root);
+    claude_answers_about_the_file(&mut a).await;
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Write mode works on the open file `DESIGN` of `root`: the typed text goes to the disk.
+fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
+    draw(a, 120, 30);
+    let row = fit::shown(a, editor::Pass::Front)
+        .text
+        .iter()
+        .position(|r| r.starts_with("The first"))
+        .expect("read mode shows the file");
     a.reader(read::Msg::Place { row, col: 0 });
-    key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "write mode works on the file");
-    typ(&mut a, "Added ");
+    key(a, KeyCode::Char('i'));
+    assert_eq!(
+        a.docs.writer().mode(),
+        Mode::Write,
+        "write mode works on the file"
+    );
+    typ(a, "Added ");
     a.editor(editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
     a.tick();
-    assert!(fs::read_to_string(root.join(DESIGN)).unwrap().contains("Added The first"), "the file on disk has the line");
-    key(&mut a, KeyCode::Esc);
+    assert!(
+        fs::read_to_string(root.join(DESIGN))
+            .unwrap()
+            .contains("Added The first"),
+        "the file on disk has the line"
+    );
+    key(a, KeyCode::Esc);
+}
 
+/// The user asks Claude about the open file, and the file goes with the question.
+async fn claude_answers_about_the_file(a: &mut App) {
     a.open_panel();
-    select_open_document(&mut a);
+    select_open_document(a);
     a.focus_on(Focus::Claude);
-    typ(&mut a, "what is in it");
-    key(&mut a, KeyCode::Enter);
-    until(&mut a, "the end of the turn with an answer", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    typ(a, "what is in it");
+    key(a, KeyCode::Enter);
+    until(a, "the end of the turn with an answer", |a| {
+        a.agent.threads().get(CHAT_KEY).is_some_and(|t| {
+            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+        })
+    })
+    .await;
     let items = &a.agent.threads()[CHAT_KEY].items;
-    assert!(items.iter().any(|i| matches!(i, Item::User(q) if q.contains("what is in it"))), "the chat shows the question");
-    let answer: String = items.iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect();
-    assert!(answer.contains("file link") && answer.contains("design.md"), "the file goes with the question: {answer}");
-    let _ = fs::remove_dir_all(&root);
+    assert!(
+        items
+            .iter()
+            .any(|i| matches!(i, Item::User(q) if q.contains("what is in it"))),
+        "the chat shows the question"
+    );
+    let answer: String = items
+        .iter()
+        .filter_map(|i| {
+            if let Item::Agent(s) = i {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert!(
+        answer.contains("file link") && answer.contains("design.md"),
+        "the file goes with the question: {answer}"
+    );
 }

@@ -3,23 +3,29 @@
 use crate::common;
 
 use common::until;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use std::{env, fs, process};
+use zendo::core::app::work::recap;
 use zendo::core::app::{Config, Mode, chat, delta as app_delta, work};
 use zendo::core::work::ENGAGED;
-use zendo::runtime::{Driver as App, test_folder};
-use zendo::docs::delta;
-use std::time::{Duration, Instant};
-use ratatui::backend::TestBackend;
-use ratatui::crossterm::event;
-use std::{env, fs, process};
-use std::path::{Path, PathBuf};
 use zendo::core::{agent, editor, jobs, recaps};
-use zendo::core::app::work::recap;
+use zendo::docs::delta;
+use zendo::runtime::{Driver as App, test_folder};
 
 fn repo(name: &str) -> PathBuf {
-    let d = test_folder::own(env::temp_dir().join(format!("zendo-work-{name}-{}", test_folder::tag())));
+    let d =
+        test_folder::own(env::temp_dir().join(format!("zendo-work-{name}-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(d.join("docs/notes")).unwrap();
-    fs::write(d.join("docs/notes/2026-11-11-log.md"), "# Event log\n\n- a\n").unwrap();
+    fs::write(
+        d.join("docs/notes/2026-11-11-log.md"),
+        "# Event log\n\n- a\n",
+    )
+    .unwrap();
     d
 }
 
@@ -48,9 +54,15 @@ async fn brief_open_does_not_count_but_work_does() {
     a.step(|app, cmds| work::interact(app, cmds, 3));
     a.open_find();
     a.sync_visit();
-    assert!(!a.state.files.contains_key(REL), "a brief open must not count");
+    assert!(
+        !a.state.files.contains_key(REL),
+        "a brief open must not count"
+    );
 
-    a.on_key(event::KeyEvent::new(event::KeyCode::Esc, event::KeyModifiers::NONE));
+    a.on_key(event::KeyEvent::new(
+        event::KeyCode::Esc,
+        event::KeyModifiers::NONE,
+    ));
     a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
     a.open_find();
     a.sync_visit();
@@ -58,7 +70,11 @@ async fn brief_open_does_not_count_but_work_does() {
     assert_eq!(f.visits, 1);
     assert!(f.seen.as_ref().unwrap().text.contains("- a"));
     // The database is on disk.
-    assert!(fs::read_to_string(root.join(".zendo/db.json")).unwrap().contains(REL));
+    assert!(
+        fs::read_to_string(root.join(".zendo/db.json"))
+            .unwrap()
+            .contains(REL)
+    );
 
     // A change after the visit shows in the delta since the last visit.
     fs::write(root.join(REL), "# Event log\n\n- a\n- b\n").unwrap();
@@ -74,7 +90,14 @@ async fn brief_open_does_not_count_but_work_does() {
 
 /// Run git in the repository, as a test user.
 fn git(root: &Path, args: &[&str]) {
-    let ok = process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(root).output().unwrap().status.success();
+    let ok = process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .current_dir(root)
+        .output()
+        .unwrap()
+        .status
+        .success();
     assert!(ok, "git {args:?}");
 }
 
@@ -92,21 +115,41 @@ async fn recaps_on_request_and_when_idle() {
 
     // On request.
     a.step(recap::recap_now);
-    until(&mut a, "the recap of the note", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
+    until(&mut a, "the recap of the note", |a| {
+        a.state
+            .files
+            .get(REL)
+            .and_then(|f| f.recap.as_ref())
+            .is_some()
+    })
+    .await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(!r.auto);
     assert!(r.text.contains("Decides: Event log"), "{}", r.text);
-    assert!(r.text.contains("Last commit: add the event log"), "no changes: the last commit: {}", r.text);
+    assert!(
+        r.text.contains("Last commit: add the event log"),
+        "no changes: the last commit: {}",
+        r.text
+    );
     assert!(!r.text.contains("Open"), "{}", r.text);
     // Recaps never show up as chat threads.
     assert!(a.agent.threads().values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
     a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
-    fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
+    fs::write(
+        root.join(REL),
+        "# Event log\n\n- a\n- WHEN x, the log shall y.\n",
+    )
+    .unwrap();
     a.reload();
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
-    until(&mut a, "the automatic recap", |a| a.state.files[REL].recap.as_ref().is_some_and(|r| r.auto)).await;
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
+        Instant::now() - Duration::from_secs(120),
+    ))));
+    until(&mut a, "the automatic recap", |a| {
+        a.state.files[REL].recap.as_ref().is_some_and(|r| r.auto)
+    })
+    .await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(r.text.contains("Changes against git HEAD"), "{}", r.text);
 
@@ -127,7 +170,9 @@ async fn no_auto_recap_while_the_user_is_active() {
     a.step(chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(Instant::now()))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
+        Instant::now(),
+    ))));
     // A recap starts in the step of a tick: the test counts the steps.
     for _ in 0..10 {
         a.tick();
@@ -140,25 +185,52 @@ async fn no_auto_recap_while_the_user_is_active() {
 #[tokio::test]
 async fn auto_recap_off_keeps_the_recap_on_request() {
     let root = repo("auto-off");
-    fs::write(root.join("zendo-config.toml"), "music = false\nauto_recap = false\n").unwrap();
+    fs::write(
+        root.join("zendo-config.toml"),
+        "music = false\nauto_recap = false\n",
+    )
+    .unwrap();
     let mut a = app(&root);
     a.step(chat::ensure_agent);
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
-    fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
+    fs::write(
+        root.join(REL),
+        "# Event log\n\n- a\n- WHEN x, the log shall y.\n",
+    )
+    .unwrap();
     a.reload();
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
+        Instant::now() - Duration::from_secs(120),
+    ))));
     // A recap starts in the step of a tick, and the commands of each step are done at once: the
     // test counts the steps.
     for _ in 0..10 {
         a.tick();
     }
     assert!(a.agent.jobs().free());
-    assert!(a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_none(), "no recap while idle");
+    assert!(
+        a.state
+            .files
+            .get(REL)
+            .and_then(|f| f.recap.as_ref())
+            .is_none(),
+        "no recap while idle"
+    );
 
     a.step(recap::recap_now);
-    until(&mut a, "the recap on request", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
-    assert!(!a.state.files[REL].recap.as_ref().unwrap().auto, "the recap on request");
+    until(&mut a, "the recap on request", |a| {
+        a.state
+            .files
+            .get(REL)
+            .and_then(|f| f.recap.as_ref())
+            .is_some()
+    })
+    .await;
+    assert!(
+        !a.state.files[REL].recap.as_ref().unwrap().auto,
+        "the recap on request"
+    );
 }
 
 // WORK-13: ctrl-r twice asks for a review; the summary shows at the top and the confusing line is
@@ -167,7 +239,11 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
 async fn ctrl_r_twice_marks_the_confusing_lines() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let root = repo("review");
-    fs::write(root.join(REL), "# Event log\n\n- a\n- The log goes away soon.\n").unwrap();
+    fs::write(
+        root.join(REL),
+        "# Event log\n\n- a\n- The log goes away soon.\n",
+    )
+    .unwrap();
     let mut a = app(&root);
     a.reload();
     a.open_file(root.join(REL));
@@ -175,27 +251,61 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);
-    assert!(!a.agent.jobs().reviews().waits(REL), "one ctrl-r waits for the second");
+    assert!(
+        !a.agent.jobs().reviews().waits(REL),
+        "one ctrl-r waits for the second"
+    );
     a.on_key(ctrl_r);
-    until(&mut a, "the review", |a| a.agent.jobs().reviews().shown().as_ref().is_some()).await;
+    until(&mut a, "the review", |a| {
+        a.agent.jobs().reviews().shown().as_ref().is_some()
+    })
+    .await;
     let r = a.agent.jobs().reviews().shown().as_ref().cloned().unwrap();
     assert_eq!(r.lines, vec![(3, "\"soon\" says no time.".to_string())]);
     let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let rows: Vec<String> = (0..30).map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
-    assert!(rows.iter().any(|r| r.contains("REVIEW") && r.contains("1 confusing line")), "{rows:#?}");
-    assert!(rows.iter().any(|r| r.contains("The mock agent read the file.")), "the summary at the top: {rows:#?}");
-    let y = rows.iter().position(|r| r.contains("The log goes away soon")).unwrap() as u16;
+    let rows = rows_of(&buf);
+    assert!(
+        rows.iter()
+            .any(|r| r.contains("REVIEW") && r.contains("1 confusing line")),
+        "{rows:#?}"
+    );
+    assert!(
+        rows.iter()
+            .any(|r| r.contains("The mock agent read the file.")),
+        "the summary at the top: {rows:#?}"
+    );
+    let y = rows
+        .iter()
+        .position(|r| r.contains("The log goes away soon"))
+        .unwrap() as u16;
     let x = rows[y as usize].find("The log").unwrap() as u16;
-    assert_ne!(buf[(x, y)].bg, buf[(x, y - 1)].bg, "the confusing line is marked");
+    assert_ne!(
+        buf[(x, y)].bg,
+        buf[(x, y - 1)].bg,
+        "the confusing line is marked"
+    );
     let other = root.join("docs/notes/2026-11-12-other.md");
     fs::write(&other, "# Other\n").unwrap();
     a.open_file(other);
     term.draw(|f| a.draw(f)).unwrap();
-    assert!(a.agent.jobs().reviews().shown().as_ref().is_none(), "the review goes when another file opens");
+    assert!(
+        a.agent.jobs().reviews().shown().as_ref().is_none(),
+        "the review goes when another file opens"
+    );
     a.open_file(root.join(REL));
     term.draw(|f| a.draw(f)).unwrap();
-    let rows: Vec<String> = (0..30).map(|y| (0..120).map(|x| term.backend().buffer()[(x, y)].symbol().to_string()).collect()).collect();
-    assert!(!rows.iter().any(|r| r.contains("REVIEW")), "zendo does not keep it: {rows:#?}");
+    let rows = rows_of(term.backend().buffer());
+    assert!(
+        !rows.iter().any(|r| r.contains("REVIEW")),
+        "zendo does not keep it: {rows:#?}"
+    );
+}
+
+/// The rows of a screen of 120 x 30 cells.
+fn rows_of(buf: &Buffer) -> Vec<String> {
+    (0..30)
+        .map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect())
+        .collect()
 }

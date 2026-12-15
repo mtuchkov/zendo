@@ -8,19 +8,25 @@ use crate::common;
 use common::{app, rekey, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::fs;
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 use zendo::agent::{Event, ToolState};
 use zendo::core::app::{At, Item, Msg, ViewMsg, files, fit, info};
+use zendo::core::{agent, transcript};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, clock};
-use ratatui::buffer::Buffer;
-use std::fs;
-use std::path::PathBuf;
-use zendo::core::{agent, transcript};
 
 fn rows(buf: &Buffer, w: u16, h: u16) -> Vec<String> {
-    (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
+    (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| buf[(x, y)].symbol().to_string())
+                .collect::<String>()
+        })
+        .collect()
 }
 
 /// A frame as the loop draws it, through the driver: no fit before the draw; after messages,
@@ -40,16 +46,39 @@ fn fitted_draw(a: &mut App, at: At, w: u16, h: u16) -> Vec<String> {
 }
 
 fn long_text(i: usize) -> String {
-    (0..(3 + i % 7)).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n")
+    (0..(3 + i % 7))
+        .map(|k| {
+            format!(
+                "item {i} paragraph {k} {}",
+                "word ".repeat(10 + (i * 7 + k * 3) % 60)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 fn chat(name: &str, n: usize) -> (PathBuf, App) {
-    let doc: String = (0..400).map(|i| format!("line {i} of the note {}\n\n", "text ".repeat(i % 30))).collect();
-    let root = repo(name, &[("docs/notes/2026-11-18-n.md", &format!("# N\n\n{doc}"))]);
+    let doc: String = (0..400)
+        .map(|i| format!("line {i} of the note {}\n\n", "text ".repeat(i % 30)))
+        .collect();
+    let root = repo(
+        name,
+        &[("docs/notes/2026-11-18-n.md", &format!("# N\n\n{doc}"))],
+    );
     let mut a = app(&root);
     a.agent_msg(agent::Msg::View(ViewMsg::Show));
     let k = info::key(&a);
-    (0..n).for_each(|i| a.transcript(transcript::Msg::Item { key: k.clone(), item: if i % 2 == 0 { Item::User(format!("question {i}")) } else { Item::Agent(long_text(i)) }, now: Instant::now() }));
+    (0..n).for_each(|i| {
+        a.transcript(transcript::Msg::Item {
+            key: k.clone(),
+            item: if i % 2 == 0 {
+                Item::User(format!("question {i}"))
+            } else {
+                Item::Agent(long_text(i))
+            },
+            now: Instant::now(),
+        })
+    });
     (root, a)
 }
 
@@ -70,9 +99,18 @@ fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
     let (root_b, mut b) = chat("driver-draw-fitted", 300);
     let start = clock::now();
     for app in [&mut a, &mut b] {
-        app.send_at(Msg::Resize { width: w, height: h }, start);
+        app.send_at(
+            Msg::Resize {
+                width: w,
+                height: h,
+            },
+            start,
+        );
     }
-    let _ = (loop_draw(&mut a, start, w, h), fitted_draw(&mut b, start, w, h));
+    let _ = (
+        loop_draw(&mut a, start, w, h),
+        fitted_draw(&mut b, start, w, h),
+    );
     // The user scrolls the transcript up, away from the end.
     for app in [&mut a, &mut b] {
         app.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 200 }));
@@ -81,17 +119,29 @@ fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
     let mut diffs = Vec::new();
     for step in 0..60u64 {
         let at = after(start, 100 + step * 120);
-        let event = || Event::Text { key: key.clone(), text: format!("streamed {step} {}\n\n", "more ".repeat(40)) };
+        let event = || Event::Text {
+            key: key.clone(),
+            text: format!("streamed {step} {}\n\n", "more ".repeat(40)),
+        };
         a.send_at(Msg::agent(event()), at);
         b.send_at(Msg::agent(event()), at);
         let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
         if sa != sb {
             let row = sa.iter().zip(&sb).position(|(x, y)| x != y).unwrap();
-            diffs.push(format!("step {step} row {row}:\n  loop  : {}\n  fitted: {}", sa[row].trim_end(), sb[row].trim_end()));
+            diffs.push(format!(
+                "step {step} row {row}:\n  loop  : {}\n  fitted: {}",
+                sa[row].trim_end(),
+                sb[row].trim_end()
+            ));
         }
     }
     let _ = (fs::remove_dir_all(&root_a), fs::remove_dir_all(&root_b));
-    assert!(diffs.is_empty(), "{} of 60 frames differ:\n{}", diffs.len(), diffs.iter().take(4).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        diffs.is_empty(),
+        "{} of 60 frames differ:\n{}",
+        diffs.len(),
+        diffs.iter().take(4).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
 
 // LAYOUT-3 (review W53X-9): a step of the core alone, here the open of a file with no message,
@@ -101,25 +151,46 @@ fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
 fn a_step_alone_gets_the_full_fit_before_the_draw() {
     let (w, h) = (140u16, 40u16);
     let open = |name: &str| {
-        let root = repo(name, &[("docs/notes/2026-11-18-n.md", "# N\n\nthe first note\n"), ("docs/b.md", "# B\n\nthe text of the other file\n")]);
+        let root = repo(
+            name,
+            &[
+                ("docs/notes/2026-11-18-n.md", "# N\n\nthe first note\n"),
+                ("docs/b.md", "# B\n\nthe text of the other file\n"),
+            ],
+        );
         // The head of the file shows the minute of its last change: the two copies get one time,
         // so two repositories written on both sides of a minute show the same frame.
         let changed = SystemTime::UNIX_EPOCH + Duration::from_secs(1_795_000_000);
-        fs::File::options().write(true).open(root.join("docs/b.md")).unwrap().set_modified(changed).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(root.join("docs/b.md"))
+            .unwrap()
+            .set_modified(changed)
+            .unwrap();
         let mut a = app(&root);
-        a.send(Msg::Resize { width: w, height: h });
+        a.send(Msg::Resize {
+            width: w,
+            height: h,
+        });
         (root, a)
     };
-    let ((root_a, mut a), (root_b, mut b)) = (open("driver-draw-alone"), open("driver-draw-alone-fitted"));
+    let ((root_a, mut a), (root_b, mut b)) =
+        (open("driver-draw-alone"), open("driver-draw-alone-fitted"));
     let start = clock::now();
-    let _ = (loop_draw(&mut a, start, w, h), fitted_draw(&mut b, start, w, h));
+    let _ = (
+        loop_draw(&mut a, start, w, h),
+        fitted_draw(&mut b, start, w, h),
+    );
     for (root, app) in [(&root_a, &mut a), (&root_b, &mut b)] {
         app.alone(|app, cmds| files::open_file(app, cmds, root.join("docs/b.md")));
     }
     let at = after(start, 100);
     let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
     let _ = (fs::remove_dir_all(&root_a), fs::remove_dir_all(&root_b));
-    assert!(sb.join("\n").contains("the text of the other file"), "the file opens: {sb:#?}");
+    assert!(
+        sb.join("\n").contains("the text of the other file"),
+        "the file opens: {sb:#?}"
+    );
     assert_eq!(sa, sb, "the frame after a step alone");
 }
 
@@ -139,16 +210,37 @@ enum Do {
 
 fn msg_of(a: &App, what: &Do, key: &str) -> Option<Msg> {
     Some(match what {
-        Do::Text(t) => Msg::agent(Event::Text { key: key.into(), text: (*t).into() }),
-        Do::Tool(id, state) => Msg::agent(Event::Tool { key: key.into(), id: (*id).into(), title: format!("run {id}"), kind: "execute".into(), state: *state, info: Default::default() }),
-        Do::TurnEnd => Msg::agent(Event::TurnEnd { key: key.into(), stop: "end_turn".into() }),
+        Do::Text(t) => Msg::agent(Event::Text {
+            key: key.into(),
+            text: (*t).into(),
+        }),
+        Do::Tool(id, state) => Msg::agent(Event::Tool {
+            key: key.into(),
+            id: (*id).into(),
+            title: format!("run {id}"),
+            kind: "execute".into(),
+            state: *state,
+            info: Default::default(),
+        }),
+        Do::TurnEnd => Msg::agent(Event::TurnEnd {
+            key: key.into(),
+            stop: "end_turn".into(),
+        }),
         Do::Act(pane, name) => {
-            let k = a.keys.keys_of(*pane, name).first().unwrap_or_else(|| panic!("no key for {name}")).first;
+            let k = a
+                .keys
+                .keys_of(*pane, name)
+                .first()
+                .unwrap_or_else(|| panic!("no key for {name}"))
+                .first;
             Msg::Key(KeyEvent::new(k.code, rekey::mods(k)))
         }
         Do::Char(c) => Msg::Key(KeyEvent::new(KeyCode::Char(*c), KeyModifiers::NONE)),
         Do::Code(c) => Msg::Key(KeyEvent::new(*c, KeyModifiers::NONE)),
-        Do::Resize(w, h) => Msg::Resize { width: *w, height: *h },
+        Do::Resize(w, h) => Msg::Resize {
+            width: *w,
+            height: *h,
+        },
         Do::Tick => Msg::Tick,
         Do::Frame => return None,
     })
@@ -162,9 +254,18 @@ fn play(name: &str, items: usize, script: &[Do]) -> Vec<String> {
     let (root_b, mut b) = chat(&format!("{name}-fitted"), items);
     let start = clock::now();
     for app in [&mut a, &mut b] {
-        app.send_at(Msg::Resize { width: w, height: h }, start);
+        app.send_at(
+            Msg::Resize {
+                width: w,
+                height: h,
+            },
+            start,
+        );
     }
-    let _ = (loop_draw(&mut a, start, w, h), fitted_draw(&mut b, start, w, h));
+    let _ = (
+        loop_draw(&mut a, start, w, h),
+        fitted_draw(&mut b, start, w, h),
+    );
     let key = info::key(&a);
     let mut diffs = Vec::new();
     for (step, what) in script.iter().enumerate() {
@@ -179,7 +280,11 @@ fn play(name: &str, items: usize, script: &[Do]) -> Vec<String> {
         let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
         if sa != sb {
             let row = sa.iter().zip(&sb).position(|(x, y)| x != y).unwrap();
-            diffs.push(format!("step {step} row {row}:\n  loop  : {}\n  fitted: {}", sa[row].trim_end(), sb[row].trim_end()));
+            diffs.push(format!(
+                "step {step} row {row}:\n  loop  : {}\n  fitted: {}",
+                sa[row].trim_end(),
+                sb[row].trim_end()
+            ));
         }
     }
     let _ = (fs::remove_dir_all(&root_a), fs::remove_dir_all(&root_b));
@@ -187,7 +292,12 @@ fn play(name: &str, items: usize, script: &[Do]) -> Vec<String> {
 }
 
 fn report(diffs: Vec<String>) {
-    assert!(diffs.is_empty(), "{} frames differ:\n{}", diffs.len(), diffs.iter().take(5).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        diffs.is_empty(),
+        "{} frames differ:\n{}",
+        diffs.len(),
+        diffs.iter().take(5).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
 
 const STREAM: &str = "streamed text with many words that wrap over the rows of the pane again and again and again\n\nand more\n\n";
@@ -196,12 +306,34 @@ const STREAM: &str = "streamed text with many words that wrap over the rows of t
 #[test]
 fn write_mode_under_a_stream() {
     use zendo::agent::ToolState::{Done, Running};
-    let mut s = vec![Do::Act(Pane::Read, "bottom"), Do::Text(STREAM), Do::Act(Pane::Read, "write")];
+    let mut s = vec![
+        Do::Act(Pane::Read, "bottom"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Read, "write"),
+    ];
     for c in "hello world ".chars() {
         s.extend([Do::Char(c), Do::Text(STREAM)]);
     }
-    s.extend([Do::Tool("t1", Running), Do::Frame, Do::Frame, Do::Code(KeyCode::Enter), Do::Text(STREAM), Do::Tool("t1", Done), Do::Frame]);
-    s.extend([Do::Act(Pane::Write, "page_up"), Do::Text(STREAM), Do::Act(Pane::Write, "page_up"), Do::Text(STREAM), Do::Frame, Do::Act(Pane::Write, "done"), Do::Text(STREAM), Do::TurnEnd, Do::Frame]);
+    s.extend([
+        Do::Tool("t1", Running),
+        Do::Frame,
+        Do::Frame,
+        Do::Code(KeyCode::Enter),
+        Do::Text(STREAM),
+        Do::Tool("t1", Done),
+        Do::Frame,
+    ]);
+    s.extend([
+        Do::Act(Pane::Write, "page_up"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Write, "page_up"),
+        Do::Text(STREAM),
+        Do::Frame,
+        Do::Act(Pane::Write, "done"),
+        Do::Text(STREAM),
+        Do::TurnEnd,
+        Do::Frame,
+    ]);
     report(play("driver-draw-write", 120, &s));
 }
 
@@ -210,9 +342,21 @@ fn write_mode_under_a_stream() {
 fn read_moves_under_a_stream() {
     let mut s = vec![];
     for _ in 0..12 {
-        s.extend([Do::Text(STREAM), Do::Act(Pane::Read, "page_down"), Do::Text(STREAM), Do::Frame]);
+        s.extend([
+            Do::Text(STREAM),
+            Do::Act(Pane::Read, "page_down"),
+            Do::Text(STREAM),
+            Do::Frame,
+        ]);
     }
-    s.extend([Do::Act(Pane::Global, "wider"), Do::Text(STREAM), Do::Act(Pane::Read, "bottom"), Do::Text(STREAM), Do::Act(Pane::Read, "top"), Do::Text(STREAM)]);
+    s.extend([
+        Do::Act(Pane::Global, "wider"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Read, "bottom"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Read, "top"),
+        Do::Text(STREAM),
+    ]);
     report(play("driver-draw-read", 120, &s));
 }
 
@@ -220,9 +364,30 @@ fn read_moves_under_a_stream() {
 #[test]
 fn a_resize_and_a_theme_under_a_stream() {
     let s = vec![
-        Do::Text(STREAM), Do::Resize(100, 30), Do::Text(STREAM), Do::Frame, Do::Resize(160, 50), Do::Text(STREAM), Do::Act(Pane::Read, "theme"), Do::Text(STREAM),
-        Do::Act(Pane::Theme, "down"), Do::Text(STREAM), Do::Frame, Do::Act(Pane::Theme, "keep"), Do::Text(STREAM), Do::Frame, Do::Act(Pane::Global, "toggle_tree"), Do::Text(STREAM), Do::Frame,
-        Do::Act(Pane::Global, "wider"), Do::Text(STREAM), Do::Act(Pane::Global, "narrower"), Do::Text(STREAM), Do::Resize(80, 24), Do::Text(STREAM), Do::Frame,
+        Do::Text(STREAM),
+        Do::Resize(100, 30),
+        Do::Text(STREAM),
+        Do::Frame,
+        Do::Resize(160, 50),
+        Do::Text(STREAM),
+        Do::Act(Pane::Read, "theme"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Theme, "down"),
+        Do::Text(STREAM),
+        Do::Frame,
+        Do::Act(Pane::Theme, "keep"),
+        Do::Text(STREAM),
+        Do::Frame,
+        Do::Act(Pane::Global, "toggle_tree"),
+        Do::Text(STREAM),
+        Do::Frame,
+        Do::Act(Pane::Global, "wider"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Global, "narrower"),
+        Do::Text(STREAM),
+        Do::Resize(80, 24),
+        Do::Text(STREAM),
+        Do::Frame,
     ];
     report(play("driver-draw-resize", 200, &s));
 }
@@ -230,11 +395,30 @@ fn a_resize_and_a_theme_under_a_stream() {
 // MSG-8, LAYOUT-3: a float over the pane, with a resize.
 #[test]
 fn the_float_under_a_stream() {
-    let mut s = vec![Do::Text(STREAM), Do::Act(Pane::Global, "new_note"), Do::Text(STREAM)];
+    let mut s = vec![
+        Do::Text(STREAM),
+        Do::Act(Pane::Global, "new_note"),
+        Do::Text(STREAM),
+    ];
     for c in "a float note\n\nwith text ".chars() {
-        s.extend([if c == '\n' { Do::Code(KeyCode::Enter) } else { Do::Char(c) }, Do::Text(STREAM)]);
+        s.extend([
+            if c == '\n' {
+                Do::Code(KeyCode::Enter)
+            } else {
+                Do::Char(c)
+            },
+            Do::Text(STREAM),
+        ]);
     }
-    s.extend([Do::Frame, Do::Resize(110, 32), Do::Text(STREAM), Do::Frame, Do::Tick, Do::Text(STREAM), Do::Frame]);
+    s.extend([
+        Do::Frame,
+        Do::Resize(110, 32),
+        Do::Text(STREAM),
+        Do::Frame,
+        Do::Tick,
+        Do::Text(STREAM),
+        Do::Frame,
+    ]);
     report(play("driver-draw-float", 80, &s));
 }
 
@@ -242,11 +426,36 @@ fn the_float_under_a_stream() {
 #[test]
 fn the_transcript_keys_under_a_stream() {
     use zendo::agent::ToolState::{Done, Running};
-    let mut s = vec![Do::Act(Pane::Global, "next_pane"), Do::Text(STREAM), Do::Code(KeyCode::Tab), Do::Text(STREAM)];
+    let mut s = vec![
+        Do::Act(Pane::Global, "next_pane"),
+        Do::Text(STREAM),
+        Do::Code(KeyCode::Tab),
+        Do::Text(STREAM),
+    ];
     for _ in 0..6 {
-        s.extend([Do::Act(Pane::Transcript, "page_up"), Do::Text(STREAM), Do::Frame, Do::Tool("t2", Running), Do::Frame]);
+        s.extend([
+            Do::Act(Pane::Transcript, "page_up"),
+            Do::Text(STREAM),
+            Do::Frame,
+            Do::Tool("t2", Running),
+            Do::Frame,
+        ]);
     }
-    s.extend([Do::Act(Pane::Transcript, "select"), Do::Act(Pane::Transcript, "select_up"), Do::Text(STREAM), Do::Act(Pane::Transcript, "top"), Do::Text(STREAM), Do::Frame, Do::Act(Pane::Transcript, "bottom"), Do::Text(STREAM), Do::Act(Pane::Transcript, "input"), Do::Text(STREAM), Do::Tool("t2", Done), Do::TurnEnd, Do::Frame]);
+    s.extend([
+        Do::Act(Pane::Transcript, "select"),
+        Do::Act(Pane::Transcript, "select_up"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Transcript, "top"),
+        Do::Text(STREAM),
+        Do::Frame,
+        Do::Act(Pane::Transcript, "bottom"),
+        Do::Text(STREAM),
+        Do::Act(Pane::Transcript, "input"),
+        Do::Text(STREAM),
+        Do::Tool("t2", Done),
+        Do::TurnEnd,
+        Do::Frame,
+    ]);
     report(play("driver-draw-keys", 300, &s));
 }
 
@@ -257,10 +466,20 @@ fn the_transcript_keys_under_a_stream() {
 fn single_rows_and_bursts_under_a_stream() {
     let mut s = vec![Do::Text("\n\nthe answer starts")];
     for _ in 0..8 {
-        s.extend([Do::Text("\none more row"), Do::Text("\none more row"), Do::Frame]);
+        s.extend([
+            Do::Text("\none more row"),
+            Do::Text("\none more row"),
+            Do::Frame,
+        ]);
     }
     for _ in 0..4 {
-        s.extend([Do::Text(STREAM), Do::Tick, Do::Text("\none more row"), Do::Tick, Do::Frame]);
+        s.extend([
+            Do::Text(STREAM),
+            Do::Tick,
+            Do::Text("\none more row"),
+            Do::Tick,
+            Do::Frame,
+        ]);
     }
     s.extend([Do::TurnEnd, Do::Tick, Do::Frame]);
     report(play("driver-draw-single-rows", 60, &s));

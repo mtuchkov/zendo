@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/tree_worktrees/tree_open.rs
-tests/tree_worktrees/watch_limit.rs
-tests/tree_worktrees/work.rs
-tests/tree_worktrees/worktree_submodules.rs
-tests/ui_panes/driver_draw.rs
-tests/ui_panes/fonts_tip.rs
-tests/ui_panes/help_keys.rs
-tests/ui_panes/interactivity.rs
-tests/ui_panes/key_change.rs
-tests/ui_panes/keymap_cli.rs
 tests/ui_panes/layout.rs
 tests/ui_panes/lofi.rs
 tests/ui_panes/pane_drag.rs

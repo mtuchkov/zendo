@@ -4,12 +4,12 @@
 use crate::common;
 use common::{draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use std::path::{Path, PathBuf};
-use zendo::core::app::{CHAT_KEY, Item, Mode};
-use zendo::runtime::Driver as App;
 use std::fs;
-use zendo::runtime;
+use std::path::{Path, PathBuf};
 use zendo::core::app;
+use zendo::core::app::{CHAT_KEY, Item, Mode};
+use zendo::runtime;
+use zendo::runtime::Driver as App;
 
 /// A font folder with the Regular style of the fonts `with`.
 fn fonts(root: &Path, with: &[&str]) -> Vec<PathBuf> {
@@ -21,7 +21,16 @@ fn fonts(root: &Path, with: &[&str]) -> Vec<PathBuf> {
     vec![d]
 }
 
-const ALL: [&str; 8] = ["JetBrainsMono", "AtkinsonHyperlegibleMono", "IBMPlexMono", "Iosevka", "IosevkaTerm", "FiraCode", "CascadiaCode", "iAWriterMonoS"];
+const ALL: [&str; 8] = [
+    "JetBrainsMono",
+    "AtkinsonHyperlegibleMono",
+    "IBMPlexMono",
+    "Iosevka",
+    "IosevkaTerm",
+    "FiraCode",
+    "CascadiaCode",
+    "iAWriterMonoS",
+];
 
 /// The app on a repository with a note, the font folder of the test, and the recipe file of the
 /// test for the terminal `test-term`.
@@ -33,10 +42,31 @@ fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
 fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
     // The machine of the test: its font folders, its recipes and its terminal, as a start finds them.
-    let machine = app::Machine { fonts: (fonts(&root, with), root.join("terminal-fonts.toml"), "test-term".into()), ..runtime::machine() };
-    let a = App::on_machine(app::Config { offline, ..common::config(&root) }, machine).unwrap();
+    let machine = app::Machine {
+        fonts: (
+            fonts(&root, with),
+            root.join("terminal-fonts.toml"),
+            "test-term".into(),
+        ),
+        ..runtime::machine()
+    };
+    let a = App::on_machine(
+        app::Config {
+            offline,
+            ..common::config(&root)
+        },
+        machine,
+    )
+    .unwrap();
     if let Some(r) = recipe {
-        fs::write(root.join("terminal-fonts.toml"), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
+        fs::write(
+            root.join("terminal-fonts.toml"),
+            format!(
+                "[test-term]\n{}\n",
+                r.replace("$ROOT", &root.display().to_string())
+            ),
+        )
+        .unwrap();
     }
     (root, a)
 }
@@ -51,18 +81,39 @@ fn picker(a: &mut App) -> String {
 }
 
 fn users(a: &App) -> usize {
-    a.agent.threads().get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())
+    a.agent.threads().get(CHAT_KEY).map_or(0, |t| {
+        t.items
+            .iter()
+            .filter(|i| matches!(i, Item::User(_)))
+            .count()
+    })
 }
 
 /// The cell of the text on the screen.
 fn at(a: &mut App, text: &str) -> (u16, u16) {
     let rows = draw(a, 160, 40);
-    rows.iter().enumerate().find_map(|(y, r)| r.find(text).map(|i| (r[..i].chars().count() as u16 + 1, y as u16))).unwrap_or_else(|| panic!("{text}: {rows:#?}"))
+    rows.iter()
+        .enumerate()
+        .find_map(|(y, r)| {
+            r.find(text)
+                .map(|i| (r[..i].chars().count() as u16 + 1, y as u16))
+        })
+        .unwrap_or_else(|| panic!("{text}: {rows:#?}"))
 }
 
 fn click(a: &mut App, (column, row): (u16, u16)) {
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
 }
 
 // FONT-34, FONT-35, FONT-36: the font list with the fonts on the machine; `f`, `j` and enter set
@@ -75,16 +126,34 @@ fn the_font_list_sets_the_font_by_the_recipe() {
     assert!(s.contains("Font  [ choose ▾ ]"), "{s}");
     key(&mut a, KeyCode::Char('f'));
     let s = draw(&mut a, 160, 40).join("\n");
-    assert!(s.contains("JetBrains Mono") && s.contains("Iosevka Term") && !s.contains("Fira Code"), "only the fonts on the machine: {s}");
+    assert!(
+        s.contains("JetBrains Mono") && s.contains("Iosevka Term") && !s.contains("Fira Code"),
+        "only the fonts on the machine: {s}"
+    );
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Enter);
-    assert_eq!(fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
+    assert_eq!(
+        fs::read_to_string(root.join("term.conf")).unwrap(),
+        "theme = dark\nfont = Iosevka Term\n"
+    );
     assert!(a.picker.open(), "the picker stays open");
-    assert!(draw(&mut a, 160, 40).join("\n").contains("Font  [ Iosevka Term ▾ ]"));
-    assert!(fs::read_to_string(root.join("terminal-fonts.toml")).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
+    assert!(
+        draw(&mut a, 160, 40)
+            .join("\n")
+            .contains("Font  [ Iosevka Term ▾ ]")
+    );
+    assert!(
+        fs::read_to_string(root.join("terminal-fonts.toml"))
+            .unwrap()
+            .contains("font = \"Iosevka Term\""),
+        "the recipe keeps the font"
+    );
     assert_eq!(users(&a), 0, "no request to the agent");
     key(&mut a, KeyCode::Esc);
-    assert!(picker(&mut a).contains("Font  [ Iosevka Term ▾ ]"), "the font that zendo set last");
+    assert!(
+        picker(&mut a).contains("Font  [ Iosevka Term ▾ ]"),
+        "the font that zendo set last"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -98,7 +167,10 @@ fn a_click_opens_the_font_list_and_sets_a_font() {
     click(&mut a, list);
     let font = at(&mut a, "Cascadia Code");
     click(&mut a, font);
-    assert_eq!(fs::read_to_string(root.join("term.conf")).unwrap(), "font = Cascadia Code\n");
+    assert_eq!(
+        fs::read_to_string(root.join("term.conf")).unwrap(),
+        "font = Cascadia Code\n"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -107,9 +179,15 @@ fn a_click_opens_the_font_list_and_sets_a_font() {
 fn the_picker_shows_the_tip_without_a_recipe() {
     let (root, mut a) = app_of("fonts-tip", &ALL, None, true);
     let s = picker(&mut a);
-    assert!(s.contains("zendo setup fonts") && !s.contains("Font  ["), "{s}");
+    assert!(
+        s.contains("zendo setup fonts") && !s.contains("Font  ["),
+        "{s}"
+    );
     key(&mut a, KeyCode::Char('f'));
-    assert!(!draw(&mut a, 160, 40).join("\n").contains("JetBrains Mono"), "no list to open");
+    assert!(
+        !draw(&mut a, 160, 40).join("\n").contains("JetBrains Mono"),
+        "no list to open"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -123,7 +201,10 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
     key(&mut a, KeyCode::Char('f'));
     key(&mut a, KeyCode::Enter);
     let flash = a.status.view().said.unwrap_or_default();
-    assert!(flash.contains("term.conf") && flash.contains("zendo doctor --fix --agent"), "{flash}");
+    assert!(
+        flash.contains("term.conf") && flash.contains("zendo doctor --fix --agent"),
+        "{flash}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -135,7 +216,13 @@ fn zendo_works_without_the_fonts() {
     let note = draw(&mut a, 160, 40).join("\n");
     assert!(note.contains("one"), "{note}");
     let s = picker(&mut a);
-    assert!(["Ink", "Daylight", "Moss", "Mono"].iter().all(|t| s.contains(t)) && s.contains("zendo setup fonts"), "{s}");
+    assert!(
+        ["Ink", "Daylight", "Moss", "Mono"]
+            .iter()
+            .all(|t| s.contains(t))
+            && s.contains("zendo setup fonts"),
+        "{s}"
+    );
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.writer().mode(), Mode::Read);
     let _ = fs::remove_dir_all(&root);
