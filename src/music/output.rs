@@ -4,18 +4,18 @@
 
 use super::Control;
 use super::synth::Synth;
-use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::env;
-use std::thread::Builder;
-#[cfg(any(not(target_os = "macos"), target_os = "macos"))]
-use std::thread;
-#[cfg(not(target_os = "macos"))]
-use std::process::{Child, ChildStdin};
 #[cfg(target_os = "macos")]
 use std::mem;
+#[cfg(not(target_os = "macos"))]
+use std::process::{Child, ChildStdin};
+use std::sync::Arc;
+#[cfg(any(not(target_os = "macos"), target_os = "macos"))]
+use std::thread;
+use std::thread::Builder;
 #[cfg(target_os = "macos")]
 use std::time::Instant;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// How often the output thread looks at the commands while it does not play.
 const POLL: Duration = Duration::from_millis(50);
@@ -31,7 +31,9 @@ fn ssh() -> bool {
 
 /// A seed that differs at each start, so the music differs too.
 fn seed() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(7, |d| d.as_nanos() as u64)
 }
 
 /// The output that the music would use, without playing: for `zendo doctor` (ADR 0006).
@@ -45,14 +47,21 @@ pub(super) fn probe() -> Result<String, String> {
 #[cfg(target_os = "macos")]
 fn probe_system() -> Result<String, String> {
     use cpal::traits::HostTrait;
-    cpal::default_host().default_output_device().map(|_| "CoreAudio".to_string()).ok_or_else(|| "no audio output".to_string())
+    cpal::default_host()
+        .default_output_device()
+        .map(|_| "CoreAudio".to_string())
+        .ok_or_else(|| "no audio output".to_string())
 }
 
 #[cfg(not(target_os = "macos"))]
 fn probe_system() -> Result<String, String> {
     let path = env::var_os("PATH").unwrap_or_default();
     let found = |p: &&(&str, &[&str])| env::split_paths(&path).any(|d| d.join(p.0).is_file());
-    PLAYERS.iter().find(found).map(|p| p.0.to_string()).ok_or_else(|| "no audio player: paplay, aplay or pw-cat".into())
+    PLAYERS
+        .iter()
+        .find(found)
+        .map(|p| p.0.to_string())
+        .ok_or_else(|| "no audio player: paplay, aplay or pw-cat".into())
 }
 
 /// Open the output on a thread of its own, without waiting for it: the thread reports to `control`
@@ -62,7 +71,11 @@ pub(super) fn start(control: Arc<Control>) {
         return control.report(false);
     }
     let thread = control.clone();
-    if Builder::new().name("zendo-music".into()).spawn(move || run(thread)).is_err() {
+    if Builder::new()
+        .name("zendo-music".into())
+        .spawn(move || run(thread))
+        .is_err()
+    {
         control.report(false);
     }
 }
@@ -94,10 +107,15 @@ fn run(control: Arc<Control>) {
 #[cfg(target_os = "macos")]
 fn open_stream(control: Arc<Control>) -> Result<cpal::Stream, String> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    let device = cpal::default_host().default_output_device().ok_or("no audio output")?;
+    let device = cpal::default_host()
+        .default_output_device()
+        .ok_or("no audio output")?;
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     if supported.sample_format() != cpal::SampleFormat::F32 {
-        return Err(format!("the audio output takes {}, not f32", supported.sample_format()));
+        return Err(format!(
+            "the audio output takes {}, not f32",
+            supported.sample_format()
+        ));
     }
     let config = supported.config();
     let channels = config.channels as usize;
@@ -109,11 +127,16 @@ fn open_stream(control: Arc<Control>) -> Result<cpal::Stream, String> {
         fill(&mut synth, &mut stereo, out, channels);
     };
     let error = move |e: cpal::Error| {
-        if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::HostUnavailable) {
+        if matches!(
+            e.kind(),
+            cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::HostUnavailable
+        ) {
             lost.report(false);
         }
     };
-    let stream = device.build_output_stream(config, data, error, None).map_err(|e| e.to_string())?;
+    let stream = device
+        .build_output_stream(config, data, error, None)
+        .map_err(|e| e.to_string())?;
     stream.play().map_err(|e| e.to_string())?;
     Ok(stream)
 }
@@ -146,16 +169,51 @@ const RATE: u32 = 48_000;
 /// comes first: it plays through PipeWire too.
 #[cfg(not(target_os = "macos"))]
 const PLAYERS: [(&str, &[&str]); 3] = [
-    ("paplay", &["--raw", "--format=s16le", "--rate=48000", "--channels=2", "--latency-msec=100"]),
-    ("aplay", &["-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-B", "100000"]),
-    ("pw-cat", &["--playback", "--raw", "--format", "s16", "--rate", "48000", "--channels", "2", "--latency", "100ms", "-"]),
+    (
+        "paplay",
+        &[
+            "--raw",
+            "--format=s16le",
+            "--rate=48000",
+            "--channels=2",
+            "--latency-msec=100",
+        ],
+    ),
+    (
+        "aplay",
+        &[
+            "-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-B", "100000",
+        ],
+    ),
+    (
+        "pw-cat",
+        &[
+            "--playback",
+            "--raw",
+            "--format",
+            "s16",
+            "--rate",
+            "48000",
+            "--channels",
+            "2",
+            "--latency",
+            "100ms",
+            "-",
+        ],
+    ),
 ];
 
 /// Start a player; None when it does not start, or ends at once, as without a sound server.
 #[cfg(not(target_os = "macos"))]
 fn player((program, args): &(&str, &[&str])) -> Option<Child> {
     use std::process::{Command, Stdio};
-    let mut child = Command::new(program).args(*args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;
+    let mut child = Command::new(program)
+        .args(*args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
     thread::sleep(Duration::from_millis(150));
     match child.try_wait() {
         Ok(None) => Some(child),
@@ -165,7 +223,9 @@ fn player((program, args): &(&str, &[&str])) -> Option<Child> {
 
 #[cfg(not(target_os = "macos"))]
 fn run(control: Arc<Control>) {
-    let Some(mut child) = PLAYERS.iter().find_map(player) else { return control.report(false) };
+    let Some(mut child) = PLAYERS.iter().find_map(player) else {
+        return control.report(false);
+    };
     if let Some(pipe) = child.stdin.take() {
         control.report(true);
         feed(&control, pipe);
@@ -182,7 +242,8 @@ fn run(control: Arc<Control>) {
 fn feed(control: &Control, mut pipe: ChildStdin) {
     use std::io::Write;
     let mut synth = Synth::new(RATE, seed());
-    let (mut chimes, mut stereo, mut block) = (control.chimes(), vec![0.0f32; 2048], vec![0.0f32; 2048]);
+    let (mut chimes, mut stereo, mut block) =
+        (control.chimes(), vec![0.0f32; 2048], vec![0.0f32; 2048]);
     let mut bytes = Vec::with_capacity(4096);
     loop {
         super::follow(control, &mut synth, &mut chimes);
@@ -192,7 +253,11 @@ fn feed(control: &Control, mut pipe: ChildStdin) {
         }
         fill(&mut synth, &mut stereo, &mut block, 2);
         bytes.clear();
-        bytes.extend(block.iter().flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()));
+        bytes.extend(
+            block
+                .iter()
+                .flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()),
+        );
         if pipe.write_all(&bytes).is_err() {
             return;
         }

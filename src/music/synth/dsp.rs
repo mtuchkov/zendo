@@ -73,7 +73,10 @@ pub(crate) struct Osc {
 
 impl Osc {
     pub(crate) fn new(freq: f32, rate: f32) -> Self {
-        Osc { phase: 0.0, inc: (freq / rate).min(0.5) }
+        Osc {
+            phase: 0.0,
+            inc: (freq / rate).min(0.5),
+        }
     }
 
     pub(crate) fn set(&mut self, freq: f32, rate: f32) {
@@ -115,7 +118,14 @@ pub(crate) struct Env {
 impl Env {
     /// Wait `wait` samples, then follow `ramps` from [`FLOOR`].
     pub(crate) fn start(&mut self, wait: u32, ramps: [(f32, u32); 3]) {
-        *self = Env { value: FLOOR, mult: 1.0, left: 0, wait, next: 0, ramps };
+        *self = Env {
+            value: FLOOR,
+            mult: 1.0,
+            left: 0,
+            wait,
+            next: 0,
+            ramps,
+        };
     }
 
     /// A hit: the level `peak` at once, then a ramp down to [`FLOOR`] in `decay` samples.
@@ -199,7 +209,11 @@ impl Svf {
         let v2 = self.s2 + self.a2 * self.s1 + self.a3 * v3;
         self.s1 = 2.0 * v1 - self.s1;
         self.s2 = 2.0 * v2 - self.s2;
-        Bands { low: v2, band: self.k * v1, high: x - self.k * v1 - v2 }
+        Bands {
+            low: v2,
+            band: self.k * v1,
+            high: x - self.k * v1 - v2,
+        }
     }
 
     /// Forget the past samples.
@@ -226,7 +240,10 @@ impl<V: Voice, const N: usize> Pool<V, N> {
 
     /// Start a note on a free voice, or on the quietest one.
     pub(crate) fn play(&mut self, start: impl FnOnce(&mut V)) {
-        let quietest = self.0.iter_mut().reduce(|a, b| if b.busy() < a.busy() { b } else { a });
+        let quietest = self
+            .0
+            .iter_mut()
+            .reduce(|a, b| if b.busy() < a.busy() { b } else { a });
         if let Some(v) = quietest {
             start(v);
         }

@@ -23,14 +23,21 @@ struct Line {
 impl Line {
     fn new(ms: f32, rate: f32) -> Self {
         let len = ((ms * rate / 1000.0) as usize).max(1);
-        Line { buf: vec![0.0; len], pos: 0 }
+        Line {
+            buf: vec![0.0; len],
+            pos: 0,
+        }
     }
 
     /// The oldest sample out, `x` in.
     fn swap(&mut self, x: impl FnOnce(f32) -> f32) -> f32 {
         let out = self.buf[self.pos];
         self.buf[self.pos] = x(out);
-        self.pos = if self.pos + 1 == self.buf.len() { 0 } else { self.pos + 1 };
+        self.pos = if self.pos + 1 == self.buf.len() {
+            0
+        } else {
+            self.pos + 1
+        };
         out
     }
 
@@ -65,7 +72,11 @@ impl Channel {
     fn new(rate: f32, spread: f32) -> Self {
         let comb = |ms: f32| {
             let ms = ms + spread;
-            Comb { line: Line::new(ms, rate), feedback: 10f32.powf(-3.0 * ms / 1000.0 / DECAY), store: 0.0 }
+            Comb {
+                line: Line::new(ms, rate),
+                feedback: 10f32.powf(-3.0 * ms / 1000.0 / DECAY),
+                store: 0.0,
+            }
         };
         Channel {
             combs: COMBS.map(comb),
@@ -75,12 +86,17 @@ impl Channel {
 
     fn tick(&mut self, x: f32) -> f32 {
         let wet: f32 = self.combs.iter_mut().map(|c| c.tick(x)).sum();
-        self.allpasses.iter_mut().fold(wet, |y, line| line.swap(|b| y + 0.5 * b) - y)
+        self.allpasses
+            .iter_mut()
+            .fold(wet, |y, line| line.swap(|b| y + 0.5 * b) - y)
     }
 
     /// The power gain of the combs for white noise, without the damping.
     fn power(&self) -> f32 {
-        self.combs.iter().map(|c| 1.0 / (1.0 - c.feedback * c.feedback)).sum()
+        self.combs
+            .iter()
+            .map(|c| 1.0 / (1.0 - c.feedback * c.feedback))
+            .sum()
     }
 
     fn clear(&mut self) {
@@ -103,7 +119,11 @@ impl Room {
     pub(crate) fn new(rate: f32) -> Self {
         let left = Channel::new(rate, 0.0);
         let gain = (POWER / left.power()).sqrt();
-        Room { left, right: Channel::new(rate, SPREAD), gain }
+        Room {
+            left,
+            right: Channel::new(rate, SPREAD),
+            gain,
+        }
     }
 
     pub(crate) fn tick(&mut self, send: f32) -> (f32, f32) {

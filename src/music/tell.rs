@@ -16,7 +16,10 @@ pub(super) struct Teller {
 
 impl Teller {
     pub(super) fn new(tell: Tell) -> Arc<Teller> {
-        Arc::new(Teller { tell, told: Mutex::new((0, false)) })
+        Arc::new(Teller {
+            tell,
+            told: Mutex::new((0, false)),
+        })
     }
 
     /// A new start, with its number: the model takes its output as closed until it opens.

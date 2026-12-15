@@ -25,7 +25,10 @@ fn renders_without_gaps(rate: u32) {
     let mut synth = Synth::new(rate, 7);
     synth.set_playing(true);
     let out = seconds(&mut synth, rate, 8.0 * 60.0);
-    assert!(out.iter().all(|x| x.is_finite()), "a sample is NaN or infinite");
+    assert!(
+        out.iter().all(|x| x.is_finite()),
+        "a sample is NaN or infinite"
+    );
     let loud = out.iter().filter(|x| x.abs() >= 0.99).count();
     assert_eq!(loud, 0, "{loud} samples clip");
     let quiet: Vec<(usize, f32)> = out
@@ -58,13 +61,20 @@ fn lofi_chime_in_the_key() {
     let mut synth = Synth::new(RATE, 11);
     synth.set_playing(true);
     seconds(&mut synth, RATE, 0.5);
-    assert_eq!(synth.chord(), [53, 57, 60, 64, 67], "the first bar is Fmaj9");
+    assert_eq!(
+        synth.chord(),
+        [53, 57, 60, 64, 67],
+        "the first bar is Fmaj9"
+    );
     assert_eq!(synth.last_chime(), None);
     synth.chime();
     seconds(&mut synth, RATE, 0.5);
     let note = synth.last_chime().expect("the chime sounded");
     let classes: Vec<u8> = synth.chord().iter().map(|n| n % 12).collect();
-    assert!(classes.contains(&(note % 12)), "chime {note} is not in {classes:?}");
+    assert!(
+        classes.contains(&(note % 12)),
+        "chime {note} is not in {classes:?}"
+    );
 }
 
 // LOFI-13: a chime asked at the end of a bar still sounds, on the next eighth note, in the new bar.
@@ -78,7 +88,10 @@ fn a_chime_at_the_end_of_a_bar_sounds() {
     seconds(&mut synth, RATE, 0.1);
     let note = synth.last_chime().expect("the chime sounded");
     assert_eq!(synth.chord(), [52, 55, 59, 62, 66], "the second bar is Em9");
-    assert!([71, 78].contains(&note), "chime {note} is not the fifth or the ninth of Em9");
+    assert!(
+        [71, 78].contains(&note),
+        "chime {note} is not the fifth or the ninth of Em9"
+    );
 }
 
 // LOFI-8: the synth starts silent and fades out to silence when the music stops.
@@ -130,7 +143,10 @@ fn the_synth_works_at_any_rate() {
         synth.set_playing(true);
         let mut out = vec![0.0; 2 * rate as usize];
         out.chunks_mut(202).for_each(|c| synth.render(c));
-        assert!(out.iter().all(|x| x.is_finite() && x.abs() < 0.99), "rate {rate}");
+        assert!(
+            out.iter().all(|x| x.is_finite() && x.abs() < 0.99),
+            "rate {rate}"
+        );
         assert!(rms(&out) > 0.01, "rate {rate}");
     }
 }

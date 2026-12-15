@@ -9,7 +9,7 @@ mod master;
 mod piano;
 mod room;
 
-use band::{chime_note, chord_of, Band, Beat, STEP};
+use band::{Band, Beat, STEP, chime_note, chord_of};
 use dsp::Rng;
 use master::Master;
 
@@ -27,7 +27,12 @@ struct Clock {
 
 impl Clock {
     fn new(rate: f32) -> Self {
-        Clock { step: f64::from(rate) * f64::from(STEP), until: 0.0, played: 0, elapsed: 0 }
+        Clock {
+            step: f64::from(rate) * f64::from(STEP),
+            until: 0.0,
+            played: 0,
+            elapsed: 0,
+        }
     }
 
     /// The sixteenth that starts at this sample, if one does.
@@ -41,7 +46,11 @@ impl Clock {
         self.until += self.step;
         let n = self.played;
         self.played += 1;
-        Some(Beat { bar: n / 16, step: (n % 16) as u8, time })
+        Some(Beat {
+            bar: n / 16,
+            step: (n % 16) as u8,
+            time,
+        })
     }
 
     /// The bar of the last sixteenth played.
@@ -82,7 +91,11 @@ impl Synth {
     pub fn render(&mut self, out: &mut [f32]) {
         let (frames, rest) = out.as_chunks_mut::<2>();
         for frame in frames {
-            let (l, r) = if self.silent() { (0.0, 0.0) } else { self.frame() };
+            let (l, r) = if self.silent() {
+                (0.0, 0.0)
+            } else {
+                self.frame()
+            };
             *frame = [l, r];
         }
         rest.fill(0.0);

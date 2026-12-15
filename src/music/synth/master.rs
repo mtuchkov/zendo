@@ -1,7 +1,7 @@
 //! The master of the synth (ADR 0006): the level 0.6 with the fade in and out, then a 4,200 Hz
 //! low-pass and a compressor (−20 dB, ratio 3), as the first implementation.
 
-use super::dsp::{Svf, Q_SOFT};
+use super::dsp::{Q_SOFT, Svf};
 
 const LEVEL: f32 = 0.6;
 /// The time constants of the fade in and of the fade out, in seconds.
@@ -30,7 +30,11 @@ fn reduction(db: f32) -> f32 {
 
 /// A sample in -1..=1, and never NaN.
 fn safe(x: f32) -> f32 {
-    if x.is_finite() { x.clamp(-1.0, 1.0) } else { 0.0 }
+    if x.is_finite() {
+        x.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    }
 }
 
 fn gain_of(db: f32) -> f32 {
@@ -49,12 +53,21 @@ impl Compressor {
         let coef = |secs: f32| 1.0 - (-1.0 / (secs * rate)).exp();
         // Web Audio: the makeup is the gain at 0 dB, inverted, to the power 0.6.
         let makeup = gain_of(0.6 * reduction(0.0));
-        Compressor { level: 0.0, attack: coef(0.003), release: coef(0.25), makeup }
+        Compressor {
+            level: 0.0,
+            attack: coef(0.003),
+            release: coef(0.25),
+            makeup,
+        }
     }
 
     fn tick(&mut self, l: f32, r: f32) -> (f32, f32) {
         let peak = l.abs().max(r.abs());
-        let coef = if peak > self.level { self.attack } else { self.release };
+        let coef = if peak > self.level {
+            self.attack
+        } else {
+            self.release
+        };
         self.level += (peak - self.level) * coef;
         let db = 20.0 * (self.level + 1e-9).log10();
         let g = self.makeup * gain_of(-reduction(db));
@@ -101,12 +114,19 @@ impl Master {
 
     /// Forget the past samples before the music plays again.
     pub(crate) fn clear(&mut self) {
-        *self = Master { target: self.target, ..Master::new(self.rate) };
+        *self = Master {
+            target: self.target,
+            ..Master::new(self.rate)
+        };
     }
 
     /// One stereo sample of the mix through the master, each in -1..=1.
     pub(crate) fn tick(&mut self, l: f32, r: f32) -> (f32, f32) {
-        let coef = if self.target > self.fade { self.fade_in } else { self.fade_out };
+        let coef = if self.target > self.fade {
+            self.fade_in
+        } else {
+            self.fade_out
+        };
         self.fade += (self.target - self.fade) * coef;
         if self.target == 0.0 && self.fade < GONE {
             self.fade = 0.0;
