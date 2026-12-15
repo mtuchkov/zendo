@@ -485,17 +485,23 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 }
 
 /// The looks at the disk of the record: of the subscriptions and of the `LookAtDisk` commands of
-/// the core, each once. A fact goes to the core only when it is new (SUB-3, TICKET-1): a
-/// subscription to the look that a `LookAtDisk` asked for, as the first full step of the start
-/// asks, tells its fact once, whichever of the two looks first.
+/// the core, each once. A fact goes to the core only when it is new and not older (SUB-3,
+/// TICKET-1): a subscription to the look that a `LookAtDisk` asked for, as the first full step of
+/// the start asks, tells its fact once, whichever of the two looks first.
 ///
-/// The count assumes that two looks with different texts have different numbers: the fake `look`
-/// of these scenarios answers with a fact that holds only the number of its look. It fails where
-/// two looks have the same number and differ in their text, such as a `LookAtDisk` that names only
-/// the unknown branches and a subscription of the same number that names all of them. The record
-/// then has fewer facts than looks: the assert of the events fails with the updates, and
+/// The count makes two assumptions. It fails where one of them does not hold, and the record then
+/// has fewer facts than looks: the assert of the events fails with the updates, and
 /// `start_answered` never holds, so the wait of the start ends with "the start settles" and the
 /// record.
+///
+/// - Two looks with different texts have different numbers: the fake `look` of these scenarios
+///   answers with a fact that holds only the number of its look. It fails where two looks have the
+///   same number and differ in their text, such as a `LookAtDisk` that names only the unknown
+///   branches and a subscription of the same number that names all of them.
+/// - No look tells after a look with a higher number: a fact with a lower number does not go
+///   (`tell_disk`). It fails where two looks of the core are in flight, each on its own thread, and
+///   the later one tells first. The scenarios hold it: the start asks one `LookAtDisk`, and the
+///   events ask none.
 fn looks_of(did: &[Did]) -> usize {
     let subs = did.iter().filter_map(|did| {
         if let Did::Subs(subs) = did {

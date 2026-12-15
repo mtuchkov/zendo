@@ -51,8 +51,8 @@ impl PtySubs {
 }
 
 /// The last fact of the disk that went to the core, from the source or from a look of the core:
-/// each tells only what is different from it and not older. A look stores its fact and sends it under the
-/// lock, so the order of the facts in the queue is the order of the stores.
+/// each tells only what is different from it and not older. A look stores its fact and sends it
+/// under the lock, so the order of the facts in the queue is the order of the stores.
 type Told = Arc<Mutex<Option<Seen>>>;
 
 /// The last fact of the tree that went to the core, from the source or from a scan of the core,
@@ -199,7 +199,7 @@ fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&T
 /// - A fact with a lower number does not go: the facts go under the lock, in the order of the
 ///   queue, so the core has the newer one already and drops the older one (`number < looked`).
 ///   Before that drop, the conflicts component reads the backups of each fact (`before_look`):
-///   from an older fact it would only get stale backups.
+///   from an older fact it would take stale backups over the newer ones and read them again.
 ///
 /// A second fact would only wake the loop.
 fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(&Look) -> Seen)) -> bool {
