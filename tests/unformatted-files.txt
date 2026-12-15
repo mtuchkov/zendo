@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/sessions_term/program_terminal.rs
-tests/sessions_term/session_input.rs
-tests/sessions_term/sessions.rs
-tests/sessions_term/tea_demo_terminal.rs
-tests/sessions_term/terminal.rs
-tests/sessions_term/terminal_mouse.rs
-tests/sessions_term/terminal_output.rs
-tests/tree_worktrees/forks.rs
-tests/tree_worktrees/page_moves.rs
-tests/tree_worktrees/rename.rs
 tests/tree_worktrees/tree_open.rs
 tests/tree_worktrees/watch_limit.rs
 tests/tree_worktrees/work.rs

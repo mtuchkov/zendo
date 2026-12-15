@@ -11,18 +11,20 @@ use std::time::{Duration, Instant};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
 use crate::common;
-use std::{env, fs, mem, thread};
 use std::fs::Permissions;
 use std::sync::atomic::{AtomicBool, Ordering};
-use zendo::telemetry;
+use std::{env, fs, mem, thread};
 use zendo::runtime::test_folder;
+use zendo::telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 
 /// A folder of its own for the test, with a repository and the folders of the user; what an
 /// earlier run left is gone.
 fn place(name: &str) -> (PathBuf, PathBuf) {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-program-{name}-{}", test_folder::tag())));
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-program-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&dir);
     let root = dir.join("repo");
     fs::create_dir_all(root.join("docs/notes")).unwrap();
@@ -34,7 +36,10 @@ fn place(name: &str) -> (PathBuf, PathBuf) {
     // No music, no sound, no tips and no telemetry: the test is silent and asks no question.
     fs::create_dir_all(dir.join("home/.zendo")).unwrap();
     // The user `tester` trusts the folder of the test, so zendo asks nothing at the start (TRUST-2).
-    let config = format!("music = false\nsound = false\ntips = false\nstats = false\ntrusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n", dir.display());
+    let config = format!(
+        "music = false\nsound = false\ntips = false\nstats = false\ntrusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n",
+        dir.display()
+    );
     fs::write(dir.join("home/.zendo/config.toml"), config).unwrap();
     (dir, root)
 }
@@ -87,12 +92,27 @@ fn start_env(dir: &Path, root: &Path, variable: Option<(&str, String)>) -> Progr
 
 /// `command` in a terminal of 120 by 40, which `reads` what the program writes, or not.
 fn in_terminal(command: CommandBuilder, reads: bool) -> Program {
-    let pair = native_pty_system().openpty(PtySize { rows: 40, cols: 120, pixel_width: 0, pixel_height: 0 }).unwrap();
+    let pair = native_pty_system()
+        .openpty(PtySize {
+            rows: 40,
+            cols: 120,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .unwrap();
     let child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
-    let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
+    let screen = Arc::new(Mutex::new(vt100::Parser::new(
+        40.try_into().unwrap(),
+        120.try_into().unwrap(),
+        0,
+    )));
     let wrote = Arc::new(Mutex::new(Vec::new()));
-    let (mut reader, seen, all) = (pair.master.try_clone_reader().unwrap(), screen.clone(), wrote.clone());
+    let (mut reader, seen, all) = (
+        pair.master.try_clone_reader().unwrap(),
+        screen.clone(),
+        wrote.clone(),
+    );
     let reads = Arc::new((Mutex::new(reads), Condvar::new()));
     let read_all = Arc::new(AtomicBool::new(false));
     let (read_on, at_end) = (Arc::clone(&reads), Arc::clone(&read_all));
@@ -100,7 +120,12 @@ fn in_terminal(command: CommandBuilder, reads: bool) -> Program {
         let mut bytes = [0u8; 4096];
         while let Ok(n @ 1..) = {
             // A terminal that does not read: the writes of the program block.
-            drop(read_on.1.wait_while(read_on.0.lock().unwrap(), |reads| !*reads).unwrap());
+            drop(
+                read_on
+                    .1
+                    .wait_while(read_on.0.lock().unwrap(), |reads| !*reads)
+                    .unwrap(),
+            );
             reader.read(&mut bytes)
         } {
             seen.lock().unwrap().process(&bytes[..n]);
@@ -111,7 +136,14 @@ fn in_terminal(command: CommandBuilder, reads: bool) -> Program {
     let writer = pair.master.take_writer().unwrap();
     // The terminal lives as long as the test: the child reads from it.
     mem::forget(pair.master);
-    Program { child, keys: writer, screen, wrote, reads, read_all }
+    Program {
+        child,
+        keys: writer,
+        screen,
+        wrote,
+        reads,
+        read_all,
+    }
 }
 
 /// The terminal of `program` reads, or does not.
@@ -125,7 +157,11 @@ fn read(program: &Program, on: bool) {
 fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bool) {
     let end = Instant::now() + common::waits::WITHIN;
     while !done() {
-        assert!(Instant::now() < end, "timeout: {what}\n{}", screen.lock().unwrap().screen().contents());
+        assert!(
+            Instant::now() < end,
+            "timeout: {what}\n{}",
+            screen.lock().unwrap().screen().contents()
+        );
         thread::sleep(Duration::from_millis(50));
     }
 }
@@ -136,19 +172,36 @@ fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bo
 #[test]
 fn the_program_opens_a_note_writes_it_and_quits() {
     let (dir, root) = place("write");
-    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
+    let Program {
+        mut child,
+        mut keys,
+        screen,
+        ..
+    } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
-    until("the note of the start shows", &screen, || shows("first line"));
+    until("the note of the start shows", &screen, || {
+        shows("first line")
+    });
     // Write mode, two chars at the cursor, and back to read mode: the text is saved.
     keys.write_all(b"izz\x1b").unwrap();
     keys.flush().unwrap();
-    until("the note is written", &screen, || fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("zz")));
+    until("the note is written", &screen, || {
+        fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("zz"))
+    });
     // `ctrl-q` quits.
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
-    assert!(child.wait().unwrap().success(), "the program ended with a failure:\n{}", screen.lock().unwrap().screen().contents());
-    let state = fs::read_dir(root.join(".zendo")).map(|d| d.flatten().count()).unwrap_or(0);
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
+    assert!(
+        child.wait().unwrap().success(),
+        "the program ended with a failure:\n{}",
+        screen.lock().unwrap().screen().contents()
+    );
+    let state = fs::read_dir(root.join(".zendo"))
+        .map(|d| d.flatten().count())
+        .unwrap_or(0);
     assert!(state > 0, "the quit saved the state of zendo in .zendo");
     let _ = fs::remove_dir_all(dir);
 }
@@ -159,15 +212,26 @@ fn the_program_opens_a_note_writes_it_and_quits() {
 #[test]
 fn the_program_saves_after_a_pause_with_no_key() {
     let (dir, root) = place("pause");
-    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
+    let Program {
+        mut child,
+        mut keys,
+        screen,
+        ..
+    } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
-    until("the note of the start shows", &screen, || shows("first line"));
+    until("the note of the start shows", &screen, || {
+        shows("first line")
+    });
     keys.write_all(b"iyy").unwrap();
     keys.flush().unwrap();
-    until("the pause saves the note", &screen, || fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("yy")));
+    until("the pause saves the note", &screen, || {
+        fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("yy"))
+    });
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
     assert!(child.wait().unwrap().success());
     let _ = fs::remove_dir_all(dir);
 }
@@ -178,16 +242,29 @@ fn the_program_saves_after_a_pause_with_no_key() {
 // the test runs at most three times, and the first run within the bound counts (AGENTS.md, Tests).
 #[test]
 fn keys_change_the_screen_while_a_terminal_floods() {
-    common::waits::within_three_runs(|| common::waits::over("the key waited behind the output", key_while_a_terminal_floods(), Duration::from_secs(3)));
+    common::waits::within_three_runs(|| {
+        common::waits::over(
+            "the key waited behind the output",
+            key_while_a_terminal_floods(),
+            Duration::from_secs(3),
+        )
+    });
 }
 
 /// One run of `keys_change_the_screen_while_a_terminal_floods`: the time from the key that leaves
 /// the terminal to the note on the screen.
 fn key_while_a_terminal_floods() -> Duration {
     let (dir, root) = place("flood");
-    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
+    let Program {
+        mut child,
+        mut keys,
+        screen,
+        ..
+    } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
-    until("the note of the start shows", &screen, || shows("first line"));
+    until("the note of the start shows", &screen, || {
+        shows("first line")
+    });
     // `F5`: the terminal, on the full screen without an agent. Then a command that never stops
     // printing.
     keys.write_all(b"\x1b[15~").unwrap();
@@ -195,24 +272,42 @@ fn key_while_a_terminal_floods() -> Duration {
     until("the terminal shows", &screen, || !shows("first line"));
     keys.write_all(b"yes\r").unwrap();
     keys.flush().unwrap();
-    until("the command floods the screen", &screen, || screen.lock().unwrap().screen().contents().matches("\ny").count() > 10);
+    until("the command floods the screen", &screen, || {
+        screen
+            .lock()
+            .unwrap()
+            .screen()
+            .contents()
+            .matches("\ny")
+            .count()
+            > 10
+    });
     // The bottom line says that the terminal works when a look of its thread saw the command run
     // and the core has that fact: the quit then knows that a command runs (TERM-18).
-    until("the core knows that the command runs", &screen, || shows(" F5 works "));
+    until("the core knows that the command runs", &screen, || {
+        shows(" F5 works ")
+    });
     // `alt-q` leaves the terminal: the note shows while the command still prints.
     let pressed = Instant::now();
     keys.write_all(b"\x1bq").unwrap();
     keys.flush().unwrap();
-    until("the key leaves the terminal", &screen, || shows("first line"));
+    until("the key leaves the terminal", &screen, || {
+        shows("first line")
+    });
     let took = pressed.elapsed();
     // The quit asks while a command runs; the second quit stops it.
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the quit asks", &screen, || shows("quit again"));
     if let Err(error) = keys.write_all(b"\x11").and_then(|()| keys.flush()) {
-        panic!("the program is gone after the first quit ({error}):\n{}", screen.lock().unwrap().screen().contents());
+        panic!(
+            "the program is gone after the first quit ({error}):\n{}",
+            screen.lock().unwrap().screen().contents()
+        );
     }
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
     let _ = fs::remove_dir_all(dir);
     took
 }
@@ -224,7 +319,11 @@ fn slow_claude(dir: &Path) -> String {
     let bin = dir.join("bin");
     fs::create_dir_all(&bin).unwrap();
     let file = bin.join("claude");
-    let script = format!("#!/bin/sh\ntouch '{}'\nwhile [ -d '{}' ] && kill -0 $PPID 2>/dev/null; do sleep 1; done\necho '{{\"loggedIn\": false}}'\n", dir.join("claude-ran").display(), dir.display());
+    let script = format!(
+        "#!/bin/sh\ntouch '{}'\nwhile [ -d '{}' ] && kill -0 $PPID 2>/dev/null; do sleep 1; done\necho '{{\"loggedIn\": false}}'\n",
+        dir.join("claude-ran").display(),
+        dir.display()
+    );
     fs::write(&file, script).unwrap();
     fs::set_permissions(&file, Permissions::from_mode(0o755)).unwrap();
     format!("{}:{}", bin.display(), env::var("PATH").unwrap())
@@ -235,21 +334,40 @@ fn slow_claude(dir: &Path) -> String {
 // the program ends within 3 s.
 #[test]
 fn the_quit_does_not_wait_for_a_slow_command() {
-    common::waits::within_three_runs(|| common::waits::over("the quit took", quit_while_a_command_runs(), Duration::from_secs(3)));
+    common::waits::within_three_runs(|| {
+        common::waits::over(
+            "the quit took",
+            quit_while_a_command_runs(),
+            Duration::from_secs(3),
+        )
+    });
 }
 
 /// One run of `the_quit_does_not_wait_for_a_slow_command`: the time from the quit to the end.
 fn quit_while_a_command_runs() -> Duration {
     let (dir, root) = place("slow-quit");
     let path = slow_claude(&dir);
-    let Program { mut child, mut keys, screen, .. } = start_with(&dir, &root, Some(path));
+    let Program {
+        mut child,
+        mut keys,
+        screen,
+        ..
+    } = start_with(&dir, &root, Some(path));
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
-    until("the note of the start shows", &screen, || shows("first line"));
-    until("the check of the login runs", &screen, || dir.join("claude-ran").exists());
+    until("the note of the start shows", &screen, || {
+        shows("first line")
+    });
+    until("the check of the login runs", &screen, || {
+        dir.join("claude-ran").exists()
+    });
     let asked = Instant::now();
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
-    until("the program ends while the check of the login runs", &screen, || child.try_wait().unwrap().is_some());
+    until(
+        "the program ends while the check of the login runs",
+        &screen,
+        || child.try_wait().unwrap().is_some(),
+    );
     let took = asked.elapsed();
     let _ = fs::remove_dir_all(dir);
     took
@@ -262,12 +380,19 @@ fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
     let (dir, root) = place("last-gone");
     fs::create_dir_all(root.join(".zendo")).unwrap();
     fs::write(root.join(".zendo/db.json"), r#"{"session": 0, "session_docs": {"0": {"path": "docs/notes/2026-11-19-b.md", "scroll": 0, "row": 0, "col": 0}}}"#).unwrap();
-    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
+    let Program {
+        mut child,
+        mut keys,
+        screen,
+        ..
+    } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the newest note shows", &screen, || shows("first line"));
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -306,26 +431,61 @@ fn panics_blocked(full: &Path) -> Program {
 // over the failure.
 #[test]
 fn the_terminal_goes_back_after_a_panic_of_the_loop() {
-    let Program { mut child, screen, wrote, read_all, .. } = panics("loop");
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let Program {
+        mut child,
+        screen,
+        wrote,
+        read_all,
+        ..
+    } = panics("loop");
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
     let said = "a panic of the loop for the test of the terminal";
-    until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
-    assert!(!child.wait().unwrap().success(), "the panic did not end the program with a failure");
+    until("the failure is printed", &screen, || {
+        String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said)
+    });
+    assert!(
+        !child.wait().unwrap().success(),
+        "the panic did not end the program with a failure"
+    );
     // The end of the program wrote what it writes after the failure.
-    until("the terminal read the end of the output", &screen, || read_all.load(Ordering::SeqCst));
+    until("the terminal read the end of the output", &screen, || {
+        read_all.load(Ordering::SeqCst)
+    });
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
-    let entered = output.find("\x1b[?1049h").expect("the program took the alternate screen");
-    let left = entered + output[entered..].find(LEAVE_SCREEN).expect("the program did not leave the alternate screen");
+    let entered = output
+        .find("\x1b[?1049h")
+        .expect("the program took the alternate screen");
+    let left = entered
+        + output[entered..]
+            .find(LEAVE_SCREEN)
+            .expect("the program did not leave the alternate screen");
     let message = output.rfind(said).expect("the panic was not printed");
-    assert!(message > left, "the failure was printed on the screen that the program left: {output:?}");
+    assert!(
+        message > left,
+        "the failure was printed on the screen that the program left: {output:?}"
+    );
     for off in MODES_OFF {
-        assert!(output[entered..message].contains(off), "the mode {off:?} stayed on before the failure: {output:?}");
+        assert!(
+            output[entered..message].contains(off),
+            "the mode {off:?} stayed on before the failure: {output:?}"
+        );
     }
-    assert!(!output[message..].contains(LEAVE_SCREEN), "the program left the alternate screen again after the failure: {output:?}");
+    assert!(
+        !output[message..].contains(LEAVE_SCREEN),
+        "the program left the alternate screen again after the failure: {output:?}"
+    );
     let parser = screen.lock().unwrap();
-    let row = parser.screen().rows(0, 120).position(|row| row.contains(said));
+    let row = parser
+        .screen()
+        .rows(0, 120)
+        .position(|row| row.contains(said));
     let cursor = usize::from(parser.screen().cursor_position().0);
-    assert!(row.is_some_and(|row| cursor > row), "the cursor, where the shell prints next, is on the row {cursor}; the failure is on the row {row:?}");
+    assert!(
+        row.is_some_and(|row| cursor > row),
+        "the cursor, where the shell prints next, is on the row {cursor}; the failure is on the row {row:?}"
+    );
 }
 
 // FAIL-8: a panic of another thread does not end the loop, so it leaves the screen to it: the
@@ -333,16 +493,38 @@ fn the_terminal_goes_back_after_a_panic_of_the_loop() {
 // on the screen of the shell.
 #[test]
 fn a_panic_of_another_thread_leaves_the_screen_to_the_loop() {
-    let Program { mut child, screen, wrote, .. } = panics("thread");
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let Program {
+        mut child,
+        screen,
+        wrote,
+        ..
+    } = panics("thread");
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
     let said = "a panic of a thread for the test of the terminal";
-    until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
+    until("the failure is printed", &screen, || {
+        String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said)
+    });
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
-    assert!(child.wait().unwrap().success(), "the program ended with a failure: {output:?}");
-    let drawn = output.find("the loop draws on").expect("the loop drew after the panic of the thread");
-    assert!(!output[..drawn].contains(LEAVE_SCREEN) && !output[..drawn].contains(said), "the panic of the thread took the screen from the loop: {output:?}");
-    let left = output.rfind(LEAVE_SCREEN).expect("the program left the alternate screen at its end");
-    assert!(output.rfind(said).is_some_and(|message| message > left), "the failure of the thread is printed after the screen went back: {output:?}");
+    assert!(
+        child.wait().unwrap().success(),
+        "the program ended with a failure: {output:?}"
+    );
+    let drawn = output
+        .find("the loop draws on")
+        .expect("the loop drew after the panic of the thread");
+    assert!(
+        !output[..drawn].contains(LEAVE_SCREEN) && !output[..drawn].contains(said),
+        "the panic of the thread took the screen from the loop: {output:?}"
+    );
+    let left = output
+        .rfind(LEAVE_SCREEN)
+        .expect("the program left the alternate screen at its end");
+    assert!(
+        output.rfind(said).is_some_and(|message| message > left),
+        "the failure of the thread is printed after the screen went back: {output:?}"
+    );
 }
 
 /// Whether a `use` item of `text` brings `zendo::runtime::terminal` under its own name.
@@ -354,7 +536,13 @@ fn takes_terminal(text: &str) -> bool {
                 leaves(prefix, &p.tree, out);
                 prefix.pop();
             }
-            syn::UseTree::Name(n) => out.push(prefix.iter().cloned().chain([n.ident.to_string()]).collect()),
+            syn::UseTree::Name(n) => out.push(
+                prefix
+                    .iter()
+                    .cloned()
+                    .chain([n.ident.to_string()])
+                    .collect(),
+            ),
             syn::UseTree::Group(g) => g.items.iter().for_each(|item| leaves(prefix, item, out)),
             syn::UseTree::Rename(_) | syn::UseTree::Glob(_) => {}
         }
@@ -365,7 +553,8 @@ fn takes_terminal(text: &str) -> bool {
             leaves(&mut Vec::new(), &used.tree, &mut out);
         }
     }
-    out.iter().any(|path| path == &["zendo", "runtime", "terminal"])
+    out.iter()
+        .any(|path| path == &["zendo", "runtime", "terminal"])
 }
 
 // The exact forms: a path that ends as the guard does, and a new name for another module, are not
@@ -383,21 +572,69 @@ fn the_guard_is_found_only_in_its_exact_form() {
 fn zendo_arms_the_guard_of_the_terminal() {
     // `terminal` is `zendo::runtime::terminal`, which each file takes with a `use` under its own
     // name (issue #304).
-    let (arm, on) = ("let restore = terminal::Restore::arm();", "terminal::terminal_on();");
-    for (name, text) in [("src/main.rs", include_str!("../../src/main.rs")), ("src/bin/zendo-mock-panic/main.rs", include_str!("../../src/bin/zendo-mock-panic/main.rs"))] {
-        let code: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.starts_with("//") && !line.is_empty()).collect();
-        assert!(takes_terminal(text), "{name} takes `zendo::runtime::terminal` as `terminal`");
-        let at = code.iter().position(|line| line.ends_with("ratatui::init();")).unwrap_or_else(|| panic!("{name} takes the terminal"));
-        assert!(code[at + 1] == arm && code[at + 2] == on, "{name}: {:?}", &code[at..at + 3]);
-        assert!(!text.contains(concat!("ZENDO_TEST", "_PANIC")), "{name} reads a variable that makes it panic");
+    let (arm, on) = (
+        "let restore = terminal::Restore::arm();",
+        "terminal::terminal_on();",
+    );
+    for (name, text) in [
+        ("src/main.rs", include_str!("../../src/main.rs")),
+        (
+            "src/bin/zendo-mock-panic/main.rs",
+            include_str!("../../src/bin/zendo-mock-panic/main.rs"),
+        ),
+    ] {
+        let code: Vec<&str> = text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.starts_with("//") && !line.is_empty())
+            .collect();
+        assert!(
+            takes_terminal(text),
+            "{name} takes `zendo::runtime::terminal` as `terminal`"
+        );
+        let at = code
+            .iter()
+            .position(|line| line.ends_with("ratatui::init();"))
+            .unwrap_or_else(|| panic!("{name} takes the terminal"));
+        assert!(
+            code[at + 1] == arm && code[at + 2] == on,
+            "{name}: {:?}",
+            &code[at..at + 3]
+        );
+        assert!(
+            !text.contains(concat!("ZENDO_TEST", "_PANIC")),
+            "{name} reads a variable that makes it panic"
+        );
         // The guard has a name, so it lives until its `drop`, which is the only one.
-        assert_eq!(code.iter().filter(|line| line.contains("drop(restore)")).count(), 1, "{name} drops the guard once");
+        assert_eq!(
+            code.iter()
+                .filter(|line| line.contains("drop(restore)"))
+                .count(),
+            1,
+            "{name} drops the guard once"
+        );
     }
     // In zendo the guard lives until the loop ended: the one `drop` comes after `run`.
-    let main: Vec<&str> = include_str!("../../src/main.rs").lines().map(str::trim).collect();
-    let (run, drop) = (main.iter().position(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_' && c != ':').any(|word| word == "terminal::run") && line.ends_with(".await;")), main.iter().position(|line| *line == "drop(restore);"));
-    assert!(run.is_some() && drop.is_some_and(|drop| Some(drop) > run), "the loop at the line {run:?}, the drop of the guard at {drop:?}");
-    assert!(!include_str!("../../src/runtime/terminal_panic.rs").contains("env::var"), "the guard reads no variable of the environment");
+    let main: Vec<&str> = include_str!("../../src/main.rs")
+        .lines()
+        .map(str::trim)
+        .collect();
+    let (run, drop) = (
+        main.iter().position(|line| {
+            line.split(|c: char| !c.is_alphanumeric() && c != '_' && c != ':')
+                .any(|word| word == "terminal::run")
+                && line.ends_with(".await;")
+        }),
+        main.iter().position(|line| *line == "drop(restore);"),
+    );
+    assert!(
+        run.is_some() && drop.is_some_and(|drop| Some(drop) > run),
+        "the loop at the line {run:?}, the drop of the guard at {drop:?}"
+    );
+    assert!(
+        !include_str!("../../src/runtime/terminal_panic.rs").contains("env::var"),
+        "the guard reads no variable of the environment"
+    );
 }
 
 // FAIL-8 (S81-1, S81-9, S81-10): a panic of the loop while the writer of the frames is blocked in
@@ -411,28 +648,64 @@ fn zendo_arms_the_guard_of_the_terminal() {
 #[cfg(target_os = "linux")]
 #[test]
 fn no_frame_comes_after_the_terminal_went_back() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-program-blocked-{}", test_folder::tag())));
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-program-blocked-{}", test_folder::tag())),
+    );
     fs::create_dir_all(&dir).unwrap();
     let full = dir.join("full");
     let program = panics_blocked(&full);
-    until("the terminal is full and the loop panics", &program.screen, || full.exists());
+    until(
+        "the terminal is full and the loop panics",
+        &program.screen,
+        || full.exists(),
+    );
     read(&program, true);
-    let Program { mut child, screen, wrote, read_all, .. } = program;
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let Program {
+        mut child,
+        screen,
+        wrote,
+        read_all,
+        ..
+    } = program;
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
     let said = "a panic of the loop while the writer writes";
-    until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
-    until("the terminal read the end of the output", &screen, || read_all.load(Ordering::SeqCst));
+    until("the failure is printed", &screen, || {
+        String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said)
+    });
+    until("the terminal read the end of the output", &screen, || {
+        read_all.load(Ordering::SeqCst)
+    });
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
-    let left = output.find(LEAVE_SCREEN).expect("the program left the alternate screen");
+    let left = output
+        .find(LEAVE_SCREEN)
+        .expect("the program left the alternate screen");
     let after = &output[left + LEAVE_SCREEN.len()..];
-    assert!(!after.contains(['\x1b', '\x07']), "a frame came after the terminal went back: {after:?}");
-    assert!(after.trim_start().starts_with("thread "), "only the failure comes after the terminal went back: {after:?}");
+    assert!(
+        !after.contains(['\x1b', '\x07']),
+        "a frame came after the terminal went back: {after:?}"
+    );
+    assert!(
+        after.trim_start().starts_with("thread "),
+        "only the failure comes after the terminal went back: {after:?}"
+    );
     assert_eq!(output.matches(LEAVE_SCREEN).count(), 1, "{output:?}");
-    let back = output[..left].rfind('\x18').expect("the way back cancels a sequence that a frame left open");
+    let back = output[..left]
+        .rfind('\x18')
+        .expect("the way back cancels a sequence that a frame left open");
     for off in MODES_OFF.iter().chain(&[SHOW_CURSOR]) {
-        assert!(output[back..left].contains(off), "the way back has {off:?}: {:?}", &output[back..left]);
+        assert!(
+            output[back..left].contains(off),
+            "the way back has {off:?}: {:?}",
+            &output[back..left]
+        );
     }
-    assert!(!output[back..left].contains("\x1b[38;5;"), "no cell of a frame inside the way back: {:?}", &output[back..left]);
+    assert!(
+        !output[back..left].contains("\x1b[38;5;"),
+        "no cell of a frame inside the way back: {:?}",
+        &output[back..left]
+    );
 }
 
 // RESP-1, FRAME-7 (S81-3): the program with its log of actions on: an action of a key gets its
@@ -442,28 +715,44 @@ fn no_frame_comes_after_the_terminal_went_back() {
 fn an_action_gets_the_time_to_its_frame() {
     let (dir, root) = place("waits");
     let home = dir.join("home/.zendo/config.toml");
-    let config = fs::read_to_string(&home).unwrap().replace("stats = false", "stats = true");
+    let config = fs::read_to_string(&home)
+        .unwrap()
+        .replace("stats = false", "stats = true");
     fs::write(&home, config).unwrap();
-    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
+    let Program {
+        mut child,
+        mut keys,
+        screen,
+        ..
+    } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
-    until("the note of the start shows", &screen, || shows("first line"));
+    until("the note of the start shows", &screen, || {
+        shows("first line")
+    });
     // `i` starts write mode, an action of the keymap; `esc` goes back.
     keys.write_all(b"i").unwrap();
     keys.flush().unwrap();
     until("write mode shows", &screen, || shows("WRITE"));
     keys.write_all(b"\x1b").unwrap();
     keys.flush().unwrap();
-    until("read mode shows", &screen, || shows("READ") && !shows("WRITE"));
+    until("read mode shows", &screen, || {
+        shows("READ") && !shows("WRITE")
+    });
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
     let data = dir.join("data/zendo");
     // The program has ended, and the thread of its writer with it: waiting longer (`read_when`)
     // cannot bring a batch that the exit did not write. The exit writes its batch within its
     // limit of 1 s (TELEM-9), which a heavy load of the machine can miss; the test reads what
     // the exit wrote, as a user finds it.
     let events = telemetry::read(&data);
-    assert!(events.iter().any(|event| event["wait_ms"].is_u64()), "an action with its wait: {events:?}");
+    assert!(
+        events.iter().any(|event| event["wait_ms"].is_u64()),
+        "an action with its wait: {events:?}"
+    );
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -472,9 +761,18 @@ fn an_action_gets_the_time_to_its_frame() {
 // stdout stays as the shell has it.
 #[test]
 fn the_writer_writes_through_a_terminal_of_its_own() {
-    let Program { mut child, screen, wrote, .. } = panics("tty");
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
-    until("the program tells its writer", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains("stdout blocks"));
+    let Program {
+        mut child,
+        screen,
+        wrote,
+        ..
+    } = panics("tty");
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
+    until("the program tells its writer", &screen, || {
+        String::from_utf8_lossy(&wrote.lock().unwrap()).contains("stdout blocks")
+    });
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     assert!(output.contains("writer: EachWrite, its output blocks: false, its frames block: false, stdout blocks: true"), "{output:?}");
 }

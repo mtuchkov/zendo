@@ -6,9 +6,9 @@ use common::{app, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
+use std::fs;
 use zendo::core::app::{Focus, info};
 use zendo::runtime::Driver as App;
-use std::fs;
 
 const A: &str = "docs/notes/a.md";
 const B: &str = "docs/notes/b.md";
@@ -22,7 +22,13 @@ fn draw_buf(a: &mut App, w: u16, h: u16) -> (Vec<String>, Buffer) {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let rows = (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect();
+    let rows = (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| buf[(x, y)].symbol().to_string())
+                .collect::<String>()
+        })
+        .collect();
     (rows, buf)
 }
 
@@ -39,12 +45,23 @@ async fn each_session_keeps_its_own_chat_input() {
     assert_eq!(info::composer(&a).chips().len(), 1);
     a.switch_session(1);
     a.focus_on(Focus::Claude);
-    assert_eq!(info::composer(&a).input().text(), "", "session 1 starts empty");
+    assert_eq!(
+        info::composer(&a).input().text(),
+        "",
+        "session 1 starts empty"
+    );
     assert!(info::composer(&a).chips().is_empty());
     typ(&mut a, "two");
     a.switch_session(0);
-    assert_eq!(info::composer(&a).input().text(), "one ⟦line a line b · 2 lines⟧ ");
-    assert_eq!(info::composer(&a).chips().len(), 1, "the chip and its text stay with session 0");
+    assert_eq!(
+        info::composer(&a).input().text(),
+        "one ⟦line a line b · 2 lines⟧ "
+    );
+    assert_eq!(
+        info::composer(&a).chips().len(),
+        1,
+        "the chip and its text stay with session 0"
+    );
     a.switch_session(1);
     assert_eq!(info::composer(&a).input().text(), "two");
     let _ = fs::remove_dir_all(&root);
@@ -70,16 +87,39 @@ async fn the_input_of_a_session_comes_back_after_a_restart() {
     }
     fs::remove_file(root.join(B)).unwrap();
     let mut a = app(&root);
-    assert_eq!(info::composer(&a).input().text(), "later", "the active session comes back with its input");
+    assert_eq!(
+        info::composer(&a).input().text(),
+        "later",
+        "the active session comes back with its input"
+    );
     a.switch_session(0);
     let text = info::composer(&a).input().text();
-    assert!(text.starts_with("why ⟦otes/b.md⟧ ⟦x y · 2 lines⟧"), "{text}");
-    assert!(info::composer(&a).chips()[1].context.as_deref().is_some_and(|c| c.contains("> y")), "the chip keeps its text");
+    assert!(
+        text.starts_with("why ⟦otes/b.md⟧ ⟦x y · 2 lines⟧"),
+        "{text}"
+    );
+    assert!(
+        info::composer(&a).chips()[1]
+            .context
+            .as_deref()
+            .is_some_and(|c| c.contains("> y")),
+        "the chip keeps its text"
+    );
     a.focus_on(Focus::Claude);
     let (rows, buf) = draw_buf(&mut a, 160, 30);
-    let y = rows.iter().position(|r| r.contains(" otes/b.md ")).expect("the chip of the gone file");
-    let col = rows[y][..rows[y].find(" otes/b.md ").unwrap()].chars().count() + 1;
+    let y = rows
+        .iter()
+        .position(|r| r.contains(" otes/b.md "))
+        .expect("the chip of the gone file");
+    let col = rows[y][..rows[y].find(" otes/b.md ").unwrap()]
+        .chars()
+        .count()
+        + 1;
     let t = *info::theme(&a);
-    assert_eq!(buf[(col as u16, y as u16)].bg, t.del, "the chip of a gone file is red");
+    assert_eq!(
+        buf[(col as u16, y as u16)].bg,
+        t.del,
+        "the chip of a gone file is red"
+    );
     let _ = fs::remove_dir_all(&root);
 }

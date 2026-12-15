@@ -5,11 +5,11 @@
 use crate::common;
 use common::{app, draw, key, open_step, read_view_is, repo, typ};
 use ratatui::crossterm::event::KeyCode;
-use zendo::core::app::{Focus, Mode, Msg, fit, info};
-use zendo::core::editor::{DocumentChange, Msg as EditorMsg, read};
-use std::{fs, iter};
 use std::ops::Range;
 use std::path::PathBuf;
+use std::{fs, iter};
+use zendo::core::app::{Focus, Mode, Msg, fit, info};
+use zendo::core::editor::{DocumentChange, Msg as EditorMsg, read};
 use zendo::core::{editor, ui};
 use zendo::runtime::Driver;
 use zendo::text::markdown;
@@ -20,10 +20,20 @@ const NOTE: &str = "docs/notes/2026-11-20-a.md";
 /// screen of 120 by 30, in write mode when `write`: the model renders the screen and the margin,
 /// and the rows past them are not rendered, one row for each source line.
 fn opened(name: &str, write: bool) -> (PathBuf, Driver) {
-    let paragraphs: String = (0..300).map(|i| format!("paragraph {i} {}end {i}\n\n", "with words that wrap over the rows of the column ".repeat(4))).collect();
+    let paragraphs: String = (0..300)
+        .map(|i| {
+            format!(
+                "paragraph {i} {}end {i}\n\n",
+                "with words that wrap over the rows of the column ".repeat(4)
+            )
+        })
+        .collect();
     let root = repo(name, &[(NOTE, &format!("# A\n\n{paragraphs}"))]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
@@ -31,7 +41,14 @@ fn opened(name: &str, write: bool) -> (PathBuf, Driver) {
         key(&mut a, KeyCode::Char('i'));
     }
     draw(&mut a, 120, 30);
-    assert!(a.docs.writer().document().and_then(|d| d.kept().stale()).is_some(), "the rows past the margin are not current");
+    assert!(
+        a.docs
+            .writer()
+            .document()
+            .and_then(|d| d.kept().stale())
+            .is_some(),
+        "the rows past the margin are not current"
+    );
     (root, a)
 }
 
@@ -49,7 +66,10 @@ fn every_line_shows_by(a: &mut Driver, when: &str, page: KeyCode) {
         for row in &screen {
             // The first row of a paragraph names it, and its last row too.
             let words: Vec<&str> = row.split_whitespace().collect();
-            for pair in words.windows(2).filter(|w| w[0] == "paragraph" || w[0] == "end") {
+            for pair in words
+                .windows(2)
+                .filter(|w| w[0] == "paragraph" || w[0] == "end")
+            {
                 if let Ok(n) = pair[1].parse::<usize>() {
                     seen[n] = true;
                 }
@@ -57,12 +77,21 @@ fn every_line_shows_by(a: &mut Driver, when: &str, page: KeyCode) {
         }
         key(a, page);
         draw(a, 120, 30);
-        let (now, screen) = (a.docs.writer().view().scroll(), usize::from(ui::layout(a, editor::Pass::Front).main().height));
-        assert!(now.abs_diff(scroll) <= screen, "{when}: the scroll moves by a screen of {screen} rows at most: {scroll} → {now}");
+        let (now, screen) = (
+            a.docs.writer().view().scroll(),
+            usize::from(ui::layout(a, editor::Pass::Front).main().height),
+        );
+        assert!(
+            now.abs_diff(scroll) <= screen,
+            "{when}: the scroll moves by a screen of {screen} rows at most: {scroll} → {now}"
+        );
         scroll = now;
     }
     let missing: Vec<usize> = (0..300).filter(|n| !seen[*n]).collect();
-    assert!(missing.is_empty(), "{when}: the paragraphs that never showed: {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "{when}: the paragraphs that never showed: {missing:?}"
+    );
 }
 
 // DOC-25 (D19-2a): page down in read mode through a note whose rows past the margin are not
@@ -98,7 +127,11 @@ async fn page_up_from_the_end_shows_every_line() {
 /// skims the blocks between, they leave no gap (DOC-25, D16-8).
 fn render_all(a: &mut Driver, (width, height): (u16, u16)) {
     for _ in 0..600 {
-        if a.docs.writer().document().is_some_and(|d| d.kept().stale().is_none()) {
+        if a.docs
+            .writer()
+            .document()
+            .is_some_and(|d| d.kept().stale().is_none())
+        {
             return;
         }
         key(a, KeyCode::PageDown);
@@ -112,7 +145,10 @@ fn render_all(a: &mut Driver, (width, height): (u16, u16)) {
 fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<usize>) {
     let root = repo(name, &[(NOTE, body)]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
@@ -123,12 +159,19 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
     } else {
         // The whole render: page downs to the end render every block.
         render_all(&mut a, (120, 30));
-        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(
+            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            None,
+            "every block is current"
+        );
     }
     a.editor(EditorMsg::Cursor { row, col: 0 });
     draw(&mut a, 120, 30);
     let mut lines = Vec::new();
-    for code in [KeyCode::PageDown; 8].into_iter().chain([KeyCode::PageUp; 8]) {
+    for code in [KeyCode::PageDown; 8]
+        .into_iter()
+        .chain([KeyCode::PageUp; 8])
+    {
         key(&mut a, code);
         draw(&mut a, 120, 30);
         lines.push(a.docs.writer().editor().row);
@@ -156,13 +199,20 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
     let sections: String = (0..120).map(|k| format!("## Section {k}\n\nA paragraph {k} of prose with words that wrap over the rows of the column of the note.\n\n```rust\nfn main() {{ println!(\"{k}\"); }}\n```\n\n")).collect();
     let root = repo(name, &[(NOTE, &format!("# A\n\n{sections}"))]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 100, height: 40 });
+    a.send(Msg::Resize {
+        width: 100,
+        height: 40,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
     if whole {
         render_all(&mut a, (100, 40));
-        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(
+            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            None,
+            "every block is current"
+        );
         a.reader(read::Msg::ToTop);
     }
     draw(&mut a, 100, 40);
@@ -187,7 +237,11 @@ async fn page_downs_through_fences_land_on_the_places_of_the_whole() {
     let mut label = false;
     for down in [0, 3, 5, 7] {
         let lazy = read_pages(&format!("pages-fences-lazy-{down}"), false, down);
-        assert_eq!(lazy, read_pages(&format!("pages-fences-whole-{down}"), true, down), "after {down} moves down");
+        assert_eq!(
+            lazy,
+            read_pages(&format!("pages-fences-whole-{down}"), true, down),
+            "after {down} moves down"
+        );
         label |= lazy.1;
     }
     assert!(label, "a page lands on the label row of a fence");
@@ -199,14 +253,25 @@ async fn page_downs_through_fences_land_on_the_places_of_the_whole() {
 #[tokio::test]
 async fn a_render_below_keeps_the_place_of_the_cursor() {
     let sections: String = (0..60).map(|k| format!("## Section {k}\n\nA paragraph {k} of prose with words that wrap over the rows of the column, and [a link](http://x.y) and **bold**.\n```rust\nfn main() {{ println!(\"{k}\"); }}\n```\n- an item {k}\n  - [ ] a task\n> a quote\n\n| a | b |\n|---|---|\n| {k} | x |\n\n")).collect();
-    let root = repo("pages-place", &[(NOTE, &format!("---\ntags: x\n---\n# A\n\n{sections}"))]);
+    let root = repo(
+        "pages-place",
+        &[(NOTE, &format!("---\ntags: x\n---\n# A\n\n{sections}"))],
+    );
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 100, height: 40 });
+    a.send(Msg::Resize {
+        width: 100,
+        height: 40,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
     draw(&mut a, 100, 40);
-    let stale = a.docs.writer().document().and_then(|d| d.kept().stale()).expect("rows past the margin are not current");
+    let stale = a
+        .docs
+        .writer()
+        .document()
+        .and_then(|d| d.kept().stale())
+        .expect("rows past the margin are not current");
     let places = (0..30).flat_map(|row| [0, 4, 8].map(|col| (row, col)));
     for (k, (row, col)) in places.enumerate() {
         a.reader(read::Msg::Place { row, col });
@@ -214,14 +279,29 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let before = a.docs.writer().view().cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
         let note = info::note(&a).expect("the note").clone();
-        let area = ui::layout(&a, editor::Pass::Front).note_area().expect("the note pane");
+        let area = ui::layout(&a, editor::Pass::Front)
+            .note_area()
+            .expect("the note pane");
         let width = usize::from(ui::read_area(&a, area).1.width);
         let (key, head) = ui::read_key(&a, editor::Pass::Front, &note, width);
         let src = markdown::plain(&ui::doc_lines(&a, editor::Pass::Front, &note).join("\n"));
         let rows = stale + 3 * k..stale + 3 * (k + 1);
-        a.editor(EditorMsg::Document(Box::new(DocumentChange { key, path: note.path.clone(), src, body: None, width, head, limit: Some(rows), live: None })));
+        a.editor(EditorMsg::Document(Box::new(DocumentChange {
+            key,
+            path: note.path.clone(),
+            src,
+            body: None,
+            width,
+            head,
+            limit: Some(rows),
+            live: None,
+        })));
         draw(&mut a, 100, 40);
-        assert_eq!(a.docs.writer().view().cursor(), before, "the cursor keeps its place");
+        assert_eq!(
+            a.docs.writer().view().cursor(),
+            before,
+            "the cursor keeps its place"
+        );
     }
     let _ = fs::remove_dir_all(&root);
 }
@@ -230,11 +310,22 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
 /// down makes them.
 fn render_rows(a: &mut Driver, rows: Range<usize>) {
     let note = info::note(a).expect("the note").clone();
-    let area = ui::layout(a, editor::Pass::Front).note_area().expect("the note pane");
+    let area = ui::layout(a, editor::Pass::Front)
+        .note_area()
+        .expect("the note pane");
     let width = usize::from(ui::read_area(a, area).1.width);
     let (key, head) = ui::read_key(a, editor::Pass::Front, &note, width);
     let src = markdown::plain(&ui::doc_lines(a, editor::Pass::Front, &note).join("\n"));
-    a.editor(EditorMsg::Document(Box::new(DocumentChange { key, path: note.path.clone(), src, body: None, width, head, limit: Some(rows), live: None })));
+    a.editor(EditorMsg::Document(Box::new(DocumentChange {
+        key,
+        path: note.path.clone(),
+        src,
+        body: None,
+        width,
+        head,
+        limit: Some(rows),
+        live: None,
+    })));
 }
 
 // DOC-25, VIEW-6: a render of a window under the same key that finds its blocks in the spare store,
@@ -243,9 +334,15 @@ fn render_rows(a: &mut Driver, rows: Range<usize>) {
 #[tokio::test]
 async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     let paragraph = "the same paragraph with words that wrap over the rows of a narrow column and a wide one too\n\n";
-    let root = repo("pages-spare", &[(NOTE, &format!("# A\n\n{}", paragraph.repeat(600)))]);
+    let root = repo(
+        "pages-spare",
+        &[(NOTE, &format!("# A\n\n{}", paragraph.repeat(600)))],
+    );
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 60, height: 40 });
+    a.send(Msg::Resize {
+        width: 60,
+        height: 40,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
@@ -254,25 +351,49 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     draw(&mut a, 60, 40);
     // Wide: the blocks of the top window and of a large window in the middle wrap wide, and their
     // narrow blocks go to the spare store.
-    a.send(Msg::Resize { width: 120, height: 40 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 40,
+    });
     draw(&mut a, 120, 40);
     a.reader(read::Msg::Place { row: 600, col: 0 });
     draw(&mut a, 120, 40);
     let scroll = a.docs.writer().view().scroll();
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 160);
     // Narrow again: the window wraps narrow from the store; the rows after it stay wide.
-    a.send(Msg::Resize { width: 60, height: 40 });
+    a.send(Msg::Resize {
+        width: 60,
+        height: 40,
+    });
     draw(&mut a, 60, 40);
     let scroll = a.docs.writer().view().scroll();
     let model = a.docs.writer().document().expect("the model");
     let (renders, stale) = (model.renders(), model.kept().stale());
-    assert!(!model.kept().current_in(scroll + 50..scroll + 80), "rows of the window below the screen are wide");
+    assert!(
+        !model.kept().current_in(scroll + 50..scroll + 80),
+        "rows of the window below the screen are wide"
+    );
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 120);
     draw(&mut a, 60, 40);
     let model = a.docs.writer().document().expect("the model");
-    assert_eq!((model.renders(), model.kept().stale(), a.docs.writer().view().scroll()), (renders, stale, scroll), "no render, the same first row that is not current, the same scroll");
-    assert!(model.kept().current_in(scroll + 50..scroll + 80), "the rows of the window are narrow now");
-    read_view_is(&a, &fit::shown(&a, editor::Pass::Front).text.to_vec(), "the window has the new rows");
+    assert_eq!(
+        (
+            model.renders(),
+            model.kept().stale(),
+            a.docs.writer().view().scroll()
+        ),
+        (renders, stale, scroll),
+        "no render, the same first row that is not current, the same scroll"
+    );
+    assert!(
+        model.kept().current_in(scroll + 50..scroll + 80),
+        "the rows of the window are narrow now"
+    );
+    read_view_is(
+        &a,
+        &fit::shown(&a, editor::Pass::Front).text.to_vec(),
+        "the window has the new rows",
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -283,23 +404,49 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     let scroll = a.docs.writer().view().scroll();
     let lay = ui::layout(a, editor::Pass::Front);
     if a.docs.writer().mode() == Mode::Write {
-        let plan = ui::write_plan(a, editor::Pass::Front, lay.editor_area().expect("write mode shows"));
-        let rows = (scroll..scroll + usize::from(plan.col.height)).map(|i| plan.shown.row(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+        let plan = ui::write_plan(
+            a,
+            editor::Pass::Front,
+            lay.editor_area().expect("write mode shows"),
+        );
+        let rows = (scroll..scroll + usize::from(plan.col.height))
+            .map(|i| {
+                plan.shown
+                    .row(i)
+                    .spans
+                    .iter()
+                    .map(|s| s.content.as_ref())
+                    .collect()
+            })
+            .collect();
         return (rows, plan.vrow - scroll);
     }
-    let height = usize::from(ui::read_area(a, lay.note_area().expect("the note pane")).1.height);
+    let height = usize::from(
+        ui::read_area(a, lay.note_area().expect("the note pane"))
+            .1
+            .height,
+    );
     let text = fit::shown(a, editor::Pass::Front).text.to_vec();
-    (text[scroll..(scroll + height).min(text.len())].to_vec(), a.docs.writer().view().row() - scroll)
+    (
+        text[scroll..(scroll + height).min(text.len())].to_vec(),
+        a.docs.writer().view().row() - scroll,
+    )
 }
 
 /// How far the text moved down from `before` to `after`, negative when it moved up: the smallest
 /// shift under which the rows that both screens show are the same.
 fn moved(before: &[String], after: &[String]) -> Option<isize> {
     let same = |s: isize| {
-        let (b, a) = if s >= 0 { (before, &after[(s as usize).min(after.len())..]) } else { (&before[s.unsigned_abs().min(before.len())..], after) };
+        let (b, a) = if s >= 0 {
+            (before, &after[(s as usize).min(after.len())..])
+        } else {
+            (&before[s.unsigned_abs().min(before.len())..], after)
+        };
         a.iter().zip(b).all(|(x, y)| x == y)
     };
-    (0..before.len() as isize).flat_map(|s| [s, -s]).find(|&s| same(s))
+    (0..before.len() as isize)
+        .flat_map(|s| [s, -s])
+        .find(|&s| same(s))
 }
 
 /// `n` keys up from the screen of `a`: each moves the text down by one row at most, and never up,
@@ -310,10 +457,17 @@ fn up_is_continuous(a: &mut Driver, n: usize, when: &str) {
         key(a, KeyCode::Up);
         let (after, now) = text_on_screen(a);
         let by = moved(&before, &after);
-        assert!(matches!(by, Some(0 | 1)), "{when}: the key {k} moves the text by {by:?} rows: {before:#?} → {after:#?}");
+        assert!(
+            matches!(by, Some(0 | 1)),
+            "{when}: the key {k} moves the text by {by:?} rows: {before:#?} → {after:#?}"
+        );
         let by = by.unwrap_or(0) as usize;
         if y > 0 && now + 1 < after.len() {
-            assert_eq!(now + 1, y + by, "{when}: the key {k} moves the cursor one row up in the text: {after:#?}");
+            assert_eq!(
+                now + 1,
+                y + by,
+                "{when}: the key {k} moves the cursor one row up in the text: {after:#?}"
+            );
         }
         (before, y) = (after, now);
     }
@@ -323,13 +477,38 @@ fn up_is_continuous(a: &mut Driver, n: usize, when: &str) {
 /// of wrapped cells after each third when `tables`, and a last line of one row, on a screen of 120
 /// by 30 after `G` in read mode. Write mode shows the source of the line of the cursor, which in a table is not its rows.
 fn at_the_end(name: &str, tables: bool) -> (PathBuf, Driver) {
-    let paragraph = |i: usize| (0..40).map(|k| format!("w{i}x{k}")).collect::<Vec<_>>().join(" ");
-    let cell = |i: usize, c: char| (0..30).map(|k| format!("{c}{i}x{k}")).collect::<Vec<_>>().join(" ");
-    let table = |i: usize| if tables && i.is_multiple_of(3) { format!("| a{i} | b{i} |\n|---|---|\n| c{i} | {} |\n| {} | f{i} |\n\n", cell(i, 'd'), cell(i, 'e')) } else { String::new() };
-    let body: String = (0..300).map(|i| format!("{}\n\n{}", paragraph(i), table(i))).collect();
+    let paragraph = |i: usize| {
+        (0..40)
+            .map(|k| format!("w{i}x{k}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let cell = |i: usize, c: char| {
+        (0..30)
+            .map(|k| format!("{c}{i}x{k}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let table = |i: usize| {
+        if tables && i.is_multiple_of(3) {
+            format!(
+                "| a{i} | b{i} |\n|---|---|\n| c{i} | {} |\n| {} | f{i} |\n\n",
+                cell(i, 'd'),
+                cell(i, 'e')
+            )
+        } else {
+            String::new()
+        }
+    };
+    let body: String = (0..300)
+        .map(|i| format!("{}\n\n{}", paragraph(i), table(i)))
+        .collect();
     let root = repo(name, &[(NOTE, &format!("# A\n\n{body}the end\n"))]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
@@ -371,7 +550,11 @@ fn write_pages_up(name: &str, whole: bool) -> Vec<(usize, Vec<String>)> {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     if whole {
-        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(
+            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            None,
+            "every block is current"
+        );
     }
     let first = (a.docs.writer().editor().row, text_on_screen(&mut a).0);
     let pages = iter::once(first).chain((0..8).map(|_| {
@@ -395,13 +578,30 @@ async fn page_ups_in_write_mode_after_a_jump_show_the_screens_of_the_whole() {
 /// a quote, a code fence and a table whose cells wrap, about 2,800 lines, and a last line of one
 /// row.
 fn documents_note() -> String {
-    let words = |k: usize, n: usize, c: char| (0..n).map(|i| format!("{c}{k}x{i}")).collect::<Vec<_>>().join(" ");
+    let words = |k: usize, n: usize, c: char| {
+        (0..n)
+            .map(|i| format!("{c}{k}x{i}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
     // The sections differ in their rows, so that the pages start at many places in them.
     let section = |k: usize| {
-        let table = format!("| ID | Requirement |\n|----|-------------|\n| R-{k} | {} |\n| S-{k} | {} |\n| T-{k} | short |\n", words(k, 10 + k * 7 % 31, 'r'), words(k, 5 + k * 5 % 17, 's'));
-        let list = format!("- {}\n  - {}\n- [ ] a task {k}\n", words(k, 8 + k * 3 % 23, 'l'), words(k, 8, 'n'));
+        let table = format!(
+            "| ID | Requirement |\n|----|-------------|\n| R-{k} | {} |\n| S-{k} | {} |\n| T-{k} | short |\n",
+            words(k, 10 + k * 7 % 31, 'r'),
+            words(k, 5 + k * 5 % 17, 's')
+        );
+        let list = format!(
+            "- {}\n  - {}\n- [ ] a task {k}\n",
+            words(k, 8 + k * 3 % 23, 'l'),
+            words(k, 8, 'n')
+        );
         let fence = format!("```rust\nfn f{k}() {{ let x = {k}; }}\n```\n");
-        format!("## Section {k}\n\n{}\n\n{list}\n> {}\n\n{table}\n{fence}\n", words(k, 12 + k * 11 % 67, 'p'), words(k, 6 + k * 13 % 29, 'q'))
+        format!(
+            "## Section {k}\n\n{}\n\n{list}\n> {}\n\n{table}\n{fence}\n",
+            words(k, 12 + k * 11 % 67, 'p'),
+            words(k, 6 + k * 13 % 29, 'q')
+        )
     };
     let body: String = (0..160).map(section).collect();
     format!("# A\n\n{body}the end\n")
@@ -417,17 +617,40 @@ enum Start {
 /// The line of the cursor, its row on the screen and the text on the screen at the start and after
 /// each of `n` page ups in write mode or in read mode, in the note `documents_note`, with every block
 /// rendered first when `whole`.
-fn documents_pages_up(name: &str, start: Start, whole: bool, write: bool, n: usize) -> Vec<(usize, usize, Vec<String>)> {
-    let root = repo(name, &[(NOTE, &documents_note()), ("docs/notes/2026-11-20-b.md", "# B\n\nother\n")]);
+fn documents_pages_up(
+    name: &str,
+    start: Start,
+    whole: bool,
+    write: bool,
+    n: usize,
+) -> Vec<(usize, usize, Vec<String>)> {
+    let root = repo(
+        name,
+        &[
+            (NOTE, &documents_note()),
+            ("docs/notes/2026-11-20-b.md", "# B\n\nother\n"),
+        ],
+    );
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
-    a.open_file(root.join(if whole { NOTE } else { "docs/notes/2026-11-20-b.md" }));
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
+    a.open_file(root.join(if whole {
+        NOTE
+    } else {
+        "docs/notes/2026-11-20-b.md"
+    }));
     a.tick();
     a.focus_on(Focus::Note);
     draw(&mut a, 120, 30);
     if whole {
         render_all(&mut a, (120, 30));
-        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(
+            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            None,
+            "every block is current"
+        );
         a.reader(read::Msg::ToTop);
         draw(&mut a, 120, 30);
     }
@@ -450,7 +673,13 @@ fn documents_pages_up(name: &str, start: Start, whole: bool, write: bool, n: usi
         key(&mut a, KeyCode::Char('i'));
         draw(&mut a, 120, 30);
     }
-    let line = |a: &Driver| if write { a.docs.writer().editor().row } else { a.docs.writer().view().row() };
+    let line = |a: &Driver| {
+        if write {
+            a.docs.writer().editor().row
+        } else {
+            a.docs.writer().view().row()
+        }
+    };
     let mut pages = Vec::new();
     for k in 0..=n {
         if k > 0 {
@@ -496,7 +725,10 @@ fn landed(a: &mut Driver) -> Landed {
 fn bottom(name: &str, tail: &str, paged: bool) -> Vec<Landed> {
     let root = repo(name, &[(NOTE, &format!("{}{tail}", documents_note()))]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
@@ -522,12 +754,24 @@ fn bottom(name: &str, tail: &str, paged: bool) -> Vec<Landed> {
 // fence or holds only tags, which show no row.
 #[tokio::test]
 async fn g_after_an_open_lands_where_g_after_page_downs_lands() {
-    let wrapped = format!("\nthe last line {}wraps\n", "with words that wrap over the rows of the column ".repeat(6));
-    for (name, tail) in [("wrap", wrapped.as_str()), ("fence", "```\ncode at the end\n```\n"), ("tags", "last words\n\n#one #two\n")] {
+    let wrapped = format!(
+        "\nthe last line {}wraps\n",
+        "with words that wrap over the rows of the column ".repeat(6)
+    );
+    for (name, tail) in [
+        ("wrap", wrapped.as_str()),
+        ("fence", "```\ncode at the end\n```\n"),
+        ("tags", "last words\n\n#one #two\n"),
+    ] {
         let open = bottom(&format!("pages-g-{name}-open"), tail, false);
         let paged = bottom(&format!("pages-g-{name}-paged"), tail, true);
         for (k, (o, p)) in open.iter().zip(&paged).enumerate() {
-            assert_eq!(o, p, "{name}: `G` after the open and after page downs, {}", ["read mode", "write mode"][k]);
+            assert_eq!(
+                o,
+                p,
+                "{name}: `G` after the open and after page downs, {}",
+                ["read mode", "write mode"][k]
+            );
         }
     }
 }
@@ -536,9 +780,18 @@ async fn g_after_an_open_lands_where_g_after_page_downs_lands() {
 /// a step to the line `line` far down: right after the step, or after page ups to the top when
 /// `paged`; and the geometries that the key `g` made.
 fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
-    let root = repo(name, &[(NOTE, &documents_note()), ("docs/notes/2026-11-20-b.md", "# B\n\nother\n")]);
+    let root = repo(
+        name,
+        &[
+            (NOTE, &documents_note()),
+            ("docs/notes/2026-11-20-b.md", "# B\n\nother\n"),
+        ],
+    );
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
+    a.send(Msg::Resize {
+        width: 120,
+        height: 30,
+    });
     a.open_file(root.join("docs/notes/2026-11-20-b.md"));
     a.tick();
     open_step(&mut a, NOTE, Some(line));
@@ -571,9 +824,17 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
 async fn g_after_a_step_far_down_lands_where_g_after_page_ups_lands() {
     let (step, made) = top("pages-g-top-step", 2000, false);
     let (paged, _) = top("pages-g-top-paged", 2000, true);
-    assert!(made <= 1, "`g` renders the first screen in one window at most: {made}");
+    assert!(
+        made <= 1,
+        "`g` renders the first screen in one window at most: {made}"
+    );
     assert!(step[0].0.len() > 10, "the screen shows: {:?}", step[0].0);
     for (k, (s, p)) in step.iter().zip(&paged).enumerate() {
-        assert_eq!(s, p, "`g` after the step and after page ups, {}", ["read mode", "write mode"][k]);
+        assert_eq!(
+            s,
+            p,
+            "`g` after the step and after page ups, {}",
+            ["read mode", "write mode"][k]
+        );
     }
 }
