@@ -178,7 +178,7 @@ pub(super) fn draw_conflict(
     r: Rect,
 ) -> (Option<(Rect, Rect)>, Option<Rect>) {
     let keep = conflict::question(app).0;
-    let (yes, no) = super::overlays::answers(app, &keep, "keep the file");
+    let (yes, no) = super::overlay_keys::answers(app, &keep, "keep the file");
     f.render_widget(Clear, r);
     let block = Block::bordered()
         .title(" two versions ")

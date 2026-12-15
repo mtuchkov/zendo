@@ -33,6 +33,7 @@ pub use memo::{asked, bytes_hashed, lines_hashed, made};
 pub(crate) use memo::{Fast, stamp, stamp_lines, stamp_text, text_stamp};
 use crate::core::app;
 use crate::text::decor::Decor;
+mod overlay_keys;
 mod overlays;
 mod paint;
 mod read;

@@ -26,11 +26,11 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         Overlay::Float => app.docs.writer().seen(pass).float().map_or(screen, |float| float.rect),
         // The help over the float takes the screen; the other one leaves the status bar free.
-        Overlay::Help if app.overlays.over(Overlay::Help, Overlay::Float) => super::overlays::help_rect(app, &t, screen),
-        Overlay::Help => super::overlays::help_rect(app, &t, rows.map_or(screen, |rows| Rect { height: rows.rule.y - screen.y, ..screen })),
+        Overlay::Help if app.overlays.over(Overlay::Help, Overlay::Float) => super::overlay_keys::help_rect(app, &t, screen),
+        Overlay::Help => super::overlay_keys::help_rect(app, &t, rows.map_or(screen, |rows| Rect { height: rows.rule.y - screen.y, ..screen })),
         Overlay::Tips => super::tips::tips_rect(app, &t, screen),
         Overlay::KeyFloat => super::rekey::key_float_rect(app, screen),
-        Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlays::music_question(app)),
+        Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlay_keys::music_question(app)),
         Overlay::WatchLimit => super::watch_limit::watch_limit_rect(app, &t, screen),
         Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &app::external_question(app)),
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
