@@ -2,34 +2,54 @@
 //! of an agent session or the command of a terminal ends, and the sound button.
 
 use crate::common;
-use common::{ask_slow, config, ctrl, key, on_branch, repo, typ};
 use common::waits::tick_until;
+use common::{ask_slow, config, ctrl, key, on_branch, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::style::{Color, Modifier};
-use std::time::{Duration, Instant};
-use zendo::agent::Event;
-use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info, session_key};
-use zendo::runtime::{Driver as App, clock};
-use zendo::session::{Command, State, shell};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use zendo::agent::Event;
 use zendo::board::ids;
+use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info, session_key};
 use zendo::core::{agent, app, attention as core_attention, side_chats, transcript};
+use zendo::runtime::{Driver as App, clock};
+use zendo::session::{Command, State, shell};
 
 fn mock() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
+    Command {
+        program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(),
+        args: vec!["--resume".into()],
+        claude: true,
+        codex: None,
+    }
 }
 
 /// An app with the mock command line, `/bin/sh` for the terminals, the chat open, and a config file
 /// in the repository, not in the home folder.
 fn app_here(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
-    let programs = app::Programs { handoff: Some(mock()), shell: Some("/bin/sh".into()), ..Default::default() };
-    let mut a = App::new(app::Config { user_config: root.join("config.toml"), programs, ..config(&root) }).unwrap();
-    a.transcript(transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    let programs = app::Programs {
+        handoff: Some(mock()),
+        shell: Some("/bin/sh".into()),
+        ..Default::default()
+    };
+    let mut a = App::new(app::Config {
+        user_config: root.join("config.toml"),
+        programs,
+        ..config(&root)
+    })
+    .unwrap();
+    a.transcript(transcript::Msg::Session {
+        key: session_key(0),
+        id: "s1".into(),
+        resumed: false,
+    });
     a.open_panel();
     (root, a)
 }
@@ -47,7 +67,9 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 /// The hook of the mock command line reports the state of the key `key`, and zendo has it.
 fn report(a: &mut App, key: &[u8], state: State) {
     a.term_write(0, key);
-    wait(a, &format!("the state {state:?}"), |a| a.agent.cli().state(0) == Some(state));
+    wait(a, &format!("the state {state:?}"), |a| {
+        a.agent.cli().state(0) == Some(state)
+    });
 }
 
 fn chat_on(a: &mut App, n: usize) {
@@ -63,7 +85,9 @@ fn leave(a: &mut App) {
 fn start_cli(a: &mut App) {
     chat_on(a, 0);
     ctrl(a, 'o');
-    wait(a, "the first output", |a| a.terminal_text(0).contains("tick "));
+    wait(a, "the first output", |a| {
+        a.terminal_text(0).contains("tick ")
+    });
 }
 
 /// One turn of the mock command line: the hooks report *works*, then *idle*. The session is idle
@@ -92,8 +116,18 @@ fn find(buf: &Buffer, text: &str) -> Option<(u16, u16)> {
 }
 
 fn click(a: &mut App, (column, row): (u16, u16)) {
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
 }
 
 /// The background of the button `label` in a frame drawn at the time `at`: the shade of a blink
@@ -123,14 +157,25 @@ async fn a_claude_code_turn_rings_and_blinks_while_the_user_is_away() {
     chat_on(&mut a, 1);
     // ATTN-6: zendo has the first word of a hook: the start rang nothing until then.
     report(&mut a, b"i", State::Idle);
-    assert_eq!((a.attention.bells(), app_attention::blink(&a, 0)), (0, None), "no hook reported a turn: no bell");
+    assert_eq!(
+        (a.attention.bells(), app_attention::blink(&a, 0)),
+        (0, None),
+        "no hook reported a turn: no bell"
+    );
     turn(&mut a);
     assert_eq!(a.attention.bells(), 1, "one bell for one turn");
-    assert!(app_attention::blink(&a, 0).is_some(), "the F6 button blinks");
+    assert!(
+        app_attention::blink(&a, 0).is_some(),
+        "the F6 button blinks"
+    );
     chat_on(&mut a, 0);
     // The blinks of the slots that the user sees end at the next tick.
     a.tick();
-    assert_eq!(app_attention::blink(&a, 0), None, "the chat of the session stops the blink");
+    assert_eq!(
+        app_attention::blink(&a, 0),
+        None,
+        "the chat of the session stops the blink"
+    );
     done(&root, &mut a);
 }
 
@@ -141,7 +186,11 @@ async fn a_turn_on_the_screen_rings_only_without_the_focus() {
     let (root, mut a) = app_here("attn-seen");
     start_cli(&mut a);
     turn(&mut a);
-    assert_eq!((a.attention.bells(), app_attention::blink(&a, 0)), (0, None), "the user sees the session");
+    assert_eq!(
+        (a.attention.bells(), app_attention::blink(&a, 0)),
+        (0, None),
+        "the user sees the session"
+    );
     a.on_focus(false);
     turn(&mut a);
     assert_eq!(a.attention.bells(), 1);
@@ -157,8 +206,14 @@ async fn a_turn_on_the_screen_rings_only_without_the_focus() {
 async fn the_end_of_a_terminal_command_rings_and_blinks() {
     let (root, mut a) = app_here("attn-term");
     key(&mut a, KeyCode::F(5));
-    assert_eq!(a.agent.cli().pane(), Some(shell(0)), "F5 shows the F5 terminal");
-    wait(&mut a, "the prompt of the shell", |a| a.terminal_text(shell(0)).contains('$') || a.terminal_text(shell(0)).contains('#'));
+    assert_eq!(
+        a.agent.cli().pane(),
+        Some(shell(0)),
+        "F5 shows the F5 terminal"
+    );
+    wait(&mut a, "the prompt of the shell", |a| {
+        a.terminal_text(shell(0)).contains('$') || a.terminal_text(shell(0)).contains('#')
+    });
     // The command runs until the test ends its input.
     a.term_write(shell(0), b"cat >/dev/null\r");
     wait(&mut a, "the command runs", |a| a.agent.cli().busy(0));
@@ -167,7 +222,10 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     // The end of the command comes with the fact that the shell is free, and rings at that tick.
     wait(&mut a, "the command ends", |a| !a.agent.cli().busy(0));
     assert_eq!(a.attention.bells(), 1);
-    assert!(app_attention::blink(&a, shell(0)).is_some(), "the F5 button blinks");
+    assert!(
+        app_attention::blink(&a, shell(0)).is_some(),
+        "the F5 button blinks"
+    );
     done(&root, &mut a);
 }
 
@@ -177,13 +235,33 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
 async fn the_end_of_a_chat_answer_rings_and_blinks() {
     let (root, mut a) = app_here("attn-chat");
     chat_on(&mut a, 0);
-    a.on_agent(Event::TurnEnd { key: session_key(2), stop: "cancelled".into() });
-    assert_eq!((a.attention.bells(), app_attention::blink(&a, 2)), (0, None), "the user stopped it");
-    a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
+    a.on_agent(Event::TurnEnd {
+        key: session_key(2),
+        stop: "cancelled".into(),
+    });
+    assert_eq!(
+        (a.attention.bells(), app_attention::blink(&a, 2)),
+        (0, None),
+        "the user stopped it"
+    );
+    a.on_agent(Event::TurnEnd {
+        key: session_key(2),
+        stop: "end_turn".into(),
+    });
     assert_eq!(a.attention.bells(), 1);
-    assert!(app_attention::blink(&a, 2).is_some(), "the F8 button blinks");
-    a.on_agent(Event::TurnEnd { key: session_key(0), stop: "end_turn".into() });
-    assert_eq!((a.attention.bells(), app_attention::blink(&a, 0)), (1, None), "the user sees the chat of session 1");
+    assert!(
+        app_attention::blink(&a, 2).is_some(),
+        "the F8 button blinks"
+    );
+    a.on_agent(Event::TurnEnd {
+        key: session_key(0),
+        stop: "end_turn".into(),
+    });
+    assert_eq!(
+        (a.attention.bells(), app_attention::blink(&a, 0)),
+        (1, None),
+        "the user sees the chat of session 1"
+    );
     done(&root, &mut a);
 }
 
@@ -197,11 +275,28 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.agent.threads().get(&session_key(2)).map(|t| t.queue.len()), Some(1), "`/new` waits in the queue");
+    assert_eq!(
+        a.agent
+            .threads()
+            .get(&session_key(2))
+            .map(|t| t.queue.len()),
+        Some(1),
+        "`/new` waits in the queue"
+    );
     chat_on(&mut a, 0);
-    a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
-    assert_eq!(a.attention.bells(), 1, "the answer ended and no question follows");
-    assert!(app_attention::blink(&a, 2).is_some(), "the F8 button blinks");
+    a.on_agent(Event::TurnEnd {
+        key: session_key(2),
+        stop: "end_turn".into(),
+    });
+    assert_eq!(
+        a.attention.bells(),
+        1,
+        "the answer ended and no question follows"
+    );
+    assert!(
+        app_attention::blink(&a, 2).is_some(),
+        "the F8 button blinks"
+    );
     done(&root, &mut a);
 }
 
@@ -218,16 +313,32 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
     let colors: Vec<Color> = (0..=10)
         .map(|i| {
             a.attention_msg(core_attention::Msg::Seen(vec![1]));
-            a.attention_msg(core_attention::Msg::Blink { slot: 1, at: now - Duration::from_millis(100 * i) });
+            a.attention_msg(core_attention::Msg::Blink {
+                slot: 1,
+                at: now - Duration::from_millis(100 * i),
+            });
             button_bg_at(&mut a, " F7", now)
         })
         .collect();
     assert_eq!(colors[0], t.acc2, "the blink starts at the normal color");
-    assert_eq!(colors[10], t.acc, "after 1 s the button has the accent color");
-    assert!(colors.windows(2).all(|w| w[0] != w[1]), "a new shade each 100 ms: {colors:?}");
+    assert_eq!(
+        colors[10], t.acc,
+        "after 1 s the button has the accent color"
+    );
+    assert!(
+        colors.windows(2).all(|w| w[0] != w[1]),
+        "a new shade each 100 ms: {colors:?}"
+    );
     a.attention_msg(core_attention::Msg::Seen(vec![1]));
-    a.attention_msg(core_attention::Msg::Blink { slot: 1, at: now - Duration::from_millis(2000) });
-    assert_eq!(button_bg_at(&mut a, " F7", now), t.acc2, "after 2 s the normal color again");
+    a.attention_msg(core_attention::Msg::Blink {
+        slot: 1,
+        at: now - Duration::from_millis(2000),
+    });
+    assert_eq!(
+        button_bg_at(&mut a, " F7", now),
+        t.acc2,
+        "after 2 s the normal color again"
+    );
     done(&root, &mut a);
 }
 
@@ -240,25 +351,54 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
     let fork = ids::fork(0, 0);
     let key = side_chats::fork_key(fork);
     let sides = |msg| agent::Msg::Sides(msg);
-    a.agent_msg(sides(side_chats::Msg::OpenFork { session: 0, id: fork, show: false }));
+    a.agent_msg(sides(side_chats::Msg::OpenFork {
+        session: 0,
+        id: fork,
+        show: false,
+    }));
     chat_on(&mut a, 1);
     let t = *info::theme(&a);
     // The end comes at a time of the messages, and each frame is drawn 1 s after it: the shade
     // does not depend on the clock.
     let at = a.now();
-    a.send_at(app::Msg::agent(Event::TurnEnd { key: key.clone(), stop: "end_turn".into() }), at);
+    a.send_at(
+        app::Msg::agent(Event::TurnEnd {
+            key: key.clone(),
+            stop: "end_turn".into(),
+        }),
+        at,
+    );
     let peak = at.instant + Duration::from_secs(1);
     // A frame of the loop first: the frame at a fixed time draws in the size that it has.
     frame(&mut a, 160, 40);
-    assert_ne!(button_bg_at(&mut a, " F6", peak), t.acc3, "the button of the parent blinks");
+    assert_ne!(
+        button_bg_at(&mut a, " F6", peak),
+        t.acc3,
+        "the button of the parent blinks"
+    );
     chat_on(&mut a, 0);
     a.tick();
-    assert_eq!(button_bg_at(&mut a, " F6", peak), t.acc3, "the chat of the parent shows: its button does not blink");
-    assert_ne!(button_bg_at(&mut a, " 0-0", peak), t.acc2, "the tab of the fork blinks");
-    a.agent_msg(sides(side_chats::Msg::Show { session: 0, key: Some(key) }));
+    assert_eq!(
+        button_bg_at(&mut a, " F6", peak),
+        t.acc3,
+        "the chat of the parent shows: its button does not blink"
+    );
+    assert_ne!(
+        button_bg_at(&mut a, " 0-0", peak),
+        t.acc2,
+        "the tab of the fork blinks"
+    );
+    a.agent_msg(sides(side_chats::Msg::Show {
+        session: 0,
+        key: Some(key),
+    }));
     a.tick();
     assert!(!a.attention.blinking(), "the user sees the fork");
-    assert_eq!(button_bg_at(&mut a, " 0-0", peak), t.acc, "the tab shows, in the accent color");
+    assert_eq!(
+        button_bg_at(&mut a, " 0-0", peak),
+        t.acc,
+        "the tab shows, in the accent color"
+    );
     done(&root, &mut a);
 }
 
@@ -282,14 +422,27 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     let saved = fs::read_to_string(root.join("config.toml")).unwrap();
     assert!(saved.contains("sound = false"), "{saved}");
     let buf = frame(&mut a, 160, 40);
-    assert_eq!(buf[at].fg, gray, "gray while silent: Apple Terminal shows no strike-through");
+    assert_eq!(
+        buf[at].fg, gray,
+        "gray while silent: Apple Terminal shows no strike-through"
+    );
     assert!(!buf[at].modifier.contains(Modifier::CROSSED_OUT));
-    a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
+    a.on_agent(Event::TurnEnd {
+        key: session_key(3),
+        stop: "end_turn".into(),
+    });
     assert_eq!(a.attention.bells(), 0, "no bell while silent");
-    assert!(app_attention::blink(&a, 3).is_some(), "but the button blinks");
+    assert!(
+        app_attention::blink(&a, 3).is_some(),
+        "but the button blinks"
+    );
     click(&mut a, at);
     assert!(a.attention.sound());
-    assert!(fs::read_to_string(root.join("config.toml")).unwrap().contains("sound = true"));
+    assert!(
+        fs::read_to_string(root.join("config.toml"))
+            .unwrap()
+            .contains("sound = true")
+    );
     done(&root, &mut a);
 }
 
@@ -301,7 +454,10 @@ async fn the_sound_button_changes_only_its_line() {
     let broken = "agent = \"my-agent\"\nwidth = \"wide\"\nsound = true\n[name_models\n";
     fs::write(root.join("config.toml"), broken).unwrap();
     a.attention_msg(core_attention::Msg::ToggleSound);
-    assert_eq!(fs::read_to_string(root.join("config.toml")).unwrap(), broken.replace("sound = true", "sound = false"));
+    assert_eq!(
+        fs::read_to_string(root.join("config.toml")).unwrap(),
+        broken.replace("sound = true", "sound = false")
+    );
     done(&root, &mut a);
 }
 
@@ -311,14 +467,20 @@ async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     let (root, mut a) = app_here("attn-top");
     chat_on(&mut a, 0);
     a.agent_msg(agent::Msg::View(ViewMsg::Hide));
-    a.on_agent(Event::TurnEnd { key: session_key(1), stop: "end_turn".into() });
+    a.on_agent(Event::TurnEnd {
+        key: session_key(1),
+        stop: "end_turn".into(),
+    });
     assert!(app_attention::blink(&a, 1).is_some());
     let buf = frame(&mut a, 160, 40);
     let sound = find(&buf, "[sound]").unwrap();
     let chip = find(&buf, " F7 ").expect("the F7 chip in the top line");
     assert_eq!(chip.1, sound.1);
     click(&mut a, (chip.0 + 1, chip.1));
-    assert!(a.agent.view().shown() && a.state.session == 1, "the click opens the chat of session 2");
+    assert!(
+        a.agent.view().shown() && a.state.session == 1,
+        "the click opens the chat of session 2"
+    );
     a.tick();
     assert_eq!(app_attention::blink(&a, 1), None);
     done(&root, &mut a);

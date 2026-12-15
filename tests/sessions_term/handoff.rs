@@ -2,52 +2,78 @@
 //! the start of Claude Code, with the mock agent and the mock command line `zendo-mock-cli`.
 
 use crate::common;
-use common::{ctrl, draw, key, repo, typ, until};
 use common::waits::{tick_until, wait_until};
+use common::{ctrl, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::time::Duration;
-use zendo::core::app::{Msg, info};
-use zendo::core::hold::HOLD_AGAIN;
-use zendo::runtime::clock;
-use zendo::core::app::{Focus, Item, session_key};
-use zendo::runtime::Driver as App;
-use zendo::session::Command;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use zendo::core::app;
+use zendo::core::app::{Focus, Item, session_key};
+use zendo::core::app::{Msg, info};
+use zendo::core::hold::HOLD_AGAIN;
+use zendo::runtime::Driver as App;
+use zendo::runtime::clock;
+use zendo::session::Command;
 
 fn mock() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
+    Command {
+        program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(),
+        args: vec!["--resume".into()],
+        claude: true,
+        codex: None,
+    }
 }
 
 /// The chat on agent session 1, with a question that the mock agent answers. The agent events do
 /// not go to the app until a test calls `until`: the turn runs until then.
 async fn asking(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = App::new(app::Config { programs: app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = App::new(app::Config {
+        programs: app::Programs {
+            handoff: Some(mock()),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    })
+    .unwrap();
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, "the session of the thread", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.session.is_some())).await;
+    until(&mut a, "the session of the thread", |a| {
+        a.agent
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.session.is_some())
+    })
+    .await;
     assert!(answering(&a), "the turn runs");
     (root, a)
 }
 
 fn answering(a: &App) -> bool {
-    a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_some())
+    a.agent
+        .threads()
+        .get(&session_key(0))
+        .is_some_and(|t| t.busy.is_some())
 }
 
 /// The arguments that the mock command line printed first, also when the screen wrapped them.
 fn args(a: &App) -> String {
     let text: String = a.terminal_printed(0).lines().collect();
-    text.split_once("mock cli:").map(|(_, rest)| rest.split("tick ").next().unwrap_or(rest).to_string()).unwrap_or_default()
+    text.split_once("mock cli:")
+        .map(|(_, rest)| rest.split("tick ").next().unwrap_or(rest).to_string())
+        .unwrap_or_default()
 }
 
 /// Give the app the agent events of the turn that zendo ended, up to its end: the late messages
 /// of the turn. The end of the turn takes the mark of the dropped turn away.
 async fn late_events(a: &mut App) {
-    until(a, "the end of the dropped turn", |a| !a.agent.threads()[&session_key(0)].dropped).await;
+    until(a, "the end of the dropped turn", |a| {
+        !a.agent.threads()[&session_key(0)].dropped
+    })
+    .await;
 }
 
 fn screen(a: &mut App) -> String {
@@ -66,17 +92,37 @@ async fn ctrl_o_during_a_turn_waits_for_its_end() {
     let (root, mut a) = asking("handoff-wait").await;
     ctrl(&mut a, 'o');
     assert!(a.agent.hold().is_some(), "the session view waits");
-    assert!(!a.agent.cli().running(0), "Claude Code does not start while the turn runs");
+    assert!(
+        !a.agent.cli().running(0),
+        "Claude Code does not start while the turn runs"
+    );
     let s = screen(&mut a);
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
-    assert!(s.contains("zendo-mock-cli starts when the turn ends"), "the bottom line says why:\n{s}");
-    assert!(s.contains("again: stop the turn"), "the bottom line shows the stop:\n{s}");
+    assert!(
+        s.contains("zendo-mock-cli starts when the turn ends"),
+        "the bottom line says why:\n{s}"
+    );
+    assert!(
+        s.contains("again: stop the turn"),
+        "the bottom line shows the stop:\n{s}"
+    );
     until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
-    assert_eq!(a.agent.cli().view(), Some(0), "Claude Code shows in the session view");
+    assert_eq!(
+        a.agent.cli().view(),
+        Some(0),
+        "Claude Code shows in the session view"
+    );
     assert!(a.agent.hold().is_none());
     assert!(!answering(&a), "Claude Code started after the turn ended");
-    until(&mut a, "the arguments of Claude Code", |a| !args(a).is_empty()).await;
-    assert!(!args(&a).contains("Continue"), "no first prompt: {}", args(&a));
+    until(&mut a, "the arguments of Claude Code", |a| {
+        !args(a).is_empty()
+    })
+    .await;
+    assert!(
+        !args(&a).contains("Continue"),
+        "no first prompt: {}",
+        args(&a)
+    );
     done(&root, &mut a);
 }
 
@@ -87,13 +133,32 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
     let (root, mut a) = asking("handoff-stop").await;
     ctrl(&mut a, 'o');
     ctrl(&mut a, 'o');
-    assert!(a.agent.hold().as_ref().is_some_and(|h| h.stopped().is_some()), "the turn stops");
-    assert!(!a.agent.cli().running(0), "Claude Code waits for the end of the turn");
+    assert!(
+        a.agent
+            .hold()
+            .as_ref()
+            .is_some_and(|h| h.stopped().is_some()),
+        "the turn stops"
+    );
+    assert!(
+        !a.agent.cli().running(0),
+        "Claude Code waits for the end of the turn"
+    );
     let s = screen(&mut a);
-    assert!(s.contains("stopping the turn"), "the bottom line shows the stop:\n{s}");
+    assert!(
+        s.contains("stopping the turn"),
+        "the bottom line shows the stop:\n{s}"
+    );
     until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
-    until(&mut a, "the arguments of Claude Code", |a| !args(a).is_empty()).await;
-    assert!(args(&a).contains("The last turn was stopped. Continue it."), "the prompt to continue: {}", args(&a));
+    until(&mut a, "the arguments of Claude Code", |a| {
+        !args(a).is_empty()
+    })
+    .await;
+    assert!(
+        args(&a).contains("The last turn was stopped. Continue it."),
+        "the prompt to continue: {}",
+        args(&a)
+    );
     done(&root, &mut a);
 }
 
@@ -106,26 +171,62 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
     ctrl(&mut a, 'o');
     // No agent event goes to the app: for zendo, the turn does not end. The 5 s pass on the clock
     // of the driver.
-    let stopped = a.agent.hold().as_ref().and_then(|h| h.stopped()).expect("the time of the stop");
+    let stopped = a
+        .agent
+        .hold()
+        .as_ref()
+        .and_then(|h| h.stopped())
+        .expect("the time of the stop");
     a.send_at(Msg::Tick, clock::at(stopped + HOLD_AGAIN));
     assert!(!a.agent.cli().running(0), "zendo waited for the turn");
-    a.send_at(Msg::Tick, clock::at(stopped + HOLD_AGAIN + Duration::from_millis(1)));
+    a.send_at(
+        Msg::Tick,
+        clock::at(stopped + HOLD_AGAIN + Duration::from_millis(1)),
+    );
     tick_until(&mut a, "Claude Code starts", |a| a.agent.cli().running(0));
-    assert!(a.status.view().said.is_some_and(|s| s.contains("did not stop")), "{:?}", a.status.view().said);
-    assert!(!answering(&a), "the turn ended in the chat: its timer stops");
+    assert!(
+        a.status
+            .view()
+            .said
+            .is_some_and(|s| s.contains("did not stop")),
+        "{:?}",
+        a.status.view().said
+    );
+    assert!(
+        !answering(&a),
+        "the turn ended in the chat: its timer stops"
+    );
     let items = |a: &App| a.agent.threads()[&session_key(0)].items.clone();
-    let stopped = items(&a).iter().rposition(|i| matches!(i, Item::Info(s) if s == "stopped"));
-    assert!(stopped.is_some(), "the chat says that the turn stopped: {:?}", items(&a));
+    let stopped = items(&a)
+        .iter()
+        .rposition(|i| matches!(i, Item::Info(s) if s == "stopped"));
+    assert!(
+        stopped.is_some(),
+        "the chat says that the turn stopped: {:?}",
+        items(&a)
+    );
     late_events(&mut a).await;
-    assert!(!answering(&a), "a late message of the turn does not start the timer again");
-    assert_eq!(items(&a).len(), stopped.unwrap() + 1, "the late messages do not show: {:?}", items(&a));
+    assert!(
+        !answering(&a),
+        "a late message of the turn does not start the timer again"
+    );
+    assert_eq!(
+        items(&a).len(),
+        stopped.unwrap() + 1,
+        "the late messages do not show: {:?}",
+        items(&a)
+    );
     let s = screen(&mut a);
     assert!(s.contains("did not stop"), "the bottom line says so:\n{s}");
     wait_until("the arguments of Claude Code", || {
         a.poll_terminals();
         !args(&a).is_empty()
     });
-    assert!(args(&a).contains("Continue it."), "the prompt to continue: {}", args(&a));
+    assert!(
+        args(&a).contains("Continue it."),
+        "the prompt to continue: {}",
+        args(&a)
+    );
     done(&root, &mut a);
 }
 
@@ -137,13 +238,20 @@ async fn keys_in_the_waiting_view() {
     ctrl(&mut a, 'o');
     typ(&mut a, "xyz");
     a.on_paste("pasted".into());
-    assert_eq!(info::composer(&a).input().text(), "", "no key and no paste goes to the chat input");
+    assert_eq!(
+        info::composer(&a).input().text(),
+        "",
+        "no key and no paste goes to the chat input"
+    );
     assert!(a.agent.hold().is_some());
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(a.agent.hold().is_none(), "alt-q leaves the waiting view");
     until(&mut a, "the end of the turn", |a| !answering(a)).await;
     a.tick();
-    assert!(!a.agent.cli().running(0), "Claude Code does not start after the user left");
+    assert!(
+        !a.agent.cli().running(0),
+        "Claude Code does not start after the user left"
+    );
     done(&root, &mut a);
 }
 
@@ -154,11 +262,22 @@ async fn queued_questions_go_to_the_input() {
     let (root, mut a) = asking("handoff-queue").await;
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.agent.threads()[&session_key(0)].queue.len(), 1, "the second question waits in the queue");
+    assert_eq!(
+        a.agent.threads()[&session_key(0)].queue.len(),
+        1,
+        "the second question waits in the queue"
+    );
     ctrl(&mut a, 'o');
     until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
     assert!(a.agent.threads()[&session_key(0)].queue.is_empty());
-    assert!(!answering(&a), "the queued question did not go to the agent");
-    assert_eq!(info::composer(&a).input().text(), "second", "the queued question is in the chat input");
+    assert!(
+        !answering(&a),
+        "the queued question did not go to the agent"
+    );
+    assert_eq!(
+        info::composer(&a).input().text(),
+        "second",
+        "the queued question is in the chat input"
+    );
     done(&root, &mut a);
 }

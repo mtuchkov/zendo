@@ -1,30 +1,36 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
 
-use common::{app, draw, key, repo, typ};
 use common::waits::wait_for;
+use common::{app, draw, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::time::Duration;
-use zendo::core::app::{Msg, Refusal, events, files as app_files, fit, info, modes, new, step, sub, tree as app_tree, wake};
-use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
-use zendo::runtime::clock;
-use std::{env, fs, slice};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo::{agent as zendo_agent, runtime, session};
-use zendo::core::{agent as core_agent, app as core_app, link, background, docs, library, status, terms_io, tree as core_tree, writes};
+use zendo::core::app::{
+    Msg, Refusal, events, files as app_files, fit, info, modes, new, step, sub, tree as app_tree,
+    wake,
+};
 use zendo::core::terms_io::choice;
+use zendo::core::{
+    agent as core_agent, app as core_app, background, docs, library, link, status, terms_io,
+    tree as core_tree, writes,
+};
 use zendo::docs::{notes, tree as docs_tree};
+use zendo::runtime::clock;
 use zendo::runtime::pointer::Mouse;
 use zendo::runtime::sources::Ptys;
+use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
 use zendo::session::Snap;
-use zendo::setup::state;
 use zendo::setup::config::UserConfig;
+use zendo::setup::state;
 use zendo::text::decor::Decor;
+use zendo::{agent as zendo_agent, runtime, session};
 
 fn screen(app: &mut App, at: core_app::At) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
@@ -34,14 +40,20 @@ fn screen(app: &mut App, at: core_app::At) -> Buffer {
 
 /// The keys of a short visit: move in the note, and start a selection.
 fn keys() -> Vec<KeyEvent> {
-    "jjkvj".chars().map(|c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)).collect()
+    "jjkvj"
+        .chars()
+        .map(|c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE))
+        .collect()
 }
 
 // MSG-3, MSG-4: the same first state and the same messages with the same times give the same
 // screen; the core takes the time only from its messages.
 #[test]
 fn the_same_messages_give_the_same_screen() {
-    let files = [("docs/notes/2026-11-18-a.md", "# A\n\nfirst line\n\nsecond line\n\nthird line\n")];
+    let files = [(
+        "docs/notes/2026-11-18-a.md",
+        "# A\n\nfirst line\n\nsecond line\n\nthird line\n",
+    )];
     let start = clock::now();
     let run = |name: &str, keys: Vec<KeyEvent>| {
         let root = repo(name, &files);
@@ -59,7 +71,11 @@ fn the_same_messages_give_the_same_screen() {
     };
     let (first, second) = (run("messages-one", keys()), run("messages-two", keys()));
     assert_eq!(first, second);
-    assert_ne!(first, run("messages-none", Vec::new()), "the keys changed nothing, so the test shows nothing");
+    assert_ne!(
+        first,
+        run("messages-none", Vec::new()),
+        "the keys changed nothing, so the test shows nothing"
+    );
 }
 
 // MSG-3, VIEW-11: time is data of the messages. A message of the status bar shows for four
@@ -68,20 +84,39 @@ fn the_same_messages_give_the_same_screen() {
 #[test]
 fn the_time_of_the_core_is_the_time_of_its_messages() {
     // With a structure file, the status bar has room for the message.
-    let root = repo("messages-time", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n"), ("project-structure.toml", "")]);
+    let root = repo(
+        "messages-time",
+        &[
+            ("docs/notes/2026-11-18-a.md", "# A\n\ntext\n"),
+            ("project-structure.toml", ""),
+        ],
+    );
     let mut app = app(&root);
     let mut at = clock::now();
     at.instant += Duration::from_secs(10 * 24 * 3600);
     at.local += chrono::Duration::days(10);
     app.send_at(Msg::Tick, at);
     app.step(|app, _| info::flash(app, "the time is data"));
-    let shows = |app: &mut App, at| screen(app, at).content().iter().map(|cell| cell.symbol()).collect::<String>().contains("the time is data");
+    let shows = |app: &mut App, at| {
+        screen(app, at)
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect::<String>()
+            .contains("the time is data")
+    };
     at.instant += Duration::from_secs(3);
     app.send_at(Msg::Tick, at);
-    assert!(shows(&mut app, at), "three seconds of message time: the message still shows");
+    assert!(
+        shows(&mut app, at),
+        "three seconds of message time: the message still shows"
+    );
     at.instant += Duration::from_secs(2);
     app.send_at(Msg::Tick, at);
-    assert!(!shows(&mut app, at), "five seconds of message time: the message is gone");
+    assert!(
+        !shows(&mut app, at),
+        "five seconds of message time: the message is gone"
+    );
     let _ = fs::remove_dir_all(root);
 }
 
@@ -91,19 +126,51 @@ fn the_time_of_the_core_is_the_time_of_its_messages() {
 #[tokio::test]
 async fn the_clipboard_comes_as_a_message() {
     use zendo::core::app::{Cmd, PasteInto};
-    let root = repo("messages-clipboard", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let root = repo(
+        "messages-clipboard",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")],
+    );
     let mut app = app(&root);
     let at = clock::now();
-    let pasted = |into, text: &str| Msg::Clipboard { into, image: None, text: Some(text.to_string()), files: None };
+    let pasted = |into, text: &str| Msg::Clipboard {
+        into,
+        image: None,
+        text: Some(text.to_string()),
+        files: None,
+    };
     app.step(|app, cmds| app_files::start_write(app, cmds, true));
-    let commands = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
-    assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
+    let commands = app.commands_of(
+        Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
+        at,
+    );
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            Cmd::ReadClipboard {
+                into: PasteInto::Editor
+            }
+        )),
+        "{commands:?}"
+    );
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
-    assert!(app.docs.writer().editor().text().contains("from the clipboard"));
+    assert!(
+        app.docs
+            .writer()
+            .editor()
+            .text()
+            .contains("from the clipboard")
+    );
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
-    assert_eq!(app.docs.find_view().query.text(), "two lines", "each new line is a space in a field");
-    app.send_at(Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)), at);
+    assert_eq!(
+        app.docs.find_view().query.text(),
+        "two lines",
+        "each new line is a space in a field"
+    );
+    app.send_at(
+        Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+        at,
+    );
     app.open_panel();
     app.send_at(pasted(PasteInto::Chat, "a question"), at);
     assert!(info::composer(&app).input().text().contains("a question"));
@@ -115,17 +182,37 @@ async fn the_clipboard_comes_as_a_message() {
 #[tokio::test]
 async fn the_keys_after_the_paste_key_come_after_the_paste() {
     use zendo::core::app::{Cmd, Focus, PasteInto};
-    let root = repo("messages-paste-order", &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
+    let root = repo(
+        "messages-paste-order",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")],
+    );
     let mut app = app(&root);
     let paste_key = || Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL));
-    let pasted = |into| Msg::Clipboard { into, image: None, text: Some("PASTED".to_string()), files: None };
+    let pasted = |into| Msg::Clipboard {
+        into,
+        image: None,
+        text: Some("PASTED".to_string()),
+        files: None,
+    };
     app.open_panel();
     app.focus_on(Focus::Claude);
     typ(&mut app, "look at ");
     let commands = app.commands_of(paste_key(), app.now());
-    assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Chat })), "{commands:?}");
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            Cmd::ReadClipboard {
+                into: PasteInto::Chat
+            }
+        )),
+        "{commands:?}"
+    );
     typ(&mut app, "x");
-    assert_eq!(info::composer(&app).input().text(), "look at ", "the key waits for the paste");
+    assert_eq!(
+        info::composer(&app).input().text(),
+        "look at ",
+        "the key waits for the paste"
+    );
     app.send_at(pasted(PasteInto::Chat), app.now());
     assert_eq!(info::composer(&app).input().text(), "look at PASTEDx");
     let _ = fs::remove_dir_all(root);
@@ -141,13 +228,31 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     let mut app = app(&root);
     app.focus_on(Focus::Note);
     app.step(|app, cmds| app_files::start_write(app, cmds, false));
-    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), app.now());
+    let _ = app.commands_of(
+        Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
+        app.now(),
+    );
     key(&mut app, KeyCode::Esc);
-    assert_eq!(app.docs.writer().mode(), Mode::Write, "esc waits for the paste");
-    app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, app.now());
+    assert_eq!(
+        app.docs.writer().mode(),
+        Mode::Write,
+        "esc waits for the paste"
+    );
+    app.send_at(
+        Msg::Clipboard {
+            into: PasteInto::Editor,
+            image: None,
+            text: Some("PASTED".into()),
+            files: None,
+        },
+        app.now(),
+    );
     assert_eq!(app.docs.writer().mode(), Mode::Read);
     app.tick();
-    assert!(fs::read_to_string(root.join(A)).unwrap().contains("PASTED"), "the pasted text is in the file");
+    assert!(
+        fs::read_to_string(root.join(A)).unwrap().contains("PASTED"),
+        "the pasted text is in the file"
+    );
     let _ = fs::remove_dir_all(root);
 }
 
@@ -155,15 +260,27 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
 #[tokio::test]
 async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
     use zendo::core::app::Focus;
-    let root = repo("messages-paste-late", &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
+    let root = repo(
+        "messages-paste-late",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")],
+    );
     let mut app = app(&root);
     let at = clock::now();
     app.open_panel();
     app.focus_on(Focus::Claude);
-    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
-    app.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, 10));
+    let _ = app.commands_of(
+        Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
+        at,
+    );
+    app.send_at(
+        Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
+        later(at, 10),
+    );
     assert_eq!(info::composer(&app).input().text(), "");
-    assert!(wake::next_wake(&app).is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
+    assert!(
+        wake::next_wake(&app).is_some_and(|wake| wake <= later(at, 2000).instant),
+        "the core asks for a wake at the limit"
+    );
     app.send_at(Msg::Tick, later(at, 2100));
     assert_eq!(info::composer(&app).input().text(), "x");
     let _ = fs::remove_dir_all(root);
@@ -176,24 +293,63 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
 #[test]
 fn the_first_frame_does_not_wait() {
     use zendo::core::app::Config;
-    let root = test_folder::own(env::temp_dir().join(format!("zendo-no-such-repository-{}", test_folder::tag())));
+    let root = test_folder::own(
+        env::temp_dir().join(format!("zendo-no-such-repository-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&root);
-    let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
+    let config = Config {
+        root: root.clone(),
+        notes_dir: root.join("docs/notes"),
+        agent: "no-such-agent".into(),
+        user_config: root.join("config.toml"),
+        ..Config::default()
+    };
     let at = clock::now();
-    let (mut core, first) = new::init(config, &UserConfig::default(), core_app::Machine::default(), at, runtime::app_identity(), true);
+    let (mut core, first) = new::init(
+        config,
+        &UserConfig::default(),
+        core_app::Machine::default(),
+        at,
+        runtime::app_identity(),
+        true,
+    );
     the_first_commands_bring_the_state_the_documents_and_the_agent(&first);
     let first_frame = frame_text(&mut core, at);
-    assert!(!first_frame.contains("does not answer"), "the first frame, with no answer of a command");
+    assert!(
+        !first_frame.contains("does not answer"),
+        "the first frame, with no answer of a command"
+    );
     // The documents have not come: the frame says that zendo reads them, not that there is none,
     // in the note pane and in the notes view of the tree.
-    assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
+    assert!(
+        first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"),
+        "{first_frame}"
+    );
     step::run(&mut core, modes::toggle_tree);
-    step::run(&mut core, |app, cmds| app_tree::show_tree_view(app, cmds, docs_tree::View::Notes));
+    step::run(&mut core, |app, cmds| {
+        app_tree::show_tree_view(app, cmds, docs_tree::View::Notes)
+    });
     let with_tree = frame_text(&mut core, at);
-    assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");
+    assert_eq!(
+        with_tree.matches("Reading the notes").count(),
+        2,
+        "the note pane and the tree: {with_tree}"
+    );
     let ticket = load_ticket(&first);
-    step::update(&mut core, Msg::docs(library::News::Loaded { ticket: ticket.expect("a load of the documents"), notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }), at);
-    assert!(frame_text(&mut core, at).contains("No notes yet"), "the documents came, and there is none");
+    step::update(
+        &mut core,
+        Msg::docs(library::News::Loaded {
+            ticket: ticket.expect("a load of the documents"),
+            notes: Vec::new(),
+            gone: Vec::new(),
+            busy: Vec::new(),
+        }),
+        at,
+    );
+    assert!(
+        frame_text(&mut core, at).contains("No notes yet"),
+        "the documents came, and there is none"
+    );
     assert!(!root.exists(), "no step of the core made a file");
     the_agent_does_not_answer_after_its_time_limit(&mut core, at);
 }
@@ -202,17 +358,45 @@ fn the_first_frame_does_not_wait() {
 fn the_first_commands_bring_the_state_the_documents_and_the_agent(first: &[core_app::Cmd]) {
     use zendo::core::app::Cmd;
     let asks = |want: fn(&Cmd) -> bool| first.iter().any(want);
-    assert!(asks(|c| matches!(c, Cmd::LoadState { .. })), "the saved state: {first:?}");
-    assert!(asks(|c| matches!(c, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the documents: {first:?}");
-    assert!(asks(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::StartAgent { .. })))), "the agent: {first:?}");
+    assert!(
+        asks(|c| matches!(c, Cmd::LoadState { .. })),
+        "the saved state: {first:?}"
+    );
+    assert!(
+        asks(|c| matches!(
+            c,
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )),
+        "the documents: {first:?}"
+    );
+    assert!(
+        asks(|c| matches!(
+            c,
+            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::StartAgent { .. }))
+        )),
+        "the agent: {first:?}"
+    );
 }
 
 /// The text of a frame of 140 x 30 cells of `core` at `at`, after the size of the terminal.
 fn frame_text(core: &mut core_app::App, at: core_app::At) -> String {
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
-    step::update(core, Msg::Resize { width: 140, height: 30 }, at);
-    term.draw(|f| drop(fit::draw(core, f, at, Decor::none()))).unwrap();
-    term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>()
+    step::update(
+        core,
+        Msg::Resize {
+            width: 140,
+            height: 30,
+        },
+        at,
+    );
+    term.draw(|f| drop(fit::draw(core, f, at, Decor::none())))
+        .unwrap();
+    term.backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>()
 }
 
 /// When the agent has not answered 61 s after `at`, past its time limit, the status bar says so.
@@ -221,26 +405,53 @@ fn the_agent_does_not_answer_after_its_time_limit(core: &mut core_app::App, at: 
     late.instant += Duration::from_secs(61);
     late.local += chrono::Duration::seconds(61);
     step::update(core, Msg::Tick, late);
-    assert!(frame_text(core, late).contains("does not answer"), "after the time limit, the status bar says that the agent does not answer");
+    assert!(
+        frame_text(core, late).contains("does not answer"),
+        "after the time limit, the status bar says that the agent does not answer"
+    );
 }
 
 /// The ticket of the load of the documents that `commands` ask for.
 fn load_ticket(commands: &[core_app::Cmd]) -> Option<core_app::Ticket> {
-    commands.iter().find_map(|c| if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c { Some(*ticket) } else { None })
+    commands.iter().find_map(|c| {
+        if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
+            Some(*ticket)
+        } else {
+            None
+        }
+    })
 }
 
 /// A core that no runtime serves, for a repository that is not on the disk, and its first time.
 fn bare(name: &str) -> (core_app::App, core_app::At, PathBuf) {
-    let root = test_folder::own(env::temp_dir().join(format!("zendo-bare-{name}-{}", test_folder::tag())));
+    let root =
+        test_folder::own(env::temp_dir().join(format!("zendo-bare-{name}-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&root);
-    let config = core_app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
+    let config = core_app::Config {
+        root: root.clone(),
+        notes_dir: root.join("docs/notes"),
+        agent: "no-such-agent".into(),
+        user_config: root.join("config.toml"),
+        ..Default::default()
+    };
     let at = clock::now();
-    let (core, _) = new::init(config, &UserConfig::default(), core_app::Machine::default(), at, runtime::app_identity(), false);
+    let (core, _) = new::init(
+        config,
+        &UserConfig::default(),
+        core_app::Machine::default(),
+        at,
+        runtime::app_identity(),
+        false,
+    );
     (core, at, root)
 }
 
 fn note(root: &Path, name: &str, body: &str, at: core_app::At) -> notes::Note {
-    notes::Note::of(&root.join("docs/notes").join(name), body.to_string(), at.local)
+    notes::Note::of(
+        &root.join("docs/notes").join(name),
+        body.to_string(),
+        at.local,
+    )
 }
 
 // TICKET-1, TICKET-5: the core applies the result of a command only if the model still waits
@@ -249,12 +460,43 @@ fn note(root: &Path, name: &str, body: &str, at: core_app::At) -> notes::Note {
 fn a_late_answer_of_an_old_request_does_not_show() {
     use zendo::core::app::Cmd;
     let (mut core, at, root) = bare("late");
-    let ticket = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c { Some(ticket) } else { None });
+    let ticket = |commands: Vec<Cmd>| {
+        commands.into_iter().find_map(|c| {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
+                Some(ticket)
+            } else {
+                None
+            }
+        })
+    };
     let old = ticket(step::run(&mut core, app_files::reload).1).expect("the first load");
     let new = ticket(step::run(&mut core, app_files::reload).1).expect("the second load");
-    step::update(&mut core, Msg::docs(library::News::Loaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new(), busy: Vec::new() }), at);
-    step::update(&mut core, Msg::docs(library::News::Loaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new(), busy: Vec::new() }), at);
-    let titles: Vec<String> = core.docs.titles().into_iter().map(|(_, title)| title).collect();
+    step::update(
+        &mut core,
+        Msg::docs(library::News::Loaded {
+            ticket: new,
+            notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)],
+            gone: Vec::new(),
+            busy: Vec::new(),
+        }),
+        at,
+    );
+    step::update(
+        &mut core,
+        Msg::docs(library::News::Loaded {
+            ticket: old,
+            notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)],
+            gone: Vec::new(),
+            busy: Vec::new(),
+        }),
+        at,
+    );
+    let titles: Vec<String> = core
+        .docs
+        .titles()
+        .into_iter()
+        .map(|(_, title)| title)
+        .collect();
     assert_eq!(titles, ["New"], "the answer of the older load is dropped");
 }
 
@@ -270,13 +512,40 @@ fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(M
         at
     };
     let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
-    let mut log = vec![(Msg::docs(library::News::Loaded { ticket: notes, notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)], gone: Vec::new(), busy: Vec::new() }), after(1))];
+    let mut log = vec![(
+        Msg::docs(library::News::Loaded {
+            ticket: notes,
+            notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)],
+            gone: Vec::new(),
+            busy: Vec::new(),
+        }),
+        after(1),
+    )];
     log.push((key(KeyCode::Char('i')), after(100)));
-    log.extend("more".chars().enumerate().map(|(i, c)| (key(KeyCode::Char(c)), after(200 + 50 * i as u64))));
+    log.extend(
+        "more"
+            .chars()
+            .enumerate()
+            .map(|(i, c)| (key(KeyCode::Char(c)), after(200 + 50 * i as u64))),
+    );
     log.push((Msg::Tick, after(2500)));
     log.push((key(KeyCode::Esc), after(2600)));
-    log.push((Msg::agent(Event::Ready { agent: "mock".into(), can_load: false, can_image: false, can_fork: false }), after(2700)));
-    log.push((Msg::agent(Event::Text { key: core_app::session_key(0), text: "an answer".into() }), after(2800)));
+    log.push((
+        Msg::agent(Event::Ready {
+            agent: "mock".into(),
+            can_load: false,
+            can_image: false,
+            can_fork: false,
+        }),
+        after(2700),
+    ));
+    log.push((
+        Msg::agent(Event::Text {
+            key: core_app::session_key(0),
+            text: "an answer".into(),
+        }),
+        after(2800),
+    ));
     log.push((Msg::Tick, after(9000)));
     log
 }
@@ -288,18 +557,42 @@ fn a_replayed_log_gives_the_same_state() {
     use zendo::core::app::Cmd;
     let play = || {
         let (mut core, at, root) = bare("replay");
-        let ticket = step::run(&mut core, app_files::reload).1.into_iter().find_map(|c| if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c { Some(ticket) } else { None }).expect("a load");
+        let ticket = step::run(&mut core, app_files::reload)
+            .1
+            .into_iter()
+            .find_map(|c| {
+                if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
+                    Some(ticket)
+                } else {
+                    None
+                }
+            })
+            .expect("a load");
         (core, at, root, ticket)
     };
     let (mut one, at, root, ticket) = play();
     let (mut two, _, _, same) = play();
     assert_eq!(ticket, same, "the same first model gives the same ticket");
     let run = |core: &mut core_app::App| {
-        let commands: Vec<String> = scenario(&root, at, ticket).into_iter().map(|(msg, at)| format!("{:?}", step::update(core, msg, at))).collect();
+        let commands: Vec<String> = scenario(&root, at, ticket)
+            .into_iter()
+            .map(|(msg, at)| format!("{:?}", step::update(core, msg, at)))
+            .collect();
         let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
-        let end = scenario(&root, at, ticket).last().map(|(_, at)| *at).unwrap();
-        step::update(core, Msg::Resize { width: 140, height: 40 }, end);
-        term.draw(|f| drop(fit::draw(core, f, end, Decor::none()))).unwrap();
+        let end = scenario(&root, at, ticket)
+            .last()
+            .map(|(_, at)| *at)
+            .unwrap();
+        step::update(
+            core,
+            Msg::Resize {
+                width: 140,
+                height: 40,
+            },
+            end,
+        );
+        term.draw(|f| drop(fit::draw(core, f, end, Decor::none())))
+            .unwrap();
         (commands, term.backend().buffer().clone())
     };
     // The second core starts at the time of the first one: `init` took the time of its own start.
@@ -307,13 +600,20 @@ fn a_replayed_log_gives_the_same_state() {
     step::update(&mut one, Msg::Tick, at);
     let (first, second) = (run(&mut one), run(&mut two));
     assert_eq!(first.0, second.0, "the two lists of commands are equal");
-    assert!(first.0.iter().any(|c| c.contains("Writes(Write {")), "the scenario writes a document: {:#?}", first.0);
+    assert!(
+        first.0.iter().any(|c| c.contains("Writes(Write {")),
+        "the scenario writes a document: {:#?}",
+        first.0
+    );
     assert_eq!(first.1, second.1, "the two models give the same screen");
 }
 
 /// The time `ms` after `at`.
 fn later(at: core_app::At, ms: u64) -> core_app::At {
-    core_app::At { instant: at.instant + Duration::from_millis(ms), local: at.local + chrono::Duration::milliseconds(ms as i64) }
+    core_app::At {
+        instant: at.instant + Duration::from_millis(ms),
+        local: at.local + chrono::Duration::milliseconds(ms as i64),
+    }
 }
 
 // SUB-3, VIEW-11, KEYMAP-9, SUB-9, SYNTAX-5: a model at rest waits for no time, asks for no frame,
@@ -325,11 +625,30 @@ fn nothing_runs_while_nothing_changes() {
     use zendo::core::app::Sub;
     let (mut core, at, root) = bare("rest");
     let ticket = load_ticket(&step::run(&mut core, app_files::reload).1).expect("a load");
-    step::update(&mut core, Msg::docs(library::News::Loaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new(), busy: Vec::new() }), at);
+    step::update(
+        &mut core,
+        Msg::docs(library::News::Loaded {
+            ticket,
+            notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)],
+            gone: Vec::new(),
+            busy: Vec::new(),
+        }),
+        at,
+    );
     let rest = later(at, 1000);
     step::update(&mut core, Msg::Tick, rest);
-    assert_eq!((wake::next_wake(&core), wake::frame_wait(&core)), (None, None), "at rest: no timer and no frame");
-    assert!(matches!(&sub::subscriptions(&core)[..], [Sub::Disk(_), Sub::Syntaxes(_)]), "the disk and the syntaxes are the only sources");
+    assert_eq!(
+        (wake::next_wake(&core), wake::frame_wait(&core)),
+        (None, None),
+        "at rest: no timer and no frame"
+    );
+    assert!(
+        matches!(
+            &sub::subscriptions(&core)[..],
+            [Sub::Disk(_), Sub::Syntaxes(_)]
+        ),
+        "the disk and the syntaxes are the only sources"
+    );
     a_message_of_the_status_bar_goes_after_its_time(&mut core, rest);
     a_change_in_write_mode_is_saved_after_a_pause(&mut core, rest);
 }
@@ -339,21 +658,46 @@ fn a_message_of_the_status_bar_goes_after_its_time(core: &mut core_app::App, res
     info::flash(core, "a message");
     let end = wake::next_wake(core).expect("the message has an end");
     let shows = end.duration_since(rest.instant);
-    assert!(shows > Duration::from_secs(3) && shows < Duration::from_secs(5), "{shows:?}");
+    assert!(
+        shows > Duration::from_secs(3) && shows < Duration::from_secs(5),
+        "{shows:?}"
+    );
     step::update(core, Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
-    assert!(core.status.view().said.is_none() && wake::next_wake(core).is_none(), "the timer message ended it");
+    assert!(
+        core.status.view().said.is_none() && wake::next_wake(core).is_none(),
+        "the timer message ended it"
+    );
 }
 
 /// A change of the text in write mode 10 s after `rest` is saved after a pause, with no key.
 fn a_change_in_write_mode_is_saved_after_a_pause(core: &mut core_app::App, rest: core_app::At) {
     let typed = later(rest, 10_000);
-    step::update(core, Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)), typed);
-    step::update(core, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), typed);
+    step::update(
+        core,
+        Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)),
+        typed,
+    );
+    step::update(
+        core,
+        Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
+        typed,
+    );
     step::update(core, Msg::Tick, later(typed, 300));
-    let save = wake::next_wake(core).expect("the pause before the save has an end").duration_since(typed.instant);
-    assert!(save > Duration::from_millis(1400) && save < Duration::from_millis(1700), "{save:?}");
+    let save = wake::next_wake(core)
+        .expect("the pause before the save has an end")
+        .duration_since(typed.instant);
+    assert!(
+        save > Duration::from_millis(1400) && save < Duration::from_millis(1700),
+        "{save:?}"
+    );
     let commands = step::update(core, Msg::Tick, later(typed, save.as_millis() as u64 + 1));
-    assert!(commands.iter().any(|c| matches!(c, core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. })))), "the timer message saves: {commands:?}");
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+        )),
+        "the timer message saves: {commands:?}"
+    );
 }
 
 // SUB-1, SUB-3: the open tree is a subscription: the core asks for one scan when the tree opens,
@@ -363,43 +707,114 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     use zendo::core::app::Sub;
     let (mut core, at, _root) = bare("tree-source");
     let closed = sub::subscriptions(&core);
-    assert!(!closed.iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree is closed: no source");
+    assert!(
+        !closed.iter().any(|sub| matches!(sub, Sub::Tree(_))),
+        "the tree is closed: no source"
+    );
     let mut asked = scans_of(&step::run(&mut core, modes::toggle_tree).1);
     asked.extend(scans_of(&step::update(&mut core, Msg::Tick, later(at, 10))));
-    let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
+    let [scan] = &asked[..] else {
+        panic!("one scan when the tree opens: {asked:?}")
+    };
     let found = |files: &[&str]| scanned(scan, files);
-    step::update(&mut core, Msg::docs(core_tree::News::Scanned(Box::new(found(&["docs/notes/a.md"])))), later(at, 20));
-    assert!(sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)), "the source scans what the tree shows");
+    step::update(
+        &mut core,
+        Msg::docs(core_tree::News::Scanned(Box::new(found(&[
+            "docs/notes/a.md",
+        ])))),
+        later(at, 20),
+    );
+    assert!(
+        sub::subscriptions(&core)
+            .iter()
+            .any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)),
+        "the source scans what the tree shows"
+    );
     // A minute with no event: no timer of the tree, and no scan.
     let rest = later(at, 1000);
     let commands = step::update(&mut core, Msg::Tick, rest);
-    assert!(scans_of(&commands).is_empty() && wake::next_wake(&core).is_none(), "{commands:?} {:?}", wake::next_wake(&core));
+    assert!(
+        scans_of(&commands).is_empty() && wake::next_wake(&core).is_none(),
+        "{commands:?} {:?}",
+        wake::next_wake(&core)
+    );
     let commands = step::update(&mut core, Msg::Tick, later(at, 60_000));
-    assert!(scans_of(&commands).is_empty() && wake::next_wake(&core).is_none(), "no timed scan: {commands:?}");
+    assert!(
+        scans_of(&commands).is_empty() && wake::next_wake(&core).is_none(),
+        "no timed scan: {commands:?}"
+    );
     // The source found one more file.
-    step::update(&mut core, Msg::docs(core_tree::News::Scanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"])))), later(at, 61_000));
-    assert_eq!(core.docs.tree_view().files.len(), 2, "the answer of the source shows");
+    step::update(
+        &mut core,
+        Msg::docs(core_tree::News::Scanned(Box::new(found(&[
+            "docs/notes/a.md",
+            "docs/notes/b.md",
+        ])))),
+        later(at, 61_000),
+    );
+    assert_eq!(
+        core.docs.tree_view().files.len(),
+        2,
+        "the answer of the source shows"
+    );
     step::run(&mut core, modes::toggle_tree);
-    assert!(!sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
+    assert!(
+        !sub::subscriptions(&core)
+            .iter()
+            .any(|sub| matches!(sub, Sub::Tree(_))),
+        "the tree closed: the source stops"
+    );
 }
 
 /// The scans of the tree that `commands` ask for.
 fn scans_of(commands: &[core_app::Cmd]) -> Vec<docs_tree::Scan> {
-    commands.iter().filter_map(|c| if let core_app::Cmd::Docs(docs::Cmd::Tree(core_tree::Cmd::ScanTree(scan))) = c { Some(scan.clone()) } else { None }).collect()
+    commands
+        .iter()
+        .filter_map(|c| {
+            if let core_app::Cmd::Docs(docs::Cmd::Tree(core_tree::Cmd::ScanTree(scan))) = c {
+                Some(scan.clone())
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// The answer of the `scan` that found the `files`.
 fn scanned(scan: &docs_tree::Scan, files: &[&str]) -> docs_tree::Scanned {
-    docs_tree::Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None, made: Default::default(), against: None }
+    docs_tree::Scanned {
+        scan: scan.clone(),
+        files: files.iter().map(Into::into).collect(),
+        dirs: Vec::new(),
+        notes_files: Vec::new(),
+        named_files: Vec::new(),
+        changes: None,
+        made: Default::default(),
+        against: None,
+    }
 }
 
 // LAYOUT-4: the size of the terminal comes into the model in a message.
 #[test]
 fn the_size_of_the_terminal_comes_as_a_message() {
     let (mut core, at, _root) = bare("resize");
-    step::update(&mut core, Msg::Resize { width: 132, height: 43 }, at);
+    step::update(
+        &mut core,
+        Msg::Resize {
+            width: 132,
+            height: 43,
+        },
+        at,
+    );
     assert_eq!((core.screen.width, core.screen.height), (132, 43));
-    step::update(&mut core, Msg::Resize { width: 80, height: 24 }, later(at, 10));
+    step::update(
+        &mut core,
+        Msg::Resize {
+            width: 80,
+            height: 24,
+        },
+        later(at, 10),
+    );
     assert_eq!((core.screen.width, core.screen.height), (80, 24));
 }
 
@@ -418,7 +833,12 @@ impl Ptys for Screens {
 }
 
 fn claude() -> session::Command {
-    session::Command { program: "claude".into(), args: Vec::new(), claude: true, codex: None }
+    session::Command {
+        program: "claude".into(),
+        args: Vec::new(),
+        claude: true,
+        codex: None,
+    }
 }
 
 // SUB-1, SUB-2: the model alone decides which sources run. The user opens the session of
@@ -436,17 +856,46 @@ fn the_model_decides_which_sources_run() {
         subs.sync(&sub::subscriptions(core), service);
     };
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::TermIo(terms_io::Msg::Open { n: 1, command: claude(), id: "id-1".into(), prompt: None, root: root.clone() }));
-    agent(&mut core, core_agent::Msg::Terms(choice::Msg::View(Some(1))));
+    agent(
+        &mut core,
+        core_agent::Msg::TermIo(terms_io::Msg::Open {
+            n: 1,
+            command: claude(),
+            id: "id-1".into(),
+            prompt: None,
+            root: root.clone(),
+        }),
+    );
+    agent(
+        &mut core,
+        core_agent::Msg::Terms(choice::Msg::View(Some(1))),
+    );
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::TermIo(terms_io::Msg::OpenShell { i: 0, root: root.clone() }));
-    agent(&mut core, core_agent::Msg::Terms(choice::Msg::Pane(Some(terminal))));
+    agent(
+        &mut core,
+        core_agent::Msg::TermIo(terms_io::Msg::OpenShell {
+            i: 0,
+            root: root.clone(),
+        }),
+    );
+    agent(
+        &mut core,
+        core_agent::Msg::Terms(choice::Msg::Pane(Some(terminal))),
+    );
     step_screens(&mut core, &mut service);
     agent(&mut core, core_agent::Msg::Terms(choice::Msg::View(None)));
     step_screens(&mut core, &mut service);
     agent(&mut core, core_agent::Msg::Terms(choice::Msg::Pane(None)));
     step_screens(&mut core, &mut service);
-    assert_eq!(service.0, ["start 1".to_string(), format!("start {terminal}"), "stop 1".to_string(), format!("stop {terminal}")]);
+    assert_eq!(
+        service.0,
+        [
+            "start 1".to_string(),
+            format!("start {terminal}"),
+            "stop 1".to_string(),
+            format!("stop {terminal}")
+        ]
+    );
 }
 
 // SUB-3: the core does not poll a source. While the source of an open session is quiet, timers
@@ -457,19 +906,50 @@ fn a_source_pushes_its_events() {
     use zendo::runtime::sources::PtySubs;
     let (mut core, at, root) = bare("push");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
-    agent(&mut core, core_agent::Msg::TermIo(terms_io::Msg::Open { n: 1, command: claude(), id: "id-1".into(), prompt: None, root: root.clone() }));
-    agent(&mut core, core_agent::Msg::Terms(choice::Msg::View(Some(1))));
+    agent(
+        &mut core,
+        core_agent::Msg::TermIo(terms_io::Msg::Open {
+            n: 1,
+            command: claude(),
+            id: "id-1".into(),
+            prompt: None,
+            root: root.clone(),
+        }),
+    );
+    agent(
+        &mut core,
+        core_agent::Msg::Terms(choice::Msg::View(Some(1))),
+    );
     subs.sync(&sub::subscriptions(&core), &mut service);
     for ms in [300, 600, 900] {
         step::update(&mut core, Msg::Tick, later(at, ms));
-        step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, ms + 10));
+        step::update(
+            &mut core,
+            Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
+            later(at, ms + 10),
+        );
         subs.sync(&sub::subscriptions(&core), &mut service);
     }
-    assert_eq!(service.0, ["start 1"], "the quiet source got no call after its start");
-    assert_eq!(core.agent.cli().text(1), "", "the core got no message of the session");
+    assert_eq!(
+        service.0,
+        ["start 1"],
+        "the quiet source got no call after its start"
+    );
+    assert_eq!(
+        core.agent.cli().text(1),
+        "",
+        "the core got no message of the session"
+    );
     let mut printed = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
     printed.process(b"one output");
-    step::update(&mut core, Msg::agent(terms_io::News::Screens(vec![(1, Snap::of(printed.screen()))])), later(at, 1000));
+    step::update(
+        &mut core,
+        Msg::agent(terms_io::News::Screens(vec![(
+            1,
+            Snap::of(printed.screen()),
+        )])),
+        later(at, 1000),
+    );
     assert_eq!(core.agent.cli().text(1), "one output");
 }
 
@@ -501,55 +981,131 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     sources.sync(&sub::subscriptions(&core), &mut NoScreens);
     // A note comes, and a path that no look has told about comes on the screen.
     fs::write(root.join("docs/notes/2026-11-20-b.md"), "# B\n").unwrap();
-    let watched = |core: &core_app::App| sub::subscriptions(core).into_iter().find_map(|s| if let core_app::Sub::Disk(look) = s { Some(look.number) } else { None });
+    let watched = |core: &core_app::App| {
+        sub::subscriptions(core).into_iter().find_map(|s| {
+            if let core_app::Sub::Disk(look) = s {
+                Some(look.number)
+            } else {
+                None
+            }
+        })
+    };
     let before = watched(&core).expect("the disk is a subscription");
-    core.state.recent.push(state::Opened { path: "docs/other.md".into(), at: chrono::Local::now() });
+    core.state.recent.push(state::Opened {
+        path: "docs/other.md".into(),
+        at: chrono::Local::now(),
+    });
     let commands = step::update(&mut core, Msg::Tick, clock::now());
-    let look = commands.iter().find_map(|c| if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LookAtDisk(look))) = c { Some(look.clone()) } else { None }).expect("a look of the core");
+    let look = commands
+        .iter()
+        .find_map(|c| {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LookAtDisk(look))) = c {
+                Some(look.clone())
+            } else {
+                None
+            }
+        })
+        .expect("a look of the core");
     // Each look of the core has a number of its own, and the source looks with it from now on:
     // the next look of the source is new to it, whatever the source told before.
-    assert!(look.number > before && watched(&core) == Some(look.number), "the look of the core {}, the source {before} and then {:?}", look.number, watched(&core));
+    assert!(
+        look.number > before && watched(&core) == Some(look.number),
+        "the look of the core {}, the source {before} and then {:?}",
+        look.number,
+        watched(&core)
+    );
     sources.sync(&sub::subscriptions(&core), &mut NoScreens);
     let seen = disk_look::look(&look);
     assert_eq!(seen.notes.0, 2);
-    let commands = step::update(&mut core, Msg::docs(library::News::Seen(Box::new(seen))), clock::now());
+    let commands = step::update(
+        &mut core,
+        Msg::docs(library::News::Seen(Box::new(seen))),
+        clock::now(),
+    );
     let commands = loads_after(&mut core, commands);
-    assert!(commands.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the core saw the new note: {commands:?}");
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )),
+        "the core saw the new note: {commands:?}"
+    );
     the_core_loads_again_when_the_note_goes(&mut core, &mut inbox, &root);
 }
 
 /// A core with no runtime for a repository with one note on the disk, and the folder of the
 /// repository.
 fn core_of_a_repository_with_a_note() -> (core_app::App, PathBuf) {
-    let root = test_folder::own(env::temp_dir().join(format!("zendo-core-look-{}", test_folder::tag())));
+    let root =
+        test_folder::own(env::temp_dir().join(format!("zendo-core-look-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs/notes")).unwrap();
     fs::write(root.join("docs/notes/2026-11-20-a.md"), "# A\n").unwrap();
-    let config = core_app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..core_app::Config::default() };
-    let (core, _) = new::init(config, &UserConfig::default(), core_app::Machine::default(), clock::now(), runtime::app_identity(), false);
+    let config = core_app::Config {
+        root: root.clone(),
+        notes_dir: root.join("docs/notes"),
+        agent: "no-such-agent".into(),
+        user_config: root.join("config.toml"),
+        ..core_app::Config::default()
+    };
+    let (core, _) = new::init(
+        config,
+        &UserConfig::default(),
+        core_app::Machine::default(),
+        clock::now(),
+        runtime::app_identity(),
+        false,
+    );
     (core, root)
 }
 
 /// The note `b` goes before the next look of the source: the source tells it in the `inbox`, and
 /// the core loads the notes again. The folder `root` goes.
-fn the_core_loads_again_when_the_note_goes(core: &mut core_app::App, inbox: &mut UnboundedReceiver<Msg>, root: &Path) {
+fn the_core_loads_again_when_the_note_goes(
+    core: &mut core_app::App,
+    inbox: &mut UnboundedReceiver<Msg>,
+    root: &Path,
+) {
     fs::remove_file(root.join("docs/notes/2026-11-20-b.md")).unwrap();
-    let told = wait_for("the source tells the disk with one note", || match next_in(inbox, "a look of the source") {
+    let told = wait_for("the source tells the disk with one note", || match next_in(
+        inbox,
+        "a look of the source",
+    ) {
         Msg::Docs(docs::News::Library(library::News::Seen(seen))) if seen.notes.0 == 1 => Ok(seen),
         _ => Err("another message".into()),
     });
     let _ = fs::remove_dir_all(root);
     let commands = step::update(core, Msg::docs(library::News::Seen(told)), clock::now());
     let commands = loads_after(core, commands);
-    assert!(commands.iter().any(|c| matches!(c, core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the core loads the notes again: {commands:?}");
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )),
+        "the core loads the notes again: {commands:?}"
+    );
 }
 
 /// The commands of a step that saw a change of the notes: while a load waits, the change asks for
 /// the next load at the answer of that load (S75-1), which the test gives.
 fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<core_app::Cmd> {
-    let asked = commands.iter().any(|c| matches!(c, core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))));
+    let asked = commands.iter().any(|c| {
+        matches!(
+            c,
+            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )
+    });
     match core.docs.waiting_load().filter(|_| !asked) {
-        Some(ticket) => step::update(core, Msg::docs(library::News::Loaded { ticket, notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }), clock::now()),
+        Some(ticket) => step::update(
+            core,
+            Msg::docs(library::News::Loaded {
+                ticket,
+                notes: Vec::new(),
+                gone: Vec::new(),
+                busy: Vec::new(),
+            }),
+            clock::now(),
+        ),
         None => commands,
     }
 }
@@ -570,23 +1126,75 @@ fn flash(core: &core_app::App) -> String {
 #[test]
 fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let (mut core, at, root) = bare("notes-failed");
-    let reload = |core: &mut core_app::App| load_ticket(&step::run(core, app_files::reload).1).expect("a load");
+    let reload = |core: &mut core_app::App| {
+        load_ticket(&step::run(core, app_files::reload).1).expect("a load")
+    };
     let ticket = reload(&mut core);
-    step::update(&mut core, Msg::docs(library::News::Loaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }), at);
+    step::update(
+        &mut core,
+        Msg::docs(library::News::Loaded {
+            ticket,
+            notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)],
+            gone: Vec::new(),
+            busy: Vec::new(),
+        }),
+        at,
+    );
     let ticket = reload(&mut core);
-    step::update(&mut core, Msg::docs(library::News::LoadFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }), at);
+    step::update(
+        &mut core,
+        Msg::docs(library::News::LoadFailed {
+            ticket,
+            error: "cannot read docs/notes: Permission denied".into(),
+        }),
+        at,
+    );
     assert_eq!(core.docs.titles().len(), 1, "the note stays");
-    assert_eq!(flash(&core), "the notes stay as they were: cannot read docs/notes: Permission denied");
+    assert_eq!(
+        flash(&core),
+        "the notes stay as they were: cannot read docs/notes: Permission denied"
+    );
     let at = later(at, 10_000);
     step::update(&mut core, Msg::Tick, at);
     let ticket = reload(&mut core);
-    step::update(&mut core, Msg::docs(library::News::LoadFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }), at);
-    assert_eq!((core.docs.titles().len(), flash(&core)), (1, String::new()), "the same failure shows once");
+    step::update(
+        &mut core,
+        Msg::docs(library::News::LoadFailed {
+            ticket,
+            error: "cannot read docs/notes: Permission denied".into(),
+        }),
+        at,
+    );
+    assert_eq!(
+        (core.docs.titles().len(), flash(&core)),
+        (1, String::new()),
+        "the same failure shows once"
+    );
     let ticket = reload(&mut core);
-    step::update(&mut core, Msg::docs(library::News::Loaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }), at);
+    step::update(
+        &mut core,
+        Msg::docs(library::News::Loaded {
+            ticket,
+            notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)],
+            gone: Vec::new(),
+            busy: Vec::new(),
+        }),
+        at,
+    );
     let ticket = reload(&mut core);
-    step::update(&mut core, Msg::docs(library::News::LoadFailed { ticket, error: "gone".into() }), at);
-    assert_eq!(flash(&core), "the notes stay as they were: gone", "a load passed: the next failure shows");
+    step::update(
+        &mut core,
+        Msg::docs(library::News::LoadFailed {
+            ticket,
+            error: "gone".into(),
+        }),
+        at,
+    );
+    assert_eq!(
+        flash(&core),
+        "the notes stay as they were: gone",
+        "a load passed: the next failure shows"
+    );
 }
 
 // FAIL-1, FAIL-4: a write of a file of zendo that fails shows once, until a write passes.
@@ -595,7 +1203,14 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
     use zendo::core::app::Own;
     let (mut core, at, _) = bare("write-failed");
     let wrote = |core: &mut core_app::App, failure: Option<&str>, at| {
-        step::update(core, Msg::Wrote { file: Own::State, failure: failure.map(str::to_string) }, at);
+        step::update(
+            core,
+            Msg::Wrote {
+                file: Own::State,
+                failure: failure.map(str::to_string),
+            },
+            at,
+        );
     };
     wrote(&mut core, Some("disk full"), at);
     assert_eq!(flash(&core), "the state of zendo is not saved: disk full");
@@ -603,12 +1218,31 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
     step::update(&mut core, Msg::Tick, at);
     assert_eq!(flash(&core), "", "the message is gone after its time");
     wrote(&mut core, Some("disk full"), at);
-    assert_eq!(flash(&core), "", "the second failure in a row does not show again");
+    assert_eq!(
+        flash(&core),
+        "",
+        "the second failure in a row does not show again"
+    );
     wrote(&mut core, None, at);
     wrote(&mut core, Some("disk full"), at);
-    assert_eq!(flash(&core), "the state of zendo is not saved: disk full", "a write passed: the next failure shows");
-    step::update(&mut core, Msg::Wrote { file: Own::Logs, failure: Some("no space".into()) }, at);
-    assert_eq!(flash(&core), "the undo history is not saved: no space", "each file has its own failure");
+    assert_eq!(
+        flash(&core),
+        "the state of zendo is not saved: disk full",
+        "a write passed: the next failure shows"
+    );
+    step::update(
+        &mut core,
+        Msg::Wrote {
+            file: Own::Logs,
+            failure: Some("no space".into()),
+        },
+        at,
+    );
+    assert_eq!(
+        flash(&core),
+        "the undo history is not saved: no space",
+        "each file has its own failure"
+    );
 }
 
 // COMMAND-2, FAIL-1, COMP-6: the program of a terminal did not start: the root gives the news to
@@ -619,11 +1253,33 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
     use zendo::core::terms_io::Msg as Io;
     let (mut core, at, root) = bare("term-failed");
     let slot = session::shell(0);
-    step::run(&mut core, |app, cmds| events::agent_msg(app, cmds, core_agent::Msg::TermIo(Io::OpenShell { i: 0, root: root.clone() })));
-    assert!(core.agent.cli().running(slot), "the model waits for the shell");
-    step::update(&mut core, Msg::agent(terms_io::News::Failed { n: slot, error: "No such file or directory".into() }), at);
+    step::run(&mut core, |app, cmds| {
+        events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::TermIo(Io::OpenShell {
+                i: 0,
+                root: root.clone(),
+            }),
+        )
+    });
+    assert!(
+        core.agent.cli().running(slot),
+        "the model waits for the shell"
+    );
+    step::update(
+        &mut core,
+        Msg::agent(terms_io::News::Failed {
+            n: slot,
+            error: "No such file or directory".into(),
+        }),
+        at,
+    );
     assert!(!core.agent.cli().running(slot), "no terminal in the slot");
-    assert_eq!(flash(&core), "could not start the shell: No such file or directory");
+    assert_eq!(
+        flash(&core),
+        "could not start the shell: No such file or directory"
+    );
 }
 
 // BG-3, COMP-5: the runtime did not signal a group that is not a background process: the root
@@ -631,8 +1287,18 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
 #[test]
 fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
-    step::update(&mut core, Msg::Background(background::Msg::Refused { pgid: 1, label: "npm run dev".into() }), at);
-    assert_eq!(flash(&core), "zendo did not stop npm run dev: its group 1 is not a background process");
+    step::update(
+        &mut core,
+        Msg::Background(background::Msg::Refused {
+            pgid: 1,
+            label: "npm run dev".into(),
+        }),
+        at,
+    );
+    assert_eq!(
+        flash(&core),
+        "zendo did not stop npm run dev: its group 1 is not a background process"
+    );
 }
 
 // BG-1, COMP-3, COMP-5: a scan of the runtime goes to the background processes, which ask the
@@ -642,12 +1308,30 @@ fn a_refused_stop_shows_in_the_status_bar() {
 fn a_scan_places_its_new_group_in_a_thread() {
     use zendo::procs::Proc;
     let (mut core, at, _) = bare("scan-places");
-    let proc = |pid, ppid, args: &str| Proc { pid, ppid, pgid: pid, secs: 0, args: args.into() };
+    let proc = |pid, ppid, args: &str| Proc {
+        pid,
+        ppid,
+        pgid: pid,
+        secs: 0,
+        args: args.into(),
+    };
     let procs = vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")];
-    let scan = background::Msg::Procs { me: 1, procs, exist: Vec::new() };
+    let scan = background::Msg::Procs {
+        me: 1,
+        procs,
+        exist: Vec::new(),
+    };
     step::update(&mut core, Msg::Background(scan), at);
-    let found: Vec<_> = core.bg.list().iter().map(|b| (b.pgid, b.label.clone(), b.key.clone())).collect();
-    assert_eq!(found, [(20, "sleep 9".to_string(), core_app::session_key(0))]);
+    let found: Vec<_> = core
+        .bg
+        .list()
+        .iter()
+        .map(|b| (b.pgid, b.label.clone(), b.key.clone()))
+        .collect();
+    assert_eq!(
+        found,
+        [(20, "sleep 9".to_string(), core_app::session_key(0))]
+    );
 }
 
 // FAIL-1, COMMAND-2, COMMAND-5: a command that ended by a defect of zendo shows its failure
@@ -656,10 +1340,16 @@ fn a_scan_places_its_new_group_in_a_thread() {
 #[test]
 fn a_command_that_failed_shows_its_failure() {
     let (mut core, at, _root) = bare("command-failed");
-    let failed = status::Msg::CommandFailed { command: "Tips".into(), error: "a defect in zendo: no file".into() };
+    let failed = status::Msg::CommandFailed {
+        command: "Tips".into(),
+        error: "a defect in zendo: no file".into(),
+    };
     step::update(&mut core, Msg::Status(failed), at);
     let shown = core.status.view().said.unwrap_or_default();
-    assert!(shown.contains("Tips") && shown.contains("a defect in zendo: no file"), "the status bar: {shown:?}");
+    assert!(
+        shown.contains("Tips") && shown.contains("a defect in zendo: no file"),
+        "the status bar: {shown:?}"
+    );
     step::update(&mut core, Msg::Tick, later(at, 100));
     assert!(core.status.view().said.is_some(), "the model goes on");
 }
@@ -675,8 +1365,19 @@ fn each_event_of_the_terminal_becomes_a_message() {
     assert!(matches!(message(Event::Paste("text".into())), Msg::Paste(text) if text == "text"));
     assert!(matches!(message(Event::FocusGained), Msg::Focus(true)));
     assert!(matches!(message(Event::FocusLost), Msg::Focus(false)));
-    assert!(matches!(message(Event::Resize(120, 40)), Msg::Resize { width: 120, height: 40 }));
-    let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 3, row: 4, modifiers: KeyModifiers::NONE };
+    assert!(matches!(
+        message(Event::Resize(120, 40)),
+        Msg::Resize {
+            width: 120,
+            height: 40
+        }
+    ));
+    let click = MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 3,
+        row: 4,
+        modifiers: KeyModifiers::NONE,
+    };
     assert!(matches!(message(Event::Mouse(click)), Msg::Pointer(p) if p.kind == click.kind));
 }
 
@@ -685,33 +1386,68 @@ fn each_event_of_the_terminal_becomes_a_message() {
 // back into the input.
 #[tokio::test]
 async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
-    let root = repo("messages-not-sent", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let root = repo(
+        "messages-not-sent",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")],
+    );
     let mut app = app(&root);
     app.open_panel();
     app.focus_on(core_app::Focus::Claude);
     typ(&mut app, "a question");
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
-    assert!(app.agent.threads()[key.as_str()].busy.is_some(), "the question is on its way");
-    app.send(Msg::agent(core_agent::Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }));
+    assert!(
+        app.agent.threads()[key.as_str()].busy.is_some(),
+        "the question is on its way"
+    );
+    app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
+        key: key.clone(),
+        why: "2026-11-18-a.md: no room".into(),
+    }));
     let thread = &app.agent.threads()[key.as_str()];
     assert!(thread.busy.is_none(), "the turn ended");
-    let error = thread.items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
-    assert!(error.contains("2026-11-18-a.md: no room") && error.contains("send the question again"), "{error}");
-    assert_eq!(info::composer(&app).input().text(), "a question", "the question is back in the input");
+    let error = thread
+        .items
+        .iter()
+        .map(|i| format!("{i:?}"))
+        .rfind(|i| i.contains("Error"))
+        .unwrap_or_default();
+    assert!(
+        error.contains("2026-11-18-a.md: no room") && error.contains("send the question again"),
+        "{error}"
+    );
+    assert_eq!(
+        info::composer(&app).input().text(),
+        "a question",
+        "the question is back in the input"
+    );
     let _ = fs::remove_dir_all(root);
 }
 
 /// The notes that the question of the commands `cmds` reads, which the gate waits for.
 fn reads_of(cmds: &[core_app::Cmd]) -> Vec<PathBuf> {
-    cmds.iter().find_map(|c| if let core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { reads, .. }))) = c { Some(reads.clone()) } else { None }).expect("a question goes")
+    cmds.iter()
+        .find_map(|c| {
+            if let core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(
+                zendo_agent::Cmd::Prompt { reads, .. },
+            ))) = c
+            {
+                Some(reads.clone())
+            } else {
+                None
+            }
+        })
+        .expect("a question goes")
 }
 
 // COMMAND-7 (S72-9): a follow-up question about the same note, after an edit, names the note that
 // it reads also when the note does not go with it as an attachment: the gate waits for its write.
 #[tokio::test]
 async fn a_follow_up_question_names_the_note_that_it_reads() {
-    let root = repo("messages-follow-up", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let root = repo(
+        "messages-follow-up",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")],
+    );
     let note = root.join("docs/notes/2026-11-18-a.md");
     let mut app = app(&root);
     app.open_file(note.clone());
@@ -723,11 +1459,23 @@ async fn a_follow_up_question_names_the_note_that_it_reads() {
         typ(&mut app, "x");
         app.focus_on(core_app::Focus::Claude);
         typ(&mut app, question);
-        let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::now());
-        assert!(cmds.iter().any(|c| matches!(c, core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. })))), "the question saves the note");
+        let cmds = app.commands_of(
+            Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            clock::now(),
+        );
+        assert!(
+            cmds.iter().any(|c| matches!(
+                c,
+                core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+            )),
+            "the question saves the note"
+        );
         assert_eq!(reads_of(&cmds), slice::from_ref(&note), "{question}");
         let key = info::key(&app);
-        app.on_agent(zendo_agent::Event::TurnEnd { key, stop: "end_turn".into() });
+        app.on_agent(zendo_agent::Event::TurnEnd {
+            key,
+            stop: "end_turn".into(),
+        });
     }
     let _ = fs::remove_dir_all(root);
 }
@@ -737,7 +1485,10 @@ async fn a_follow_up_question_names_the_note_that_it_reads() {
 // and the thread says so.
 #[tokio::test]
 async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
-    let root = repo("messages-not-sent-queue", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let root = repo(
+        "messages-not-sent-queue",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")],
+    );
     let mut app = app(&root);
     app.open_panel();
     app.focus_on(core_app::Focus::Claude);
@@ -746,11 +1497,37 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
         key(&mut app, KeyCode::Enter);
     }
     let key = info::key(&app);
-    assert_eq!(app.agent.threads()[key.as_str()].queue.len(), 1, "the second question waits in the queue");
-    let cmds = app.commands_of(Msg::agent(core_agent::Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }), clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(zendo_agent::Cmd::Prompt { .. }))))), "{cmds:?}");
-    assert_eq!(info::composer(&app).input().text(), "first question\nsecond question");
-    let error = app.agent.threads()[key.as_str()].items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
+    assert_eq!(
+        app.agent.threads()[key.as_str()].queue.len(),
+        1,
+        "the second question waits in the queue"
+    );
+    let cmds = app.commands_of(
+        Msg::agent(core_agent::Msg::QuestionNotSent {
+            key: key.clone(),
+            why: "2026-11-18-a.md: no room".into(),
+        }),
+        clock::now(),
+    );
+    assert!(
+        !cmds.iter().any(|c| matches!(
+            c,
+            core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(
+                zendo_agent::Cmd::Prompt { .. }
+            )))
+        )),
+        "{cmds:?}"
+    );
+    assert_eq!(
+        info::composer(&app).input().text(),
+        "first question\nsecond question"
+    );
+    let error = app.agent.threads()[key.as_str()]
+        .items
+        .iter()
+        .map(|i| format!("{i:?}"))
+        .rfind(|i| i.contains("Error"))
+        .unwrap_or_default();
     assert!(error.contains("the questions after it"), "{error}");
     let _ = fs::remove_dir_all(root);
 }
@@ -759,7 +1536,10 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
 // input of session 2.
 #[tokio::test]
 async fn a_question_that_did_not_go_comes_back_into_its_session() {
-    let root = repo("messages-not-sent-session", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let root = repo(
+        "messages-not-sent-session",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")],
+    );
     let mut app = app(&root);
     app.switch_session(2);
     app.open_panel();
@@ -768,10 +1548,21 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
     assert_eq!(key, core_app::session_key(2));
-    app.send(Msg::agent(core_agent::Msg::QuestionNotSent { key, why: "2026-11-18-a.md: no room".into() }));
-    assert_eq!(info::composer(&app).input().text(), "a question", "the input of session 2");
+    app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
+        key,
+        why: "2026-11-18-a.md: no room".into(),
+    }));
+    assert_eq!(
+        info::composer(&app).input().text(),
+        "a question",
+        "the input of session 2"
+    );
     app.switch_session(0);
-    assert_eq!(info::composer(&app).input().text(), "", "the input of session 0");
+    assert_eq!(
+        info::composer(&app).input().text(),
+        "",
+        "the input of session 0"
+    );
     let _ = fs::remove_dir_all(root);
 }
 
@@ -779,7 +1570,10 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
 // it reads, so that it waits for the write.
 #[tokio::test]
 async fn a_slash_command_names_the_note_that_it_saves() {
-    let root = repo("messages-slash-reads", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let root = repo(
+        "messages-slash-reads",
+        &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")],
+    );
     let note = root.join("docs/notes/2026-11-18-a.md");
     let mut app = app(&root);
     app.open_file(note.clone());
@@ -790,8 +1584,17 @@ async fn a_slash_command_names_the_note_that_it_saves() {
     typ(&mut app, "x");
     app.focus_on(core_app::Focus::Claude);
     typ(&mut app, "/compact");
-    let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::now());
-    assert!(cmds.iter().any(|c| matches!(c, core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. })))), "the command saves the note");
+    let cmds = app.commands_of(
+        Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+        clock::now(),
+    );
+    assert!(
+        cmds.iter().any(|c| matches!(
+            c,
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+        )),
+        "the command saves the note"
+    );
     assert_eq!(reads_of(&cmds), slice::from_ref(&note));
     let _ = fs::remove_dir_all(root);
 }
@@ -799,9 +1602,18 @@ async fn a_slash_command_names_the_note_that_it_saves() {
 /// A repository with a note and `docs/locked/b.md`, the file tree open with the keys, and `rel`
 /// selected in it.
 fn tree_on(name: &str, rel: &str) -> (PathBuf, App) {
-    let root = repo(name, &[("docs/notes/2026-11-20-a.md", "# A\n"), ("docs/locked/b.md", "# B\n")]);
+    let root = repo(
+        name,
+        &[
+            ("docs/notes/2026-11-20-a.md", "# A\n"),
+            ("docs/locked/b.md", "# B\n"),
+        ],
+    );
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 140, height: 30 });
+    a.send(Msg::Resize {
+        width: 140,
+        height: 30,
+    });
     a.toggle_tree();
     a.focus_on(core_app::Focus::Tree);
     select(&mut a, rel);
@@ -814,19 +1626,34 @@ fn select(a: &mut App, rel: &str) {
 
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.
 fn has_note(a: &App, root: &Path, rel: &str) -> bool {
-    let said = a.status.view().said.is_some_and(|text| text.contains("deleted"));
-    a.docs.titles().iter().any(|(path, _)| *path == root.join(rel)) && !said
+    let said = a
+        .status
+        .view()
+        .said
+        .is_some_and(|text| text.contains("deleted"));
+    a.docs
+        .titles()
+        .iter()
+        .any(|(path, _)| *path == root.join(rel))
+        && !said
 }
 
 /// The tree shows the file `rel`.
 fn shows(a: &App, rel: &str) -> bool {
-    a.docs.tree_view().rows.iter().any(|row| row.rel == Path::new(rel))
+    a.docs
+        .tree_view()
+        .rows
+        .iter()
+        .any(|row| row.rel == Path::new(rel))
 }
 
 /// The delete key and the question of the delete.
 fn delete_asked(a: &mut App) {
     a.on_key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
-    assert!(a.docs.library_view().prompt.is_some(), "the question of the delete");
+    assert!(
+        a.docs.library_view().prompt.is_some(),
+        "the question of the delete"
+    );
 }
 
 /// The key that confirms the delete.
@@ -841,10 +1668,22 @@ fn a_decision_is_a_command() {
     let (root, mut a) = tree_on("core-decision", "docs/notes/2026-11-20-a.md");
     delete_asked(&mut a);
     let commands = a.commands_of(yes(), clock::now());
-    let deletes: Vec<&core_app::Cmd> = commands.iter().filter(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { .. }))).collect();
-    assert!(matches!(&deletes[..], [core_app::Cmd::File(core_app::FileOp::Delete { path })] if *path == root.join("docs/notes/2026-11-20-a.md")), "{commands:?}");
-    assert!(shows(&a, "docs/notes/2026-11-20-a.md"), "the tree still shows the file");
-    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the model keeps the note until the answer comes");
+    let deletes: Vec<&core_app::Cmd> = commands
+        .iter()
+        .filter(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { .. })))
+        .collect();
+    assert!(
+        matches!(&deletes[..], [core_app::Cmd::File(core_app::FileOp::Delete { path })] if *path == root.join("docs/notes/2026-11-20-a.md")),
+        "{commands:?}"
+    );
+    assert!(
+        shows(&a, "docs/notes/2026-11-20-a.md"),
+        "the tree still shows the file"
+    );
+    assert!(
+        has_note(&a, &root, "docs/notes/2026-11-20-a.md"),
+        "the model keeps the note until the answer comes"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -856,9 +1695,18 @@ fn a_key_gives_a_new_model_and_an_order() {
     delete_asked(&mut a);
     let commands = a.commands_of(yes(), clock::now());
     assert!(commands.iter().any(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
-    assert!(a.docs.library_view().prompt.is_none(), "the model changed: the question has its answer");
-    assert!(root.join("docs/notes/2026-11-20-a.md").exists(), "the core touched no file");
-    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete is not done before its answer");
+    assert!(
+        a.docs.library_view().prompt.is_none(),
+        "the model changed: the question has its answer"
+    );
+    assert!(
+        root.join("docs/notes/2026-11-20-a.md").exists(),
+        "the core touched no file"
+    );
+    assert!(
+        has_note(&a, &root, "docs/notes/2026-11-20-a.md"),
+        "the delete is not done before its answer"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -866,7 +1714,16 @@ fn a_key_gives_a_new_model_and_an_order() {
 fn delete_of_selected(a: &mut App) -> core_app::FileOp {
     use zendo::core::app::{Cmd, FileOp};
     delete_asked(a);
-    a.commands_of(yes(), clock::now()).into_iter().find_map(|c| if let Cmd::File(op @ FileOp::Delete { .. }) = c { Some(op) } else { None }).expect("the delete")
+    a.commands_of(yes(), clock::now())
+        .into_iter()
+        .find_map(|c| {
+            if let Cmd::File(op @ FileOp::Delete { .. }) = c {
+                Some(op)
+            } else {
+                None
+            }
+        })
+        .expect("the delete")
 }
 
 // COMMAND-2: the result of a command comes back as a message. The test is the fake disk: it
@@ -877,18 +1734,38 @@ fn delete_of_selected(a: &mut App) -> core_app::FileOp {
 fn the_result_of_a_command_comes_back_as_a_message() {
     let (root, mut a) = tree_on("core-result", "docs/notes/2026-11-20-a.md");
     let first = delete_of_selected(&mut a);
-    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete waits for its answer");
+    assert!(
+        has_note(&a, &root, "docs/notes/2026-11-20-a.md"),
+        "the delete waits for its answer"
+    );
     fs::remove_file(root.join("docs/notes/2026-11-20-a.md")).unwrap();
-    a.send(Msg::FileDone { op: first, result: Ok(None) });
-    assert!(!shows(&a, "docs/notes/2026-11-20-a.md") && !has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the answer of the first delete came");
+    a.send(Msg::FileDone {
+        op: first,
+        result: Ok(None),
+    });
+    assert!(
+        !shows(&a, "docs/notes/2026-11-20-a.md")
+            && !has_note(&a, &root, "docs/notes/2026-11-20-a.md"),
+        "the answer of the first delete came"
+    );
     select(&mut a, "docs/locked/b.md");
     let second = delete_of_selected(&mut a);
-    a.send(Msg::FileDone { op: second, result: Err(Refusal::Failed("permission denied".into())) });
+    a.send(Msg::FileDone {
+        op: second,
+        result: Err(Refusal::Failed("permission denied".into())),
+    });
     assert!(shows(&a, "docs/locked/b.md"), "the second delete failed");
     let said = a.status.view().said.unwrap_or_default();
-    assert!(said.starts_with("delete failed"), "the failure shows: {said}");
+    assert!(
+        said.starts_with("delete failed"),
+        "the failure shows: {said}"
+    );
     let screen = draw(&mut a, 140, 30).join("\n");
-    assert_eq!(screen.matches("delete failed").count(), 1, "the failure shows once: {screen}");
+    assert_eq!(
+        screen.matches("delete failed").count(),
+        1,
+        "the failure shows once: {screen}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
