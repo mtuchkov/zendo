@@ -212,16 +212,6 @@ src/core/transcript_cli.rs
 src/core/transcript_life.rs
 src/core/transcript_tests.rs
 src/core/transcript_tools.rs
-src/core/ui/code_pane_tests.rs
-src/core/ui/codex_trust.rs
-src/core/ui/conflict.rs
-src/core/ui/delta_pane.rs
-src/core/ui/field.rs
-src/core/ui/find.rs
-src/core/ui/float.rs
-src/core/ui/frame.rs
-src/core/ui/frame_tests.rs
-src/core/ui/hits.rs
 src/core/ui/ink.rs
 src/core/ui/ink_tests.rs
 src/core/ui/layers.rs

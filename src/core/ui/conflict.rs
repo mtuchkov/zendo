@@ -5,10 +5,13 @@
 //! rest, the explanation and the button a row each, the list its first change, and the explanation
 //! and the rest of the list the rows that are left (S74-9). The button shows only where a click
 //! leaves the explanation its row (A7R-30).
-use super::{App, Block, Clear, Color, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown};
-use crate::core::conflicts::Row;
-use crate::core::conflicts;
+use super::{
+    App, Block, Clear, Color, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
+    markdown,
+};
 use crate::core::app::{conflict, info};
+use crate::core::conflicts;
+use crate::core::conflicts::Row;
 
 /// The widest the question gets.
 const WIDTH: u16 = 72;
@@ -21,9 +24,26 @@ const LIST_FIRST: usize = 4;
 /// The rows of `text`, `width` wide, in `color`; with `fill`, a token wider than a row starts on
 /// the row that it comes to (A7R-41).
 fn wrapped(width: u16, text: &str, color: Color, fill: bool) -> Vec<Line<'static>> {
-    let wrap = if fill { markdown::wrap_filled } else { markdown::wrap_with };
-    let rows = wrap(vec![(text.to_string(), Style::new().fg(color))], width.saturating_sub(4) as usize, "  ", "  ");
-    rows.into_iter().map(|row| Line::from(row.into_iter().map(|(text, style)| Span::styled(text, style)).collect::<Vec<_>>())).collect()
+    let wrap = if fill {
+        markdown::wrap_filled
+    } else {
+        markdown::wrap_with
+    };
+    let rows = wrap(
+        vec![(text.to_string(), Style::new().fg(color))],
+        width.saturating_sub(4) as usize,
+        "  ",
+        "  ",
+    );
+    rows.into_iter()
+        .map(|row| {
+            Line::from(
+                row.into_iter()
+                    .map(|(text, style)| Span::styled(text, style))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect()
 }
 
 /// The rows of the words of the question and of the explanation, `width` wide.
@@ -31,7 +51,8 @@ fn texts(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, Vec<Line<'sta
     let words = wrapped(width, &conflict::question(app).1, t.fg, false);
     // One cell stays free for the "…" of a cut. The explanation can get one row: a long token of
     // the answer, as Chinese text is, starts on the row of the name.
-    let explanation = conflict::explanation(app).map(|text| wrapped(width.saturating_sub(1), &text, t.ext.doc, true));
+    let explanation = conflict::explanation(app)
+        .map(|text| wrapped(width.saturating_sub(1), &text, t.ext.doc, true));
     (words, explanation.unwrap_or_default())
 }
 
@@ -53,7 +74,9 @@ fn offers(app: &App, t: &Theme, area: Rect) -> bool {
     }
     let n = view.rows.len();
     let words = texts(app, t, WIDTH.min(area.width)).0.len();
-    let inside = want(words, n, 1, true).min(area.height as usize).saturating_sub(2);
+    let inside = want(words, n, 1, true)
+        .min(area.height as usize)
+        .saturating_sub(2);
     let failed = split(words, inside, n, 1, true);
     failed.explanation > 0 && failed.button
 }
@@ -90,7 +113,12 @@ struct Split {
 fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> Split {
     let room = height.saturating_sub(2);
     if n == 0 {
-        return Split { words: words.min(room), list: 0, explanation: 0, button: false };
+        return Split {
+            words: words.min(room),
+            list: 0,
+            explanation: 0,
+            button: false,
+        };
     }
     let kept = words.min(room.saturating_sub(2));
     let left = room.saturating_sub(kept + 1);
@@ -103,7 +131,12 @@ fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> S
     let more = left.saturating_sub(n.min(LIST_FIRST) + 1);
     let explanation = told.min(more.max(first));
     let list = (left - explanation - usize::from(explanation > 0)).min(n);
-    Split { words: kept, list, explanation, button }
+    Split {
+        words: kept,
+        list,
+        explanation,
+        button,
+    }
 }
 
 /// The rows of the question on the screen as it is now.
@@ -111,23 +144,46 @@ fn split_now(app: &App, t: &Theme, r: Rect) -> Split {
     let n = app.docs.conflicts_view().rows.len();
     let (words, explanation) = texts(app, t, r.width);
     let screen = Rect::new(0, 0, app.screen.width, app.screen.height);
-    split(words.len(), r.height.saturating_sub(2) as usize, n, explanation.len(), offers(app, t, screen))
+    split(
+        words.len(),
+        r.height.saturating_sub(2) as usize,
+        n,
+        explanation.len(),
+        offers(app, t, screen),
+    )
 }
 
 /// The rows of the list of the question on the screen as it is now, for the keys that move it
 /// (S77-1, S77-3).
 pub(crate) fn conflict_list_room(app: &App) -> usize {
     let t = *info::theme(app);
-    split_now(app, &t, conflict_rect(app, &t, Rect::new(0, 0, app.screen.width, app.screen.height))).list
+    split_now(
+        app,
+        &t,
+        conflict_rect(
+            app,
+            &t,
+            Rect::new(0, 0, app.screen.width, app.screen.height),
+        ),
+    )
+    .list
 }
 
 /// The question in the area `r`; the rects of the two answers, and of the button that asks the
 /// agent to explain the lost changes when it shows (WRITE-20).
-pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> (Option<(Rect, Rect)>, Option<Rect>) {
+pub(super) fn draw_conflict(
+    f: &mut Frame,
+    app: &App,
+    t: &Theme,
+    r: Rect,
+) -> (Option<(Rect, Rect)>, Option<Rect>) {
     let keep = conflict::question(app).0;
     let (yes, no) = super::overlays::answers(app, &keep, "keep the file");
     f.render_widget(Clear, r);
-    let block = Block::bordered().title(" two versions ").border_style(Style::new().fg(t.ext.doc)).style(Style::new().bg(t.panel));
+    let block = Block::bordered()
+        .title(" two versions ")
+        .border_style(Style::new().fg(t.ext.doc))
+        .style(Style::new().bg(t.panel));
     let inner = block.inner(r);
     f.render_widget(block, r);
     let view = app.docs.conflicts_view();
@@ -136,7 +192,13 @@ pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> (Op
     lines.truncate(split.words);
     if split.list > 0 {
         lines.push(Line::raw(""));
-        lines.extend(list(t, &view.rows, split.list, view.scroll, inner.width.saturating_sub(4) as usize));
+        lines.extend(list(
+            t,
+            &view.rows,
+            split.list,
+            view.scroll,
+            inner.width.saturating_sub(4) as usize,
+        ));
     }
     if split.explanation > 0 {
         lines.push(Line::raw(""));
@@ -145,38 +207,92 @@ pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> (Op
     f.render_widget(Paragraph::new(lines), inner);
     let y = inner.bottom().saturating_sub(1);
     let x = inner.x + 2;
-    f.render_widget(Paragraph::new(Line::from(vec![Span::styled(yes.clone(), Style::new().fg(t.ext.doc)), Span::raw("   "), Span::styled(no.clone(), Style::new().fg(t.dim))])), Rect { x, y, width: inner.width.saturating_sub(2), height: 1 });
-    let button = |x: u16, y: u16, s: &str| Rect { x, y, width: (s.width() as u16).min(inner.right().saturating_sub(x)), height: 1 };
-    let explain = split.button.then(|| button(x, y.saturating_sub(1), EXPLAIN));
+    f.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(yes.clone(), Style::new().fg(t.ext.doc)),
+            Span::raw("   "),
+            Span::styled(no.clone(), Style::new().fg(t.dim)),
+        ])),
+        Rect {
+            x,
+            y,
+            width: inner.width.saturating_sub(2),
+            height: 1,
+        },
+    );
+    let button = |x: u16, y: u16, s: &str| Rect {
+        x,
+        y,
+        width: (s.width() as u16).min(inner.right().saturating_sub(x)),
+        height: 1,
+    };
+    let explain = split
+        .button
+        .then(|| button(x, y.saturating_sub(1), EXPLAIN));
     if let Some(b) = explain {
-        f.render_widget(Paragraph::new(Span::styled(EXPLAIN, Style::new().fg(t.ext.doc))), b);
+        f.render_widget(
+            Paragraph::new(Span::styled(EXPLAIN, Style::new().fg(t.ext.doc))),
+            b,
+        );
     }
-    (Some((button(x, y, &yes), button(x + yes.width() as u16 + 3, y, &no))), explain)
+    (
+        Some((
+            button(x, y, &yes),
+            button(x + yes.width() as u16 + 3, y, &no),
+        )),
+        explain,
+    )
 }
 
 /// The first `room` rows of `lines`; a cut ends the last row with "…" (S77-4).
 fn fitted(mut lines: Vec<Line<'static>>, room: usize, color: Color) -> Vec<Line<'static>> {
     if lines.len() > room {
         lines.truncate(room);
-        lines.last_mut().into_iter().for_each(|line| line.spans.push(Span::styled("…", Style::new().fg(color))));
+        lines
+            .last_mut()
+            .into_iter()
+            .for_each(|line| line.spans.push(Span::styled("…", Style::new().fg(color))));
     }
     lines
 }
 
 /// The rows of the list that show in `room` rows from `scroll`, each cut to `width` cells, with
 /// the rows of more that count the rows that do not show (S77-2).
-fn list(t: &Theme, rows: &[(Row, String)], room: usize, scroll: usize, width: usize) -> Vec<Line<'static>> {
+fn list(
+    t: &Theme,
+    rows: &[(Row, String)],
+    room: usize,
+    scroll: usize,
+    width: usize,
+) -> Vec<Line<'static>> {
     let w = conflicts::window(rows.len(), room, scroll);
-    let style = |row: Row| Style::new().fg(match row {
-        Row::At => t.dim,
-        Row::Lost => t.del,
-        Row::File => t.add,
-    });
-    let line = |text: String, style: Style| Line::from(vec![Span::raw("  "), Span::styled(text, style)]);
-    let more = |n: usize, before: &str, after: &str| line(format!("{before} {n} {} {after}", if n == 1 { "row" } else { "rows" }).trim_end().to_string(), Style::new().fg(t.dim));
+    let style = |row: Row| {
+        Style::new().fg(match row {
+            Row::At => t.dim,
+            Row::Lost => t.del,
+            Row::File => t.add,
+        })
+    };
+    let line =
+        |text: String, style: Style| Line::from(vec![Span::raw("  "), Span::styled(text, style)]);
+    let more = |n: usize, before: &str, after: &str| {
+        line(
+            format!(
+                "{before} {n} {} {after}",
+                if n == 1 { "row" } else { "rows" }
+            )
+            .trim_end()
+            .to_string(),
+            Style::new().fg(t.dim),
+        )
+    };
     let above = w.above.then(|| more(w.start, "↑", "above"));
-    let below = w.below.then(|| more(rows.len() - w.start - w.len, "↓", "more"));
-    let shown = rows[w.start..w.start + w.len].iter().map(|(row, text)| line(cut(text, width), style(*row)));
+    let below = w
+        .below
+        .then(|| more(rows.len() - w.start - w.len, "↓", "more"));
+    let shown = rows[w.start..w.start + w.len]
+        .iter()
+        .map(|(row, text)| line(cut(text, width), style(*row)));
     above.into_iter().chain(shown).chain(below).collect()
 }
 
@@ -186,9 +302,12 @@ fn cut(text: &str, width: usize) -> String {
         return text.to_string();
     }
     let mut used = 0;
-    let kept: String = text.chars().take_while(|c| {
-        used += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
-        used < width
-    }).collect();
+    let kept: String = text
+        .chars()
+        .take_while(|c| {
+            used += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+            used < width
+        })
+        .collect();
     format!("{kept}…")
 }

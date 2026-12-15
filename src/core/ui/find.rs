@@ -1,14 +1,17 @@
 //! The find panel: the query field, the list, and the preview of the selected file beside the list,
 //! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13); the Symbols tab has its own
 //! query line and rows (`find_symbols.rs`); the query line of the other modes is `find_query.rs`.
-use super::{App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, ReadOf, Rect, Span, Style, Theme, UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows};
-use crate::core::find::Row;
+use super::find_marks::{match_cols, path_spans, snippet_line, when_label};
 pub(crate) use super::find_query::draw_regex_button;
+use super::{
+    App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, ReadOf, Rect, Span, Style, Theme,
+    UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows,
+};
 use crate::core::app;
 use crate::core::app::{info, overlays};
+use crate::core::find::Row;
 use crate::keys::Pane;
 use crate::text::decor::Decor;
-use super::find_marks::{match_cols, path_spans, snippet_line, when_label};
 
 /// A panel narrower than this shows the preview under the list (FIND-13).
 const SIDE_BY_SIDE: u16 = 100;
@@ -16,7 +19,11 @@ const SIDE_BY_SIDE: u16 = 100;
 /// The area of the panel in the main area: at most 160 chars wide, at the center.
 pub(super) fn find_rect(main: Rect) -> Rect {
     let w = main.width.saturating_sub(4).min(160);
-    Rect { x: main.x + (main.width - w) / 2, width: w, ..main }
+    Rect {
+        x: main.x + (main.width - w) / 2,
+        width: w,
+        ..main
+    }
 }
 
 /// The width of the list beside the preview, in a panel of `w` columns.
@@ -26,16 +33,35 @@ fn list_width(w: u16) -> u16 {
 
 /// The text column of the preview in its area.
 fn preview_column(app: &App, area: Rect) -> Rect {
-    Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(info::column_width(app)), ..area }
+    Rect {
+        x: area.x + 2,
+        width: area.width.saturating_sub(4).min(info::column_width(app)),
+        ..area
+    }
 }
 
 /// The width of the text of the preview, and the most rows that it has, from the model alone:
 /// the command of the preview renders the rows of that screen (LAYOUT-2, BUDGET-1).
 pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
     let lay = layout(app, pass);
-    let col = lay.layers.iter().find(|layer| layer.overlay == overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
-    let width = if col.width >= SIDE_BY_SIDE { col.width.saturating_sub(list_width(col.width) + 2) } else { col.width };
-    let text = preview_column(app, Rect { width, height: col.height.saturating_sub(5), ..col });
+    let col = lay
+        .layers
+        .iter()
+        .find(|layer| layer.overlay == overlays::Overlay::Find)
+        .map_or_else(|| find_rect(lay.main()), |layer| layer.area);
+    let width = if col.width >= SIDE_BY_SIDE {
+        col.width.saturating_sub(list_width(col.width) + 2)
+    } else {
+        col.width
+    };
+    let text = preview_column(
+        app,
+        Rect {
+            width,
+            height: col.height.saturating_sub(5),
+            ..col
+        },
+    );
     (usize::from(text.width), usize::from(text.height))
 }
 
@@ -43,9 +69,17 @@ pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
 /// body; under it, half of it, as `draw_find` lays it at most.
 pub(crate) fn find_list_rows(app: &App, pass: Pass) -> usize {
     let lay = layout(app, pass);
-    let col = lay.layers.iter().find(|layer| layer.overlay == overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
+    let col = lay
+        .layers
+        .iter()
+        .find(|layer| layer.overlay == overlays::Overlay::Find)
+        .map_or_else(|| find_rect(lay.main()), |layer| layer.area);
     let body = col.height.saturating_sub(5);
-    usize::from(if col.width >= SIDE_BY_SIDE { body } else { (body / 2).max(1) })
+    usize::from(if col.width >= SIDE_BY_SIDE {
+        body
+    } else {
+        (body / 2).max(1)
+    })
 }
 
 /// The panel in the area `col` of its layer.
@@ -53,9 +87,17 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     let pass = fr.pass;
     let w = col.width;
     draw_modes(f, app, t, Rect { height: 1, ..col });
-    let boxr = Rect { y: col.y + 1, height: 3, ..col };
+    let boxr = Rect {
+        y: col.y + 1,
+        height: 3,
+        ..col
+    };
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), boxr);
-    let body = Rect { y: col.y + 5, height: col.height.saturating_sub(5), ..col };
+    let body = Rect {
+        y: col.y + 5,
+        height: col.height.saturating_sub(5),
+        ..col
+    };
     if super::find_symbols::shows(app) {
         fr.find_deps = super::find_symbols::draw_query_line(f, app, t, boxr);
     } else {
@@ -63,11 +105,27 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     }
     let (list, preview) = if w >= SIDE_BY_SIDE {
         let lw = list_width(w);
-        (Rect { width: lw, ..body }, Rect { x: body.x + lw + 2, width: w.saturating_sub(lw + 2), ..body })
+        (
+            Rect { width: lw, ..body },
+            Rect {
+                x: body.x + lw + 2,
+                width: w.saturating_sub(lw + 2),
+                ..body
+            },
+        )
     } else {
         // A low screen gives the list at least its first row (LAYOUT-1).
-        let lh = (list_lines(app, t, w, fr.now()).len() as u16).min(body.height / 2).max(1);
-        (Rect { height: lh, ..body }, Rect { y: body.y + lh + 1, height: body.height.saturating_sub(lh + 1), ..body })
+        let lh = (list_lines(app, t, w, fr.now()).len() as u16)
+            .min(body.height / 2)
+            .max(1);
+        (
+            Rect { height: lh, ..body },
+            Rect {
+                y: body.y + lh + 1,
+                height: body.height.saturating_sub(lh + 1),
+                ..body
+            },
+        )
     };
     draw_list(f, app, fr, t, list);
     draw_preview(f, app, (pass, fr.decor()), t, preview);
@@ -79,10 +137,16 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
 /// the number of its rows (NAV-29, NAV-30).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     let view = app.docs.find_view();
-    let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(Pane::List, "next_mode")), Style::new().fg(t.dim))];
+    let mut spans = vec![Span::styled(
+        format!("  {}  ", app.keys.first(Pane::List, "next_mode")),
+        Style::new().fg(t.dim),
+    )];
     for (name, tail, on) in view.modes {
         let bg = if on { t.acc } else { t.acc2 };
-        spans.push(Span::styled(format!(" {name}{tail} "), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
+        spans.push(Span::styled(
+            format!(" {name}{tail} "),
+            Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD),
+        ));
         spans.push(Span::raw(" "));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), row);
@@ -98,34 +162,75 @@ fn list_lines(app: &App, t: &Theme, w: u16, now: app::At) -> Vec<(Line<'static>,
     let find = app.docs.find_view();
     let mut lines = Vec::new();
     for (i, row) in find.rows.iter().enumerate() {
-        lines.push((item_row(app, t, row, i == find.sel, w as usize, now), Some(i)));
-        lines.extend(row.snippets.iter().map(|s| (snippet_line(s.text, s.hits, t), None)));
+        lines.push((
+            item_row(app, t, row, i == find.sel, w as usize, now),
+            Some(i),
+        ));
+        lines.extend(
+            row.snippets
+                .iter()
+                .map(|s| (snippet_line(s.text, s.hits, t), None)),
+        );
     }
     if let Some(sel) = find.more {
         // In rank the row switches to dir (FIND-63); in dir it adds the next page (FIND-65).
         let rank = find.rank;
-        let text = format!("{} to search more{}", app.keys.first(Pane::List, "open"), if rank { " in directory order" } else { "" });
-        let line = Line::from(vec![Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)), Span::styled(text, Style::new().fg(t.dim))]);
-        lines.push((if sel { line.style(Style::new().bg(t.sel)) } else { line }, Some(find.rows.len())));
+        let text = format!(
+            "{} to search more{}",
+            app.keys.first(Pane::List, "open"),
+            if rank { " in directory order" } else { "" }
+        );
+        let line = Line::from(vec![
+            Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)),
+            Span::styled(text, Style::new().fg(t.dim)),
+        ]);
+        lines.push((
+            if sel {
+                line.style(Style::new().bg(t.sel))
+            } else {
+                line
+            },
+            Some(find.rows.len()),
+        ));
     }
     lines
 }
 
 /// A row: the title, the path with its match marked in dir, and when the user opened the file
 /// (FIND-5, FIND-68).
-fn item_row(app: &App, t: &Theme, row: &Row<'_>, sel: bool, w: usize, now: app::At) -> Line<'static> {
+fn item_row(
+    app: &App,
+    t: &Theme,
+    row: &Row<'_>,
+    sel: bool,
+    w: usize,
+    now: app::At,
+) -> Line<'static> {
     let path = info::rel(app, row.path);
-    let when = row.at.map(|at| when_label(at, now.today())).unwrap_or_default();
+    let when = row
+        .at
+        .map(|at| when_label(at, now.today()))
+        .unwrap_or_default();
     let pad = w.saturating_sub(row.title.width() + path.width() + when.width() + 8);
     let mut line = vec![
         Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)),
-        Span::styled(row.title.to_string(), Style::new().fg(t.fg).add_modifier(Modifier::BOLD)),
+        Span::styled(
+            row.title.to_string(),
+            Style::new().fg(t.fg).add_modifier(Modifier::BOLD),
+        ),
         Span::raw("  "),
     ];
     line.extend(path_spans(&path, row.path_hits, t));
-    line.extend([Span::raw(" ".repeat(pad)), Span::styled(when, Style::new().fg(t.dim))]);
+    line.extend([
+        Span::raw(" ".repeat(pad)),
+        Span::styled(when, Style::new().fg(t.dim)),
+    ]);
     let line = Line::from(line);
-    if sel { line.style(Style::new().bg(t.sel)) } else { line }
+    if sel {
+        line.style(Style::new().bg(t.sel))
+    } else {
+        line
+    }
 }
 
 /// The list around the selection; each item row takes a click, and the list the wheel.
@@ -138,16 +243,40 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
             true => "No recent files yet.",
             false => "Nothing found.",
         };
-        lines.push((Line::styled(format!("    {empty}"), Style::new().fg(t.dim)), None));
+        lines.push((
+            Line::styled(format!("    {empty}"), Style::new().fg(t.dim)),
+            None,
+        ));
     }
     let sel = app.docs.find_view().sel;
-    let at = lines.iter().position(|(_, item)| *item == Some(sel)).unwrap_or(0);
+    let at = lines
+        .iter()
+        .position(|(_, item)| *item == Some(sel))
+        .unwrap_or(0);
     let skip = (at + 1).saturating_sub(area.height as usize);
-    let shown: Vec<(Line<'static>, Option<usize>)> = lines.into_iter().skip(skip).take(usize::from(area.height)).collect();
-    for (y, item) in shown.iter().enumerate().filter_map(|(y, (_, item))| item.map(|i| (y, i))) {
-        fr.find_rows.push((Rect { y: area.y + y as u16, height: 1, ..area }, item));
+    let shown: Vec<(Line<'static>, Option<usize>)> = lines
+        .into_iter()
+        .skip(skip)
+        .take(usize::from(area.height))
+        .collect();
+    for (y, item) in shown
+        .iter()
+        .enumerate()
+        .filter_map(|(y, (_, item))| item.map(|i| (y, i)))
+    {
+        fr.find_rows.push((
+            Rect {
+                y: area.y + y as u16,
+                height: 1,
+                ..area
+            },
+            item,
+        ));
     }
-    f.render_widget(Paragraph::new(shown.into_iter().map(|(l, _)| l).collect::<Vec<_>>()), area);
+    f.render_widget(
+        Paragraph::new(shown.into_iter().map(|(l, _)| l).collect::<Vec<_>>()),
+        area,
+    );
 }
 
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
@@ -155,17 +284,42 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
 /// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
 fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &Theme, area: Rect) {
     let find = app.docs.find_view();
-    let Some((note, Some((kept, _)))) = find.preview.map(|p| (p.note, p.rows)) else { return };
+    let Some((note, Some((kept, _)))) = find.preview.map(|p| (p.note, p.rows)) else {
+        return;
+    };
     let (inner, width) = (preview_column(app, area), kept.width());
     let height = usize::from(inner.height);
     let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
     let line = find.preview.and_then(|p| p.line);
-    let row = line.filter(|l| *l < kept.line_count()).map(|l| head.len() + kept.row_of_line(l));
+    let row = line
+        .filter(|l| *l < kept.line_count())
+        .map(|l| head.len() + kept.row_of_line(l));
     // The match near the top, when it is not on the screen from the top of the file.
-    let top = row.filter(|r| r + 3 > height).map_or(0, |r| r.saturating_sub(2));
-    let shown = read_window::window(&ReadOf { kept, head: &head, scroll: top, height, word_limit: 0, decor }, t);
-    let mut lines: Vec<Line<'static>> = shown.lines.iter().skip(top.saturating_sub(shown.first)).take(height).cloned().collect();
-    if let Some(r) = row.and_then(|r| r.checked_sub(top)).filter(|r| *r < lines.len()) {
+    let top = row
+        .filter(|r| r + 3 > height)
+        .map_or(0, |r| r.saturating_sub(2));
+    let shown = read_window::window(
+        &ReadOf {
+            kept,
+            head: &head,
+            scroll: top,
+            height,
+            word_limit: 0,
+            decor,
+        },
+        t,
+    );
+    let mut lines: Vec<Line<'static>> = shown
+        .lines
+        .iter()
+        .skip(top.saturating_sub(shown.first))
+        .take(height)
+        .cloned()
+        .collect();
+    if let Some(r) = row
+        .and_then(|r| r.checked_sub(top))
+        .filter(|r| *r < lines.len())
+    {
         let mark = delta::mix(t.bg, t.acc2, 0.42);
         // The place of a symbol shows on its whole line: a code file has no match to mark.
         let found = find.mark.filter(|_| !super::find_symbols::shows(app));

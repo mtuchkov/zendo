@@ -2,12 +2,12 @@
 //! with their places. `ui` builds a new frame in each draw and names its elements (`hits`); the
 //! runtime keeps them, and the model holds no place of a frame (MOUSE-2).
 use crate::core::app::{Focus, overlays};
-use crate::text::select::Region;
-use ratatui::layout::Rect;
-use crate::core::{app, codex_trust, editor, watch_limit};
 use crate::core::rekey::{FloatButton, KeyTarget};
+use crate::core::{app, codex_trust, editor, watch_limit};
 use crate::docs::tree;
 use crate::text::decor::Decor;
+use crate::text::select::Region;
+use ratatui::layout::Rect;
 use std::path::PathBuf;
 
 /// The places of one draw, and the cache of the view that it reads (VIEW-4). Only `ui` writes and
@@ -117,8 +117,20 @@ impl<'d> Frame<'d> {
     }
 
     /// The frame before the first draw: the height of the view and the width of the text.
-    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: app::At) -> Self {
-        Self { now: Some(now), view_height, text_width, word_limit, input_width: 40, ..Self::default() }
+    pub(crate) fn sized(
+        view_height: usize,
+        text_width: usize,
+        word_limit: usize,
+        now: app::At,
+    ) -> Self {
+        Self {
+            now: Some(now),
+            view_height,
+            text_width,
+            word_limit,
+            input_width: 40,
+            ..Self::default()
+        }
     }
 
     /// The time of the draw that made the frame.
@@ -160,7 +172,16 @@ impl<'d> Frame<'d> {
         self.tree_rows.clear();
         self.tree_moves.clear();
         self.view_buttons.clear();
-        (self.font_button, self.external_answers, self.music_answers, self.conflict_answers, self.conflict_explain, self.float, self.recipe_answers, self.syntax_answers) = (None, None, None, None, None, None, None, None);
+        (
+            self.font_button,
+            self.external_answers,
+            self.music_answers,
+            self.conflict_answers,
+            self.conflict_explain,
+            self.float,
+            self.recipe_answers,
+            self.syntax_answers,
+        ) = (None, None, None, None, None, None, None, None);
         self.watch_limit_answers = None;
         self.font_items.clear();
         self.codex_answers.clear();
@@ -169,7 +190,12 @@ impl<'d> Frame<'d> {
 
     /// Before a draw: no button is on the screen yet.
     pub(super) fn clear_buttons(&mut self) {
-        (self.sound_button, self.music_button, self.spec_button, self.upgrade_button) = (None, None, None, None);
+        (
+            self.sound_button,
+            self.music_button,
+            self.spec_button,
+            self.upgrade_button,
+        ) = (None, None, None, None);
         self.layers.clear();
         self.key_targets.clear();
         self.float_buttons.clear();
@@ -179,7 +205,6 @@ impl<'d> Frame<'d> {
         self.find_rows.clear();
         (self.find_list, self.find_deps) = (None, None);
     }
-
 }
 
 #[cfg(test)]
