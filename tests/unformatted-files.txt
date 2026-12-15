@@ -793,16 +793,6 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/editor/document_text.rs
-tests/editor/float.rs
-tests/editor/note_to_spec.rs
-tests/editor/notes_repo.rs
-tests/editor/read_window_marks.rs
-tests/editor/selection_keys.rs
-tests/editor/table_selection.rs
-tests/editor/write_keys.rs
-tests/evidence/boxes.rs
-tests/evidence/changes.rs
 tests/evidence/evidence_changes.rs
 tests/evidence/evidence_comment.rs
 tests/evidence/evidence_render.rs
