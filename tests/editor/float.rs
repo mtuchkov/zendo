@@ -5,9 +5,10 @@ use crate::common;
 use common::claude::{MockClaude, mock_claude};
 use common::{app, config, ctrl, draw, key, on_branch, open_step, repo, saved, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Focus, Mode, NEW_KEY, chat, files as app_files, fit, info, input, overlays};
+use zendo::core::app::{At, Focus, Mode, NEW_KEY, chat, files as app_files, fit, info, input, overlays};
 use zendo::runtime::Driver as App;
 use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
@@ -847,7 +848,6 @@ async fn a_second_float_shows_its_own_text() {
 #[tokio::test]
 async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
-    use zendo::core::editor::Pass;
     let root = repo("float-draw-equal", &files());
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));
@@ -860,29 +860,16 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     let mouse = |kind, column| MouseEvent { kind, column, row: row as u16, modifiers: KeyModifiers::NONE };
     // The frame before the selection, at the time of the frame after it.
     let at = a.now;
-    let frame = |app: &core_app::App| {
-        let mut term = ratatui::Terminal::new(TestBackend::new(160, 40)).unwrap();
-        term.draw(|f| drop(fit::draw(app, f, at, Decor::none()))).unwrap();
-        term.backend().buffer().clone()
-    };
+    let frame = |app: &core_app::App| frame_at(app, at);
     let plain = frame(&a);
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), x));
     a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 6));
     draw(&mut a, 160, 40);
     let model: &core_app::App = &a;
     assert!(model.pointer.view(Default::default()).sel.is_some() && model.docs.writer().float().is_some(), "a selection in the float");
-    let stamp = |app: &core_app::App| {
-        let (w, pane) = (app.docs.writer(), app.docs.writer().seen(Pass::Screen));
-        let float = w.float().map(|f| (f.rect, f.opened, f.error.clone()));
-        let front = (w.mode(), w.path().cloned(), w.editor().text(), (w.editor().row, w.editor().col), w.view().scroll(), w.view().cursor(), w.view().anchor());
-        let behind = (pane.mode(), pane.path().cloned(), pane.editor().text(), (pane.editor().row, pane.editor().col), pane.view().scroll(), pane.view().cursor(), pane.view().anchor());
-        format!("{:?}", (float, w.float_number(), front, behind, app.pointer.view(Default::default()).sel, app.pointer.view(Default::default()).rows, app.focus))
-    };
-    let before = stamp(model);
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 40)).unwrap();
-    term.draw(|f| drop(fit::draw(model, f, model.now, Decor::none()))).unwrap();
-    assert_eq!(stamp(model), before);
-    let buf = term.backend().buffer().clone();
+    let before = model_stamp(model);
+    let buf = frame_at(model, model.now);
+    assert_eq!(model_stamp(model), before);
     let rows: Vec<String> = (0..40).map(|y| (0..160).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
     assert!(rows.iter().any(|r| r.contains("a float note with text")), "the float draws its text: {rows:#?}");
     assert!(rows[0].contains(DESIGN), "the screen behind draws the note pane, which the float covers, and names its file: {rows:#?}");
@@ -894,6 +881,23 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     assert_eq!(differs(false), 0, "the screen behind the float shows no selection of the mouse");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
+}
+
+/// A frame of 160 x 40 cells of the model `app` at `at`.
+fn frame_at(app: &core_app::App, at: At) -> Buffer {
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 40)).unwrap();
+    term.draw(|f| drop(fit::draw(app, f, at, Decor::none()))).unwrap();
+    term.backend().buffer().clone()
+}
+
+/// What a draw must not change in the model: the float, the editors of the front and of the
+/// screen behind, the selection of the mouse and the focus.
+fn model_stamp(app: &core_app::App) -> String {
+    let (w, pane) = (app.docs.writer(), app.docs.writer().seen(editor::Pass::Screen));
+    let float = w.float().map(|f| (f.rect, f.opened, f.error.clone()));
+    let front = (w.mode(), w.path().cloned(), w.editor().text(), (w.editor().row, w.editor().col), w.view().scroll(), w.view().cursor(), w.view().anchor());
+    let behind = (pane.mode(), pane.path().cloned(), pane.editor().text(), (pane.editor().row, pane.editor().col), pane.view().scroll(), pane.view().cursor(), pane.view().anchor());
+    format!("{:?}", (float, w.float_number(), front, behind, app.pointer.view(Default::default()).sel, app.pointer.view(Default::default()).rows, app.focus))
 }
 
 // FLOAT-8, LAYOUT-3 (S13C-2): with a float open, the fit corrects the screen behind it with the

@@ -515,34 +515,14 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     let words: String = (0..600).map(|n| format!("w{n} ")).collect();
     let root = repo("doc-text-left-row", &[(A, &format!("# A\n\n{}\n", words.trim_end())), (B, "# B\n\nbee\n")]);
     let word = |a: &Driver| rows(a)[a.docs.writer().view().row()].chars().skip(a.docs.writer().view().col()).take_while(|c| *c != ' ').collect::<String>();
-    let y = |a: &Driver| a.docs.writer().view().row() - a.docs.writer().view().scroll();
-    let start = |root: &Path, width: u16| {
-        let mut a = app(root);
-        a.tick();
-        a.send(Msg::Resize { width, height: 30 });
-        a
-    };
-    let left = {
-        let mut a = start(&root, 120);
-        a.open_file(root.join(A));
-        a.focus_on(Focus::Note);
-        let row = rows(&a).iter().position(|row| row.contains("w300 ")).unwrap();
-        let col = rows(&a)[row].find("w300 ").unwrap();
-        a.reader(read::Msg::Jump(row));
-        a.reader(read::Msg::Place { row, col });
-        (0..2).for_each(|_| a.tick());
-        assert!(y(&a) < 10, "the cursor near the top of the screen: {}", y(&a));
-        a.quit();
-        assert!(a.settle_quit());
-        y(&a)
-    };
-    let mut a = start(&root, 34);
-    assert_eq!((word(&a), y(&a)), ("w300".to_string(), left), "the word on the same row of the screen");
+    let left = quit_on_w300_near_the_top(&root);
+    let mut a = start_at(&root, 34);
+    assert_eq!((word(&a), screen_row(&a)), ("w300".to_string(), left), "the word on the same row of the screen");
     a.reader(read::Msg::Place { row: 0, col: 0 });
     (0..2).for_each(|_| a.tick());
     a.quit();
     assert!(a.settle_quit());
-    let mut a = start(&root, 100);
+    let mut a = start_at(&root, 100);
     assert_eq!(a.docs.writer().view().row(), 0, "the cursor on the title stays on it");
     let row = rows(&a).iter().position(|row| row.contains("w300 ")).unwrap();
     a.reader(read::Msg::Place { row, col: 0 });
@@ -550,10 +530,40 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     a.open_file(root.join(B));
     a.quit();
     assert!(a.settle_quit());
-    let a = start(&root, 100);
+    let a = start_at(&root, 100);
     assert_eq!(a.docs.library_view().current, Some(root.join(B)).as_ref());
     assert_eq!(a.docs.writer().view().row(), 0, "B takes no place of A");
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The row of the read cursor on the screen.
+fn screen_row(a: &Driver) -> usize {
+    a.docs.writer().view().row() - a.docs.writer().view().scroll()
+}
+
+/// The app of `root` that starts in a terminal `width` cells wide.
+fn start_at(root: &Path, width: u16) -> Driver {
+    let mut a = app(root);
+    a.tick();
+    a.send(Msg::Resize { width, height: 30 });
+    a
+}
+
+/// A start 120 cells wide that quits with the read cursor on the word `w300` near the top of the
+/// screen: the row of the cursor on the screen.
+fn quit_on_w300_near_the_top(root: &Path) -> usize {
+    let mut a = start_at(root, 120);
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let row = rows(&a).iter().position(|row| row.contains("w300 ")).unwrap();
+    let col = rows(&a)[row].find("w300 ").unwrap();
+    a.reader(read::Msg::Jump(row));
+    a.reader(read::Msg::Place { row, col });
+    (0..2).for_each(|_| a.tick());
+    assert!(screen_row(&a) < 10, "the cursor near the top of the screen: {}", screen_row(&a));
+    a.quit();
+    assert!(a.settle_quit());
+    screen_row(&a)
 }
 
 // DOC-4: a new text of the document keeps the read cursor on its line where the line is still
@@ -949,14 +959,20 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     assert_eq!(open(&a.commands_of(Msg::Resize { width: 70, height: 20 }, at(60))), None, "another height asks for no wrap");
     let (again, narrow) = open(&a.commands_of(Msg::Tick, at(200))).expect("one new wrap once the width stays");
     assert!(again > first && narrow < wide, "a new ticket at the new width: {first} {wide} → {again} {narrow}");
-    let shown = fit::shown(&a, editor::Pass::Front).text.to_vec();
+    the_cursor_moves_on_the_rows_that_show(&mut a, &root, narrow);
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Until the answer of the new wrap comes, the cursor moves on the rows that show, of the new
+/// width `narrow`, in the document `A`.
+fn the_cursor_moves_on_the_rows_that_show(a: &mut Driver, root: &Path, narrow: usize) {
+    let shown = fit::shown(a, editor::Pass::Front).text.to_vec();
     let row = a.docs.writer().view().row();
-    key(&mut a, KeyCode::Down);
+    key(a, KeyCode::Down);
     assert_eq!(a.docs.library_view().current, Some(&root.join(A)), "the answer of the old wrap does not open it");
     assert_eq!(a.docs.writer().view().row(), row + 1, "the cursor moves on the rows that show");
     let scroll = a.docs.writer().view().scroll();
     assert!(shown[scroll..(scroll + 20).min(shown.len())].iter().all(|r| r.chars().count() <= narrow + 4), "the rows that show have the new width");
-    let _ = fs::remove_dir_all(&root);
 }
 
 /// The rows of a new parse of the text of the editor at the width of write mode, with no line as

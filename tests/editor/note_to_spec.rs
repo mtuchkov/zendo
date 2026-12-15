@@ -139,23 +139,31 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     assert!(asked(&a).is_empty(), "nothing goes to the agent: {:?}", asked(&a));
     s_on_note(&mut a);
     assert_eq!(info::composer(&a).input().text(), text, "the task is in the input one time");
-    // The user takes `/new` away to ask in this thread: `s` still adds no second task.
-    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
-    a.composer(ComposerMsg::TypeStr(text.chars().skip(5).collect()));
-    let without_new = info::composer(&a).input().text();
-    assert!(without_new.starts_with(&spec_question(NOTE)), "{without_new:?}");
-    s_on_note(&mut a);
-    assert_eq!(info::composer(&a).input().text(), without_new, "the task is in the input one time, also without `/new`");
-    // The user takes the task away: the session is free of it, and nothing of it goes later.
-    a.composer(ComposerMsg::TakeText);
-    assert!(info::composer(&a).is_blank(), "an input without the task is empty");
-    a.focus_on(Focus::Claude);
-    typ(&mut a, "another question");
-    let [ComposerOut::Question(q)] = &a.composer(ComposerMsg::TakeQuestion(Default::default()))[..] else { panic!("the question") };
-    let q = q.clone();
-    assert!(q.text == "another question" && !info::composer(&a).has_context(), "the next question goes alone: {q:?}");
+    s_adds_no_second_task_without_new(&mut a);
+    the_next_question_goes_without_the_task(&mut a);
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The user takes `/new` away to ask in this thread: `s` still adds no second task.
+fn s_adds_no_second_task_without_new(a: &mut App) {
+    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
+    a.composer(ComposerMsg::TypeStr(text.chars().skip(5).collect()));
+    let without_new = info::composer(a).input().text();
+    assert!(without_new.starts_with(&spec_question(NOTE)), "{without_new:?}");
+    s_on_note(a);
+    assert_eq!(info::composer(a).input().text(), without_new, "the task is in the input one time, also without `/new`");
+}
+
+/// The user takes the task away: the session is free of it, and nothing of it goes later.
+fn the_next_question_goes_without_the_task(a: &mut App) {
+    a.composer(ComposerMsg::TakeText);
+    assert!(info::composer(a).is_blank(), "an input without the task is empty");
+    a.focus_on(Focus::Claude);
+    typ(a, "another question");
+    let [ComposerOut::Question(q)] = &a.composer(ComposerMsg::TakeQuestion(Default::default()))[..] else { panic!("the question") };
+    let q = q.clone();
+    assert!(q.text == "another question" && !info::composer(a).has_context(), "the next question goes alone: {q:?}");
 }
 
 // SPEC-12, SESSIONS-4: while Claude Code runs in the active session, its chat input goes to Claude
