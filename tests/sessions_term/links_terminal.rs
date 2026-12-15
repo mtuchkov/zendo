@@ -162,8 +162,6 @@ fn button(keys: &mut dyn Write, (x, y): (usize, usize), ctrl: bool, down: bool) 
     keys.flush().unwrap();
 }
 
-/// The bytes of keys. The program takes the keys in their order: a test waits only for what a
-/// key shows.
 /// The chat on, the input, a question with the open document, and the answer of the mock agent.
 fn ask_with_the_open_document(keys: &mut dyn Write, screen: &Mutex<vt100::Parser>) {
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
@@ -193,6 +191,8 @@ fn ask_with_the_open_document(keys: &mut dyn Write, screen: &Mutex<vt100::Parser
     });
 }
 
+/// The bytes of keys. The program takes the keys in their order: a test waits only for what a
+/// key shows.
 fn write(keys: &mut dyn Write, bytes: &[u8]) {
     keys.write_all(bytes).unwrap();
     keys.flush().unwrap();

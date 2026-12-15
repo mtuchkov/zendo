@@ -1094,7 +1094,7 @@ fn a_ticket_inside_the_type_of_a_field_counts() {
     assert_eq!(parts["Tick"], ["Tick"]);
 }
 
-// The reasons that several answers of `NAMED` share.
+// The reasons of the answers of `NAMED` that take a short reason.
 const WHY_EVENT: &str = "the news of a service, not the answer of a request";
 const WHY_CHANGE: &str = "the end of a change that the core asked for: each is applied once";
 const WHY_ONCE: &str = "asked once, at the start or by one key: no second request overtakes it";

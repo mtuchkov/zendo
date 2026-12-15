@@ -5,20 +5,25 @@ use crate::common;
 use common::{app, draw, repo, saved};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use zendo::core::app::{Focus, Msg, chat as app_chat, modes, work};
-use zendo::runtime::Driver as App;
-use zendo::core::ui::{Base, Body, layout};
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::{Focus, Msg, chat as app_chat, modes, work};
+use zendo::core::ui::{Base, Body, layout};
 use zendo::core::{editor, picker};
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-30-a.md";
 
 /// The panes of the screen left to right, and the area of the theme picker.
 fn screen(a: &mut App) -> (Vec<Focus>, Option<Rect>) {
-    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else { panic!("not the rows") };
+    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else {
+        panic!("not the rows")
+    };
     let Body::Panes(panes) = rows.body;
-    (panes.into_iter().map(|(pane, _)| pane).collect(), rows.themes)
+    (
+        panes.into_iter().map(|(pane, _)| pane).collect(),
+        rows.themes,
+    )
 }
 
 /// A repository with a note open, in a terminal window `width` columns wide.
@@ -57,9 +62,17 @@ async fn a_narrow_screen_shows_the_side_panel_that_opened_last() {
     a.open_panel();
     assert_eq!(screen(&mut a).0, [Focus::Note, Focus::Claude]);
     a.toggle_tree();
-    assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note], "the tree in the place of the chat");
+    assert_eq!(
+        screen(&mut a).0,
+        [Focus::Tree, Focus::Note],
+        "the tree in the place of the chat"
+    );
     a.toggle_tree();
-    assert_eq!(screen(&mut a).0, [Focus::Note, Focus::Claude], "the chat again");
+    assert_eq!(
+        screen(&mut a).0,
+        [Focus::Note, Focus::Claude],
+        "the chat again"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -74,8 +87,16 @@ async fn the_theme_picker_is_a_side_panel() {
     a.settle();
     let (panes, themes) = screen(&mut a);
     assert_eq!(panes, [Focus::Note], "the chat gives its place");
-    let (note, themes) = (layout(&a, editor::Pass::Front).note_area().expect("the note"), themes.expect("the picker"));
-    assert!(themes.x >= note.x + note.width, "the picker on the right of the note");
+    let (note, themes) = (
+        layout(&a, editor::Pass::Front)
+            .note_area()
+            .expect("the note"),
+        themes.expect("the picker"),
+    );
+    assert!(
+        themes.x >= note.x + note.width,
+        "the picker on the right of the note"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -88,10 +109,19 @@ async fn an_ultrawide_screen_shows_the_side_panels_together() {
     a.toggle_tree();
     a.open_panel();
     delta(&mut a);
-    assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Claude, Focus::Delta]);
-    a.send(Msg::Resize { width: 150, height: 40 });
+    assert_eq!(
+        screen(&mut a).0,
+        [Focus::Tree, Focus::Note, Focus::Claude, Focus::Delta]
+    );
+    a.send(Msg::Resize {
+        width: 150,
+        height: 40,
+    });
     assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Delta]);
-    a.send(Msg::Resize { width: 200, height: 40 });
+    a.send(Msg::Resize {
+        width: 200,
+        height: 40,
+    });
     assert_eq!(screen(&mut a).0.len(), 4, "wider again: all show again");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
@@ -108,7 +138,9 @@ async fn the_widths_of_the_user_only_lower_the_number_of_side_panels() {
     let panes = |(tree, chat): (u16, u16), width: u16| {
         saved(&root, |state| {
             state.tree = true;
-            state.widths.extend([("tree".to_string(), tree), ("chat".to_string(), chat)]);
+            state
+                .widths
+                .extend([("tree".to_string(), tree), ("chat".to_string(), chat)]);
         });
         let mut a = app(&root);
         a.send(Msg::Resize { width, height: 40 });
@@ -119,9 +151,21 @@ async fn the_widths_of_the_user_only_lower_the_number_of_side_panels() {
         a.stop_all();
         panes
     };
-    assert_eq!(panes((40, 55), 150), [Focus::Tree, Focus::Note, Focus::Claude], "they fit: 40 + 55 + 50");
-    assert_eq!(panes((40, 80), 150), [Focus::Note, Focus::Claude], "the tree, opened first, hides");
-    assert_eq!(panes((20, 20), 100).len(), 2, "a narrow screen shows one side panel, whatever the widths");
+    assert_eq!(
+        panes((40, 55), 150),
+        [Focus::Tree, Focus::Note, Focus::Claude],
+        "they fit: 40 + 55 + 50"
+    );
+    assert_eq!(
+        panes((40, 80), 150),
+        [Focus::Note, Focus::Claude],
+        "the tree, opened first, hides"
+    );
+    assert_eq!(
+        panes((20, 20), 100).len(),
+        2,
+        "a narrow screen shows one side panel, whatever the widths"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -135,20 +179,48 @@ async fn side_panels_with_no_width_of_the_user_all_show() {
         let (root, mut a) = opened(&format!("side-default-{width}"), width);
         a.toggle_tree();
         delta(&mut a);
-        assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Delta], "{width} columns: both show");
-        assert_eq!(widths(&mut a).iter().map(|(_, w)| w).sum::<u16>(), width, "the panes fill the screen");
+        assert_eq!(
+            screen(&mut a).0,
+            [Focus::Tree, Focus::Note, Focus::Delta],
+            "{width} columns: both show"
+        );
+        assert_eq!(
+            widths(&mut a).iter().map(|(_, w)| w).sum::<u16>(),
+            width,
+            "the panes fill the screen"
+        );
         // The user drags the edge of the tree 12 columns to the right: it has a width of the user.
         draw(&mut a, width, 40);
-        let edge = a.screen().pane_rects().iter().find(|(pane, _)| *pane == Focus::Note).map(|(_, area)| area.x).expect("the note");
-        let mouse = |kind, column| MouseEvent { kind, column, row: 5, modifiers: KeyModifiers::NONE };
+        let edge = a
+            .screen()
+            .pane_rects()
+            .iter()
+            .find(|(pane, _)| *pane == Focus::Note)
+            .map(|(_, area)| area.x)
+            .expect("the note");
+        let mouse = |kind, column| MouseEvent {
+            kind,
+            column,
+            row: 5,
+            modifiers: KeyModifiers::NONE,
+        };
         a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), edge - 1));
         a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), edge + 11));
         a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), edge + 11));
-        let tree = a.state.widths.get("tree").copied().expect("the tree has a width of the user");
+        let tree = a
+            .state
+            .widths
+            .get("tree")
+            .copied()
+            .expect("the tree has a width of the user");
         // The drag gives the tree the columns that the note can give: the panel hides where its
         // width, the least width of the delta and of the note are more than the screen.
         let fits = tree + 56 + 50 <= width;
-        assert_eq!(screen(&mut a).0.contains(&Focus::Tree), fits, "{width} columns, the tree {tree} wide: the tree, opened first, hides when the note has less than 50");
+        assert_eq!(
+            screen(&mut a).0.contains(&Focus::Tree),
+            fits,
+            "{width} columns, the tree {tree} wide: the tree, opened first, hides when the note has less than 50"
+        );
         assert!(width == 133 || !fits, "{width} columns: the tree hides");
         a.stop_all();
         let _ = fs::remove_dir_all(&root);
@@ -157,9 +229,14 @@ async fn side_panels_with_no_width_of_the_user_all_show() {
 
 /// The panes of the screen with their widths, left to right.
 fn widths(a: &mut App) -> Vec<(Focus, u16)> {
-    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else { panic!("not the rows") };
+    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else {
+        panic!("not the rows")
+    };
     let Body::Panes(panes) = rows.body;
-    panes.into_iter().map(|(pane, area)| (pane, area.width)).collect()
+    panes
+        .into_iter()
+        .map(|(pane, area)| (pane, area.width))
+        .collect()
 }
 
 // SIDE-2, SIDE-8: a window too narrow for the least width of the note and of the side panel:
@@ -168,18 +245,34 @@ fn widths(a: &mut App) -> Vec<(Focus, u16)> {
 async fn a_side_panel_shows_in_a_window_too_narrow_for_it_and_the_note() {
     let (root, mut a) = opened("side-narrow-chat", 80);
     a.open_panel();
-    assert_eq!(widths(&mut a), [(Focus::Note, 40), (Focus::Claude, 40)], "the chat in 80 columns");
-    assert_eq!(a.focus, Focus::Claude, "the focus stays in the chat that opened");
+    assert_eq!(
+        widths(&mut a),
+        [(Focus::Note, 40), (Focus::Claude, 40)],
+        "the chat in 80 columns"
+    );
+    assert_eq!(
+        a.focus,
+        Focus::Claude,
+        "the focus stays in the chat that opened"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     let (root, mut a) = opened("side-narrow-delta", 100);
     delta(&mut a);
-    assert_eq!(widths(&mut a), [(Focus::Note, 44), (Focus::Delta, 56)], "the delta in 100 columns");
+    assert_eq!(
+        widths(&mut a),
+        [(Focus::Note, 44), (Focus::Delta, 56)],
+        "the delta in 100 columns"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     let (root, mut a) = opened("side-narrow-tree", 70);
     a.toggle_tree();
-    assert_eq!(widths(&mut a), [(Focus::Tree, 28), (Focus::Note, 42)], "the file tree in 70 columns");
+    assert_eq!(
+        widths(&mut a),
+        [(Focus::Tree, 28), (Focus::Note, 42)],
+        "the file tree in 70 columns"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -193,21 +286,53 @@ async fn the_side_panel_that_opened_last_shows_with_each_width_of_the_user() {
     a.open_panel();
     // The user makes the chat 120 columns wide in a wide window; then the window gets narrow.
     draw(&mut a, 200, 40);
-    let edge = a.screen().pane_rects().iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| area.x).expect("the chat");
-    let mouse = |kind, column| MouseEvent { kind, column, row: 5, modifiers: KeyModifiers::NONE };
+    let edge = a
+        .screen()
+        .pane_rects()
+        .iter()
+        .find(|(pane, _)| *pane == Focus::Claude)
+        .map(|(_, area)| area.x)
+        .expect("the chat");
+    let mouse = |kind, column| MouseEvent {
+        kind,
+        column,
+        row: 5,
+        modifiers: KeyModifiers::NONE,
+    };
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), edge));
     a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), 80));
     a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), 80));
-    a.send(Msg::Resize { width: 170, height: 40 });
+    a.send(Msg::Resize {
+        width: 170,
+        height: 40,
+    });
     assert_eq!(widths(&mut a), [(Focus::Note, 50), (Focus::Claude, 120)]);
-    a.send(Msg::Resize { width: 150, height: 40 });
-    assert_eq!(widths(&mut a), [(Focus::Note, 30), (Focus::Claude, 120)], "the note has what is left");
-    a.send(Msg::Resize { width: 100, height: 40 });
-    assert_eq!(widths(&mut a), [(Focus::Claude, 100)], "the note gives its place");
+    a.send(Msg::Resize {
+        width: 150,
+        height: 40,
+    });
+    assert_eq!(
+        widths(&mut a),
+        [(Focus::Note, 30), (Focus::Claude, 120)],
+        "the note has what is left"
+    );
+    a.send(Msg::Resize {
+        width: 100,
+        height: 40,
+    });
+    assert_eq!(
+        widths(&mut a),
+        [(Focus::Claude, 100)],
+        "the note gives its place"
+    );
     assert_eq!(a.focus, Focus::Claude);
     a.step(app_chat::toggle_chat);
     a.settle();
-    assert_eq!(screen(&mut a).0, [Focus::Note], "the chat closed: the note is back");
+    assert_eq!(
+        screen(&mut a).0,
+        [Focus::Note],
+        "the chat closed: the note is back"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }

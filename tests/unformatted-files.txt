@@ -793,12 +793,3 @@ src/text/windows/mod.rs
 src/text/windows/mod_tests.rs
 src/text/windows/plan.rs
 src/text/windows/ring.rs
-tests/ui_panes/layout.rs
-tests/ui_panes/lofi.rs
-tests/ui_panes/pane_drag.rs
-tests/ui_panes/responsiveness.rs
-tests/ui_panes/side_panels.rs
-tests/ui_panes/upgrade_button.rs
-tests/ui_panes/wakes.rs
-tests/write_mode_copies.rs
-tests/zz_scan.rs

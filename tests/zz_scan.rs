@@ -1,8 +1,8 @@
+use std::env;
+use std::path::PathBuf;
 use std::time::Instant;
 use zendo::docs::tree::{Tree, View};
 use zendo::runtime::tree_git::perform;
-use std::env;
-use std::path::PathBuf;
 
 /// The time of a scan of `SCAN_DIR` and of the rows of its frames (BUDGET-1), by hand:
 /// `SCAN_DIR=<repo> cargo test --release --test zz_scan -- --ignored --nocapture`.
@@ -10,7 +10,13 @@ use std::path::PathBuf;
 #[ignore]
 fn scan_time() {
     let root = PathBuf::from(env::var("SCAN_DIR").unwrap());
-    for (view, find, open) in [(View::Docs, None, false), (View::Text, None, false), (View::Text, None, true), (View::Text, Some("a"), false), (View::Text, Some("main rs"), false)] {
+    for (view, find, open) in [
+        (View::Docs, None, false),
+        (View::Text, None, false),
+        (View::Text, None, true),
+        (View::Text, Some("a"), false),
+        (View::Text, Some("main rs"), false),
+    ] {
         let mut t = Tree::default();
         t.view = view;
         let s = Instant::now();
@@ -28,6 +34,10 @@ fn scan_time() {
         let first = ms(s);
         let s = Instant::now();
         (0..10).for_each(|_| drop(t.rows()));
-        println!("{view:?} {find:?} open {open}: {} files, scan {scan:.0} ms, {n} rows: first {first:.2} ms, then {:.3} ms each", t.files().len(), ms(s) / 10.0);
+        println!(
+            "{view:?} {find:?} open {open}: {} files, scan {scan:.0} ms, {n} rows: first {first:.2} ms, then {:.3} ms each",
+            t.files().len(),
+            ms(s) / 10.0
+        );
     }
 }

@@ -4,28 +4,43 @@
 use crate::common;
 use common::{app, config, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::Driver as App;
 use std::fs;
 use std::path::PathBuf;
-use zendo::runtime;
-use zendo::core::{app as core_app, version};
 use zendo::core::version::RELEASE_BUILD;
+use zendo::core::{app as core_app, version};
+use zendo::runtime;
+use zendo::runtime::Driver as App;
 
 fn with_newer(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
     let mut a = app(&root);
-    a.send(core_app::Msg::Version(version::Msg::Found(Some("abc1234".to_string()))));
+    a.send(core_app::Msg::Version(version::Msg::Found(Some(
+        "abc1234".to_string(),
+    ))));
     (root, a)
 }
 
 /// The first cell of `text` on the screen: column and row.
 fn find(rows: &[String], text: &str) -> Option<(u16, u16)> {
-    rows.iter().enumerate().find_map(|(y, row)| row.find(text).map(|i| (row[..i].chars().count() as u16, y as u16)))
+    rows.iter().enumerate().find_map(|(y, row)| {
+        row.find(text)
+            .map(|i| (row[..i].chars().count() as u16, y as u16))
+    })
 }
 
 fn click(a: &mut App, (column, row): (u16, u16)) {
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
-    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
 }
 
 // CMD-11, COMP-5: a newer version, which the root passes on to the version in its message, shows
@@ -39,7 +54,10 @@ async fn a_newer_version_shows_a_message_and_a_button() {
     let top = &rows[0];
     assert!(top.contains("new version available"), "{top}");
     assert!(top.contains("[upgrade]"), "{top}");
-    assert!(!top.contains("abc1234") && !top.contains("to upgrade"), "{top}");
+    assert!(
+        !top.contains("abc1234") && !top.contains("to upgrade"),
+        "{top}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -58,10 +76,18 @@ async fn the_upgrade_button_upgrades() {
 // install-dev.sh, and zendo neither quits nor upgrades.
 #[tokio::test]
 async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
-    let root = repo("upgrade-button-dev", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
-    let machine = core_app::Machine { dev: true, ..runtime::machine() };
+    let root = repo(
+        "upgrade-button-dev",
+        &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")],
+    );
+    let machine = core_app::Machine {
+        dev: true,
+        ..runtime::machine()
+    };
     let mut a = App::on_machine(config(&root), machine).unwrap();
-    a.send(core_app::Msg::Version(version::Msg::Found(Some("abc1234".to_string()))));
+    a.send(core_app::Msg::Version(version::Msg::Found(Some(
+        "abc1234".to_string(),
+    ))));
     let rows = draw(&mut a, 160, 30);
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
@@ -75,14 +101,26 @@ async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
 // shows no message and no upgrade button.
 #[tokio::test]
 async fn a_release_build_suggests_no_update_from_main() {
-    let root = repo("upgrade-button-release", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
-    let machine = core_app::Machine { release: true, ..runtime::machine() };
+    let root = repo(
+        "upgrade-button-release",
+        &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")],
+    );
+    let machine = core_app::Machine {
+        release: true,
+        ..runtime::machine()
+    };
     let mut a = App::on_machine(config(&root), machine).unwrap();
-    a.send(core_app::Msg::Version(version::Msg::Found(Some("abc1234".to_string()))));
+    a.send(core_app::Msg::Version(version::Msg::Found(Some(
+        "abc1234".to_string(),
+    ))));
     let flash = a.status.view().said.unwrap_or_default();
     assert!(!flash.contains("new version"), "{flash}");
     let rows = draw(&mut a, 160, 30);
-    assert!(!rows[0].contains("new version available") && find(&rows, "[upgrade]").is_none(), "{}", rows[0]);
+    assert!(
+        !rows[0].contains("new version available") && find(&rows, "[upgrade]").is_none(),
+        "{}",
+        rows[0]
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -90,14 +128,23 @@ async fn a_release_build_suggests_no_update_from_main() {
 // beside the badge in 80 columns, and zendo neither quits nor upgrades.
 #[tokio::test]
 async fn the_upgrade_key_of_a_release_build_names_install_sh() {
-    let root = repo("upgrade-key-release", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
-    let machine = core_app::Machine { release: true, ..runtime::machine() };
+    let root = repo(
+        "upgrade-key-release",
+        &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")],
+    );
+    let machine = core_app::Machine {
+        release: true,
+        ..runtime::machine()
+    };
     let mut a = App::on_machine(config(&root), machine).unwrap();
     key(&mut a, KeyCode::Char('U'));
     let flash = a.status.view().said.unwrap_or_default();
     assert_eq!(flash, RELEASE_BUILD);
     let rows = draw(&mut a, 80, 24);
-    assert!(rows.iter().any(|r| r.contains(&flash)), "the whole message in 80 columns: {rows:#?}");
+    assert!(
+        rows.iter().any(|r| r.contains(&flash)),
+        "the whole message in 80 columns: {rows:#?}"
+    );
     assert!(!a.update.upgrade_now() && !a.quit);
     let _ = fs::remove_dir_all(&root);
 }
