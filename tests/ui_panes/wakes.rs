@@ -47,37 +47,40 @@ fn chat_app(name: &str) -> (PathBuf, Driver) {
     (root, a)
 }
 
+/// Each timer of `wake::timers` with the test that waits for its wake
+/// (`each_timer_has_a_test_of_its_wake`).
+const TESTED: [(&str, &str); 20] = [
+    ("rewrap", "a_new_width_while_a_document_loads_wakes_for_its_wrap"),
+    ("settle", "the_steps_after_a_burst_of_messages_run_at_a_wake"),
+    ("edge", "a_drag_at_the_edge_scrolls_at_its_wakes (tests/chat/transcript_selection.rs)"),
+    ("flash", "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)"),
+    ("autosave", "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)"),
+    ("drafts", "a_draft_of_the_chat_is_saved_at_a_wake"),
+    ("peek", "holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up (tests/tree_worktrees/worktree.rs)"),
+    ("tree", "a_tree_that_was_never_filled_is_scanned_at_a_wake"),
+    ("worktree recap", "the_worktree_recap_refreshes_every_10_minutes_when_it_changed (tests/tree_worktrees/worktree.rs)"),
+    ("agent late", "an_agent_that_does_not_answer_is_late_at_a_wake"),
+    ("held input", "the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer (tests/sessions_term/core_messages.rs)"),
+    ("tree hint", "the_end_of_the_view_hint_is_a_wake (tests/tree_worktrees/tree_views.rs)"),
+    ("quiet", "a_turn_with_no_news_wakes_when_it_gets_quiet"),
+    ("status room", "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/sessions_term/activity.rs)"),
+    ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/editor/write_conflicts.rs)"),
+    ("language server", "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/code_nav/language_servers.rs)"),
+    ("hover", "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_nav/code_hover.rs)"),
+    ("occurrences", "the_occurrences_of_a_name_have_a_background (tests/code_nav/code_search.rs)"),
+    ("syntaxes", "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)"),
+    ("follow", "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/chat/transcript_follow.rs)"),
+];
+
 // VIEW-11: each timer has a test that waits for its wake. A new timer comes here with its test.
 #[test]
 fn each_timer_has_a_test_of_its_wake() {
-    let tested = [
-        ("rewrap", "a_new_width_while_a_document_loads_wakes_for_its_wrap"),
-        ("settle", "the_steps_after_a_burst_of_messages_run_at_a_wake"),
-        ("edge", "a_drag_at_the_edge_scrolls_at_its_wakes (tests/chat/transcript_selection.rs)"),
-        ("flash", "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)"),
-        ("autosave", "the_core_waits_for_a_time_only_while_something_is_due (tests/sessions_term/core_messages.rs)"),
-        ("drafts", "a_draft_of_the_chat_is_saved_at_a_wake"),
-        ("peek", "holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up (tests/tree_worktrees/worktree.rs)"),
-        ("tree", "a_tree_that_was_never_filled_is_scanned_at_a_wake"),
-        ("worktree recap", "the_worktree_recap_refreshes_every_10_minutes_when_it_changed (tests/tree_worktrees/worktree.rs)"),
-        ("agent late", "an_agent_that_does_not_answer_is_late_at_a_wake"),
-        ("held input", "the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer (tests/sessions_term/core_messages.rs)"),
-        ("tree hint", "the_end_of_the_view_hint_is_a_wake (tests/tree_worktrees/tree_views.rs)"),
-        ("quiet", "a_turn_with_no_news_wakes_when_it_gets_quiet"),
-        ("status room", "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/sessions_term/activity.rs)"),
-        ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/editor/write_conflicts.rs)"),
-        ("language server", "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/code_nav/language_servers.rs)"),
-        ("hover", "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_nav/code_hover.rs)"),
-        ("occurrences", "the_occurrences_of_a_name_have_a_background (tests/code_nav/code_search.rs)"),
-        ("syntaxes", "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)"),
-        ("follow", "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/chat/transcript_follow.rs)"),
-    ];
     // These need a turn of the agent that runs: no test waits for their wake yet.
     let open = ["hold", "recap", "name"];
     let root = repo("wakes-list", &[]);
     let a = app(&root);
     let mut names: Vec<&str> = timers(&a).iter().map(|(name, _)| *name).collect();
-    let mut listed: Vec<&str> = tested.iter().map(|(name, _)| *name).chain(open).collect();
+    let mut listed: Vec<&str> = TESTED.iter().map(|(name, _)| *name).chain(open).collect();
     names.sort_unstable();
     listed.sort_unstable();
     let _ = fs::remove_dir_all(&root);

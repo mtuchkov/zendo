@@ -153,18 +153,12 @@ async fn the_core_handles_a_click_without_a_frame() {
 #[tokio::test]
 async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
-    use zendo::core::ui::write_plan;
     let body: String = (0..120).map(|n| format!("line {n}\n\n")).collect();
     let root = repo("layout-overlay-resize", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 40 });
     a.focus_on(Focus::Note);
     (0..70).for_each(|_| key(&mut a, KeyCode::Down));
-    let reader_shows = |a: &App, when: &str| {
-        let area = layout(a, editor::Pass::Front).note_area().expect("the note pane shows");
-        let (row, scroll, h) = (a.docs.writer().view().row(), a.docs.writer().view().scroll(), usize::from(read_plan(a, editor::Pass::Front, area).col.height));
-        assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
-    };
     reader_shows(&a, "before the help");
     let at = a.docs.writer().view().row();
     // The help over the panes.
@@ -182,12 +176,6 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
         typ(&mut a, &format!("row {n}"));
         key(&mut a, KeyCode::Enter);
     }
-    let editor_shows = |a: &App, when: &str| {
-        let area = layout(a, editor::Pass::Front).editor_area().expect("the float has its text area");
-        let plan = write_plan(a, editor::Pass::Front, area);
-        let (row, scroll, h) = (plan.vrow, a.docs.writer().view().scroll(), usize::from(plan.col.height));
-        assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
-    };
     editor_shows(&a, "in the float");
     a.send(Msg::Resize { width: 100, height: 14 });
     editor_shows(&a, "in the float, after the resize");
@@ -195,6 +183,22 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     assert!(a.docs.writer().float().is_none() && a.docs.writer().view().row() == at, "the reader behind the float kept its cursor");
     reader_shows(&a, "behind the float, after the resize");
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The reader keeps the row of its cursor inside the height that `layout` gives to the note pane.
+fn reader_shows(a: &App, when: &str) {
+    let area = layout(a, editor::Pass::Front).note_area().expect("the note pane shows");
+    let (row, scroll, h) = (a.docs.writer().view().row(), a.docs.writer().view().scroll(), usize::from(read_plan(a, editor::Pass::Front, area).col.height));
+    assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
+}
+
+/// The editor of the float keeps the row of its cursor inside the height of its text area.
+fn editor_shows(a: &App, when: &str) {
+    use zendo::core::ui::write_plan;
+    let area = layout(a, editor::Pass::Front).editor_area().expect("the float has its text area");
+    let plan = write_plan(a, editor::Pass::Front, area);
+    let (row, scroll, h) = (plan.vrow, a.docs.writer().view().scroll(), usize::from(plan.col.height));
+    assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
 }
 
 // DOC-2: `update_moves_the_cursor_by_screen_rows`: with a paragraph that wraps to three rows, the
