@@ -212,9 +212,6 @@ src/core/transcript_cli.rs
 src/core/transcript_life.rs
 src/core/transcript_tests.rs
 src/core/transcript_tools.rs
-src/core/ui/read.rs
-src/core/ui/status.rs
-src/core/ui/tree.rs
 src/core/watch_limit_tests.rs
 src/docs/delta.rs
 src/docs/delta_tests.rs

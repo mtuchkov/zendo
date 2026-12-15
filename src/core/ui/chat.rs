@@ -19,22 +19,16 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     // A thin rule on the left edge separates the panel from the note.
     let places = chat_places(app, area);
     let (side, inner) = (places.side, places.inner);
-    let in_row = places.agents.is_some();
+    let (in_row, shown) = (places.agents.is_some(), shown_session(app));
+    let row = Rect {
+        x: area.x + 3,
+        width: inner.width,
+        height: 1,
+        ..area
+    };
     match places.agents {
-        Some(labels) => draw_agent_row(
-            f,
-            app,
-            fr,
-            t,
-            labels,
-            Rect {
-                x: area.x + 3,
-                width: inner.width,
-                height: 1,
-                ..area
-            },
-        ),
-        None => draw_agent_column(f, app, fr, t, side),
+        Some(labels) => draw_agent_row(f, app, fr, t, labels, (row, shown)),
+        None => draw_agent_column(f, app, fr, t, (side, shown)),
     };
     draw_terminals(f, app, fr, t, side, !in_row);
     if let Some(row) = places.tabs {
@@ -182,7 +176,7 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
 
 /// The session that the chat pane shows: the terminal in the chat pane, else the active agent
 /// session (CLAUDE-32, TERM-15).
-pub(super) fn shown_session(app: &App) -> usize {
+fn shown_session(app: &App) -> usize {
     app.agent.cli().pane().unwrap_or(app.state.session)
 }
 

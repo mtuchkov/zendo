@@ -173,6 +173,7 @@ fn draw_layer(
     use crate::core::app::overlays::Overlay;
     let theme = *info::theme(app);
     match overlay {
+        // `draw_overlays` draws these layers itself and gives none of them here.
         Overlay::Find | Overlay::Help | Overlay::Float => {}
         Overlay::BasePick => super::base_pick::draw_base_pick(f, app, fr, &theme, r),
         Overlay::ChipView => draw_chip_view(f, app, fr, &theme, r),

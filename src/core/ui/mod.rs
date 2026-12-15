@@ -38,7 +38,10 @@ mod overlay_keys;
 mod overlays;
 mod paint;
 mod read;
+mod read_head;
+mod read_hints;
 mod read_large;
+mod read_marks;
 mod read_plan;
 mod read_window;
 mod rekey;
@@ -46,6 +49,7 @@ mod review;
 mod screen;
 mod side_tabs;
 mod status;
+mod status_keys;
 mod status_seq;
 mod tab_row;
 mod thread;
@@ -55,6 +59,8 @@ mod tips;
 mod watch_limit;
 pub use thread_chips::{chip_spans_at, chip_styles};
 mod tree;
+mod tree_head;
+mod tree_rows;
 mod tree_strip;
 mod write;
 
@@ -84,10 +90,9 @@ pub(crate) use layout::{column, date_label, draw_left, draw_top};
 use overlays::draw_themes;
 pub(crate) use paint::{Mark, draw_over_limit, occurrences_on, paint_marks, tint, tint_keep};
 pub use paint::{cursor_line, occurrence_bg, paint, selection_bg};
-pub(crate) use read::{
-    HEAD_ROWS, draw_read, draw_spec_button, note_head, say_arrow, shows_code, spec_button_on,
-    title_rows,
-};
+pub(crate) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, shows_code};
+pub(crate) use read_head::title_rows;
+pub(crate) use read_marks::{say_arrow, spec_button_on};
 pub(crate) use read_plan::read_plan_lit;
 pub use read_plan::{
     ReadPlan, doc_lines, held_editor, read_area, read_body, read_geometry, read_key, read_plan,

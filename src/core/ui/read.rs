@@ -1,24 +1,29 @@
 //! Read mode: the note formatted for the pane, with its recap and the cursor line.
-use super::{App, Cache, Focus, Frame, Line, Mark, Modifier, Note, Paragraph, Pass, ReadShown, Rect, Span, Style, Theme, UnicodeWidthStr, code, confusing, confusing_rows, cursor_line, date_label, delta, draw_gutter, draw_over_limit, held_editor, markdown, memo, model_text, paint, paint_marks, read_plan_lit, review_lines, say_row, tint};
-use crate::keys;
-use crate::core::editor;
-use crate::core::app::{SPEC_BUTTON, info, spec, version};
+use super::read_head::recap_lines;
+use super::read_hints::draw_no_notes;
+use super::read_marks::{InTable, say_arrow, screen_rows, spec_button_on};
+use super::{
+    App, Cache, Focus, Frame, Line, Modifier, Note, Paragraph, Pass, ReadShown, Rect, Span, Style,
+    Theme, UnicodeWidthStr, code, confusing_rows, date_label, draw_gutter, draw_over_limit,
+    held_editor, markdown, memo, model_text, read_plan_lit, review_lines, say_row,
+};
 use crate::core::app::code_nav::occurrences;
+use crate::core::app::{info, spec, version};
 use crate::docs::notes;
 use crate::docs::tree::worktree;
-use crate::text::boxtable::Range;
 use crate::text::select::Region;
 use std::path::Path;
 use std::rc::Rc;
 
-/// The lines of the read view for a note, and the row of each source line.
-/// The title of a note, bold, wrapped to the width.
-pub(crate) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
-    markdown::wrap(vec![Span::styled(title.to_string(), Style::new().fg(t.fg).add_modifier(Modifier::BOLD))], width, "", "")
-}
-
 /// The head of a note in both modes: the title rows, the date and the tags, and the recap.
-pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Theme, title: Vec<Line<'static>>) -> Vec<Line<'static>> {
+pub(crate) fn note_head(
+    app: &App,
+    pass: Pass,
+    note: &Note,
+    width: usize,
+    t: &Theme,
+    title: Vec<Line<'static>>,
+) -> Vec<Line<'static>> {
     let mut lines = title;
     // FILES-34: a file of a worktree names its worktree at the right end of the title.
     if let Some((wt, _)) = worktree::split(&info::rel(app, &note.path)) {
@@ -37,10 +42,18 @@ pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Th
     // named by its hash while it is held, else by the app and its version, as the rows of write
     // mode, so a found result reads no line.
     let tags = match held_editor(app, pass, note) {
-        Some(editor) => match app.docs.writer().seen(pass).document().filter(|d| d.version() == Some(editor.version()) && d.path() == note.path) {
+        Some(editor) => match app
+            .docs
+            .writer()
+            .seen(pass)
+            .document()
+            .filter(|d| d.version() == Some(editor.version()) && d.path() == note.path)
+        {
             Some(doc) => Rc::new(doc.kept().tags().to_vec()),
             None => {
-                let key = app.docs.writer().seen(pass).held_hash().unwrap_or_else(|| memo::stamp((info::identity(app), &note.path, editor.version())));
+                let key = app.docs.writer().seen(pass).held_hash().unwrap_or_else(|| {
+                    memo::stamp((info::identity(app), &note.path, editor.version()))
+                });
                 memo::memo("tags", key, 1, || notes::tags_in(&editor.text()))
             }
         },
@@ -50,65 +63,30 @@ pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Th
         meta.push(Span::styled(" ", Style::new()));
         meta.push(Span::styled(format!("#{tag}"), Style::new().fg(t.acc2)));
     }
-    let meta: Vec<Span> = if tags.is_empty() { meta } else {
+    let meta: Vec<Span> = if tags.is_empty() {
+        meta
+    } else {
         let mut m = vec![meta.remove(0), Span::styled(" ·", Style::new().fg(t.dim))];
         m.extend(meta);
         m
     };
     lines.extend(markdown::wrap(meta, width, "", ""));
     lines.push(Line::raw(""));
-    lines.extend(recap_lines(app, note, width, t));
+    let rel = info::rel(app, &note.path);
+    let recap_rows = |text: &str| {
+        super::ink::lines(
+            app.docs.work().recap_rows(text, width).unwrap_or_default(),
+            t,
+        )
+    };
+    lines.extend(recap_lines(app, (&rel, note.text_hash()), t, recap_rows));
     lines.extend(review_lines(app, note, width, t));
     lines
 }
 
-
 /// The file shows as code with line numbers: it is not markdown.
 pub(crate) fn shows_code(path: &Path) -> bool {
     code::is_code(path)
-}
-
-/// The recap block under the title, when there is one.
-fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'static>> {
-    if !app.state.show_recap {
-        return vec![];
-    }
-    let rel = info::rel(app, &note.path);
-    let dim = Style::new().fg(t.dim);
-    let mut out = Vec::new();
-    let writing = app.agent.jobs().job().is_some_and(|j| j.rel == rel);
-    let recap = app.state.files.get(&rel).and_then(|f| f.recap.as_ref());
-    let bar = Span::styled("▎ ", Style::new().fg(t.acc));
-    match recap {
-        Some(r) => {
-            let mut head = format!("RECAP · {} · {}", r.at.format("%a %-d %b %H:%M"), if r.auto { "while idle" } else { "on request" });
-            // The note keeps the hash of its text: the head shows after each message (BUDGET-1).
-            // While the runtime makes the hash of a new text, the text counts as changed.
-            if note.text_hash() != Some(r.of_hash.as_str()) {
-                head.push_str(" · the note changed since");
-            }
-            if writing {
-                head.push_str(" · writing a new one…");
-            }
-            out.push(Line::from(vec![bar.clone(), Span::styled(head, dim.add_modifier(Modifier::BOLD))]));
-            // The model lays the rows of the recap for its text and the width, with no theme, before
-            // the fit: `update` and each draw only color them; before that, the head has none
-            // (VIEW-4, VIEW-7, S81-121).
-            let rows = app.docs.work().recap_rows(&r.text, width).unwrap_or_default();
-            for l in super::ink::lines(rows, t) {
-                let mut spans = vec![bar.clone()];
-                spans.extend(l.spans);
-                out.push(Line::from(spans));
-            }
-            out.push(Line::raw(""));
-        }
-        None if writing => {
-            out.push(Line::from(vec![bar, Span::styled("RECAP · writing…", dim.add_modifier(Modifier::BOLD))]));
-            out.push(Line::raw(""));
-        }
-        None => {}
-    }
-    out
 }
 
 pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
@@ -119,10 +97,17 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     if super::read_large::draw(f, app, fr, t, col) {
         return;
     }
-    let (Some(shown), Some(note)) = (plan.shown.clone(), info::note(app)) else { return draw_no_version(f, app, t, col) };
+    let (Some(shown), Some(note)) = (plan.shown.clone(), info::note(app)) else {
+        return draw_no_version(f, app, t, col);
+    };
     fr.regions.push((Region::Note, col));
-    (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
-    let (h, scroll, row) = (col.height as usize, app.docs.writer().seen(pass).view().scroll(), app.docs.writer().seen(pass).view().row());
+    (fr.word_limit, fr.word_count, fr.over_limit) =
+        (plan.word_limit, plan.word_count, plan.over_limit);
+    let (h, scroll, row) = (
+        col.height as usize,
+        app.docs.writer().seen(pass).view().scroll(),
+        app.docs.writer().seen(pass).view().row(),
+    );
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
         let y0 = col.y as i64 + r as i64 - scroll as i64;
@@ -130,45 +115,89 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     }
     // The cursor and the selection show only where the keys go.
     let active = info::reads(app, pass) && app.focus == Focus::Note;
-    let marks = confusing_rows(app, &info::rel(app, &note.path), (shown.line0, &shown.line_rows), shown.end);
+    let marks = confusing_rows(
+        app,
+        &info::rel(app, &note.path),
+        (shown.line0, &shown.line_rows),
+        shown.end,
+    );
     let w = col.width as usize;
     let table = if active { table_of(app, pass) } else { None };
     // The occurrences of the name under the cursor have their backgrounds (NAV-28).
-    let occurrences = if active { occurrences::read_marks(app, pass) } else { Vec::new() };
+    let occurrences = if active {
+        occurrences::read_marks(app, pass)
+    } else {
+        Vec::new()
+    };
     // The rows of the screen, from the window (DOC-10).
-    let view: Vec<Line> = (scroll..(scroll + h).min(shown.rows().end))
-        .filter_map(|i| Some((i, shown.lines.get(i.checked_sub(shown.first)?)?.clone())))
-        .map(|(i, l)| (i, if marks.contains(&i) { tint(l, confusing(t), w) } else { l }))
-        .map(|(i, l)| if active { mark_row(app.docs.writer().seen(pass).view(), &shown, t, i, l, w, (table.as_ref(), &occurrences)) } else { l })
-        .collect();
+    let reader = active.then(|| app.docs.writer().seen(pass).view());
+    let view = screen_rows(
+        reader,
+        &shown,
+        t,
+        (scroll, h, w),
+        (&marks, table.as_ref(), &occurrences),
+    );
     f.render_widget(Paragraph::new(view), col);
     if code {
-        draw_gutter(f, t, gut, (shown.line0, &shown.line_rows), scroll, active.then_some(row));
+        draw_gutter(
+            f,
+            t,
+            gut,
+            (shown.line0, &shown.line_rows),
+            scroll,
+            active.then_some(row),
+        );
     }
     if let Some(row) = say_row_read(app, pass, note) {
-        say_arrow(f, app, pass, t, area, col, row);
+        say_arrow(f, t, (area, col), (row, scroll));
     }
-    let head: Vec<String> = (0..HEAD_ROWS.min(shown.total)).map(|i| shown.text_of(i).to_string()).collect();
+    let head: Vec<String> = (0..HEAD_ROWS.min(shown.total))
+        .map(|i| shown.text_of(i).to_string())
+        .collect();
     draw_spec_button(f, app, fr, t, col, note, &head);
-    // The block cursor on the current char; the terminal makes it blink.
-    if active && row >= scroll && row < scroll + h {
-        let x: usize = shown.text_of(row).chars().take(app.docs.writer().seen(pass).view().col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
-        f.set_cursor_position((col.x + (x as u16).min(col.width.saturating_sub(1)), col.y + (row - scroll) as u16));
+    if active {
+        place_cursor(f, app, pass, &shown, col);
     }
 }
 
-/// The selection in a table (PANES-34), with the first row of the rows that it is of and those
-/// rows: the rows around its ends, within the reach of a table (PANES-35).
-type InTable = (Range, usize, Vec<String>);
+/// The block cursor on the current char of the window `shown` in the column `col`, when its row is
+/// on the screen; the terminal makes it blink.
+fn place_cursor(f: &mut Frame, app: &App, pass: Pass, shown: &ReadShown, col: Rect) {
+    let view = app.docs.writer().seen(pass).view();
+    let (h, scroll, row) = (col.height as usize, view.scroll(), view.row());
+    if row >= scroll && row < scroll + h {
+        let x: usize = shown
+            .text_of(row)
+            .chars()
+            .take(view.col())
+            .map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0))
+            .sum();
+        f.set_cursor_position((
+            col.x + (x as u16).min(col.width.saturating_sub(1)),
+            col.y + (row - scroll) as u16,
+        ));
+    }
+}
 
 fn table_of(app: &App, pass: Pass) -> Option<InTable> {
     use crate::text::boxtable::{REACH, in_table};
     let view = app.docs.writer().seen(pass).view();
     let (anchor, cursor) = (view.anchor()?, view.cursor());
     let rows = anchor.0.min(cursor.0).saturating_sub(REACH)..anchor.0.max(cursor.0) + REACH + 1;
-    let text = app.docs.writer().seen(pass).document().map(|d| model_text(d.head(), d.kept(), rows.clone())).unwrap_or_default();
+    let text = app
+        .docs
+        .writer()
+        .seen(pass)
+        .document()
+        .map(|d| model_text(d.head(), d.kept(), rows.clone()))
+        .unwrap_or_default();
     let first = rows.start;
-    let range = in_table(&text, (anchor.0 - first, anchor.1), (cursor.0 - first, cursor.1))?;
+    let range = in_table(
+        &text,
+        (anchor.0 - first, anchor.1),
+        (cursor.0 - first, cursor.1),
+    )?;
     Some((range, first, text))
 }
 
@@ -177,45 +206,19 @@ pub(crate) const HEAD_ROWS: usize = 12;
 
 /// `[ → spec ]` at the right end of the line of the date of a note, in read mode and write mode,
 /// when it fits there (SPEC-1, SPEC-3). `rows`: the text of the first rows of the note.
-pub(crate) fn draw_spec_button(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, note: &Note, rows: &[String]) {
+pub(crate) fn draw_spec_button(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    col: Rect,
+    note: &Note,
+    rows: &[String],
+) {
     if spec::is_note(app, &note.path) {
-        spec_button_on(f, app, fr, t, col, &date_label(note), rows);
+        let scroll = app.docs.writer().seen(fr.pass).view().scroll();
+        spec_button_on(f, fr, t, col, (&date_label(note), rows), scroll);
     }
-}
-
-/// `[ → spec ]` at the right end of the row of `rows` that starts with `date`, when it fits there.
-pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, date: &str, rows: &[String]) {
-    let pass = fr.pass;
-    let Some(row) = rows.iter().position(|r| r.starts_with(date)) else { return };
-    let Some(y) = row.checked_sub(app.docs.writer().seen(pass).view().scroll()).filter(|y| *y < col.height as usize) else { return };
-    let used = rows[row].trim_end().width();
-    let w = SPEC_BUTTON.width();
-    if used + 2 + w > col.width as usize {
-        return;
-    }
-    let r = Rect { x: col.right() - w as u16, y: col.y + y as u16, width: w as u16, height: 1 };
-    let button = Line::from(vec![
-        Span::styled("[ ", Style::new().fg(t.dim)),
-        Span::styled("→ spec", Style::new().fg(t.acc)),
-        Span::styled(" ]", Style::new().fg(t.dim)),
-    ]);
-    f.render_widget(Paragraph::new(button), r);
-    fr.spec_button = Some(r);
-}
-
-/// The first hint without notes: the key of a new note, and where notes go (PANES-28).
-fn no_notes_new(app: &App) -> String {
-    let dir = info::rel(app, &app.cfg.notes_dir);
-    app.keys.key(keys::Pane::Read, "new").map_or(format!("A new note goes to {dir}."), |k| format!("Press {k} to write the first one. It goes to {dir}."))
-}
-
-/// The second hint without notes: the keys of the chat and of the help (PANES-28, PANES-29).
-fn no_notes_keys(app: &App) -> String {
-    use crate::keys::Pane;
-    let chat = app.keys.key(Pane::Read, "chat").map(|k| format!("{k} to talk to {}", info::names(app).agent));
-    let help = app.keys.key(Pane::Global, "help").map(|k| format!("{k} for keys"));
-    let parts: Vec<String> = chat.into_iter().chain(help).collect();
-    if parts.is_empty() { String::new() } else { format!("Press {}.", parts.join(", ")) }
 }
 
 /// The read pane without a note: the open document has no version here (FILES-40, FILES-48), or
@@ -225,66 +228,34 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
         Some(o) => format!("This document does not exist in {}.", o.name()),
         // A file that zendo could not read says why, as long as it shows (S71-24).
         None if let Some(why) = app.docs.library_view().refused => why.to_string(),
-        None if version::doc_missing(app) => "This document does not exist in this session.".to_string(),
+        None if version::doc_missing(app) => {
+            "This document does not exist in this session.".to_string()
+        }
         None => return draw_no_notes(f, app, t, col),
     };
     let y = col.y + col.height / 3;
-    f.render_widget(Paragraph::new(Line::styled(msg, Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), Rect { y, height: 1, ..col });
-}
-
-/// The read pane when there is no note, or while the first documents have not come (CORE-7).
-fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
-    let y = col.y + col.height / 3;
-    if info::waits_for_notes(app) {
-        let msg = Line::styled("Reading the notes…", Style::new().fg(t.dim));
-        return f.render_widget(Paragraph::new(msg), Rect { y, height: 1.min(col.height), ..col });
-    }
-    let msg = vec![
-        Line::styled("No notes yet.", Style::new().fg(t.fg).add_modifier(Modifier::BOLD)),
-        Line::raw(""),
-        Line::styled(no_notes_new(app), Style::new().fg(t.dim)),
-        Line::styled(no_notes_keys(app), Style::new().fg(t.dim)),
-    ];
-    f.render_widget(Paragraph::new(msg), Rect { y, height: col.height.saturating_sub(y - col.y), ..col });
-}
-
-/// The cursor line, the occurrences of the name under the cursor (NAV-28) and the selection over
-/// them on one row; `table` is the selection in a table (PANES-34).
-fn mark_row(view: &editor::Reader, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>, width: usize, (table, occurrences): (Option<&InTable>, &[Mark])) -> Line<'static> {
-    let l = if i == view.row() { tint(l, cursor_line(t), width) } else { l };
-    let l = paint_marks(l, i, occurrences, t);
-    if let Some((r, first, text)) = table {
-        return match i.checked_sub(*first).and_then(|k| r.chars(text, k)) {
-            Some((a, b)) => paint(l, a, b, delta::mix(t.bg, t.acc2, 0.42)),
-            None => l,
-        };
-    }
-    match view.selection() {
-        Some(((r1, c1), (r2, c2))) if i >= r1 && i <= r2 => {
-            let n = shown.text_of(i).trim_end().chars().count();
-            let from = if i == r1 { c1 } else { 0 };
-            let to = if i == r2 { c2 + 1 } else { n.max(1) };
-            paint(l, from, to, delta::mix(t.bg, t.acc2, 0.42))
-        }
-        _ => l,
-    }
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            msg,
+            Style::new().fg(t.fg).add_modifier(Modifier::BOLD),
+        )),
+        Rect {
+            y,
+            height: 1,
+            ..col
+        },
+    );
 }
 
 /// The row of the read view where the mark of "say it here" is, in this note: through the block of
 /// its line.
 fn say_row_read(app: &App, pass: Pass, note: &Note) -> Option<usize> {
-    let say = app.docs.writer().seen(pass).say().filter(|s| s.path == note.path)?;
+    let say = app
+        .docs
+        .writer()
+        .seen(pass)
+        .say()
+        .filter(|s| s.path == note.path)?;
     let d = app.docs.writer().seen(pass).document()?;
     Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)))
-}
-
-/// The arrow of "say it here": in the empty space left of the marked row.
-pub(crate) fn say_arrow(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect, col: Rect, row: usize) {
-    let h = col.height as usize;
-    if row < app.docs.writer().seen(pass).view().scroll() || row >= app.docs.writer().seen(pass).view().scroll() + h || col.x < area.x + 2 {
-        return;
-    }
-    let y = col.y + (row - app.docs.writer().seen(pass).view().scroll()) as u16;
-    let arrow = Span::styled("→", Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
-    f.render_widget(Paragraph::new(Line::from(arrow)), Rect { x: col.x - 2, y, width: 1, height: 1 });
 }
