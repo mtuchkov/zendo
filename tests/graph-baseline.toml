@@ -8,8 +8,9 @@
 # Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
 # allows (the messages, the commands, the subscriptions with what they carry, and the types of the
-# seam and of the queries) does not count (CORE-3).
-graph_cross_edges = 1224
+# seam and of the queries) does not count (CORE-3), nor a call into `core::app::query` while each
+# of its functions is a query of `&App`: the door through which the runtime reads the model.
+graph_cross_edges = 1222
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model

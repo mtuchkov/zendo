@@ -787,6 +787,43 @@ fn a_runtime_that_names_the_messages_and_the_commands_is_no_cross_edge() {
     );
 }
 
+// CORE-3 (issue #188): a call of the runtime into `core::app::query`, whose every function reads
+// `&App`, changes nothing and gives a value, goes through the door of the seam and adds no pair to
+// `graph_cross_edges`. A call into another function of the core still counts, and so does a call
+// into the module of the queries once a function of it changes the model or reads another model.
+#[test]
+fn a_call_of_a_query_of_the_root_is_no_cross_edge() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n";
+    let other = "pub fn count(app: &crate::core::app::App) -> usize { 0 }\n";
+    let runtime = "pub fn run(app: &crate::core::app::App) {\n\
+                   let _ = (crate::core::app::query::quit(app), crate::core::app::other::count(app)); }\n";
+    let with = |query: &str| {
+        let changed = [
+            ("core::app::query", query),
+            ("core::app::other", other),
+            ("runtime", runtime),
+        ];
+        let mut pairs = pairs_of(&tree(&changed, &[]), "graph_cross_edges");
+        pairs.sort();
+        pairs
+    };
+    let other_pair = "runtime::fn → core::app::other::fn (uses)";
+    let query_pair = "runtime::fn → core::app::query::fn (uses)";
+    assert_eq!(with(query), [other_pair], "a query is the door");
+    let poke = format!("{query}pub fn poke(app: &mut crate::core::app::App) {{}}\n");
+    assert_eq!(
+        with(&poke),
+        [other_pair, query_pair],
+        "a change is no query"
+    );
+    let child = format!("{query}pub fn a(a: &crate::core::a::A) -> usize {{ 0 }}\n");
+    assert_eq!(
+        with(&child),
+        [other_pair, query_pair],
+        "a read of a child is no query of the root"
+    );
+}
+
 // COMP-2 (issue #225): a parent that calls a getter of its child named `draw`, which gives a
 // number and so is no view, reads the model of the child, also through a parameter.
 #[test]

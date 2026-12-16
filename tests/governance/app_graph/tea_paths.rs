@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::Visit;
 
 use super::edges::{Locals, Paths};
-use super::nodes::{Index, Kind, Source, inner_path, walk};
+use super::nodes::{Index, Kind, Node, Source, inner_path, walk};
 use super::{Graph, Item, top};
 use syn::visit;
 
@@ -88,6 +88,50 @@ fn queries(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<(Vec<St
         });
     }
     found
+}
+
+/// The module of the queries of the root: the door through which the runtime reads the model.
+const QUERY_MODULE: [&str; 3] = ["core", "app", "query"];
+
+/// True if a parameter of `sig` is a shared reference to `App`, the model of the root.
+fn reads_the_root(index: &Index, module: &[String], sig: &syn::Signature) -> bool {
+    let root = |input: &syn::FnArg| match input {
+        syn::FnArg::Typed(t) => match &*t.ty {
+            syn::Type::Reference(r) if r.mutability.is_none() => inner_path(&r.elem)
+                .and_then(|path| index.resolve(module, &path, None))
+                .is_some_and(|n| {
+                    let node = &index.nodes[n];
+                    node.name == "App" && node.module == ["core", "app"]
+                }),
+            _ => false,
+        },
+        syn::FnArg::Receiver(_) => false,
+    };
+    sig.inputs.iter().any(root)
+}
+
+/// The free node of `core::app::query` when each of its functions is a query of the root: it
+/// reads `&App`, changes nothing and gives a value (CORE-3). `graph_cross_edges` does not count a
+/// call of the runtime into it, as it does not count a type of the seam: it is the door of the
+/// seam. A function of another kind in the module closes the door.
+fn query_door(
+    graph: &Graph,
+    index: &Index,
+    sources: &[Source],
+    queries: &BTreeSet<(Vec<String>, String)>,
+) -> Option<usize> {
+    let (mut any, mut all) = (false, true);
+    for source in sources.iter().filter(|s| s.module == QUERY_MODULE) {
+        walk(&source.tree.items, &source.module, &mut |item, module| {
+            if let syn::Item::Fn(f) = item {
+                let query = queries.contains(&(module.to_vec(), f.sig.ident.to_string()));
+                any = true;
+                all &= query && reads_the_root(index, module, &f.sig);
+            }
+        });
+    }
+    let free = |n: &Node| n.kind == Kind::Free && n.module == QUERY_MODULE;
+    (any && all).then(|| graph.nodes.iter().position(free))?
 }
 
 /// The paths of one item of the program, without its local names and its inline modules, which
@@ -176,6 +220,8 @@ pub struct Seam {
     queries: BTreeSet<(Vec<String>, String)>,
     functions: BTreeSet<(Vec<String>, String)>,
     pub types: BTreeSet<usize>,
+    /// The free node of the module of the queries of the root, when it is a door (`query_door`).
+    pub door: Option<usize>,
 }
 
 impl Seam {
@@ -191,10 +237,12 @@ impl Seam {
                 }
             });
         }
+        let door = query_door(graph, index, sources, &queries);
         Seam {
             queries,
             functions,
             types,
+            door,
         }
     }
 
@@ -221,11 +269,13 @@ impl Seam {
     }
 }
 
-/// The types of the core that the runtime may name (CORE-3): the messages, the commands, the
-/// subscriptions and what they carry, and the types of the signatures of the seam and of the
-/// queries. `graph_cross_edges` does not count an edge of the runtime into one of them.
+/// The nodes of the core that the runtime may name (CORE-3): the messages, the commands, the
+/// subscriptions and what they carry, the types of the signatures of the seam and of the
+/// queries, and the module of the queries of the root when it is a door (`query_door`).
+/// `graph_cross_edges` does not count an edge of the runtime into one of them.
 pub fn seam_of(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<usize> {
-    Seam::of(graph, index, sources).types
+    let seam = Seam::of(graph, index, sources);
+    seam.types.into_iter().chain(seam.door).collect()
 }
 
 /// The paths past the seam, each `(file, module → node)` at its first line.

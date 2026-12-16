@@ -7,7 +7,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 <!-- summary -->
 | Key | Count |
 | --- | ---: |
-| `graph_cross_edges` | 1224 |
+| `graph_cross_edges` | 1222 |
 | `graph_core_cross_edges` | 630 |
 | `graph_split_structs` | 63 |
 | `graph_foreign_reads` | 416 |
@@ -1975,7 +1975,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::driver::Driver → core::app::fit::fn` (uses)
 - `runtime::driver::Driver → core::app::lsp::fn` (uses)
 - `runtime::driver::Driver → core::app::new::fn` (uses)
-- `runtime::driver::Driver → core::app::query::fn` (uses)
 - `runtime::driver::Driver → core::app::side_info::fn` (uses)
 - `runtime::driver::Driver → core::app::step::fn` (uses)
 - `runtime::driver::Driver → core::app::sub::fn` (uses)
@@ -2146,7 +2145,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::syntax_load::Loader → text::highlight::Config` (has, uses)
 - `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (has, reads, uses)
 - `runtime::tab_whose::fn → text::paths::fn` (uses)
-- `runtime::terminal::fn → core::app::query::fn` (uses)
 - `runtime::terminal::fn → core::app::step::fn` (uses)
 - `runtime::terminal::fn → core::app::sub::fn` (uses)
 - `runtime::terminal::fn → core::app::wake::fn` (uses)
