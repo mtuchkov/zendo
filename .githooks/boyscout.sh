@@ -9,16 +9,19 @@
 # compared), or, in a pull request of a stack, the number of the top pull request of the stack
 # whose file holds it (field top, with the field compared of its run). The check reads the files
 # of the head of the pull request, not of the merge with the base, and fails when: the file is
-# missing; its field pr, or a field of a part, is wrong; part III is missing, names no run, has no
-# step, or has a step that is not within its gate (its verdict, or its number of the head above
-# its gate; "new step" and "removed" pass), or does not match the table of references of the
-# head (a step of it with no row, or a row "removed" whose step it lists); no branch holds the
-# file of the top pull request with such a table, matched against the table of that branch, and
-# a field compared that names the head of that branch or an ancestor of it; a finding has no part,
-# no severity or no outcome; the reviewed commit is not an ancestor of the head; the file is
-# earlier than the reviewed commit; the pull request changed a Rust file or a file of docs/ after
-# it (a file that a merge brought from the base unchanged does not count); or the head still holds
-# a .boyscout file that the base holds. CI runs it in .github/workflows/pr-requirements.yml.
+# missing; its field pr, or a field of a part, is wrong; a finding has no part, no severity or no
+# outcome; the reviewed commit is not an ancestor of the head; the file is earlier than the
+# reviewed commit; the pull request changed a Rust file or a file of docs/ after it (a file that a
+# merge brought from the base unchanged does not count); the head still holds a .boyscout file
+# that the base holds; or part III is missing or has a fault. A fault of a table of part III at a
+# head: its run (the commit after "->" in the field compared) is no ancestor of the head, or a
+# Rust file changed after it; it has no step, or a step that is not within its gate (its verdict,
+# or its number of the head above its gate; "new step" and "removed" pass); or it does not match
+# the tables of references of the head and of main: a step of the head with no row, a row
+# "removed" whose step the head lists, a row of another verdict whose step the head does not
+# list, a reference other than the one of .githooks/perf-compare.sh, or a gate other than the
+# reference +20 %. In a stack, no branch holds the file of the top pull request with a table with
+# no fault at the head of that branch. CI runs it in .github/workflows/pr-requirements.yml.
 set -eu
 
 pr=$1
@@ -47,14 +50,40 @@ field() {
     table "$1" "${3-$text}" | sed -n "s/^$2[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"#]*[^\"#[:space:]]\)\"\{0,1\}[[:space:]]*\(#.*\)\{0,1\}\$/\1/p" | head -n 1
 }
 
+# The files of the paths $3... that the pull request changed between the commit $1 and its head
+# $2. A file that a merge brought from the base unchanged is no change of the pull request.
+changed_after() {
+    from=$1
+    to=$2
+    shift 2
+    fork=$(git merge-base "$to" "$base")
+    for f in $(git diff --name-only "$from" "$to" -- "$@"); do
+        git diff --quiet "$fork" "$to" -- "$f" || printf ' %s' "$f"
+    done
+}
+
 [ "$(field '' pr)" = "$pr" ] || fail "the field pr of $file is not $pr"
 [ "$(field tea architect)" = done ] || fail "part I: the field architect of [tea] is not \"done\""
 [ "$(field tea critic)" = agreed ] || fail "part I: the field critic of [tea] is not \"agreed\""
 [ "$(field requirements reviewer)" = done ] || fail "part II: the field reviewer of [requirements] is not \"done\""
 [ "$(field requirements critic)" = agreed ] || fail "part II: the field critic of [requirements] is not \"agreed\""
 
+reviewed=$(field '' reviewed)
+[ -n "$reviewed" ] || fail "$file names no reviewed commit"
+git cat-file -e "$reviewed^{commit}" 2>/dev/null || fail "the reviewed commit $reviewed is not in the history"
+git merge-base --is-ancestor "$reviewed" "$head" || fail "the reviewed commit $reviewed is not an ancestor of the head"
+# The evidence is not earlier than the review: the last commit that changed it descends from the
+# reviewed commit.
+written=$(git log -1 --format=%H "$head" -- "$file")
+git merge-base --is-ancestor "$reviewed" "$written" || fail "$file was written before the reviewed commit $reviewed"
+# The evidence is not earlier than any change of the pull request to a Rust file or to docs/: no
+# such file changed after the reviewed commit.
+late=$(changed_after "$reviewed" "$head" '*.rs' docs)
+[ -z "$late" ] || fail "the pull request changed Rust files or docs/ after the review at $reviewed:$late"
+
 # Part III: the table of the steps, each within its gate, or the top pull request of the stack,
 # whose file in a branch holds such a table.
+references=src/runtime/terminal_perf_reference_tests.rs
 
 # The rows of the steps of the table of part III of the evidence $1.
 perf_rows() {
@@ -76,30 +105,66 @@ over_rows() {
     }'
 }
 
-# The steps of the table of references of the perf tests at the commit $1, "test|step" a line.
+# The steps of the table of references of the perf tests at the commit $1, "test|step|reference in
+# ms" a line; none when the commit has no such file. It fails when it reads another number of steps
+# than REFERENCE declares.
 listed_steps() {
-    git show "$1:src/runtime/terminal_perf_reference_tests.rs" 2>/dev/null |
-        sed -n 's/^[[:space:]]*("\([^"]*\)",[[:space:]]*"\([^"]*\)",[[:space:]]*[0-9][0-9]*),.*/\1|\2/p'
+    listing=$(git show "$1:$references" 2>/dev/null) || return 0
+    declared=$(printf '%s\n' "$listing" | sed -n 's/.*REFERENCE:[[:space:]]*\[([^]]*);[[:space:]]*\([0-9][0-9]*\)\].*/\1/p' | head -n 1)
+    read_steps=$(printf '%s\n' "$listing" |
+        sed -n 's/^[[:space:]]*("\([^"]*\)",[[:space:]]*"\([^"]*\)",[[:space:]]*\([0-9][0-9]*\)),.*/\1|\2|\3/p')
+    count=$(printf '%s' "$read_steps" | grep -c '' || true)
+    [ "$count" = "$declared" ] || fail "part III: $references of $1 declares ${declared:-no number of} steps in REFERENCE, and the check reads $count"
+    printf '%s\n' "$read_steps"
 }
 
-# What the rows $1 and the steps $2 ("test|step" a line) do not agree on: a step with no row, and a
-# row "removed" whose step the table of references still lists.
+# What the rows $1 and the tables of references do not agree on, with the steps of the head $2 and
+# of main $3 ("test|step|reference in ms" a line): a step of the head with no row; a row "removed"
+# whose step the head lists; a row of another verdict whose step the head does not list; a
+# reference other than the one that .githooks/perf-compare.sh takes (of the head for a "new step",
+# of main for any other row); a gate other than the reference +20 %.
 disagree() {
-    { printf '%s\n' "$2" | sed 's/^/S|/'; printf '%s\n' "$1"; } | awk -F '|' '
+    { printf '%s\n' "$2" | sed 's/^/H|/'; printf '%s\n' "$3" | sed 's/^/M|/'; printf '%s\n' "$1"; } | awk -F '|' '
         function trim(v) { gsub(/^[ \t]+|[ \t]+$/, "", v); return v }
-        $1 == "S" { if ($2 != "") listed[$2 "|" $3] = 1; next }
+        function us(v) { return int(trim(v) * 1000 + 0.5) }
+        $1 == "H" { if ($2 != "") head[$2 "|" $3] = $4; next }
+        $1 == "M" { if ($2 != "") main[$2 "|" $3] = $4; next }
         {
-            key = trim($2) "|" trim($3); row[key] = 1
-            if (trim($9) == "removed" && (key in listed)) print "a removed step that the head lists: " key
+            key = trim($2) "|" trim($3); verdict = trim($9); row[key] = 1
+            if (verdict == "removed" && (key in head)) print "a removed step that the head lists: " key
+            if (verdict != "removed" && !(key in head)) print "a row for a step that the head does not list: " key
+            if (verdict == "new step") { listed = (key in head); ms = head[key] } else { listed = (key in main); ms = main[key] }
+            if (!listed) print "no reference of the table of " (verdict == "new step" ? "the head" : "main") " for " key
+            else if (us($4) != ms * 1000) print "the reference of " key " is not " ms " ms"
+            if (us($5) != us($4) * 6 / 5) print "the gate of " key " is not its reference +20 %"
         }
-        END { for (k in listed) if (!(k in row)) print "no row for the step " k }'
+        END { for (k in head) if (!(k in row)) print "no row for the step " k }'
 }
 
-# The table of the evidence $1 agrees with the steps of the commit $2, and each of its steps is
-# within its gate.
-holds_table() {
+# "ok", or the first fault of the table of part III of the evidence $1 at the head $2: no run, a run that is not
+# an ancestor of the head, a Rust file of the pull request changed after the run, no step, a step
+# over its gate, and what the rows and the tables of references do not agree on. The table of main
+# is that of the commit before "->" in the field compared, or, where that commit has none, the
+# table of the head: .githooks/perf-compare.sh then gives main the test of the checkout.
+table_faults() {
+    compared=$(field performance compared "$1")
+    run=$(printf '%s\n' "$compared" | awk '{ print $NF }')
+    of_main=$(printf '%s\n' "$compared" | awk '{ for (i = 2; i < NF; i++) if ($(i + 1) == "->") print $i }')
+    [ -n "$run" ] || { echo "the field compared of [performance] is empty"; return; }
+    git merge-base --is-ancestor "$run" "$2" 2>/dev/null || { echo "the run $run is not an ancestor of the head"; return; }
+    late=$(changed_after "$run" "$2" '*.rs')
+    [ -z "$late" ] || { echo "the pull request changed Rust files after the run $run:$late"; return; }
+    git cat-file -e "$of_main^{commit}" 2>/dev/null || { echo "the field compared names no commit of main before \"->\""; return; }
     held_rows=$(perf_rows "$1")
-    [ -n "$held_rows" ] && [ -z "$(over_rows "$held_rows")" ] && [ -z "$(disagree "$held_rows" "$(listed_steps "$2")")" ]
+    [ -n "$held_rows" ] || { echo "the table of [performance] has no step; run .githooks/perf-compare.sh"; return; }
+    over=$(over_rows "$held_rows")
+    [ -z "$over" ] || { printf 'a step is over its gate:\n%s\n' "$over"; return; }
+    steps=$(listed_steps "$2") || { echo "the table of references of the head cannot be read"; return; }
+    [ -n "$steps" ] || { echo "the head has no table of references in $references"; return; }
+    main_steps=$(listed_steps "$of_main") || { echo "the table of references of main cannot be read"; return; }
+    unmatched=$(disagree "$held_rows" "$steps" "${main_steps:-$steps}")
+    [ -z "$unmatched" ] || { printf 'the table does not match the steps of the head: %s\n' "$unmatched"; return; }
+    echo ok
 }
 
 printf '%s\n' "$text" | grep -qx '\[performance\]' || fail "part III: $file has no [performance]"
@@ -109,48 +174,18 @@ if [ -n "$top" ]; then
     case $top in
         "$pr" | *[!0-9]*) fail "part III: the field top of [performance] is not the number of another pull request" ;;
     esac
-    # A branch holds the file of the top pull request, whose run (the last word of its field
-    # compared) is the head of that branch or an ancestor of it, with a table of the steps of the
-    # branch, each within its gate.
+    # A branch holds the file of the top pull request with a table of part III with no fault at
+    # the head of that branch.
     held=""
     for ref in $(git for-each-ref --format='%(objectname)' refs/heads refs/remotes); do
-        top_text=$(git show "$ref:$dir/pr-$top.boyscout" 2>/dev/null || true)
-        measured=$(field performance compared "$top_text" | awk '{ print $NF }')
-        if [ -n "$measured" ] && git merge-base --is-ancestor "$measured" "$ref" 2>/dev/null && holds_table "$top_text" "$ref"; then
-            held=$ref
-            break
-        fi
+        top_text=$(git show "$ref:$dir/pr-$top.boyscout" 2>/dev/null) || continue
+        [ "$(table_faults "$top_text" "$ref" || true)" = ok ] && held=$ref && break
     done
     [ -n "$held" ] || fail "part III: no branch holds $dir/pr-$top.boyscout with a run of its head and a table of its steps within their gates"
 else
-    rows=$(perf_rows "$text")
-    [ -n "$rows" ] || fail "part III: the table of [performance] has no step; run .githooks/perf-compare.sh"
-    over=$(over_rows "$rows")
-    [ -z "$over" ] || fail "part III: a step is over its gate:
-$over"
-    steps=$(listed_steps "$head")
-    [ -n "$steps" ] || fail "part III: the head has no table of references in src/runtime/terminal_perf_reference_tests.rs"
-    unmatched=$(disagree "$rows" "$steps")
-    [ -z "$unmatched" ] || fail "part III: the table does not match the steps of the head: $unmatched"
+    faults=$(table_faults "$text" "$head" || true)
+    [ "$faults" = ok ] || fail "part III: ${faults:-the check of the table stopped}"
 fi
-
-reviewed=$(field '' reviewed)
-[ -n "$reviewed" ] || fail "$file names no reviewed commit"
-git cat-file -e "$reviewed^{commit}" 2>/dev/null || fail "the reviewed commit $reviewed is not in the history"
-git merge-base --is-ancestor "$reviewed" "$head" || fail "the reviewed commit $reviewed is not an ancestor of the head"
-# The evidence is not earlier than the review: the last commit that changed it descends from the
-# reviewed commit.
-written=$(git log -1 --format=%H "$head" -- "$file")
-git merge-base --is-ancestor "$reviewed" "$written" || fail "$file was written before the reviewed commit $reviewed"
-# The evidence is not earlier than any change of the pull request to a Rust file or to docs/: no
-# such file changed after the reviewed commit. A file that a merge brought from the base unchanged
-# is no change of the pull request.
-fork=$(git merge-base "$head" "$base")
-late=""
-for f in $(git diff --name-only "$reviewed" "$head" -- '*.rs' docs); do
-    git diff --quiet "$fork" "$head" -- "$f" || late="$late $f"
-done
-[ -z "$late" ] || fail "the pull request changed Rust files or docs/ after the review at $reviewed:$late"
 
 findings=$(printf '%s\n' "$text" | grep -c '^\[\[finding\]\]' || true)
 outcomes=$(printf '%s\n' "$text" | grep -cE '^outcome[[:space:]]*=[[:space:]]*"(fixed|skipped|no change needed)"' || true)

@@ -148,19 +148,24 @@ The details:
   - "removed" (a step of `main` that the table of the head no longer lists) passes.
   - "no value" blocks: a step that the table of the head lists but that gave no number, or a step
     with no reference.
-- **A change of the steps.** A step keeps its name while it does the same work, and a renamed
-  step keeps the reference of `main`: a rename is no "new step", so the pull request copies the
-  line of `main` under the new name. A step whose work changes gets a new name, and its reference
-  comes from the quiet run of the head: the column of the head of `.githooks/perf-compare.sh`,
-  rounded up to the next whole millisecond, with the run named in the comment of the table. A
-  removed step leaves the table. Part II of the review checks each new or changed line of the
-  table against that run.
-- **The check.** `.githooks/boyscout.sh` fails on a row whose verdict blocks, or whose number of
-  the head is above its gate; on a step of the table of references of the head with no row, and on
-  a row "removed" whose step that table still lists; for `top = <n>`, on no branch with
-  `.boyscout/pr-<n>.boyscout` whose field `compared` names the head of that branch or an ancestor
-  of it, and whose table matches the table of references of that branch, each step within its
-  gate.
+- **A change of the steps.** A step keeps its name while it does the same work. A renamed step
+  shows as "new step" under its new name and as "removed" under its old one, but keeps the
+  reference of `main`: the pull request copies the line of `main` under the new name, and the row
+  "new step" shows it from the table of the head. A step whose work changes gets a new name, and
+  its reference comes from the quiet run of the head: the column of the head of
+  `.githooks/perf-compare.sh`, rounded up to the next whole millisecond, with the run named in the
+  comment of the table. A removed step leaves the table. Part II of the review checks each new or
+  changed line of the table against that run.
+- **The check.** `.githooks/boyscout.sh` reads the run, the commit after `->` in the field
+  `compared`, and the commit of `main` before it. It fails when the run is no ancestor of the head
+  or a Rust file changed after it (a file that a merge brought from the base unchanged does not
+  count); on a row whose verdict blocks, or whose number of the head is above its gate; on a step
+  of the table of references of the head with no row, on a row "removed" whose step that table
+  still lists, and on a row of another verdict whose step it does not list; on a reference other
+  than the one of the script (the table of the head for a "new step", the table of `main` for any
+  other row, or the table of the head where `main` has none) and on a gate other than the
+  reference +20 %. For `top = <n>`, it fails when no branch holds `.boyscout/pr-<n>.boyscout`
+  whose table passes these checks at the head of that branch.
 
 ## Findings
 
